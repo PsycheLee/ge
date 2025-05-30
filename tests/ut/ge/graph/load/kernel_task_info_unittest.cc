@@ -2185,7 +2185,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
 }
 
 TEST_F(UtestKernelTaskInfo, mc2_static_bin_reuse) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
@@ -2844,7 +2844,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
   kernel_task_info.args_ex_.args = kernel_task_info.args_;
   kernel_task_info.args_ex_.argsSize = kernel_task_info.args_size_;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";
   std::vector<std::string> dfx_opts{kOpDfxPrintf};
@@ -2876,7 +2876,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_EnableExceptionDump
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   ge::DumpStub::GetInstance().ClearOpInfos();
   free(ValueToPtr(args[0].dev_addr));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 0);
 }
 
 // exception dump is disbale, and op info will saved by ge and don't send to adump
@@ -2928,7 +2928,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExcept
   EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
   kernel_task_info.args_ex_.args = kernel_task_info.args_;
   kernel_task_info.args_ex_.argsSize = kernel_task_info.args_size_;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   const std::string kOpDfxOptions = "_op_dfx_options";
   const std::string kOpDfxPrintf = "printf";
   std::vector<std::string> dfx_opts{kOpDfxPrintf};
@@ -2954,7 +2954,7 @@ TEST_F(UtestKernelTaskInfo, KernelTaskInit_SaveExceptionInfo_WithoutEnableExcept
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 
   free(ValueToPtr(args[0].dev_addr));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_EVENT, 0);
 }
 
 TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Succes) {

@@ -555,7 +555,7 @@ TEST_F(SliceSchedulerTest, TestSliceScheduler_ForDynamicGraph_WithException) {
     std::vector<ge::Tensor> ge_inputs;
     std::vector<ge::Tensor> ge_outputs;
     EXPECT_EQ(session1.AddGraph(graph_id, graph), SUCCESS);
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
     
     //incorrect build
     std::vector<Tensor> build_inputs;
@@ -597,7 +597,7 @@ TEST_F(SliceSchedulerTest, TestSliceScheduler_ForDynamicGraph_WithException) {
     // empty graph
     session3.AddGraph(3, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1));
     EXPECT_NE(SUCCESS, RunGraphAsync(session3, 4, ge_inputs, ge_outputs));
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
     //session2.RemoveGraph(graph_id);
 }
 

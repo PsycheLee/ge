@@ -394,7 +394,7 @@ TEST_F(DumpTest, DataDump_ReloadForStaticGraph) {
 }
 
 TEST_F(DumpTest, Test_LoadDumpInfo_st_stub_success) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto dump_checker_stub = std::make_shared<DumpCheckRuntimeStub>();
   RuntimeStub::SetInstance(dump_checker_stub);
   RuntimeParam rts_param;
@@ -409,7 +409,7 @@ TEST_F(DumpTest, Test_LoadDumpInfo_st_stub_success) {
   data_dumper.dump_properties_.SetDumpMode(dump_mode);
   EXPECT_EQ(data_dumper.LoadDumpInfo(), SUCCESS);
   EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetLoadOpMappingInfoSize(), 1U);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   RuntimeStub::Reset();
 }
 }  // namespace ge

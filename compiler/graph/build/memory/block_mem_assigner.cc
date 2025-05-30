@@ -1023,17 +1023,17 @@ void MemoryBlock::AddContinuousLifeReuseBlock(MemoryBlock &block) {
 void MemoryBlock::AddZeroCopyLifeReuseBlock(MemoryBlock &block) {
   auto it_block = std::max_element(block.real_size_list_.begin(), block.real_size_list_.end());
   auto it_this = std::max_element(real_size_list_.begin(), real_size_list_.end());
-  if ((it_block != block.real_size_list_.end()) && (it_this != real_size_list_.end())) {
-    if ((is_zero_copy_ && block.is_zero_copy_) ||
-        (is_zero_copy_ && (*it_this < *it_block)) ||
-        (block.is_zero_copy_ && (*it_this > *it_block))) {
-      GELOGD("Conflict current block size:%zu is_reuse_zero_copy:%d is_zero_copy:%d, "
-             "reuse block max size:%zu is_reuse_zero_copy:%d is_zero_copy:%d.", *it_this, is_reuse_zero_copy_,
-             is_zero_copy_, *it_block, block.is_reuse_zero_copy_, block.is_zero_copy_);
-      return;
-    }
+  if ((it_block == block.real_size_list_.end()) || (it_this == real_size_list_.end())) {
+    return;
   }
-
+  if ((is_zero_copy_ && block.is_zero_copy_) ||
+      (is_zero_copy_ && (*it_this < *it_block)) ||
+      (block.is_zero_copy_ && (*it_this > *it_block))) {
+    GELOGD("Conflict current block size:%zu is_reuse_zero_copy:%d is_zero_copy:%d, "
+        "reuse block max size:%zu is_reuse_zero_copy:%d is_zero_copy:%d.", *it_this, is_reuse_zero_copy_,
+        is_zero_copy_, *it_block, block.is_reuse_zero_copy_, block.is_zero_copy_);
+    return;
+  }
   MemoryBlock *parent = nullptr;
   MemoryBlock *child = nullptr;
   // 如果child_offset_ 都为0，且 real_size 都相等，也是允许复用
@@ -3399,11 +3399,10 @@ void BlockMemAssigner::CalExitSymbolNodeLifeTime(const Node *const n, uint32_t o
   if (!is_cur_node_input_continuous) {
     is_cur_node_input_continuous = IsSeparateCleanContinuousInputNode(n);
   }
-
-  if (is_cur_node_input_continuous) {
+  const auto &out_anchor = n->GetOutDataAnchor(out_index);
+  if (is_cur_node_input_continuous || (out_anchor == nullptr)) {
     return;
   }
-  const auto &out_anchor = n->GetOutDataAnchor(out_index);
   std::set<int64_t> streams;
   for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
     if (peer_in_anchor == nullptr) {

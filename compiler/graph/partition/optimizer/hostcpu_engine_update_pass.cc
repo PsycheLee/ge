@@ -17,6 +17,7 @@
 #include "common/math/math_util.h"
 #include "graph/option/optimization_option_info.h"
 #include "register/optimization_option_registry.h"
+#include "register/pass_option_utils.h"
 
 namespace ge {
 namespace {
@@ -36,6 +37,7 @@ const std::string kEngineNameAiCpuTf = "aicpu_tf_kernel";
 const std::string kEngineNameAiCore = "AIcoreEngine";
 const std::string kSmallShapeHostcpu = "SmallShapeHostcpu";
 const std::string kHostcpuEngineUpdatePass = "hostcpu_engine_update_pass";
+const std::string kCutOffWaterFlowPassName = "HostShapeOptimizationPass";
 const std::set<std::string> kHostExecOp = {SHAPE, SHAPEN, RANK, SIZE, GATHERSHAPES};
 const std::set<std::string> kControlV2Types = {IF, STATELESSIF, CASE, STATELESSCASE, WHILE, STATELESSWHILE};
 const std::set<std::string> kBlackList = {"RandomUniform"};
@@ -380,26 +382,35 @@ Status HostcpuEngineUpdatePass::UpdateHostcpuEngine(const ComputeGraphPtr &graph
 Status HostcpuEngineUpdatePass::Run(const ComputeGraphPtr &graph,
                                     NodeEngineMap &node_atomic_engine_map,
                                     NodeEngineMap &node_composite_engine_map) {
-  std::string opt_value;
-  auto status = GetThreadLocalContext().GetOo().GetValue(kHostcpuEngineUpdatePass, opt_value);
-  GELOGI("Get option[%s], opt_value[%s], status[%u].",
-          kHostcpuEngineUpdatePass.c_str(), opt_value.c_str(), status);
-  //没有注册或者获取OoLevel与注册时默认值不匹配（OoLevel为0/1），则不支持hostcpu engine update pass
-  if (opt_value == "false") {
-    GELOGI("Hostcpu engine update close in current level.");
+  bool cut_off_water_flow_enable = false;
+  Status status = PassOptionUtils::CheckIsPassEnabled(kCutOffWaterFlowPassName, cut_off_water_flow_enable);
+  if (status == SUCCESS && cut_off_water_flow_enable) {
+    GELOGI("Hostcpu engine update open when cut off water flow flag is true.");
+  } else if (status == SUCCESS && !cut_off_water_flow_enable) {
+    GELOGI("Hostcpu engine update close when cut off water flow flag is false.");
     return SUCCESS;
-  }
-  int64_t enable_runtime2 = -1;
-  const char_t *runtime2_env = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ENABLE_RUNTIME_V2, runtime2_env);
-  if (runtime2_env != nullptr) {
-    enable_runtime2 = std::strtol(runtime2_env, nullptr, kIntBase);
-    GELOGI("[HostcpuEngineUpdatePass]: enable_runtime2 is %lld.", enable_runtime2);
-  }
+  } else {
+    std::string opt_value;
+    status = GetThreadLocalContext().GetOo().GetValue(kHostcpuEngineUpdatePass, opt_value);
+    GELOGI("Get option[%s], opt_value[%s], status[%u].",
+            kHostcpuEngineUpdatePass.c_str(), opt_value.c_str(), status);
+    // 没有注册或者获取OoLevel与注册时默认值不匹配（OoLevel为0/1），则不支持hostcpu engine update pass
+    if (opt_value == "false") {
+      GELOGI("Hostcpu engine update close in current level.");
+      return SUCCESS;
+    }
+    int64_t enable_runtime2 = -1;
+    const char_t *runtime2_env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ENABLE_RUNTIME_V2, runtime2_env);
+    if (runtime2_env != nullptr) {
+      enable_runtime2 = std::strtol(runtime2_env, nullptr, kIntBase);
+      GELOGI("[HostcpuEngineUpdatePass]: enable_runtime2 is %lld.", enable_runtime2);
+    }
 
-  // 0 means that runtime2 is closed, host_cpu is not enabled
-  if (enable_runtime2 == 0) {
-    return SUCCESS;
+    // 0 means that runtime2 is closed, host_cpu is not enabled
+    if (enable_runtime2 == 0) {
+      return SUCCESS;
+    }
   }
 
   GE_ASSERT_NOTNULL(graph);

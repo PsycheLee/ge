@@ -1575,11 +1575,11 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithoutExternalAllocator)
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(IsLogValid(logs, "func=AllocatorMalloc, size=1536"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 /**
@@ -1610,11 +1610,11 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteMultipleTimesOk_WithoutExter
   registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreator;
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(RunStaticTestCast2(op_desc), SUCCESS);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(IsLogValid(logs, "func=AllocatorMalloc, size=1536"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 /**
@@ -1679,11 +1679,11 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithExternalAllocator) {
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
   auto allocator = MakeUnique<FakeAllocator>();
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(RunStaticTestCast(op_desc, allocator.get()), SUCCESS);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(IsLogValid(logs, "func=AllocatorMalloc, size=1536"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {

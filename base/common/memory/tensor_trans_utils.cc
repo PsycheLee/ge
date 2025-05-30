@@ -123,6 +123,31 @@ GeTensor TensorTransUtils::TransRtTensorToGeTensor(const gert::Tensor &input){
   return GeTensor(tensor_desc);
 }
 
+Status TensorTransUtils::TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst) {
+  static std::unordered_map<gert::TensorPlacement, Placement> kRtPlacementToPlacement = {
+      {gert::TensorPlacement::kOnDeviceHbm, Placement::kPlacementDevice},
+      {gert::TensorPlacement::kOnDeviceP2p, Placement::kPlacementDevice},
+      {gert::TensorPlacement::kOnHost, Placement::kPlacementHost},
+      {gert::TensorPlacement::kFollowing, Placement::kPlacementHost},
+      {gert::TensorPlacement::kTensorPlacementEnd, Placement::kPlacementEnd}
+  };
+  auto shape = ContructGeShapeFromRtShape(src.GetShape().GetStorageShape());
+  auto origin_shape = ContructGeShapeFromRtShape(src.GetShape().GetOriginShape());
+  dst.ClearData();
+  auto &tensor_desc = dst.MutableTensorDesc();
+  tensor_desc.SetShape(shape);
+  tensor_desc.SetFormat(src.GetFormat().GetStorageFormat());
+  tensor_desc.SetDataType(src.GetDataType());
+  tensor_desc.SetOriginShape(origin_shape);
+  tensor_desc.SetOriginFormat(src.GetFormat().GetOriginFormat());
+  tensor_desc.SetOriginDataType(src.GetDataType());
+  GE_ASSERT_TRUE(src.GetPlacement() <= gert::TensorPlacement::kTensorPlacementEnd);
+  tensor_desc.SetPlacement(kRtPlacementToPlacement[src.GetPlacement()]);
+  GELOGD("Transed rt_tensor %s to ge_tensor %s", RtTensorDescToString(src).c_str(),
+         GeTensorDescToString(tensor_desc).c_str());
+  return SUCCESS;
+}
+
 Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs, std::vector<Tensor> &dsts,
                                                bool with_value) {
   dsts.resize(srcs.size());

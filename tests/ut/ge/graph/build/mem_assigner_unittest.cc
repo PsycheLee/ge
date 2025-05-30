@@ -2818,6 +2818,9 @@ TEST_F(UtestMemoryAssignerTest, MemoryBlockTest1) {
   block->is_zero_copy_ = false;
   block->AddZeroCopyLifeReuseBlock(*block2);
   EXPECT_FALSE(block->is_zero_copy_);
+
+  block2->real_size_list_ = {};
+  block->AddZeroCopyLifeReuseBlock(*block2);
   delete block;
   delete block2;
 }

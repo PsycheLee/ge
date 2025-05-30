@@ -116,7 +116,7 @@ TEST_F(ExecutorSubscribersSchedulerUT, AddSubscriberMakeEnable_Ok) {
   ess.Init(extend_info);
   GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0UL);
   GlobalDumper::GetInstance()->SetEnableFlags(0UL);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_FALSE(ess.IsEnable());
   ess.AddSubscriber<TestSubscriber>();
   EXPECT_TRUE(ess.IsEnable());
@@ -264,12 +264,12 @@ TEST_F(ExecutorSubscribersSchedulerUT, GetSubcriber_GetWorkingBuiltInSubscriber_
   GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
       BuiltInSubscriberUtil::BuildEnableFlags<ProfilingType>({ProfilingType::kCannHost}));
   GlobalDumper::GetInstance()->SetEnableFlags(1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto subscriber = ssh.GetSubscriber(kMainExeGraph);
   EXPECT_EQ(reinterpret_cast<::SubscriberFunc>(subscriber.callback),
             reinterpret_cast<::SubscriberFunc>(ExecutorSubscribersScheduler::OnExecuteEvent));
   EXPECT_EQ(ssh.GetWorkingSubscribers().size(), 3);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   GlobalDumper::GetInstance()->SetEnableFlags(0);
 }
@@ -277,12 +277,12 @@ TEST_F(ExecutorSubscribersSchedulerUT, GetSubcriber_GetWorkingBuiltInSubscriber_
 TEST_F(ExecutorSubscribersSchedulerUT, GetSubcriber_GetWorkingBuiltInSubscriber_WithSingleSubscribersEnabled) {
   ExecutorSubscribersScheduler ssh{};
   ssh.Init(nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto subscriber = ssh.GetSubscriber(kInitExeGraph);
   EXPECT_EQ(reinterpret_cast<::SubscriberFunc>(subscriber.callback),
             reinterpret_cast<::SubscriberFunc>(ExecutorTracer::OnExecuteEvent));
   EXPECT_EQ(ssh.GetWorkingSubscribers().size(), 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(ExecutorSubscribersSchedulerUT, GetSubcriber_OnExecuteEventSuccess_DisabledFuncWorkOnMainSubgraph) {

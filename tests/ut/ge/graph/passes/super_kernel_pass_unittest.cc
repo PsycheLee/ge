@@ -18,7 +18,6 @@
 namespace ge {
 bool has_sk = false;
 namespace {
-const std::string super_scope_key = "_super_kernel_scope";
 class SuperKernelPassTest : public testing::Test {
  protected:
   void SetUp() {}
@@ -77,8 +76,10 @@ class SuperKernelPassTest : public testing::Test {
     AttrUtils::SetListInt(transdata2->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
     AttrUtils::SetListInt(netoutput->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
 
-    AttrUtils::SetStr(transdata1->GetOpDesc(), super_scope_key, "scope_1");
-    AttrUtils::SetStr(transdata2->GetOpDesc(), super_scope_key, "scope_1");
+    AttrUtils::SetStr(transdata1->GetOpDesc(), "_super_kernel_scope", "scope_1");
+    AttrUtils::SetInt(transdata1->GetOpDesc(), "supportSuperKernel", 1);
+    AttrUtils::SetStr(transdata2->GetOpDesc(), "_super_kernel_scope", "scope_1");
+    AttrUtils::SetInt(transdata2->GetOpDesc(), "supportSuperKernel", 1);
     return builder.GetGraph();
   }
 
@@ -120,9 +121,11 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_run_stream_id_not_equal) {
   auto trans1_node = graph->FindNode("transdata1");
   EXPECT_NE(trans1_node, nullptr);
   trans1_node->GetOpDesc()->SetStreamId(0);
+  trans1_node->GetOpDesc()->DelAttr("supportSuperKernel");
   auto trans2_node = graph->FindNode("transdata2");
   EXPECT_NE(trans2_node, nullptr);
   trans2_node->GetOpDesc()->SetStreamId(1);
+  trans2_node->GetOpDesc()->DelAttr("supportSuperKernel");
   SuperKernelPass super_kernel_pass;
   Status ret = super_kernel_pass.Run(graph);
   EXPECT_EQ(ret, SUCCESS);
@@ -132,15 +135,15 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_run_stream_id_not_equal) {
       sk_node = node;
     }
   }
-  EXPECT_NE(sk_node, nullptr);
+  EXPECT_EQ(sk_node, nullptr);
   ComputeGraphPtr sub_graph;
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_verify_single_stream_not_match) {
   DEF_GRAPH(g1) {
-    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto cast1= OP_CFG(CAST).Attr("_super_kernel_scope", "scope1");
+    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 1);
     const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 1);
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
@@ -176,14 +179,14 @@ TEST_F(SuperKernelPassTest, super_kernel_verify_single_stream_not_match) {
       sk_node = node;
     }
   }
-  EXPECT_EQ(sk_node, nullptr);
+  EXPECT_NE(sk_node, nullptr);
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_cmo_scene) {
   DEF_GRAPH(g1) {
-      const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
-      const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-      const auto cast1= OP_CFG(CAST).Attr("_super_kernel_scope", "scope1");
+      const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
       const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
       const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
       CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
@@ -247,17 +250,17 @@ TEST_F(SuperKernelPassTest, super_kernel_cmo_scene) {
 TEST_F(SuperKernelPassTest, super_kernel_multi_stream_no_fusion) {
   DEF_GRAPH(g1) {
       const auto ffn1_1 = OP_CFG("Ffn");
-      const auto hcom_all_gather1 = OP_CFG(HCOMALLGATHER).Attr("_super_kernel_scope", "scope1");
+      const auto hcom_all_gather1 = OP_CFG(HCOMALLGATHER).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
       const auto attn1_1 = OP_CFG("Attn");
-      const auto hcom_reduce_scatter1 = OP_CFG(HCOMREDUCESCATTER).Attr("_super_kernel_scope", "scope1");
-      const auto ffn1_2 = OP_CFG("Ffn").Attr("_super_kernel_scope", "scope1");
+      const auto hcom_reduce_scatter1 = OP_CFG(HCOMREDUCESCATTER).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto ffn1_2 = OP_CFG("Ffn").Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1").Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine");
       const auto attn1_2 = OP_CFG("Attn");
 
       const auto attn2_1 = OP_CFG("Attn");
-      const auto ffn2_1 = OP_CFG("Ffn").Attr("_super_kernel_scope", "scope1");
-      const auto hcom_all_gather2 = OP_CFG(HCOMALLGATHER);
-      const auto attn2_2 = OP_CFG("Attn").Attr("_super_kernel_scope", "scope1");
-      const auto hcom_reduce_scatter2 = OP_CFG(HCOMREDUCESCATTER).Attr("_super_kernel_scope", "scope1");
+      const auto ffn2_1 = OP_CFG("Ffn").Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1").Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine");
+      const auto hcom_all_gather2 = OP_CFG(HCOMALLGATHER).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto attn2_2 = OP_CFG("Attn").Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1").Attr("_ge_attr_op_kernel_lib_name", "AIcoreEngine");
+      const auto hcom_reduce_scatter2 = OP_CFG(HCOMREDUCESCATTER).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
       const auto ffn2_2 = OP_CFG("Ffn");
 
       const auto send1_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
@@ -319,16 +322,20 @@ TEST_F(SuperKernelPassTest, super_kernel_multi_stream_no_fusion) {
   rcv2_2->GetOpDesc()->SetStreamId(2);
 
   SuperKernelPass super_kernel_pass;
+  dlog_setlevel(0,0,0);
   auto ret = super_kernel_pass.Run(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 
   NodePtr sk_node;
+  size_t sk_cnt = 0;
   for (auto &node : compute_graph->GetDirectNode()) {
     if (node->GetType() == "SuperKernel") {
       sk_node = node;
+      sk_cnt++;
     }
   }
-  EXPECT_EQ(sk_node, nullptr);
+  EXPECT_NE(sk_node, nullptr);
+  EXPECT_EQ(sk_cnt, 2);
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
@@ -346,10 +353,12 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
   auto trans3_node = compute_graph->FindNode("trans3");
   auto trans4_node = compute_graph->FindNode("trans4");
 
-  AttrUtils::SetStr(trans1_node->GetOpDesc(), super_scope_key, "scope_1");
+  AttrUtils::SetStr(trans1_node->GetOpDesc(), "_super_kernel_scope", "scope_1");
+  AttrUtils::SetInt(trans1_node->GetOpDesc(), "supportSuperKernel", 1);
 
   SuperKernelPass super_kernel_pass;
-  AttrUtils::SetStr(trans2_node->GetOpDesc(), super_scope_key, "scope_1");
+  AttrUtils::SetStr(trans2_node->GetOpDesc(), "_super_kernel_scope", "scope_1");
+  AttrUtils::SetInt(trans2_node->GetOpDesc(), "supportSuperKernel", 1);
   auto ret = super_kernel_pass.Run(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
   NodePtr sk_node;
@@ -358,11 +367,14 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
       sk_node = node;
     }
   }
-  EXPECT_EQ(sk_node, nullptr);
+  EXPECT_NE(sk_node, nullptr);
 
-  AttrUtils::SetStr(reshape_node->GetOpDesc(), super_scope_key, "scope_1");
-  AttrUtils::SetStr(trans3_node->GetOpDesc(), super_scope_key, "scope_2");
-  AttrUtils::SetStr(trans4_node->GetOpDesc(), super_scope_key, "scope_2");
+  AttrUtils::SetStr(reshape_node->GetOpDesc(), "_super_kernel_scope", "scope_1");
+  AttrUtils::SetInt(reshape_node->GetOpDesc(), "supportSuperKernel", 1);
+  AttrUtils::SetStr(trans3_node->GetOpDesc(), "_super_kernel_scope", "scope_2");
+  AttrUtils::SetInt(trans3_node->GetOpDesc(), "supportSuperKernel", 1);
+  AttrUtils::SetStr(trans4_node->GetOpDesc(), "_super_kernel_scope", "scope_2");
+  AttrUtils::SetInt(trans4_node->GetOpDesc(), "supportSuperKernel", 1);
   ret = super_kernel_pass.Run(compute_graph);
   size_t super_cnt = 0;
   for (auto &node : compute_graph->GetDirectNode()) {
@@ -371,7 +383,7 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
       ++super_cnt;
     }
   }
-  EXPECT_EQ(super_cnt, 2);
+  EXPECT_EQ(super_cnt, 3);
   EXPECT_NE(sk_node, nullptr);
   ComputeGraphPtr sub_graph;
   sub_graph = sk_node->GetOpDesc()->TryGetExtAttr("_sk_sub_graph", sub_graph);
@@ -380,9 +392,9 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_multi_scope) {
 
 TEST_F(SuperKernelPassTest, super_kernel_ringing) {
   DEF_GRAPH(g1) {
-    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto hcom_reduce_scatter_2 = OP_CFG(HCOMREDUCESCATTER);
 
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
@@ -426,9 +438,9 @@ TEST_F(SuperKernelPassTest, super_kernel_two_graph) {
   EXPECT_TRUE(sub_graph->GetDirectNodesSize() == 4);
 
   DEF_GRAPH(g1) {
-    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto cast1= OP_CFG(CAST).Attr("_super_kernel_scope", "scope1");
+    const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto cast1= OP_CFG(CAST).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
     const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
     const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
@@ -491,17 +503,17 @@ TEST_F(SuperKernelPassTest, super_kernel_two_graph) {
 
 TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_end) {
   DEF_GRAPH(g1) {
-    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-    const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope2");
-    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope2");
-    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope2");
+    const auto matmul_2 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope2");
+    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope2");
+    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope2");
 
-    const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
-    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
-    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+    const auto matmul_3 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
 
     const auto send_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
     const auto rcv_1 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
@@ -595,17 +607,17 @@ TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_end) {
 
 TEST_F(SuperKernelPassTest, super_kernel_two_sk_sync_split_logic_stream) {
   DEF_GRAPH(g1) {
-      const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-      const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-      const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+      const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-      const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-      const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-      const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+      const auto matmul_2 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+      const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-      const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
-      const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
-      const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+      const auto matmul_3 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+      const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+      const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
 
       const auto send_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
       const auto rcv_1 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);

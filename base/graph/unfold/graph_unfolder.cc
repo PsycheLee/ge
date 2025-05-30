@@ -58,7 +58,7 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ge::ComputeGraphPt
                                                         ge::ComputeGraphPtr &merged_graph,
                                                         const ge::ComputeGraphPtr &root_graph,
                                                         const ge::NodePtr &node,
-                                                        const uint32_t &depth) {
+                                                        const uint32_t depth) {
   GE_ASSERT_NOTNULL(sub_graph);
   if (!sub_graph->GetGraphUnknownFlag()) {
     (void)merged_graph->AddNode(node);
@@ -86,7 +86,7 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ge::ComputeGraphPt
   GE_CHK_STATUS_RET_NOLOG(UnfoldSubgraph(root_graph, sub_graph, merged_graph, depth + 1U));
   GELOGD("[%s] Done merging subgraph. remove it from root graph", sub_graph->GetName().c_str());
   auto anchors = node->GetAllInDataAnchors();
-  std::for_each(anchors.begin(), anchors.end(), [](ge::InDataAnchorPtr &anchor)->void {
+  (void)std::for_each(anchors.begin(), anchors.end(), [](ge::InDataAnchorPtr &anchor)->void {
     return anchor->UnlinkAll();
   });
   root_graph->RemoveSubgraph(sub_graph->GetName());
@@ -97,7 +97,7 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ge::ComputeGraphPt
 ge::Status GraphUnfolder::UnfoldControlNodeSubgraph(const std::vector<ge::ComputeGraphPtr> &subgraphs,
                                                     const ge::ComputeGraphPtr &root_graph,
                                                     const ge::NodePtr &node,
-                                                    const uint32_t &depth) {
+                                                    const uint32_t depth) {
   for (size_t i = 0UL; i < subgraphs.size(); i++) {
     GE_CHECK_NOTNULL(subgraphs[i]);
     if (!subgraphs[i]->GetGraphUnknownFlag()) {
@@ -111,7 +111,7 @@ ge::Status GraphUnfolder::UnfoldControlNodeSubgraph(const std::vector<ge::Comput
     GE_CHECK_NOTNULL(temp_graph);
     GE_ASSERT_SUCCESS(UnfoldSubgraph(root_graph, subgraphs[i], temp_graph, depth + 1U));
     GE_ASSERT_SUCCESS(MarkGraphNodeIndex(temp_graph));
-    GE_ASSERT_SUCCESS(ge::NodeUtils::SetSubgraph(*node, i, temp_graph));
+    GE_ASSERT_SUCCESS(ge::NodeUtils::SetSubgraph(*node, static_cast<uint32_t>(i), temp_graph));
     root_graph->RemoveSubgraph(subgraphs[i]->GetName());
   }
   return ge::SUCCESS;
@@ -258,7 +258,7 @@ ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::No
       const auto &dst_node = peer_in_data_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(dst_node);
       const auto &in_nodes = dst_node->GetInAllNodes();
-      bool is_data = std::all_of(in_nodes.begin(), in_nodes.end(), [](const ge::NodePtr &n) {
+      const bool is_data = std::all_of(in_nodes.begin(), in_nodes.end(), [](const ge::NodePtr &n) {
         return n->GetType() == ge::DATA;
       });
       if (is_data) {

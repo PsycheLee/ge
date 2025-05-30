@@ -119,7 +119,7 @@ ge::Status GeApi::LoadGraph(const uint32_t graph_id, const std::map<ge::AscendSt
 }
 
 std::unique_ptr<GeApi> GeApi::NewSession(const std::map<ge::AscendString, ge::AscendString> &options) {
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   auto new_ge_api = ge::MakeUnique<CacheEngineGeApi>();
   return new_ge_api;
 }

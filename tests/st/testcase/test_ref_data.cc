@@ -474,7 +474,7 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic
 class RefDataSt : public testing::Test {
  protected:
   void SetUp() {
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
     ge_env.InstallDefault();
   }
   void TearDown() {

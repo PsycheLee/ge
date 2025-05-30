@@ -3459,7 +3459,7 @@ TEST_F(AtcCommonSTest, distribute_model_multiple_pb_graphs) {
 }
 
 TEST_F(AtcCommonSTest, CheckDisplayModelInfo_Failed) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   ReInitGe();
 
   auto om_path = PathJoin(GetRunPath().c_str(), "temp");
@@ -3480,6 +3480,6 @@ TEST_F(AtcCommonSTest, CheckDisplayModelInfo_Failed) {
   int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
   ReInitGe();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 }

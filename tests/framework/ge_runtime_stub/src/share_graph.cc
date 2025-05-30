@@ -9887,6 +9887,164 @@ ComputeGraphPtr ShareGraph::IfCondByShapeGraph(bool by_rank) {
   return main_graph;
 }
 
+/*
+ *                             +-----------+  +-----------+
+ *                             |Then Graph |  |Else Graph |
+ *       NetOutput             |           |  |           |
+ *           |                 | NetOutput |  | NetOutput |
+ *          if <----------->   |   |       |  |   |       |
+ *           |                 | Cast      |  |  Cast     |
+ *           |-----add         |   |       |  |   |       |
+ *        /    \    |          | Data      |   | DATA     |
+ * pred(Data)  input(Data)     |           |  |           |
+ *                             +-----------+  +-----------+
+ */
+ComputeGraphPtr ShareGraph::BuildNeedInsertCastGraphWithSubgraph() {
+  auto main_graph = [&]() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("pred", "Data")->NODE("if", "If")->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("input0", "Data")->NODE("add0", "Add"));
+      CHAIN(NODE("input1", "Data")->EDGE(0, 1)->NODE("add0", "Add"));
+      CHAIN(NODE("add0", "Add")->EDGE(0, 1)->NODE("if", "If"));
+    };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  const auto data_desc0 = main_graph->FindNode("pred")->GetOpDesc();
+  ge::AttrUtils::SetInt(data_desc0, "index", 0);
+  data_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc0->MutableInputDesc(0)->SetShape(GeShape());
+  data_desc0->MutableInputDesc(0)->SetOriginShape(GeShape());
+  data_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc0->MutableOutputDesc(0)->SetShape(GeShape());
+  data_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape());
+
+  const auto data_desc1 = main_graph->FindNode("input0")->GetOpDesc();
+  ge::AttrUtils::SetInt(data_desc1, "index", 1);
+  data_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc1->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  data_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  data_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc1->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  data_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+
+  const auto data_desc2 = main_graph->FindNode("input1")->GetOpDesc();
+  ge::AttrUtils::SetInt(data_desc2, "index", 2);
+  data_desc2->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc2->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  data_desc2->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  data_desc2->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  data_desc2->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  data_desc2->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto add_node = main_graph->FindFirstNodeMatchType("Add");
+  add_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  add_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  add_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  add_node->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_FLOAT16);
+  add_node->GetOpDesc()->MutableInputDesc(1)->SetShape(GeShape({4, 4}));
+  add_node->GetOpDesc()->MutableInputDesc(1)->SetOriginShape(GeShape({4, 4}));
+  add_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  add_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  add_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto if_node = main_graph->FindFirstNodeMatchType("If");
+
+  auto then_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data_then", "Data")->NODE("relu", "Relu")->NODE("then_NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+
+  then_graph->SetName("then");
+  auto data_node = then_graph->FindFirstNodeMatchType("Data");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto relu_node = then_graph->FindFirstNodeMatchType("Relu");
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto then_output_node = then_graph->FindNode("then_NetOutput");
+  then_output_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  then_output_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  then_output_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto else_graph = []() {
+    DEF_GRAPH(g) {
+      CHAIN(NODE("data_else", "Data")->NODE("relu1", "Relu")->NODE("else_NetOutput", "NetOutput"));
+    };
+    return ToComputeGraph(g);
+  }();
+
+  else_graph->SetName("else");
+  data_node = else_graph->FindFirstNodeMatchType("Data");
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  relu_node = else_graph->FindFirstNodeMatchType("Relu");
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  relu_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  auto else_output_node = else_graph->FindNode("else_NetOutput");
+  else_output_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  else_output_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  else_output_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  then_graph->SetParentGraph(main_graph);
+  then_graph->SetParentNode(if_node);
+  else_graph->SetParentGraph(main_graph);
+  else_graph->SetParentNode(if_node);
+
+  main_graph->AddSubgraph(then_graph);
+  main_graph->AddSubgraph(else_graph);
+  if_node->GetOpDesc()->AddSubgraphName("then");
+  if_node->GetOpDesc()->AddSubgraphName("else");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(0, "then");
+  if_node->GetOpDesc()->SetSubgraphInstanceName(1, "else");
+  if_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  if_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape());
+  if_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape());
+  if_node->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_FLOAT16);
+  if_node->GetOpDesc()->MutableInputDesc(1)->SetShape(GeShape({4, 4}));
+  if_node->GetOpDesc()->MutableInputDesc(1)->SetOriginShape(GeShape({4, 4}));
+  if_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  if_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({4, 4}));
+  if_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({4, 4}));
+
+  main_graph->TopologicalSorting();
+
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"if"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  net_output->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  net_output->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({4, 4}));
+  net_output->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({4, 4}));
+  return main_graph;
+}
+
 ge::ComputeGraphPtr ShareGraph::IfCondGraphWithRefdata() {
   auto main_graph = [&]() {
     DEF_GRAPH(g) {

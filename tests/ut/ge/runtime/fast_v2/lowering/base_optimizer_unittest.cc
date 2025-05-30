@@ -52,10 +52,10 @@ TEST_F(BaseOptimizerUT, Run_Exit_ExceedsMaxTurnCount) {
   optimizer.AddPass("Test", std::unique_ptr<bg::Pass>(new AlwaysChangedPass));
   auto graph = std::make_shared<ge::ExecuteGraph>("graph");
   // set info log level to test PrintChangedPasses
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   bool changed = false;
   ASSERT_EQ(optimizer.Run(graph.get(), changed), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(changed);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 }  // namespace gert

@@ -1004,12 +1004,12 @@ TEST_F(EmbeddingServicePassTest, ContainsAdamAndLrNode_Success) {
 
 // test sgd optimizer
 TEST_F(EmbeddingServicePassTest, ContainsApplySgdNode_Success) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto graph = BuildApplySgdComputeGraph(false, true);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 // test rmsprop optimizer
@@ -1043,14 +1043,14 @@ TEST_F(EmbeddingServicePassTest, ContainsFindAndApplyAdamWNodes_Success) {
 }
 
 TEST_F(EmbeddingServicePassTest, ContainsFindAndTwoApplyAdamNodes_Success) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto graph = BuildTwoApplyAdamComputeGraph(false);
   auto graph1 = BuildTwoApplyAdamComputeGraph(true);
   EmbeddingServicePass embedding_service_pass;
   EXPECT_EQ(embedding_service_pass.Run(graph), SUCCESS);
   EXPECT_NE(graph->FindFirstNodeMatchType(HCOMCOLLREMOTEUPDATEPAIRED), nullptr);
   EXPECT_EQ(embedding_service_pass.Run(graph1), FAILED);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(EmbeddingServicePassTest, ContainsFakeFindAndApplyAdamNodes_Success) {

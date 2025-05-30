@@ -91,7 +91,7 @@ graphStatus InferShape4BiasAddGrad(gert::InferSymbolShapeContext *context) {
   auto data_format = attrs->GetStr(0);
   GE_ASSERT_NOTNULL(data_format);
   std::vector<int64_t> reduce_axes;
-  if (strcmp(data_format, "NCHW") && strcmp(data_format, "NHWC")) {
+  if (strcmp(data_format, "NCHW") != 0 && strcmp(data_format, "NHWC") != 0) {
     GELOGE(PARAM_INVALID, "data_format should be NHWC or NCHW");
     return ge::PARAM_INVALID;
   }

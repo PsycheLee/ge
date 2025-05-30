@@ -41,6 +41,7 @@
 
 #include <graph/manager/graph_manager.h>
 #include <graph/optimize/symbolic/shape_env_guarder.h>
+#include "graph/optimize/autofuse/autofuse_optimize.h"
 
 namespace ge {
 class SymbolizeValueST : public testing::Test {
@@ -248,9 +249,9 @@ TEST_F(SymbolizeValueST, test_symbolize_value_and_repeat_infer) {
   vector<uint64_t> data_uint64(16, 2);
   tensor4.SetData(reinterpret_cast<uint8_t *>(data_uint64.data()), data_uint64.size() * sizeof(uint64_t));
 
-  GraphManager graph_manager;
-  auto ret = graph_manager.AutoFuseForGraph(graph, {tensor0, tensor1, tensor2, tensor3, tensor4});
-  ASSERT_EQ(ret, GRAPH_SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, {tensor0, tensor1, tensor2, tensor3, tensor4}), ge::GRAPH_SUCCESS);
+
   auto shape_env = graph->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env, nullptr);
   ShapeEnvGuarder guarder(shape_env);  // 此处是为了用例最后校验hint，需要保证有shape_env

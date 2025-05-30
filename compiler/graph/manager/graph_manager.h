@@ -258,8 +258,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status PaRemapped(const GraphId graph_id, const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
-  
-  Status AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
+
   // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
   void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
   Status SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) const;
@@ -271,10 +270,6 @@ class GraphManager : public ProcessNodeEngineImpl {
     GraphBuilder builder;
   };
 
-  Status AbnormalReshapeRecovery(ge::ComputeGraphPtr &compute_graph) const;
-  Status InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const;
-  Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const;
-  Status GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) const;
   void UpdateDynamicParams(std::string &input_shape, std::string &dynamic_dims, int32_t &dynamic_node_type,
                            const std::map<std::string, std::string> &graph_options) const;
   void AddGraphNode(GraphId graph_id, const GraphNodePtr &graph_node);

@@ -11,7 +11,6 @@
 
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
-#include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 
@@ -19,6 +18,7 @@ namespace ge {
 namespace {
 const std::string kSymbolInferShapeCacheKey = "_symbol_infer_shape_merge_key";
 const std::string kAllSymbolNum = "_all_symbol_num";
+constexpr char const *kCastInsertBeforeAutoFuse = "_is_insert_before_autofuse";
 
 /**
  * 仅针对autofuse节点，key相同的autofuse在lowring时的infershape阶段可以merge，使用同一个infershape节点

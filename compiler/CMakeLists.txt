@@ -174,6 +174,7 @@ set(COMPILER_SRC_LIST
     "graph/manager/util/graph_optimize_utility.cc"
     "graph/optimize/graph_optimize.cc"
     "graph/optimize/mem_rw_conflict_optimize.cc"
+    "graph/optimize/autofuse/autofuse_optimize.cc"
     "graph/optimize/summary_optimize.cc"
     "graph/partition/base_partitioner.cc"
     "graph/partition/dynamic_shape_partition.cc"

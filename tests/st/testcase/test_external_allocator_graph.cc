@@ -436,7 +436,7 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_and_execute_success) 
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
 
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
@@ -451,7 +451,7 @@ TEST_F(ExternalAllocatorGraphTest, dynamic_multi_batch_run_and_execute_success) 
 
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   MemManager::Instance().Finalize();
@@ -535,7 +535,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_success) {
   options.emplace("ge.exec.hostInputIndexes", "0");
 
   Session session(options);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSwitchMergeGraph();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto data_node = compute_graph->FindNode("data_1");
@@ -594,7 +594,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_success) {
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
 
@@ -613,7 +613,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_success) {
   options.emplace("ge.exec.hostInputIndexes", "0");
 
   Session session(options);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSwitchMergeGraph();
 
   // 构造校大的host内存，走非pice流程
@@ -687,7 +687,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_success) {
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   remove(save_path.c_str());
@@ -706,7 +706,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_pcie_success) {
   options.emplace("ge.exec.hostInputIndexes", "1");
 
   Session session(options);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSwitchMergeGraph();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
@@ -801,7 +801,7 @@ TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_pcie_success) {
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   remove(save_path.c_str());
@@ -818,7 +818,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   options.emplace("ge.exec.frozenInputIndexes", "1000");
   options.emplace("ge.socVersion", "Ascend910B1");
   Session session(options);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSwitchMergeGraph();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
@@ -899,7 +899,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   remove(save_path.c_str());
@@ -920,7 +920,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   options.emplace("ge.exec.frozenInputIndexes", "1000");
   options.emplace("ge.socVersion", "Ascend910B1");
   Session session(options);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto graph = ShareGraph::BuildSwitchMergeGraph();
   uint32_t graph_id = 1;
   session.AddGraph(graph_id, graph);
@@ -998,7 +998,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
   EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   remove(save_path.c_str());

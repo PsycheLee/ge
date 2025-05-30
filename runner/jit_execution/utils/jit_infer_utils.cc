@@ -18,14 +18,10 @@ namespace ge {
 GraphPrepare JitInferUtils::graph_prepare;
 GraphOptimize JitInferUtils::graph_optimize;
 
-Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs,
+Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
-  std::vector<GeTensor> graph_inputs;
-  for (unsigned int i = 0; i < inputs.size(); i++)
-    graph_inputs.emplace_back(TensorTransUtils::TransRtTensorToGeTensor(inputs[i]));
-
-  PrepareBeforeInferSymbol(graph, graph_inputs);
-  InferGraphAndGetInferredNodes(graph, graph_inputs, infered_nodes);
+  PrepareBeforeInferSymbol(graph, inputs);
+  InferGraphAndGetInferredNodes(graph, inputs, infered_nodes);
   return SUCCESS;
 }
 
@@ -106,7 +102,7 @@ Status JitInferUtils::InferGraphAndGetInferredNodes(const ComputeGraphPtr &graph
   SymbolicShapeInference symbolic_shape_inference;
   GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
   std::vector<NodePtr> uninfered_nodes;
-  for (auto &node : graph->GetAllNodes()) {
+  for (auto &node : graph->GetDirectNode()) {
     auto op_desc = node->GetOpDesc();
     size_t empty_input_count = 0u;
     for (size_t i = 0U; i < op_desc->GetAllInputsDescPtr().size(); ++i) {

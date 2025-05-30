@@ -1163,7 +1163,7 @@ TEST_F(CannProfilerST, CannProfiling_test_l2mix_blockdim) {
 }
 
 TEST_F(CannProfilerST, CannProfiling_HostAicpu_Normal) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost, ProfilingType::kTaskTime, ProfilingType::kDevice});
   ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestProfilingHost, 2, 1, 0, 1);
   ge::diagnoseSwitch::DisableProfiling();
@@ -1172,7 +1172,7 @@ TEST_F(CannProfilerST, CannProfiling_HostAicpu_Normal) {
 }
 
 TEST_F(CannProfilerST, CannProfiling_davinci_model_report) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   ge::EXPECT_DefaultProfilingTestWithExpectedCallTimes(CannProfilerST::TestDavinciModelReport, 2, 4, 4, 2);
 }
 }  // namespace gert

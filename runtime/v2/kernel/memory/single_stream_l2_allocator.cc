@@ -29,7 +29,11 @@ SingleStreamL2Allocator::~SingleStreamL2Allocator() noexcept {
     if (free_set.count(block) > 0U) {
       continue;
     }
-    BirthRecycle(block);
+    try {
+      BirthRecycle(block);
+    } catch (const std::exception &ex) {
+      GELOGE(ge::FAILED, "BirthRecycle has exception %s", ex.what());
+    }
   }
 }
 

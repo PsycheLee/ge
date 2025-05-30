@@ -45,11 +45,11 @@ class GraphUnfolder {
                                                     ge::ComputeGraphPtr &merged_graph,
                                                     const ge::ComputeGraphPtr &root_graph,
                                                     const ge::NodePtr &node,
-                                                    const uint32_t &depth);
+                                                    const uint32_t depth);
     static ge::Status UnfoldControlNodeSubgraph(const std::vector<ge::ComputeGraphPtr> &subgraphs,
                                                 const ge::ComputeGraphPtr &root_graph,
                                                 const ge::NodePtr &node,
-                                                const uint32_t &depth);
+                                                const uint32_t depth);
     static ge::Status MarkGraphNodeIndex(const ge::ComputeGraphPtr &merged_graph);
 };
 }

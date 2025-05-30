@@ -68,6 +68,7 @@
 #include "graph/build/memory/checker/atomic_clean_checker.h"
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
+#include "graph/optimize/autofuse/autofuse_optimize.h"
 
 using namespace std;
 using namespace ge;
@@ -1491,20 +1492,22 @@ TEST_F(GraphCompilerTest, test_build_with_engine_partition_with_attr_group_copye
 TEST_F(GraphCompilerTest, test_build_super_kernel) {
   MockAIcoreEngineEnGenerateTask();
   auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
-      .Attr("_super_kernel_scope", "scope1");
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
   auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
       .Attr("_super_kernel_scope", "scope1");
 
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
   auto data1 = OP_CFG(DATA);
   auto data2 = OP_CFG(DATA);
-  auto print = OP_CFG("Print");
   DEF_GRAPH(g1) {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
     CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
-    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("Print", print));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("relu", relu));
   };
   auto graph = ToGeGraph(g1);
   map<AscendString, AscendString> options;
@@ -1512,6 +1515,7 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
   session.AddGraph(1, graph, options);
 
   std::vector<InputTensorInfo> inputs;
+  dlog_setlevel(1,1,1);
   auto ret = session.CompileGraph(1);
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -1521,17 +1525,17 @@ TEST_F(GraphCompilerTest, test_build_super_kernel_cmo) {
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
 
   DEF_GRAPH(g1) {
-    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-    const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_2 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-    const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
-    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
-    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+    const auto matmul_3 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
 
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
         NODE("dequant_1", dequant_1)->EDGE(0, 0)->
@@ -6078,8 +6082,9 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   auto asc_node = graph->FindFirstNodeMatchType("AscBackend");
   EXPECT_NE(asc_node, nullptr);
@@ -6140,8 +6145,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
@@ -6152,6 +6157,68 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
               "success");
   };
 
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious_with_subgraph) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = gert::ShareGraph::BuildNeedInsertCastGraphWithSubgraph();
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td0;
+  inputs.emplace_back(td0);
+  GeTensorDesc td1;
+  td1.SetShape((GeShape({4, 4})));
+  td1.SetOriginShape((GeShape({4, 4})));
+  inputs.emplace_back(td1);
+  GeTensorDesc td2;
+  td2.SetShape((GeShape({4, 4})));
+  td2.SetOriginShape((GeShape({4, 4})));
+  inputs.emplace_back(td2);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
+
+  EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
+    {{"Data", 3},
+    {"Add", 1},
+    {"If", 1},
+    {"NetOutput", 1}}),
+    "success");
+
+  for (const auto &subgraph: graph->GetAllSubgraphs()) {
+    EXPECT_EQ(gert::SummaryChecker(subgraph).StrictDirectNodeTypes(
+        {{"Data", 1},
+        {"Relu", 1},
+        {"NetOutput", 1}}),
+        "success");
+  }
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
@@ -6191,8 +6258,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
   td0.SetShape((GeShape({1, 1, 4, 4})));
   td0.SetOriginShape((GeShape({1, 1, 4, 4})));
   inputs.emplace_back(td0);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
   CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
       {{"Reshape", 2},
@@ -6274,8 +6341,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
   inputs.emplace_back(td0);
   inputs.emplace_back(td1);
 
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
@@ -6310,8 +6377,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
 
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   auto data_node = graph->FindFirstNodeMatchType(DATA);
   EXPECT_NE(data_node, nullptr);

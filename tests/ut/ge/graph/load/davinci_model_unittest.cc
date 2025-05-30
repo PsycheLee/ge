@@ -140,7 +140,7 @@ void TestNnExecute() {
 
   ProfilingManager::Instance().device_id_.emplace_back(0);
   model.task_list_.resize(1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(model.NnExecute(stream, false, input_data, output_data,
             input_tensor, output_tensor), SUCCESS);
 
@@ -154,7 +154,7 @@ void TestNnExecute() {
   input_data.blobs[0].length = 128;  // 128 not enough.
   EXPECT_NE(model.NnExecute(stream, false, input_data, output_data,
             input_tensor, output_tensor), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 void TestNnExecuteWithGertTensor() {
@@ -2927,7 +2927,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
     op_desc->SetSrcIndex( { 0 } );
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
   InputData input_data;
@@ -3089,7 +3089,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
     op_desc->SetSrcIndex( { 0 } );
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
 
@@ -3128,7 +3128,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
   model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,1));
   EXPECT_EQ(model.UpdateAllNodeArgs(input_data, output_data,
             ge_inputs, ge_outputs), SUCCESS);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
@@ -3207,7 +3207,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   }
 
   model.Assign(ge_model);
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   std::string soc_version = "Ascend910B1";
   std::string short_soc_version = "ascend910B";
   std::string lib_path = "runtime/lib64";
@@ -3241,7 +3241,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   EXPECT_EQ(model.Init(), SUCCESS);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
-  dlog_setlevel(0, 3, 1);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
@@ -3297,7 +3297,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   }
 
   model.Assign(ge_model);
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   std::string soc_version = "Ascend910B1";
   std::string short_soc_version = "ascend910B";
   std::string lib_path = "runtime/lib64";
@@ -3322,7 +3322,7 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   EXPECT_EQ(model.args_manager_.stub_func_, nullptr);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 
-  dlog_setlevel(0, 3, 1);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestDavinciModel, test_GetGeTensorBlobsWithGertTensor) {
@@ -3682,7 +3682,7 @@ TEST_F(UtestDavinciModel, run_with_task_handle_input_data_fail) {
 
 TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
   OutputData data;
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   data.blobs.emplace_back(DataBuffer());
   DavinciModel davinci_model(0, nullptr);
   MemAllocationSlice mem_allocation_slice;
@@ -3735,7 +3735,7 @@ TEST_F(UtestDavinciModel, NoNeedToCopyInputOutputWithGertTensor) {
   mem_allocation0.logical_addr = 0x23;
   davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
   EXPECT_EQ(davinci_model.CopyInputForNoZeroCopy(input_data2, davinci_model.input_indexes_to_copy_info_, tensor), SUCCESS);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(UtestDavinciModel, Test_CheckRtStreamSynchronize) {
@@ -5206,10 +5206,10 @@ TEST_F(UtestDavinciModel, MallocFeatureMapMem_failed) {
   one_fm_mem_info.memory_base = &mem_base_addr;
   one_fm_mem_info.is_fixed_addr_prior = 1;
   model.runtime_param_.fm_memory_infos.push_back(one_fm_mem_info);
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   model.runtime_param_.fixed_mem_base = 10U;
   EXPECT_EQ(model.MallocFeatureMapMem(16), nullptr);
-  dlog_setlevel(0, 3, 1);
+  dlog_setlevel(0, 3, 0);
 
   MemInfo one_fm_mem_info_1;
   one_fm_mem_info_1.memory_type = RT_MEMORY_HBM;
@@ -5220,11 +5220,11 @@ TEST_F(UtestDavinciModel, MallocFeatureMapMem_failed) {
   model.runtime_param_.zero_copy_size = 1024;
   model.runtime_param_.fm_memory_infos.clear();
   model.runtime_param_.fm_memory_infos.push_back(one_fm_mem_info_1);
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   model.runtime_param_.fixed_mem_base = 10U;
   model.runtime_param_.mem_size = 16;
   EXPECT_EQ(model.MallocFeatureMapMem(16), nullptr);
-  dlog_setlevel(0, 3, 1);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestDavinciModel, test_CpuModelPrepareOutput) {
@@ -5549,7 +5549,7 @@ TEST_F(UtestDavinciModel, TestCheckUserAndModelSize) {
   int64_t size = 0;
   int64_t op_size = size + 65;
   model.is_dynamic_ = false;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), false);
 
   size = std::numeric_limits<int64_t>::max() - 63;
@@ -5566,7 +5566,7 @@ TEST_F(UtestDavinciModel, TestCheckUserAndModelSize) {
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), true);
 
   EXPECT_EQ(model.CheckUserAndModelSize(size, op_size, "output"), true);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, TestSktEnable) {
@@ -6164,7 +6164,7 @@ TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
 }
 
 TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group0", (void*)1), GRAPH_SUCCESS);
   EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group1", (void*)2), GRAPH_SUCCESS);
   EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group2", (void*)3), GRAPH_SUCCESS);
@@ -6274,7 +6274,7 @@ TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group2");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, LaunchEventForKfcStreamFailed) {
@@ -6514,7 +6514,7 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
                             gert::kOnDeviceHbm,                                // placement
                             ge::DT_INT32,                              // data type
                             (void *) data_buf_3.get()};
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   InputData input_data;
   OutputData output_data;
 
@@ -6525,7 +6525,7 @@ TEST_F(UtestDavinciModel, test_copy_model_data) {
   model.run_context_.dynamic_shape_dims.push_back(std::vector<int32_t>({1, 2}));
 
   EXPECT_NE(model.CopyModelData(input_tensor, output_tensor), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_ffts_zcpy) {
@@ -6977,7 +6977,7 @@ TEST_F(UtestDavinciModel, test_GenFrozenInputIndex_no_frozen) {
 
 TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty) {
   RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, RT_ERROR_NONE);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
   ProfilingProperties::Instance().is_load_profiling_ = true;
@@ -6993,7 +6993,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
   auto memcpy_node = graph->FindFirstNodeMatchType(MEMCPYASYNC);
   memcpy_node->GetOpDesc()->SetInputOffset({});
 
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
 
@@ -7002,7 +7002,7 @@ TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty
   EXPECT_EQ(static_cast<rtModelTaskType_t>(task_def1.type()), RT_MODEL_TASK_MEMCPY_ASYNC);
   const domi::MemcpyAsyncDef &memcpy_async1 = task_def1.memcpy_async();
   EXPECT_EQ(static_cast<tagRtMemcpyKind>(memcpy_async1.kind()), RT_MEMCPY_DEVICE_TO_DEVICE);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_not_right) {
@@ -7722,9 +7722,9 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   auto mem_allocator1 =
       SessionMemAllocator<ExpandableActiveMemoryAllocator>::Instance().GetMemAllocator(2, 1);
   ASSERT_NE(mem_allocator1, nullptr);
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   auto ptr = mem_allocator1->MallocMemory("test", 60UL * 1024UL);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
   EXPECT_EQ(ptr, nullptr);
   ptr = mem_allocator1->MallocMemory("test", 60UL * 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ptr, nullptr);
@@ -7884,13 +7884,13 @@ TEST_F(UtestDavinciModel, davinci_dump_by_original_name) {
     EXPECT_TRUE(AttrUtils::SetListStr(op_desc, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_addn));
 
     ge::DumpProperties dump_properties;
-    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"addn_ori1", "addn_ori2"});
     dump_properties.SetDumpMode("all");
     //ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
     model.SetDumpProperties(dump_properties);
     EXPECT_TRUE(model.OpNeedDump(op_desc));
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 
     auto &task_def = *model_def->add_task();
     task_def.set_type(RT_MODEL_TASK_KERNEL);
@@ -7985,7 +7985,7 @@ TEST_F(UtestDavinciModel, test_device_id) {
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
   char record_path[MMPA_MAX_PATH] = {};
   mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
@@ -8137,13 +8137,13 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   GetThreadLocalContext().SetGraphOption(options_map);
   mmSetEnv(kEnvRecordPath, "", 1);
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensor_OK) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
   char record_path[MMPA_MAX_PATH] = {};
   mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
@@ -8295,14 +8295,14 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensor_OK) {
   GetThreadLocalContext().SetGraphOption(options_map);
   mmSetEnv(kEnvRecordPath, "", 1);
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
   char record_path[MMPA_MAX_PATH] = {};
   mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
@@ -8448,14 +8448,14 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
   GetThreadLocalContext().SetGraphOption(options_map);
   mmSetEnv(kEnvRecordPath, "", 1);
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
 
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
   char record_path[MMPA_MAX_PATH] = {};
@@ -8630,7 +8630,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
   GetThreadLocalContext().SetGraphOption(options_map);
   mmSetEnv(kEnvRecordPath, "", 1);
   runtime_stub.Clear();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DEnabled) {

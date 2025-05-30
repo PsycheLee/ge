@@ -814,7 +814,7 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
   auto graph = ShareGraph::AicoreGraph();
   GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().SetLevel(DLOG_INFO);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   auto netoutput = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
   ASSERT_NE(netoutput, nullptr);
   auto desc = netoutput->GetOpDesc()->MutableInputDesc(0);
@@ -868,7 +868,7 @@ TEST_F(HybridModelAsyncTest, Test_execute_with_stream_async_with_int4) {
     EXPECT_EQ(output_tensors[i].GetSize(), 1536);
   }
   runtime_stub.GetSlogStub().SetLevel(DLOG_ERROR);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(HybridModelAsyncTest, Test_multi_thread_executor_with_invalid_value) {
@@ -1374,14 +1374,14 @@ class StestHybridRt2Executor : public testing::Test {
     const std::vector<rtMemType_t> mem_type{RT_MEMORY_HBM, RT_MEMORY_P2P_DDR};
     (void) MemManager::Instance().Initialize(mem_type);
     RTS_STUB_SETUP();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() {
     unsetenv("ENABLE_RUNTIME_V2");
     hybrid::NpuMemoryAllocator::Finalize();
     ge::MemManager::Instance().Finalize();
     RTS_STUB_TEARDOWN();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
 };
 TEST_F(StestHybridRt2Executor, run_success) {
@@ -1922,7 +1922,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_iterations_loop_success) {
   var_manager->SetVarMemAutoMalloc(false);
   ge::ScopeGuard guarder([&var_manager]() { var_manager->FreeVarMemory(); });
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(executor.Init(), SUCCESS);
 
   std::string iterations_loop;
@@ -1964,7 +1964,7 @@ TEST_F(StestHybridRt2Executor, run_graph_with_iterations_loop_success) {
 
   EXPECT_LT(abs(result - (2.0f * 10 * 2)), 1.0e-5);
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   ge::diagnoseSwitch::DisableProfiling();
 }
 
