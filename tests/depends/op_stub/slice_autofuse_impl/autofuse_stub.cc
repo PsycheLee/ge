@@ -37,6 +37,13 @@ class GetInputFromGraphDataContext : public InferShapeContext {
   }
 };
 
+class SymbolTilingParseContext : public KernelContext {
+ public:
+  fe::PlatFormInfos *GetPlatFormInfos() {
+    return GetInputValue<fe::PlatFormInfos *>(0);
+  }
+};
+
 uint32_t TilingFunc(TilingSymbolEvalContext *context) {
   auto kernel_context = reinterpret_cast<KernelContext *>(context);
   auto tiling_data_ptr = kernel_context->GetOutputPointer<TilingData *>(TilingContext::kOutputTilingData);
@@ -91,6 +98,21 @@ graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context) {
   symbol_source_vector->MutableData()[2] = s2;
 
   symbol_source_vector->SetSize(3);
+
+  return GRAPH_SUCCESS;
+}
+
+graphStatus TilingParse(SymbolTilingParseContext *context) {
+  auto *platform = context->GetPlatFormInfos();
+
+  auto kernel_context = reinterpret_cast<KernelContext *>(context);
+  auto tiling_parse_av = kernel_context->GetOutput(0);
+  auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
+  tiling_parse_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
+
+  auto tiling_parse_data = kernel_context->GetOutputPointer<AfTilingParseData *>(0);
+  (*tiling_parse_data)->aiv_num = platform->GetCoreNum();
+  (*tiling_parse_data)->ub_size = (184 * 1024);
 
   return GRAPH_SUCCESS;
 }

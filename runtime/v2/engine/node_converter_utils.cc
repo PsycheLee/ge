@@ -21,6 +21,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "external/ge/ge_error_codes.h"
+#include "exe_graph/lowering/frame_selector.h"
 #include "mmpa/mmpa_api.h" // 临时引用，待删除
 
 namespace gert {
@@ -281,5 +282,4 @@ bool GetDfxOptFlagByType(const ge::NodePtr node, OpDfxOpt opt_type) {
   }
   return false;
 }
-
 } // namespace gert

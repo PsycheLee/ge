@@ -17,18 +17,14 @@ namespace gert {
 enum class SymbolTilingInputIndex {
   kTilingFunc,
   kLaunchArg,
-  // 由于codegen出来的tiling获取不到input_shape的个数，同时还需要使用platform
-  // 信息，platform需要放到最后一个位置，方便获取
-  kPlatform,
+  kTilingParse, // 需要放到最后一个位置，方便codegen获取
   kEnd
 };
 
 enum class CacheableSymbolTilingInput {
   kUsedSymbolSource,
   kCacheableFwkData,
-  // 由于codegen出来的tiling获取不到input_shape的个数，同时还需要使用platform
-  // 信息，platform需要放到最后一个位置，方便获取
-  kPlatform,
+  kTilingParse, // 需要放到最后一个位置，方便codegen获取
   kEnd
 };
 
@@ -48,6 +44,21 @@ enum class PrepareSymbolTilingCacheOutput {
   kUsedSymbolSource,
   kCacheableFwkData,
   kNum
+};
+
+enum class GetAutofuseFuncsOutput {
+  kAutofuseSo,
+  kTilingFunc,
+  kInferShape,
+  kGetTilingCacheKey,
+  kTilingParse,
+  kNum
+};
+
+class AutofuseNodeConveter {
+ public:
+  static bg::ValueHolderPtr GetAutofuseHandle(
+      LoweringGlobalData &global_data, const ge::NodePtr &node, GetAutofuseFuncsOutput index);
 };
 
 LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lower_input);
