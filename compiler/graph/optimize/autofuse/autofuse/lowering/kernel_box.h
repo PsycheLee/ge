@@ -60,6 +60,8 @@ struct KernelBoxMeta {
             type = FuseType::kReduction;
           } else if (op != nullptr && op->IsGather()) {
             type = FuseType::kGather;
+          } else if ((op != nullptr) && (op->Type() == "ops.Permute")) {
+            type = FuseType::kTranspose;
           }
           return GRAPH_SUCCESS;
         });

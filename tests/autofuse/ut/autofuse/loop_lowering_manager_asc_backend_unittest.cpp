@@ -2919,6 +2919,7 @@ TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK1) {
   std::regex load_transpose_regex(R"(Load_(\d+)_(\d+))");
   // 替换为 Load_X_11
   std::string sanitized_actual = std::regex_replace(actual, load_transpose_regex, "Load_$1_11");
+  cout << sanitized_actual;
   EXPECT_EQ(sanitized_actual, R"(AscGraph(Transpose_2_out0_graph, axis=[0:s2, 1:s1, 2:s0])
 tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
@@ -2926,16 +2927,9 @@ tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp2 = ascir.Transpose(Load_0_11, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-tmp3 = ascir.Data(Data_1, [])
-tmp3.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Load(Load_1, [tmp3])
-tmp4.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Transpose(Load_1_11, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-tmp6 = ascir.Add(Add_0, [tmp2, tmp5])
-tmp7 = ascir.Store(Store_0, [tmp6])
-tmp7.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
-tmp8 = ascir.Output(Output_0, [tmp7])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
 )");
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");

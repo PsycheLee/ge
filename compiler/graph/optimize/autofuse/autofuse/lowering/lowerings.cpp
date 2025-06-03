@@ -1431,6 +1431,13 @@ graphStatus LowerTranspose(const NodePtr &node) {
   if (!std::getenv("ENABLE_LOWER_TRANSPOSE")) {
     return GRAPH_FAILED;
   }
+
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  if (x_anchor->GetPeerOutAnchor() != nullptr) {
+    loop::GetKernelBox(x_anchor->GetPeerOutAnchor()).Realize();
+  }
+
   auto x = loop::Load(node->GetInDataAnchor(0));
   std::vector<int64_t> perm;
   if (!AttrUtils::GetListInt(node->GetOpDesc(), "perm", perm)) {
@@ -1461,7 +1468,7 @@ graphStatus LowerTranspose(const NodePtr &node) {
     perm_tmp.emplace_back((size_t)perm[i]);
   }
   x = loop::Permute(x, perm_tmp);
-  loop::Store(node->GetOutDataAnchor(0), x);
+  loop::Store(node->GetOutDataAnchor(0), x).Realize();
   return GRAPH_SUCCESS;
 }
 

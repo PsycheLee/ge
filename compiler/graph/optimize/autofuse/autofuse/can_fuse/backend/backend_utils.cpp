@@ -1666,13 +1666,15 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     GELOGD("complete group1 info:%s, group2 info:%s.", group1.ToString().c_str(), group2.ToString().c_str());
   } else {
     // 如果两者都不是对方的子集，无需合并
-    GELOGD("axis group not map, can merge failed.");
-    return false;
+    auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
+    if (ret != SUCCESS) {
+      GELOGD("axis group not map, can merge failed.");
+    }
+    return ret;
   }
 
   // 补齐axes_order
   MergeAxesOrder(group1, group2);
-
   auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
   GELOGD("merged group info:%s.", merged_axes_group.ToString().c_str());
   return ret;

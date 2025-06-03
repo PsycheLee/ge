@@ -2685,16 +2685,22 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
   ASSERT_NE(transpose, nullptr);
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
-  auto kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
+  auto add = cg->FindNode("Add_0");
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Type(), ge::loop::FuseType::kPointwise);
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Broadcast(tmp0, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
             "tmp2 = ops.Load(\"data1:0\")\n"
             "tmp3 = ops.Add(tmp1, tmp2)\n"
-            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n"
-            "tmp5 = ops.Permute(tmp4, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
-            "tmp6 = ops.Store(\"Transpose_2:0\", tmp5)\n");
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
+  kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Type(), ge::loop::FuseType::kTranspose);
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Add_0:0\")\n"
+            "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
+            "tmp2 = ops.Store(\"Transpose_2:0\", tmp1)\n");
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
@@ -2714,20 +2720,32 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
   setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto abs0 = cg->FindNode("Abs_0");
+  auto transpose = cg->FindNode("Transpose_2");
   auto abs = cg->FindNode("Abs_3");
+  ASSERT_NE(abs0, nullptr);
+  ASSERT_NE(transpose, nullptr);
   ASSERT_NE(abs, nullptr);
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
-  auto kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel = ge::loop::GetKernelBox(abs0->GetOutDataAnchor(0));
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Abs(tmp0)\n"
-            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n"
-            "tmp3 = ops.Permute(tmp2, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
-            "tmp4 = ops.Store(\"Transpose_2:0\", tmp3)\n"
-            "tmp5 = ops.Abs(tmp4)\n"
-            "tmp6 = ops.Store(\"Abs_3:0\", tmp5)\n");
+            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Abs_0:0\")\n"
+            "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
+            "tmp2 = ops.Store(\"Transpose_2:0\", tmp1)\n");
+
+  kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"Transpose_2:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_3:0\", tmp1)\n");
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 

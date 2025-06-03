@@ -28,7 +28,8 @@
 #include "inc/common/util/mem_utils.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
 #include "tests/ut/expression/testcase/source_stub.h"
-
+#include "ascgen_log.h"
+#include "post_process/asc_backend_post_processor.h"
 using namespace std;
 using namespace testing;
 
@@ -51,11 +52,73 @@ class LoweringAndCanfuseST : public testing::Test {
  protected:
   void SetUp() override {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
   }
-  void TearDown() override {}
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
   std::unique_ptr<es::Graph> es_graph_;
 };
+
+std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
+  auto attr = anchor->GetOwnerNode()->GetOpDesc()->MutableOutputDesc(anchor->GetIdx())->GetAttrsGroup<AscTensorAttr>();
+  if (attr == nullptr || (attr->axis.empty() && attr->repeats.empty() && attr->strides.empty())) {
+    return "";
+  }
+  std::stringstream ss;
+  const static auto kExpressionStr = [](const Expression &e) { return std::string(e.Str().get()); };
+  ss << "axis = " << loop::StrJoin(attr->axis, [](const int64_t &e) { return std::to_string(e); });
+  ss << ", repeats = " << loop::StrJoin(attr->repeats, kExpressionStr);
+  ss << ", strides = " << loop::StrJoin(attr->strides, kExpressionStr);
+  return ss.str();
+}
+
+std::string ReadableAscGraph(const AscGraph &asc_graph, bool trip_scope = true) {
+  std::stringstream ss;
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  ss << "AscGraph(" << asc_graph.GetName() << ", axis="
+     << loop::StrJoin(asc_graph.GetAllAxis(),
+                      [](const AxisPtr &axis) { return std::to_string(axis->id) + ":" + axis->size.Str().get(); })
+     << ")" << std::endl;
+  for (const auto &node : asc_graph.GetAllNodes()) {
+    std::vector<std::string> input_names;
+    for (auto &anchor : node->GetAllInDataAnchors()) {
+      auto peer = anchor->GetPeerOutAnchor();
+      if (peer == nullptr) {
+        continue;
+      }
+      input_names.emplace_back(anchor_name[peer]);
+    }
+    std::vector<std::string> output_names;
+    std::map<std::string, std::string> output_loop;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+      auto loop = GetAscTensorLoop(anchor);
+      if (!loop.empty()) {
+        output_loop[output_names.back()] = loop;
+      }
+    }
+    if (output_names.size() > 1U) {
+      ss << loop::StrJoin(output_names) << " = ";
+    } else if (!output_names.empty()) {
+      ss << output_names[0] << " = ";
+    }
+    std::string name = node->GetName();
+    if (trip_scope) {
+      auto pos = name.find_last_of('/');
+      if (pos != std::string::npos) {
+        name = name.substr(pos + 1);
+      }
+    }
+    ss << "ascir." << node->GetType() << "(" << name << ", " << loop::StrJoin(input_names) << ")" << std::endl;
+    for (auto &loop : output_loop) {
+      ss << loop.first << ".attr = {" << loop.second << "}" << std::endl;
+    }
+  }
+  return ss.str();
+}
 
 TEST_F(LoweringAndCanfuseST, EleAndEleLoweringCanfuse) {
   [this]() {
@@ -153,6 +216,9 @@ TEST_F(LoweringAndCanfuseST, EleAndTransposeLoweringCanfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
@@ -192,6 +258,8 @@ TEST_F(LoweringAndCanfuseST, TransposeAndMulLoweringCanfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
@@ -223,12 +291,14 @@ TEST_F(LoweringAndCanfuseST, BroadCastAndTransposeLoweringCanfuse1) {
 
   ge::AscIrLowerer lowerer;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-
   ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
   FusionStrategySolver fusion_strategy_solver;
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
