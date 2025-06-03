@@ -62,7 +62,7 @@ std::string GeTensorDescToString(const GeTensorDesc &tensor_desc) {
   return ss.str();
 }
 } // namespace
-Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *const allocator, const Tensor &tensor,
+Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
                                                            gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep) {
   static std::unordered_map<Placement, gert::TensorPlacement> kPlacementToRtPlacement = {
       {Placement::kPlacementDevice, gert::TensorPlacement::kOnDeviceHbm},
@@ -79,14 +79,15 @@ Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *const 
   rt_tensor.SetDataType(tensor_desc.GetDataType());
   GE_ASSERT_TRUE(tensor_desc.GetPlacement() <= Placement::kPlacementEnd);
   rt_tensor.SetPlacement(kPlacementToRtPlacement[tensor_desc.GetPlacement()]);
-  GE_ASSERT_SUCCESS(HostTensorToDeviceGertTensor(allocator, (void *)(tensor.GetData()), tensor.GetSize(), rt_tensor,
-                                                 mem_block_to_keep));
+
+  GE_ASSERT_SUCCESS(HostTensorToDeviceGertTensor(allocator, reinterpret_cast<const void *>(tensor.GetData()),
+                                                 tensor.GetSize(), rt_tensor, mem_block_to_keep));
   GELOGD("Transed ge_tensor %s to rt_tensor %s",
          GeTensorDescToString(TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc)).c_str(),
          RtTensorDescToString(rt_tensor).c_str());
   return SUCCESS;
 }
-Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *const allocator, void *host_addr, uint64_t length,
+Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *host_addr, uint64_t length,
                                                       gert::Tensor &tensor, MemBlock *&mem_block_to_keep) {
   GE_CHECK_LE(length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
   const size_t aligned_size = ((length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
