@@ -105,20 +105,20 @@ Status AbnormalReshapeRecovery(const ge::ComputeGraphPtr &compute_graph) {
                    node->GetNamePtr(), node->GetTypePtr());
     auto shape_op_desc = CreateTensorShape(*output_desc);
     GE_ASSERT_NOTNULL(shape_op_desc, "[Create][TensorShape] Failed to add shape for reshape");
-    auto compute_graph = node->GetOwnerComputeGraph();
-    GE_ASSERT_NOTNULL(compute_graph);
-    auto shape_node = compute_graph->InsertNodeBefore(node, shape_op_desc);
+    auto owner_compute_graph = node->GetOwnerComputeGraph();
+    GE_ASSERT_NOTNULL(owner_compute_graph);
+    auto shape_node = owner_compute_graph->InsertNodeBefore(node, shape_op_desc);
     GE_ASSERT_NOTNULL(shape_node, "Add node:%s(%s) to graph:%s failed", shape_op_desc->GetNamePtr(),
-                      shape_op_desc->GetTypePtr(), compute_graph->GetName().c_str());
+                      shape_op_desc->GetTypePtr(), owner_compute_graph->GetName().c_str());
     GE_ASSERT_SUCCESS(node->AddLinkFrom(shape_node));
     GELOGD("[Reshape][Const] In %s Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:1) success.",
-           compute_graph->GetName().c_str(), shape_node->GetNamePtr(), shape_node->GetTypePtr(),
+           owner_compute_graph->GetName().c_str(), shape_node->GetNamePtr(), shape_node->GetTypePtr(),
            node->GetNamePtr(), RESHAPE);
   }
   return ge::GRAPH_SUCCESS;
 }
 
-Status GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) {
+Status GraphOptimizerBeforeAutofuse(const ge::ComputeGraphPtr &compute_graph) {
   GE_ASSERT_NOTNULL(compute_graph);
   // 1. 在FE的融合阶段，一些融合pass会产生非标的reshape算子，reshape算子只有一个输入一个输出，输出是静态，恢复一下该非标reshape
   GE_ASSERT_SUCCESS(AbnormalReshapeRecovery(compute_graph));
@@ -151,7 +151,7 @@ Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
 }
 }
 
-Status AutofuseOptimize::PreProcess(ge::ComputeGraphPtr &compute_graph) {
+Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) {
   // 临时方案：由于当前fe做了精度选择和格式选择分离后，当type不连续时，fe在精度选择接口中插入Cast调整type的逻辑改动工作量较大，
   // 此处GE先在自动融合前帮忙插入Cast算子，并在自动融合后，删除剩余的在自动融合前阶段插入的Cast算子，
   // fe重构时需要在fe实现此逻辑
@@ -163,14 +163,14 @@ Status AutofuseOptimize::PreProcess(ge::ComputeGraphPtr &compute_graph) {
   return GRAPH_SUCCESS;
 }
 
-Status AutofuseOptimize::PostProcess(ge::ComputeGraphPtr &compute_graph) {
+Status AutofuseOptimize::PostProcess(const ge::ComputeGraphPtr &compute_graph) {
   GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   // 做完自动融合之后，需要删除剩余的在InsertCastForDataTypeUnconsistantNode接口插入的Cast算子
   GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(compute_graph));
   return GRAPH_SUCCESS;
 }
 
-Status AutofuseOptimize::Run(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
+Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
   const char_t *enable_auto_fuse = nullptr;
   MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
   if (enable_auto_fuse == nullptr) {
