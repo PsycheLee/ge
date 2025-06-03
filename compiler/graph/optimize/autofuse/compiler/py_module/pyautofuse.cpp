@@ -60,7 +60,7 @@ PyObject *AutofuserOptions::New(PyTypeObject *type, PyObject *args, PyObject *kw
 {
   (void)args;
   (void)kwds;
-  auto self = (AutofuserOptions::Object*)type->tp_alloc(type, 0);
+  auto self = reinterpret_cast<AutofuserOptions::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
@@ -75,7 +75,7 @@ PyObject *AutofuserOptions::New(PyTypeObject *type, PyObject *args, PyObject *kw
 int AutofuserOptions::Init(PyObject *self, PyObject *args, PyObject *kwds)
 {
   (void)args;
-  auto self_ = (AutofuserOptions::Object*)self;
+  auto self_ = reinterpret_cast<AutofuserOptions::Object *>(self);
 
   self_->optimizer = new optimize::OptimizerOptions();
   self_->codegen = new codegen::CodegenOptions();
@@ -154,7 +154,7 @@ void Autofuser::Dealloc(PyObject *self) {
 PyObject *Autofuser::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
-  auto self = (Autofuser::Object*)type->tp_alloc(type, 0);
+  auto self = reinterpret_cast<Autofuser::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
@@ -361,7 +361,7 @@ void Schedule::Dealloc(PyObject *self_pyobject) {
 PyObject *Schedule::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
-  auto self = (Schedule::Object*)type->tp_alloc(type, 0);
+  auto self = reinterpret_cast<Schedule::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
@@ -482,7 +482,7 @@ void CodeGen::Dealloc(PyObject *self_pyobject) {
 PyObject *CodeGen::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
-  auto self = (CodeGen::Object*)type->tp_alloc(type, 0);
+  auto self = reinterpret_cast<CodeGen::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }

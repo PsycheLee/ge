@@ -16,6 +16,10 @@
 #ifndef __PYASCIR_COMMON_UTILS_H__
 #define __PYASCIR_COMMON_UTILS_H__
 
+#include <Python.h>
+#include <string>
+#include <vector>
+
 namespace pyascir {
 bool ShapeInfoDeserialize(const std::string to_be_deserialized, PyObject *py_obj);
 bool OutputSymbolShapeDeserialize(PyObject *output_shape_obj, std::vector<std::vector<std::string>> &output_shape); 
