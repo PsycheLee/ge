@@ -4747,7 +4747,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   return ge::SUCCESS;
 }
 
-static std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
+std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
   std::stringstream ss;
 
   ss << "#include \"kernel_operator.h\"" << std::endl;
