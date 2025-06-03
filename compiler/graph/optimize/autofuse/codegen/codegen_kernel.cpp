@@ -324,9 +324,9 @@ TQue::TQue(ascir::QueId que_id, ascir::Position pos, std::string &position_name)
 
 TQue::TQue(ascir::QueId que_id,
            ascir::Position src_position,
-           const std::string &position_name,
+           const std::string &src_position_name,
            const std::string &dst_position_name)
-    : Variable(Type("TQueBind<" + position_name + ", " + dst_position_name + ", 1>"), "q" + to_string(que_id)),
+    : Variable(Type("TQueBind<" + src_position_name + ", " + dst_position_name + ", 1>"), "q" + to_string(que_id)),
         id(que_id),
         position(src_position),
         size(this->name + "_size"),
@@ -492,7 +492,7 @@ Status codegen::Tiler::AddAxis(const ascir::Axis &axis) {
   return ge::SUCCESS;
 }
 
-bool GetSplitBAttr(const Tiler *tiler, const Axis &axis)
+static bool GetSplitBAttr(const Tiler *tiler, const Axis &axis)
 {
   if (axis.type == ascir::Axis::Type::kAxisTypeTileInner || axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
     return true;
@@ -1550,7 +1550,7 @@ Status ApiCall::ParseAttr(const ascir::NodeView& node) {
   return ge::SUCCESS;
 }
 
-Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   (void)func;
@@ -1563,7 +1563,7 @@ Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir:
   return ge::SUCCESS;
 }
 
-void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
+static void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
   if (merge_info.merge_repeats.size() == 1) {
     param.cal_count = merge_info.merge_repeats[0];
   } else if (merge_info.merge_repeats.size() > 1) {
@@ -1585,7 +1585,7 @@ void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiL
   }
 }
 
-void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
+static void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
   auto axis_pos = tensor.vectorized_axis_pos[idx];
   ascir::AxisId axis_id = tensor.axis[axis_pos];
   if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner 
@@ -1596,7 +1596,7 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
   ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
 }
 
-void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t vec_cur_idx,
+static void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t vec_cur_idx,
                            VectorizedAixsLoopStatus &axis_info, VectorizedAixsLoopMergeStatus &merge_info,
                            const TPipe &tpipe) {
   stringstream ss;
@@ -1618,7 +1618,7 @@ void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<
   axis_info.prev_repeat = inputs[0].axis_size[axis_pos];
 }
 
-bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+static bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
                          VectorizedAixsLoopStatus &axis_info, int64_t index) {
   for (size_t i = 0; i < inputs.size(); i++) {
     ascir::SizeExpr cur_axis_stride = axis_info.prev_input_axis_stride[i] * axis_info.prev_repeat;
@@ -1634,7 +1634,7 @@ bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Te
   }
   return true;
 }
-bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
+static bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
                            const TPipe &tpipe) {
   param.inputs_strides.resize(inputs.size());
   param.outputs_strides.resize(outputs.size());
@@ -1709,7 +1709,7 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<
   return true;
 }
 
-std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides) {
+static std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides) {
   std::stringstream ss;
   for (size_t i = 0; i < strides.size(); i++) {
     ss << "outer_for_" << i << " * " << tpipe.tiler.Size(strides[i]);
@@ -1734,7 +1734,7 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
   ss << "}" << std::endl;
 }
 
-void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std::string> &outer_repeats,
+static void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std::string> &outer_repeats,
  const std::stringstream &ss1, std::stringstream& ss, size_t cur_idx) {
   if (cur_idx == outer_repeats.size()) {
     return;
@@ -1748,7 +1748,7 @@ void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std::string
   ss << "}" << std::endl;
 }
 
-bool EnableCastMaskModeOptimize(const std::string &input_dtype, const std::string &output_dtype) {
+static bool EnableCastMaskModeOptimize(const std::string &input_dtype, const std::string &output_dtype) {
   std::set<std::string> candidates = {"float", "half"};
   return candidates.count(input_dtype) && candidates.count(output_dtype);
 }
@@ -1839,7 +1839,7 @@ Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector
     return ge::SUCCESS;
 }
 
-Status UnaryApicallNeedTmpbufAndDtypeWidthChanged(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status UnaryApicallNeedTmpbufAndDtypeWidthChanged(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
     (void)unaryname;
@@ -2180,7 +2180,7 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     return ge::SUCCESS;
 }
 
-void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst, bool is_tail = false) {
+static void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst, bool is_tail = false) {
   std::stringstream first, first_actual, last, last_actual;
   first << "uint32_t " << (is_tail ? "first_tail" : "first") << " = ";
   first_actual << "uint32_t " << (is_tail ? "first_tail_actual" : "first_actual") << " = ";
@@ -2239,7 +2239,7 @@ void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor
   return;
 }
 
-bool isTilerLastReduceAxis(const Tensor &tensor) {
+static bool isTilerLastReduceAxis(const Tensor &tensor) {
   int count = 0;
   for (auto stride : tensor.vectorized_strides) {
     if (stride == 0) {
@@ -2249,7 +2249,7 @@ bool isTilerLastReduceAxis(const Tensor &tensor) {
   return count == 1;
 }
 
-Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::map<std::string, std::pair<int, std::string>> reduce_not_sum_mapping = {
@@ -2342,7 +2342,7 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
   return ge::SUCCESS;
 }
 
-Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
                         std::string &result) {
@@ -2408,7 +2408,7 @@ void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
   param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
 }
 
-void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx, int64_t vec_cur_idx,
+static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx, int64_t vec_cur_idx,
                                AxisInfo &axis_info, MergeInfo &merge_info) {
   merge_info.merge_repeats.emplace_back(gm_tensor.axis_size[idx]);
   merge_info.merge_gm_strides.emplace_back(gm_tensor.axis_strides[idx]);
@@ -2418,7 +2418,7 @@ void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor,
   axis_info.prev_repeat = gm_tensor.axis_size[idx];
 }
 
-bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
+static bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
                         DataCopyParams &param) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
@@ -2473,7 +2473,7 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tenso
   return true;
 }
 
-void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
+static void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
                   bool need_swap = false) {
   int64_t total_len = data_copy_param.repeats.size();
   if (total_len <= kDmaMaxLen && need_swap) {
@@ -2608,7 +2608,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe, const std::
   return ge::SUCCESS;
 }
 
-void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                             const Tensor &in, const Tensor &out, std::string &result) {
   std::stringstream ss;
   std::string int64_tmp_buf;
@@ -2635,7 +2635,7 @@ void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &curre
 }
 
 // 对每个分组进行合并
-std::string GetFormerMergedSize(const TPipe &tpipe, const Tensor &tensor, 
+static std::string GetFormerMergedSize(const TPipe &tpipe, const Tensor &tensor, 
                                 const std::pair<bool, std::vector<uint32_t>>& merge_group, const bool &is_input) {
   bool is_brc_group = merge_group.first;
   if (is_brc_group && is_input) {
@@ -2651,7 +2651,7 @@ std::string GetFormerMergedSize(const TPipe &tpipe, const Tensor &tensor,
   return ss.str();
 }
 
-std::string GetLatterMergedSize(const TPipe &tpipe, const Tensor &tensor, 
+static std::string GetLatterMergedSize(const TPipe &tpipe, const Tensor &tensor, 
                                 const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
                                 const bool &is_input) {
   bool is_brc_group = merge_groups.back().first;
@@ -2681,7 +2681,7 @@ std::string GetLatterMergedSize(const TPipe &tpipe, const Tensor &tensor,
   return ss.str();
 }
 
-void BroadcastAllCommonAxis(const TPipe& tpipe, const std::vector<ascir::AxisId> &current_axis, 
+static void BroadcastAllCommonAxis(const TPipe& tpipe, const std::vector<ascir::AxisId> &current_axis, 
                             const Tensor &input, const Tensor &output, std::string &result) {
   std::stringstream ss;
   std::string dtype_name;
@@ -2694,7 +2694,7 @@ void BroadcastAllCommonAxis(const TPipe& tpipe, const std::vector<ascir::AxisId>
   result = ss.str();
 }
 
-Status DimensionCollapse(const Tensor &input, const Tensor &output, 
+static Status DimensionCollapse(const Tensor &input, const Tensor &output, 
                          std::vector<std::pair<bool, std::vector<uint32_t>>> &result, uint32_t &broadcast_num) {
   if (input.vectorized_axis.size() != output.vectorized_axis.size()) {
     GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
@@ -2748,7 +2748,7 @@ Status DimensionCollapse(const Tensor &input, const Tensor &output,
   return ge::SUCCESS;
 }
 
-bool IsBroadcastConstantTensor(const Tensor &tensor) {
+static bool IsBroadcastConstantTensor(const Tensor &tensor) {
   if (tensor.is_constant) {
     return true;
   }
@@ -2763,7 +2763,7 @@ bool IsBroadcastConstantTensor(const Tensor &tensor) {
   return tensor_constant;
 }
 
-std::string BroadcastGetLastDimStride(const TPipe &tpipe, const Tensor &tensor, 
+static std::string BroadcastGetLastDimStride(const TPipe &tpipe, const Tensor &tensor, 
                                       const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups) {
   auto &last_merge_group = merge_groups.back();
   bool is_brc_group = last_merge_group.first;
@@ -2779,7 +2779,7 @@ std::string BroadcastGetLastDimStride(const TPipe &tpipe, const Tensor &tensor,
   return tpipe.tiler.Size(last_dim_stride);                                   
 }
 
-void GetBroadcastSizeParameters(const TPipe &tpipe, const Tensor& tensor, 
+static void GetBroadcastSizeParameters(const TPipe &tpipe, const Tensor& tensor, 
                                 const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
                                 const bool &is_input, std::vector<std::string> &repeat_sizes) {
   for (size_t i = 0; i < merge_groups.size(); i++) {
@@ -2791,7 +2791,7 @@ void GetBroadcastSizeParameters(const TPipe &tpipe, const Tensor& tensor,
   }
 }
 
-void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
+static void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
                       const Tensor &output, const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
                       std::string &result) {
   std::vector<std::string> src_size = {"0", "0", "0"};
@@ -2810,7 +2810,7 @@ void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &curr
   result = ss.str();
 }
 
-void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
+static void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
                       const Tensor &output, const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
                       std::string &result) {
   const auto vectorize_axis_size = merge_groups.size();
@@ -2885,7 +2885,7 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
   return ge::FAILED;
 }
 
-std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor) {
+static std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor) {
   std::stringstream ss;
   const size_t non_last_axis_size = tensor.vectorized_axis.size() - 1;
   for (size_t i = 0; i < non_last_axis_size; ++i) {
@@ -2897,7 +2897,7 @@ std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor) {
   return ss.str();
 }
 
-std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
+static std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
   auto axis_pos = tensor.vectorized_axis_pos[tensor.vectorized_axis_pos.size() - 1];
   ascir::AxisId axis_id = tensor.vectorized_axis[tensor.vectorized_axis.size() - 1];
   if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner 
@@ -2907,7 +2907,7 @@ std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
   return tpipe.tiler.Size(tensor.axis_size[axis_pos]);
 }
 
-Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
                         const ApiAttr &api_attr, std::string &result) {
@@ -3548,12 +3548,12 @@ void Loop::AddCall(ApiCall *call) {
   this->bodys.emplace_back(tmp);
 }
 
-bool IsReduceOp(const ascir::NodeView &node) {
+static bool IsReduceOp(const ascir::NodeView &node) {
   return IsOps<Max>(node) || IsOps<Min>(node) || IsOps<Sum>(node) || IsOps<Mean>(node) || IsOps<Prod>(node) || 
          IsOps<All>(node) || IsOps<Any>(node);
 }
 
-bool IsLinkToBrdcst(const ascir::NodeView &node)
+static bool IsLinkToBrdcst(const ascir::NodeView &node)
 {
   if (IsOps<Broadcast>(node)) {
     return true;
@@ -3575,11 +3575,11 @@ bool IsLinkToBrdcst(const ascir::NodeView &node)
   return false;
 }
 
-bool IsRemovePadLinkBroadcast(const ascir::NodeView &node) {
+static bool IsRemovePadLinkBroadcast(const ascir::NodeView &node) {
   return IsOps<RemovePad>(node) && node->GetInDataNodesSize() == 1UL && IsOps<Broadcast>(node->GetInDataNodes().at(0));
 }
 
-bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
+static bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
                       bool is_link_to_brc) {
   auto out = node->outputs[0];
   bool split_b = false;
@@ -3623,7 +3623,7 @@ bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::stri
   }
 }
 
-bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
+static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
                   bool is_link_to_brc = false) {
   if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
     return false;
@@ -3650,7 +3650,7 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &
   return false;
 }
 
-void TraverseGraphForReduceNodes(ascir::NodeViewVisitorConst nodes, bool &is_graph_has_reduce_node, bool &is_ar) {
+static void TraverseGraphForReduceNodes(ascir::NodeViewVisitorConst nodes, bool &is_graph_has_reduce_node, bool &is_ar) {
   for (auto node : nodes) {
     if (IsReduceOp(node)) {
       is_graph_has_reduce_node = true;
@@ -4274,7 +4274,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   return ge::SUCCESS;
 }
 
-const Axis& GetTileOutAxis(const Tiler &tiler, const Axis& axis)
+static const Axis& GetTileOutAxis(const Tiler &tiler, const Axis& axis)
 {
   for (auto& [id, cur_axis] : tiler.axis_map) {
     (void)id;
@@ -4285,7 +4285,7 @@ const Axis& GetTileOutAxis(const Tiler &tiler, const Axis& axis)
   return axis;
 }
 
-const Axis& GetTileOutAxisAnother(const Tiler &tiler, const Axis& axis)
+static const Axis& GetTileOutAxisAnother(const Tiler &tiler, const Axis& axis)
 {
   int32_t count = 0;
   for (auto& [id, cur_axis] : tiler.axis_map) {
@@ -4747,7 +4747,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   return ge::SUCCESS;
 }
 
-std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
+static std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
   std::stringstream ss;
 
   ss << "#include \"kernel_operator.h\"" << std::endl;

@@ -218,7 +218,7 @@ class Tiler : public Code {
   std::string Str() const override;
   std::string Size(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string ActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
-  std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis_id,
+  std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis,
                      const std::vector<ascir::SizeExpr> &strides) const;
   Status BlkNum(ge::DataType dtype, const ascir::SizeExpr& size, std::string &result) const;
   Status BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b, std::string &result) const;
@@ -511,7 +511,7 @@ class Kernel {
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
-                                                      const std::vector<std::vector<std::string>> &per_group_func_call,
+                                                      const std::vector<std::vector<std::string>> &per_group_func_calls,
                                                       uint32_t &function_id);
   static void GenPackingFunctionCalls(std::stringstream &ss,
                                       const std::vector<Variable> &kernel_args,
