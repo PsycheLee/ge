@@ -27,13 +27,14 @@
     }                                           \
   } while (false)
 
-#define JIT_ASSERT_NOTNULL(v, t, ...) JIT_ASSERT(((v) != nullptr), t, __VA_ARGS__)
-#define JIT_ASSERT_SUCCESS(v, t, ...) JIT_ASSERT(((v) == ge::SUCCESS), t,  __VA_ARGS__)
-#define JIT_ASSERT_RT_OK(v, t, ...) JIT_ASSERT(((v) == 0), t,  __VA_ARGS__)
+#define JIT_ASSERT_NOTNULL(v, t, ...) JIT_ASSERT(((v) != nullptr), (t), __VA_ARGS__)
+#define JIT_ASSERT_SUCCESS(v, t, ...) JIT_ASSERT(((v) == ge::SUCCESS), (t),  __VA_ARGS__)
+#define JIT_ASSERT_RT_OK(v, t, ...) JIT_ASSERT(((v) == 0), (t),  __VA_ARGS__)
 
 namespace ge {
 namespace {
-void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &output_ge_tensors) {
+void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs,
+                    std::vector<GeTensor> &output_ge_tensors) {
   outputs.resize(ep.GetEpOutNum());
   output_ge_tensors.resize(ep.GetEpOutNum());
   for (auto &tensor : outputs) {
@@ -52,6 +53,7 @@ Status CopyHostInputsToDevice(UserGraphExecution &execution_task, Allocator *con
   }
   return SUCCESS;
 }
+
 Status FreeInputsAllocByJit(std::vector<MemBlock *> &input_blocks) {
   for (auto &mem_block: input_blocks) {
     GE_ASSERT_NOTNULL(mem_block);
@@ -192,13 +194,10 @@ Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, Guar
   return SUCCESS;
 }
 bool JitExecutor::IsUserGraphNeedRebuild() {
-  for (const auto graph_id : compiled_ge_graph_id_) {
-    auto is_graph_need_rebuild = compile_context_.IsGraphNeedRebuild(graph_id);
+  return std::any_of(compiled_ge_graph_id_.cbegin(), compiled_ge_graph_id_.cend(), [this](uint32_t graph_id) {
+    const auto is_graph_need_rebuild = compile_context_.IsGraphNeedRebuild(graph_id);
     GELOGI("Graph instance id %u need rebuild : %d", graph_id, is_graph_need_rebuild);
-    if (is_graph_need_rebuild) {
-      return true;
-    }
-  }
-  return false;
+    return is_graph_need_rebuild;
+  });
 }
 }  // namespace ge

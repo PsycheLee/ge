@@ -43,9 +43,9 @@ Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<GeT
                                  ExecutionPoint *&next_ep) {
   std::lock_guard<std::mutex> locker(mutex_);
   GE_ASSERT_TRUE(!slice_graphs_.empty());
-  ComputeGraphPtr graph_to_slice = nullptr;
   if (HasNext(ep)) {
-    next_ep = slice_graphs_[ep.GetId() + 1].get();
+    GE_ASSERT_TRUE(ep.GetId() >= 0L);
+    next_ep = slice_graphs_[static_cast<size_t>(ep.GetId()) + 1].get();
     return SUCCESS;
   }
   if (ep.IsLast()) {
@@ -80,6 +80,6 @@ Status ExecutionOrder::AddNewSlice(const ComputeGraphPtr &graph, const std::vect
 }
 
 bool ExecutionOrder::HasNext(const ExecutionPoint &ep) const {
-  return (ep.GetId() < static_cast<int64_t>((slice_graphs_.size() - 1))); // todo check
+  return (ep.GetId() < static_cast<int64_t>(slice_graphs_.size()) - 1);
 }
 }  // namespace ge
