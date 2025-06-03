@@ -26,7 +26,7 @@ constexpr int32_t kBeforeBrcGid = 1;
 constexpr int32_t kAfterReduceGid = 2;
 constexpr int32_t kDefaultGroup = -1;
 constexpr size_t kTQueReuseThreshold = 2UL;
-constexpr size_t kMaxVecInQueNum = 4UL;
+constexpr size_t kMaxVecQueNum = 4UL;
 constexpr size_t kVecOutReuseThreshold = 2UL;
 
 bool PreHasReduce(ge::AscNode &node) {
@@ -189,7 +189,7 @@ static std::list<LifecycleSet> FindOverlappingNodeSets(const std::vector<NodeLif
     for (const auto &iter : cur_set) {
       used_que_ids.emplace(iter.node->outputs[0].attr.que.id);
     }
-    if (used_que_ids.size() > kMaxVecInQueNum) {
+    if (used_que_ids.size() > kMaxVecQueNum) {
       overlapping_sets.push_back(cur_set);
     }
   }
@@ -242,13 +242,33 @@ static void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
 
 Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) {
   size_t total_vecin_nums{0UL};
-  AllocateWithinGroup(impl_graph, total_vecin_nums);
-  if (total_vecin_nums > kMaxVecInQueNum) {
-    GELOGD("Graph [%s] occupies [%zu] vecin ques, will try to shorten the lifetime for load.",
-           impl_graph.GetName().c_str(), total_vecin_nums);
-    GE_CHK_STATUS_RET(ShortenLoadLifetime(impl_graph), "Failed to shorten load life time for graph[%s].",
+  size_t total_vecout_nums{0UL};
+  AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums);
+
+  bool needs_reallocation = false;
+  if (total_vecin_nums > kMaxVecQueNum) {
+    GELOGD("Graph [%s] occupies [%zu] vecin ques, exceeding limit [%zu]. Attempting to shorten lifetime.",
+           impl_graph.GetName().c_str(), total_vecin_nums, kMaxVecQueNum);
+    GE_CHK_STATUS_RET(ShortenVecinLifetime(impl_graph), "Failed to shorten vecin lifetime for graph [%s].",
                       impl_graph.GetName().c_str());
-    AllocateWithinGroup(impl_graph, total_vecin_nums);
+    needs_reallocation = true;
+  }
+
+  if (total_vecout_nums > kMaxVecQueNum) {
+    GELOGD("Graph [%s] occupies [%zu] vecout ques, exceeding limit [%zu]. Attempting to shorten lifetime.",
+           impl_graph.GetName().c_str(), total_vecout_nums, kMaxVecQueNum);
+    GE_CHK_STATUS_RET(ShortenVecoutLifetime(impl_graph), "Failed to shorten vecout lifetime for graph [%s].",
+                      impl_graph.GetName().c_str());
+    needs_reallocation = true;
+  }
+
+  // 仅在需要时重新分配
+  if (needs_reallocation) {
+    AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums);
+    // 超过限制直接报错,防止kernel卡死
+    GE_ASSERT_TRUE(total_vecin_nums <= kMaxVecQueNum && total_vecout_nums <= kMaxVecQueNum,
+                   "Graph [%s] still exceeds queue limits after lifetime adjustment: vecin=%zu, vecout=%zu",
+                   impl_graph.GetName().c_str(), total_vecin_nums, total_vecout_nums);
   }
   return ge::SUCCESS;
 }
@@ -454,8 +474,9 @@ static int64_t TryReuseOrShareVecInQueId(std::queue<int64_t> &vecin_free, const 
   return used_que_id;
 }
 
-size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
-                                         std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
+                                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+                                       size_t &total_vecin_nums, size_t &total_vecout_nums) {
   std::queue<int64_t> vecin_free;
   std::queue<int64_t> vecout_free;
   std::set<int64_t> vecout_occupied;
@@ -463,6 +484,7 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
 
   std::map<int64_t, int64_t> occupied_que_id_to_ref;
   std::set<int64_t> vecin_total;
+  std::set<int64_t> vecout_total;
   int64_t cur_buf_id = 0;
   int64_t cur_que_id = 0;
   std::map<int64_t, int64_t> shared_id_to_que_id;
@@ -494,6 +516,7 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id, sch_attr.reusable);
         vecout_occupied.emplace(used_que_id);
         output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
+        vecout_total.emplace(used_que_id);
       } else {
         // vec复用vec
         output->attr.buf.id = sch_attr.reusable ?
@@ -524,7 +547,8 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
       }
     }
   }
-  return vecin_total.size();
+  total_vecin_nums = vecin_total.size();
+  total_vecout_nums = vecout_total.size();
 }
 
 // brc缓存场景产生的不可复用内存,当前做的不够精细
@@ -642,15 +666,16 @@ static void AllocateReuseId(const ge::AscGraph &graph,
   }
 }
 
-void BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums) const {
+void BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums,
+                                          size_t &total_vecout_nums) const {
   (void)SetOutputTensorAttr(graph);
   std::map<ge::AscTensorAttr *, MemReuseAttr> tensor_attr_to_sch_attr;
   GroupAllNodes(graph, tensor_attr_to_sch_attr);
   AllocateReuseId(graph, tensor_attr_to_sch_attr);
-  total_vecin_nums = DoBufQueAllocate(graph, tensor_attr_to_sch_attr);
+  DoBufQueAllocate(graph, tensor_attr_to_sch_attr, total_vecin_nums, total_vecout_nums);
 }
 
-Status BufQueAllocator::ShortenLoadLifetime(ge::AscGraph &graph) {
+Status BufQueAllocator::ShortenVecinLifetime(ge::AscGraph &graph) {
   // step1 init lifecycles
   std::vector<NodeLifecycle> lifecycles;
   for (const auto &node : graph.GetAllNodes()) {
@@ -698,6 +723,96 @@ Status BufQueAllocator::ShortenLoadLifetime(ge::AscGraph &graph) {
     load_set.erase(top_cycle);
 
     auto split_lists = FindOverlappingNodeSets({load_set.begin(), load_set.end()});
+    if (!split_lists.empty()) {
+      all_sets.insert(all_sets.end(), split_lists.begin(), split_lists.end());
+    }
+  }
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(graph));
+
+  return ge::SUCCESS;
+}
+
+Status BufQueAllocator::ShortenVecoutLifetime(ge::AscGraph &graph) {
+  // step1 init lifecycles
+  std::vector<NodeLifecycle> lifecycles;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    NodeLifecycle lifecycle{node, std::numeric_limits<int64_t>::max(), node->GetOpDescBarePtr()->GetId(), 1U};
+    bool has_vecout = false;
+    for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+      GE_ASSERT_NOTNULL(in_anchor);
+      auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+      if (peer_out_anchor == nullptr) {
+        continue;
+      }
+      auto peer_node = peer_out_anchor->GetOwnerNodeBarePtr();
+      GE_ASSERT_NOTNULL(peer_node);
+      for (const auto &out_node : node->GetOutDataNodesPtr()) {
+        GE_ASSERT_NOTNULL(out_node);
+        if (out_node->GetType() == Store::Type) {
+          lifecycle.start = std::min(lifecycle.start, peer_node->GetOpDescBarePtr()->GetId());
+        }
+      }
+    }
+
+    for (const auto &out_node : node->GetOutDataNodesPtr()) {
+      GE_ASSERT_NOTNULL(out_node);
+      if (out_node->GetType() == Store::Type) {
+        has_vecout = true;
+      }
+      lifecycle.start = std::min(lifecycle.start, out_node->GetOpDescBarePtr()->GetId());
+      lifecycle.end = std::max(lifecycle.end, out_node->GetOpDescBarePtr()->GetId());
+    }
+    if (has_vecout) {
+      GELOGD("Vecout [%s]'s lifecycle is in [%ld, %ld].", node->GetNamePtr(), lifecycle.start, lifecycle.end);
+      lifecycles.emplace_back(lifecycle);
+    }
+  }
+
+  // // step 2 get overlapping-lifecycle vecout with more than 4 que ids.
+  std::list<LifecycleSet> all_sets = FindOverlappingNodeSets(lifecycles);
+
+  // step3 insert Ub2Ub after the vecout that has seen the most nodes.
+  while (!all_sets.empty()) {
+    LifecycleSet vecout_set = std::move(all_sets.front());
+    all_sets.erase(all_sets.begin());
+    GE_ASSERT_TRUE(!vecout_set.empty());
+
+    auto top_cycle = vecout_set.begin();
+    size_t idx = 0UL;
+    for (const auto &out_data_anchor : top_cycle->node->GetAllOutDataAnchors()) {
+      GE_ASSERT_NOTNULL(out_data_anchor);
+      for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_NOTNULL(peer_in_anchor);
+        auto peer_in_node = peer_in_anchor->GetOwnerNodeBarePtr();
+        GE_ASSERT_NOTNULL(peer_in_node);
+        if (peer_in_node->GetType() != Store::Type) {
+          continue;
+        }
+        // add ub_2ub
+        const std::string ub_name = "ub_cpy_" + top_cycle->node->GetName() + "_" + std::to_string(idx);
+        Ub2ub ub2ub(ub_name.c_str());
+        ge::AscNodePtr ub2ub_node = graph.AddNode(ub2ub);
+        GE_ASSERT_NOTNULL(ub2ub_node);
+
+        GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(out_data_anchor, peer_in_anchor));
+        GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(ub2ub_node->GetOutDataAnchor(0), peer_in_anchor));
+        GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_data_anchor, ub2ub_node->GetInDataAnchor(0)));
+        ub2ub_node->attr.sched = top_cycle->node->attr.sched;
+        ub2ub_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+        ub2ub_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+        ub2ub_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+        ub2ub_node->outputs[0].attr = top_cycle->node->outputs[0].attr;
+        ub2ub_node->outputs[0].attr.buf = {};
+        ub2ub_node->outputs[0].attr.que = {};
+        idx++;
+      }
+    }
+
+    vecout_set.erase(top_cycle);
+    auto split_lists = FindOverlappingNodeSets({vecout_set.begin(), vecout_set.end()});
     if (!split_lists.empty()) {
       all_sets.insert(all_sets.end(), split_lists.begin(), split_lists.end());
     }

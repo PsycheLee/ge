@@ -3973,6 +3973,171 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   EXPECT_EQ(schedule_results[0].schedule_groups.size(),1);
 }
 
+TEST_F(OptimizerSt, TestVecoutNotReusable) {
+  ge::AscGraph graph("shorten_load");
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  const Expression s2 = graph.CreateSizeVar("s2");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("x0", graph);
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s2};
+  *load0.y.strides = {s2, ONE};
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {s0, s2};
+  *abs0.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = abs0.y;
+  store0.attr.sched.axis = {z0.id, z1.id};
+  *store0.y.axis = {z0.id, z1.id};
+  *store0.y.repeats = {s0, s2};
+  *store0.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store0.y;
+  output0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s2};
+  *load1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load1.y;
+  abs1.attr.sched.axis = {z0.id, z1.id};
+  *abs1.y.axis = {z0.id, z1.id};
+  *abs1.y.repeats = {s0, s2};
+  *abs1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs1.y;
+  store1.attr.sched.axis = {z0.id, z1.id};
+  *store1.y.axis = {z0.id, z1.id};
+  *store1.y.repeats = {s0, s2};
+  *store1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output output1("output1");
+  output1.x = store1.y;
+  output1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data0.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, s2};
+  *load2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = load2.y;
+  abs2.attr.sched.axis = {z0.id, z1.id};
+  *abs2.y.axis = {z0.id, z1.id};
+  *abs2.y.repeats = {s0, s2};
+  *abs2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store2("store2");
+  store2.x = abs2.y;
+  store2.attr.sched.axis = {z0.id, z1.id};
+  *store2.y.axis = {z0.id, z1.id};
+  *store2.y.repeats = {s0, s2};
+  *store2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output output2("output2");
+  output2.x = store2.y;
+  output2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data0.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s2};
+  *load3.y.strides = {s2, ONE};
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = load3.y;
+  abs3.attr.sched.axis = {z0.id, z1.id};
+  *abs3.y.axis = {z0.id, z1.id};
+  *abs3.y.repeats = {s0, s2};
+  *abs3.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store3("store3");
+  store3.x = abs3.y;
+  store3.attr.sched.axis = {z0.id, z1.id};
+  *store3.y.axis = {z0.id, z1.id};
+  *store3.y.repeats = {s0, s2};
+  *store3.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output output3("output3");
+  output3.x = store3.y;
+  output3.ir_attr.SetIndex(3);
+
+  ge::ascir_op::Load load4("load4");
+  load4.x = data0.y;
+  load4.attr.sched.axis = {z0.id, z1.id};
+  *load4.y.axis = {z0.id, z1.id};
+  *load4.y.repeats = {s0, s2};
+  *load4.y.strides = {s2, ONE};
+
+  ge::ascir_op::Abs abs4("abs4");
+  abs4.x = load4.y;
+  abs4.attr.sched.axis = {z0.id, z1.id};
+  *abs4.y.axis = {z0.id, z1.id};
+  *abs4.y.repeats = {s0, s2};
+  *abs4.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store4("store4");
+  store4.x = abs4.y;
+  store4.attr.sched.axis = {z0.id, z1.id};
+  *store4.y.axis = {z0.id, z1.id};
+  *store4.y.repeats = {s0, s2};
+  *store4.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output output4("output4");
+  output4.x = store4.y;
+  output4.ir_attr.SetIndex(4);
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {abs0.y, abs1.y, abs2.y, abs3.y, abs4.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, ONE};
+
+  ge::ascir_op::Store store("store5");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, ONE};
+
+  ge::ascir_op::Output output5("output5");
+  output5.x = store.y;
+  output5.ir_attr.SetIndex(5);
+
+  ::ascir::FusedScheduledResult fused_scheduled;
+  int res = optimizer.Optimize(graph, fused_scheduled);
+  EXPECT_EQ(res, 0);
+  EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0].size(), 2);
+  EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 5);
+}
+
 TEST_F(OptimizerSt, ConcatFirstDim) {
   ge::AscGraph graph("concat_1st_dim_graph");
 

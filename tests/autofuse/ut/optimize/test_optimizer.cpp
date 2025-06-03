@@ -18,6 +18,7 @@
 #define private public
 #include "optimize.h"
 #undef private
+#include "asc_tensor_utils.h"
 #include "ascgraph_info_complete.h"
 #include "ascir_ops_utils.h"
 #include "task_generator/concat_schedule_case_generator.h"
@@ -437,6 +438,80 @@ TEST_F(TestOptimizer, ScalarConstantToStore) {
   ASSERT_NE(found_store, nullptr);
   auto asc_store = AscNode(found_store->GetOpDesc(), cg);
   EXPECT_TRUE(!asc_store.attr.sched.axis.empty());
+}
+
+TEST_F(TestOptimizer, SplitMultiOutputsData) {
+  ge::AscGraph graph("multi_outputs");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(32);
+  auto s2 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data1("data1", graph);
+  data1.y.dtype = ge::DT_FLOAT;
+  data1.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  data1.ir_attr.SetIndex(11);
+
+  Load a("a");
+  a.attr.sched.axis = {z0.id, z1.id};
+  a.x = data1.y;
+  *a.y.axis = {z0.id, z1.id};
+  a.y.dtype = ge::DT_FLOAT;
+  *a.y.strides = {s1, ge::ops::One};
+  *a.y.repeats = {s0, s1};
+
+  Load d("d");
+  d.attr.sched.axis = {z0.id, z1.id};
+  d.x = data1.y;
+  *d.y.axis = {z0.id, z1.id};
+  d.y.dtype = ge::DT_FLOAT;
+  *d.y.strides = {s2, ge::ops::One};
+  *d.y.repeats = {s0, s2};
+
+  Concat c("c");
+  c.attr.sched.axis = {z0.id, z1.id};
+  c.attr.api.compute_type = ge::ComputeType::kComputeConcat;
+  c.x = {a.y, d.y};
+  *c.y.axis = {z0.id, z1.id};
+  c.y.dtype = ge::DT_FLOAT;
+  *c.y.strides = {s1 + s2, ge::ops::One};
+  *c.y.repeats = {s0, s1 + s2};
+
+  Store f("f");
+  f.attr.sched.axis = {z0.id, z1.id};
+  f.x = c.y;
+  *f.y.axis = {z0.id, z1.id};
+  f.y.dtype = ge::DT_FLOAT;
+  *f.y.strides = {s1, ge::ops::One};
+  *f.y.repeats = {s0, s1};
+
+  Output output3("output3");
+  output3.x = f.y;
+  output3.y.dtype = ge::DT_FLOAT;
+  output3.attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  output3.ir_attr.SetIndex(2);
+  EXPECT_EQ(optimizer.GraphPass(graph), 0);
+
+  auto load0_node = graph.FindNode("a");
+  auto load1_node = graph.FindNode("d");
+  ASSERT_NE(load0_node, nullptr);
+  ASSERT_NE(load1_node, nullptr);
+  auto data0_node = dynamic_cast<ge::AscNode *>(ge::ascir::AscTensorUtils::GetOwner(load0_node->inputs[0]));
+  auto data1_node = dynamic_cast<ge::AscNode *>(ge::ascir::AscTensorUtils::GetOwner(load1_node->inputs[0]));
+  ASSERT_NE(data0_node, nullptr);
+  ASSERT_NE(data1_node, nullptr);
+  auto ir_attr0 = data0_node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ASSERT_NE(ir_attr0, nullptr);
+  auto ir_attr1 = data1_node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ASSERT_NE(ir_attr1, nullptr);
+  int64_t idx0;
+  int64_t idx1;
+  ir_attr0->GetIndex(idx0);
+  ir_attr1->GetIndex(idx1);
+  EXPECT_EQ(idx0, 11);
+  EXPECT_EQ(idx1, 11);
 }
 
 TEST_F(TestOptimizer, TestSplitConcatAxisPass) {

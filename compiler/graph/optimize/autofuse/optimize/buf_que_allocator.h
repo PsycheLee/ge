@@ -33,10 +33,12 @@ class BufQueAllocator {
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
-  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums) const;
-  static size_t DoBufQueAllocate(const ge::AscGraph &graph,
-                                 std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr);
-  static Status ShortenLoadLifetime(ge::AscGraph &graph);
+  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums) const;
+  static void DoBufQueAllocate(const ge::AscGraph &graph,
+                               std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+                               size_t &total_vecin_nums, size_t &total_vecout_nums);
+  static Status ShortenVecinLifetime(ge::AscGraph &graph);
+  static Status ShortenVecoutLifetime(ge::AscGraph &graph);
   static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
 
   int64_t prev_tensor_id_ = 0;

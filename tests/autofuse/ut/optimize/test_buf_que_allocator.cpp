@@ -84,7 +84,8 @@ TEST(BufQueAllocatorUT, test_reuse_id_vecacc) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
 
   auto load_result = graph.FindNode(load.GetName().c_str());  // vec in
   EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
@@ -135,7 +136,8 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
 
   auto load_result = graph.FindNode(load.GetName().c_str());
   EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
@@ -205,7 +207,8 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
 
   auto load_result = graph.FindNode(load.GetName().c_str());
   EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
@@ -285,7 +288,8 @@ TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
   y3.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
 
   auto labs1_result = graph.FindNode(abs1.GetName().c_str());
   EXPECT_EQ(labs1_result->outputs[0].attr.que.id, 1);
@@ -512,16 +516,232 @@ TEST(BufQueAllocatorUT, test_shorten_load_lifetime) {
 
   ScheduleUtils::TopologicalSorting(graph);
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
   BufQueAllocator().SetOutputTensorAttr(graph);
   EXPECT_EQ(total_vecin_nums, 6UL);
-  EXPECT_EQ(BufQueAllocator().ShortenLoadLifetime(graph), ge::SUCCESS);
+  EXPECT_EQ(BufQueAllocator().ShortenVecinLifetime(graph), ge::SUCCESS);
 
   ScheduleUtils::TopologicalSorting(graph);
   size_t new_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, new_vecin_nums);
+  size_t new_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, new_vecin_nums, new_vecout_nums);
   BufQueAllocator().SetOutputTensorAttr(graph);
   EXPECT_EQ(new_vecin_nums, 4UL);
+}
+
+TEST(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
+  ge::AscGraph graph("shorten_load");
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data data0("x0", graph);
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load0.attr.sched.axis = {z0.id};
+  *load0.y.axis = {z0.id};
+  *load0.y.repeats = {s0};
+  *load0.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs0.attr.api.unit = ComputeUnit::kUnitVector;
+  abs0.attr.sched.axis = {z0.id};
+  *abs0.y.axis = {z0.id};
+  *abs0.y.repeats = {s0};
+  *abs0.y.strides = {ONE};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = abs0.y;
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+  store0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store0.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store0.attr.sched.axis = {z0.id};
+  *store0.y.axis = {z0.id};
+  *store0.y.repeats = {s0};
+  *store0.y.strides = {ONE};
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store0.y;
+  output0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data0.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load1.attr.sched.axis = {z0.id};
+  *load1.y.axis = {z0.id};
+  *load1.y.repeats = {s0};
+  *load1.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load1.y;
+  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs1.attr.api.unit = ComputeUnit::kUnitVector;
+  abs1.attr.sched.axis = {z0.id};
+  *abs1.y.axis = {z0.id};
+  *abs1.y.repeats = {s0};
+  *abs1.y.strides = {ONE};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs1.y;
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store1.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store1.attr.sched.axis = {z0.id};
+  *store1.y.axis = {z0.id};
+  *store1.y.repeats = {s0};
+  *store1.y.strides = {ONE};
+
+  ge::ascir_op::Output output1("output1");
+  output1.x = store1.y;
+  output1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data0.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load2.attr.sched.axis = {z0.id};
+  *load2.y.axis = {z0.id};
+  *load2.y.repeats = {s0};
+  *load2.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = load2.y;
+  abs2.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs2.attr.api.unit = ComputeUnit::kUnitVector;
+  abs2.attr.sched.axis = {z0.id};
+  *abs2.y.axis = {z0.id};
+  *abs2.y.repeats = {s0};
+  *abs2.y.strides = {ONE};
+
+  ge::ascir_op::Store store2("store2");
+  store2.x = abs2.y;
+  store2.attr.api.compute_type = ComputeType::kComputeStore;
+  store2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store2.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store2.attr.sched.axis = {z0.id};
+  *store2.y.axis = {z0.id};
+  *store2.y.repeats = {s0};
+  *store2.y.strides = {ONE};
+
+  ge::ascir_op::Output output2("output2");
+  output2.x = store2.y;
+  output2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = data0.y;
+  load3.attr.api.compute_type = ComputeType::kComputeLoad;
+  load3.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load3.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load3.attr.sched.axis = {z0.id};
+  *load3.y.axis = {z0.id};
+  *load3.y.repeats = {s0};
+  *load3.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = load3.y;
+  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs3.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs3.attr.api.unit = ComputeUnit::kUnitVector;
+  abs3.attr.sched.axis = {z0.id};
+  *abs3.y.axis = {z0.id};
+  *abs3.y.repeats = {s0};
+  *abs3.y.strides = {ONE};
+
+  ge::ascir_op::Store store3("store3");
+  store3.x = abs3.y;
+  store3.attr.api.compute_type = ComputeType::kComputeStore;
+  store3.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store3.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store3.attr.sched.axis = {z0.id};
+  *store3.y.axis = {z0.id};
+  *store3.y.repeats = {s0};
+  *store3.y.strides = {ONE};
+
+  ge::ascir_op::Output output3("output3");
+  output3.x = store3.y;
+  output3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load4("load4");
+  load4.x = data0.y;
+  load4.attr.api.compute_type = ComputeType::kComputeLoad;
+  load4.attr.api.type = ge::ApiType::kAPITypeCompute;
+  load4.attr.api.unit = ComputeUnit::kUnitMTE2;
+  load4.attr.sched.axis = {z0.id};
+  *load4.y.axis = {z0.id};
+  *load4.y.repeats = {s0};
+  *load4.y.strides = {ONE};
+
+  ge::ascir_op::Abs abs4("abs4");
+  abs4.x = load4.y;
+  abs4.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs4.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs4.attr.api.unit = ComputeUnit::kUnitVector;
+  abs4.attr.sched.axis = {z0.id};
+  *abs4.y.axis = {z0.id};
+  *abs4.y.repeats = {s0};
+  *abs4.y.strides = {ONE};
+
+  ge::ascir_op::Store store4("store4");
+  store4.x = abs4.y;
+  store4.attr.api.compute_type = ComputeType::kComputeStore;
+  store4.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store4.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store4.attr.sched.axis = {z0.id};
+  *store4.y.axis = {z0.id};
+  *store4.y.repeats = {s0};
+  *store4.y.strides = {ONE};
+
+  ge::ascir_op::Output output4("output4");
+  output4.x = store4.y;
+  output4.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output4.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {abs0.y, abs1.y, abs2.y, abs3.y, abs4.y};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+  concat.attr.api.type = ge::ApiType::kAPITypeCompute;
+  concat.attr.api.unit = ComputeUnit::kUnitVector;
+  concat.attr.sched.axis = {z0.id};
+  *concat.y.axis = {z0.id};
+  *concat.y.repeats = {s0};
+  *concat.y.strides = {ONE};
+
+  ge::ascir_op::Store store("store5");
+  store.x = concat.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store.attr.sched.axis = {z0.id};
+  *store.y.axis = {z0.id};
+  *store.y.repeats = {s0};
+  *store.y.strides = {ONE};
+
+  ge::ascir_op::Output output5("output5");
+  output5.x = store.y;
+  output5.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output5.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ScheduleUtils::TopologicalSorting(graph);
+  EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph), ge::SUCCESS);
 }
 
 TEST(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
@@ -637,7 +857,8 @@ TEST(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
   // load0 load1 共用, load2 load3 间隔复用, 效果是load2 不复用 load3 复用
   auto load0_result = graph.FindNode(load0.GetName().c_str());
   EXPECT_EQ(load0_result->outputs[0].attr.que.id, 0);
@@ -787,7 +1008,8 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
   auto load0_result = graph.FindNode(load0.GetName().c_str());
   EXPECT_EQ(load0_result->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load0_result->outputs[0].attr.mem.reuse_id, 0);
@@ -926,7 +1148,8 @@ TEST(BufQueAllocatorUT, test_inplace_resue_multi_input_output) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   size_t total_vecin_nums = 0UL;
-  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+  size_t total_vecout_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
 
   auto load_result = graph.FindNode("load0");  // vec in
   EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
