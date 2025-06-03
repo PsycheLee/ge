@@ -32,10 +32,14 @@ namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+    setenv("DUMP_GE_GRAPH", "1", 1);
+    setenv("DUMP_GRAPH_LEVEL", "1", 1);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    unsetenv("DUMP_GE_GRAPH");
+    unsetenv("DUMP_GRAPH_LEVEL");
   }
   std::string work_path;
 };
@@ -580,6 +584,325 @@ namespace {
     auto compute_graph = x_out_node1->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node1, 0}, {x_out_node2, 0}, {x_out_node3, 0}};
     compute_graph->SetOutputSize(3U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  std::shared_ptr<AscGraph> TransposeAscGraphWith2InputTranspose(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("x1_1_mul", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {};
+    *x1.y.repeats = {};
+    *x1.y.strides = {};
+
+    ge::ascir_op::Load x1Local("x1Local_2_mul");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x1Local.y.repeats = {A, C, B, ONE, E};
+    *x1Local.y.strides = {C * B * E, B * E, E, ZERO, ONE};
+
+    ge::ascir_op::Data x2("x1_2_mul", graph);
+    x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2.attr.sched.loop_axis = c.id;
+    x2.y.dtype = DT_FLOAT16;
+    *x2.y.axis = {};
+    *x2.y.repeats = {};
+    *x2.y.strides = {};
+
+    ge::ascir_op::Load x2Local("x2Local_2_mul");
+    x2Local.x = x2.y;
+    x2Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x2Local.y.dtype = DT_FLOAT16;
+    *x2Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x2Local.y.repeats = {A, C, B, ONE, E};
+    *x2Local.y.strides = {C * B * E, B * E, E, ZERO, ONE};
+
+    ge::ascir_op::Broadcast x1Broadcast("x1Broadcast_2_mul");
+    x1Broadcast.x = x1Local.y;
+    x1Broadcast.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x1Broadcast.y.dtype = DT_FLOAT16;
+    *x1Broadcast.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x1Broadcast.y.repeats = {A, C, B, D, E};
+    *x1Broadcast.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Transpose x1Transpose("x1Transpose_2_mul");
+    x1Transpose.x = x1Broadcast.y;
+    x1Transpose.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Transpose.y.dtype = DT_FLOAT16;
+    *x1Transpose.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Transpose.y.repeats = {A, B, C, D, E};
+    *x1Transpose.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Broadcast x2Broadcast("x1Broadcast_2_mul");
+    x2Broadcast.x = x2Local.y;
+    x2Broadcast.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x2Broadcast.y.dtype = DT_FLOAT16;
+    *x2Broadcast.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x2Broadcast.y.repeats = {A, C, B, D, E};
+    *x2Broadcast.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Transpose x2Transpose("x1Transpose_2_mul");
+    x2Transpose.x = x2Broadcast.y;
+    x2Transpose.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2Transpose.y.dtype = DT_FLOAT16;
+    *x2Transpose.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2Transpose.y.repeats = {A, B, C, D, E};
+    *x2Transpose.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Abs abs1("abs1_x1Local_2_mul");
+    abs1.x = x1Transpose.y;
+    abs1.attr.sched.axis = {};
+    abs1.y.dtype = DT_FLOAT16;
+    *abs1.y.axis = {};
+    *abs1.y.repeats = {};
+    *abs1.y.strides = {};
+
+    ge::ascir_op::Abs abs2("abs2_x1Local_2_mul");
+    abs2.x = x2Transpose.y;
+    abs2.attr.sched.axis = {};
+    abs2.y.dtype = DT_FLOAT16;
+    *abs2.y.axis = {};
+    *abs2.y.repeats = {};
+    *abs2.y.strides = {};
+
+    ge::ascir_op::Abs abs3("abs3_x1Local_2_mul");
+    abs3.x = x2Transpose.y;
+    abs3.attr.sched.axis = {};
+    abs3.y.dtype = DT_FLOAT16;
+    *abs3.y.axis = {};
+    *abs3.y.repeats = {};
+    *abs3.y.strides = {};
+
+    ge::ascir_op::Add add1("add_1_mul");
+    add1.x1 = abs2.y;
+    add1.x2 = abs1.y;
+    add1.attr.sched.axis = {};
+    add1.y.dtype = DT_FLOAT16;
+    AscOutputAttrDataType add_1_mul_output_data_type(&add1, 0);
+    add_1_mul_output_data_type = ge::DT_FLOAT16;
+    *add1.y.axis = {};
+    *add1.y.repeats = {};
+    *add1.y.strides = {};
+
+    ge::ascir_op::Store x_out("x_out1_mul");
+    x_out.x = add1.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x_out.y.repeats = {A, C, B, D, E};
+    *x_out.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Output x_out_out("x_out1_mul_output");
+    x_out_out.x = x_out.y;
+    x_out_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out_out.attr.sched.loop_axis = c.id;
+    x_out_out.y.dtype = DT_FLOAT16;
+    *x_out_out.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x_out_out.y.repeats = {A, C, B, D, E};
+    *x_out_out.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x_out1("x_out2_mul");
+    x_out1.x = abs3.y;
+    x_out1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out1.attr.sched.loop_axis = c.id;
+    x_out1.y.dtype = DT_FLOAT16;
+    *x_out1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out1.y.repeats = {A, B, C, D, E};
+    *x_out1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Output x_out1_out("x_out2_mul_output");
+    x_out1_out.x = x_out1.y;
+    x_out1_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out1_out.attr.sched.loop_axis = c.id;
+    x_out1_out.y.dtype = DT_FLOAT16;
+    *x_out1_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out1_out.y.repeats = {A, B, C, D, E};
+    *x_out1_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    auto x_out_node = graph.FindNode("x_out1_mul_output");
+    auto x_out_node1 = graph.FindNode("x_out2_mul_output");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
+    compute_graph->SetOutputSize(2U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  std::shared_ptr<AscGraph> TransposeAscGraphWith2InputTranspose2(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("x1_1_mul", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {};
+    *x1.y.repeats = {};
+    *x1.y.strides = {};
+
+    ge::ascir_op::Load x1Local("x1Local_2_mul");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x1Local.y.repeats = {A, C, B, ONE, E};
+    *x1Local.y.strides = {C * B * E, B * E, E, ZERO, ONE};
+
+    ge::ascir_op::Data x2("x1_2_mul", graph);
+    x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2.attr.sched.loop_axis = c.id;
+    x2.y.dtype = DT_FLOAT16;
+    *x2.y.axis = {};
+    *x2.y.repeats = {};
+    *x2.y.strides = {};
+
+    ge::ascir_op::Load x2Local("x2Local_2_mul");
+    x2Local.x = x2.y;
+    x2Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x2Local.y.dtype = DT_FLOAT16;
+    *x2Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x2Local.y.repeats = {A, C, B, ONE, E};
+    *x2Local.y.strides = {C * B * E, B * E, E, ZERO, ONE};
+
+    ge::ascir_op::Data x3("x1_3_mul", graph);
+    x3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x3.attr.sched.loop_axis = c.id;
+    x3.y.dtype = DT_FLOAT16;
+    *x3.y.axis = {};
+    *x3.y.repeats = {};
+    *x3.y.strides = {};
+
+    ge::ascir_op::Load x3Local("x3Local_2_mul");
+    x3Local.x = x3.y;
+    x3Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x3Local.y.dtype = DT_FLOAT16;
+    *x3Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x3Local.y.repeats = {A, B, C, ONE, E};
+    *x3Local.y.strides = {B * C * E, C * E, E, ZERO, ONE};
+
+    ge::ascir_op::Broadcast x1Broadcast("x1Broadcast_2_mul");
+    x1Broadcast.x = x1Local.y;
+    x1Broadcast.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x1Broadcast.y.dtype = DT_FLOAT16;
+    *x1Broadcast.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x1Broadcast.y.repeats = {A, C, B, D, E};
+    *x1Broadcast.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Transpose x1Transpose("x1Transpose_2_mul");
+    x1Transpose.x = x1Broadcast.y;
+    x1Transpose.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Transpose.y.dtype = DT_FLOAT16;
+    *x1Transpose.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Transpose.y.repeats = {A, B, C, D, E};
+    *x1Transpose.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Broadcast x2Broadcast("x1Broadcast_2_mul");
+    x2Broadcast.x = x2Local.y;
+    x2Broadcast.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
+    x2Broadcast.y.dtype = DT_FLOAT16;
+    *x2Broadcast.y.axis = {a.id, c.id, b.id, d.id, e.id};
+    *x2Broadcast.y.repeats = {A, C, B, D, E};
+    *x2Broadcast.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Transpose x2Transpose("x1Transpose_2_mul");
+    x2Transpose.x = x2Broadcast.y;
+    x2Transpose.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2Transpose.y.dtype = DT_FLOAT16;
+    *x2Transpose.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2Transpose.y.repeats = {A, B, C, D, E};
+    *x2Transpose.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Abs abs1("abs1_x1Local_2_mul");
+    abs1.x = x1Transpose.y;
+    abs1.attr.sched.axis = {};
+    abs1.y.dtype = DT_FLOAT16;
+    *abs1.y.axis = {};
+    *abs1.y.repeats = {};
+    *abs1.y.strides = {};
+
+    ge::ascir_op::Abs abs2("abs2_x1Local_2_mul");
+    abs2.x = x2Transpose.y;
+    abs2.attr.sched.axis = {};
+    abs2.y.dtype = DT_FLOAT16;
+    *abs2.y.axis = {};
+    *abs2.y.repeats = {};
+    *abs2.y.strides = {};
+
+    ge::ascir_op::Add add1("add_1_mul");
+    add1.x1 = abs2.y;
+    add1.x2 = abs1.y;
+    add1.attr.sched.axis = {};
+    add1.y.dtype = DT_FLOAT16;
+    AscOutputAttrDataType add_1_mul_output_data_type(&add1, 0);
+    add_1_mul_output_data_type = ge::DT_FLOAT16;
+    *add1.y.axis = {};
+    *add1.y.repeats = {};
+    *add1.y.strides = {};
+
+    ge::ascir_op::Add add2("add_2_mul");
+    add2.x1 = add1.y;
+    add2.x2 = x3Local.y;
+    add2.attr.sched.axis = {};
+    add2.y.dtype = DT_FLOAT16;
+    AscOutputAttrDataType add_2_mul_output_data_type(&add2, 0);
+    add_2_mul_output_data_type = ge::DT_FLOAT16;
+    *add2.y.axis = {};
+    *add2.y.repeats = {};
+    *add2.y.strides = {};
+
+    ge::ascir_op::Store x_out("x_out1_mul");
+    x_out.x = add2.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x_out1("x_out2_mul");
+    x_out1.x = add2.y;
+    x_out1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out1.attr.sched.loop_axis = c.id;
+    x_out1.y.dtype = DT_FLOAT16;
+    *x_out1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out1.y.repeats = {A, B, C, D, E};
+    *x_out1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    auto x_out_node = graph.FindNode("x_out1_mul");
+    auto x_out_node1 = graph.FindNode("x_out2_mul");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
+    compute_graph->SetOutputSize(2U);
     compute_graph->SetGraphOutNodesInfo(output_nodes);
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
@@ -5026,8 +5349,176 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
   }
 }
 
-// 测试复杂的带有broadcast和transpose的graph作为输入测试多个transpose反推场景
-TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0_OK) {
+// // 测试复杂的带有broadcast和transpose的graph作为输入测试多个transpose反推场景,后端不支持一个ascgraph多个transpose，暂时不跑此用例
+// TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0_OK) {
+//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+//   auto addn1 = compute_graph->FindNode("addn1");
+//   ASSERT_NE(addn1, nullptr);
+//   auto op_desc1 = addn1->GetOpDescBarePtr();
+//   ASSERT_NE(op_desc1, nullptr);
+//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+//   ASSERT_NE(attr1, nullptr);
+//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+//                                                         {"const2", DT_FLOAT16},
+//                                                         {"shape1", DT_FLOAT16},
+//                                                         {"netoutput", DT_FLOAT16}};
+//   for (auto name : names) {
+//     auto node = compute_graph->FindNode(name.first);
+//     ASSERT_NE(node, nullptr);
+//     auto op_desc = node->GetOpDescBarePtr();
+//     ASSERT_NE(op_desc, nullptr);
+//     op_desc->SetType("NotAscBc");
+//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+//     ASSERT_NE(attr, nullptr);
+//   }
+
+//   ge::AscGraph add_graph1("Transpose_10");
+//   attr1->SetAscGraph(TransposeAscGraphWithBroadcastNodeAscGraph0(add_graph1));
+
+//   // 走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
+//   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+//   // 校验结果
+//   auto ONE = Symbol(1);
+//   auto ZERO = Symbol(0);
+//   const Expression A = add_graph1.CreateSizeVar("A");
+//   const Expression B = add_graph1.CreateSizeVar("B");
+//   const Expression C = add_graph1.CreateSizeVar("C");
+//   const Expression D = add_graph1.CreateSizeVar("D");
+//   const Expression E = add_graph1.CreateSizeVar("E");
+//   int64_t t_cnt = 0;
+//   int64_t b_cnt = 0;
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     if (node->GetType() == "Output" || node->GetType() == "Data") {
+//       continue;
+//     }
+//     const auto &op_desc = node->GetOpDesc();
+//     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+//     ASSERT_NE(node_attr, nullptr);
+//     printf("Adaption_Torch_TransposeAscGraph_OK node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+//     if (node->GetName() == "x1_t_b" || node->GetName() == "x3_t_b") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//     } else if (node->GetName() == "x2_t_b") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
+//       std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {B, C, A, ONE, D};
+//       std::vector<ge::Expression> expect_strides = {C * A * D, A * D, D, ZERO, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//     } else if (node->GetName() == "x_out2_mul") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
+//       std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
+//       std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//     } else if (node->GetType() == "Transpose") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
+//       if (t_cnt == 0 || t_cnt == 3) {
+//         std::vector<int64_t> expect_axis = {2, 1, 0, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {C, B, A, E, D};
+//         std::vector<ge::Expression> expect_strides = {B * A * E * D, A * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       } else if (t_cnt == 1 || t_cnt == 4) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
+//         std::vector<ge::Expression> expect_strides = {B * C * E * D, C * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       } else if (t_cnt == 2 || t_cnt == 5) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       } else if (t_cnt == 6) {
+//         std::vector<int64_t> expect_axis = {2, 1, 0, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {C, B, A, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * A * D * E, A * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       } else if (t_cnt == 7) {
+//         std::vector<int64_t> expect_axis = {1, 2, 0, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {B, C, A, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * A * D * E, A * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       } else if (t_cnt == 8) {
+//         std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
+//       }
+//       t_cnt++;
+//     } else if (node->GetType() == "Broadcast") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       if (b_cnt == 0) {
+//         std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//       }
+//       b_cnt++;
+//     }
+//   }
+//   ASSERT_EQ(b_cnt, 1);
+//   ASSERT_EQ(t_cnt, 6);
+//   // 取消走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+// }
+
+// 测试的2输入带transpose和两输入elewise垂直融合后移变成1个transpose
+TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWith2InputTranspose2_OK) {
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
@@ -5051,8 +5542,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
     ASSERT_NE(attr, nullptr);
   }
 
-  ge::AscGraph add_graph1("Transpose_10");
-  attr1->SetAscGraph(TransposeAscGraphWithBroadcastNodeAscGraph0(add_graph1));
+  ge::AscGraph add_graph1("TransposeAscGraphWith2InputTranspose2");
+  attr1->SetAscGraph(TransposeAscGraphWith2InputTranspose2(add_graph1));
 
   // 走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
@@ -5073,103 +5564,41 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
     if (node->GetType() == "Output" || node->GetType() == "Data") {
       continue;
     }
-    const auto &op_desc = node->GetOpDesc();
-    auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-    ASSERT_NE(node_attr, nullptr);
     printf("Adaption_Torch_TransposeAscGraph_OK node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-    if (node->GetName() == "x1_t_b" || node->GetName() == "x3_t_b") {
+    if (node->GetName() == "x1Local_2_mul") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      std::vector<int64_t> expect_axis =  {0, 2, 1, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, C, B, ONE, E};
+      std::vector<ge::Expression> expect_strides = {C * B * E, B * E, E, ZERO, ONE};
+      ASSERT_EQ(attr->axis, expect_axis);
+      ASSERT_EQ(attr->repeats, expect_repeats);
+      ASSERT_EQ(attr->strides, expect_strides);
+    } else if (node->GetType() == "Store") {
       GeTensorDescPtr output_tensor_desc;
       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-    } else if (node->GetName() == "x2_t_b") {
+  } else if (node->GetType() == "Transpose") {
       GeTensorDescPtr output_tensor_desc;
       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {B, C, A, ONE, D};
-      std::vector<ge::Expression> expect_strides = {C * A * D, A * D, D, ZERO, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-    } else if (node->GetName() == "x_out2_mul") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
-      std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-    } else if (node->GetType() == "Transpose") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
-      if (t_cnt == 0 || t_cnt == 3) {
-        std::vector<int64_t> expect_axis = {2, 1, 0, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {C, B, A, E, D};
-        std::vector<ge::Expression> expect_strides = {B * A * E * D, A * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 1 || t_cnt == 4) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
-        std::vector<ge::Expression> expect_strides = {B * C * E * D, C * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 2 || t_cnt == 5) {
+      if (t_cnt == 0) {
         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 6) {
-        std::vector<int64_t> expect_axis = {2, 1, 0, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {C, B, A, D, E};
-        std::vector<ge::Expression> expect_strides = {B * A * D * E, A * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 7) {
-        std::vector<int64_t> expect_axis = {1, 2, 0, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {B, C, A, D, E};
-        std::vector<ge::Expression> expect_strides = {C * A * D * E, A * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 8) {
-        std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
-        std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
       }
       t_cnt++;
     } else if (node->GetType() == "Broadcast") {
@@ -5178,9 +5607,16 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       if (b_cnt == 0) {
-        std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
-        std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } else if (b_cnt == 1 || b_cnt == 2) { // 做了broadcast后移动
+        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
@@ -5188,8 +5624,125 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       b_cnt++;
     }
   }
-  ASSERT_EQ(b_cnt, 1);
-  ASSERT_EQ(t_cnt, 6);
+  ASSERT_EQ(b_cnt, 3);
+  ASSERT_EQ(t_cnt, 1);
+  // 取消走torch流程
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+}
+
+// 测试基本的2输入带transpose后移变成1个transpose
+TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWith2InputTranspose_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("TransposeAscGraphWith2InputTranspose");
+  attr1->SetAscGraph(TransposeAscGraphWith2InputTranspose(add_graph1));
+
+  // 走torch流程
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  // 校验结果
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = add_graph1.CreateSizeVar("A");
+  const Expression B = add_graph1.CreateSizeVar("B");
+  const Expression C = add_graph1.CreateSizeVar("C");
+  const Expression D = add_graph1.CreateSizeVar("D");
+  const Expression E = add_graph1.CreateSizeVar("E");
+  int64_t t_cnt = 0;
+  int64_t b_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == "Output" || node->GetType() == "Data") {
+      continue;
+    }
+    printf("Adaption_Torch_TransposeAscGraph_OK node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    if (node->GetName() == "x1Local_2_mul") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      std::vector<int64_t> expect_axis =  {0, 2, 1, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, C, B, ONE, E};
+      std::vector<ge::Expression> expect_strides = {C * B * E, B * E, E, ZERO, ONE};
+      ASSERT_EQ(attr->axis, expect_axis);
+      ASSERT_EQ(attr->repeats, expect_repeats);
+      ASSERT_EQ(attr->strides, expect_strides);
+    } else if (node->GetName() == "x_out2_mul") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+      ASSERT_EQ(attr->axis, expect_axis);
+      ASSERT_EQ(attr->repeats, expect_repeats);
+      ASSERT_EQ(attr->strides, expect_strides);
+    } else if (node->GetName() == "x_out1_mul") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+      ASSERT_EQ(attr->axis, expect_axis);
+      ASSERT_EQ(attr->repeats, expect_repeats);
+      ASSERT_EQ(attr->strides, expect_strides);
+    } else if (node->GetType() == "Transpose") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      if (t_cnt == 0) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      }
+      t_cnt++;
+    } else if (node->GetType() == "Broadcast") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      if (b_cnt == 0 || b_cnt == 1) {
+        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      }
+      b_cnt++;
+    }
+  }
+  ASSERT_EQ(b_cnt, 2);
+  ASSERT_EQ(t_cnt, 1);
   // 取消走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
 }
@@ -5355,114 +5908,114 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
   // 取消走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
 }
+// 后端不支持一个ascgraph多个transpose，暂时不跑此用例
+// TEST_F(AscBackendPostProcessorTest, Torch_TransposeAscGraph_OK) {
+//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
-TEST_F(AscBackendPostProcessorTest, Torch_TransposeAscGraph_OK) {
-  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+//   auto addn1 = compute_graph->FindNode("addn1");
+//   ASSERT_NE(addn1, nullptr);
+//   auto op_desc1 = addn1->GetOpDescBarePtr();
+//   ASSERT_NE(op_desc1, nullptr);
+//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+//   ASSERT_NE(attr1, nullptr);
+//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+//                                                         {"const2", DT_FLOAT16},
+//                                                         {"shape1", DT_FLOAT16},
+//                                                         {"netoutput", DT_FLOAT16}};
+//   for (auto name : names) {
+//     auto node = compute_graph->FindNode(name.first);
+//     ASSERT_NE(node, nullptr);
+//     auto op_desc = node->GetOpDescBarePtr();
+//     ASSERT_NE(op_desc, nullptr);
+//     op_desc->SetType("NotAscBc");
+//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+//     ASSERT_NE(attr, nullptr);
+//   }
 
-  auto addn1 = compute_graph->FindNode("addn1");
-  ASSERT_NE(addn1, nullptr);
-  auto op_desc1 = addn1->GetOpDescBarePtr();
-  ASSERT_NE(op_desc1, nullptr);
-  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-  ASSERT_NE(attr1, nullptr);
-  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
-                                                        {"const2", DT_FLOAT16},
-                                                        {"shape1", DT_FLOAT16},
-                                                        {"netoutput", DT_FLOAT16}};
-  for (auto name : names) {
-    auto node = compute_graph->FindNode(name.first);
-    ASSERT_NE(node, nullptr);
-    auto op_desc = node->GetOpDescBarePtr();
-    ASSERT_NE(op_desc, nullptr);
-    op_desc->SetType("NotAscBc");
-    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
-    ASSERT_NE(attr, nullptr);
-  }
+//   ge::AscGraph add_graph1("Transpose");
+//   attr1->SetAscGraph(TransposeAscGraphWithDataTensorOK(add_graph1));
 
-  ge::AscGraph add_graph1("Transpose");
-  attr1->SetAscGraph(TransposeAscGraphWithDataTensorOK(add_graph1));
+//   // 走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
+//   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  // 走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
-
-  // 校验结果
-  auto ONE = Symbol(1);
-  auto ZERO = Symbol(0);
-  const Expression A = add_graph1.CreateSizeVar("A");
-  const Expression B = add_graph1.CreateSizeVar("B");
-  const Expression C = add_graph1.CreateSizeVar("C");
-  const Expression D = add_graph1.CreateSizeVar("D");
-  const Expression E = add_graph1.CreateSizeVar("E");
-  int64_t t_cnt = 0;
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == "Output") {
-      continue;
-    }
-    printf("Adaption_Torch_TransposeAscGraph_OK node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-    if (node->GetName() == "x1Local_2" || node->GetName() == "x3Local_2" || node->GetName() == "x2Local_2") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x_store1" || node->GetName() == "x_store3") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x_store2") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetType() == "Transpose") {
-      GeTensorDescPtr output_tensor_desc;
-      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-      ASSERT_NE(attr, nullptr);
-      if (t_cnt == 0 || t_cnt == 1 || t_cnt == 2) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-      } else if (t_cnt == 3) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-      }
-      t_cnt++;
-    }
-  }
-  ASSERT_EQ(t_cnt, 2);
-  // 取消走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
-}
+//   // 校验结果
+//   auto ONE = Symbol(1);
+//   auto ZERO = Symbol(0);
+//   const Expression A = add_graph1.CreateSizeVar("A");
+//   const Expression B = add_graph1.CreateSizeVar("B");
+//   const Expression C = add_graph1.CreateSizeVar("C");
+//   const Expression D = add_graph1.CreateSizeVar("D");
+//   const Expression E = add_graph1.CreateSizeVar("E");
+//   int64_t t_cnt = 0;
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     if (node->GetType() == "Output") {
+//       continue;
+//     }
+//     printf("Adaption_Torch_TransposeAscGraph_OK node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+//     if (node->GetName() == "x1Local_2" || node->GetName() == "x3Local_2" || node->GetName() == "x2Local_2") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x_store1" || node->GetName() == "x_store3") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x_store2") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetType() == "Transpose") {
+//       GeTensorDescPtr output_tensor_desc;
+//       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//       ASSERT_NE(attr, nullptr);
+//       if (t_cnt == 0 || t_cnt == 1 || t_cnt == 2) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//       } else if (t_cnt == 3) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//       }
+//       t_cnt++;
+//     }
+//   }
+//   ASSERT_EQ(t_cnt, 2);
+//   // 取消走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+// }
 
 // // TODO非Torch流程用例需要再调试
 // TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithBroadcastAscGraph_OK) {
@@ -5559,354 +6112,356 @@ TEST_F(AscBackendPostProcessorTest, Torch_TransposeAscGraph_OK) {
 //   EXPECT_EQ(bro_cnt, 5U);
 // }
 
-TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNeedDelTransposeNode_OK) {
-  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+// 后端不支持一个ascgraph多个transpose，暂时不跑此用例
+// TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNeedDelTransposeNode_OK) {
+//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
-  auto addn1 = compute_graph->FindNode("addn1");
-  ASSERT_NE(addn1, nullptr);
-  auto op_desc1 = addn1->GetOpDescBarePtr();
-  ASSERT_NE(op_desc1, nullptr);
-  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-  ASSERT_NE(attr1, nullptr);
-  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
-                                                        {"const2", DT_FLOAT16},
-                                                        {"shape1", DT_FLOAT16},
-                                                        {"netoutput", DT_FLOAT16}};
-  for (auto name : names) {
-    auto node = compute_graph->FindNode(name.first);
-    ASSERT_NE(node, nullptr);
-    auto op_desc = node->GetOpDescBarePtr();
-    ASSERT_NE(op_desc, nullptr);
-    op_desc->SetType("NotAscBc");
-    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
-    ASSERT_NE(attr, nullptr);
-  }
+//   auto addn1 = compute_graph->FindNode("addn1");
+//   ASSERT_NE(addn1, nullptr);
+//   auto op_desc1 = addn1->GetOpDescBarePtr();
+//   ASSERT_NE(op_desc1, nullptr);
+//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+//   ASSERT_NE(attr1, nullptr);
+//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+//                                                         {"const2", DT_FLOAT16},
+//                                                         {"shape1", DT_FLOAT16},
+//                                                         {"netoutput", DT_FLOAT16}};
+//   for (auto name : names) {
+//     auto node = compute_graph->FindNode(name.first);
+//     ASSERT_NE(node, nullptr);
+//     auto op_desc = node->GetOpDescBarePtr();
+//     ASSERT_NE(op_desc, nullptr);
+//     op_desc->SetType("NotAscBc");
+//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+//     ASSERT_NE(attr, nullptr);
+//   }
 
-  ge::AscGraph add_graph1("add");
-  attr1->SetAscGraph(TransposeAscGraphWithNeedDelTransposeNode(add_graph1));
+//   ge::AscGraph add_graph1("add");
+//   attr1->SetAscGraph(TransposeAscGraphWithNeedDelTransposeNode(add_graph1));
 
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == "Abs") {
-      const auto &op_desc = node->GetOpDesc();
-      ASSERT_NE(op_desc, nullptr);
-      op_desc->SetType("Transpose");
-    }
-  }
-  // 走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     if (node->GetType() == "Abs") {
+//       const auto &op_desc = node->GetOpDesc();
+//       ASSERT_NE(op_desc, nullptr);
+//       op_desc->SetType("Transpose");
+//     }
+//   }
+//   // 走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
+//   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  // 校验结果
-  auto ONE = Symbol(1);
-  auto ZERO = Symbol(0);
-  const Expression A = add_graph1.CreateSizeVar("A");
-  const Expression B = add_graph1.CreateSizeVar("B");
-  const Expression C = add_graph1.CreateSizeVar("C");
-  const Expression D = add_graph1.CreateSizeVar("D");
-  const Expression E = add_graph1.CreateSizeVar("E");
-  int64_t t_cnt = 0;
-  int64_t current_topo_id = 0;
+//   // 校验结果
+//   auto ONE = Symbol(1);
+//   auto ZERO = Symbol(0);
+//   const Expression A = add_graph1.CreateSizeVar("A");
+//   const Expression B = add_graph1.CreateSizeVar("B");
+//   const Expression C = add_graph1.CreateSizeVar("C");
+//   const Expression D = add_graph1.CreateSizeVar("D");
+//   const Expression E = add_graph1.CreateSizeVar("E");
+//   int64_t t_cnt = 0;
+//   int64_t current_topo_id = 0;
 
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == "Output") {
-      continue;
-    }
-    const auto node_opdesc = node->GetOpDesc();
-    ASSERT_EQ(node_opdesc->GetId(), current_topo_id++);
-    GeTensorDescPtr output_tensor_desc;
-    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-    ASSERT_NE(attr, nullptr);
-    printf("Adaption_TransposeAscGraph_OK node %s %s axis:%s repeats:%s strides:%s, topo id:%ld\n.",
-        node->GetName().c_str(), node->GetType().c_str(),
-        AutofuseUtils::VectorToStr(attr->axis).c_str(),
-        AutofuseUtils::VectorToStr(attr->repeats).c_str(),
-        AutofuseUtils::VectorToStr(attr->strides).c_str(),
-        node_opdesc->GetId());
-    if (node->GetName() == "x_store1") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x_store2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-      std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x_store3") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
-      std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x1Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x2Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-      std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "x3Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, ONE};
-      std::vector<ge::Expression> expect_strides = {C * B * D, B * D, D, ONE, ZERO};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetName() == "mul2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-    } else if (node->GetType() == "Transpose") {
-      if (t_cnt == 0) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      } else if (t_cnt == 1) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      } else if (t_cnt == 2) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      } else if (t_cnt == 3) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      } else if (t_cnt == 4) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      } else if (t_cnt == 5) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_FLOAT);
-      }
-      t_cnt++;
-    }
-  }
-  ASSERT_EQ(t_cnt, 4);
-  // 在用例退出前取消走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
-}
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     if (node->GetType() == "Output") {
+//       continue;
+//     }
+//     const auto node_opdesc = node->GetOpDesc();
+//     ASSERT_EQ(node_opdesc->GetId(), current_topo_id++);
+//     GeTensorDescPtr output_tensor_desc;
+//     ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//     ASSERT_NE(attr, nullptr);
+//     printf("Adaption_TransposeAscGraph_OK node %s %s axis:%s repeats:%s strides:%s, topo id:%ld\n.",
+//         node->GetName().c_str(), node->GetType().c_str(),
+//         AutofuseUtils::VectorToStr(attr->axis).c_str(),
+//         AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+//         AutofuseUtils::VectorToStr(attr->strides).c_str(),
+//         node_opdesc->GetId());
+//     if (node->GetName() == "x_store1") {
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x_store2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//       std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x_store3") {
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
+//       std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x1Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x2Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//       std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "x3Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, ONE};
+//       std::vector<ge::Expression> expect_strides = {C * B * D, B * D, D, ONE, ZERO};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetName() == "mul2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//     } else if (node->GetType() == "Transpose") {
+//       if (t_cnt == 0) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       } else if (t_cnt == 1) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       } else if (t_cnt == 2) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       } else if (t_cnt == 3) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       } else if (t_cnt == 4) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       } else if (t_cnt == 5) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_FLOAT);
+//       }
+//       t_cnt++;
+//     }
+//   }
+//   ASSERT_EQ(t_cnt, 4);
+//   // 在用例退出前取消走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+// }
 
-TEST_F(AscBackendPostProcessorTest, Adaption_TorchTransposeWithDiffAxisSize_OK) {
-  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+// 后端不支持一个ascgraph多个transpose，暂时不跑此用例
+// TEST_F(AscBackendPostProcessorTest, Adaption_TorchTransposeWithDiffAxisSize_OK) {
+//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
-  auto addn1 = compute_graph->FindNode("addn1");
-  ASSERT_NE(addn1, nullptr);
-  auto op_desc1 = addn1->GetOpDescBarePtr();
-  ASSERT_NE(op_desc1, nullptr);
-  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-  ASSERT_NE(attr1, nullptr);
-  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
-                                                        {"const2", DT_FLOAT16},
-                                                        {"shape1", DT_FLOAT16},
-                                                        {"netoutput", DT_FLOAT16}};
-  for (auto name : names) {
-    auto node = compute_graph->FindNode(name.first);
-    ASSERT_NE(node, nullptr);
-    auto op_desc = node->GetOpDescBarePtr();
-    ASSERT_NE(op_desc, nullptr);
-    op_desc->SetType("NotAscBc");
-    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
-    ASSERT_NE(attr, nullptr);
-  }
+//   auto addn1 = compute_graph->FindNode("addn1");
+//   ASSERT_NE(addn1, nullptr);
+//   auto op_desc1 = addn1->GetOpDescBarePtr();
+//   ASSERT_NE(op_desc1, nullptr);
+//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+//   ASSERT_NE(attr1, nullptr);
+//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+//                                                         {"const2", DT_FLOAT16},
+//                                                         {"shape1", DT_FLOAT16},
+//                                                         {"netoutput", DT_FLOAT16}};
+//   for (auto name : names) {
+//     auto node = compute_graph->FindNode(name.first);
+//     ASSERT_NE(node, nullptr);
+//     auto op_desc = node->GetOpDescBarePtr();
+//     ASSERT_NE(op_desc, nullptr);
+//     op_desc->SetType("NotAscBc");
+//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+//     ASSERT_NE(attr, nullptr);
+//   }
 
-  ge::AscGraph add_graph1("add");
-  attr1->SetAscGraph(TransposeAscGraphWithDiffAxisSize(add_graph1));
+//   ge::AscGraph add_graph1("add");
+//   attr1->SetAscGraph(TransposeAscGraphWithDiffAxisSize(add_graph1));
 
-  // 走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+//   // 走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
+//   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  // 校验结果
-  auto ONE = Symbol(1);
-  auto ZERO = Symbol(0);
-  const Expression A = add_graph1.CreateSizeVar("A");
-  const Expression B = add_graph1.CreateSizeVar("B");
-  const Expression C = add_graph1.CreateSizeVar("C");
-  const Expression D = add_graph1.CreateSizeVar("D");
-  const Expression E = add_graph1.CreateSizeVar("E");
-  int64_t t_cnt = 0;
-  int64_t current_topo_id = 0;
+//   // 校验结果
+//   auto ONE = Symbol(1);
+//   auto ZERO = Symbol(0);
+//   const Expression A = add_graph1.CreateSizeVar("A");
+//   const Expression B = add_graph1.CreateSizeVar("B");
+//   const Expression C = add_graph1.CreateSizeVar("C");
+//   const Expression D = add_graph1.CreateSizeVar("D");
+//   const Expression E = add_graph1.CreateSizeVar("E");
+//   int64_t t_cnt = 0;
+//   int64_t current_topo_id = 0;
 
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == "Output") {
-      continue;
-    }
-    const auto node_opdesc = node->GetOpDesc();
-    ASSERT_EQ(node_opdesc->GetId(), current_topo_id++);
-    GeTensorDescPtr output_tensor_desc;
-    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
-    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
-    ASSERT_NE(attr, nullptr);
-    printf("Adaption_TransposeAscGraph_OK node %s %s axis:%s repeats:%s strides:%s, topo id:%ld\n.",
-        node->GetName().c_str(), node->GetType().c_str(),
-        AutofuseUtils::VectorToStr(attr->axis).c_str(),
-        AutofuseUtils::VectorToStr(attr->repeats).c_str(),
-        AutofuseUtils::VectorToStr(attr->strides).c_str(),
-        node_opdesc->GetId());
-    if (node->GetName() == "x_store1") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "x_store2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-      std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "x_store3") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
-      std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "x1Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "x2Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-      std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "x3Local_2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, ONE};
-      std::vector<ge::Expression> expect_strides = {C * B * D, B * D, D, ONE, ZERO};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetName() == "mul2") {
-      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-      ASSERT_EQ(attr->axis, expect_axis);
-      ASSERT_EQ(attr->repeats, expect_repeats);
-      ASSERT_EQ(attr->strides, expect_strides);
-      ASSERT_EQ(attr->dtype, DT_INT8);
-    } else if (node->GetType() == "Transpose") {
-      if (t_cnt == 0) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      } else if (t_cnt == 1) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      } else if (t_cnt == 2) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      } else if (t_cnt == 3) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      } else if (t_cnt == 4) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      } else if (t_cnt == 5) {
-        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
-        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
-        ASSERT_EQ(attr->axis, expect_axis);
-        ASSERT_EQ(attr->repeats, expect_repeats);
-        ASSERT_EQ(attr->strides, expect_strides);
-        ASSERT_EQ(attr->dtype, DT_INT8);
-      }
-      t_cnt++;
-    }
-  }
-  ASSERT_EQ(t_cnt, 4);
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     if (node->GetType() == "Output") {
+//       continue;
+//     }
+//     const auto node_opdesc = node->GetOpDesc();
+//     ASSERT_EQ(node_opdesc->GetId(), current_topo_id++);
+//     GeTensorDescPtr output_tensor_desc;
+//     ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+//     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+//     ASSERT_NE(attr, nullptr);
+//     printf("Adaption_TransposeAscGraph_OK node %s %s axis:%s repeats:%s strides:%s, topo id:%ld\n.",
+//         node->GetName().c_str(), node->GetType().c_str(),
+//         AutofuseUtils::VectorToStr(attr->axis).c_str(),
+//         AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+//         AutofuseUtils::VectorToStr(attr->strides).c_str(),
+//         node_opdesc->GetId());
+//     if (node->GetName() == "x_store1") {
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "x_store2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//       std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "x_store3") {
+//       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
+//       std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "x1Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "x2Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//       std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "x3Local_2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, ONE};
+//       std::vector<ge::Expression> expect_strides = {C * B * D, B * D, D, ONE, ZERO};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetName() == "mul2") {
+//       std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//       std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//       std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//       ASSERT_EQ(attr->axis, expect_axis);
+//       ASSERT_EQ(attr->repeats, expect_repeats);
+//       ASSERT_EQ(attr->strides, expect_strides);
+//       ASSERT_EQ(attr->dtype, DT_INT8);
+//     } else if (node->GetType() == "Transpose") {
+//       if (t_cnt == 0) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       } else if (t_cnt == 1) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       } else if (t_cnt == 2) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       } else if (t_cnt == 3) {
+//         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+//         std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       } else if (t_cnt == 4) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+//         std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       } else if (t_cnt == 5) {
+//         std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+//         std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+//         std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
+//         ASSERT_EQ(attr->axis, expect_axis);
+//         ASSERT_EQ(attr->repeats, expect_repeats);
+//         ASSERT_EQ(attr->strides, expect_strides);
+//         ASSERT_EQ(attr->dtype, DT_INT8);
+//       }
+//       t_cnt++;
+//     }
+//   }
+//   ASSERT_EQ(t_cnt, 4);
 
-  // 在用例退出前取消走torch流程
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
-}
+//   // 在用例退出前取消走torch流程
+//   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+// }
 
 TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
@@ -6848,63 +7403,64 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
   }
 }
 
-TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
-  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+// 后端不支持一个ascgraph多个transpose，暂时不跑此用例
+// TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
+//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
-  auto addn1 = compute_graph->FindNode("addn1");
-  ASSERT_NE(addn1, nullptr);
-  auto op_desc1 = addn1->GetOpDescBarePtr();
-  ASSERT_NE(op_desc1, nullptr);
-  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-  ASSERT_NE(attr1, nullptr);
-  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
-                                                        {"const2", DT_FLOAT16},
-                                                        {"shape1", DT_FLOAT16},
-                                                        {"netoutput", DT_FLOAT16}};
-  for (auto name : names) {
-    auto node = compute_graph->FindNode(name.first);
-    ASSERT_NE(node, nullptr);
-    auto op_desc = node->GetOpDescBarePtr();
-    ASSERT_NE(op_desc, nullptr);
-    op_desc->SetType("NotAscBc");
-    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
-    ASSERT_NE(attr, nullptr);
-  }
+//   auto addn1 = compute_graph->FindNode("addn1");
+//   ASSERT_NE(addn1, nullptr);
+//   auto op_desc1 = addn1->GetOpDescBarePtr();
+//   ASSERT_NE(op_desc1, nullptr);
+//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+//   ASSERT_NE(attr1, nullptr);
+//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+//                                                         {"const2", DT_FLOAT16},
+//                                                         {"shape1", DT_FLOAT16},
+//                                                         {"netoutput", DT_FLOAT16}};
+//   for (auto name : names) {
+//     auto node = compute_graph->FindNode(name.first);
+//     ASSERT_NE(node, nullptr);
+//     auto op_desc = node->GetOpDescBarePtr();
+//     ASSERT_NE(op_desc, nullptr);
+//     op_desc->SetType("NotAscBc");
+//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+//     ASSERT_NE(attr, nullptr);
+//   }
 
-  ge::AscGraph add_graph1("add");
-  attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis(add_graph1));
-  const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
-  auto size = graph_attr->axis.size();
+//   ge::AscGraph add_graph1("add");
+//   attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis(add_graph1));
+//   const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
+//   auto size = graph_attr->axis.size();
 
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-  EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
-  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+//   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  EXPECT_EQ(graph_attr->axis.size(), size - 1U);
-  printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-    const auto &op_desc = node->GetOpDesc();
-    auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-    auto output_tensor_desc = op_desc->MutableOutputDesc(0);
-    ASSERT_NE(output_tensor_desc, nullptr);
-    auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
-    EXPECT_EQ(node_attr->sched.axis[0], 0);
-    EXPECT_EQ(node_attr->sched.axis[1], 1);
-    ASSERT_NE(tensor_attr, nullptr);
-    if (node->GetType() != "Output" && node->GetType() != "Scalar") {
-      printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-      EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
-      EXPECT_EQ(tensor_attr->axis[0], 0);
-      EXPECT_EQ(tensor_attr->axis[1], 1);
-      EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
-      EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
-    }
-  }
-}
+//   EXPECT_EQ(graph_attr->axis.size(), size - 1U);
+//   printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
+//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+//     printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+//     const auto &op_desc = node->GetOpDesc();
+//     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+//     auto output_tensor_desc = op_desc->MutableOutputDesc(0);
+//     ASSERT_NE(output_tensor_desc, nullptr);
+//     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+//     EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
+//     EXPECT_EQ(node_attr->sched.axis[0], 0);
+//     EXPECT_EQ(node_attr->sched.axis[1], 1);
+//     ASSERT_NE(tensor_attr, nullptr);
+//     if (node->GetType() != "Output" && node->GetType() != "Scalar") {
+//       printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+//       EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
+//       EXPECT_EQ(tensor_attr->axis[0], 0);
+//       EXPECT_EQ(tensor_attr->axis[1], 1);
+//       EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
+//       EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
+//     }
+//   }
+// }
 
 TEST_F(AscBackendPostProcessorTest, FallBackWithAxisIdDiffFromIndex) {
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");

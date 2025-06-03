@@ -23,7 +23,7 @@
 
 namespace ge {
 
-bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) {
+bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
@@ -206,7 +206,7 @@ Status AscBackendFusionDecider::UpdateAscGraph(const ComputeGraphPtr &subgraph,
 
 ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphPtr &subgraph1,
                                                              const ComputeGraphPtr &subgraph2, const NodePtr &node1,
-                                                             const NodePtr &node2, NodeFuseInfo &node_fuse_info) {
+                                                             const NodePtr &node2, NodeFuseInfo &node_fuse_info) const {
   const auto subgraph1_input_nodes = subgraph1->GetInputNodes();
   const auto subgraph2_input_nodes = subgraph2->GetInputNodes();
   auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
@@ -543,7 +543,7 @@ Status AscBackendFusionDecider::LinkSubGraphNode(const NodePtr &subgraph_netoutp
 }
 
 Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                                              const NodeFuseInfo &node_fuse_info) {
+                                              const NodeFuseInfo &node_fuse_info) const {
   const auto subgraph1_input_nodes = subgraph1->GetInputNodes();
   GE_ASSERT_EQ(subgraph1_input_nodes.size(), static_cast<size_t>(node_fuse_info.GetNode1InDataSize()));
   const auto subgraph2_input_nodes = subgraph2->GetInputNodes();
@@ -898,7 +898,7 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   return new_node;
 }
 
-bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) {
+bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   GELOGI("AscBackendGraphFuse:can fuse check before, node: %s(%s) and node %s(%s).", node1->GetNamePtr(),

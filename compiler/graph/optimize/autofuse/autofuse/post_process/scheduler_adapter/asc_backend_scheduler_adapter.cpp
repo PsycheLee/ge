@@ -18,6 +18,7 @@
 #include "adaption_complete_asc_io_index.h"
 #include "serialize_asc_backend.h"
 #include "adaption_fallback_scalar.h"
+#include "adaption_transpose_backward.h"
 
 namespace ge {
 Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
@@ -35,6 +36,9 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
 
   // 为scalar增加broadcast
   GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(graph));
+
+  // 为codegen做transpose后移，把transpose数量变为1，codegen暂时只支持一个ascgraph只有一个transpose,反推暂时不插transpose
+  GE_ASSERT_SUCCESS(asc_adapt::TransposeBackwardForCodegen(graph));
   return SUCCESS;
 }
 

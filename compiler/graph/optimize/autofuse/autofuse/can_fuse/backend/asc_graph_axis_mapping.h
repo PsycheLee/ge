@@ -290,7 +290,7 @@ class AscGraphAxisMapping {
    * @return 返回状态，成功时返回 SUCCESS，失败时返回相应的错误状态
    */
   Status GetPreNodeAttrs(const NodePtr &node, const int32_t index, std::vector<ge::Expression> &dims,
-                         std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats);
+                         std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) const;
 
   /**
    * 该函数用于获取当前节点的属性信息，包括当前节点的轴信息和大小。
@@ -409,7 +409,7 @@ class AscGraphAxisMapping {
    * @return 返回状态，成功时返回 SUCCESS，失败时返回相应的错误状态
    */
   Status GetPreNodeAscGraphAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
-                                 std::vector<ge::Expression> &size);
+                                 std::vector<ge::Expression> &size) const;
 
   /**
    * 该函数用于检查当前节点的输入是否为最简单的Load操作。
@@ -448,7 +448,7 @@ class AscGraphAxisMapping {
    * @param index 当前节点的输入锚点的索引
    * @return 如果前置节点的输入是最简形式的加载操作，则返回 true；否则返回 false
    */
-  bool PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index);
+  bool PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index) const;
 
   /**
    * 该函数用于获取两个子图的水平映射信息，并判断它们是否可以进行轴映射。

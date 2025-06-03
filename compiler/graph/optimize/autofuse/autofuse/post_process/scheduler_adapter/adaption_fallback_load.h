@@ -188,7 +188,7 @@ inline Status UpdateNodeTopoInfo(const NodePtr &new_node, int64_t topo_id) {
 
 // 如果是插在load后面的transpose,获取transpose前的轴信息就从load获取,如果是插在store前面的transpose,获取transpose前的轴信息就从graph获取
 inline Status GetNodeFallbackInfo(AscGraph &asc_graph, const NodePtr &node, TensorAttrInfo &current_node_attr) {
-  if (node->GetType() == kLoadType) {
+  if (node->GetType() != kStoreType) {
     const auto node_opdesc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(node_opdesc);
     const auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();
@@ -214,7 +214,7 @@ inline Status GetNodeFallbackInfo(AscGraph &asc_graph, const NodePtr &node, Tens
 }
 
 inline Status UpdateTopoInfo(const NodePtr &old_node, const NodePtr &new_node, int64_t topo_id) {
-  if (old_node->GetType() == kLoadType) {
+  if (old_node->GetType() != kStoreType) {
     return UpdateNodeTopoInfo(new_node, topo_id);
   }
   // if is store

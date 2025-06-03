@@ -345,7 +345,7 @@ Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, c
   return SUCCESS;
 }
 
-bool AscGraphAxisMapping::PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index) {
+bool AscGraphAxisMapping::PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index) const {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
   GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
@@ -364,7 +364,7 @@ bool AscGraphAxisMapping::PreNodeInputIsSimplestLoad(const NodePtr &node, const 
 }
 
 Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t index, std::vector<ge::Expression> &dims,
-                                            std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) {
+                                            std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) const {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
   GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
@@ -398,7 +398,8 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
 }
 
 Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const int32_t index,
-                                                    std::vector<int64_t> &axis, std::vector<ge::Expression> &size) {
+                                                    std::vector<int64_t> &axis,
+                                                    std::vector<ge::Expression> &size) const {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
   GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));

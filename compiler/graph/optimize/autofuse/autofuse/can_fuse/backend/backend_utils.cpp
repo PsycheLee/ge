@@ -414,7 +414,6 @@ AscTensorAttr *SliceGetDataPeerOutNodeAttr(const NodePtr &node2, const NodePtr &
   GE_ASSERT_NOTNULL(in_data_anchor);
   auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(peer_out_anchor);
-  auto out_ir_index = peer_out_anchor->GetIdx();
   auto peer_out_node = peer_out_anchor->GetOwnerNode();
   GE_ASSERT_NOTNULL(peer_out_node);
 
@@ -554,7 +553,6 @@ bool BackendUtils::HasSliceVertical(const NodePtr &node1, const NodePtr &node2) 
 
 bool IsSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr, ViewOpAttrInfo &attr_info,
              bool is_fuse) {
-  auto &slice_info = attr_info.slice_info;
   auto &load_repeats = temp_load_attr.repeats;
   auto &data_repeats = temp_data_attr.repeats;
   auto load_strides = temp_load_attr.strides;
@@ -779,6 +777,7 @@ Status BackendUtils::PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_att
   if (is_back_broadcast) {
     GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_load_attr, attr_info));
   }
+  return SUCCESS; // 后端只支持一个ascgraph里面有一个transpose,后处理transpose反推流程暂时不走了，走transpose后移流程来插入transpose节点
   GE_ASSERT_SUCCESS(PostProBackSteppingViewOpTranspose(temp_graph_attr, temp_load_attr, attr_info, cur_node_type));
   return SUCCESS;
 }

@@ -86,7 +86,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 如果合并成功，返回合并后的子图指针；否则返回 nullptr
    */
   ComputeGraphPtr MergeAscGraphByLoop(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                                      const NodePtr &node1, const NodePtr &node2, NodeFuseInfo &node_fuse_info);
+                                      const NodePtr &node1, const NodePtr &node2, NodeFuseInfo &node_fuse_info) const;
 
   /**
    * 该函数通过分析两个子图（subgraph1 和 subgraph2）的输入节点和输出节点，找出所有可能进行再次循环合并的节点对
@@ -207,7 +207,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param node2 第二个节点指针
    * @return 如果可以融合返回 true，否则返回 false
    */
-  bool CanFuse(const NodePtr &node1, const NodePtr &node2);
+  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const;
 
   /**
    * 该函数创建一个新的AscBackendNode子图，并将指定的 AscBackend 节点移动到该子图中,
@@ -230,7 +230,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 如果合并成功，返回SUCCESS；否则返回相应的错误码
    */
   Status MergeSubGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                       const NodeFuseInfo &node_fuse_info);
+                       const NodeFuseInfo &node_fuse_info) const;
 
   /**
    * 将子图的netoutput节点与输入节点进行连接，并记录需要删除的data节点
@@ -353,7 +353,7 @@ class AscBackendSubGraphFusionDecider : public AscBackendFusionDecider {
   }
 
  private:
-  bool CanFuse(const NodePtr &node1, const NodePtr &node2);
+  bool CanFuse(const NodePtr &node1, const NodePtr &node2) const;
 };
 }  // namespace ge
 

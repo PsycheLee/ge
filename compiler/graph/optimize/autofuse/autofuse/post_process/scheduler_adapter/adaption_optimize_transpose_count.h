@@ -261,7 +261,7 @@ inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, std::vector
 inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   // 1、删除原本的transpose节点,便于对比轴id获取最优循环轴;删除原本的broadcast节点，在反推后重新插入，可以不用因为transpose删除而刷broadcast的轴信息
   GE_ASSERT_SUCCESS(DelAllBackSteppingViewNodes(asc_graph));
-
+  return SUCCESS; // 后端只支持一个ascgraph里一个transpose节点，做transpose数量优化后可能出现无法化简为一个transpose的情况，在后端支持多transpose前直接返回
   // 2、对有轴信息且轴size小于graph轴size的节点预补轴
   std::vector<int64_t> graph_axis;
   GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph, graph_axis));
