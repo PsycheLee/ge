@@ -91,7 +91,7 @@ std::string TilingLib::GetTilingHeaders(const std::vector<ascir::ScheduleResult>
   ss << "#endif" << std::endl;
   ss << std::endl;
 
-  if (this->codegen_func_ != nullptr) {
+  if (this->codegen_func_ != nullptr && !IsEmptyTensorSence(schedule_results)) {
     std::map<std::string, std::string> options;
     std::string tiling_func;
     std::string tiling_name = "AutofuseTilingData";
@@ -520,29 +520,33 @@ namespace gert {
   ss << tiling_context << std::endl;
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
-
-  ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
-  ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
-  ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
-  ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
-  ss << "  static thread_local bool not_init = true;" << std::endl;
-  ss << "  static thread_local uint32_t aiv_num = 0;" << std::endl;
-  ss << "  static thread_local uint64_t ub_size = (184 * 1024);" << std::endl;
-  ss << "  if (not_init) {" << std::endl;
-  ss << "    not_init = false;" << std::endl;
-  ss << "    aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
-  ss << "    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
-  ss << "  }" << std::endl;
-  ss << shape_dim_def.str();
-  ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
-  ss << "  uint32_t workspace_size;" << std::endl;
-  ss << "  uint64_t block_dim;" << std::endl;
-  ss << "  auto ret = " << func << "(";
-  ss << shape_dim_param.str();
-  ss << "tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);" << std::endl;
-  ss << "  context->SetBlockDim(block_dim);" << std::endl;
-  ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
-  ss << "  return ret;" << std::endl;
+  if (!IsEmptyTensorSence(schedule_results)) {
+    ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
+    ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
+    ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
+    ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
+    ss << "  static thread_local bool not_init = true;" << std::endl;
+    ss << "  static thread_local uint32_t aiv_num = 0;" << std::endl;
+    ss << "  static thread_local uint64_t ub_size = (184 * 1024);" << std::endl;
+    ss << "  if (not_init) {" << std::endl;
+    ss << "    not_init = false;" << std::endl;
+    ss << "    aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
+    ss << "    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
+    ss << "  }" << std::endl;
+    ss << shape_dim_def.str();
+    ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
+    ss << "  uint32_t workspace_size;" << std::endl;
+    ss << "  uint64_t block_dim;" << std::endl;
+    ss << "  auto ret = " << func << "(";
+    ss << shape_dim_param.str();
+    ss << "tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);" << std::endl;
+    ss << "  context->SetBlockDim(block_dim);" << std::endl;
+    ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
+    ss << "  return ret;" << std::endl;
+  } else {
+    ss << "  context->SetBlockDim(1);" << std::endl;
+    ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+  }
   ss << "}" << std::endl;
   return ss.str();
 }

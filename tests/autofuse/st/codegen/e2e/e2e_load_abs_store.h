@@ -7,6 +7,7 @@ void LoadAbsStore_BeforeAutofuse(ge::AscGraph &graph);
 void LoadAbsStore_BeforeAutofuse_DiscreteStore(ge::AscGraph &graph);
 void LoadAbsStore_BeforeAutofuse_DiscreteStoreMergeAxis(ge::AscGraph &graph);
 void LoadAbsStore_BeforeAutofuse_StoreScalar(ge::AscGraph &graph);
+void LoadAbsStore_BeforeAutofuse_StoreEmptyTensor(ge::AscGraph &graph);
 void LoadAbsStore_AfterInferOutput(ge::AscGraph &graph);
 void LoadAbsStore_AfterGetApiInfo(ge::AscGraph &graph);
 void LoadAbsStore_AfterScheduler(ge::AscGraph &graph);

@@ -4830,7 +4830,14 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
   } else {
     ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor, is_inductor) << " {" << std::endl;
     ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
-    ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+    if (IsEmptyTensorSence(schedule_results)) {
+      ss1 << std::endl << "}" << std::endl;
+      ss << ss1.str();
+      result = ss.str();
+      return ge::SUCCESS;
+    } else {
+      ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+    }
   }
   if (use_list_tensor) {
     ss1 << "  ListTensorDesc " << kInputTensorDescName << "((__gm__ void *)inputs);" << std::endl;

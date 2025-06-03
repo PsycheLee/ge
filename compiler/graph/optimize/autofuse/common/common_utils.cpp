@@ -187,4 +187,26 @@ bool IsStaticSchedResult(const std::vector<ascir::ScheduleResult> &schedule_resu
   return true;
 }
 
+bool IsEmptyTensorSence(const std::vector<ascir::ScheduleResult>& schedule_results)
+{
+  if (schedule_results.empty() || schedule_results[0].schedule_groups.empty() ||
+    schedule_results[0].schedule_groups[0].impl_graphs.empty()) {
+    return false;
+  }
+  for (const auto &node : schedule_results[0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+    if (node->GetType() == "Store") {
+      GE_CHECK_NOTNULL_EXEC(node->GetOwnerComputeGraph(), return false;);
+      auto attr = node->GetOwnerComputeGraph()->GetAttrsGroup<ge::AscGraphAttr>();
+      GE_CHECK_NOTNULL_EXEC(attr, return false;);
+      for (const auto axis_id : node->outputs[0].attr.axis) {
+        if (attr->axis[axis_id]->size == 0) {
+          GELOGD("node[%s] axis sizes include 0.", node->GetName().c_str());
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 }

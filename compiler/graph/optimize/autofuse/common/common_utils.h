@@ -29,6 +29,7 @@ namespace ascgen_utils {
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);
   bool GetRealPath(const std::string& file_path, std::string& real_file_path);
+  bool IsEmptyTensorSence(const std::vector<ascir::ScheduleResult>& schedule_results);
 
   template <typename T>
   static std::string VectorToStr(const std::vector<T> &vec) {

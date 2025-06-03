@@ -243,6 +243,53 @@ void LoadAbsStore_BeforeAutofuse_StoreScalar(ge::AscGraph &graph) {
   *y.y.axis = {z0.id, z1.id, z2.id};
 }
 
+void LoadAbsStore_BeforeAutofuse_StoreEmptyTensor(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", Zero);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x("x");
+  graph.AddNode(x);
+  x.attr.sched.axis = {z0.id, z1.id, z2.id};
+  x.y.dtype = ge::DT_FLOAT16;
+  *(x.y.axis) = {z0.id, z1.id, z2.id};
+
+  Load load("load");
+  graph.AddNode(load);
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {Zero, Zero, Zero};
+
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {Zero, Zero, Zero};
+
+  Store store("store");
+  graph.AddNode(store);
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {Zero, Zero, Zero};
+
+  Output y("y");
+  graph.AddNode(y);
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+}
+
 void LoadAbsStore_AfterInferOutput(ge::AscGraph &graph) {
   auto x = graph.FindNode("x");
   x->attr.api.compute_type = ComputeType::kComputeInvalid; // ComputeType::COMPUTE_DATA;
