@@ -3060,7 +3060,7 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(AddMemcpyAddrAsyncNode);
   MemcpyAddrAsyncPass memcpy_addr;
   GE_CHK_STATUS_RET(memcpy_addr.Run(compute_graph), "[Call][Run] Add memcpy_addr_async node failed.");
-  GE_TIMESTAMP_EVENT_END(AddMemcpyAddrAsyncNode, "MemcpyAddrAsyncPass::Run.");
+  GE_TIMESTAMP_EVENT_END(AddMemcpyAddrAsyncNode, "MemcpyAddrAsyncPass::Run");
 
   // Process offset and dependency for buffer pool memory assigner.
   PassManager pass_manager;
@@ -3073,7 +3073,7 @@ Status GraphManager::OptimizeStage2(ge::ComputeGraphPtr &compute_graph) {
     GE_TIMESTAMP_START(ParallelGroup);
     ParallelGroupPass parallel_group_pass;
     GE_CHK_STATUS_RET(parallel_group_pass.Run(compute_graph), "[Handle][ParallelGroup] failed.");
-    GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run.");
+    GE_TIMESTAMP_EVENT_END(ParallelGroup, "ParallelGroupPass::Run");
   }
 
   // 图稳定了再做ConcatNotaskPass,该pass放在Stage2的最后边
@@ -3100,7 +3100,7 @@ Status GraphManager::MemConflictProc(ge::ComputeGraphPtr &compute_graph) {
   GE_TIMESTAMP_START(HandleMemLayoutConflict);
   GE_CHK_STATUS_RET(GetCompilerStages(compute_graph->GetGraphID()).optimizer.HandleMemoryLayoutConflict(compute_graph),
                     "[Call][Run] memory layout conflict proc failed.");
-  GE_TIMESTAMP_EVENT_END(HandleMemLayoutConflict, "MemLayoutConflictOptimizer::Run.");
+  GE_TIMESTAMP_EVENT_END(HandleMemLayoutConflict, "MemLayoutConflictOptimizer::Run");
 
   PassManager last_passes;
   // SetFftsPlusAttrPass is to-be-deleted

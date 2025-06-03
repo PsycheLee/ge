@@ -301,4 +301,38 @@ TEST_F(LlmDataDistSTest, SwitchRoleSuccess) {
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt, switch_options), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kDecoder, {}), ge::SUCCESS);
 }
+
+TEST_F(LlmDataDistSTest, TestPush) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80;
+  kv_desc.data_type = DT_FLOAT16;
+  kv_desc.shape = {1, 256};
+  Cache cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
+  Cache dst_cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, dst_cached_tensors), ge::SUCCESS);
+
+  CacheIndex dst_cache_index{prompt_cluster_id, dst_cached_tensors.cache_id};
+  KvCacheExtParam ext_param{};
+  ext_param.src_layer_range = std::make_pair(0, 0);
+  ext_param.dst_layer_range = std::make_pair(0, 0);
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
 }  // namespace llm_datadist
