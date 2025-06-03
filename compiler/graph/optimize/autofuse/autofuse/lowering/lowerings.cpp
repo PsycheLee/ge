@@ -1942,6 +1942,13 @@ REGISTER_LOWERING(Squeeze) {
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   std::vector<ge::Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  if (vec_axes.empty()) {
+    for (size_t i = 0UL; i < dims.size(); i++) {
+      if (Symbol(1) == dims[i]) {
+        vec_axes.emplace_back(i);
+      }
+    }
+  }
   for (auto &vec_axe : vec_axes) {
     if (vec_axe < 0) {
       vec_axe += static_cast<int64_t>(dims.size());
