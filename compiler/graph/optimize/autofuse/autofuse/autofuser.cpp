@@ -57,6 +57,10 @@ REG_OP(AscBackend)
     .DYNAMIC_INPUT(inputs, TensorType::ALL())
     .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
     .OP_END_FACTORY_REG(AscBackend);
+REG_OP(AscBackendNoKernelOp)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .OP_END_FACTORY_REG(AscBackendNoKernelOp);
 REG_OP(FusedAscBackend)
     .DYNAMIC_INPUT(inputs, TensorType::ALL())
     .DYNAMIC_OUTPUT(outputs, TensorType::ALL())

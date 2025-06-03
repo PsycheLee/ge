@@ -84,7 +84,9 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   auto nodes = graph->GetAllNodes();
-  if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) { return node->GetType() == "AscBackend"; })) {
+  if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) {
+        return (node->GetType() == "AscBackend" || node->GetType() == "AscBackendNoKernelOp");
+      })) {
     GELOGI("Skip lowering for graph %s as it has been lowered", graph->GetName().c_str());
     do_lowered_ = false;
     return GRAPH_SUCCESS;
@@ -142,7 +144,7 @@ graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &gra
     }
   }
   for (const auto &node : graph->GetDirectNode()) {
-    if (node->GetType() != "AscBackend") {
+    if (node->GetType() != "AscBackend" && node->GetType() != "AscBackendNoKernelOp") {
       continue;
     }
     const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
@@ -153,7 +155,7 @@ graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &gra
     std::vector<std::pair<NodePtr, InDataAnchorPtr>> unused_node_and_anchors;
     for (auto &node_and_anchor : node->GetOutDataNodesAndAnchors()) {
       auto &dst_node = node_and_anchor.first;
-      if (dst_node->GetType() == "AscBackend" || used_nodes.count(dst_node.get()) > 0U) {
+      if (dst_node->GetType() == "AscBackend" || dst_node->GetType() == "AscBackendNoKernelOp" || used_nodes.count(dst_node.get()) > 0U) {
         continue;
       }
       unused_node_and_anchors.emplace_back(node_and_anchor);
@@ -178,7 +180,7 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
     }
   }
   for (const NodePtr &node : graph->GetAllNodes()) {
-    if (node->GetType() == "AscBackend" && node->GetOutNodes().empty()) {
+    if ((node->GetType() == "AscBackend" || node->GetType() == "AscBackendNoKernelOp") && node->GetOutNodes().empty()) {
       nodes_to_remove.push_back(node);
     }
   }
@@ -208,7 +210,7 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
 graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const {
   GE_ASSERT_NOTNULL(graph);
   for (auto &node : graph->GetAllNodes()) {
-    if ((node->GetType() != "AscBackend") && (node->GetType() != "FusedAscBackend")) {
+    if ((node->GetType() != "AscBackend") && (node->GetType() != "AscBackendNoKernelOp") && (node->GetType() != "FusedAscBackend")) {
       continue;
     }
     auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();

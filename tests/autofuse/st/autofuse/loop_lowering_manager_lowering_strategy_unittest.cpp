@@ -1310,4 +1310,48 @@ TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
     ASSERT_EQ(buffer_shape[i], asc_shape[i]);
   }
 }
+
+TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor1) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"0", "s0", "s1"});
+    auto sum = es::ReduceSumD(data, {0}, false);
+    sum.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(sum, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  auto sum = cg->FindNode("ReduceSumD_0");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(sum->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor2) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"0", "s0", "s1"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"0", "s0", "s1"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"0", "s0", "s1"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  GE_DUMP(cg, "lowering1");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  GE_DUMP(cg, "lowering2");
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackendNoKernelOp(autofuse_pointwise_0_Abs_Abs, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
 }  // namespace ge

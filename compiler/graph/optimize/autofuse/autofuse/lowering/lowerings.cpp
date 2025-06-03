@@ -108,6 +108,24 @@ std::vector<const ge::Node *> GetComputeOps(const std::vector<const ge::Node *> 
   return compute_ops;
 }
 
+bool IsInputAnchorEmptyTensor(const ge::InDataAnchorPtr& in_anchor) {
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(in_anchor, dims) == GRAPH_SUCCESS);
+  const auto zero = ge::Symbol(0);
+  return std::any_of(dims.begin(), dims.end(), [&](const Expression &dim) {
+    return dim.Simplify() == zero;
+  });
+}
+
+bool IsOutputAnchorEmptyTensor(const ge::OutDataAnchor* out_anchor) {
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(out_anchor, dims) == GRAPH_SUCCESS);
+  const auto zero = ge::Symbol(0);
+  return std::any_of(dims.begin(), dims.end(), [&](const Expression &dim) {
+    return dim.Simplify() == zero;
+  });
+}
+
 std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, const AscBackendFuseConfig &config) {
   std::vector<loop::KernelBox> realized_kernel_boxes;
   if (node->GetAllOutDataAnchorsSize() == 0) {
@@ -336,6 +354,22 @@ string CreateAscbackendName(loop::KernelBox &kernel_box, CounterPtr counter) {
   return ascbackend_name;
 }
 
+graphStatus BuildOpForKernelBox(loop::KernelBox &kernel_box, CounterPtr counter, shared_ptr<loop::AscOverrides> asc_graph, Operator &asc_op) {
+  std::string asc_op_name = CreateAscbackendName(kernel_box, counter);
+  GE_WARN_ASSERT(!asc_op_name.empty(), "CreateAscbackendName failed， asc_op_name is empty.");
+  GE_ASSERT_NOTNULL(asc_graph->GetOutput());
+  if (IsOutputAnchorEmptyTensor(asc_graph->GetOutput())) {
+    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackendNoKernelOp");
+  } else {
+    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
+  }
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
+  asc_op.DynamicOutputRegister("outputs", 1);
+  GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
+  return GRAPH_SUCCESS;
+}
+
 OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs,
                                   CounterPtr counter) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
@@ -349,13 +383,8 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
                  kernel_box.Name().c_str());
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
-  std::string asc_op_name = CreateAscbackendName(kernel_box, counter);
-  GE_WARN_ASSERT(asc_op_name.c_str() != "", "CreateAscbackendName failed， asc_op_name is empty.");
-  auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
-  asc_op.BreakConnect();
-  asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
-  asc_op.DynamicOutputRegister("outputs", 1);
-  GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
+  Operator asc_op;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BuildOpForKernelBox(kernel_box, counter, asc_graph, asc_op));
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
   GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
@@ -452,6 +481,19 @@ bool IsNodeShouldLowering(const NodePtr &node) {
     return false;
   }
 
+  auto in_anchors = node->GetAllInDataAnchors();
+  auto out_anchors = node->GetAllOutDataAnchors();
+  bool is_indata_empty = std::any_of(in_anchors.begin(), in_anchors.end(), [](const InDataAnchorPtr& in_anchor) -> bool {
+    return (in_anchor != nullptr && IsInputAnchorEmptyTensor(in_anchor));
+  });
+  bool is_outdata_empty = std::any_of(out_anchors.begin(), out_anchors.end(), [](const OutDataAnchorPtr& out_anchor) -> bool {
+    return (out_anchor != nullptr && IsOutputAnchorEmptyTensor(out_anchor.get()));
+  });
+  // 空 -> 非空 不lowering
+  if (is_indata_empty && !is_outdata_empty) {
+    GELOGD("Skip lowering node %s, because it is in empty tensor to nonempty tensor", node->GetName().c_str());
+    return false;
+  }
   return true;
 }
 
@@ -886,7 +928,7 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
   GE_ASSERT_NOTNULL(graph);
   std::map<NodePtr, std::vector<NodePtr>> node_maybe_lifting_outputs;
   for (auto &node : graph->GetAllNodes()) {
-    if (node->GetType() != "AscBackend") {
+    if (node->GetType() != "AscBackend" && node->GetType() != "AscBackendNoKernelOp") {
       continue;
     }
     auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();

@@ -2653,7 +2653,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDimEndGatherV2) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"s3", "s4"});
     auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
-    axis.SetSymbolShape({"0"});
+    axis.SetSymbolShape({});
     auto gather = es::GatherV2(data0, data1, axis);
     gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
     es_graph_->SetOutput(gather, 0);
@@ -2704,7 +2704,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0GatherV2) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data1.SetSymbolShape({"s3", "s4"});
     auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
-    axis.SetSymbolShape({"0"});
+    axis.SetSymbolShape({});
     auto gather = es::GatherV2(data0, data1, axis);
     gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
     es_graph_->SetOutput(gather, 0);

@@ -121,7 +121,7 @@ graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar
     value = loop::Scalar(to_string(tensor_val), dtype);
   } else if (dtype == ge::DT_UINT8 || dtype == ge::DT_BOOL) {
     uint8_t tensor_val = *reinterpret_cast<const uint8_t *>(val_tensor.GetData());
-    value = loop::Scalar(to_string(tensor_val), dtype);
+    value = loop::Scalar(to_string(tensor_val), ge::DT_UINT8);
   } else if (dtype == ge::DT_INT16) {
     int16_t tensor_val = *reinterpret_cast<const int16_t *>(val_tensor.GetData());
     value = loop::Scalar(to_string(tensor_val), dtype);
