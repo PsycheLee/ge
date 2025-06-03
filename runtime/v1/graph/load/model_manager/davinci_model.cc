@@ -661,7 +661,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     args_manager_.PrintDfxStatistics(kModelLoadStage);
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GELOGI("Sync stream successfully, model_id: %u", model_id_);
-  } else if (!feature_base_refreshable_) {
+  } else if ((!feature_base_refreshable_) || (host_input_size_ > 0U)) {
     GELOGI("Update static model args, model_id: %u", model_id_);
     args_manager_.InitDfxStage1Begin();
     ConstructActiveMemBaseAddrs();
@@ -6274,7 +6274,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
       }
     }
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host index:%zu.",
+      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host:%zu.",
         (is_input ? "Input" : "Output"), io_idx, ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id],
         ((pls == kPlaceHostData) ? "host" : "device"),
         ((pls == kPlaceHostData) ? copy_host_input_indexes_.count(io_idx) : 0u));
