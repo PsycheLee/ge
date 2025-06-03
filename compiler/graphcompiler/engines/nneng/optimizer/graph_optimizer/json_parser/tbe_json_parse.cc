@@ -40,7 +40,7 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
 const std::unordered_set<std::string> kAicoreTaskOps {"MoeDistributeDispatch", "MoeDistributeCombine",
-    "MoeDistributeDispatchV2", "MoeDistributeCombineV2"};
+    "MoeDistributeDispatchV2", "MoeDistributeCombineV2", "DistributeBarrier", "MoeDistributeCombineAddRmsNorm"};
 const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
