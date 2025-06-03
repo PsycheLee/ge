@@ -234,7 +234,9 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
 {
   tiling->set_block_dim(aiv_num);
   tiling->set_ub_size(ub_size);
-  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}
+  if (!optiling::GetTiling(*tiling, -1)) {
+      return ge::GRAPH_FAILED;
+  }
   *blockDim = tiling->get_block_dim();
   *workspaceSize = 0;
 

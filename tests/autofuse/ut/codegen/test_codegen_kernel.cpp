@@ -6066,3 +6066,4 @@ TEST(CodegenKernel, CalculateWorkspaceSize_WarnTest) {
     EXPECT_EQ(ws_size.ToString(), "0");
   }
 }
+

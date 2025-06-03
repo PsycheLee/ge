@@ -112,12 +112,18 @@ class TilingCodeGenImpl {
   virtual ge::Status GenSelectBetterTilingBasedOnObjAndUbRatio();
   // 寻找最优模板
   virtual ge::Status GenFindPerfBetterTilingbyCaseId();
+  virtual ge::Status GenSearchAllTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
+  virtual ge::Status GenPGOGetTilingKey();
+  virtual ge::Status GenPGOSearchTilingKey();
+  virtual ge::Status validateSingleResultAndGroup();
   // 保存模板数
   ge::Status GenSaveCaseNumInfo(uint32_t case_num);
   // 根据caseid生成选择逻辑
   virtual ge::Status GenGetTilingbyCaseId();
+  virtual ge::Status GenPGOGetTilingbyCaseId();
+  virtual ge::Status GenerateInputParamsAndTiling();
   //该函数用于构造tiling data的set与get内容
   virtual ge::Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
   virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);

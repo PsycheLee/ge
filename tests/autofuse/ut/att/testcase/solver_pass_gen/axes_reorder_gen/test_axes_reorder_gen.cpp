@@ -447,3 +447,13 @@ TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {
   std::string actual = solver.GenSolverFuncImpl();
   EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
 }
+
+TEST_F(TestAxesReorderSolverGen, GenPgo_SolverwithClassImpl) {
+  std::string className = "AxesReorderSolverGen";
+  AxesReorderSolverGen solver("GenPgo_test", "TilingData");
+  std::string genPgoRes = solver.GenPgoSolverClassImpl(className);
+  std::string genRunRes = solver.GenRunImpl(className);
+  solver.GenPGOSolverFuncInvoke();
+  EXPECT_TRUE(genPgoRes.find(className) != std::string::npos);
+  EXPECT_TRUE(genRunRes.find(className) != std::string::npos);
+}

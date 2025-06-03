@@ -38,7 +38,20 @@ namespace codegen {
                               const std::string tiling) const;
     std::string GenTilingFuncForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
                                          const std::string func, const std::string tiling) const;
-	  std::string GenExternTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
+    std::string GenPgoTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                 const std::string& func, const std::string& tiling,
+                                 std::stringstream& shape_dim_def,
+                                 std::stringstream& tiling_set_shape_dim) const;    
+    std::string GenPgoAutofuseTiling(std::stringstream& shape_dim_def, std::stringstream& tiling_set_shape_dim,
+                                         const std::string& tiling) const;
+    std::string GenPgoTilingSearch(std::stringstream& shape_dim_def, std::stringstream& tiling_set_shape_dim,
+                                         const std::string& tiling) const;
+    std::string GenSavePGOSearchTilingDataFunc(const std::vector<ascir::ScheduleResult> &schedule_results,
+                                         const std::string func, const std::string tiling) const;
+    void GenSavePGOSingleGroup(const ascir::ScheduleGroup& schedule_group, std::stringstream& ss) const;
+    void GenSavePGOProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+                                     std::stringstream &ss) const;
+    std::string GenExternTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
                                     const std::map<std::string, std::string> &shape_info,
                                     const std::string func, const std::string tiling) const;
     void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 

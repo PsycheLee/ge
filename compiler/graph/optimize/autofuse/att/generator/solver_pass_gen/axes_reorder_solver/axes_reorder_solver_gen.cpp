@@ -403,6 +403,32 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   return codes;
 }
 
+std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) {
+  std::string codes;
+  codes += "class " + className +" : public AxesReorderSolver(input) {\n" ;
+  codes += " public:\n" ;
+  codes += " explicit PGOSearchAxesSolver(const AxesReorderSolverInput &input) : AxesReorderSolver(input) {}\n";
+  codes += " ~PGOSearchAxesSolver() = default;\n" ;
+  codes += " bool Run()\n";
+  codes += " std::vector<std::vector<uint32_t>> GetTilingDataList();\n";
+  codes += " std::vector<AutofuseTilingData> tiling_data_list;\n";
+  codes += " bool CalUsedCoreNum(double &used_core_num) override;\n";
+  codes += " bool CalRealUsedCoreNum(int32_t &used_core_num) override;\n";
+  codes += " double GetPerf() override; \n";
+  codes += "private:\n";
+  codes += " void PgoSolverGenerateAllTilingData();\n";
+  codes += " std::vector<std::vector<uint32_t>> availiable_tiling_data_list_;\n";
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenRunImpl(const std::string& className) {
+  std::string codes;
+  codes += className + "::Run() { \n";
+  codes += " PgoSolverGenerateAllTilingData();\n";
+  codes += "}\n";
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenSolverClassImpl() {
   std::string codes;
   codes += "class AxesReorderSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
@@ -432,7 +458,41 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
     codes += "  used_core_num = " + Str(corenum_cons) + ";\n";
   }
   codes += "  return true;\n";
+  codes += "};\n";
+
+  codes += GenPGOSolverClassImpl();
+
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenPGOSolverClassImpl() {
+  std::string codes;
+  codes += "class PGOSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
+  codes += " public:\n";
+  codes += "  explicit PGOSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
+  codes += "  ~PGOSolver" + tiling_case_id_ + "() = default;\n";
+  codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
+  codes += "  bool CalRealUsedCoreNum(int32_t &used_corenum) override;\n";
+  codes += "  bool SatisfyThresholdUBSize() override {return false;};\n";
+  codes += "  double GetPerf() override {return 0;};\n";
+  codes += "};\n";
+  codes += "\n";
+  codes += "bool PGOSolver" + tiling_case_id_ + "::CalUsedCoreNum(double &used_core_num) {\n";
+  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
+    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
+    codes += ObtainRelatedVars(corenum_cons);
+    codes += "  used_core_num = " + GetSmoothString(Str(corenum_cons)) + ";\n";
+  }
+  codes += "  return true;\n";
   codes += "}\n";
+  codes += "bool PGOSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int32_t &used_core_num) {\n";
+  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
+    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
+    codes += ObtainRelatedVars(corenum_cons);
+    codes += "  used_core_num = " + Str(corenum_cons) + ";\n";
+  }
+  codes += "  return true;\n";
+  codes += "};\n";
   return codes;
 }
 
@@ -723,6 +783,23 @@ std::string AxesReorderSolverGen::GenSetTiling() {
   }
   return strs;
 }
+  std::string AxesReorderSolverGen::GenPgoSetTiling() {
+    std::string code;
+    code += "    auto tiling_data_tmp = solver.GetTilingDataList();\n";
+    code += "    for (const auto &item : tiling_data_tmp) {\n";
+    code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
+    for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
+      code += "      new_auto_tiling.set_" + Str(local_buffer_tiling_vars_[i]) + "(item[" + std::to_string(i) + "]);\n";
+    }
+    for (size_t i = 0u; i < mc_args_.size(); ++i) {
+      code += "      new_auto_tiling.set_" + Str(mc_args_[i]) + "(item[" + std::to_string(i+local_buffer_tiling_vars_.size()) + "]);\n";
+    }
+    code += "      GeneralTiling(new_auto_tiling);\n";
+    code += "      tiling_data_list.push_back(new_auto_tiling);\n";
+    code += "    }\n";
+    code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());";
+    return code;
+  }
 
 std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   std::string codes;
@@ -751,12 +828,46 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenSetTiling();
   codes += "    return true;\n";
   codes += "  }\n";
+
+  codes += GenPGOSolverFuncImpl();
+
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenPGOSolverFuncImpl() {
+  std::string codes;
+  std::vector<Expr> all_cons;
+  std::vector<Expr> local_buffer_cons;
+  std::vector<Expr> mc_mixed_cons;
+  std::string class_name = "PGOSolver" + tiling_case_id_;
+  codes +=
+      "  bool ExecutePGOSolver(" + type_name_ + "& tiling_data, std::vector<" + type_name_ + ">& tiling_data_list) {\n";
+  codes += InitiateArgs();
+  codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
+  codes += GenInput(all_cons);
+  codes += "    " + class_name + " solver(input);\n";
+  codes += "    if (!solver.PgoSolverGenerateAllTilingData()) {\n";
+  codes += "      return false;\n";
+  codes += "    }\n";
+  codes += GenPgoSetTiling();
+  codes += "    return true;\n";
+  codes += "  }\n";
   return codes;
 }
 
 std::string AxesReorderSolverGen::GenSolverFuncInvoke() {
   std::string strs = "";
   strs += "    if (!ExecuteAxesReorderSolver(tiling_data)) {\n";
+  strs += "      OP_LOGW(OP_NAME, \"Failed to execute axes reorder solver for tilingCaseId " + tiling_case_id_ + ".\");\n";
+  strs += "      return false;\n";
+  strs += "    }\n";
+  strs += "    OP_LOGD(OP_NAME, \"Execute axes reorder solver for tilingCaseId " + tiling_case_id_ + " successfully.\");\n";
+  return strs;
+}
+
+std::string AxesReorderSolverGen::GenPGOSolverFuncInvoke() {
+  std::string strs = "";
+  strs += "    if (!ExecutePGOSolver(tiling_data, tiling_data_list)) {\n";
   strs += "      OP_LOGW(OP_NAME, \"Failed to execute axes reorder solver for tilingCaseId " + tiling_case_id_ + ".\");\n";
   strs += "      return false;\n";
   strs += "    }\n";

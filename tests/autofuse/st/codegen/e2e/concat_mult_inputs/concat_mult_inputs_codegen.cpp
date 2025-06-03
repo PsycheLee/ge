@@ -1,5 +1,6 @@
 #include <fstream>
 #include <gtest/gtest.h>
+#define private public
 #include <exception>
 #include <filesystem>
 #include "codegen.h"
@@ -23,8 +24,14 @@ std::vector<std::string> splitString(const std::string& input, char delimiter) {
     return result;
 }
 
-
-class ConcatMultipuleInputsUT : public testing::Test {
+class ConcatMultipuleInputsUT : public testing::Test, public codegen::TilingLib {
+  public:
+  void SetUp() override {
+  }
+  void TearDown() override {
+  }
+  protected:
+  ConcatMultipuleInputsUT() : codegen::TilingLib("test", "test") {}
 };
 
 TEST_F(ConcatMultipuleInputsUT, ConcatMultipuleInputsCodegen) {
@@ -67,4 +74,75 @@ TEST_F(ConcatMultipuleInputsUT, ConcatMultipuleInputsCodegen) {
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
+}
+
+TEST_F(ConcatMultipuleInputsUT, GensavePGOProcessMultiGroupCodegen) {
+
+  bool gen_success = true;
+  ge::AscGraph test_graph("concat_mult_inputs");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
+)";
+  LoadConcatStore_BeforeAutofuse7Inputs(test_graph);
+  LoadConcatStore_AfterInferOutput7Inputs(test_graph);
+
+  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("concat_mult_inputs_general_0_nil_0_nil")};
+  test_impl_graphs[0].CopyFrom(test_graph);
+  LoadConcatStore_AfterGetApiInfo7Inputs(test_impl_graphs[0]);
+  LoadConcatStore_AfterScheduler7Inputs(test_impl_graphs[0]);
+  LoadConcatStore_AfterQueBufAlloc7Inputs(test_impl_graphs[0]);
+
+  std::cout<<"ATT_SO_NAME="<<ATT_SO_NAME<<std::endl;
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = parts[0];  
+  std::string tiling_src_file_name = parts[1];
+  std::string tiling_data_src_file_name = parts[2];
+
+  auto codegen = codegen::Codegen(codegen::CodegenOptions{
+        // lib + 用例文件夹名 + _gen_tiling.so
+      .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+  std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+  std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+  std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+  ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("concat_mult_inputs");
+  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+  InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
+  codegen::CodegenResult result;
+  EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+  try {
+    vector<ascir::ScheduleGroup> schedule_groups;
+    schedule_groups = schedule_result.schedule_groups;
+    std::stringstream ss;
+    std::string tiling_data_name = "AutofuseTilingData";
+    // SavePGOSearchTilingData
+    ss << "void SavePGOSearchTilingData(char* search_file, ";
+    ss << "std::vector<" << tiling_data_name <<">& tiling_data_list, std::ios::openmode mode = std::ios::out) {" << std::endl;
+    ss << "  OP_LOGI(OP_NAME, \"SavePGOSearchTilingData to file:%s.\", search_file);" << std::endl;
+    ss << "  std::ofstream out_file(search_file, mode);" << std::endl;
+    ss << "  if (!out_file.is_open()) {" << std::endl;
+    ss << "    OP_LOGE(OP_NAME, \"Failed to open file:%s.\", search_file);" << std::endl;
+    ss << "    return;" << std::endl;
+    ss << "  }" << std::endl;
+    ss << "  for (auto it = tiling_data_list.rbegin(); it != tiling_data_list.rend(); ++it) {" << std::endl;
+    ss << "    out_file << sizeof(it->block_dim) << \" \" << it->block_dim << \";\";" << std::endl;
+    ss << "    out_file << sizeof(it->corenum) << \" \" << it->corenum << \";\";" << std::endl;
+    ss << "    out_file << sizeof(it->ub_size) << \" \" << it->ub_size << \";\";" << std::endl;
+    ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
+    ss << "    out_file << sizeof(it->hbm_size) << \" \" << it->hbm_size << \";\";" << std::endl;
+    std::string ss_origin = ss.str();
+    this->GenSavePGOProcessMultiGroup(0, schedule_groups, ss);
+    
+    kernel_file << tilig_stub << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+      gen_success = false;
+    }
+  EXPECT_EQ(gen_success, true);
+  
 }

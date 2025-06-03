@@ -1,10 +1,15 @@
 #include "codegen_tiling.h"
-#include "codegen_tiling_data.h"
+
+#include <string>
+
 #include "dlfcn.h"
-#include "common_utils.h"
+
 #include "ascir_ops.h"
-#include "gen_tiling_impl.h"
 #include "ascir_ops_utils.h"
+
+#include "codegen_tiling_data.h"
+#include "common_utils.h"
+#include "gen_tiling_impl.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
@@ -82,7 +87,7 @@ std::string TilingLib::GetTilingHeaders(const std::vector<ascir::ScheduleResult>
   ss << "#include \"exe_graph/runtime/continuous_vector.h\"" << std::endl;
   ss << "#include \"platform/platform/platform_infos_def.h\"" << std::endl;
   ss << "#include \"platform_ascendc.h\"" << std::endl;
- 
+
   ss << "#endif" << std::endl;
   ss << std::endl;
 
@@ -211,6 +216,90 @@ void TilingLib::TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const 
     }
   }
 }
+    
+
+std::string TilingLib::GenPgoTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                        const std::string& func,
+                                        const std::string& tiling,
+                                        std::stringstream& shape_dim_def,
+                                        std::stringstream& tiling_set_shape_dim) const {
+                                        std::stringstream ss;
+    // 生成 PgoAutofuseTiling 函数
+    ss << GenPgoAutofuseTiling(shape_dim_def, tiling_set_shape_dim, tiling);
+    // 生成 SavePGOSearchTilingDataFunc 函数
+    ss << GenSavePGOSearchTilingDataFunc(schedule_results, func, tiling);
+    // 生成 PgoTilingSearch 函数
+    ss << GenPgoTilingSearch(shape_dim_def, tiling_set_shape_dim, tiling);
+
+    return ss.str();
+}
+
+std::string TilingLib::GenPgoAutofuseTiling(std::stringstream& shape_dim_def,
+                                            std::stringstream& tiling_set_shape_dim,
+                                            const std::string& tiling) const {
+                                            std::stringstream ss;
+
+    ss << "extern \"C\" int64_t PgoAutofuseTiling(char* config_file, ";
+    ss << shape_dim_def.str();
+    ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
+    ss << " ResLimit *res_limit = nullptr)" << std::endl;
+    ss << "{" << std::endl;
+
+    ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
+    ss << tiling_set_shape_dim.str();
+    ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
+    ss << "  const char* var = std::getenv(\"EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM\");" << std::endl;
+    ss << "  if (var != nullptr) {" << std::endl;
+    ss << "    auto max_core_num = std::stoi(var);" << std::endl;
+    ss << "    tiling->set_block_dim(max_core_num);" << std::endl;
+    ss << "  }" << std::endl;
+    ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+    ss << "  if (!optiling::PGOGetTilingKey(config_file, *tiling, -1)) {" << std::endl;
+    ss << "    if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+    ss << "      return ge::GRAPH_FAILED;" << std::endl;
+    ss << "    }" << std::endl;
+    ss << "  }" << std::endl;
+
+    ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
+    ss << "  *workspaceSize = 32 * 1024;" << std::endl;
+    ss << std::endl;
+
+    ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+    ss << "}" << std::endl;
+
+    return ss.str();
+}
+
+std::string TilingLib::GenPgoTilingSearch(std::stringstream& shape_dim_def, 
+                                          std::stringstream& tiling_set_shape_dim, 
+                                          const std::string& tiling) const {
+                                          std::stringstream ss;
+
+    ss << "extern \"C\" int64_t PgoTilingSearch(char* search_file, ";
+    ss << shape_dim_def.str();
+    ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
+    ss << " ResLimit *res_limit = nullptr)" << std::endl;
+    ss << "{" << std::endl;
+
+    ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
+
+    ss << "  std::vector<AutofuseTilingData> tiling_data_list;" << std::endl;
+    ss << tiling_set_shape_dim.str();
+    ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
+    ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+    ss << "  if (!optiling::PGOSearchTilingKey(tiling_data_list, *tiling, -1)) {" << std::endl;
+    ss << "      return ge::GRAPH_FAILED;" << std::endl;
+    ss << "  }" << std::endl;
+    ss << "  SavePGOSearchTilingData(search_file, tiling_data_list);" << std::endl;
+    ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
+    ss << "  *workspaceSize = 32 * 1024;" << std::endl;
+    ss << std::endl;
+
+    ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+    ss << "}" << std::endl;
+
+    return ss.str();
+}
 
 std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
                                                 const std::string func, const std::string tiling) const {
@@ -251,11 +340,109 @@ std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::Schedul
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
-
+ 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
   ss << "}" << std::endl;
 
+  // PgoAutofuseTiling
+  ss << GenPgoTilingFunc(schedule_results, func, tiling, shape_dim_def, tiling_set_shape_dim);
+
   return ss.str();
+}
+
+std::string TilingLib::GenSavePGOSearchTilingDataFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
+  const std::string func, const std::string tiling) const {
+  std::stringstream ss;
+
+  // SavePGOSearchTilingData
+  ss << "void SavePGOSearchTilingData(char* search_file, ";
+  ss << "std::vector<" << tiling << ">& tiling_data_list, std::ios::openmode mode = std::ios::out) {" << std::endl;
+  ss << "  OP_LOGI(OP_NAME, \"SavePGOSearchTilingData to file:%s.\", search_file);" << std::endl;
+  ss << "  std::ofstream out_file(search_file, mode);" << std::endl;
+  ss << "  if (!out_file.is_open()) {" << std::endl;
+  ss << "    OP_LOGE(OP_NAME, \"Failed to open file:%s.\", search_file);" << std::endl;
+  ss << "    return;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  for (auto it = tiling_data_list.rbegin(); it != tiling_data_list.rend(); ++it) {" << std::endl;
+  ss << "    out_file << sizeof(it->block_dim) << \" \" << it->block_dim << \";\";" << std::endl;
+  ss << "    out_file << sizeof(it->corenum) << \" \" << it->corenum << \";\";" << std::endl;
+  ss << "    out_file << sizeof(it->ub_size) << \" \" << it->ub_size << \";\";" << std::endl;
+  ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
+  ss << "    out_file << sizeof(it->hbm_size) << \" \" << it->hbm_size << \";\";" << std::endl;
+
+  auto results_size = schedule_results.size();
+  for (auto i = 0; i < results_size; i++) {
+    auto group_size = schedule_results[i].schedule_groups.size();
+    if (results_size == 1 && group_size == 1) {
+      GenSavePGOSingleGroup(schedule_results[i].schedule_groups[0], ss);
+    } else {
+      GenSavePGOProcessMultiGroup(i, schedule_results[i].schedule_groups, ss);
+    }
+  }
+
+  ss << "    out_file << std::endl;" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "  out_file.close();" << std::endl;
+  ss << std::endl;
+
+  ss << "  return;" << std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup& schedule_group, std::stringstream& ss) const {
+  std::unordered_set<std::string> size_var_names;
+  for (auto graph : schedule_group.impl_graphs) {
+    for (auto size : graph.GetAllSizeVar()) {
+      if (size->expr.IsConstExpr()) {
+        continue;
+      }
+      std::string item_name = std::string(size->expr.Str().get());
+      if (size_var_names.find(item_name) == size_var_names.end()) {
+        ss << "    out_file << sizeof(it->" << item_name << ") << \" \" << it->" << item_name << " << \";\";" << std::endl;
+        size_var_names.emplace(std::string(size->expr.Str().get()));
+      }
+    }
+  }
+}
+
+void TilingLib::GenSavePGOProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+                                            std::stringstream &ss) const {
+  const std::string &class_name = "TilingData";
+  for (uint64_t i = 0; i < schedule_groups.size(); i++) {
+    std::stringstream struct_name;
+    struct_name << "ScheduleResult" << std::to_string(pos) << "G" << std::to_string(i);
+    std::string filed_name = CamelToLowerSneak(struct_name.str() + class_name);
+    std::unordered_set<std::string> size_var_names;
+    ss << "    out_file << sizeof(it->" + filed_name + ".block_dim) << \" \" << it->" + filed_name +
+              ".block_dim << \";\";"
+       << std::endl;
+    ss << "    out_file << sizeof(it->" + filed_name + ".corenum) << \" \" << it->" + filed_name + ".corenum << \";\";"
+       << std::endl;
+    ss << "    out_file << sizeof(it->" + filed_name + ".ub_size) << \" \" << it->" + filed_name + ".ub_size << \";\";"
+       << std::endl;
+    ss << "    out_file << sizeof(it->" + filed_name + ".tiling_key) << \" \" << it->" + filed_name +
+              ".tiling_key << \";\";"
+       << std::endl;
+    ss << "    out_file << sizeof(it->" + filed_name + ".hbm_size) << \" \" << it->" + filed_name +
+              ".hbm_size << \";\";"
+       << std::endl;
+    for (auto graph : schedule_groups[i].impl_graphs) {
+      for (auto size : graph.GetAllSizeVar()) {
+        if (size->expr.IsConstExpr()) {
+          continue;
+        }
+        std::string item_name = std::string(size->expr.Str().get());
+        if (size_var_names.find(item_name) == size_var_names.end()) {
+          ss << "    out_file << sizeof(it->" << filed_name << "." << item_name << ") << \" \" << it->" << filed_name
+             << "." << item_name << " << \";\";" << std::endl;
+          size_var_names.emplace(item_name);
+        }
+      }
+    }
+  }
+  return;
 }
 
 std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &shape_info,
@@ -287,7 +474,9 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(ub_size);" << std::endl;
-  ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
+  ss << "  if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
+  ss << "      return ge::GRAPH_FAILED;" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
