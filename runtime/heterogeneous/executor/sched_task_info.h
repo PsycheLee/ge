@@ -94,7 +94,7 @@ struct PostprocessDynamicOutputKernelArgs {
 class SchedTaskInfo {
  public:
   explicit SchedTaskInfo(rtStream_t const stream);
-  virtual ~SchedTaskInfo() noexcept;
+  virtual ~SchedTaskInfo() noexcept = default;
   virtual Status Distribute() = 0;
   virtual Status Release();
 

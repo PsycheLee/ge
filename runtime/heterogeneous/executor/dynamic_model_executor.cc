@@ -53,7 +53,7 @@ DynamicModelExecutor::DynamicModelExecutor(bool is_host) : is_host_(is_host) {
 }
 
 DynamicModelExecutor::~DynamicModelExecutor() {
-  Finalize();
+  FinalizeInternal();
 }
 
 Status DynamicModelExecutor::Initialize() {
@@ -75,8 +75,14 @@ Status DynamicModelExecutor::Initialize() {
 }
 
 void DynamicModelExecutor::Finalize() {
+  FinalizeInternal();
+  HeterogeneousProfiler::Instance().PrintHeterogeneousProfilerData();
+  GELOGI("Executor finalize success.");
+}
+
+void DynamicModelExecutor::FinalizeInternal() {
   if (aicpu_handle_ != nullptr) {
-    (void) mmDlclose(aicpu_handle_);
+    (void)mmDlclose(aicpu_handle_);
     aicpu_handle_ = nullptr;
   }
   if (stream_ != nullptr) {
@@ -92,8 +98,6 @@ void DynamicModelExecutor::Finalize() {
     aicpu_stream_ = nullptr;
   }
   CpuSchedEventDispatcher::GetInstance().Deregister(aicpu_model_id_);
-  HeterogeneousProfiler::Instance().PrintHeterogeneousProfilerData();
-  GELOGI("Executor finalize success.");
 }
 
 Status DynamicModelExecutor::FreeEventIOBuffer() {
