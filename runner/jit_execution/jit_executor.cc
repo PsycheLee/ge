@@ -15,6 +15,7 @@
 #include "common/memory/tensor_trans_utils.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/ge_context.h"
+#include "common/model/external_allocator_manager.h"
 
 #define JIT_ASSERT(exp, tsk, ...)              \
   do {                                          \
@@ -98,6 +99,9 @@ Status JitExecutor::Finalize() {
   compiled_ge_graph_id_.clear();
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream_));
+  if (ex_stream_ != nullptr) {
+    GE_ASSERT_SUCCESS(UnRegExternalAllocator(ex_stream_));
+  }
   device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
@@ -162,10 +166,37 @@ CompiledGraphSummaryPtr JitExecutor::GetCompiledGraphSummary(UserGraphExecution 
   return ret;
 }
 
+AllocatorPtr JitExecutor::RegExternalAllocator(const void *const stream) const {
+  auto device_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
+  GE_ASSERT_NOTNULL(device_allocator);
+  AllocatorPtr retPtr = std::move(device_allocator);
+  GE_ASSERT_SUCCESS(inner_session_.RegisterExternalAllocator(stream, retPtr));  
+  GELOGD("RegisterExternalAllocator Success stream:%p, allocator:%p", stream, retPtr.get());
+  return retPtr;
+}
+
+Status JitExecutor::UnRegExternalAllocator(const void *const stream) const {
+  GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream));
+  GELOGD("UnRegisterExternalAllocator Success stream:%p", stream);
+  return SUCCESS;
+}
+
+Status JitExecutor::SetExternalStream(const rtStream_t ex_stream) {
+  GELOGD("SetExternalStream ex_stream_:%p, ex_stream:%p", ex_stream_, ex_stream);
+  ex_stream_ = ex_stream_ == nullptr ? ex_stream : ex_stream_;
+  return SUCCESS;
+}
+
 Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-  GE_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()));
+  const rtStream_t stream = task.stream == nullptr ? stream_ : task.stream;
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (allocator == nullptr) {
+    allocator = RegExternalAllocator(stream);
+    GE_ASSERT_SUCCESS(SetExternalStream(stream));
+  }
+  GE_ASSERT_SUCCESS(CopyHostInputsToDevice(task, allocator.get()));
   std::vector<GeTensor> ge_tensors;
   for (auto &input_tensor : task.external_inputs) {
     ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
@@ -185,7 +216,7 @@ Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
          gep->Compiled(), ep->GetId(), task.user_graph_id);
   auto iter = geps_to_inner_ge_graph_id_.find(gep);
   GE_ASSERT_TRUE(iter != geps_to_inner_ge_graph_id_.end());
-  const rtStream_t stream = task.stream == nullptr ? stream_ : task.stream;
+  
   GE_ASSERT_SUCCESS(compile_context_.Load(iter->second, task.load_options, stream));
   GE_ASSERT_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
   return SUCCESS;
@@ -194,7 +225,13 @@ Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
 Status JitExecutor::Run(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-  JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()), task);
+  const rtStream_t stream = task.stream == nullptr ? stream_ : task.stream;
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (allocator == nullptr) {
+    allocator = RegExternalAllocator(stream);
+    GE_ASSERT_SUCCESS(SetExternalStream(stream));
+  }
+  JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, allocator.get()), task);
   std::vector<GeTensor> ge_tensors;
   for (auto &input_tensor : task.external_inputs) {
     ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
@@ -205,8 +242,7 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
   std::vector<gert::Tensor> tensors0 = std::move(task.rt_inputs);
   std::vector<gert::Tensor> tensors1;
   auto inputs = &tensors0;
-  auto outputs = task.rt_outputs == nullptr ? &tensors1 : task.rt_outputs;
-  const rtStream_t stream = task.stream == nullptr ? stream_ : task.stream;
+  auto outputs = &tensors1;
 
   while (ep != nullptr) {
     auto gep = ep->FindOrCreateGuarded(*inputs);
@@ -220,6 +256,9 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
     GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
            gep->GetOwnerEp()->GetId(), task.user_graph_id);
     GE_ASSERT_RT_OK(rtSetDevice(device_id_));
+    if (ep->IsLast()) {
+      outputs = task.rt_outputs == nullptr ? outputs : task.rt_outputs;
+    }
     JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream, *inputs, *outputs), task);
 
     for (size_t i = 0U; i < ge_tensors.size(); ++i) {

@@ -178,7 +178,7 @@ std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
 }
 
 Status UserGraphControl::CompileGraph(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to CompileGraph");
@@ -188,7 +188,7 @@ Status UserGraphControl::CompileGraph(std::unique_ptr<UserGraphExecution> &task)
 }
 
 CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to GetCompiledGraphSummary");
@@ -198,7 +198,7 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary(std::unique_pt
 }
 
 Status UserGraphControl::LoadGraph(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to LoadGraph");
@@ -208,7 +208,7 @@ Status UserGraphControl::LoadGraph(std::unique_ptr<UserGraphExecution> &task) {
 }
 
 Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("ExecuteGraphWithStreamAsync USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  GELOGI("ExecuteGraphWithStreamAsync USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to ExecuteGraphWithStreamAsync");
