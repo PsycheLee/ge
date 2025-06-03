@@ -68,6 +68,12 @@ inline bool IsGatherNode(const NodePtr &node) {
   return false;
 }
 
+inline bool IsSatisfyAscBackendNoKernelFunc(const NodePtr &node, const std::string &proc_name) {
+  // 空Tensor场景后端需要后处理补属性及序列化
+  return (node->GetType() == kAscBackendNoKernelType) &&
+         ((proc_name == "complete_attrs") || (proc_name == "complete_asc_io_index"));
+}
+
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
                                      const std::string &proc_name) {
@@ -75,13 +81,13 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }
-    if (node->GetType() == kAscBackendType) {
+    if ((node->GetType() == kAscBackendType) || IsSatisfyAscBackendNoKernelFunc(node, proc_name)) {
       GELOGI("AscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
       const auto &op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
       const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
-      if (attr->HasFuseType(loop::FuseType::kConcat)){
+      if (attr->HasFuseType(loop::FuseType::kConcat)) {
         GELOGI("node %s(Concat) don't post process.", node->GetNamePtr());
         continue;
       }

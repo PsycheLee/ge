@@ -28,6 +28,7 @@ const std::string kSliceType = "Slice";
 const std::string kOutputType = "Output";
 const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
+const std::string kAscBackendNoKernelType = "AscBackendNoKernelOp";
 const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
 const std::string kGatherType = "Gather";
@@ -205,6 +206,15 @@ class BackendUtils {
    * @return 返回布尔值，true 表示节点是原图的输出节点，false 表示不是原图的输出节点
    */
   static bool IsNetOutputNode(const NodePtr &node);
+
+  /**
+   * 该函数判断指定的节点（node）是否是空Tensor节点。
+   * 如果节点的类型为 kAscBackendNoKernelType，则返回 true。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点是kAscBackendNoKernelType节点，false 表示不是
+   */
+  static bool IsAscBackendNoKernelNode(const NodePtr &node);
 
   /**
    * 该函数判断指定的节点（node）是否在融合黑名单中。

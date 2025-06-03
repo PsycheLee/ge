@@ -4223,6 +4223,63 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  std::shared_ptr<AscGraph> EmptyTensorAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("x1_calc_rstd", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {ONE, ONE, ONE, D, ZERO};
+    *x1.y.strides = {ZERO, ZERO, ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Load x1Local("x1Local_calc_rstd");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {ONE, ONE, ONE, D, ZERO};
+    *x1Local.y.strides = {ZERO, ZERO, ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Abs x1Abs("x1_abs");
+    x1Abs.x = x1Local.y;
+    x1Abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+
+    ge::ascir_op::Store x_store("x_store_calc_rstd");
+    x_store.x = x1Abs.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {ONE, ONE, ONE, D, ZERO};
+    *x_store.y.strides = {ZERO, ZERO, ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Output x_out("x_out_calc_rstd");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {ONE, ONE, ONE, D, ZERO};
+    *x_out.y.strides = {ZERO, ZERO, ZERO, ZERO, ZERO};
+
+    auto x_out_node = graph.FindNode("x_out_calc_rstd");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   std::shared_ptr<AscGraph> BroadcastBackwardMulOutputAscGraph(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
@@ -9529,5 +9586,62 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_MulOutputAscGraph_Ok) {
     }
   }
   ASSERT_EQ(broadcast_cnt, 3);
+}
+
+// 空Tensor后处理做了补属性和序列化
+TEST_F(AscBackendPostProcessorTest, AscBackendNoKernel_HasAttrs_Ok) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  std::vector<std::pair<std::string, DataType>> names = {
+      {"const1", DT_FLOAT16}, {"const2", DT_FLOAT16}, {"shape1", DT_FLOAT16}, {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  op_desc1->SetType(kAscBackendNoKernelType);
+  ge::AscGraph add_graph1("empty_tensor_no_kernel");
+  attr1->SetAscGraph(EmptyTensorAscGraph(add_graph1));
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    // 获取数据类型属性,校验补了repeats、strides
+    ASSERT_EQ(attr->repeats.size(), 5);
+    ASSERT_EQ(attr->strides.size(), 5);
+
+    // 校验补充了index
+    if (node->GetType() == kDataType) {
+      const auto attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      int64_t res_index;
+      attr->ir_attr->GetAttrValue("index", res_index);
+      ASSERT_EQ(res_index, 0);
+    }
+  }
+
+  // 校验走了序列化
+  auto shape_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  auto *serialize_function = op_desc1->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
+  ASSERT_NE(serialize_function, nullptr);
+  auto serialize_str = (*serialize_function)();
+  ASSERT_NE(serialize_str, "");
 }
 }  // namespace ge

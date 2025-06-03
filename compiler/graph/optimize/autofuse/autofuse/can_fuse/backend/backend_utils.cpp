@@ -1190,8 +1190,15 @@ bool BackendUtils::IsNetOutputNode(const NodePtr &node) {
   return false;
 }
 
+bool BackendUtils::IsAscBackendNoKernelNode(const NodePtr &node) {
+  if (node->GetType() == kAscBackendNoKernelType) {
+    return true;
+  }
+  return false;
+}
+
 bool BackendUtils::IsCanFuseBlackList(const NodePtr &node) {
-  if (IsNetOutputNode(node) || IsInputNode(node) || IsOutputNode(node)) {
+  if (IsNetOutputNode(node) || IsInputNode(node) || IsOutputNode(node) || IsAscBackendNoKernelNode(node)) {
     GELOGI("node %s(%s) no need fuse.", node->GetNamePtr(), node->GetType().c_str());
     return true;
   }

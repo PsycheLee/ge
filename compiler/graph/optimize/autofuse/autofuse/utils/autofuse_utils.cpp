@@ -212,7 +212,7 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
       ComGraphMakeShared<ComputeGraph>(node->GetName());
   GE_ASSERT_NOTNULL(compute_graph);
 
-  if (node->GetType() == kAscBackendType) {
+  if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
     auto new_node = ConvertAscBackendNodeToAscGraphNode(compute_graph, node);
     GE_ASSERT_NOTNULL(new_node);
     std::vector<std::pair<ge::NodePtr, int32_t>> pre_nodes;
