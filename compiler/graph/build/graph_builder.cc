@@ -51,6 +51,13 @@ enum class NodeType : uint32_t {
   kSubgraphNode = 1U,
   kOthers = 2U
 };
+
+bool IsInRange(const int64_t val, const int64_t left, const int64_t right) {
+  if ((val >= left) && (val < right)) {
+    return true;
+  }
+  return false;
+}
 }  // namespace
 namespace ge {
 static NodeType TransferNodeType(const NodePtr &node) {
@@ -808,7 +815,166 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   SuperKernelPass sk_pass;
   GE_ASSERT_SUCCESS(sk_pass.Run(comp_graph));
   TaskGenerator task_generator(get_var_mem_base, var_size, &(run_context.GetRunContext()));
-  return task_generator.GetTaskInfo(comp_graph, session_id, *model_ptr);
+  GE_ASSERT_SUCCESS(task_generator.GetTaskInfo(comp_graph, session_id, *model_ptr));
+  GE_ASSERT_SUCCESS(ProcessAppendWs(model_ptr, comp_graph));
+  return SUCCESS;
+}
+
+Status GraphBuilder::UpdateMemAfterAppendWs(const ModelPtr &model_ptr,
+                                            const std::map<int64_t, int64_t> &append_ws_stm_max,
+                                            const std::map<int64_t, std::vector<NodePtr>> &append_ws_stm_nodes,
+                                            int64_t &last_append_ws_size) const {
+  int64_t origin_memory_size = 0;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, origin_memory_size));
+  int64_t zero_copy_size = 0;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, zero_copy_size));
+  GE_ASSERT_TRUE(origin_memory_size >= zero_copy_size, "%ld vs %ld", origin_memory_size, zero_copy_size);
+  int64_t cur_memory_size = origin_memory_size - zero_copy_size;
+  for (const auto &stm_max : append_ws_stm_max) {
+    const int64_t cur_stm = stm_max.first;
+    const int64_t cur_max = stm_max.second;
+    const auto it = append_ws_stm_nodes.find(cur_stm);
+    GE_ASSERT_TRUE(it != append_ws_stm_nodes.end());
+    for (auto &node : it->second) {
+      auto cur_ws_vec = node->GetOpDesc()->GetWorkspace();
+      auto cur_ws_size_vec = node->GetOpDesc()->GetWorkspaceBytes();
+      GELOGI("current %s has ws %s, ws_size %s", node->GetNamePtr(),
+             ToString(cur_ws_vec).c_str(), ToString(cur_ws_size_vec).c_str());
+      std::vector<int64_t> cur_append_ws_vec;
+      GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "_append_ws", cur_append_ws_vec));
+      const size_t append_ws_start_id = cur_ws_vec.size();
+      int64_t cur_offset = cur_memory_size;
+      for (auto &append_ws : cur_append_ws_vec) {
+        cur_ws_size_vec.emplace_back(append_ws);
+        cur_ws_vec.emplace_back(cur_offset);
+        cur_offset += MemSizeAlign(append_ws, 512U);
+      }
+      node->GetOpDesc()->SetWorkspace(cur_ws_vec);
+      node->GetOpDesc()->SetWorkspaceBytes(cur_ws_size_vec);
+      GELOGI("refresh %s ws %s, ws_size %s, append_ws_start_id %zu", node->GetNamePtr(),
+             ToString(cur_ws_vec).c_str(), ToString(cur_ws_size_vec).c_str(), append_ws_start_id);
+    }
+    cur_memory_size += cur_max;
+    last_append_ws_size += cur_max;
+  }
+  int64_t last_mem_size = origin_memory_size + last_append_ws_size;
+  GELOGI("after append ws, origin memory size %ld, last memory size %ld", origin_memory_size, last_mem_size);
+  GE_ASSERT_TRUE(AttrUtils::SetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, last_mem_size));
+  std::vector<std::vector<int64_t>> sub_memory_infos;
+  GE_ASSERT_TRUE(AttrUtils::GetListListInt(model_ptr, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos));
+  GE_ASSERT_TRUE(!sub_memory_infos.empty());
+  size_t info_num = sub_memory_infos.size();
+  // last is zero copy mem info
+  sub_memory_infos[info_num - 1][1] = origin_memory_size - zero_copy_size + last_append_ws_size;
+  std::vector<int64_t> tmp_mem_info = sub_memory_infos.back();
+  // SubMemoryInfo { mem_type, mem_offset_base, mem_size, is_fixed_addr_prior}
+  GE_ASSERT_TRUE(tmp_mem_info.size() > 3U);
+  tmp_mem_info[1] = origin_memory_size - zero_copy_size;
+  tmp_mem_info[2] = last_append_ws_size;
+  sub_memory_infos.insert(sub_memory_infos.begin(), tmp_mem_info);
+  GE_ASSERT_TRUE(AttrUtils::SetListListInt(model_ptr, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos));
+  return SUCCESS;
+}
+
+Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
+                                                const int64_t origin_memory_size, const int64_t zero_copy_size,
+                                                const int64_t last_append_ws_size) const {
+  const int64_t left = origin_memory_size - zero_copy_size;
+  const int64_t right = origin_memory_size;
+  for (auto &node : comp_graph->GetAllNodes()) {
+    if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType())) {
+      continue;
+    }
+    auto origin_ws_vec = node->GetOpDesc()->GetWorkspace();
+    auto cur_ws_vec = node->GetOpDesc()->GetWorkspace();
+    std::vector<int64_t> cur_append_ws_vec;
+    (void)AttrUtils::GetListInt(node->GetOpDesc(), "_append_ws", cur_append_ws_vec);
+    GE_ASSERT_TRUE(cur_ws_vec.size() >= cur_append_ws_vec.size(),
+                   "%zu vs %zu", cur_ws_vec.size(), cur_append_ws_vec.size());
+    // need to ignore append ws
+    const size_t up_limit = cur_ws_vec.size() - cur_append_ws_vec.size();
+    bool need_update = false;
+    for (size_t i = 0; i < up_limit; ++i) {
+      if (IsInRange(cur_ws_vec[i], left, right)) {
+        need_update = true;
+        cur_ws_vec[i] += last_append_ws_size;
+      }
+    }
+    if (need_update) {
+      node->GetOpDesc()->SetWorkspace(cur_ws_vec);
+      GELOGI("[IMAS]after append ws, node %s refresh ws from %s to %s", node->GetNamePtr(),
+             ToString(origin_ws_vec).c_str(), ToString(cur_ws_vec).c_str());
+    }
+    auto origin_input_offsets = node->GetOpDesc()->GetInputOffset();
+    auto cur_input_offsets = node->GetOpDesc()->GetInputOffset();
+    need_update = false;
+    for (size_t i = 0; i < cur_input_offsets.size(); ++i) {
+      if (IsInRange(cur_input_offsets[i], left, right)) {
+        need_update = true;
+        cur_input_offsets[i] += last_append_ws_size;
+      }
+    }
+    if (need_update) {
+      node->GetOpDesc()->SetInputOffset(cur_input_offsets);
+      GELOGI("[IMAS]after append ws, node %s refresh input offset from %s to %s", node->GetNamePtr(),
+             ToString(origin_input_offsets).c_str(), ToString(cur_input_offsets).c_str());
+    }
+
+    auto origin_output_offsets = node->GetOpDesc()->GetOutputOffset();
+    auto cur_output_offsets = node->GetOpDesc()->GetOutputOffset();
+    need_update = false;
+    for (size_t i = 0; i < cur_output_offsets.size(); ++i) {
+      if (IsInRange(cur_output_offsets[i], left, right)) {
+        need_update = true;
+        cur_output_offsets[i] += last_append_ws_size;
+      }
+    }
+    if (need_update) {
+      node->GetOpDesc()->SetOutputOffset(cur_output_offsets);
+      GELOGI("[IMAS]after append ws, node %s refresh output offset from %s to %s", node->GetNamePtr(),
+             ToString(origin_output_offsets).c_str(), ToString(cur_output_offsets).c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphBuilder::ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGraphPtr &comp_graph) const {
+  std::map<int64_t, std::vector<NodePtr>> append_ws_stm_nodes;
+  std::map<int64_t, int64_t> append_ws_stm_max;
+  for (auto &node : comp_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto op_desc = node->GetOpDesc();
+    std::vector<int64_t> append_ws_vec;
+    if (AttrUtils::GetListInt(op_desc, "_append_ws", append_ws_vec)) {
+      GE_ASSERT_TRUE(!append_ws_vec.empty());
+      append_ws_stm_nodes[op_desc->GetStreamId()].emplace_back(node);
+      int64_t append_ws_size = 0;
+      for (auto &ele : append_ws_vec) {
+        GE_ASSERT_TRUE((ele > 0), "find %s invalid val %ld in _append_ws", node->GetNamePtr(), ele);
+        const size_t align_ele = MemSizeAlign(ele, 512);
+        append_ws_size += align_ele;
+      }
+      GELOGI("find %s %ld has _append_ws %s, size is %ld", node->GetNamePtr(), op_desc->GetStreamId(),
+             ToString(append_ws_vec).c_str(), append_ws_size);
+      auto it = append_ws_stm_max.find(op_desc->GetStreamId());
+      if ((it == append_ws_stm_max.end()) || (it->second < append_ws_size)) {
+        append_ws_stm_max[op_desc->GetStreamId()] = append_ws_size;
+        GELOGI("refresh %ld max size %ld", op_desc->GetStreamId(), append_ws_size);
+      }
+    }
+  }
+  if (append_ws_stm_nodes.empty()) {
+    return SUCCESS;
+  }
+  int64_t origin_memory_size = 0;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, origin_memory_size));
+  int64_t zero_copy_size = 0;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(model_ptr, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, zero_copy_size));
+  GE_ASSERT_TRUE(origin_memory_size >= zero_copy_size, "%ld vs %ld", origin_memory_size, zero_copy_size);
+  int64_t last_append_ws_size = 0;
+  GE_ASSERT_SUCCESS(UpdateMemAfterAppendWs(model_ptr, append_ws_stm_max, append_ws_stm_nodes, last_append_ws_size));
+  GE_ASSERT_SUCCESS(RefreshOffsetAfterAppendWs(comp_graph, origin_memory_size, zero_copy_size, last_append_ws_size));
+  return SUCCESS;
 }
 
 Status GraphBuilder::SetInputSize(const ge::NodePtr &node_ptr) {
