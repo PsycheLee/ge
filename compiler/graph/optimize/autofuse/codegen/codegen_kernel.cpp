@@ -2400,42 +2400,16 @@ Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const st
   return ASCCOMMON_SUC;
 }
 
-void SetDmaParams(const TPipe &tpipe, const std::vector<ascir::SizeExpr>& merge_repeats, 
-                  const std::vector<ascir::SizeExpr>& merge_gm_strides,
-                  const std::vector<ascir::SizeExpr>& merge_ub_strides, DataCopyParams &param, bool copy_in = true) {
-  if (merge_repeats.size() == 1) {
-    param.block_count = One;
-    param.block_len = merge_repeats[0];
-    param.src_stride = "0";
-    param.dst_stride = "0";
-  } else if (merge_repeats.size() >= kDmaMaxLen) {
-    int64_t total_len = merge_repeats.size();
-    // 双切分场景切分在尾轴时，尾块在ub内存在跳写，尾轴上一根轴的stride为尾轴整块向32B对齐的值，因此计算ub内的stride时
-    // merge_ub_stride需要调用Size接口，merge_repeats需要调用ActualSize接口
-    std::string src_gm_stride = tpipe.tiler.ActualSize(merge_gm_strides[total_len - kDmaMaxLen] - merge_repeats[total_len - 1]);
-    std::string src_ub_stride = tpipe.tiler.Size(merge_ub_strides[total_len - kDmaMaxLen]) + " - " + 
-                                tpipe.tiler.ActualSize(merge_repeats[total_len - 1]);
-    std::string src_stride = copy_in ? src_gm_stride : src_ub_stride;
-    
-    std::string dst_ub_stride = tpipe.tiler.Size(merge_ub_strides[total_len - kDmaMaxLen]) + " - " + 
-                                tpipe.tiler.ActualSize(merge_repeats[total_len - 1]);
-    std::string dst_gm_stride = tpipe.tiler.ActualSize(merge_gm_strides[total_len - kDmaMaxLen] - 
-                                merge_repeats[total_len - 1]);
-    std::string dst_stride = copy_in ? dst_ub_stride : dst_gm_stride;
-
-    param.block_count = merge_repeats[total_len - kDmaMaxLen];
-    param.block_len = merge_repeats[total_len - 1];
-    param.src_stride = src_stride;
-    param.dst_stride = dst_stride;
-
-    param.outer_repeats.assign(merge_repeats.begin(), merge_repeats.end() - kDmaMaxLen);
-    param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end() - kDmaMaxLen);
-    param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end() - kDmaMaxLen);
-  }
+void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
+                       const std::vector<ascir::SizeExpr> &merge_gm_strides,
+                       const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param) {
+  param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
+  param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end());
+  param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
 }
 
 void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx, int64_t vec_cur_idx,
-    AxisInfo &axis_info, MergeInfo &merge_info) {
+                               AxisInfo &axis_info, MergeInfo &merge_info) {
   merge_info.merge_repeats.emplace_back(gm_tensor.axis_size[idx]);
   merge_info.merge_gm_strides.emplace_back(gm_tensor.axis_strides[idx]);
   merge_info.merge_ub_strides.emplace_back(ub_tensor.vectorized_strides[vec_cur_idx]);
@@ -2444,7 +2418,7 @@ void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor,
   axis_info.prev_repeat = gm_tensor.axis_size[idx];
 }
 
-bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in, 
+bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
                         DataCopyParams &param) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
@@ -2454,7 +2428,7 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tenso
 
   int64_t vec_cur_idx = ub_tensor.vectorized_axis.size() - 1;
   bool has_non_zero_axis = false;
-  while(vec_cur_idx >= 0) {
+  while (vec_cur_idx >= 0) {
     for (int64_t i = static_cast<int64_t>(gm_tensor.axis.size() - 1); i > -1; i--) {
       if (vec_cur_idx < 0) {
         break;
@@ -2474,7 +2448,7 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tenso
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
       if (cur_axis_stride != gm_tensor.axis_strides[i] ||
-        cur_vectorized_axis_stride != ub_tensor.vectorized_strides[vec_cur_idx]) {
+          cur_vectorized_axis_stride != ub_tensor.vectorized_strides[vec_cur_idx]) {
         UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
@@ -2495,68 +2469,140 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tenso
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
   std::reverse(merge_info.merge_gm_strides.begin(), merge_info.merge_gm_strides.end());
   std::reverse(merge_info.merge_ub_strides.begin(), merge_info.merge_ub_strides.end());
-  SetDmaParams(tpipe, merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, 
-               copy_in);
+  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param);
   return true;
 }
 
+void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
+                  bool need_swap = false) {
+  int64_t total_len = data_copy_param.repeats.size();
+  if (total_len <= kDmaMaxLen && need_swap) {
+    GELOGI("Can't swap data copy outer_for.");
+    return;
+  }
+  if (total_len == 1) {
+    dma_param.block_count = "1";
+    dma_param.block_len = tpipe.tiler.ActualSize(data_copy_param.repeats[0]);
+    dma_param.src_stride = "0";
+    dma_param.dst_stride = "0";
+  } else if (total_len >= kDmaMaxLen) {
+    int64_t block_count_idx = need_swap ? (total_len - kAxisIndex3) : (total_len - kAxisIndex2);
+    // 双切分场景切分在尾轴时，尾块在ub内存在跳写，尾轴上一根轴的stride为尾轴整块向32B对齐的值，因此计算ub内的stride时
+    // merge_ub_stride需要调用Size接口，merge_repeats需要调用ActualSize接口
+    std::string src_gm_stride =
+        tpipe.tiler.ActualSize(data_copy_param.gm_strides[block_count_idx] - data_copy_param.repeats[total_len - 1]);
+    std::string src_ub_stride = tpipe.tiler.Size(data_copy_param.ub_strides[block_count_idx]) + " - " +
+                                tpipe.tiler.ActualSize(data_copy_param.repeats[total_len - 1]);
+    std::string src_stride = copy_in ? src_gm_stride : src_ub_stride;
+
+    std::string dst_ub_stride = tpipe.tiler.Size(data_copy_param.ub_strides[block_count_idx]) + " - " +
+                                tpipe.tiler.ActualSize(data_copy_param.repeats[total_len - 1]);
+    std::string dst_gm_stride =
+        tpipe.tiler.ActualSize(data_copy_param.gm_strides[block_count_idx] - data_copy_param.repeats[total_len - 1]);
+    std::string dst_stride = copy_in ? dst_ub_stride : dst_gm_stride;
+
+    dma_param.block_count = tpipe.tiler.ActualSize(data_copy_param.repeats[block_count_idx]);
+    dma_param.block_len = tpipe.tiler.ActualSize(data_copy_param.repeats[total_len - 1]);
+    dma_param.src_stride = src_stride;
+    dma_param.dst_stride = dst_stride;
+  }
+}
+
+void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+                   const DataCopyParams &param, const ApiAttr &api_attr, std::stringstream &ss, bool copy_in,
+                   bool need_swap) {
+  int64_t total_len = param.repeats.size();
+  std::vector<ascir::SizeExpr> gm_stride(param.gm_strides.begin(), param.gm_strides.end() - kAxisIndex3);
+  std::vector<ascir::SizeExpr> ub_stride(param.ub_strides.begin(), param.ub_strides.end() - kAxisIndex3);
+  std::vector<ascir::SizeExpr> repeats(param.repeats.begin(), param.repeats.end() - kAxisIndex3);
+  if (need_swap) {
+    gm_stride.emplace_back(param.gm_strides[total_len - kDmaMaxLen]);
+    ub_stride.emplace_back(param.ub_strides[total_len - kDmaMaxLen]);
+    repeats.emplace_back(param.repeats[total_len - kDmaMaxLen]);
+  } else {
+    gm_stride.emplace_back(param.gm_strides[total_len - kAxisIndex3]);
+    ub_stride.emplace_back(param.ub_strides[total_len - kAxisIndex3]);
+    repeats.emplace_back(param.repeats[total_len - kAxisIndex3]);
+  }
+  std::string gm_inner_offset = CalcInnerOffset(tpipe, gm_stride);
+  std::string ub_inner_offset = CalcInnerOffset(tpipe, ub_stride);
+  DmaParams dma_param;
+  SetDmaParams(tpipe, param, dma_param, copy_in, need_swap);
+  std::stringstream ss1;
+  std::stringstream ss2;
+  if (copy_in) {
+    ss1 << "DataCopyPadExtend(" << output << "[" << ub_inner_offset << "], " << input << "[" << gm_offset << " + "
+        << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], " << dma_param.block_count << ", "
+        << dma_param.block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
+  } else {
+    ss1 << "DataCopyPadExtend(" << output << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << " + "
+        << gm_inner_offset << "], " << input << "[" << ub_inner_offset << "], " << dma_param.block_count << ", "
+        << dma_param.block_len << ", " << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
+  }
+  CreateOuterFor(tpipe, repeats, ss1, ss2, 0);
+  ascir::SizeExpr last_two_repeat = param.repeats[total_len - kDmaMaxLen];
+  ascir::SizeExpr last_three_repeat = param.repeats[total_len - kAxisIndex3];
+  if (need_swap) {
+    ss << "if (" << tpipe.tiler.ActualSize(last_two_repeat) << " < " << tpipe.tiler.ActualSize(last_three_repeat)
+       << " ) { " << std::endl
+       << ss2.str() << "} else { " << std::endl;
+  } else {
+    ss << ss2.str() << "}" << std::endl;
+  }
+}
+
+void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+                   const DataCopyParams &param, const ApiAttr &api_attr, std::stringstream &ss, bool copy_in) {
+  CreateDmaCallInner(tpipe, input, output, gm_offset, param, api_attr, ss, copy_in, true);
+  CreateDmaCallInner(tpipe, input, output, gm_offset, param, api_attr, ss, copy_in, false);
+}
+
 Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
+                   std::string &result) {
   (void)api_attr;
   std::stringstream ss;
-  const auto& gm = inputs[0].get();
-  const auto& ub = outputs[0].get();
+  const auto &gm = inputs[0].get();
+  const auto &ub = outputs[0].get();
   DataCopyParams param;
   (void)CalculateDmaParams(tpipe, ub, ub, true, param);
   std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
-  if (param.outer_repeats.size() == 0) {
-    ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], "
-       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
-       << param.src_stride << ", " << param.dst_stride << ");"
-       << std::endl;
+  if (param.repeats.size() <= kDmaMaxLen) {
+    DmaParams dma_param;
+    SetDmaParams(tpipe, param, dma_param, true);
+    ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset)
+       << "], " << dma_param.block_count << ", " << dma_param.block_len << ", " << dma_param.src_stride << ", "
+       << dma_param.dst_stride << ");" << std::endl;
   } else {
-    std::string gm_inner_offset = CalcInnerOffset(tpipe, param.gm_strides);
-    std::string ub_inner_offset = CalcInnerOffset(tpipe, param.ub_strides);
-    std::stringstream ss1;
-    ss1 << "DataCopyPadExtend(" << ub << "[" << ub_inner_offset << "], " << gm << "[" << gm_offset << " + "
-       << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], " << tpipe.tiler.ActualSize(param.block_count) << ", "
-       << tpipe.tiler.ActualSize(param.block_len) << ", " << param.src_stride << ", "
-       << param.dst_stride << ");" << std::endl;
-    CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+    CreateDmaCall(tpipe, gm, ub, gm_offset, param, api_attr, ss, true);
   }
 
   result = ss.str();
   return ge::SUCCESS;
 }
 
-Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
-                         const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+Status StoreApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
+                    std::string &result) {
   (void)api_name;
   std::stringstream ss;
-  const auto& gm = outputs[0].get();
-  const auto& ub = inputs[0].get();
+  const auto &gm = outputs[0].get();
+  const auto &ub = inputs[0].get();
   DataCopyParams param;
 
   bool status = CalculateDmaParams(tpipe, gm, gm, false, param);
   GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
   std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
-  if (param.outer_repeats.size() == 0) {
-    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], " << ub << ", "
-       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
-       << param.src_stride << ", " << param.dst_stride << ");"
-       << std::endl;
+  if (param.repeats.size() <= kDmaMaxLen) {
+    DmaParams dma_param;
+    SetDmaParams(tpipe, param, dma_param, false);
+    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], " << ub
+       << ", " << dma_param.block_count << ", " << dma_param.block_len << ", "
+       << dma_param.src_stride << ", " << dma_param.dst_stride << ");" << std::endl;
   } else {
-    std::string gm_inner_offset = CalcInnerOffset(tpipe, param.gm_strides);
-    std::string ub_inner_offset = CalcInnerOffset(tpipe, param.ub_strides);
-    std::stringstream ss1;
-    ss1 << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], "
-       << ub << "[" << ub_inner_offset << "], "
-       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", " << param.src_stride << ", " << param.dst_stride << ");"
-       << std::endl;
-    CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+    CreateDmaCall(tpipe, ub, gm, gm_offset, param, api_attr, ss, false);
   }
   result = ss.str();
   return ge::SUCCESS;

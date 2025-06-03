@@ -396,12 +396,16 @@ struct Loop {
   bool IsNumericReduction(std::string reduce_type) const;
 };
 
+// Load/Store参数数据结构，最内层for循环作为burstlen
 struct DataCopyParams {
-  std::vector<ascir::SizeExpr> outer_repeats;
+  std::vector<ascir::SizeExpr> repeats;
   std::vector<ascir::SizeExpr> gm_strides;
   std::vector<ascir::SizeExpr> ub_strides;
-  ascir::SizeExpr block_count = ge::ops::One;
-  ascir::SizeExpr block_len = ge::ops::One;
+};
+
+struct DmaParams {
+  std::string block_count = "1";
+  std::string block_len = "1"; // 这里的单位是数字个数，在DataCopyExtend中会转换成字节数
   std::string src_stride = "0";
   std::string dst_stride = "0";
 };
