@@ -18,6 +18,7 @@
 #include "graph/utils/type_utils.h"
 #include "symbolic_utils.h"
 #include "symbolic_shape_symbolizer.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 
 namespace ge {
 namespace {
@@ -162,6 +163,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   }
   auto shape_env_attr = graph->CreateAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
+  ShapeEnvGuarder guarder(shape_env_attr);
   for (auto &data_node : data_nodes) {
     auto op_desc = data_node->GetOpDescBarePtr();
     int32_t data_index = -1;
@@ -200,6 +202,8 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
       GE_ASSERT_TRUE(dim_value >= 0);
       auto input_source = MakeShared<InputShapeSource>(data_index, i);
       Symbol symbol = shape_env_attr->CreateSymbol(dim_value, input_source);
+      // 需要生成符号是否是0的guard，判断输入是否是空tensor
+      EXPECT_SYMBOL_EQ(symbol, Symbol(0));
       origin_symbol_shape.emplace_back(symbol);
       GELOGI("Symbolize data node %s, index %zu, value %lld, symbol name %s, source str is %s",
              op_desc->GetName().c_str(), i, dim_value, symbol.GetName().get(), input_source->GetSourceStr().c_str());

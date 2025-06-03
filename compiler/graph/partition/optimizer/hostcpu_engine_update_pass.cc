@@ -382,6 +382,20 @@ Status HostcpuEngineUpdatePass::UpdateHostcpuEngine(const ComputeGraphPtr &graph
 Status HostcpuEngineUpdatePass::Run(const ComputeGraphPtr &graph,
                                     NodeEngineMap &node_atomic_engine_map,
                                     NodeEngineMap &node_composite_engine_map) {
+  /**
+   * User-specified pass name which takes precedence over optimization option levels (eg., O1, O3).
+   * 
+   * Previous logic:
+   *   - O0/O1: option is disabled, so this function pass is disabled.
+   *   - O2/O3: option is enabled, so this function pass is enabled if the runtime2.0 switch is on.
+   * 
+   * Updated logic:
+   *   - If the user explicitly configures the 'HostShapeOptimizationPass' pass, 
+   *     this function pass will be enabled regardless of Oo level.
+   *   - If the user does not configure the 'HostShapeOptimizationPass' pass:
+   *     - Under O0/O1: this function pass remains disabled
+   *     - Under O2/O3: the default behavior enables this function pass
+   */
   bool cut_off_water_flow_enable = false;
   Status status = PassOptionUtils::CheckIsPassEnabled(kCutOffWaterFlowPassName, cut_off_water_flow_enable);
   if (status == SUCCESS && cut_off_water_flow_enable) {
@@ -421,6 +435,9 @@ Status HostcpuEngineUpdatePass::Run(const ComputeGraphPtr &graph,
          graph->GetName().c_str(), host_exe_ops_.size());
   return SUCCESS;
 }
+
+// The associated option which registered the 'hostcpu_engine_update_pass' option for GE.
+// Did not directly register pass name to GE.
 REG_OPTION(kHostcpuEngineUpdatePass)
     .LEVELS(ge::OoLevel::kO0)
     .DEFAULT_VALUES({{ge::OoLevel::kO0, "false"}, {ge::OoLevel::kO1, "false"},

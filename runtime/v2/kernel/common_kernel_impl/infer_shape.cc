@@ -23,7 +23,7 @@
 namespace gert {
 namespace kernel {
 namespace {
-const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend"};
+const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend", "AscBackendNoKernelOp"};
 void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {
   ss << "[";
   for (size_t j = 0U; j < shape.GetDimNum(); ++j) {
