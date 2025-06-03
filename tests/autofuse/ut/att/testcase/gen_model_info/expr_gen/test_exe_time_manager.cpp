@@ -82,7 +82,7 @@ TEST_F(TestExeTimePass, case2)
   ExeTime exe_time_cast0;
   ExeTime exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(IsEqual(Ceiling((Z1 / (z1t_size))), 1.0f) ? 1 : z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(IsEqual(z0z2Tb_size, 1.0f) ? 1 : (Ceiling((Z1 / (z1t_size))) * z0z2Tb_size))");
   EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 

@@ -151,42 +151,81 @@ void ExeTimePassManager::GenLog(const std::string &type_name, const std::map<std
   }
 }
 
-ExeTime ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
-  Expr cur_exe_time;
-  std::vector<Expr> used_args;
-  if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
-    return SetExeTime(exe_time, exe_time.FreeSymbols());
-  }
-  for (size_t i = 0; i < node.loop_axes.size(); ++i) {
-    auto axis = node.loop_axes[i];
+bool ExeTimePassManager::GetRLoop(const NodeInfo &node, Expr &r_loop) const {
+  for (const auto &axis : node.loop_axes) {
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
       continue;
     }
     for (const auto &node_name : node.from_data) {
-      bool b_split = false;
-      bool a_split = false;
       bool r_split = false;
+      for (const auto &orig_axis : axis->orig_axis) {
+        CheckSplit(reduce_axis_, node_name, orig_axis->name, r_split);
+      }
+      if (r_split) {
+        r_loop = axis->repeat;
+        GELOGD("r_loop of [%s] is [%s].", node.name.c_str(), Str(r_loop).c_str());
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/*
+brc缓存执行逻辑：
+1.递归计算节点的输入信息，将每一个节点与一个或多个Data节点绑定
+2.扫描Broadcast节点与Reduce节点，根据绑定的Data节点确定每个Data节点的B轴，A轴与R轴
+3.扫描Load至Broadcast间的所有节点
+4.判断这些节点的循环轴间是否存在绑定的Data节点的B切分轴，若存在，则使能缓存：
+1）若切分轴同时为R轴或非A轴，则使用性能公式除以切分轴的循环次数
+2）若切分轴同时是A轴，且当前loop axis中与R轴相关的循环轴的循环轮次为1，则使用性能公式除以B切分轴的循环次数，否则不做压缩
+*/
+ExeTime ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
+  bool b_split;
+  bool a_split;
+  bool r_split;
+  Expr cur_exe_time;
+  if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
+    return SetExeTime(exe_time, exe_time.FreeSymbols());
+  }
+  for (const auto &axis : node.loop_axes) {
+    if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
+      continue;
+    }
+    for (const auto &node_name : node.from_data) {
+      b_split = false;
+      a_split = false;
+      r_split = false;
       for (const auto &orig_axis : axis->orig_axis) {
         CheckSplit(broadcast_axis_, node_name, orig_axis->name, b_split);
         CheckSplit(reduce_axis_, node_name, orig_axis->name, r_split);
         CheckSplit(non_reduce_axis_, node_name, orig_axis->name, a_split);
       }
-      if (!b_split) {
-        continue;
+      if (b_split) {
+        break;
       }
-      cur_exe_time = ge::sym::Div(exe_time, axis->repeat);
-      AddUsedArgs(cur_exe_time, used_args);
-      if (r_split || !a_split) {
-        GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(), Str(cur_exe_time).c_str());
-        return SetExeTime(cur_exe_time, used_args);
-      } else if (i > 0 && a_split) {
-        Expr r_loop = axis->repeat;
-        Expr outer_exe_time = ge::sym::Div(cur_exe_time, node.loop_axes[i - 1]->repeat);
+    }
+    if (!b_split) {
+      continue;
+    }
+    GELOGD("axis [%s] b_split.", axis->name.c_str());
+    GELOGD("axis [%s] r_split:[%u].", axis->name.c_str(), r_split);
+    GELOGD("axis [%s] a_split:[%u].", axis->name.c_str(), a_split);
+    std::vector<Expr> used_args;
+    cur_exe_time = ge::sym::Div(exe_time, axis->repeat);
+    AddUsedArgs(cur_exe_time, used_args);
+    if (r_split || !a_split) {
+      GELOGD("Axis [%s] r_split and not asplit.", axis->name.c_str());
+      GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(), Str(cur_exe_time).c_str());
+      return SetExeTime(cur_exe_time, used_args);
+    } else if (a_split) {
+      GELOGD("Axis [%s] a_split.", axis->name.c_str());
+      Expr r_loop;
+      if (GetRLoop(node, r_loop)) {
+        AddUsedArgs(exe_time, used_args);
         AddUsedArgs(r_loop, used_args);
-        AddUsedArgs(outer_exe_time, used_args);
-        GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s == 1 ? %s : %s]", node.name.c_str(), Str(exe_time).c_str(), 
-              Str(r_loop).c_str(), Str(outer_exe_time).c_str(), Str(cur_exe_time).c_str());
-        return SetExeTime(r_loop, outer_exe_time, cur_exe_time, used_args);
+        GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s == 1 ? %s : %s]", node.name.c_str(), Str(exe_time).c_str(), Str(r_loop).c_str(), Str(cur_exe_time).c_str(), Str(exe_time).c_str());
+        return SetExeTime(r_loop, ge::sym::Div(cur_exe_time, r_loop), exe_time, used_args);
       }
     }
   }

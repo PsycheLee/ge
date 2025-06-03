@@ -301,8 +301,8 @@ void BrcBufBeforeAutoFuse2(ge::AscGraph &graph) {
   sum.attr.sched.axis = normalAxis;
   sum.y.dtype = ge::DT_FLOAT;
   *sum.y.axis = normalAxis;
-  *sum.y.repeats = {Z0, ONE, Z2};
-  *sum.y.strides = {Z2, ZERO, ONE};
+  *sum.y.repeats = {Z0, Z1, ONE};
+  *sum.y.strides = {Z1, ONE, ZERO};
 
   Cast cast1("cast1");
   cast1.x = sum.y;
@@ -310,8 +310,8 @@ void BrcBufBeforeAutoFuse2(ge::AscGraph &graph) {
   cast1.attr.sched.axis = normalAxis;
   cast1.y.dtype = ge::DT_FLOAT16;
   *cast1.y.axis = normalAxis;
-  *cast1.y.repeats = {Z0, ONE, Z2};
-  *cast1.y.strides = {Z2, ZERO, ONE};
+  *cast1.y.repeats = {Z0, Z1, ONE};
+  *cast1.y.strides = {Z1, ONE, ZERO};
 
   Store store("store");
   store.x = cast1.y;
@@ -319,8 +319,8 @@ void BrcBufBeforeAutoFuse2(ge::AscGraph &graph) {
   store.attr.sched.axis = normalAxis;
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = normalAxis;
-  *store.y.repeats = {Z0, ONE, Z2};
-  *store.y.strides = {Z2, ZERO, ONE};
+  *store.y.repeats = {Z0, Z1, ONE};
+  *store.y.strides = {Z1, ONE, ZERO};
 
   Output output_data("output_data");
   output_data.x = store.y;
@@ -331,8 +331,11 @@ void BrcBufAfterScheduler2(ge::AscGraph &graph) {
   auto z0 = graph.GetAllAxis()[0]->id;
   auto z1 = graph.GetAllAxis()[1]->id;
   auto z2 = graph.GetAllAxis()[2]->id;
-  
-  std::tuple<ge::AxisPtr, ge::AxisPtr> split = graph.TileSplit(z2);
+
+  std::tuple<ge::AxisPtr, ge::AxisPtr> split = graph.TileSplit(z1);
+  auto z1T = *(std::get<0>(split));
+  auto z1t = *(std::get<1>(split));
+  split = graph.TileSplit(z2);
   auto z2T = *(std::get<0>(split));
   auto z2t = *(std::get<1>(split));
 
@@ -341,54 +344,60 @@ void BrcBufAfterScheduler2(ge::AscGraph &graph) {
   auto z0z2TB = *(std::get<0>(split));
   auto z0z2Tb = *(std::get<1>(split));
 
-  vector<int64_t> VectorizedAxis{z1, z2t.id};
+  vector<int64_t> VectorizedAxis{z1t.id, z2t.id};
 
   auto load = graph.FindNode("load");
+  graph.ApplySplit(load, z1T.id, z1t.id);
   graph.ApplySplit(load, z2T.id, z2t.id);
   graph.ApplyMerge(load, z0z2T.id);
   graph.ApplySplit(load, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(load, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  load->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(load, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  load->attr.sched.loop_axis = z1T.id;
   load->outputs[0].attr.vectorized_axis = VectorizedAxis;
 
   auto cast0 = graph.FindNode("cast0");
+  graph.ApplySplit(cast0, z1T.id, z1t.id);
   graph.ApplySplit(cast0, z2T.id, z2t.id);
   graph.ApplyMerge(cast0, z0z2T.id);
   graph.ApplySplit(cast0, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  cast0->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(cast0, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  cast0->attr.sched.loop_axis = z1T.id;
   cast0->outputs[0].attr.vectorized_axis = VectorizedAxis;
   
   auto broadcast = graph.FindNode("broadcast");
+  graph.ApplySplit(broadcast, z1T.id, z1t.id);
   graph.ApplySplit(broadcast, z2T.id, z2t.id);
   graph.ApplyMerge(broadcast, z0z2T.id);
   graph.ApplySplit(broadcast, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(broadcast, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  broadcast->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(broadcast, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  broadcast->attr.sched.loop_axis = z1T.id;
   broadcast->outputs[0].attr.vectorized_axis = VectorizedAxis;
 
   auto sum = graph.FindNode("sum");
+  graph.ApplySplit(sum, z1T.id, z1t.id);
   graph.ApplySplit(sum, z2T.id, z2t.id);
   graph.ApplyMerge(sum, z0z2T.id);
   graph.ApplySplit(sum, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(sum, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  sum->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(sum, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  sum->attr.sched.loop_axis = z1T.id;
   sum->outputs[0].attr.vectorized_axis = VectorizedAxis;
 
   auto cast1 = graph.FindNode("cast1");
+  graph.ApplySplit(cast1, z1T.id, z1t.id);
   graph.ApplySplit(cast1, z2T.id, z2t.id);
   graph.ApplyMerge(cast1, z0z2T.id);
   graph.ApplySplit(cast1, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(cast1, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  cast1->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(cast1, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  cast1->attr.sched.loop_axis = z1T.id;
   cast1->outputs[0].attr.vectorized_axis = VectorizedAxis;
 
   auto store = graph.FindNode("store");
+  graph.ApplySplit(store, z1T.id, z1t.id);
   graph.ApplySplit(store, z2T.id, z2t.id);
   graph.ApplyMerge(store, z0z2T.id);
   graph.ApplySplit(store, z0z2TB.id, z0z2Tb.id);
-  graph.ApplyReorder(store, {z0z2TB.id, z0z2Tb.id, z1, z2t.id});
-  store->attr.sched.loop_axis = z1;
+  graph.ApplyReorder(store, {z0z2TB.id, z0z2Tb.id, z1T.id, z1t.id, z2t.id});
+  store->attr.sched.loop_axis = z1T.id;
   store->outputs[0].attr.vectorized_axis = VectorizedAxis;
 }
 
