@@ -2249,7 +2249,7 @@ static bool isTilerLastReduceAxis(const Tensor &tensor) {
   return count == 1;
 }
 
-static Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::map<std::string, std::pair<int, std::string>> reduce_not_sum_mapping = {
@@ -2342,7 +2342,7 @@ static Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe
   return ge::SUCCESS;
 }
 
-static Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
                         std::string &result) {
@@ -2418,7 +2418,7 @@ static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_
   axis_info.prev_repeat = gm_tensor.axis_size[idx];
 }
 
-static bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
+bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
                         DataCopyParams &param) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
@@ -2907,7 +2907,7 @@ static std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
   return tpipe.tiler.Size(tensor.axis_size[axis_pos]);
 }
 
-static Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
                         const ApiAttr &api_attr, std::string &result) {
