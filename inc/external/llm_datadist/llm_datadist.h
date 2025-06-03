@@ -22,6 +22,9 @@
 #endif
 
 namespace llm_datadist {
+namespace {
+constexpr uint8_t kDefaultTensorNumPerLayer = 2U;
+}
 using Status = ge::Status;
 using AscendString = ge::AscendString;
 using DataType = ge::DataType;
@@ -146,7 +149,8 @@ struct Cache {
 struct KvCacheExtParam {
   std::pair<int32_t, int32_t> src_layer_range = {-1, -1};
   std::pair<int32_t, int32_t> dst_layer_range{-1, -1};
-  uint8_t reserved[128];
+  uint8_t tensor_num_per_layer = kDefaultTensorNumPerLayer;
+  uint8_t reserved[127];
 };
 
 class ASCEND_FUNC_VISIBILITY LlmDataDist {
@@ -280,6 +284,37 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
                       const Cache &dst_cache,
                       const std::vector<uint64_t> &src_blocks,
                       const std::vector<std::vector<uint64_t>> &dst_blocks_list);
+
+  /**
+   * @brief 向远端push连续KV Cache
+   * @param [in] src_cache 本地cache
+   * @param [in] dst_cache_index 远端cache索引
+   * @param [in] src_batch_index 本地cache的batch index
+   * @param [in] size 拉取的大小, -1表示拉取源cache的完整数据
+   * @param [in] ext_param 扩展参数
+   * @return 成功:LLM_SUCCESS, 失败:其它
+   */
+  Status PushKvCache(const Cache &src_cache,
+                     const CacheIndex &dst_cache_index,
+                     uint32_t src_batch_index = 0U,
+                     int64_t size = -1,
+                     const KvCacheExtParam &ext_param = {});
+
+  /**
+   * @brief 向远端push KV blocks
+   * @param [in] src_cache 本地cache
+   * @param [in] dst_cache_index 远端cache索引
+   * @param [in] src_blocks 源block列表
+   * @param [in] dst_blocks 目标block列表
+   * @param [in] ext_param 扩展参数
+   * @return 成功:LLM_SUCCESS, 失败:其它
+   */
+  Status PushKvBlocks(const Cache &src_cache,
+                      const CacheIndex &dst_cache_index,
+                      const std::vector<uint64_t> &src_blocks,
+                      const std::vector<uint64_t> &dst_blocks,
+                      const KvCacheExtParam &ext_param = {});
+
  private:
   class LlmDataDistImpl;
   std::unique_ptr<LlmDataDistImpl> impl_;
