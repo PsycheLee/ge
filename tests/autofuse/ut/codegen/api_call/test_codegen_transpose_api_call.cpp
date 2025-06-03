@@ -377,7 +377,7 @@ TEST(TransposeApiCallTest, TransposeApiCall) {
     std::cout << "TransposeApiCall" << result;
     printf("tets TransposeApiCall:%s\n", result.c_str());
     EXPECT_EQ(result, std::string{
-            "AutoFuseTransposeType transposeType = AutoFuseTransposeType::TRANSPOSE_ND2ND_102;\ncodegen::ConfusionTranspose<float>(local_1[0], local_0[0], transposeType, t.Transpose_tilingData_0);\n"
+            "AutoFuseTransposeType transposeType = AutoFuseTransposeType::TRANSPOSE_ND2ND_102;\nConfusionTransposeTiling apiTilingData = t.Transpose_tilingData_0;\ncodegen::ConfusionTranspose<float>(local_1[0], local_0[0], transposeType, apiTilingData);\n"
     });
 }
 

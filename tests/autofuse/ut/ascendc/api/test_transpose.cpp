@@ -18,6 +18,11 @@ struct ConfusionTransposeApiTestParams {
   AutoFuseTransposeType transposetypeIn;
 };
 
+inline uint32_t ALIGN_UP(uint32_t origin_size, uint32_t align_num) {
+  return (0 == (origin_size & (align_num - 1))) ? origin_size  :  (origin_size + align_num - (origin_size & (align_num - 1)));
+}
+
+
 // scene7：srcShape[s0,s1] -> dstShape[s1,s0]
 void GetConfusionTranspose10TilingInfo(const ShapeInfo srcShape, const uint32_t stackBufferSize,
                                        const uint32_t typeSize, ConfusionTransposeTiling &tiling) {
@@ -40,19 +45,22 @@ void GetConfusionTranspose10TilingInfo(const ShapeInfo srcShape, const uint32_t 
 // scene8：srcShape[s0,s1,s2] -> dstShape[s1,s0,s2]
 void GetConfusionTranspose102TilingInfo(const ShapeInfo srcShape, const uint32_t stackBufferSize,
                                         const uint32_t typeSize, ConfusionTransposeTiling &tiling) {
-  uint32_t blockSize = ONE_BLK_SIZE / typeSize;
+    /* 尾轴要求block对齐 */
+    uint32_t blockSize = ONE_BLK_SIZE / typeSize;
+    uint32_t lastDim = srcShape.originalShape[2];
+    uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
 
   /* s2为单位搬移数据快大小，s1为blockCount，单位为block */
-  uint32_t blockLen = srcShape.originalShape[2] / blockSize;
+  uint32_t blockLen = lastDimAlign / blockSize;
   uint32_t blockCount = srcShape.originalShape[1];
 
   /* 输入连续，输出不连续，单位为block */
   uint32_t srcStride = 0;
-  uint32_t dstStride = (srcShape.originalShape[0] * srcShape.originalShape[2] - srcShape.originalShape[2]) / blockSize;
+  uint32_t dstStride = (srcShape.originalShape[0] * lastDimAlign - lastDimAlign) / blockSize;
 
   /* 输入连续，输出不连续，单位为数据个数 */
-  uint32_t thirdDimSrcStride = srcShape.originalShape[1] * srcShape.originalShape[2];
-  uint32_t thirdDimDstStride = srcShape.originalShape[2];
+  uint32_t thirdDimSrcStride = srcShape.originalShape[1] * lastDimAlign;
+  uint32_t thirdDimDstStride = lastDimAlign;
   uint32_t thirdDimCnt = srcShape.originalShape[0];
 
   tiling.param0 = blockLen;
@@ -67,24 +75,27 @@ void GetConfusionTranspose102TilingInfo(const ShapeInfo srcShape, const uint32_t
 // scene9：srcShape[s0,s1,s2,s3] -> dstShape[s0,s2,s1,s3]
 void GetConfusionTransposeND2ND0213TilingInfo(const ShapeInfo srcShape, const uint32_t stackBufferSize,
                                               const uint32_t typeSize, ConfusionTransposeTiling &tiling) {
+  /* 尾轴要求block对齐 */
   uint32_t blockSize = ONE_BLK_SIZE / typeSize;
+  uint32_t lastDim = srcShape.originalShape[3];
+  uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
 
   /* s3为单位搬移数据快大小，s1为blockCount，单位为block */
-  uint32_t blockLen = srcShape.originalShape[3] / blockSize;
+  uint32_t blockLen = lastDimAlign / blockSize;
   uint32_t blockCount = srcShape.originalShape[2];
 
   /* 输入连续，输出不连续，单位为block */
   uint32_t srcStride = 0;
-  uint32_t dstStride = (srcShape.originalShape[1] * srcShape.originalShape[3] - srcShape.originalShape[3]) / blockSize;
+  uint32_t dstStride = (srcShape.originalShape[1] * lastDimAlign - lastDimAlign) / blockSize;
 
   /* 输入连续，输出不连续，单位为数据个数,内层循环 */
-  uint32_t thirdDimSrcStride = srcShape.originalShape[2] * srcShape.originalShape[3];
-  uint32_t thirdDimDstStride = srcShape.originalShape[3];
+  uint32_t thirdDimSrcStride = srcShape.originalShape[2] * lastDimAlign;
+  uint32_t thirdDimDstStride = lastDimAlign;
   uint32_t thirdDimCnt = srcShape.originalShape[1];
 
   /* 输入连续，输出不连续，单位为数据个数,外层循环 */
-  uint32_t fourthDimSrcStride = srcShape.originalShape[1] * srcShape.originalShape[2] * srcShape.originalShape[3];
-  uint32_t fourthDimDstStride = srcShape.originalShape[1] * srcShape.originalShape[2] * srcShape.originalShape[3];
+  uint32_t fourthDimSrcStride = srcShape.originalShape[1] * srcShape.originalShape[2] * lastDimAlign;
+  uint32_t fourthDimDstStride = srcShape.originalShape[1] * srcShape.originalShape[2] * lastDimAlign;
   uint32_t fourthDimCnt = srcShape.originalShape[0];
 
   tiling.param0 = blockLen;
@@ -102,26 +113,29 @@ void GetConfusionTransposeND2ND0213TilingInfo(const ShapeInfo srcShape, const ui
 // scene10：srcShape[s0,s1,s2,s3] -> dstShape[s2,s1,s0,s3]
 void GetConfusionTranspose2103TilingInfo(const ShapeInfo srcShape, const uint32_t stackBufferSize,
                                          const uint32_t typeSize, ConfusionTransposeTiling &tiling) {
+  /* 尾轴要求block对齐 */
   uint32_t blockSize = ONE_BLK_SIZE / typeSize;
+  uint32_t lastDim = srcShape.originalShape[3];
+  uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
 
   /* s3为单位搬移数据快大小，s1为blockCount，单位为block */
-  uint32_t blockLen = srcShape.originalShape[3] / blockSize;
+  uint32_t blockLen = lastDimAlign / blockSize;
   uint32_t blockCount = srcShape.originalShape[2];
 
   /* 输入连续，输出不连续，单位为block */
   uint32_t srcStride = 0;
   uint32_t dstStride =
-      (srcShape.originalShape[0] * srcShape.originalShape[1] * srcShape.originalShape[3] - srcShape.originalShape[3]) /
+      (srcShape.originalShape[0] * srcShape.originalShape[1] * lastDimAlign - lastDimAlign) /
       blockSize;
 
   /* 输入连续，输出不连续，单位为数据个数,内层循环 */
-  uint32_t thirdDimSrcStride = srcShape.originalShape[2] * srcShape.originalShape[3];
-  uint32_t thirdDimDstStride = srcShape.originalShape[0] * srcShape.originalShape[3];
+  uint32_t thirdDimSrcStride = srcShape.originalShape[2] * lastDimAlign;
+  uint32_t thirdDimDstStride = srcShape.originalShape[0] * lastDimAlign;
   uint32_t thirdDimCnt = srcShape.originalShape[1];
 
   /* 输入连续，输出不连续，单位为数据个数,外层循环 */
-  uint32_t fourthDimSrcStride = srcShape.originalShape[1] * srcShape.originalShape[2] * srcShape.originalShape[3];
-  uint32_t fourthDimDstStride = srcShape.originalShape[3];
+  uint32_t fourthDimSrcStride = srcShape.originalShape[1] * srcShape.originalShape[2] * lastDimAlign;
+  uint32_t fourthDimDstStride = lastDimAlign;
   uint32_t fourthDimCnt = srcShape.originalShape[0];
 
   tiling.param0 = blockLen;
@@ -201,8 +215,8 @@ void GetConfusionTranspose0321TilingInfo(const ShapeInfo srcShape, const uint32_
   tiling.param7 = repeat;
 }
 
-__aicore__ inline void GetConfusionTransposeTilingInfo(const ShapeInfo srcShape, const uint32_t stackBufferSize,
-                                                       const uint32_t typeSize, const uint32_t transposeTypeIn,
+__aicore__ inline void GetConfusionTransposeTilingInfo(ShapeInfo srcShape, uint32_t stackBufferSize,
+                                                       uint32_t typeSize, const uint32_t transposeTypeIn,
                                                        ConfusionTransposeTiling &tiling) {
   if (static_cast<AutoFuseTransposeType>(transposeTypeIn) == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
     GetConfusionTranspose10TilingInfo(srcShape, stackBufferSize, typeSize, tiling);
@@ -255,8 +269,59 @@ static auto CreateTransposeKernel() {
   };
 }
 
+
+
+
 static auto kernel_half = CreateTransposeKernel<half>();
 static auto kernel_float = CreateTransposeKernel<float>();
+
+
+template <typename T>
+static auto CreateTransposeKernelPerm102() {
+    return [](T *output_gm, T *input_gm, const ShapeInfo &srcShape, AutoFuseTransposeType transposetypeIn) {
+
+        TPipe tpipe;
+        TBuf<TPosition::VECCALC> local_input;
+        TBuf<TPosition::VECCALC> local_output;
+
+        uint32_t srcZ0 = srcShape.originalShape[0];
+        uint32_t srcZ1 = srcShape.originalShape[1];
+        uint32_t srcZ2 = srcShape.originalShape[2];
+        uint32_t srcShapeSize = srcZ0 * srcZ1 * srcZ2;
+
+        /* 尾轴要求block对齐 */
+        uint32_t blockSize = ONE_BLK_SIZE / sizeof(half);
+        uint32_t lastDim = srcZ2;
+        uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+
+        tpipe.InitBuffer(local_input, sizeof(uint16_t) * lastDimAlign * srcZ1 * srcZ0);
+        tpipe.InitBuffer(local_output, sizeof(uint16_t) * lastDimAlign * srcZ1 * srcZ0);
+
+        auto l_input = local_input.Get<uint16_t>();
+        auto l_output = local_output.Get<uint16_t>();
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                auto input_tensor = l_input[i * srcZ1 * lastDimAlign + j * lastDimAlign];
+                GmToUb(input_tensor, &input_gm[i * srcZ1 * srcZ2 + j * srcZ2], srcZ2);
+            }
+        }
+
+        uint32_t stackBufferSize = 0;
+        ConfusionTransposeTiling tiling;
+        GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
+        codegen::ConfusionTranspose<T>(l_output, l_input, transposetypeIn, tiling);
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                auto output_tensor = l_output[i * lastDimAlign +  j * srcZ0 * lastDimAlign];
+                UbToGm(&output_gm[i * srcZ2 + j * srcZ0 * srcZ2], output_tensor, srcZ2);
+            }
+        }
+    };
+}
+
+static auto kernel_perm102 = CreateTransposeKernelPerm102<uint16_t>();
 
 // 10
 class TestApiTranspose10 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
@@ -318,31 +383,32 @@ TEST_P(TestApiTranspose102, Test_transpose_102) {
   uint32_t srcShapeSize = srcZ0 * srcZ1 * srcZ2;
   AutoFuseTransposeType transposetypeIn = (AutoFuseTransposeType)this->GetParam()[5];
 
-  auto *input = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *output = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *expectOutput = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+  auto *input_gm = (uint16_t *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+  auto *output_gm = (uint16_t *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+  auto *expectOutput = (uint16_t *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
 
-  for (uint32_t i = 0; i < srcZ0; i++) {
-    for (uint32_t j = 0; j < srcZ1; j++) {
-      for (uint32_t k = 0; k < srcZ2; k++) {
-        input[i * srcZ1 * srcZ2 + j * srcZ2 + k] = i * srcZ1 * srcZ2 + j * srcZ2 + k;
-        expectOutput[j * srcZ0 * srcZ2 + i * srcZ2 + k] = i * srcZ1 * srcZ2 + j * srcZ2 + k;
-      }
+
+    for (uint32_t i = 0; i < srcZ0; i++) {
+        for (uint32_t j = 0; j < srcZ1; j++) {
+            for (uint32_t k = 0; k < srcZ2; k++) {
+                input_gm[i * srcZ1 * srcZ2 + j * srcZ2 + k] = i * srcZ1 * srcZ2 + j * srcZ2 + k;
+                expectOutput[j * srcZ0 * srcZ2 + i * srcZ2 + k] = i * srcZ1 * srcZ2 + j * srcZ2 + k;
+            }
+        }
     }
-  }
 
   uint32_t srcOriShape[] = {srcZ0, srcZ1, srcZ2};
   uint32_t srcShape[] = {srcZ0, srcZ1, srcZ2};
   ShapeInfo srcShapeInfo(3, srcShape, 3, srcOriShape, DataFormat::ND);
 
-  // 调用kernel
+
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(kernel_half, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_102);
+  ICPU_RUN_KF(kernel_perm102, 1, output_gm, input_gm, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_102);
 
   // 验证结果
   int diff_count = 0;
   for (int i = 0; i < srcShapeSize; i++) {
-    auto diff = (double)(output[i] - expectOutput[i]);
+    auto diff = (double)(output_gm[i] - expectOutput[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
     }
@@ -354,7 +420,62 @@ TEST_P(TestApiTranspose102, Test_transpose_102) {
 INSTANTIATE_TEST_SUITE_P(
     CalcWithDifferentShape, TestApiTranspose102,
     ::testing::Values(std::vector<int>{3, 2, 4, 16, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
-                      std::vector<int>{3, 2, 16, 1536, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102}));
+                      std::vector<int>{3, 2, 16, 1536, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
+                      std::vector<int>{3, 2, 16, 15, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102}));
+
+
+template <typename T>
+static auto CreateTransposeKernelPerm0213() {
+    return [](T *output_gm, T *input_gm, const ShapeInfo &srcShape, AutoFuseTransposeType transposetypeIn) {
+
+        /* 新增UT适配 */
+        TPipe tpipe;
+        TBuf<TPosition::VECCALC> local_input;
+        TBuf<TPosition::VECCALC> local_output;
+
+        uint32_t srcZ0 = srcShape.originalShape[0];
+        uint32_t srcZ1 = srcShape.originalShape[1];
+        uint32_t srcZ2 = srcShape.originalShape[2];
+        uint32_t srcZ3 = srcShape.originalShape[3];
+        uint32_t srcShapeSize = srcZ0 * srcZ1 * srcZ2 * srcZ3;
+
+        /* 尾轴要求block对齐 */
+        uint32_t blockSize = ONE_BLK_SIZE / sizeof(uint16_t);
+        uint32_t lastDim = srcZ3;
+        uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+
+        tpipe.InitBuffer(local_input, sizeof(uint16_t) * srcZ0 * srcZ1 * srcZ2 * lastDimAlign);
+        tpipe.InitBuffer(local_output, sizeof(uint16_t) * srcZ0 * srcZ1 * srcZ2 * lastDimAlign);
+
+        auto l_input = local_input.Get<uint16_t>();
+        auto l_output = local_output.Get<uint16_t>();
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                for (uint32_t k = 0; k < srcZ2; k++) {
+                    auto input_tensor = l_input[i * srcZ1 * srcZ2 * lastDimAlign + j * srcZ2 * lastDimAlign + k * lastDimAlign];
+                    GmToUb(input_tensor, &input_gm[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3], srcZ3);
+                }
+            }
+        }
+
+        uint32_t stackBufferSize = 0;
+        ConfusionTransposeTiling tiling;
+        GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
+        codegen::ConfusionTranspose<T>(l_output, l_input, transposetypeIn, tiling);
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                for (uint32_t k = 0; k < srcZ2; k++) {
+                    auto output_tensor = l_output[i * srcZ1 * srcZ2 * lastDimAlign +  j * lastDimAlign + k * srcZ1 * lastDimAlign];
+                    UbToGm(&output_gm[i * srcZ1 * srcZ2 * srcZ3 +  j * srcZ3 + k * srcZ1 * srcZ3], output_tensor, srcZ3);
+                }
+            }
+        }
+    };
+}
+
+static auto kernel_perm0213 = CreateTransposeKernelPerm0213<uint16_t>();
 
 class TestApiTranspose0213 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 
@@ -373,31 +494,31 @@ TEST_P(TestApiTranspose0213, Test_transpose_0213) {
   uint32_t srcShape[] = {srcZ0, srcZ1, srcZ2, srcZ3};
   ShapeInfo srcShapeInfo(4, srcShape, 4, srcOriShape, DataFormat::ND);
 
-  auto *input = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *output = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *expectOutput = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+  auto *input_gm = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
+  auto *output_gm = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
+  auto *expectOutput = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
 
   for (uint32_t i = 0; i < srcZ0; i++) {
-    for (uint32_t j = 0; j < srcZ1; j++) {
-      for (uint32_t k = 0; k < srcZ2; k++) {
-        for (uint32_t l = 0; l < srcZ3; l++) {
-          input[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l] =
-              i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
-          expectOutput[i * srcZ1 * srcZ2 * srcZ3 + k * srcZ1 * srcZ3 + j * srcZ3 + l] =
-              i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
-        }
+      for (uint32_t j = 0; j < srcZ1; j++) {
+          for (uint32_t k = 0; k < srcZ2; k++) {
+              for (uint32_t l = 0; l < srcZ3; l++) {
+                  input_gm[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l] =
+                          i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
+                  expectOutput[i * srcZ1 * srcZ2 * srcZ3 + k * srcZ1 * srcZ3 + j * srcZ3 + l] =
+                          i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
+              }
+          }
       }
-    }
   }
 
-  // 调用kernel
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(kernel_half, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_0213);
+  ICPU_RUN_KF(kernel_perm0213, 1, output_gm, input_gm, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_0213);
+
 
   // 验证结果
   int diff_count = 0;
   for (int i = 0; i < srcShapeSize; i++) {
-    auto diff = (double)(output[i] - expectOutput[i]);
+    auto diff = (double)(output_gm[i] - expectOutput[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
     }
@@ -407,8 +528,62 @@ TEST_P(TestApiTranspose0213, Test_transpose_0213) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiTranspose0213,
-                         ::testing::Values(std::vector<int>{4, 2, 4, 8, 16,
-                                                            (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0213}));
+                         ::testing::Values(std::vector<int>{4, 2, 4, 8, 16, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0213},
+                                 std::vector<int>{4, 2, 4, 8, 17, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0213},
+                                 std::vector<int>{4, 2, 4, 8, 7, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_0213}));
+
+template <typename T>
+static auto CreateTransposeKernelPerm2103() {
+    return [](T *output_gm, T *input_gm, const ShapeInfo &srcShape, AutoFuseTransposeType transposetypeIn) {
+
+        /* 新增UT适配 */
+        TPipe tpipe;
+        TBuf<TPosition::VECCALC> local_input;
+        TBuf<TPosition::VECCALC> local_output;
+
+        uint32_t srcZ0 = srcShape.originalShape[0];
+        uint32_t srcZ1 = srcShape.originalShape[1];
+        uint32_t srcZ2 = srcShape.originalShape[2];
+        uint32_t srcZ3 = srcShape.originalShape[3];
+        uint32_t srcShapeSize = srcZ0 * srcZ1 * srcZ2 * srcZ3;
+
+        /* 尾轴要求block对齐 */
+        uint32_t blockSize = ONE_BLK_SIZE / sizeof(uint16_t);
+        uint32_t lastDim = srcZ3;
+        uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+
+        tpipe.InitBuffer(local_input, sizeof(uint16_t) * srcZ0 * srcZ1 * srcZ2 * lastDimAlign);
+        tpipe.InitBuffer(local_output, sizeof(uint16_t) * srcZ0 * srcZ1 * srcZ2 * lastDimAlign);
+
+        auto l_input = local_input.Get<uint16_t>();
+        auto l_output = local_output.Get<uint16_t>();
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                for (uint32_t k = 0; k < srcZ2; k++) {
+                    auto input_tensor = l_input[i * srcZ1 * srcZ2 * lastDimAlign + j * srcZ2 * lastDimAlign + k * lastDimAlign];
+                    GmToUb(input_tensor, &input_gm[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3], srcZ3);
+                }
+            }
+        }
+
+        uint32_t stackBufferSize = 0;
+        ConfusionTransposeTiling tiling;
+        GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
+        codegen::ConfusionTranspose<T>(l_output, l_input, transposetypeIn, tiling);
+
+        for (uint32_t i = 0; i < srcZ0; i++) {
+            for (uint32_t j = 0; j < srcZ1; j++) {
+                for (uint32_t k = 0; k < srcZ2; k++) {
+                    auto output_tensor = l_output[i * lastDimAlign +  j * srcZ0 * lastDimAlign + k * srcZ0 * srcZ1 * lastDimAlign];
+                    UbToGm(&output_gm[i * srcZ3 +  j * srcZ0 * srcZ3 + k * srcZ0 * srcZ1 * srcZ3], output_tensor, srcZ3);
+                }
+            }
+        }
+    };
+}
+
+static auto kernel_perm2103 = CreateTransposeKernelPerm2103<uint16_t>();
 
 class TestApiTranspose2103 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 
@@ -428,31 +603,30 @@ TEST_P(TestApiTranspose2103, Test_transpose_2103) {
 
   ShapeInfo srcShapeInfo(4, srcShape, 4, srcOriShape, DataFormat::ND);
 
-  auto *input = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *output = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
-  auto *expectOutput = (half *)AscendC::GmAlloc(sizeof(half) * srcShapeSize);
+  auto *input_gm = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
+  auto *output_gm = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
+  auto *expectOutput = (uint16_t *)AscendC::GmAlloc(sizeof(uint16_t) * srcShapeSize);
 
   for (uint32_t i = 0; i < srcZ0; i++) {
     for (uint32_t j = 0; j < srcZ1; j++) {
       for (uint32_t k = 0; k < srcZ2; k++) {
         for (uint32_t l = 0; l < srcZ3; l++) {
-          input[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l] =
+            input_gm[i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l] =
               i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
-          expectOutput[k * srcZ0 * srcZ1 * srcZ3 + j * srcZ0 * srcZ3 + i * srcZ3 + l] =
+            expectOutput[k * srcZ0 * srcZ1 * srcZ3 + j * srcZ0 * srcZ3 + i * srcZ3 + l] =
               i * srcZ1 * srcZ2 * srcZ3 + j * srcZ2 * srcZ3 + k * srcZ3 + l;
         }
       }
     }
   }
 
-  // 调用kernel
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
-  ICPU_RUN_KF(kernel_half, 1, input, output, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_2103);
+  ICPU_RUN_KF(kernel_perm2103, 1, output_gm, input_gm, srcShapeInfo, AutoFuseTransposeType::TRANSPOSE_ND2ND_2103);
 
   // 验证结果
   int diff_count = 0;
   for (int i = 0; i < srcShapeSize; i++) {
-    auto diff = (double)(output[i] - expectOutput[i]);
+    auto diff = (double)(output_gm[i] - expectOutput[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
     }
@@ -462,8 +636,9 @@ TEST_P(TestApiTranspose2103, Test_transpose_2103) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiTranspose2103,
-                         ::testing::Values(std::vector<int>{4, 2, 4, 8, 16,
-                                                            (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_2103}));
+                         ::testing::Values(std::vector<int>{4, 2, 4, 8, 16, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_2103},
+                                           std::vector<int>{4, 2, 4, 8, 7, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_2103},
+                                           std::vector<int>{4, 2, 4, 8, 17, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_2103}));
 
 // 021
 template <typename T>

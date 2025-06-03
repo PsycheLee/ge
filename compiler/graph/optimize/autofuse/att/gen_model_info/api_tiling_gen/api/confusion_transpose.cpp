@@ -43,6 +43,15 @@ void GetConfusionTransposeOnlyTilingInfo(const ge::Shape &srcShape, const uint32
 )";
 }
 
+std::string AlignUpFunc() {
+    return R"(
+inline uint32_t ALIGN_UP(uint32_t origin_size, uint32_t align_num) {
+  return (0 == (origin_size & (align_num - 1))) ? origin_size  :  (origin_size + align_num - (origin_size & (align_num - 1)));
+}
+)";
+}
+
+
 std::string GetConfusionTranspose102TilingFunc() {
   return R"(
 // scene8：srcShape[s0,s1,s2] -> dstShape[s1,s0,s2]
@@ -55,17 +64,20 @@ void GetConfusionTranspose102TilingInfo(const ge::Shape &srcShape, const uint32_
     /* 尾轴要求block对齐 */
     uint32_t blockSize = ONE_BLK_SIZE / typeSize;
 
+    uint32_t lastDim = shapeDims[2];
+    uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
+
     /* s2为单位搬移数据快大小，s1为blockCount，单位为block */
-    uint32_t blockLen = shapeDims[2] / blockSize;
+    uint32_t blockLen = lastDimAlign / blockSize;
     uint32_t blockCount = shapeDims[1];
 
     /* 输入连续，输出不连续，单位为block */
     uint32_t srcStride = 0;
-    uint32_t dstStride = (shapeDims[0] * shapeDims[2] - shapeDims[2]) / blockSize;
+    uint32_t dstStride = (shapeDims[0] * lastDimAlign - lastDimAlign) / blockSize;
 
     /* 输入连续，输出不连续，单位为数据个数 */
-    uint32_t thirdDimSrcStride = shapeDims[1] * shapeDims[2];
-    uint32_t thirdDimDstStride = shapeDims[2];
+    uint32_t thirdDimSrcStride = shapeDims[1] * lastDimAlign;
+    uint32_t thirdDimDstStride = lastDimAlign;
     uint32_t thirdDimCnt = shapeDims[0];
 
     tiling.param0 = blockLen;
@@ -83,13 +95,16 @@ std::string GetTransposeNLast4DCommonPrefix(const std::string &funcName) {
   return R"( void )" + funcName + R"((const ge::Shape &srcShape, const uint32_t stackBufferSize,
   const uint32_t typeSize, ConfusionTransposeTiling &tiling) {
     (void)stackBufferSize;
+
     std::vector<int64_t> shapeDims = srcShape.GetDims();
 
     /* 尾轴要求block对齐 */
     uint32_t blockSize = ONE_BLK_SIZE / typeSize;
+    uint32_t lastDim = shapeDims[3];
+    uint32_t lastDimAlign = ALIGN_UP(lastDim, blockSize);
 
     /* s3为单位搬移数据快大小，s1为blockCount，单位为block */
-    uint32_t blockLen = shapeDims[3] / blockSize;
+    uint32_t blockLen = lastDimAlign / blockSize;
     uint32_t blockCount = shapeDims[2];
 
     /* 输入连续，输出不连续，单位为block */
@@ -115,32 +130,35 @@ std::string GetTransposeNLast4DCommonSuffix() {
 
 std::string GetConfusionTranspose0213TilingFunc() {
   return GetTransposeNLast4DCommonPrefix("GetConfusionTranspose0213TilingInfo") +
-         R"(    uint32_t dstStride = (shapeDims[1] * shapeDims[3] - shapeDims[3]) / blockSize;
+         R"(
+
+    uint32_t dstStride = (shapeDims[1] * lastDimAlign - lastDimAlign) / blockSize;
 
     /* 输入连续，输出不连续，单位为数据个数,内层循环 */
-    uint32_t thirdDimSrcStride = shapeDims[2] * shapeDims[3];
-    uint32_t thirdDimDstStride = shapeDims[3];
+    uint32_t thirdDimSrcStride = shapeDims[2] * lastDimAlign;
+    uint32_t thirdDimDstStride = lastDimAlign;
     uint32_t thirdDimCnt = shapeDims[1];
 
     /* 输入连续，输出不连续，单位为数据个数,外层循环 */
-    uint32_t fourthDimSrcStride = shapeDims[1] * shapeDims[2] * shapeDims[3];
-    uint32_t fourthDimDstStride = shapeDims[1] * shapeDims[2] * shapeDims[3];
+    uint32_t fourthDimSrcStride = shapeDims[1] * shapeDims[2] * lastDimAlign;
+    uint32_t fourthDimDstStride = shapeDims[1] * shapeDims[2] * lastDimAlign;
     uint32_t fourthDimCnt = shapeDims[0];
 )" + GetTransposeNLast4DCommonSuffix();
 }
 
 std::string GetConfusionTranspose2103TilingFunc() {
   return GetTransposeNLast4DCommonPrefix("GetConfusionTranspose2103TilingInfo") +
-         R"(    uint32_t dstStride = (shapeDims[0] * shapeDims[1] * shapeDims[3] - shapeDims[3]) / blockSize;
+         R"(
+    uint32_t dstStride = (shapeDims[0] * shapeDims[1] * lastDimAlign - lastDimAlign) / blockSize;
 
     /* 输入连续，输出不连续，单位为数据个数,内层循环 */
-    uint32_t thirdDimSrcStride = shapeDims[2] * shapeDims[3];
-    uint32_t thirdDimDstStride = shapeDims[0] * shapeDims[3];
+    uint32_t thirdDimSrcStride = shapeDims[2] * lastDimAlign;
+    uint32_t thirdDimDstStride = shapeDims[0] * lastDimAlign;
     uint32_t thirdDimCnt = shapeDims[1];
 
     /* 输入连续，输出不连续，单位为数据个数,外层循环 */
-    uint32_t fourthDimSrcStride = shapeDims[1] * shapeDims[2] * shapeDims[3];
-    uint32_t fourthDimDstStride = shapeDims[3];
+    uint32_t fourthDimSrcStride = shapeDims[1] * shapeDims[2] * lastDimAlign;
+    uint32_t fourthDimDstStride = lastDimAlign;
     uint32_t fourthDimCnt = shapeDims[0];
 )" + GetTransposeNLast4DCommonSuffix();
 }
@@ -248,6 +266,7 @@ ge::Status GetConfusionTransposeTilingDefine([[maybe_unused]] const std::string 
                                               std::string &code_string,
                                               [[maybe_unused]] uint32_t tiling_case_id) {
   static constexpr auto kTilingFuncs = {
+    AlignUpFunc,
     GetConfusionTransposeOnlyTilingFunc,
     GetConfusionTranspose102TilingFunc,
     GetConfusionTranspose0213TilingFunc,
