@@ -98,6 +98,16 @@ static bool CheckYAndYR(const std::vector<ascir::AxisId> &cur_y_group, const std
   return true;
 }
 
+static bool CheckYAndR(const std::vector<ascir::AxisId> &cur_y_group, const std::vector<ascir::AxisId> &new_r_group,
+                       const bool is_canfuse_call) {
+  if (is_canfuse_call) {
+    std::set<int64_t> l_g(cur_y_group.begin(), cur_y_group.end());
+    std::set<int64_t> r_g(new_r_group.begin(), new_r_group.end());
+    return l_g == r_g;
+  }
+  return cur_y_group == new_r_group;
+}
+
 static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
   if (lhs_group.y_group.size() != rhs_group.y_group.size()) {
     return false;
@@ -114,6 +124,21 @@ static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
     }
   }
   return true;
+}
+
+static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  if (!CheckYAndR(lhs_group.y_group, rhs_group.r_group, is_canfuse_call)) {
+    return false;
+  }
+  lhs_group = rhs_group;
+  return true;
+}
+
+static bool MergeRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  if (is_canfuse_call) {
+    return false;
+  }
+  return CheckYAndR(rhs_group.y_group, lhs_group.r_group, is_canfuse_call);
 }
 
 static bool MergeYAndXY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
@@ -261,6 +286,8 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
       {{GroupType::GROUP_YR, GroupType::GROUP_YR}, MergeYRAndYR},
       {{GroupType::GROUP_Y, GroupType::GROUP_XY}, MergeYAndXY},
       {{GroupType::GROUP_XY, GroupType::GROUP_Y}, MergeXYAndY},
+      {{GroupType::GROUP_Y, GroupType::GROUP_R}, MergeYAndR},
+      {{GroupType::GROUP_R, GroupType::GROUP_Y}, MergeRAndY},
   };
 
   auto merge_type = std::make_pair(GetGroupType(target), GetGroupType(src));

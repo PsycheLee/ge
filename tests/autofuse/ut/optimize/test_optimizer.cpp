@@ -30,6 +30,7 @@
 #include "task_generator/transpose_schedule_case_generator.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_result.h"
+#include "autoschedule/tiling_group.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -5171,4 +5172,67 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
   ASSERT_EQ(res, 0);
   ASSERT_EQ(schedule_tasks.size(), 1);
+}
+
+TEST_F(TestOptimizer, MergeGroupYAndR) {
+  ge::AscGraph graph("merge_group_y_and_r");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s0);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = sum.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *abs.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = sum.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.axis = {z0.id,z1.id};
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  optimize::autoschedule::AxisGroup axes_group;
+  EXPECT_EQ(optimize::autoschedule::TilingGroup::GenTilingGroup(graph, axes_group), 0);
+
+  optimize::autoschedule::AxisGroup cur_y_group;
+  cur_y_group.y_group = {z0.id, z1.id};
+  optimize::autoschedule::AxisGroup cur_r_group;
+  cur_r_group.r_group = {z0.id, z1.id};
+  EXPECT_TRUE(optimize::autoschedule::TilingGroup::MergeAxesGroup(cur_y_group, cur_r_group, true));
+  EXPECT_FALSE(optimize::autoschedule::TilingGroup::MergeAxesGroup(cur_r_group, cur_y_group, true));
 }
