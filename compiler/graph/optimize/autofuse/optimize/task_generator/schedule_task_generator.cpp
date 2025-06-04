@@ -20,6 +20,9 @@ Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, 
                     "GenerateScheduleCases failed");
   for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
     const auto &graph = optimize_graphs[i];
+    if (!score_funcs.empty()) {
+      GELOGI("score_func[%zu] = %s", i, score_funcs[i].c_str());
+    }
     ScheduleTask task{graph, {}, score_funcs[i]};
     GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
                       "Failed to partition graph");

@@ -128,7 +128,6 @@ bool ScheduleUtils::IsContinuesStrides(const std::vector<ge::Expression> &repeat
 bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
   using func_type = std::function<bool(ge::AscNodePtr)>;
   static std::vector<func_type> support_list{IsElewise, IsBroadcast, IsLoad, IsStore, IsConcat};
-  bool exist_concat_node = false;
   for (const auto &node : graph.GetAllNodes()) {
     if (ge::ops::IsOps<ge::ascir_op::Data>(node) || ge::ops::IsOps<ge::ascir_op::Output>(node) ||
         ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
@@ -142,8 +141,7 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
     GE_WARN_ASSERT(!node->outputs().empty(), "Node %s[%s] output is empty.", node->GetTypePtr(), node->GetNamePtr());
     GE_WARN_ASSERT(!node->inputs().empty(), "Node %s[%s] input is empty.", node->GetTypePtr(), node->GetNamePtr());
     // 若原图有Concat节点，会在GenerateTask阶段将Concat转成Store节点，因此要根据Store是否是连续的判断是否由Concat节点转换而来。
-    // 存在Concat节点时以Concat的判断为准
-    if (IsStore(node) && (!exist_concat_node)) {
+    if (IsStore(node)) {
       if (!IsContinuesStrides(node->outputs[0].attr.repeats, node->outputs[0].attr.strides)) {
         GELOGD("Graph[%s], %s[%s] is not continues Store, skip it.", graph.GetName().c_str(), node->GetTypePtr(),
                node->GetNamePtr());
@@ -153,7 +151,6 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
       GE_CHK_BOOL_RET_SPECIAL_STATUS(!ascir::utils::UseSmallTailConcatApi(*node),
                                      false,
                                      "not small tail concat");
-      exist_concat_node = true;
     } else {
       // do nothing
     }
