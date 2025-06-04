@@ -51,6 +51,7 @@ ge::Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
 ge::Status HighPerfTilingCodeGenImpl::GenToolFuncs() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "Generate tool funcs.");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenCacheHashMapDef(), "Generate cache hash map.");
   return ge::SUCCESS;
 }
 

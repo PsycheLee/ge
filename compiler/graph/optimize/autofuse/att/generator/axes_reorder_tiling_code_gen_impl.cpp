@@ -68,6 +68,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
   tiling_func_.AddLine("    return (res * b == a) ? res : (res + 1);");
   tiling_func_.AddLine("}");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenCacheHashMapDef(), "Generate cache hash map.");
   return ge::SUCCESS;
 }
 

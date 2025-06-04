@@ -36,8 +36,11 @@ class TilingCodeGenImpl {
   virtual ~TilingCodeGenImpl() = default;
   
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
-  ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res);
-  ge::Status GenTiling(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
+                           std::unordered_map<std::string, std::string> cache_reuse_info = {});
+  ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,
+                       std::unordered_map<std::string, std::string> cache_reuse_info = {},
+                       uint32_t cache_capacity = 0);
 
  protected:
   // 用于判断求解器是否有效
@@ -45,6 +48,8 @@ class TilingCodeGenImpl {
   ge::Status GetReuseVarNames(std::map<std::string, std::string> &var_names_to_reuse_var_name);
   // 用于构造一个用于复制的结构体
   ge::Status GenStructCopyDef();
+  // 用于构造一个用于缓存复用的哈希表
+  ge::Status GenCacheHashMapDef();
 
   // 用于生成duration相关的代码段
   ge::Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
@@ -63,6 +68,8 @@ class TilingCodeGenImpl {
   void GenGetScoreFuncs(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   void GenGetScoreFuncsCalling(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  // 生成sche group的cache初始化部分
+  void GenCacheInit();
   void GenGetScheduleResult(const size_t impl_graph_id,
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
@@ -78,7 +85,7 @@ class TilingCodeGenImpl {
   ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数
   ge::Status GenGetTilingWithOption();
-  ge::Status GenGetTilingWithCaseId();
+  ge::Status GenGetTilingWithCaseId(bool no_cache = false);
 
   // 构造公用的check函数
   ge::Status GenPublicCheck();
@@ -106,6 +113,10 @@ class TilingCodeGenImpl {
   virtual ge::Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数
   virtual ge::Status GenDoTiling(const ModelInfo &model_info) = 0;
+  // 获取tiling data拷贝
+  virtual ge::Status GenGetTilingDataFromCopy();
+  // 缓存复用
+  virtual ge::Status GenFindCacheAndSaveCache();
   // 更新最优模板
   virtual ge::Status GenUpdateBetterTiling();
   // 根据目标表达式和ub占用率选择更好的模板
@@ -120,6 +131,8 @@ class TilingCodeGenImpl {
   virtual ge::Status validateSingleResultAndGroup();
   // 保存模板数
   ge::Status GenSaveCaseNumInfo(uint32_t case_num);
+  // 生成初始化缓存并查询缓存逻辑
+  virtual ge::Status GenInitAndQueryCacheCode();
   // 根据caseid生成选择逻辑
   virtual ge::Status GenGetTilingbyCaseId();
   virtual ge::Status GenPGOGetTilingbyCaseId();
@@ -166,6 +179,9 @@ class TilingCodeGenImpl {
   bool hardware_has_ub_{false};  // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
   // schedule result打分函数, 当前支持ScheduleResult的选择，考虑未来支持其他级别的打分选择
   std::map<kModelInfoLevel, std::map<size_t, std::string>> score_funcs_;
+  std::unordered_map<std::string, std::string> cache_reuse_info_{};
+  uint32_t cache_capacity_;
+  bool with_reuse_info_{false};
 
  private:
   // 用于获取不同硬件信息的获取代码

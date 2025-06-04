@@ -26,6 +26,13 @@
 #include "golden_tiling_code_gen_impl.h"
 
 namespace att {
+struct GenTilingParams {
+  std::string op_type;
+  TilingModelInfo all_model_infos;
+  TilingCodeGenConfig config;
+  std::unordered_map<std::string, std::string> cache_reuse_info;
+};
+
 class TilingCodeGenerator {
  public:
   ge::Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
@@ -45,11 +52,10 @@ class TilingCodeGenerator {
  private:
   ge::Status GenTilingHead(const std::string &op_type, const TilingModelInfo &all_model_infos,
                        const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
-  ge::Status GenTilingBody(const std::string &op_type, const TilingModelInfo &all_model_infos, const bool is_uniq_group,
-                       const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
-  ge::Status GenTilingTail(const std::string &op_type, const TilingModelInfo &all_model_infos,
-                       const TilingCodeGenConfig &config, const ScoreFuncs &score_funcs,
-                       std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingBody(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
+                           const bool is_uniq_group, uint32_t cache_capacity);
+  ge::Status GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
+                           const ScoreFuncs &score_funcs);
 };
 }  // namespace att
 #endif

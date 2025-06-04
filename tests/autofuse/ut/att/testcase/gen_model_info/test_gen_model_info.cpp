@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and limitations under the License.
  */
 #include <iostream>
+#include <regex>
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
 #include "graph/types.h"
@@ -803,4 +804,53 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
   unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+}
+
+TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  schedule_group1.impl_graphs.emplace_back(graph_normal);
+  schedule_group2.impl_graphs.emplace_back(graph_normal);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  std::string tiling_func;
+  EXPECT_EQ(GenTilingImplAutoFuseV2("FlashSoftmax", schedule_results, options, tiling_func), true);
+  std::string str;
+  std::string line;
+  std::ifstream file("./flash_softmax_tiling_func.cpp");
+  std::map<std::string, std::string> reuse_map;
+  std::regex pattern(R"(ScheduleResult([0-9]+[A-Z0-9]*).*ScheduleResult([0-9]+[A-Z0-9]*))");
+  bool cache_reuse = false;
+  if (file.is_open()) {
+    while (getline(file, line)) {
+      if (line.find("::GetTiling(schedule_result") != std::string::npos) {
+      std::smatch match;
+        if (std::regex_search(line, match, pattern) && match.size() >= 3) {
+          if (match[1] != match[2]) {
+            cache_reuse = true;
+            break;
+          }
+        }
+      }
+    }
+    file.close();
+  }
+  EXPECT_EQ(cache_reuse, true);
 }
