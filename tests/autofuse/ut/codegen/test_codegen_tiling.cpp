@@ -425,7 +425,7 @@ TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   auto res = this->Generate({schedule_result, schedule_result}, shape_info);
   std::string tiling_func_declare {"TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n"};
   auto pos = res.find(tiling_func_declare) + tiling_func_declare.size();
-  std::string expect_str {"  context->SetBlockDim(1);\n  return ge::GRAPH_SUCCESS;\n"};
+  std::string expect_str {"  context->SetBlockDim(1);\n  *context->GetWorkspaceSizes(1) = 0;\n  return ge::GRAPH_SUCCESS;\n"};
   std::string tiling_func_content = res.substr(pos, expect_str.size());
   EXPECT_EQ(expect_str, tiling_func_content);
 }

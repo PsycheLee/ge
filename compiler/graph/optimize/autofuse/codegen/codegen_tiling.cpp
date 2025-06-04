@@ -545,6 +545,7 @@ namespace gert {
     ss << "  return ret;" << std::endl;
   } else {
     ss << "  context->SetBlockDim(1);" << std::endl;
+    ss << "  *context->GetWorkspaceSizes(1) = 0;" << std::endl;
     ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
   }
   ss << "}" << std::endl;
