@@ -19,7 +19,7 @@ namespace {
 constexpr size_t kOutputIndex = 0UL;
 constexpr size_t kMaxSupportDim = 8UL;
 
-graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
+graphStatus GetInputSymbolsValue(const gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
     auto symbol_tensor = context->GetInputSymbolTensor(i);

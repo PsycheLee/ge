@@ -25,7 +25,7 @@ Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, 
   return SUCCESS;
 }
 
-Status CompileContext::Load(uint32_t graph_id, const rtStream_t stream) {
+Status CompileContext::Load(uint32_t graph_id, rtStream_t stream) {
   std::map<AscendString, AscendString> load_option;
   GE_ASSERT_SUCCESS(inner_session_.LoadGraph(graph_id, load_option, stream));
   GELOGI("[Session: ][AddGraph] success to load slice_graph_id: %ld", graph_id);

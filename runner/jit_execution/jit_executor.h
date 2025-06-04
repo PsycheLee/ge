@@ -9,6 +9,7 @@
 
 #ifndef JIT_EXECUTOR_H
 #define JIT_EXECUTOR_H
+#include <utility>
 #include <vector>
 #include <queue>
 #include <mutex>
@@ -25,8 +26,8 @@
 
 namespace ge {
 struct UserGraphExecution {
-  UserGraphExecution(uint32_t user_graph_id, std::vector<Tensor> inputs, RunAsyncCallback callback)
-      : user_graph_id(user_graph_id), external_inputs(std::move(inputs)), callback(std::move(callback)) {
+  UserGraphExecution(uint32_t graph_id, const std::vector<Tensor> &inputs, const RunAsyncCallback &callback_func)
+      : user_graph_id(graph_id), external_inputs(inputs), callback(callback_func) {
     rt_inputs.resize(external_inputs.size());
     inputs_memblocks.resize(external_inputs.size());
   }
@@ -36,22 +37,6 @@ struct UserGraphExecution {
   std::vector<gert::Tensor> rt_inputs;
   std::vector<MemBlock *> inputs_memblocks;
   RunAsyncCallback callback;
-
-  std::string ToString() {
-    std::stringstream ss;
-    ss << "ExeTask inputs_size: [" << rt_inputs.size() << "],";
-    for (size_t i = 0U; i < external_inputs.size(); ++i) {
-      auto ge_tensor = TensorAdapter::AsGeTensor(external_inputs[i]);
-      ss << i << ":[";
-      ss << "shape:[" << ge_tensor.GetTensorDesc().GetShape().ToString() << "],";
-      ss << "origin_shape:[" << ge_tensor.GetTensorDesc().GetOriginShape().ToString() << "],";
-      ss << "format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetFormat()) << "],";
-      ss << "origin_format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetOriginFormat()) << "],";
-      ss << "dtype:[" << TypeUtils::DataTypeToSerialString(ge_tensor.GetTensorDesc().GetDataType()) << "]";
-      ss << "]";
-    }
-    return ss.str();
-  }
 };
 using UserGraphExecutionQueue = std::queue<std::unique_ptr<UserGraphExecution>>;
 

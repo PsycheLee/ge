@@ -1520,6 +1520,38 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(GraphCompilerTest, test_build_append_ws) {
+  MockAIcoreEngineEnGenerateTask();
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224});
+
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto print = OP_CFG("Print");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("Print", print));
+  };
+  auto graph = ToGeGraph(g1);
+
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  EXPECT_EQ(compute_graph->TopologicalSorting(), GRAPH_SUCCESS);
+  auto add_1 = compute_graph->FindNode("add_1");
+  std::vector<int64_t> append_ws_vec{100,200};
+  AttrUtils::SetListInt(add_1->GetOpDesc(), "_append_ws", append_ws_vec);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 TEST_F(GraphCompilerTest, test_build_super_kernel_cmo) {
   MockAIcoreEngineEnGenerateTask();
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);

@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef USER_GRAPH_H
-#define USER_GRAPH_H
+#ifndef USER_GRAPH_CTRL_H
+#define USER_GRAPH_CTRL_H
 #include <vector>
 #include <queue>
 #include <stack>
@@ -45,10 +45,10 @@ class JitExecutorPool {
 };
 class UserGraphControl {
  public:
-  UserGraphControl(uint32_t user_graph_id, ComputeGraphPtr &graph, CompileContext &compile_context,
+  UserGraphControl(uint32_t user_graph_id, const ComputeGraphPtr &graph, CompileContext &compile_context,
                    InnerSession &inner_session)
       : user_graph_id_(user_graph_id),
-        order_(std::move(UserGraph({user_graph_id, graph}))),
+        order_(UserGraph({user_graph_id, graph})),
         compile_context_(compile_context),
         inner_session_(inner_session),
         jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true) {
@@ -87,4 +87,4 @@ class UserGraphControl {
 };
 }  // namespace ge
 
-#endif  // USER_GRAPH_H
+#endif  // USER_GRAPH_CTRL_H

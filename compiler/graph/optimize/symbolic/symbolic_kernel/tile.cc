@@ -22,7 +22,7 @@ constexpr size_t kMultiplesInputIndex = 1UL;
 constexpr size_t kOutputIndex = 0UL;
 constexpr size_t kMaxSupportDim = 8UL;
 
-graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
+graphStatus GetMultiplesDims(const gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
   std::vector<int64_t> input_dims;
   context->GetConstInputDims(kMultiplesInputIndex, input_dims);
   if (input_dims.size() != 1) {

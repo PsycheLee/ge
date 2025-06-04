@@ -122,4 +122,41 @@ TEST_F(UserGraphsManagerlUT, RunGraphAsync_Success) {
   EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+
+TEST_F(UserGraphsManagerlUT, IsGraphNeedRebuild_False) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+
+  // prepare run task
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{std::move(tensor)};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+  EXPECT_EQ(user_graph_manager.RunGraphAsync(user_graph_id, inputs, callback), SUCCESS);
+  // graph is built, no need build
+  EXPECT_FALSE(user_graph_manager.IsGraphNeedRebuild(user_graph_id));
+
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+  
+  // graph is not exist, need rebuild
+  EXPECT_TRUE(user_graph_manager.IsGraphNeedRebuild(user_graph_id));
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
 }  // namespace ge

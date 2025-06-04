@@ -2202,6 +2202,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   rtArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<void *>(&batch_cust_so));
   args_info.argsSize = batch_args_size;
+  args_info.isNoNeedH2DCopy = 0U;
   GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 
@@ -2372,6 +2373,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
     rtArgsEx_t args_info = {};
     args_info.args = static_cast<void *>(&aicpu_so_buf);
     args_info.argsSize = static_cast<uint32_t>(sizeof(LoadSoFromBufArgs));
+    args_info.isNoNeedH2DCopy = 0U;
     GE_CHK_RT_RET(
         rtAicpuKernelLaunchWithFlag(&launch_name, 1U, &args_info, nullptr, stream, rtKernelType_t::KERNEL_TYPE_AICPU));
     GELOGI("[OpMasterDevice][BuiltIn]Launch so[%s], kernel_name[%s], stream[%lu].", so_name.c_str(),
@@ -2642,6 +2644,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
   rtArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<void *>(args.get()));
   args_info.argsSize = args_size;
+  args_info.isNoNeedH2DCopy = 0U;
   GE_CHK_RT(rtCpuKernelLaunchWithFlag(nullptr,
       kernel_name.c_str(), 1U, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
 

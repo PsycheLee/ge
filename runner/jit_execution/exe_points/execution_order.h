@@ -26,7 +26,7 @@ struct UserGraph {
 class ExecutionOrder {
  public:
   ExecutionOrder() = delete;
-  explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(std::move(user_graph)) {}
+  explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(user_graph) {}
 
   // Retrieves the first slice graph to execute.
   // Returns nullptr when failed.

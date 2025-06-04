@@ -817,6 +817,201 @@ TEST_F(GraphBuilderTest, TestSpecialInputAndOutputSize) {
   check_size(root_graph->FindNode("netoutput"));
 }
 
+TEST_F(GraphBuilderTest, TestAppendWs_fail) {
+  DEF_GRAPH(g2) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_2 = ToComputeGraph(g2);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_2->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  auto relu_g2_node = root_graph_2->FindNode("relu1");
+  EXPECT_NE(relu_g2_node, nullptr);
+  std::vector<int64_t> append_ws_vec;
+  AttrUtils::SetListInt(relu_g2_node->GetOpDesc(), "_append_ws", append_ws_vec);
+  AttrUtils::SetStr(root_graph_2, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+
+  GeRootModelPtr root_model_2;
+  GraphBuilder graph_builder;
+  auto ret = graph_builder.Build(root_graph_2, root_model_2);
+  EXPECT_NE(ret, SUCCESS);
+  append_ws_vec.emplace_back(0);
+  AttrUtils::SetListInt(relu_g2_node->GetOpDesc(), "_append_ws", append_ws_vec);
+  ret = graph_builder.Build(root_graph_2, root_model_2);
+  EXPECT_NE(ret, SUCCESS);
+}
+
+TEST_F(GraphBuilderTest, TestAppendWs_multi_stream) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_1 = ToComputeGraph(g1);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_1->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  AttrUtils::SetStr(root_graph_1, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  auto relu_g1_node = root_graph_1->FindNode("relu1");
+  EXPECT_NE(relu_g1_node, nullptr);
+  AttrUtils::SetStr(relu_g1_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  auto relu2_g1_node = root_graph_1->FindNode("relu2");
+  EXPECT_NE(relu2_g1_node, nullptr);
+  AttrUtils::SetStr(relu2_g1_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+
+  GeRootModelPtr root_model_1;
+  GraphBuilder graph_builder;
+  auto ret = graph_builder.Build(root_graph_1, root_model_1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(root_model_1, nullptr);
+  int64_t origin_memory_size = 0;
+  EXPECT_EQ(root_model_1->GetSubgraphInstanceNameToModel().size(), 1);
+  (void)AttrUtils::GetInt(root_model_1->GetSubgraphInstanceNameToModel().begin()->second,
+                          ATTR_MODEL_MEMORY_SIZE, origin_memory_size);
+  std::vector<std::vector<int64_t>> origin_sub_memory_infos;
+  (void)AttrUtils::GetListListInt(root_model_1->GetSubgraphInstanceNameToModel().begin()->second,
+                                  ATTR_MODEL_SUB_MEMORY_INFO, origin_sub_memory_infos);
+
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetWorkspaceBytes().size(), 0);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetWorkspace().size(), 0);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetWorkspaceBytes().size(), 0);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetWorkspace().size(), 0);
+
+  DEF_GRAPH(g2) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_2 = ToComputeGraph(g2);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_2->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  auto relu_g2_node = root_graph_2->FindNode("relu1");
+  EXPECT_NE(relu_g2_node, nullptr);
+  std::vector<int64_t> append_ws_vec{500, 300};
+  AttrUtils::SetListInt(relu_g2_node->GetOpDesc(), "_append_ws", append_ws_vec);
+  AttrUtils::SetStr(relu_g2_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  auto relu2_g2_node = root_graph_2->FindNode("relu2");
+  EXPECT_NE(relu2_g2_node, nullptr);
+  std::vector<int64_t> append_ws_vec_2{100};
+  AttrUtils::SetListInt(relu2_g2_node->GetOpDesc(), "_append_ws", append_ws_vec_2);
+  AttrUtils::SetStr(relu2_g2_node->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetStr(root_graph_2, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+
+  GeRootModelPtr root_model_2;
+  ret = graph_builder.Build(root_graph_2, root_model_2);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(root_model_2, nullptr);
+  int64_t memory_size = 0;
+  EXPECT_EQ(root_model_2->GetSubgraphInstanceNameToModel().size(), 1);
+  (void)AttrUtils::GetInt(root_model_2->GetSubgraphInstanceNameToModel().begin()->second,
+                          ATTR_MODEL_MEMORY_SIZE, memory_size);
+  std::vector<std::vector<int64_t>> sub_memory_infos;
+  (void)AttrUtils::GetListListInt(root_model_2->GetSubgraphInstanceNameToModel().begin()->second,
+                                  ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+  EXPECT_EQ((memory_size - 1536), origin_memory_size);
+  EXPECT_EQ((sub_memory_infos.size() - 1), origin_sub_memory_infos.size());
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetWorkspaceBytes().size(), 2);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetWorkspace().size(), 2);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetWorkspaceBytes().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetWorkspace().size(), 1);
+
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset()[0] - 1536, relu_g1_node->GetOpDesc()->GetInputOffset()[0]);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetOutputOffset()[0] - 1536, relu2_g1_node->GetOpDesc()->GetOutputOffset()[0]);
+}
+
+TEST_F(GraphBuilderTest, TestAppendWs) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_1 = ToComputeGraph(g1);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_1->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  AttrUtils::SetStr(root_graph_1, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+
+  GeRootModelPtr root_model_1;
+  GraphBuilder graph_builder;
+  auto ret = graph_builder.Build(root_graph_1, root_model_1);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(root_model_1, nullptr);
+  int64_t origin_memory_size = 0;
+  EXPECT_EQ(root_model_1->GetSubgraphInstanceNameToModel().size(), 1);
+  (void)AttrUtils::GetInt(root_model_1->GetSubgraphInstanceNameToModel().begin()->second,
+                          ATTR_MODEL_MEMORY_SIZE, origin_memory_size);
+  std::vector<std::vector<int64_t>> origin_sub_memory_infos;
+  (void)AttrUtils::GetListListInt(root_model_1->GetSubgraphInstanceNameToModel().begin()->second,
+      ATTR_MODEL_SUB_MEMORY_INFO, origin_sub_memory_infos);
+  auto relu_g1_node = root_graph_1->FindNode("relu1");
+  EXPECT_NE(relu_g1_node, nullptr);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetWorkspaceBytes().size(), 0);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetWorkspace().size(), 0);
+  auto relu2_g1_node = root_graph_1->FindNode("relu2");
+  EXPECT_NE(relu2_g1_node, nullptr);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetWorkspaceBytes().size(), 0);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetWorkspace().size(), 0);
+
+  DEF_GRAPH(g2) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_2 = ToComputeGraph(g2);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_2->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  auto relu_g2_node = root_graph_2->FindNode("relu1");
+  EXPECT_NE(relu_g2_node, nullptr);
+  std::vector<int64_t> append_ws_vec{500, 300};
+  AttrUtils::SetListInt(relu_g2_node->GetOpDesc(), "_append_ws", append_ws_vec);
+  auto relu2_g2_node = root_graph_2->FindNode("relu2");
+  EXPECT_NE(relu2_g2_node, nullptr);
+  std::vector<int64_t> append_ws_vec_2{100};
+  AttrUtils::SetListInt(relu2_g2_node->GetOpDesc(), "_append_ws", append_ws_vec_2);
+  AttrUtils::SetStr(root_graph_2, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+
+  GeRootModelPtr root_model_2;
+  ret = graph_builder.Build(root_graph_2, root_model_2);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(root_model_2, nullptr);
+  int64_t memory_size = 0;
+  EXPECT_EQ(root_model_2->GetSubgraphInstanceNameToModel().size(), 1);
+  (void)AttrUtils::GetInt(root_model_2->GetSubgraphInstanceNameToModel().begin()->second,
+                          ATTR_MODEL_MEMORY_SIZE, memory_size);
+  std::vector<std::vector<int64_t>> sub_memory_infos;
+  (void)AttrUtils::GetListListInt(root_model_2->GetSubgraphInstanceNameToModel().begin()->second,
+                                  ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+  EXPECT_EQ((memory_size - 1024), origin_memory_size);
+  EXPECT_EQ((sub_memory_infos.size() - 1), origin_sub_memory_infos.size());
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetWorkspaceBytes().size(), 2);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetWorkspace().size(), 2);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetWorkspaceBytes().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetWorkspace().size(), 1);
+
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu2_g1_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset()[0] - 1024, relu_g1_node->GetOpDesc()->GetInputOffset()[0]);
+  EXPECT_EQ(relu2_g2_node->GetOpDesc()->GetOutputOffset()[0] - 1024, relu2_g1_node->GetOpDesc()->GetOutputOffset()[0]);
+}
+
 TEST_F(GraphBuilderTest, evaluate_graph_mode_simple) {
   InitGeLib();
   auto sub_data_1 = OP_CFG(DATA).Attr("index", 0).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 512, 1024, 1024});
