@@ -223,13 +223,17 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet
   }
   auto all_nodes = graph.GetAllNodes();
   for (const auto &node : all_nodes) {
-    if (!ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node)) {
+    if (!ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node) && !ge::ops::IsOps<Gather>(node)) {
       continue;
     }
 
     ge::Expression cur_load_offset;
     if (ScheduleUtils::GetNodeIrAttrOffset(node, cur_load_offset) == ge::SUCCESS) {
       InsertFreeSymbolsIntoVarSet(cur_load_offset, size_vars);
+    }
+
+    if (ge::ops::IsOps<Gather>(node)) {
+      InsertFreeSymbolsIntoVarSet(node->inputs[0].attr.repeats.back(), size_vars);
     }
 
     for (const auto &exp : node->outputs[0].attr.repeats) {
