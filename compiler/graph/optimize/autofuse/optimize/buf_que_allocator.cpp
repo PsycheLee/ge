@@ -512,7 +512,7 @@ void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         vecin_total.emplace(used_que_id);
       } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
         // vecout复用vecout
-        int64_t buf_num = (ScheduleUtils::IsBroadcast(node) && !sch_attr.reusable) ? 1 : 2;
+        int64_t buf_num = ((ScheduleUtils::IsBroadcast(node) || IsOps<RemovePad>(node)) && !sch_attr.reusable) ? 1 : 2;
         const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id, sch_attr.reusable);
         vecout_occupied.emplace(used_que_id);
         output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
