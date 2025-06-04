@@ -286,8 +286,8 @@ ge::graphStatus ModelV2ExecutorBuilder::RestoreDeviceVarMem(ModelV2Executor &exe
   }
   const auto &models = root_model_->GetSubgraphInstanceNameToModel();
   uint32_t graph_id = root_model_->GetRootGraph()->GetGraphID();
-  uint64_t logic_var_base;
-  int64_t total_var_size;
+  uint64_t logic_var_base{0UL};
+  int64_t total_var_size{0};
   std::vector<ge::NodePtr> device_variables;
   for (const auto &iter : models) {
     int64_t model_var_size{0};
