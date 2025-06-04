@@ -815,7 +815,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
   return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
-                 ScalarBroadcastOptimization, ExpandDimsForAllReduce);
+                 ScalarBroadcastOptimization, ExpandDimsForAllReduce, SplitMultiOutputsData);
 }
 
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
