@@ -325,10 +325,12 @@ class AscGraphAxisMapping {
    * @param index 当前节点的索引，用于区分不同的输入或输出。
    * @param node1_map 存储第一个图的轴映射信息，格式为 {原始轴ID, 映射后的轴ID}。
    * @param node2_map 存储第二个图的轴映射信息，格式为 {原始轴ID, 映射后的轴ID}。
+   * @param asc_node1 实际链接的两个ascback node的前序node。
+   * @param asc_node2 实际链接的两个ascback node的后序node。
    * @return 如果轴映射成功，返回 SUCCESS；否则返回 FAILED。
    */
   Status GetVerticalAxisMapInfo(const NodePtr &node, const int32_t index, AxisPairSet &node1_map,
-                                AxisPairSet &node2_map);
+                                AxisPairSet &node2_map, NodePtr &asc_node1, NodePtr &asc_node2);
 
   /**
    * 该函数用于刷新子图中的轴信息。它会遍历子图中的所有节点，并根据给定的轴映射关系（node_map）
@@ -367,10 +369,11 @@ class AscGraphAxisMapping {
    * @param index 输入锚点的索引
    * @param axis 用于存储轴信息的向量
    * @param size 用于存储大小信息的向量
+   * @param ascback_node 链接的ascback节点
    * @return 如果成功获取属性，则返回SUCCESS；否则返回FAILED
    */
   Status GetCurNodeAscGraphAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
-                                 std::vector<ge::Expression> &size);
+                                 std::vector<ge::Expression> &size, NodePtr &ascback_node);
   /**
    * 该函数用于判断两个轴映射关系是否相同。
    *
@@ -406,10 +409,11 @@ class AscGraphAxisMapping {
    * @param index 当前节点的输入锚点的索引
    * @param axis 输出参数，用于存储前置节点的轴信息
    * @param size 输出参数，用于存储前置节点的尺寸信息
+   * @param ascback_node 链接的ascback node
    * @return 返回状态，成功时返回 SUCCESS，失败时返回相应的错误状态
    */
   Status GetPreNodeAscGraphAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
-                                 std::vector<ge::Expression> &size) const;
+                                 std::vector<ge::Expression> &size, NodePtr &ascback_node) const;
 
   /**
    * 该函数用于检查当前节点的输入是否为最简单的Load操作。
@@ -420,7 +424,7 @@ class AscGraphAxisMapping {
    * @param index 输入锚点的索引
    * @return 如果输入节点是最简单的Load操作，则返回true；否则返回false
    */
-  bool CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index);
+  bool CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index, std::vector<ViewOpAttrInfo> &attr_infos);
 
   /**
    * 该函数用于判断两个节点是否可以进行循环合并。

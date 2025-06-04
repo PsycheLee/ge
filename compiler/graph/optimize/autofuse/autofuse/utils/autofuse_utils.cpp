@@ -73,7 +73,7 @@ bool NoNeedDumpGraphBySuffix(const std::string &suffix) {
     return false;
   }
 
-  GELOGW("DUMP_GRAPH_LEVEL %ld is invalid, no need dump", dump_graph_level);
+  GELOGW("DUMP_GRAPH_LEVEL %ld is invalid, no need dump.", dump_graph_level);
   return true;
 }
 
@@ -120,7 +120,7 @@ std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name)
   stream_file_name << module_name.c_str();
   if (mmAccess2(stream_file_name.str().c_str(), M_F_OK) != EN_OK) {
     if (CreateDir(stream_file_name.str()) != 0) {
-      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", stream_file_name.str().c_str());
+      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s.", stream_file_name.str().c_str());
       stream_file_name.str("");
       stream_file_name << "./";
     }
@@ -304,11 +304,11 @@ Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32
   node_output_index.resize(node_out_node_size);
   auto index = 0U;
   for (auto node_output = 0U; node_output < node->GetAllOutDataAnchorsSize(); node_output++) {
-    const auto node_out_anchor = node->GetOutDataAnchor(node_output);
+    const auto node_out_anchor = node->GetOutDataAnchor(static_cast<int32_t>(node_output));
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto out_size = node_out_anchor->GetPeerInDataAnchors().size();
     for (size_t i = 0U; i < out_size; i++) {
-      GE_ASSERT_TRUE(index < node_out_node_size, "size %zu VS size %zu", index, node_out_node_size);
+      GE_ASSERT_TRUE(index < node_out_node_size, "size %zu VS size %zu.", index, node_out_node_size);
       node_output_index[index++] = node_output;
     }
   }

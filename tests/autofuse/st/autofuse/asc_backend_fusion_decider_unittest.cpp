@@ -810,7 +810,7 @@ static Status SetAttrsGroup(const NodePtr &node) {
     attr->SetAscGraph(CreatCalcRstdAscGraph(add_graph));
   } else if (node->GetName() == "AddN2") {
     attr->SetAscGraph(CreatBroadcastAddAscGraph(add_graph));
-  } else if (node->GetName() == "BroadCastAbs") {
+  } else if (node->GetName().find("BroadCastAbs") != std::string::npos) {
     attr->SetAscGraph(CreatBroadcastAbsAscGraph(add_graph));
   } else if (node->GetName() == "AbsAfterReduce") {
     attr->SetAscGraph(CreatAbsAfterReduceAscGraph(add_graph));
@@ -2660,5 +2660,149 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNoKernel_N
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_HorizontalFuse_Same_BroadCastInfo_CanFuse) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto addn0 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("AddN0");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("BroadCastAbs1");
+  auto addn2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("BroadCastAbs2");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn0));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn0));
+    CHAIN(NODE(addn0)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(addn0)->EDGE(0, 0)->NODE(addn2));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(addn2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  EXPECT_EQ(graph->GetAllNodesSize(), 6);
+  auto node1 = graph->FindNode("BroadCastAbs1");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("BroadCastAbs2");
+  ASSERT_NE(node2, nullptr);
+
+  auto op_desc1 = node1->GetOpDescBarePtr();
+  auto op_desc2 = node2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+
+  auto fused_desc = fused_node->GetOpDescBarePtr();
+  ASSERT_NE(fused_desc, nullptr);
+  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attr, nullptr);
+  ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
+
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 11);
+  auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_broadcast_abs");
+  ASSERT_NE(output, nullptr);
+
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  ASSERT_EQ(fused_node->GetInDataNodes().size(), 1);
+  ASSERT_EQ(fused_node->GetOutDataNodes().size(), 2);
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      ASSERT_NE(node->GetOpDesc(), nullptr);
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      ASSERT_NE(node->GetOpDesc(), nullptr);
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+TEST_F(AscBackendFusionDeciderTest, BackendUtils_IsSameBroadCastInfo) {
+  // attr_infos1中broadcast_info不为空，但值不同，返回false
+  std::vector<int64_t> broadcast_info1 = {1, 2, 3, 4};
+  std::vector<int64_t> broadcast_info2 = {1, 2, 3};
+  std::vector<ViewOpAttrInfo> attr_infos1;
+  ViewOpAttrInfo attr_info1;
+  attr_info1.broadcast_info = broadcast_info1;
+  ViewOpAttrInfo attr_info2;
+  attr_info2.broadcast_info = broadcast_info2;
+  attr_infos1.push_back(attr_info1);
+  attr_infos1.push_back(attr_info2);
+  std::vector<ViewOpAttrInfo> attr_infos2;
+  attr_infos2.push_back(attr_info2);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), false);
+  // attr_infos1中broadcast_info相同，attr_infos2不为空，但值不同，返回false
+  attr_infos1.clear();
+  attr_infos2.clear();
+  attr_info2.broadcast_info = broadcast_info1;
+  attr_infos1.push_back(attr_info1);
+  attr_infos1.push_back(attr_info2);
+  ViewOpAttrInfo attr_info3;
+  attr_info3.broadcast_info = broadcast_info1;
+  ViewOpAttrInfo attr_info4;
+  attr_info4.broadcast_info = broadcast_info2;
+  attr_infos2.push_back(attr_info3);
+  attr_infos2.push_back(attr_info4);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), false);
+  // attr_infos1、attr_infos2中broadcast_info相同，返回true
+  attr_infos1.clear();
+  attr_infos2.clear();
+  attr_info1.broadcast_info = broadcast_info1;
+  attr_infos1.push_back(attr_info1);
+  attr_infos2.push_back(attr_info1);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), true);
+  // attr_infos1、attr_infos2中broadcast_info不同，返回false
+  broadcast_info1 = {1, 2, 3, 4};
+  broadcast_info2 = {1, 2, 3, 5};
+  attr_infos1.clear();
+  attr_infos2.clear();
+  attr_info1.broadcast_info = broadcast_info1;
+  attr_info2.broadcast_info = broadcast_info2;
+  attr_infos1.push_back(attr_info1);
+  attr_infos2.push_back(attr_info2);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), false);
+  // attr_infos1、attr_infos2中broadcast_info为空，返回true
+  std::vector<int64_t> empty_broadcast_info = {};
+  attr_infos1.clear();
+  attr_infos2.clear();
+  attr_info1.broadcast_info = empty_broadcast_info;
+  attr_info2.broadcast_info = empty_broadcast_info;
+  attr_infos1.push_back(attr_info1);
+  attr_infos2.push_back(attr_info2);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), true);
+  // attr_infos1、attr_infos2都为空，返回true
+  attr_infos1.clear();
+  attr_infos2.clear();
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), true);
+  // attr_infos1、attr_infos2其中一个为空，另一个不为空，返回false
+  attr_infos1.push_back(attr_info1);
+  ASSERT_EQ(BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2), false);
 }
 }  // namespace ge

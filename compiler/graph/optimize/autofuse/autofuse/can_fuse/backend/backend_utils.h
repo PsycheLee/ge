@@ -112,7 +112,8 @@ class BackendUtils {
    * @param load_node 加载节点指针，表示另一个操作节点。
    * @return 如果两个节点是最简单的操作节点，则返回 true；否则返回 false。
    */
-  static bool IsSimplestLoad(const NodePtr &node, const NodePtr &load_node, const NodePtr &data_node);
+  static bool IsSimplestLoad(const NodePtr &node, const NodePtr &load_node, const NodePtr &data_node,
+                             std::vector<ViewOpAttrInfo> &attr_infos);
 
   /**
    * 该函数用于查找指定输出锚点的前置 Load 节点。
@@ -655,6 +656,7 @@ class BackendUtils {
   static Status SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                               std::vector<AxisPtr> &axis);
   static bool HasSliceVertical(const NodePtr &node1, const NodePtr &node2);
+  static bool IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
@@ -675,14 +677,15 @@ class BackendUtils {
   static Status PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                              ViewOpAttrInfo &attr_info, bool is_back_broadcast,
                                              const std::string &cur_node_type);
-  static bool ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &data_node1,
-                          const NodePtr &data_node2, const NodePtr &load_node1, const NodePtr &load_node2);
+  static bool ViewOpMerge(const NodePtr &data_node1, const NodePtr &data_node2, const NodePtr &load_node1,
+                          const NodePtr &load_node2, bool is_simplest_load1, bool is_simplest_load2);
   static Status GetPreStoreNode(const NodePtr &node, const int32_t index, NodePtr &store_node);
   static Status ApplyTransposeOp(const ComputeGraphPtr &graph,
                                  const std::vector<std::pair<int64_t, int64_t>> &transpose_info);
   static Status RemoveTransposeOp(const ComputeGraphPtr &graph);
   static Status GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info);
   static Status UpdateBroadcastBeforeMerge(const NodePtr &node1, const NodePtr &node2);
+  static bool IsSameAttrInfoInVector(std::vector<ViewOpAttrInfo> &attr_infos);
 };
 }  // namespace ge
 

@@ -1424,7 +1424,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_fa
 
   ASSERT_EQ(node_fuse_info.UpdateNodeFuseInfo(fused_node, shape1), SUCCESS);
   AscGraphAxisMapping asc_graph_axis_map;
-  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(fused_node, shape1, node_fuse_info), FAILED);
+  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(fused_node, shape1, node_fuse_info), SUCCESS);
 }
 
 // 测试包含FusedAscBackend node的场景,前置node是const, merge const1 -> fused_graph_0, graph_attr2 is nullptr
