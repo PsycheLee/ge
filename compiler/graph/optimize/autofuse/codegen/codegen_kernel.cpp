@@ -4561,6 +4561,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     output_tensorid_to_index[output->inputs[0].attr.mem.tensor_id] = i;
     GELOGD("output_index = %zu, output_name = %s", i, normalized_name.c_str());
   }
+  std::set<int64_t> input_indices;
   std::set<int64_t> output_indices;
   for (const auto &node : graph.GetAllNodes()) {
     if (IsOps<Data>(node)) {
@@ -4572,8 +4573,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       const auto &input_name = input_index_to_name[index];
       GE_ASSERT_TRUE(!input_name.empty(), "Failed to get arg name, input_node = %s, index = %ld",
                      node->GetNamePtr(), index);
-      kernel.inputs.emplace_back(GenValidName(input_name));
-      kernel.input_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
+      if (input_indices.emplace(index).second) {
+        kernel.inputs.emplace_back(GenValidName(input_name));
+        kernel.input_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
+      }
       continue;
     }
     if (IsOps<Output>(node)) {
