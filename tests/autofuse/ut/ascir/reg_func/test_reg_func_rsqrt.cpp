@@ -96,6 +96,7 @@ TEST_F(CalcRsqrtTmpSizeTest, CalcRsqrtTmpSize_ShouldReturnCorrectSize_WhenNodels
     *y.y.strides = {s1, Symbol(1)};
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("rsqrt");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcRsqrtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));

@@ -99,6 +99,7 @@ TEST_F(CalcWhereTmpSizeTest, CalcWhereTmpSize_ShouldReturnCorrectSize_WhenNodels
     *y.y.strides = {s1, Symbol(1)};
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("where");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcWhereTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(12) * s1 * s0, MAX_TMP_BUFFER_SIZE));
@@ -172,6 +173,7 @@ TEST_F(CalcSelectTmpSizeTest, CalcSelectTmpSize_ShouldReturnCorrectSize_WhenNode
     *y.y.strides = {s1, Symbol(1)};
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("select");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcSelectTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(12) * s1 * s0, MAX_TMP_BUFFER_SIZE));

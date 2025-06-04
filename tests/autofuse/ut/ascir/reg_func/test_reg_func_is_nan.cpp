@@ -101,6 +101,7 @@ TEST_F(CalcIsnanTmpSizeTest, CalcIsnanTmpSize_ShouldReturnCorrectSize_WhenNodels
 
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("isnan");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcIsnanTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, sym::Min(sym::Max(Symbol(4)*s0*s1 + ge::Symbol(ONE_BLK_SIZE), ge::Symbol(8192)), ge::Symbol(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE)));

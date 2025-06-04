@@ -98,6 +98,7 @@ TEST_F(CalcPowTmpSizeTest, CalcPowTmpSize_ShouldReturnCorrectSize_WhenNodelsVali
     *y.y.strides = {s1, Symbol(1)};
 
     std::shared_ptr<ge::AscNode> node = graph.FindNode("pow");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcPowTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));

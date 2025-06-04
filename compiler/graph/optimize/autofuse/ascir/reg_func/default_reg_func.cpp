@@ -50,8 +50,8 @@ Expression GetInputSize(ge::AscNodeInputs &node_inputs)
     }
     GELOGD("[GetInputSize] axis id is: %u", axis_id);
     GELOGD("[GetInputSize] inputs[0].repeat is: %s", node_inputs[0].attr.repeats[axis_id].Str().get());
-    GELOGD("[GetInputSize] inputs[0].stride is: %s", node_inputs[0].attr.strides[axis_id].Str().get());
-    Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.strides[axis_id];
+    GELOGD("[GetInputSize] inputs[0].vectorized stride is: %s", node_inputs[0].attr.vectorized_strides[0].Str().get());
+    Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.vectorized_strides[0];
     return input_size;
 }
 
