@@ -1963,7 +1963,7 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   GE_ASSERT_SUCCESS(InnerRemoveGraph(graph_id));
 
   if (!graph_node->IsForkedGraph()) {
-    for (const auto forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
+    for (const auto &forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
       GE_ASSERT_SUCCESS(InnerRemoveGraph(forked_graph_id));
       GELOGI("[GraphManager] remove forked graph success, graph_id=%u.", forked_graph_id);
     }
@@ -3671,7 +3671,7 @@ Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_gra
       unsigned char sha256[SHA256_DIGEST_LENGTH];
       (void)SHA256(PtrToPtr<uint8_t, unsigned char>(data), size, sha256);
       std::stringstream ss;
-      for (const auto item : sha256) {
+      for (const auto &item : sha256) {
         ss << std::hex << static_cast<int32_t>(item);
       }
       GE_ASSERT_TRUE(AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, ss.str()),
