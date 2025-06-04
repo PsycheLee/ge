@@ -381,7 +381,7 @@ inline __aicore__ void ConcatExtendColumnNotAligned(const ConcatParams<T, dim_si
 
 template <typename T, int dim_size, int inputNum>
 inline __aicore__ void MultipleInputsConcat16Rows(const ConcatParams<T, dim_size> &dst,
-  const ConcatParams<T, kMergedDimNum> srcs[inputNum], const uint32_t &curr_column_cnt,
+  const ConcatParams<T, kMergedDimNum> (&srcs)[inputNum], const uint32_t &curr_column_cnt,
   uint32_t &sub_column_cnt, uint32_t &sub_input_cnt, uint32_t max_column,
   uint32_t curr_input, const struct RowParam &row, LocalTensor<T> &tmp_buf1) {
   // dst上非32B对齐的部分转置
@@ -418,10 +418,10 @@ inline __aicore__ void MultipleInputsConcat16Rows(const ConcatParams<T, dim_size
 
 template <typename T, int dim_size, int inputNum>
 inline __aicore__ void MultipleInputsMergeConcat(const ConcatParams<T, dim_size> &dst,
-                                                    const ConcatParams<T, kMergedDimNum> srcs[inputNum],
-                                                    const uint32_t &curr_column_cnt, LocalTensor<T> &tmp_buf1,
-                                                    uint32_t max_column, uint32_t curr_input, uint32_t &sub_input_cnt,
-                                                    uint32_t &sub_column_cnt) {
+                                                 const ConcatParams<T, kMergedDimNum> (&srcs)[inputNum],
+                                                 const uint32_t &curr_column_cnt, LocalTensor<T> &tmp_buf1,
+                                                 uint32_t max_column, uint32_t curr_input, uint32_t &sub_input_cnt,
+                                                 uint32_t &sub_column_cnt) {
   // 一次处理16行
   struct RowParam row;
   uint32_t row_cnt = srcs[curr_input].shape[0];
@@ -453,8 +453,10 @@ inline __aicore__ void MultipleInputsMergeConcat(const ConcatParams<T, dim_size>
 
 // concat dim前边的所有轴合成一根轴，concat dim及后边的轴合成一根轴
 template <typename T, int dim_size, int input_num>
-inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst, const ConcatParams<T, dim_size> srcs[input_num],
-                                 const uint32_t concat_dim, ConcatParams<T, kMergedDimNum> &merge_dst,
+inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst,
+                                 const ConcatParams<T, dim_size> (&srcs)[input_num],
+                                 const uint32_t concat_dim,
+                                 ConcatParams<T, kMergedDimNum> &merge_dst,
                                  ConcatParams<T, kMergedDimNum> *merge_srcs) {
   merge_dst.shape[0] = 1;
   merge_dst.stride[0] = dst.stride[concat_dim - 1];
@@ -491,7 +493,7 @@ inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst, const Con
 
 template <typename T>
 inline __aicore__ void ConcatParamsMapToFourBytes(ConcatParams<int32_t, kMergedDimNum> &dst,
-                                                  const ConcatParams<T, kMergedDimNum> src,
+                                                  const ConcatParams<T, kMergedDimNum> &src,
                                                   LocalTensor<int32_t> &local_tensor) {
   dst.shape[0] = src.shape[0];
   dst.shape[1] = src.shape[1] * kScalarTow;
@@ -514,7 +516,7 @@ inline __aicore__  uint32_t GetMaxColum(uint32_t size) {
 
 template <typename T, int dimSize, int inputNum>
 inline __aicore__ void ConcatExtendProcess(const ConcatParams<T, dimSize> &dst,
-  const ConcatParams<T, kMergedDimNum> srcs[inputNum],
+  const ConcatParams<T, kMergedDimNum> (&srcs)[inputNum],
   uint32_t &currColumnCnt, LocalTensor<uint8_t> &tmp_buf) {
   LocalTensor<T> tmp_buf1 = tmp_buf.ReinterpretCast<T>();
   ConcatExtendColumnAligned<T, kMergedDimNum>(dst, srcs[0], currColumnCnt);
@@ -546,7 +548,8 @@ inline __aicore__ void ConcatExtendProcess(const ConcatParams<T, dimSize> &dst,
 }
 
 template <typename T, int dimSize, int inputNum>
-inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize> &dst, const ConcatParams<T, dimSize> srcs[inputNum],
+inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize> &dst,
+                                    const ConcatParams<T, dimSize> (&srcs)[inputNum],
                                     const uint32_t concatDim, LocalTensor<uint8_t> &tmpBuf) {
   if (inputNum == 0U) {
     ASSERT(false && "ConcatExtend input srcs is empty.");
@@ -696,6 +699,7 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
   uint32_t src_strides[INPUT_NUM];
   uint32_t buffer_offset = 0;
   T *src_tensor_base_addrs[INPUT_NUM];
+  #pragma unroll
   for (int index = 0; index < INPUT_NUM; ++index) {
     const auto &src = srcs[index];
     src_tensor_base_addrs[index] = reinterpret_cast<T *>(src.tensor->GetPhyAddr());
