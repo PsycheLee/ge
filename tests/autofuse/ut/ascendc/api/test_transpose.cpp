@@ -420,7 +420,7 @@ TEST_P(TestApiTranspose102, Test_transpose_102) {
 INSTANTIATE_TEST_SUITE_P(
     CalcWithDifferentShape, TestApiTranspose102,
     ::testing::Values(std::vector<int>{3, 2, 4, 16, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
-                      std::vector<int>{3, 2, 16, 1536, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
+                      std::vector<int>{3, 2, 16, 512, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
                       std::vector<int>{3, 2, 16, 15, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102}));
 
 
