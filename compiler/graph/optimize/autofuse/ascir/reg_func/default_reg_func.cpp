@@ -79,7 +79,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscN
   bool is_ub_scalar = true;
   for (uint32_t i = 0; i < node_inputs[1].attr.repeats.size(); i++) {
     GELOGD("Node %s[%s] input[%u] repeat[%u] is : %s", node.GetTypePtr(), node.GetNamePtr(), 1, i,
-           node_inputs[1].attr.repeats[i].Serialize());
+           node_inputs[1].attr.repeats[i].Serialize().get());
     if (node_inputs[1].attr.repeats[i] != Symbol(1)) {
       is_ub_scalar = false;
       break;

@@ -192,5 +192,64 @@ TEST_F(CalcDivTmpSizeTest, CalcDivTmpSize_ShouldReturnCorrectSize_WhenNodeIsTens
   ASSERT_EQ(result[0]->size, ge::Symbol(0));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
+
+TEST_F(CalcDivTmpSizeTest, CalcDivTmpSize_ShouldReturnCorrectSize_WhenNodeIsNotUbScalar)
+{
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z0", s1);
+
+  ge::ascir_op::Data x1("x1", graph);
+  ge::ascir_op::Data x2("x2", graph);
+  ge::ascir_op::Load load1("load1");
+  ge::ascir_op::Load load2("load2");
+  ge::ascir_op::Div div("div");
+  ge::ascir_op::Store store("store");
+  ge::ascir_op::Output y("y");
+
+  x1.attr.sched.axis = {z0.id, z1.id};
+  x1.y.dtype = ge::DT_FLOAT;
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, Symbol(1)};
+
+  x2.attr.sched.axis = {z0.id, z1.id};
+  x2.y.dtype = ge::DT_FLOAT;
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {Symbol(2), Symbol(1)};
+  *x2.y.strides = {Symbol(2), Symbol(1)};
+
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, Symbol(1)};
+  *load1.y.vectorized_axis = {z0.id, z1.id};
+
+  load2.x = x2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {Symbol(2), Symbol(1)};
+  *load2.y.strides = {Symbol(2), Symbol(1)};
+  *load2.y.vectorized_axis = {z0.id, z1.id};
+
+  div.x1 = load1.y;
+  div.x2 = load2.y;
+  div.attr.sched.axis = {z0.id, z1.id};
+  div.y.dtype = ge::DT_FLOAT;
+  *div.y.axis = {z0.id, z1.id};
+  *div.y.repeats = {s0, s1};
+  *div.y.strides = {s1, Symbol(1)};
+  std::shared_ptr<ge::AscNode> node = graph.FindNode("div");
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcDivTmpSize(*node);
+  ASSERT_EQ(result.size(), 1);
+  ASSERT_EQ(result[0]->size, ge::Symbol(0));
+  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
 } // namespace ascir
 } // namespace ge
