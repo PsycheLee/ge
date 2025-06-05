@@ -1229,6 +1229,7 @@ set(BASE_COMMON_TEST_FILES
     "common/dump_properties_unittest.cc"
     "common/memory_dumper_unittest.cc"
     "common/mem_type_utils_unittest.cc"
+    "common/tensor_trans_utils_unittest.cc"
     "common/external_allocator_unittest.cc"
     "common/model_saver_unittest.cc"
     "common/properties_manager_unittest.cc"
