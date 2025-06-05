@@ -25,7 +25,6 @@ class TensorTransUtils {
   static GeTensor TransRtTensorToGeTensor(const gert::Tensor &input);
   static Status TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst);
 
-  // todo change name to DeviceRtTensorToHostTensor
   // before call this, make sure device tensor is ready, which means stream has been syncronized
   static Status TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs, std::vector<Tensor> &dsts,
                                       bool with_value);
