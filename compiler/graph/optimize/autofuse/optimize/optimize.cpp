@@ -204,33 +204,6 @@ Status ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
-Status SplitMultiOutputsData(ascir::ImplGraph &owner_graph) {
-  for (const auto &node : owner_graph.GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
-    if (!IsOps<Data>(node) || node->GetOutDataNodesSize() <= 1UL) {
-      continue;
-    }
-    auto output_anchor = node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(output_anchor);
-    auto peer_in_anchors = output_anchor->GetPeerInDataAnchors();
-    for (size_t i = 1UL; i < peer_in_anchors.size(); ++i) {
-      const auto &peer_in_anchor = peer_in_anchors.at(i);
-      GE_ASSERT_NOTNULL(peer_in_anchor);
-      std::string node_name = node->GetName() + std::string("_") + std::to_string(i);
-      ge::ascir_op::Data data(node_name.c_str());
-      auto data_node = owner_graph.AddNode(data);
-      GE_ASSERT_NOTNULL(data_node);
-      data_node->attr = node->attr;
-      data_node->outputs[0].attr = node->outputs[0].attr;
-      auto new_out_anchor = data_node->GetOutDataAnchor(0);
-      GE_ASSERT_NOTNULL(new_out_anchor);
-      GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(output_anchor, peer_in_anchor));
-      GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(new_out_anchor, peer_in_anchor));
-    }
-  }
-  return ge::SUCCESS;
-}
-
 Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
   auto all_axis = owner_graph.GetAllAxis();
   std::vector<int64_t> axis_ids;
@@ -817,7 +790,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
   return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
-                 ScalarBroadcastOptimization, ExpandDimsForAllReduce, SplitMultiOutputsData);
+                 ScalarBroadcastOptimization, ExpandDimsForAllReduce);
 }
 
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
