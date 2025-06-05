@@ -4847,6 +4847,37 @@ TEST_F(UtestGraphManagerTest, test_CompileGraph_NormalizeIO_with_normal_node_sto
   FinalizeGeLib();
 }
 
+TEST_F(UtestGraphManagerTest, test_SubGraphOnlyHasGelocal_UnfoldDynamicShapeGraph_succ) {
+  setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
+  auto builder = ut::GraphBuilder("graph1");
+  auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW);
+  auto partitionedcall = builder.AddNode("partitionedcall", PARTITIONEDCALL, 1, 1, ge::FORMAT_NCHW);
+  builder.AddDataEdge(data, 0, partitionedcall, 0);
+  auto compute_graph = builder.GetGraph();
+
+  auto builder_sub = ut::GraphBuilder("subgraph1");
+  auto const1 = builder_sub.AddNode("const1", CONSTANT, 1, 1, ge::FORMAT_NCHW);
+  auto reshape = builder_sub.AddNode("reshape", RESHAPE, 1, 1, ge::FORMAT_NCHW);
+  reshape->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
+  auto subgraph = builder_sub.GetGraph();
+
+  auto partitioncall_node = compute_graph->FindNode("partitionedcall");
+  partitioncall_node->GetOpDesc()->AddSubgraphName("subgraph1");
+  partitioncall_node->GetOpDesc()->SetSubgraphInstanceName(0, "subgraph1");
+  subgraph->SetParentNode(partitioncall_node);
+  subgraph->SetParentGraph(compute_graph);
+  compute_graph->AddSubGraph(subgraph);
+
+  GraphManager graph_manager;
+
+  EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
+  compute_graph->SetGraphUnknownFlag(true);
+  auto ret = graph_manager.UnfoldDynamicShapeGraph(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 0);
+  unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+
 TEST_F(UtestGraphManagerTest, test_UnfoldDynamicShapeGraph_succ) {
   auto builder = ut::GraphBuilder("graph1");
   auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW);

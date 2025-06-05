@@ -162,6 +162,7 @@ const uint32_t kDoneAdded = 2;
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
+const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
 
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
@@ -288,6 +289,10 @@ Status GetValidGraphNodeForBuild(const GraphManager *const graph_manager, const 
     return GE_GRAPH_UNSUPPORTED;
   }
   return SUCCESS;
+}
+
+bool IsGelocalOp(const OpDescPtr &op_desc) {
+  return op_desc->GetOpKernelLibName() == kGeLocalOpKernelLibName;
 }
 }  // namespace
 GraphManager::~GraphManager() {
@@ -1083,7 +1088,7 @@ Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) con
     if (std::all_of(sub_nodes.begin(), sub_nodes.end(), [](const NodePtr &node) {
           return ((node->GetType() == NETOUTPUT) ||
                   (((node->GetType() == CONSTANT) || (node->GetType() == CONSTANTOP) || (node->GetType() == VARIABLE))
-                  && (node->GetInNodes().empty())));
+                  && (node->GetInNodes().empty())) || IsGelocalOp(node->GetOpDesc()));
         })) {
       subgraph->SetGraphUnknownFlag(true);
     }
@@ -1963,7 +1968,7 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   GE_ASSERT_SUCCESS(InnerRemoveGraph(graph_id));
 
   if (!graph_node->IsForkedGraph()) {
-    for (const auto forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
+    for (const auto &forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
       GE_ASSERT_SUCCESS(InnerRemoveGraph(forked_graph_id));
       GELOGI("[GraphManager] remove forked graph success, graph_id=%u.", forked_graph_id);
     }
@@ -3671,7 +3676,7 @@ Status GraphManager::ComputeHashForConstNodes(const ComputeGraphPtr &compute_gra
       unsigned char sha256[SHA256_DIGEST_LENGTH];
       (void)SHA256(PtrToPtr<uint8_t, unsigned char>(data), size, sha256);
       std::stringstream ss;
-      for (const auto item : sha256) {
+      for (const auto &item : sha256) {
         ss << std::hex << static_cast<int32_t>(item);
       }
       GE_ASSERT_TRUE(AttrUtils::SetStr(node->GetOpDesc(), ATTR_NAME_WEIGHT_SHA256, ss.str()),

@@ -910,7 +910,8 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   OO_DEAD_CODE_ELIMINATION,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_ALL_TENSOR_NOT_EMPTY,
-  OPTION_EXEC_HOST_INPUT_INDEXES
+  OPTION_EXEC_HOST_INPUT_INDEXES,
+  OPTIMIZATION_SWITCH
 };
 
 static Status CheckSupportedOptions(const std::map<std::string, std::string> &input_options,
@@ -939,5 +940,18 @@ Status GEAPICheckSupportedSessionOptions(const std::map<std::string, std::string
 
 Status GEAPICheckSupportedGraphOptions(const std::map<std::string, std::string> &input_options) {
     return CheckSupportedOptions(input_options, graph_options, "graph");
+}
+
+// 获取所有ge option参数名
+const std::unordered_set<std::string> &GetAllGeOptionNames() {
+  static const std::unordered_set<std::string> ge_option_set = []{
+    std::unordered_set<std::string> tmp_set(graph_options.cbegin(), graph_options.cend());
+    tmp_set.insert(session_options.cbegin(), session_options.cend());
+    tmp_set.insert(ge_init_global_options.cbegin(), ge_init_global_options.cend());
+    tmp_set.insert(ir_option::ir_builder_global_options.cbegin(),
+             ir_option::ir_builder_global_options.cend());
+    return tmp_set;
+  }();
+  return ge_option_set;
 }
 }

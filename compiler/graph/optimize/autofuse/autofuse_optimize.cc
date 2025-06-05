@@ -37,7 +37,7 @@ Status InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
     for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
       GE_ASSERT_NOTNULL(out_anchor);
       auto out_data_type = op_desc->GetOutputDesc(out_anchor->GetIdx()).GetDataType();
-      for (const auto peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
         GE_ASSERT_NOTNULL(peer_in_anchor);
         const auto peer_node = peer_in_anchor->GetOwnerNode();
         GE_ASSERT_NOTNULL(peer_node);
