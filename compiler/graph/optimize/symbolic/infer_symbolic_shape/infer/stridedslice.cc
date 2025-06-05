@@ -343,7 +343,7 @@ graphStatus GetValueFromInputConstData(const gert::InferSymbolShapeContext *cont
            context->GetNodeType());
     return UNSUPPORTED;
   }
-  for (const auto & symbol : *symbols) {
+  for (const auto &symbol : *symbols) {
     int64_t dim = 0L;
     // 确定值有效
     if (symbol.GetConstValue(dim) == false) {
