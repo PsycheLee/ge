@@ -39,6 +39,7 @@
 #include "runtime/config.h"
 #include "runtime/rt_model.h"
 #include "adump_api.h"
+#include "mmpa/mmpa_api.h"
 
 namespace gert {
 namespace bg {
@@ -159,38 +160,67 @@ bool NeedSymbolTiling(const ge::NodePtr &node) {
   return ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc());
 }
 
+// todo兼容上库方案，后续删除
+bool IsCreateSymbolTilingParse(const ge::NodePtr &node) {
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  std::string autofuse_so_path;
+  GE_ASSERT_TRUE(ge::AttrUtils::GetStr(op_desc, "bin_file_path", autofuse_so_path));
+
+  char real_path[MMPA_MAX_PATH] = {};
+  GE_ASSERT_TRUE(mmRealPath(autofuse_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
+  auto autofuse_so_handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+  GE_ASSERT_NOTNULL(autofuse_so_handle);
+
+  std::string tiling_parse_func_name = "TilingParse";
+  auto tiling_parse_func = mmDlsym(autofuse_so_handle, tiling_parse_func_name.c_str());
+  (void)mmDlclose(autofuse_so_handle);
+
+  return (tiling_parse_func != nullptr);
+}
+
+bg::ValueHolderPtr BuildSymbolTilingParse(const ge::NodePtr &node, const TilingLowerInput &lower_inputs) {
+  auto tiling_parse_func_holder = AutofuseNodeConveter::GetAutofuseHandle(
+      lower_inputs.global_data, node, GetAutofuseFuncsOutput::kTilingParse);
+  GE_ASSERT_NOTNULL(tiling_parse_func_holder);
+  return bg::ValueHolder::CreateSingleDataOutput("SymbolTilingParse",
+                                                 {lower_inputs.platform_info, tiling_parse_func_holder});
+}
+
 ge::graphStatus BuildSymbolTilingInputs(const ge::NodePtr &node, const TilingLowerInput &lower_inputs,
                                               const std::vector<bg::ValueHolderPtr> &input_data_shape_holders,
                                               std::vector<bg::ValueHolderPtr> &inputs_holders) {
   // input shape data
   inputs_holders.insert(inputs_holders.end(), input_data_shape_holders.begin(), input_data_shape_holders.end());
   // tiling function
-  auto tiling_func = lower_inputs.global_data.GetUniqueValueHolder(
-      node->GetName() + "_AutoFuseProcHandle_" + "TilingFunc");
+  auto tiling_func = AutofuseNodeConveter::GetAutofuseHandle(
+      lower_inputs.global_data, node, GetAutofuseFuncsOutput::kTilingFunc);
   GE_ASSERT_NOTNULL(tiling_func);
   inputs_holders.emplace_back(tiling_func);
   // launch_arg
   inputs_holders.emplace_back(lower_inputs.launch_arg);
-  inputs_holders.emplace_back(lower_inputs.platform_info);
+  // 兼容上库，如果codegen的代码中有TilingParse接口构造TilingParse节点，否则构造platform
+  if (IsCreateSymbolTilingParse(node)) {
+    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
+    GE_ASSERT_NOTNULL(tiling_parse_holder);
+    inputs_holders.emplace_back(tiling_parse_holder);
+  } else {
+    inputs_holders.emplace_back(lower_inputs.platform_info);
+  }
+
   return ge::GRAPH_SUCCESS;
 }
 
-bg::ValueHolderPtr BuildGetSymbolTilingCacheKeyFuncHandle(const ge::NodePtr &node, LoweringGlobalData &global_data){
-  auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
-  // so_handle
-  auto so_handle = global_data.GetUniqueValueHolder("AutofuseHandles_" + op_desc->GetName());
-  GE_ASSERT_NOTNULL(so_handle);
-  // func_handle
-  std::string function_name = "GetSymbolTilingCacheKey";
-  auto func_handle_builder = [&function_name, &so_handle]() -> bg::ValueHolderPtr {
-    auto function_name_holder = bg::ValueHolder::CreateConst(function_name.c_str(),
-                                                             function_name.size() + 1, true);
-    return bg::ValueHolder::CreateSingleDataOutput("DlsymFunctionFromHandles",
-                                                   {function_name_holder, so_handle});
+bg::ValueHolderPtr BuildAllSymbolNumNode(const ge::NodePtr &node, LoweringGlobalData &global_data) {
+  // all_sym_num_handle, 同一个图的all_sym_num相同，可以用一个节点
+  auto graph = node->GetOwnerComputeGraph();
+  auto all_sym_num_handle_builder = [&graph]() -> bg::ValueHolderPtr {
+    size_t all_sym_num;
+    GE_ASSERT_TRUE(ge::AttrUtils::GetInt(graph, "_all_symbol_num", all_sym_num));
+    return bg::ValueHolder::CreateConst(&all_sym_num, sizeof(all_sym_num));
   };
-  return  global_data.GetOrCreateUniqueValueHolder(
-      node->GetName() + "_AutoFuseProcHandle_" + function_name, func_handle_builder);
+  return global_data.GetOrCreateUniqueValueHolder(
+      graph->GetName() + "_all_symbol_num_handle", all_sym_num_handle_builder);
 }
 
 std::vector<bg::ValueHolderPtr> BuildPrepareSymbolTilingCache(
@@ -204,32 +234,24 @@ std::vector<bg::ValueHolderPtr> BuildPrepareSymbolTilingCache(
   // input shape data
   inputs_holders.insert(inputs_holders.end(), input_data_shape_holders.begin(), input_data_shape_holders.end());
   // tiling function
-  auto tiling_func = global_data.GetUniqueValueHolder(node->GetName() + "_AutoFuseProcHandle_" + "TilingFunc");
+  auto tiling_func = AutofuseNodeConveter::GetAutofuseHandle(
+      lower_inputs.global_data, node, GetAutofuseFuncsOutput::kTilingFunc);
   GE_ASSERT_NOTNULL(tiling_func);
   inputs_holders.emplace_back(tiling_func);
   // launch_arg
   inputs_holders.emplace_back(lower_inputs.launch_arg);
   // get_symbol_tiling_cache_key_func_handle
-  auto get_symbol_tiling_cache_key_func_handle = BuildGetSymbolTilingCacheKeyFuncHandle(node, global_data);
+  auto get_symbol_tiling_cache_key_func_handle = AutofuseNodeConveter::GetAutofuseHandle(
+      lower_inputs.global_data, node, GetAutofuseFuncsOutput::kGetTilingCacheKey);
   GE_ASSERT_NOTNULL(get_symbol_tiling_cache_key_func_handle);
   inputs_holders.emplace_back(get_symbol_tiling_cache_key_func_handle);
   // all_sym_num_handle, 同一个图的all_sym_num相同，可以用一个节点
-  size_t all_sym_num;
-  auto graph = node->GetOwnerComputeGraph();
-  GE_ASSERT_TRUE(ge::AttrUtils::GetInt(graph, "_all_symbol_num", all_sym_num));
-  auto all_sym_num_handle_builder = [&all_sym_num]() -> bg::ValueHolderPtr {
-    return bg::ValueHolder::CreateConst(&all_sym_num, sizeof(all_sym_num));
-  };
-  auto all_sym_num_handle = global_data.GetOrCreateUniqueValueHolder(
-      graph->GetName() + "_all_symbol_num_handle",all_sym_num_handle_builder);
+  auto all_sym_num_handle = BuildAllSymbolNumNode(node, lower_inputs.global_data);
+  GE_ASSERT_NOTNULL(all_sym_num_handle);
   inputs_holders.emplace_back(all_sym_num_handle);
 
-  auto prepare_handle_builder = [&inputs_holders]() -> std::vector<bg::ValueHolderPtr> {
-    return bg::ValueHolder::CreateDataOutput("PrepareSymbolTilingCache", inputs_holders,
-                                             static_cast<size_t>(gert::PrepareSymbolTilingCacheOutput::kNum));
-  };
-  return global_data.GetOrCreateUniqueValueHolder(
-      node->GetName() + "PrepareSymbolTilingCache",prepare_handle_builder);
+  return bg::ValueHolder::CreateDataOutput(
+      "PrepareSymbolTilingCache", inputs_holders, static_cast<size_t>(gert::PrepareSymbolTilingCacheOutput::kNum));
 }
 
 ge::graphStatus BuildCacheableSymbolTilingInputs(const ge::NodePtr &node, const TilingLowerInput &lower_inputs,
@@ -239,7 +261,13 @@ ge::graphStatus BuildCacheableSymbolTilingInputs(const ge::NodePtr &node, const 
   auto prepare_tiling_cache_handles = BuildPrepareSymbolTilingCache(node, lower_inputs, input_data_shape_holders);
   GE_ASSERT_TRUE(!prepare_tiling_cache_handles.empty());
   inputs_holders.insert(inputs_holders.end(), prepare_tiling_cache_handles.begin(), prepare_tiling_cache_handles.end());
-  inputs_holders.emplace_back(lower_inputs.platform_info);
+  if (IsCreateSymbolTilingParse(node)) {
+    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
+    GE_ASSERT_NOTNULL(tiling_parse_holder);
+    inputs_holders.emplace_back(tiling_parse_holder);
+  } else {
+    inputs_holders.emplace_back(lower_inputs.platform_info);
+  }
   return ge::GRAPH_SUCCESS;
 }
 }  // namespace

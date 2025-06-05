@@ -10,10 +10,18 @@
 #include <cstdint>
 #include <cstddef>
 #include "inc/external/graph/ge_error_codes.h"
+#include "exe_graph/runtime/kernel_context.h"
+
+struct AfTilingParseData {
+  uint32_t aiv_num;
+  uint32_t ub_size;
+};
 
 class TilingSymbolEvalContext;
 class GetInputFromGraphDataContext;
+class SymbolTilingParseContext;
 extern "C" uint32_t TilingFunc(TilingSymbolEvalContext *context);
 extern "C" size_t GetTilingDataSize();
 extern "C" ge::graphStatus InferShape(GetInputFromGraphDataContext *context);
 extern "C" ge::graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context);
+extern "C" ge::graphStatus TilingParse(SymbolTilingParseContext *context);

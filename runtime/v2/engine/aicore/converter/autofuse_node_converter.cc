@@ -33,40 +33,6 @@
 namespace gert {
 namespace {
 constexpr char const *kAutofuseLoweringFunc = "kAutoFuseLoweringFunc";
-inline std::string BuildDlsymFuncName(const std::string& func_name, const ge::NodePtr &node) {
-    return node->GetName() + "_AutoFuseProcHandle_" + func_name;
-}
-
-bg::ValueHolderPtr DlsymFunctionFromHandles(const ge::NodePtr &node,
-                                            const std::string &function_name,
-                                            LoweringGlobalData *global_data,
-                                            const bg::ValueHolderPtr &so_handle) {
-  auto builder = [&function_name, &so_handle]() -> bg::ValueHolderPtr {
-    auto function_name_holder = bg::ValueHolder::CreateConst(function_name.c_str(),
-        function_name.size() + 1, true);
-    return bg::ValueHolder::CreateSingleDataOutput("DlsymFunctionFromHandles",
-            {function_name_holder, so_handle});
-  };
-  return global_data->GetOrCreateUniqueValueHolder(BuildDlsymFuncName(function_name, node), builder);
-}
-
-bg::ValueHolderPtr DlopenSoHandles(const std::string &so_path,
-    const std::string &value_holder_name, LoweringGlobalData *global_data) {
-  auto builder = [&so_path]() -> bg::ValueHolderPtr {
-    const auto result = bg::FrameSelector::OnInitRoot(
-        [&so_path]() -> std::vector<bg::ValueHolderPtr> {
-        auto so_path_holder = bg::ValueHolder::CreateConst(so_path.c_str(), so_path.size() + 1, true);
-        auto so_handle = bg::ValueHolder::CreateSingleDataOutput("DlopenSoHandles", {so_path_holder});
-        auto so_handle_guarder = bg::ValueHolder::CreateVoidGuarder("DlcloseSoHandles", so_handle, {});
-        return {so_handle};
-    });
-    if (result.empty()) {
-      return nullptr;
-    }
-    return result.front();
-  };
-  return global_data->GetOrCreateUniqueValueHolder(value_holder_name, builder);
-}
 
 bg::ValueHolderPtr AutofuseLaunch(const ge::NodePtr &node,
                                   const LowerInput &lower_input,
@@ -113,22 +79,26 @@ bg::ValueHolderPtr AutofuseLaunch(const ge::NodePtr &node,
   FE_ASSERT_NOTNULL(launch_arg_ref);
   return launch_arg_ref;
 }
-
-ge::graphStatus BuildAutoFuseProcHandle(const ge::NodePtr &node, LoweringGlobalData *global_data) {
-  // dlopen autofuse.so
-  const auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
-  std::string autofuse_so_path;
-  (void)ge::AttrUtils::GetStr(op_desc, "bin_file_path", autofuse_so_path);
-  GE_ASSERT_TRUE(!autofuse_so_path.empty());
-  const std::string value_holder_name = "AutofuseHandles_" + op_desc->GetName();
-  auto autofuse_handles = DlopenSoHandles(autofuse_so_path, value_holder_name, global_data);
-
-  // 打开函数
-  (void)DlsymFunctionFromHandles(node, "InferShape", global_data, autofuse_handles);
-  (void)DlsymFunctionFromHandles(node, "TilingFunc", global_data, autofuse_handles);
-  return ge::GRAPH_SUCCESS;
 }
+
+bg::ValueHolderPtr AutofuseNodeConveter::GetAutofuseHandle(
+    LoweringGlobalData &global_data, const ge::NodePtr &node, GetAutofuseFuncsOutput index) {
+  auto builder = [&node]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot(
+        [&node]() -> std::vector<bg::ValueHolderPtr> {
+          std::string so_path;
+          GE_ASSERT_TRUE(ge::AttrUtils::GetStr(node->GetOpDesc(), "bin_file_path", so_path));
+          auto so_path_holder = bg::ValueHolder::CreateConst(so_path.c_str(), so_path.size() + 1, true);
+          auto so_handle = bg::ValueHolder::CreateDataOutput(
+              "GetAutofuseFuncs", {so_path_holder},static_cast<size_t>(GetAutofuseFuncsOutput::kNum));
+          auto so_handle_guarder = bg::ValueHolder::CreateVoidGuarder(
+              "DlcloseSoHandles", so_handle[0], {});
+          return so_handle;
+        });
+  };
+  auto handles = global_data.GetOrCreateUniqueValueHolder(node->GetName() + "AutofuseSoHanldes", builder);
+  GE_ASSERT_TRUE(handles.size() > static_cast<size_t>(index));
+  return handles[static_cast<size_t>(index)];
 }
 
 LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lower_input) {
@@ -144,7 +114,6 @@ LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lowe
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Not autofuse find AI core task def")),
             {}, {}, {}};
   }
-  LOWER_REQUIRE_GRAPH_SUCCESS(BuildAutoFuseProcHandle(node, global_data));
   // infershape
   const auto input_data_shape_handlers = GetOrCreateInputFeeds(global_data, node->GetOwnerComputeGraph());
   auto output_shapes = bg::InferStorageShape(node, input_data_shape_handlers, *global_data);
