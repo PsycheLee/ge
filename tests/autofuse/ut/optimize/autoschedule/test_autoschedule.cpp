@@ -2432,8 +2432,8 @@ TEST(AutoSchedulerUT, prune_zero_axis) {
   schedule.PruneTilingCase(tiling_cases);
   ASSERT_EQ(tiling_cases.size(), 2UL);
   auto all_axis = graph.GetAllAxis();
-  EXPECT_EQ(all_axis[tiling_cases[0].ub_tiling_id_y]->size.ToString(), "s0");
-  EXPECT_EQ(all_axis[tiling_cases[1].ub_tiling_id_y]->size.ToString(), "s3");
+  EXPECT_EQ(std::string(all_axis[tiling_cases[0].ub_tiling_id_y]->size.Serialize().get()), "s0");
+  EXPECT_EQ(std::string(all_axis[tiling_cases[1].ub_tiling_id_y]->size.Serialize().get()), "s3");
 }
 
 TEST(AutoSchedulerUT, prune_zero_axis_skip_last_one) {

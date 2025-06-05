@@ -91,14 +91,9 @@ Status BuildTransposeAscendGraph(
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
 
-  // 动态计算连续轴信息
-  std::vector<std::vector<int64_t>> axisContinuousInfo;
-  for (size_t i = 0; i < perm.size(); ++i) {
-    axisContinuousInfo.push_back({static_cast<int64_t>(i)});
-  }
 
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
-  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
 
   // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1, s2};
@@ -168,10 +163,8 @@ Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
 
-  const std::vector<std::vector<int64_t>> axisContinuousInfo = {{0}, {1}, {2}};
-
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
-  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, FORMAT_ND);
 
   // 根据原始维度设置repeats和strides
   *data1.repeats = {s0, s1, s2};
@@ -245,15 +238,8 @@ Status Build4DTransposeAscendGraph(
   // 分块策略（示例：对z0和z1分块）
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-  // 动态计算连续轴信息
-  std::vector<std::vector<int64_t>> axisContinuousInfo;
-  for (size_t i = 0; i < perm.size(); ++i) {
-    axisContinuousInfo.push_back({static_cast<int64_t>(i)});
-  }
 
-  auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3},
-                                         axisContinuousInfo, FORMAT_ND);
-
+  auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3}, FORMAT_ND);
 
   // 根据原始维度设置repeats和strides
   *data.repeats = {s0, s1, s2, s3};

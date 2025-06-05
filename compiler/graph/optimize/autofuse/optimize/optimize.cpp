@@ -542,10 +542,11 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
   owner_graph->SetName(ascgen_utils::GenValidName(fused_graph->GetName()));
   // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
   for (const auto &exp : original_var_set) {
-    hint_graph.CreateSizeVar(exp);
+    GE_ASSERT_GRAPH_SUCCESS(hint_graph.CreateSizeVar(exp));
   }
 
-  GE_ASSERT_SUCCESS(Optimize(hint_graph, schedule_results), "optimize failed, graph:[%s].", hint_graph.GetName());
+  GE_ASSERT_SUCCESS(Optimize(hint_graph, schedule_results), "optimize failed, graph:[%s].",
+                    hint_graph.GetName().c_str());
   // modify origin var and fused_graph
   for (auto &result : schedule_results) {
     result.fused_graph_name = fused_graph->GetName().c_str();
@@ -625,7 +626,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
 
   // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
   for (const auto &exp : original_var_set) {
-    hint_graph.CreateSizeVar(exp);
+    GE_ASSERT_GRAPH_SUCCESS(hint_graph.CreateSizeVar(exp));
   }
   GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_scheduled_result), "optimize failed, graph:[%s].",
                     hint_graph.GetName().c_str());
@@ -914,7 +915,7 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   // 这一步本身不是优化而是图的完整性准备。
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
-  optimize_graph.CopyFrom(hint_graph);
+  GE_ASSERT_TRUE(optimize_graph.CopyFrom(hint_graph));
   ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
 
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");

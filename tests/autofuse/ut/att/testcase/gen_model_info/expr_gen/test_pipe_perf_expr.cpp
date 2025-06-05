@@ -36,7 +36,7 @@ Status BuildEqAscendGraphND(ge::AscGraph &graph) {
   auto z3 = graph.CreateAxis("z3", s3);
   auto [z0T, z0t] = graph.TileSplit(z0.id);
   auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z2, z3}, {{0}, {1}, {2}}, FORMAT_ND);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z2, z3},  FORMAT_ND);
   LOOP(*z0TB) {
     LOOP(*z0T) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
@@ -114,7 +114,7 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   for (const auto &pair : exe_times) {
     EXPECT_EQ(pair.second.exe_time.GetStr(), "Ceiling((S0 / (z0t_size)))");
   }
-  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].ToString();
+  const auto &pipe_vec_cost = std::string(pipe_costs[PipeType::AIV_VEC].Serialize().get());
   // 外抛for循环
   // dma==1时：
   const auto &iter = pipe_vec_cost.find("((41.1570010781288 * eq_exe_time * z0t_size) + 37.3699989318848)");

@@ -360,7 +360,8 @@ Status FusedGraphUnfolder::ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused
     // 存在geir和ascir构图两种可能性
     auto node_attr = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
     GE_ASSERT_NOTNULL(node_attr);
-    auto &tensor_attr = ge::AscTensorAttr::GetTensorAttr(*output_anchor);
+    auto tensor_attr = ge::AscTensorAttr::GetTensorAttrPtr(*output_anchor);
+    GE_ASSERT_NOTNULL(tensor_attr);
     int64_t ir_index = -1;
     (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "_parent_node_index", ir_index);
     if (node_attr->ir_attr != nullptr) {
@@ -377,7 +378,7 @@ Status FusedGraphUnfolder::ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused
       GE_ASSERT_TRUE(sub_index >= 0, "Cannot find ir attr index for node [%s].", sub_data->GetNamePtr());
       if (sub_index == data_index) {
         *node_attr = sub_data->attr;
-        tensor_attr = sub_data->outputs[0].attr;
+        *tensor_attr = sub_data->outputs[0].attr;
         GELOGD("Data node [%s] use attr from [%s].", node->GetNamePtr(), sub_data->GetNamePtr());
       }
     }
@@ -438,7 +439,7 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   auto graph_attr = fused_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
-  unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
+  GE_ASSERT_GRAPH_SUCCESS(ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph, unfolded_asc_graph));
   // concat场景需要把stride=0的轴的改为连续
   GE_ASSERT_SUCCESS(AscGraphInfoComplete::CompleteApiInfo(unfolded_asc_graph),
                     "Failed to complete api info for graph:[%s].", unfolded_asc_graph.GetName().c_str());

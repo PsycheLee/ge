@@ -36,6 +36,9 @@ using namespace ge::ascir_op;
 using optimize::autoschedule::AxisGroup;
 
 namespace {
+std::string ToString(const Expression &e) {
+  return std::string(e.Serialize().get());
+}
 class GraphBuilder {
  public:
   explicit GraphBuilder(const std::string &name) {
@@ -1480,10 +1483,10 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 4UL);
-  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
-  EXPECT_EQ(fused_scheduled_result.origin_vars[2].ToString(), "s2");
-  EXPECT_EQ(fused_scheduled_result.origin_vars[3].ToString(), "s9999");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[0]), "s0");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[1]), "s1");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[2]), "s2");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[3]), "s9999");
 
   auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
@@ -1530,8 +1533,8 @@ TEST_F(OptimizerSt, TestFusedAscBackend_ReduceLike_OptimizeSuccess) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.fused_graph_name.GetString(), compute_graph->GetName());
   ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 2UL);
-  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[0]), "s0");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[1]), "s1");
   ASSERT_EQ(fused_scheduled_result.input_nodes.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.output_nodes.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.workspace_nodes.size(), 2UL);
@@ -1565,8 +1568,8 @@ TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.fused_graph_name.GetString(), compute_graph->GetName());
   ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 2UL);
-  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[0]), "s0");
+  EXPECT_EQ(ToString(fused_scheduled_result.origin_vars[1]), "s1");
   ASSERT_EQ(fused_scheduled_result.input_nodes.size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.output_nodes.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.workspace_nodes.size(), 2UL);

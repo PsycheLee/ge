@@ -453,7 +453,7 @@ class OpsOperatorIrAttr {
 
 class OpsOperatorMethod {
  public:
-  static PyObject *InferDtype(PyObject *self_pyobject);
+  static PyObject *InferDtype(PyObject *self_pyobject, PyObject *args);
 };
 class OpsOperatorInput {
  public:
@@ -524,7 +524,7 @@ PyObject *OpsOperatorOutput::GetDtype(PyObject *self, void *closure) {
   }
   auto dtype = self_->attr_holder->dtype;
 
-  return PyLong_FromLong((ge::DataType)dtype);
+  return PyLong_FromLong(static_cast<ge::DataType>(dtype));
 }
 
 PyObject *OpsOperatorOutput::GetAxis(PyObject *self, void *closure) {
@@ -776,8 +776,9 @@ class OpsOperator {
       PY_ASSERT(i < ops_type.output_defs.size());
       PY_ASSERT(ops_type.output_defs[i].second != ge::kIrOutputDynamic,
                 "%s %s output idx %zu is dynamic but is not inited", name_ptr, op_type.GetString(), i);
-      auto &attr_group = ge::AscTensorAttr::GetTensorAttr(op, i);
-      auto output = OpsOperatorOutput::FromOp(i, op, attr_group);
+      auto attr_group = ge::AscTensorAttr::GetTensorAttrPtr(op, i);
+      PY_ASSERT_NOTNULL(attr_group);
+      auto output = OpsOperatorOutput::FromOp(i, op, *attr_group);
       PY_ASSERT_NOTNULL(output);
       self->input_outputs[self->input_output_num++] = output;
     }
@@ -810,8 +811,9 @@ bool SetupOutputs(PyObject *self_pyobject, OpType *op) {
   auto outputs_list = PyList_New(op->GetOutputsSize());
   PY_ASSERT_NOTNULL(outputs_list);
   for (size_t i = 0; i < op->GetOutputsSize(); ++i) {
-    auto &attr_group = ge::AscTensorAttr::GetTensorAttr(op, i);
-    auto output = OpsOperatorOutput::FromOp(i, op, attr_group, true);
+    auto attr_group = ge::AscTensorAttr::GetTensorAttrPtr(op, i);
+    PY_ASSERT_NOTNULL(attr_group);
+    auto output = OpsOperatorOutput::FromOp(i, op, *attr_group, true);
     if (output == nullptr) {
       Py_DECREF(outputs_list);
       return false;
@@ -843,9 +845,10 @@ int CommonOpsOperatorInit(PyObject *self_pyobject, PyObject *args, PyObject *kwa
   if (PyArg_ParseTuple(args, "sO|O", &name, &ascgraph_object, &fusedgraph_object) == 0) {
     return -1;
   }
-  auto op = new OpType(name);
+  auto op = new (std::nothrow) OpType(name);
+  PY_ASSERT_NOTNULL(op);
   PY_ASSERT_NOTNULL(ascgraph_object);
-  PY_ASSERT(PyObject_IsInstance(ascgraph_object, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) != 0,
+  PY_ASSERT(PyObject_IsInstance(ascgraph_object, ge::PtrToPtr<PyTypeObject, PyObject>(&pyascir::HintGraph::type)) != 0,
             "The asc graph node requires hitgraph to be passed in as an input parameter.");
 
   auto graph = ge::PtrToPtr<PyObject, pyascir::HintGraph::Object>(ascgraph_object);
@@ -894,8 +897,9 @@ template <>
 int OpsOperator<geir_op::AscGraph>::OpsOperator_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   return CommonOpsOperatorInit<geir_op::AscGraph>(self_pyobject, args, kwargs);
 }
-PyObject *OpsOperatorMethod::InferDtype(PyObject *self_pyobject) {
-  auto self = reinterpret_cast<OpsOperator<ge::Operator>::Object *>(self_pyobject);
+PyObject *OpsOperatorMethod::InferDtype(PyObject *self_pyobject, PyObject *args) {
+  (void)args;
+  auto self = ge::PtrToPtr<PyObject, OpsOperator<ge::Operator>::Object>(self_pyobject);
   PY_ASSERT_NOTNULL(self);
   PY_ASSERT_NOTNULL(self->op);
   ge::AscendString op_type;
@@ -914,15 +918,15 @@ int OpsOperatorInput::_setter(PyObject *self, PyObject *value, void *closure) {
 
   if (PyObject_IsInstance(value, ge::PtrToPtr<PyTypeObject, PyObject>(&Operator::type)) != 0) {
     auto op = reinterpret_cast<Operator::Object *>(value);
-    ge::LinkByIrIndex(*op->op, 0, *self_->op, index);
+    PY_ASSERT_GRAPH_SUCCESS(ge::LinkByIrIndex(*op->op, 0, *self_->op, index));
     return 0;
   } else if (PyObject_IsInstance(value, reinterpret_cast<PyObject *>(&OpsOperatorOutput::type)) != 0) {
     auto output = reinterpret_cast<OpsOperatorOutput::Object *>(value);
     PY_ASSERT_NOTNULL(output->op);
     if (output->is_dynamic_ouptut) {
-      ge::AddEdgeForNode(*output->op, output->index, *self_->op, index);
+      PY_ASSERT_GRAPH_SUCCESS(ge::AddEdgeForNode(*output->op, output->index, *self_->op, index));
     } else {
-      ge::LinkByIrIndex(*output->op, output->index, *self_->op, index);
+      PY_ASSERT_GRAPH_SUCCESS(ge::LinkByIrIndex(*output->op, output->index, *self_->op, index));
     }
     return 0;
   } else {
@@ -943,20 +947,20 @@ int OpsOperatorInput::_setter_list(PyObject *self, PyObject *value, void *closur
     PY_ASSERT(dynamic_num == self_->op->GetInputsSize(), "%s %s should has %zu input but given %u", op_name.GetString(),
               op_type.GetString(), self_->op->GetInputsSize(), dynamic_num);
   } else {
-    ge::SetDynamicInputNumByIrIndex(*self_->op, ir_index, dynamic_num);
+    PY_ASSERT_GRAPH_SUCCESS(ge::SetDynamicInputNumByIrIndex(*self_->op, ir_index, dynamic_num));
   }
   for (uint32_t i = 0U; i < dynamic_num; ++i) {
     auto item = PyList_GetItem(value, i);
     if (PyObject_IsInstance(item, reinterpret_cast<PyObject *>(&Operator::type)) != 0) {
       auto op = ge::PtrToPtr<PyObject, Operator::Object>(item);
-      ge::LinkByIrIndex(*op->op, 0, *self_->op, ir_index, i);
+      PY_ASSERT_GRAPH_SUCCESS(ge::LinkByIrIndex(*op->op, 0, *self_->op, ir_index, i));
     } else if (PyObject_IsInstance(item, reinterpret_cast<PyObject *>(&OpsOperatorOutput::type)) != 0) {
       auto output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(item);
       PY_ASSERT_NOTNULL(output->op);
       if (output->is_dynamic_ouptut) {
-        ge::AddEdgeForNode(*output->op, output->index, *self_->op, ir_index + i);
+        PY_ASSERT_GRAPH_SUCCESS(ge::AddEdgeForNode(*output->op, output->index, *self_->op, ir_index + i));
       } else {
-        ge::LinkByIrIndex(*output->op, output->index, *self_->op, ir_index, i);
+        PY_ASSERT_GRAPH_SUCCESS(ge::LinkByIrIndex(*output->op, output->index, *self_->op, ir_index, i));
       }
     } else {
       PyErr_SetString(PyExc_TypeError, "Input Type is invalid.");
@@ -983,10 +987,10 @@ int OpsOperatorInput::_setter_or_setter_list(PyObject *self, PyObject *value, vo
     auto item = PyList_GetItem(value, i);
     if (PyObject_IsInstance(item, ge::PtrToPtr<PyTypeObject, PyObject>(&Operator::type)) != 0) {
       auto op = ge::PtrToPtr<PyObject, Operator::Object>(item);
-      ge::AddEdgeForNode(*op->op, 0, *self_->op, ir_index + i);
+      PY_ASSERT_GRAPH_SUCCESS(ge::AddEdgeForNode(*op->op, 0, *self_->op, ir_index + i));
     } else if (PyObject_IsInstance(item, ge::PtrToPtr<PyTypeObject, PyObject>(&OpsOperatorOutput::type)) != 0) {
       auto output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(item);
-      ge::AddEdgeForNode(*output->op, output->index, *self_->op, ir_index + i);
+      PY_ASSERT_GRAPH_SUCCESS(ge::AddEdgeForNode(*output->op, output->index, *self_->op, ir_index + i));
     } else {
       PyErr_SetString(PyExc_TypeError, "Input Type is invalid.");
       return -1;
@@ -1140,8 +1144,7 @@ void OpsOperatorTypeObject::InitPyType() {
       }
     }
   }
-  methods.push_back({"infer_dtype", reinterpret_cast<PyCFunction>(OpsOperatorMethod::InferDtype), METH_NOARGS,
-                     "Infer node output dtype"});
+  methods.push_back({"infer_dtype", OpsOperatorMethod::InferDtype, METH_NOARGS, "Infer node output dtype"});
   methods.push_back({nullptr});
   members.push_back({nullptr});
   getsetters.push_back({nullptr});

@@ -925,7 +925,7 @@ Status AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph,
                                             std::vector<ascir::ImplGraph> &unaligned_graphs) const {
   const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_unaligned";
   ascir::Graph optimized_tiling_case_graph(name.c_str());
-  optimized_tiling_case_graph.CopyFrom(optimized_graph);
+  GE_ASSERT_TRUE(optimized_tiling_case_graph.CopyFrom(optimized_graph));
   if (Scheduler::UnAlignTilingCase(optimized_tiling_case_graph) == ge::SUCCESS) {
     unaligned_graphs.emplace_back(optimized_tiling_case_graph);
     GELOGI("Gen unaligned tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
@@ -943,7 +943,7 @@ Status AutoSchedule::DoAutoSchedule() {
   int64_t attr_axis = -1L;
   int64_t params_size = -1L;
   bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
-  if (has_gather == false) {
+  if (!has_gather) {
     GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   }
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
@@ -960,7 +960,7 @@ Status AutoSchedule::DoAutoSchedule() {
   std::vector<ascir::ImplGraph> unaligned_graphs;
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
-    optimize_graph.CopyFrom(graph_);
+    GE_ASSERT_TRUE(optimize_graph.CopyFrom(graph_));
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
     this->sch_graphs_.emplace_back(optimize_graph);

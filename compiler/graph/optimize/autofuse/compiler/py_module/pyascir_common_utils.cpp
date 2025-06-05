@@ -123,7 +123,7 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
                                    "HintGraph init fail");
     Py_DECREF(args);
     auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(hint_graph_obj);
-    hint_graph->graph->CopyFrom(tmp_graph);
+    PY_ASSERT(hint_graph->graph->CopyFrom(tmp_graph));
     return reinterpret_cast<PyObject *>(hint_graph);
   } else if (type_str == type_shape_info) {
     PyObject* shape_info = pyascir::ShapeInfo::New(&pyascir::ShapeInfo::type, nullptr, nullptr);

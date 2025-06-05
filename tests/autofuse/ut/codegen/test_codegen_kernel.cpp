@@ -16,6 +16,11 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace codegen;
 
+namespace {
+std::string ToString(const Expression &e) {
+  return std::string(e.Serialize().get());
+}
+}
 TEST(CodegenKernel, Type_StrWillReturnTypeName) {
   codegen::Type t{"int"};
 
@@ -5955,7 +5960,8 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
 
   std::vector<ge::AscNodePtr> workspace_nodes = {workspace1, workspace2};
   auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-  EXPECT_EQ(ws_size.ToString(), "(512 * Ceiling(((Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 * s3)), (2 * s0 * s1 * s2 * s3))) * Rational(1 , 512))))");
+  EXPECT_EQ(ToString(ws_size), "(512 * Ceiling(((Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 *"
+" s3)), (2 * s0 * s1 * s2 * s3))) * Rational(1 , 512))))");
 }
 
 TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
@@ -6021,7 +6027,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
     load2->outputs[0].attr.repeats = {s2, s3};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-    EXPECT_EQ(ws_size.ToString(), "32768");
+    EXPECT_EQ(ToString(ws_size), "32768");
   }
 
   {
@@ -6031,7 +6037,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
     load2->outputs[0].attr.repeats = {s0, s1, s2, s3};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-    EXPECT_EQ(ws_size.ToString(), "32768");
+    EXPECT_EQ(ToString(ws_size), "32768");
   }
 
   {
@@ -6041,7 +6047,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
     load2->outputs[0].attr.repeats = {s1, s3};
     std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-    EXPECT_EQ(ws_size.ToString(), "8192");
+    EXPECT_EQ(ToString(ws_size), "8192");
   }
 }
 
@@ -6057,13 +6063,13 @@ TEST(CodegenKernel, CalculateWorkspaceSize_WarnTest) {
   {
     std::vector<ge::AscNodePtr> workspace_nodes = {load1};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-    EXPECT_EQ(ws_size.ToString(), "0");
+    EXPECT_EQ(ToString(ws_size), "0");
   }
 
   {
     std::vector<ge::AscNodePtr> workspace_nodes = {nullptr, nullptr};
     auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-    EXPECT_EQ(ws_size.ToString(), "0");
+    EXPECT_EQ(ToString(ws_size), "0");
   }
 }
 

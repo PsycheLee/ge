@@ -1346,9 +1346,9 @@ TEST_F(TestOptimizer, optimize_with_fused_ascbacked) {
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
   EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), fused_graph->GetName());
   ASSERT_EQ(schedule_results[0].origin_vars.size(), 3UL);
-  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
-  EXPECT_EQ(schedule_results[0].origin_vars[2].ToString(), "s999");
+  EXPECT_EQ(std::string(schedule_results[0].origin_vars[0].Serialize().get()), "s0");
+  EXPECT_EQ(std::string(schedule_results[0].origin_vars[1].Serialize().get()), "s1");
+  EXPECT_EQ(std::string(schedule_results[0].origin_vars[2].Serialize().get()), "s999");
   ASSERT_EQ(schedule_results[0].input_nodes.size(), 3UL);
   ASSERT_EQ(schedule_results[0].output_nodes.size(), 2UL);
   ASSERT_EQ(schedule_results[0].workspace_nodes.size(), 2UL);
