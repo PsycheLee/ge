@@ -994,9 +994,15 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
     } else {
       std::vector<ViewOpAttrInfo> attr_infos;
       if (!CanLoopMerge(asc_node1, asc_node2)) {
+        auto pre_node_input_is_simplest_load = PreNodeInputIsSimplestLoad(node2, subgraph_link.second);
+        auto cur_node_input_is_simplest_load = CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos);
+        // 不能循环合并时，如果前序子图没有view、后续子图没有view可以融合(transpose场景)
+        if (pre_node_input_is_simplest_load && cur_node_input_is_simplest_load) {
+          GELOGD("pre node is simplest load, cur node is simplest load, map info success.");
+          return SUCCESS;
+        }
         // 不能循环合并时，如果输入node单引用输出、前序子图没有view、后续子图有view可以融合
-        if (!(PreNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
-              !CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos) && !fuse_info.HasMulReference() &&
+        if (!(pre_node_input_is_simplest_load && !cur_node_input_is_simplest_load && !fuse_info.HasMulReference() &&
               (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD(
               "pre node not single reference or pre node is no simplest load or cur node is simplest load, can't "

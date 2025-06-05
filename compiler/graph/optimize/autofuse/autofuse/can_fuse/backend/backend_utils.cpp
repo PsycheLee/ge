@@ -162,11 +162,11 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
     GELOGD("node %s(Concat) is simplest op.", node->GetNamePtr());
     return true;
   }
-  // 如果load后有broadcast或者transpose说明是有view算子的
+  // 如果load后有broadcast说明是有view算子的(transpose刷新过轴，不当作view来处理)
   NodePtr finded_node = nullptr;
   GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, finded_node));
   if (finded_node != nullptr) {
-    GELOGD("data node %s(%s) and load node %s(%s) is view op, have broadcast or transpose op.", data_node->GetNamePtr(),
+    GELOGD("data node %s(%s) and load node %s(%s) is view op, have broadcast op.", data_node->GetNamePtr(),
            data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
     return false;
   }
@@ -2141,8 +2141,7 @@ Status BackendUtils::GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64
 
 Status BackendUtils::GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &finded_node) {
   NodePtr cur_node = load_node;
-  while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType) ||
-         (cur_node->GetType() == kTransposeType)) {
+  while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType)) {
     auto cur_out_anchor = cur_node->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(cur_out_anchor);
     auto out_size = cur_out_anchor->GetPeerInDataAnchors().size();
@@ -2152,7 +2151,7 @@ Status BackendUtils::GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &
     const auto next_node = cur_out_anchor_peer->GetOwnerNode();
     GE_ASSERT_NOTNULL(next_node);
 
-    if ((cur_node->GetType() == kTransposeType) || (cur_node->GetType() == kBroadcastType)) {
+    if ((cur_node->GetType() == kBroadcastType)) {
       finded_node = cur_node;
       GELOGD("finded node name:%s(%s).", cur_node->GetName().c_str(), cur_node->GetType().c_str());
       break;
@@ -2172,7 +2171,7 @@ Status BackendUtils::ApplyTransposeOp(const ComputeGraphPtr &graph,
     GE_ASSERT_NOTNULL(asc_node_attr);
     GE_ASSERT_SUCCESS(SwapSchedAxis(transpose_info, asc_node_attr->sched.axis));
     if ((asc_node->GetType() == kLoadType) || (asc_node->GetType() == kStoreType) ||
-        (asc_node->GetType() == kOutputType)) {
+        (asc_node->GetType() == kOutputType) || (asc_node->GetType() == kDataType)) {
       continue;
     }
     for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {

@@ -293,8 +293,10 @@ inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &cu
   const auto t_o_attr = t_output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(t_o_attr);
 
-  BackendUtils::ApplySwap(current_node_attr.axis, current_node_attr.repeats, current_node_attr.strides,
-                          current_node_attr.sched_axis, axis_id_pair);
+  auto sched_axis = current_node_attr.sched_axis;
+  // 此 sched_axis 是冗余的，ApplySwap接口会更新sched_axis，但是此处不希望更新current_node_attr.sched_axis
+  BackendUtils::ApplySwap(current_node_attr.axis, current_node_attr.repeats, current_node_attr.strides, sched_axis,
+                          axis_id_pair);
 
   t_node_attr->sched.axis = current_node_attr.sched_axis;
   t_o_attr->axis = current_node_attr.axis;

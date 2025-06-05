@@ -14,6 +14,20 @@
 
 namespace ge {
 namespace asc_adapt {
+inline Status UpdateStridesByReapeats(const std::vector<ge::Expression> &repeats,
+                                      std::vector<ge::Expression> &strides) {
+  ge::Expression tmpe_stride = kSymbolOne;
+  for (size_t i = repeats.size(); i > 0U; --i) {
+    if (repeats[i - 1U] == kSymbolOne) {
+      strides.insert(strides.begin(), kSymbolZero);
+    } else {
+      strides.insert(strides.begin(), tmpe_stride);
+      tmpe_stride = repeats[i - 1U] * tmpe_stride;
+    }
+  }
+  return SUCCESS;
+}
+
 inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tensor_attr,
                                        const std::vector<int64_t> &axis, const std::vector<Expression> &repeats) {
   GELOGD("before complete attrs: node %s %s, axis size is 0.", node->GetName().c_str(), node->GetType().c_str());
@@ -27,16 +41,14 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
       break; // Scalar没有tensor信息，获取第一个非scalar给后续节点补轴
     }
   }
-  if (peer_out_node->GetType() == kScalarType) {
+  // 1、前面是load场景有transpose后不能根据load补轴，得根据graph来补轴；2、前面是scalar场景，需要根据graph来补轴
+  if ((peer_out_node->GetType() == kScalarType) || (peer_out_node->GetType() == kLoadType)) {
     // 前驱节点都是scalar，从图上获取tensor信息
-    GELOGD("peer_out_nodes are all scalar, get tensor info from graph.");
+    GELOGD("peer_out_nodes are all scalar or has load, get tensor info from graph.");
     tensor_attr->axis = axis;
     tensor_attr->repeats = repeats;
     tensor_attr->strides.clear();
-    tensor_attr->strides.insert(tensor_attr->strides.begin(), kSymbolOne);
-    for (size_t i = axis.size(); i > 1U; --i) {
-      tensor_attr->strides.insert(tensor_attr->strides.begin(), repeats[i - 1U] * tensor_attr->strides[0]);
-    }
+    GE_ASSERT_SUCCESS(UpdateStridesByReapeats(repeats, tensor_attr->strides));
   } else {
     // 获取前驱节点的输出描述符
     GeTensorDescPtr peer_output_tensor_desc;

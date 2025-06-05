@@ -32,7 +32,7 @@ namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     setenv("DUMP_GE_GRAPH", "1", 1);
     setenv("DUMP_GRAPH_LEVEL", "1", 1);
   }
@@ -1666,15 +1666,85 @@ namespace {
     *x1Local.y.axis = {a.id, c.id};
     *x1Local.y.repeats = {A, C};
     *x1Local.y.strides = {C, ONE};
+  
+    ge::ascir_op::Abs x1LocalAbs("x1LocalAbs");
+    x1LocalAbs.x = x1Local.y;
+    x1LocalAbs.attr.sched.axis = {};
+    x1LocalAbs.y.dtype = DT_FLOAT16;
+    *x1LocalAbs.y.axis = {};
+    *x1LocalAbs.y.repeats = {};
+    *x1LocalAbs.y.strides = {};
 
     ge::ascir_op::Store x_store("x_store");
-    x_store.x = x1Local.y;
+    x_store.x = x1LocalAbs.y;
     x_store.attr.sched.axis = {a.id, c.id};
     x_store.attr.sched.loop_axis = c.id;
     x_store.y.dtype = DT_FLOAT16;
     *x_store.y.axis = {a.id, c.id};
     *x_store.y.repeats = {A, C};
     *x_store.y.strides = {C, ONE};
+
+    ge::ascir_op::Output x_out("x_out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {};
+    *x_out.y.repeats = {};
+    *x_out.y.strides = {};
+    auto x_out_node = graph.FindNode("x_out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  // 内轴无效轴（尾轴无效轴）
+  std::shared_ptr<AscGraph> CreatAscGraphWithGraphInvalidAxis2(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", ONE);
+
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, c.id};
+    *x1.y.repeats = {A, B, ONE};
+    *x1.y.strides = {B, ONE, ZERO};
+
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, b.id, c.id};
+    *x1Local.y.repeats = {A, B, ONE};
+    *x1Local.y.strides = {B, ONE, ZERO};
+  
+    ge::ascir_op::Abs x1LocalAbs("x1LocalAbs");
+    x1LocalAbs.x = x1Local.y;
+    x1LocalAbs.attr.sched.axis = {};
+    x1LocalAbs.y.dtype = DT_FLOAT16;
+    *x1LocalAbs.y.axis = {};
+    *x1LocalAbs.y.repeats = {};
+    *x1LocalAbs.y.strides = {};
+
+    ge::ascir_op::Store x_store("x_store");
+    x_store.x = x1LocalAbs.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id};
+    x_store.attr.sched.loop_axis = c.id;
+    x_store.y.dtype = DT_FLOAT16;
+    *x_store.y.axis = {a.id, b.id, c.id};
+    *x_store.y.repeats = {A, B, ONE};
+    *x_store.y.strides = {B, ONE, ZERO};
 
     ge::ascir_op::Output x_out("x_out");
     x_out.x = x_store.y;
@@ -7461,63 +7531,122 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
 }
 
 // 后端不支持一个ascgraph多个transpose，暂时不跑此用例
-// TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
-//   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
-//   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
-//   auto addn1 = compute_graph->FindNode("addn1");
-//   ASSERT_NE(addn1, nullptr);
-//   auto op_desc1 = addn1->GetOpDescBarePtr();
-//   ASSERT_NE(op_desc1, nullptr);
-//   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-//   ASSERT_NE(attr1, nullptr);
-//   std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
-//                                                         {"const2", DT_FLOAT16},
-//                                                         {"shape1", DT_FLOAT16},
-//                                                         {"netoutput", DT_FLOAT16}};
-//   for (auto name : names) {
-//     auto node = compute_graph->FindNode(name.first);
-//     ASSERT_NE(node, nullptr);
-//     auto op_desc = node->GetOpDescBarePtr();
-//     ASSERT_NE(op_desc, nullptr);
-//     op_desc->SetType("NotAscBc");
-//     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
-//     ASSERT_NE(attr, nullptr);
-//   }
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
 
-//   ge::AscGraph add_graph1("add");
-//   attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis(add_graph1));
-//   const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
-//   auto size = graph_attr->axis.size();
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis(add_graph1));
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
+  auto size = graph_attr->axis.size();
 
-//   AscBackendPostProcessor post_processor;
-//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-//   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
-//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-//   EXPECT_EQ(graph_attr->axis.size(), size - 1U);
-//   printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
-//   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-//     printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-//     const auto &op_desc = node->GetOpDesc();
-//     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
-//     auto output_tensor_desc = op_desc->MutableOutputDesc(0);
-//     ASSERT_NE(output_tensor_desc, nullptr);
-//     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-//     EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
-//     EXPECT_EQ(node_attr->sched.axis[0], 0);
-//     EXPECT_EQ(node_attr->sched.axis[1], 1);
-//     ASSERT_NE(tensor_attr, nullptr);
-//     if (node->GetType() != "Output" && node->GetType() != "Scalar") {
-//       printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
-//       EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
-//       EXPECT_EQ(tensor_attr->axis[0], 0);
-//       EXPECT_EQ(tensor_attr->axis[1], 1);
-//       EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
-//       EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
-//     }
-//   }
-// }
+  EXPECT_EQ(graph_attr->axis.size(), size - 1U);
+  printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    const auto &op_desc = node->GetOpDesc();
+    auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+    auto output_tensor_desc = op_desc->MutableOutputDesc(0);
+    ASSERT_NE(output_tensor_desc, nullptr);
+    auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
+    EXPECT_EQ(node_attr->sched.axis[0], 0);
+    EXPECT_EQ(node_attr->sched.axis[1], 1);
+    ASSERT_NE(tensor_attr, nullptr);
+    if (node->GetType() != "Output" && node->GetType() != "Scalar") {
+      printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+      EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
+      EXPECT_EQ(tensor_attr->axis[0], 0);
+      EXPECT_EQ(tensor_attr->axis[1], 1);
+      EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
+      EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
+    }
+  }
+}
+
+// 测试内轴为无效轴
+TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis2) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis2(add_graph1));
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
+  auto size = graph_attr->axis.size();
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  EXPECT_EQ(graph_attr->axis.size(), size - 1U);
+  printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    const auto &op_desc = node->GetOpDesc();
+    auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+    auto output_tensor_desc = op_desc->MutableOutputDesc(0);
+    ASSERT_NE(output_tensor_desc, nullptr);
+    auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
+    EXPECT_EQ(node_attr->sched.axis[0], 0);
+    EXPECT_EQ(node_attr->sched.axis[1], 1);
+    ASSERT_NE(tensor_attr, nullptr);
+    if (node->GetType() != "Output" && node->GetType() != "Scalar") {
+      printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+      EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
+      EXPECT_EQ(tensor_attr->axis[0], 0);
+      EXPECT_EQ(tensor_attr->axis[1], 1);
+      EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
+      EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
+    }
+  }
+}
 
 TEST_F(AscBackendPostProcessorTest, FallBackWithAxisIdDiffFromIndex) {
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
