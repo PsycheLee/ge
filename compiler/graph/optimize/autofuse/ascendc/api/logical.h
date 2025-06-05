@@ -329,7 +329,13 @@ inline __aicore__ void OtherTypeLogicalCommonScalarExtend(const LocalTensor<uint
   UnaryRepeatParams repeat_params;
   repeat_params.blockNumber = size / ONE_BLK_HALF_NUM;
 
-  half cast_src2 = ScalarCast<float, half, RoundMode::CAST_ODD>((float)src2);
+  float cast_float_src2 = 0;
+  if constexpr (AscendC::IsSameType<T, uint8_t>::value) {
+    cast_float_src2 = (src2 & 0xFF) * 1.0f;
+  } else {
+    cast_float_src2 = static_cast<float>(src2);
+  }
+  half cast_src2 = ScalarCast<float, half, RoundMode::CAST_ODD>(cast_float_src2);
 
   uint32_t cal_size = 0;
   uint64_t max_repeat = cast_buf_size / ONE_REPEAT_HALF_SIZE;
