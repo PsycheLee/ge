@@ -534,14 +534,14 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
     check_all_pairs(node_group.second);
   }
 
-  // 最后按照融合打分把这个节点对进行排序，融合打分主要参考融合后节省的内存搬运大小和节点的邻近性
-  possible_fusions = GetPossibleFusionsWithHighestPriority(round, graph, possible_fusions);
-  GE_ASSERT_SUCCESS(FusionStrategySolver::SortAndLogPossibleFusions(possible_fusions));
-  return possible_fusions;
+  // 先优先级排序，再按照融合打分把这个节点对进行排序，融合打分主要参考融合后节省的内存搬运大小和节点的邻近性
+  return GetPossibleFusionsWithPrioritySort(round, graph, possible_fusions);
 }
 
-NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const uint32_t round,
+NodePairList FusionStrategySolver::GetPossibleFusionsWithPrioritySort(const uint32_t round,
     const ComputeGraphPtr &graph, const NodePairList &possible_fusions) const {
+  NodePairList sorted_possible_fusions;
+
   // 根据backend返回的优先级进行分组，返回最高优先级对应的节点对，Priority值越小优先级越高.
   if (possible_fusions.empty()) {
     return possible_fusions;
@@ -550,17 +550,20 @@ NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const u
   for (const auto &node_pair : possible_fusions) {
     const auto &node1 = node_pair.first;
     const auto &node2 = node_pair.second;
-    // 优先级高的首轮融合，后续融合优先级都相同，防止高优先级首轮未融合导致其他优先级无法处理
-    uint32_t fusion_pair_priority = (round > 0) ? kDefaultFusionPriority
-        : GetBackEnd(graph)->GetFusionPairPriority(node1->GetOrgNode(), node2->GetOrgNode());
+    uint32_t fusion_pair_priority = GetBackEnd(graph)->GetFusionPairPriority(node1->GetOrgNode(), node2->GetOrgNode());
     possible_fusions_group_by_priority[fusion_pair_priority].emplace_back(std::move(node_pair));
   }
 
   GE_ASSERT_TRUE(!possible_fusions_group_by_priority.empty());
-  GE_ASSERT_TRUE(!possible_fusions_group_by_priority.begin()->second.empty());
-  GELOGI("HighestPriority[%d] node pairs[%zu].", possible_fusions_group_by_priority.begin()->first,
-         possible_fusions_group_by_priority.begin()->second.size());
-  return possible_fusions_group_by_priority.begin()->second;
+  for (auto &it : possible_fusions_group_by_priority) {
+    GE_ASSERT_TRUE(!it.second.empty());
+    GELOGI("Priority[%d] node pairs[%zu].", it.first, it.second.size());
+    GE_ASSERT_SUCCESS(FusionStrategySolver::SortAndLogPossibleFusions(it.second));
+    sorted_possible_fusions.insert(sorted_possible_fusions.end(), std::make_move_iterator(it.second.begin()),
+                                   std::make_move_iterator(it.second.end()));
+  }
+
+  return sorted_possible_fusions;
 }
 
 bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNodePtr &node1,

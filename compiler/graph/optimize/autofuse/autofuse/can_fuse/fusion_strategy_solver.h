@@ -199,7 +199,7 @@ class FusionStrategySolver {
   NodePairList GetPossibleFusions(const uint32_t round, const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes,
                                   const FusingNodes &fusing_nodes,
                                   std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const;
-  NodePairList GetPossibleFusionsWithHighestPriority(const uint32_t round, const ComputeGraphPtr &graph,
+  NodePairList GetPossibleFusionsWithPrioritySort(const uint32_t round, const ComputeGraphPtr &graph,
                                                      const NodePairList &possible_fusions) const;
   bool CanFuse(const ComputeGraphPtr &graph, const FusingNodePtr &node1, const FusingNodePtr &node2,
                std::set<std::pair<FusingNode*, FusingNode*>> &can_not_fuse_nodes) const;
