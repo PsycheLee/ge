@@ -52,7 +52,7 @@ private:
     std::lock_guard<std::mutex> lock(mutex_);
     const auto iter = creator_map_.find(type);
     if (iter != creator_map_.end()) {
-      GELOGD("ApiCallFactory::RegisterCreator: %s creator already exist", type);
+      GELOGD("ApiCallFactory::RegisterCreator: %s creator already exist", type.c_str());
       return;
     }
     std::tuple<ApiCallCreatorFun, std::string> func_info = std::make_tuple(func, api_call_name);

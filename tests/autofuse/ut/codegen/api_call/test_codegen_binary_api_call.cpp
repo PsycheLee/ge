@@ -89,8 +89,8 @@ TEST(CodegenKernel, Reciprocal_divs) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   codegen::ApiTensor x1, x2;
-  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  x2.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
 
   codegen::BinaryApicall call("Div");
   EXPECT_EQ(call.Init(div), 0);
@@ -100,7 +100,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Divs<half, false>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+    "Divs<half, true>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -284,8 +284,8 @@ TEST(CodegenKernel, Subs) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   codegen::ApiTensor x1, x2;
-  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  x2.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
 
   codegen::BinaryApicall call("Sub");
   EXPECT_EQ(call.Init(sub), 0);
@@ -295,7 +295,7 @@ TEST(CodegenKernel, Subs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Subs<half, false>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+    "Subs<half, true>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -589,8 +589,8 @@ TEST(CodegenKernel, AddWithSecondInputIsScalar) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   codegen::ApiTensor x1, x2;
-  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  x2.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
 
   codegen::BinaryApicall call("Add");
   EXPECT_EQ(call.Init(add), 0);
@@ -894,8 +894,8 @@ TEST(CodegenKernel, MaxWithSecondInputIsScalar) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   codegen::ApiTensor x1, x2;
-  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  x2.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
 
   codegen::BinaryApicall call("AscendC::Max");;
   EXPECT_EQ(call.Init(max), 0);
@@ -1089,8 +1089,8 @@ TEST(CodegenKernel, MinWithSecondInputIsScalar) {
   tiler.AddSizeVar(ge::SizeVar(s1));
 
   codegen::ApiTensor x1, x2;
-  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  x2.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
 
   codegen::BinaryApicall call("AscendC::Min");;
   EXPECT_EQ(call.Init(min), 0);
