@@ -1273,6 +1273,9 @@ void UpdateInputOutputFormat(const NodePtr &node) {
   // Update output
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     auto output_desc = node->GetOpDesc()->MutableOutputDesc(out_anchor->GetIdx());
+    if (output_desc == nullptr) {
+      continue;
+    }
     for (const auto &peer_anchor : out_anchor->GetPeerInDataAnchors()) {
       if (peer_anchor == nullptr) {
         continue;
