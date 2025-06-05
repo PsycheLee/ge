@@ -521,7 +521,11 @@ Status SuperKernelV2TaskInfo::AppendWorkspaceAddr(size_t node_idx, int32_t ir_id
     const size_t idx = static_cast<size_t>(ir_idx);
     GE_ASSERT(idx < sub_node_workspace_addrs_list_[node_idx].size(), "workspace idx:[%zu] is output of range, max_size:[%zu]",
               idx, sub_node_workspace_addrs_list_[node_idx].size());
-    l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
+    uint64_t index = std::numeric_limits<uint64_t>::max();
+    if (sub_node_op_desc_list_[node_idx] == op_desc_) {
+      index = op_desc_->GetInputsSize() + op_desc_->GetOutputsSize() + ir_idx;
+    }
+    l0_dump_list_.push_back(index);
     AppendIoAddr(sub_node_workspace_addrs_list_[node_idx][idx], sub_node_workspace_mem_types_list_[node_idx][idx]);
   }
   return SUCCESS;
