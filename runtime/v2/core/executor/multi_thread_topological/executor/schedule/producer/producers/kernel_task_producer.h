@@ -19,7 +19,7 @@ namespace gert {
 class KernelTaskProducer : public TaggedTaskProducer {
  public:
   explicit KernelTaskProducer(size_t task_capacity, size_t thread_num);
-  ~KernelTaskProducer() noexcept;
+  ~KernelTaskProducer() noexcept override;
   TaskPackage Produce() override;
   ge::Status Recycle(TaskPackage &package) override;
   ge::Status EndUp() override;
@@ -33,7 +33,7 @@ class KernelTaskProducer : public TaggedTaskProducer {
 
  private:
   struct ExecTaskCompare{
-    bool operator() (ExecTask *task1, ExecTask *task2) {
+    bool operator() (const ExecTask *task1, const ExecTask *task2) const {
       if (task1->GetPriority() == task2->GetPriority()) {
         return task1->GetTaskId() > task2->GetTaskId();
       }
@@ -46,7 +46,7 @@ class KernelTaskProducer : public TaggedTaskProducer {
   bool AddKernel(ExecTask &task, Node *node);
   void CollectChain(const Node *node);
   void CollectStartTasks(
-      Node *node, std::map<size_t, int64_t> &node_id_to_recovery_indegree,
+      const Node *node, std::map<size_t, int64_t> &node_id_to_recovery_indegree,
       std::priority_queue<ExecTask *, std::vector<ExecTask *>, ExecTaskCompare> &priority_start_task_queue);
   void RecoverNodeInDegrees(const ExecutionData *execution_data);
   ge::Status ReInit();
