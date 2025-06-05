@@ -5,7 +5,6 @@
 extern "C" __global__ __aicore__ void load_rsum_store_int32_block(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" __global__ __aicore__ void load_rsum_store_block(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(AutofuseTilingData& tiling_data);
-extern "C" void GetTilingFloat(AutofuseTilingData& tiling_data);
 
 class E2E_LoadRsumBlkStore_Code : public testing::Test,
     public testing::WithParamInterface<std::vector<int>> {};

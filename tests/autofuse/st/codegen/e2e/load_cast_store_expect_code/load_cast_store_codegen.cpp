@@ -86,10 +86,9 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
 
   try {
     auto codegen_uint8 = codegen::Codegen(codegen::CodegenOptions{
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling_uint8"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
 
     std::fstream kernel_file_uint8(kernel_src_file_name_uint8, std::ios::out);
-    std::fstream tiling_file_uint8(tiling_src_file_name_uint8, std::ios::out);
     std::fstream tiling_data_file_uint8(tiling_data_src_file_name_uint8, std::ios::out);
 
     ascir::ScheduleResult schedule_result_uint8;
@@ -99,7 +98,6 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     codegen::CodegenResult result_uint8;
     EXPECT_EQ(codegen_uint8.Generate(schedule_results_uint8, result_uint8),0);
     kernel_file_uint8 << tilig_stub_uint8 << result_uint8.kernel;
-    tiling_file_uint8 << result_uint8.tiling;
     tiling_data_file_uint8 << result_uint8.tiling_data;
   }
   catch (...) {

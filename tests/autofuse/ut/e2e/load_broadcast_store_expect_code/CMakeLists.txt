@@ -6,9 +6,7 @@ add_e2e_test(test_load_broadcast_store_codegen
         load_broadcast_store_tiling.cpp
         load_broadcast_store_tiling.h
         load_broadcast_store_int64_kernel.cpp
-        load_broadcast_store_int64_tiling.cpp
         load_broadcast_store_int64_tiling.h
         load_broadcast_store_uint8_kernel.cpp
-        load_broadcast_store_uint8_tiling.cpp
         load_broadcast_store_uint8_tiling.h
     TEST_SRC test_load_broadcast_store_codegen.cpp)

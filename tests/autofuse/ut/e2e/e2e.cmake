@@ -17,6 +17,7 @@ function(do_add_e2e_test)
     endforeach()
 
     add_library(${TEST_NAME}_tiling_gen SHARED ${ARG_TILING})
+    target_include_directories(${TEST_NAME}_tiling_gen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../)
     target_link_libraries(${TEST_NAME}_tiling_gen codegen)
 
     add_executable(${TEST_NAME}_codegen ${ARG_CODEGEN})

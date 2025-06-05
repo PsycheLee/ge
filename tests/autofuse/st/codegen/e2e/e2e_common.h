@@ -48,3 +48,31 @@ void AssignDefaultIoIndex(ge::AscGraph &graph) {
     }
   }
 }
+
+std::string OptilingStub() {
+  std::stringstream ss;
+
+  std::string sym_func = R"(
+namespace {
+#define Max(a, b) ((a) > (b) ? (a) : (b))
+#define Min(a, b) ((a) < (b) ? (a) : (b))
+#define Pow(a, b) (std::pow(a, b))
+#define Exp(a) (std::exp(a))
+#define Log(a) (std::log(a))
+#define Sqrt(a) (std::sqrt(a))
+#define Ceiling(a) (std::ceil(a))
+#define Floor(a) (std::floor(a))
+#define Abs(a) (std::abs(a))
+#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+}
+  )";
+  ss << sym_func << std::endl;
+  ss << "namespace optiling {" << std::endl;
+  ss << "static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId) {" << std::endl;
+  ss << "  (void)tilingCaseId;" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "}";
+
+  return ss.str();
+}

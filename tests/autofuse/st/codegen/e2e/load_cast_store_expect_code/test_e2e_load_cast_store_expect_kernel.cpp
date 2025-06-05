@@ -71,7 +71,6 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadCastStore_Code,
                       ));
 
 extern "C" __global__ __aicore__ void load_cast_store_uint8(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling_uint8(AutofuseTilingData& tiling_data);
 
 class E2E_LoadCastStore_Code_U8 : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -99,7 +98,7 @@ TEST_P(E2E_LoadCastStore_Code_U8, CalculateCorrectU82F32) {
   tiling_data.s1 = test_shape[1];
   tiling_data.s2 = test_shape[2];
   if (test_tiling.size() == 0U) { // tiling data 来源于tiling函数GetTiling
-    GetTiling_uint8(tiling_data);
+    GetTiling(tiling_data);
   } else { // tiling信息来源于测试用例入参
     tiling_data.block_dim = test_tiling[0];
     tiling_data.z0z1Tb_size = test_tiling[1];

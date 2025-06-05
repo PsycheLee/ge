@@ -49,7 +49,7 @@ TEST_F(LoadRsumBlkStoreSt, reduceSumTest) {
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
-        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTilingFloat"});
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
     std::fstream kernel_file(kernel_src_file_name_block, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name_block, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name_block, std::ios::out);
@@ -80,15 +80,12 @@ TEST_F(LoadRsumBlkStoreSt, reduceSumTest) {
 
   std::string kernel_src_file_name_int32_block = "load_rsum_block_store_kernel.cpp";
   std::string tiling_src_file_name_int32_block = "load_rsum_block_store_tiling.cpp";
-  std::string tiling_data_src_file_name_int32_block = "autofuse_tiling_data.h";
 
   try {
     auto codegen_int32_blk = codegen::Codegen(codegen::CodegenOptions{
          // lib + 用例文件夹名 + _gen_tiling.so
         .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
     std::fstream kernel_file_int32_blk(kernel_src_file_name_int32_block, std::ios::out);
-    std::fstream tiling_file_int32_blk(tiling_src_file_name_int32_block, std::ios::out);
-    std::fstream tiling_data_file_int32_blk(tiling_data_src_file_name_int32_block, std::ios::out);
 
     ascir::ScheduleResult schedule_result_int32_blk;
     schedule_result_int32_blk.fused_graph_name = ge::AscendString("load_rsum_store_int32_block");
@@ -97,8 +94,6 @@ TEST_F(LoadRsumBlkStoreSt, reduceSumTest) {
     codegen::CodegenResult result_int32_blk;
     EXPECT_EQ(codegen_int32_blk.Generate(schedule_results_int32_blk, result_int32_blk), 0);
     kernel_file_int32_blk << tilig_stub << result_int32_blk.kernel;
-    tiling_file_int32_blk << result_int32_blk.tiling;
-    tiling_data_file_int32_blk << result_int32_blk.tiling_data;
   }
   catch (...) {
     gen_success = false;

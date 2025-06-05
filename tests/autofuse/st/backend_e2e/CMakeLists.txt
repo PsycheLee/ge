@@ -1,0 +1,8 @@
+set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${ASCEND_ROOT}/tools/tikicpulib/lib)
+find_package(tikicpulib QUIET)
+
+include_directories(${CODE_ROOT_DIR}/tests/framework/share_graph/include)
+include_directories(${CODE_ROOT_DIR}/tests/st/backend_e2e)
+include(backend_e2e.cmake)
+
+add_subdirectory(add_abs_test)

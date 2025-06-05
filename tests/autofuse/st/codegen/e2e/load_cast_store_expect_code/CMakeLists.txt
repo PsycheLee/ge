@@ -6,5 +6,4 @@ add_codegen_e2e_st_test(load_cast_store_expect_code
         load_cast_store_tiling.cpp
         autofuse_tiling_data.h
         load_cast_store_uint8_kernel.cpp
-        load_cast_store_uint8_tiling.cpp
     TEST_SRC test_e2e_load_cast_store_expect_kernel.cpp)

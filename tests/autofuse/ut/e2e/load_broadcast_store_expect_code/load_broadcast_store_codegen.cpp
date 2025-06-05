@@ -54,7 +54,7 @@ int main(int argc, char *argv[]) {
 
   codegen::Codegen c_int64(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
-      .tiling_lib_codegen_symbol = "CodegenTiling_int64",
+      .tiling_lib_codegen_symbol = "CodegenTiling",
   });
   ascir::ScheduleResult schedule_result_int64;
   schedule_result_int64.fused_graph_name = ge::AscendString("load_broadcast_store_int64");
@@ -65,11 +65,9 @@ int main(int argc, char *argv[]) {
   }
 
   std::fstream kernel_file_int64("load_broadcast_store_int64_kernel.cpp", std::ios::out);
-  std::fstream tiling_file_int64("load_broadcast_store_int64_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_int64("autofuse_tiling_data.h", std::ios::out);
 
   kernel_file_int64 << tilig_stub_int64 << result.kernel;
-  tiling_file_int64 << result.tiling;
   tiling_data_file_int64 << result.tiling_data;
 
   ge::AscGraph graph_uint8("load_broadcast_store_uint8");
@@ -87,7 +85,7 @@ int main(int argc, char *argv[]) {
 
   codegen::Codegen c_uint8(codegen::CodegenOptions{
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
-      .tiling_lib_codegen_symbol = "CodegenTiling_uint8",
+      .tiling_lib_codegen_symbol = "CodegenTiling",
   });
   ascir::ScheduleResult schedule_result_uint8;
   schedule_result_uint8.fused_graph_name = ge::AscendString("load_broadcast_store_uint8");
@@ -98,11 +96,9 @@ int main(int argc, char *argv[]) {
   }
   
   std::fstream kernel_file_uint8("load_broadcast_store_uint8_kernel.cpp", std::ios::out);
-  std::fstream tiling_file_uint8("load_broadcast_store_uint8_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_uint8("autofuse_tiling_data.h", std::ios::out);
 
   kernel_file_uint8 << tilig_stub_uint8 << result.kernel;
-  tiling_file_uint8 << result.tiling;
   tiling_data_file_uint8 << result.tiling_data;
 
   return 0;

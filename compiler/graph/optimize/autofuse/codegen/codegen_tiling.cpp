@@ -57,8 +57,6 @@ std::string TilingLib::GenerateForInductor(const std::vector<ascir::ScheduleResu
 
   // 生成GenConstTilingData方法
   ss << TilingData("Autofuse").GenerateConst(schedule_results);
-
-  ss << "#endif" << std::endl;
   return ss.str();
 }
 
@@ -68,7 +66,6 @@ std::string TilingLib::Generate(const std::vector<ascir::ScheduleResult>& schedu
   ss << GetTilingHeaders(schedule_results);
   ss << TilingFuncDef(schedule_results, shape_info);
   ss << std::endl;
-  ss << "#endif" << std::endl;
 
   return ss.str();                           
 }
@@ -113,7 +110,6 @@ std::string TilingLib::GetTilingHeaders(const std::vector<ascir::ScheduleResult>
   }
   ss << std::endl;
 
-  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   return ss.str();
 }
 
@@ -125,7 +121,9 @@ std::string TilingLib::TilingFuncDefForInductor(const std::vector<ascir::Schedul
 
   ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
   ss << this->GenTilingFuncForInductor(schedule_results, tiling_func_name, tiling_data_name) << std::endl;
+  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << this->ExternFunctionDeclare(schedule_results, tiling_data_name) << std::endl;
+  ss << "#endif" << std::endl;
 
   return ss.str();
 }
@@ -139,8 +137,10 @@ std::string TilingLib::TilingFuncDef(const std::vector<ascir::ScheduleResult>& s
 
   ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
   ss << this->GenTilingFunc(shape_info, schedule_results, tiling_func_name, tiling_data_name) << std::endl;
+  ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << this->GenExternTilingFunc(schedule_results, shape_info, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenTilingCacheFunc(schedule_results, shape_info);
+  ss << "#endif" << std::endl;
 
   return ss.str();
 }
@@ -336,12 +336,12 @@ std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::Schedul
   ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(1024*192);" << std::endl;
-  ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
+  ss << "  if (!optiling::GetTiling(*tiling, -1)) {return -1;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
- 
-  ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+
+  ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
 
   // PgoAutofuseTiling
@@ -475,13 +475,13 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   ss << "  tiling->set_block_dim(aiv_num);" << std::endl;
   ss << "  tiling->set_ub_size(ub_size);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {" << std::endl;
-  ss << "      return ge::GRAPH_FAILED;" << std::endl;
+  ss << "      return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
 
-  ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+  ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

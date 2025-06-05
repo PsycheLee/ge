@@ -224,7 +224,6 @@ extern "C" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=
 }
 }
 
-#ifndef __CCE_KT_TEST__
 extern "C" size_t GetTilingDataSize()
 {
   return sizeof(AutofuseTilingData);
@@ -235,14 +234,15 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
   tiling->set_block_dim(aiv_num);
   tiling->set_ub_size(ub_size);
   if (!optiling::GetTiling(*tiling, -1)) {
-      return ge::GRAPH_FAILED;
+      return -1;
   }
   *blockDim = tiling->get_block_dim();
   *workspaceSize = 0;
 
-  return ge::GRAPH_SUCCESS;
+  return 0;
 }
 
+#ifndef __CCE_KT_TEST__
 
 namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
@@ -290,8 +290,8 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
   symbol_src_vec->SetSize(0);
   return ge::GRAPH_SUCCESS;
 }
-
 #endif
+
 )";
   EXPECT_EQ(tiling_code, expect_code);
 }

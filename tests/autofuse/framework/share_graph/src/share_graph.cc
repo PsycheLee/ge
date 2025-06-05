@@ -1,0 +1,177 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "share_graph.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/debug/ge_op_types.h"
+#include "ascendc_ir.h"
+#include "ascendc_ir_def.h"
+#include "ascendc_ir/utils/asc_graph_utils.h"
+#include "ascir_ops.h"
+#include "ascir_ops_utils.h"
+
+using namespace ge;
+
+namespace {
+class GraphBuilder {
+ public:
+  explicit GraphBuilder(const std::string &name) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+  }
+
+  GraphBuilder(const std::string &name, const std::string &node_type) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+    node_type_ = node_type;
+  }
+
+  NodePtr AddNode(const std::string &name, const std::string &type, const int in_cnt, const int out_cnt,
+                  const std::vector<int64_t> shape = {1, 1, 1, 1}) {
+    auto tensor_desc = std::make_shared<GeTensorDesc>();
+    tensor_desc->SetShape(GeShape(std::move(shape)));
+    tensor_desc->SetFormat(FORMAT_NCHW);
+    tensor_desc->SetDataType(DT_FLOAT);
+
+    auto op_desc = std::make_shared<OpDesc>(name, (node_type_ == "") ? type : "AscGraph");
+    for (std::int32_t i = 0; i < in_cnt; ++i) {
+      op_desc->AddInputDesc(tensor_desc->Clone());
+    }
+    for (std::int32_t i = 0; i < out_cnt; ++i) {
+      op_desc->AddOutputDesc(tensor_desc->Clone());
+    }
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddDataEdge(const NodePtr &src_node, const std::int32_t src_idx, const NodePtr &dst_node,
+                   const std::int32_t dst_idx) {
+    GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+  }
+
+  ComputeGraphPtr GetGraph() {
+    graph_->TopologicalSorting();
+    return graph_;
+  }
+
+ private:
+  ComputeGraphPtr graph_;
+  std::string node_type_;
+};
+
+static void ConstructVVAscGraphAxisInfo(ge::AscGraph &graph, size_t dims_size) {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  auto ONE = Symbol(1);
+
+  // 构造符号、轴信息
+  for (size_t i = 0; i < dims_size; i++) {
+    std::string sym_str = "s" + std::to_string(i);
+    std::string axis_str = "z" + std::to_string(i);
+    const auto sym_s = Symbol(sym_str.c_str());
+    auto aixs_z = graph.CreateAxis(axis_str.c_str(), sym_s);
+    axis.push_back(aixs_z.id);
+    repeats.push_back(sym_s);
+    strides.push_back(ONE);
+  }
+  // 计算每个轴的stride
+  for (int i = dims_size - 2; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  // 将原始轴信息设置到图中所有节点上
+  for (auto node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
+      continue;
+    }
+    node->attr.sched.axis = axis;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis;
+      output_attr->attr.repeats = repeats;
+      output_attr->attr.strides = strides;
+    }
+  }
+}
+}
+
+namespace ascir {
+/**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        abs
+ *         |
+ *        add
+ *       /   \
+ *   load0   load1
+ *     |       |
+ *   data0   data1
+ */
+static void CreateAddAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2("data1", graph);
+  x2.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = add.y;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = abs.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /     \
+ *   data0  data1
+ */
+ge::ComputeGraphPtr ShareGraph::AddAbsFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("add_abs_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(data1, 0, ascbc, 1);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("add_abs");
+  CreateAddAbsAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+}

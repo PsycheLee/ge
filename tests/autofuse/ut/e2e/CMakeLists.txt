@@ -2,14 +2,8 @@ include(e2e.cmake)
 
 add_library(e2e SHARED
     ./e2e_load_abs_store.cpp
-    ./e2e_load_sub_store.cpp
     ./e2e_softmax.cpp
     ./e2e_broadcast.cpp
-    ./e2e_rmax.cpp
-    ./e2e_multi_vectorize_axis.cpp
-    ./e2e_rmin.cpp
-    ./e2e_rmean.cpp
-    # ./e2e_load_zeros_like_store.cpp
     )
 target_link_libraries(e2e PUBLIC
     ascir

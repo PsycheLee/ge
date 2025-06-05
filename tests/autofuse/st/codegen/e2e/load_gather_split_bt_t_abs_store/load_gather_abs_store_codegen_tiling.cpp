@@ -1,12 +1,14 @@
 #include "ascendc_ir.h"
 
 #include <sstream>
+#include "e2e_common.h"
 
 extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                               std::map<std::string, std::string> &options,
                               std::string &tiling_func) {
   std::stringstream ss;
 
+  ss << OptilingStub() << std::endl;
   ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
   ss << "  tiling_data.set_z0z1z5z6t_size(4);" << std::endl;
   ss << "  tiling_data.set_z0z1z5z6Tb_size(4);" << std::endl;

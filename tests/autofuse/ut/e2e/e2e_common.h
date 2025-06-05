@@ -1,3 +1,4 @@
+#include <sstream>
 #include "schedule_result.h"
 #include "ascendc_ir.h"
 
@@ -40,4 +41,16 @@ void AssignDefaultIoIndex(ge::AscGraph &graph) {
     } else {
     }
   }
+}
+
+std::string OptilingStub() {
+  std::stringstream ss;
+  ss << "namespace optiling {" << std::endl;
+  ss << "static bool GetTiling(AutofuseTilingData &tiling_data, int32_t tilingCaseId) {" << std::endl;
+  ss << "  (void)tilingCaseId;" << std::endl;
+  ss << "  return true;" << std::endl;
+  ss << "}" << std::endl;
+  ss << "}";
+
+  return ss.str();
 }
