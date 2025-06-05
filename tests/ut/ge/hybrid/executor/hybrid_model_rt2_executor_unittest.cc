@@ -1640,6 +1640,55 @@ TEST_F(UtestHybridRt2Executor, ExecuteOnlineModel_RecycleAfterExecute) {
   RuntimeStub::Reset();
 }
 
+TEST_F(UtestHybridRt2Executor, Execute_Success_SkipBatchMemcpyWhenSizeIsZero) {
+  auto graph = ShareGraph::AicoreGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.BuildGeRootModel();
+
+  std::map<std::string, std::string> options;
+  options["ge.inputBatchCpy"] = "1";
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+  rtStream_t stream = (void *)0x01;
+  HybridModelRtV2Executor executor_rt_v2(&hybrid_model, 0, stream);
+  auto ret = executor_rt_v2.Init();
+  EXPECT_EQ(ret, SUCCESS);
+  executor_rt_v2.run_ctx_.host_exec_flag_ = false;
+
+  // 空数据 buffer
+  unique_ptr<uint8_t[]> data_buf(new (std::nothrow) uint8_t[0]);
+
+  // 空 GeTensor
+  auto empty_tensor = GeTensor(GeTensorDesc(GeShape(), FORMAT_NCHW, DT_FLOAT), nullptr, 0);
+  empty_tensor.MutableTensorDesc().SetOriginShape(GeShape());
+  empty_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+
+  InputData inputs;
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
+  inputs.blobs.push_back(DataBuffer(data_buf.get(), 0, false));
+  inputs.shapes.push_back({});
+  inputs.shapes.push_back({});
+
+  OutputData output_data;
+  std::vector<GeTensor> input_tensors(2U, empty_tensor);
+  std::vector<GeTensor> output_tensors(1U);
+  output_tensors[0].SetData(nullptr, 0U);
+
+  ret = executor_rt_v2.ExecuteOnlineModel(inputs, &output_data, nullptr);
+
+  EXPECT_EQ(ret, SUCCESS);
+  RuntimeStub::Reset();
+  ge::GetThreadLocalContext().SetSessionOption(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+}
+
 TEST_F(UtestHybridRt2Executor, HandleResult_RecycleWhenEOS) {
   auto graph = ShareGraph::AicoreGraph();
   graph->TopologicalSorting();
