@@ -25,28 +25,28 @@ Status NormalizeInput(std::vector<Expression> &input_indexes, const std::vector<
                  "input indexes size: %zu should not more than input shape size: %zu", input_indexes.size(),
                  input_dims.size());
   for (size_t i = 0UL; i < input_indexes.size(); i++) {
-    bool ltzero = EXPECT_SYMBOL_LT(input_indexes[i], Symbol(0));
-    input_indexes[i] = (ltzero == true) ? input_indexes[i] + input_dims[i] : input_indexes[i];
+    const bool lt_zero = EXPECT_SYMBOL_LT(input_indexes[i], Symbol(0));
+    input_indexes[i] = (lt_zero == true) ? input_indexes[i] + input_dims[i] : input_indexes[i];
   }
   return SUCCESS;
 }
 
 // 如果new_axis_mask和shrink_axis_mask的bit位与ellipsis_mask冲突，则不生效
 void HandleMaskConflict(StridedSliceMaskAttr &mask_attr) {
-  mask_attr.new_axis_mask =
-      ((mask_attr.new_axis_mask & mask_attr.ellipsis_mask) ^ mask_attr.new_axis_mask);
-  mask_attr.shrink_axis_mask =
-      ((mask_attr.shrink_axis_mask & mask_attr.ellipsis_mask) ^ mask_attr.shrink_axis_mask);
-  mask_attr.shrink_axis_mask =
-      ((mask_attr.shrink_axis_mask & mask_attr.new_axis_mask) ^ mask_attr.shrink_axis_mask);
+  mask_attr.new_axis_mask = static_cast<int64_t>((static_cast<uint64_t>(mask_attr.new_axis_mask) &
+    static_cast<uint64_t>(mask_attr.ellipsis_mask)) ^ static_cast<uint64_t>(mask_attr.new_axis_mask));
+  mask_attr.shrink_axis_mask = static_cast<int64_t>((static_cast<uint64_t>(mask_attr.shrink_axis_mask) &
+    static_cast<uint64_t>(mask_attr.ellipsis_mask)) ^ static_cast<uint64_t>(mask_attr.shrink_axis_mask));
+  mask_attr.shrink_axis_mask = static_cast<int64_t>((static_cast<uint64_t>(mask_attr.shrink_axis_mask) &
+    static_cast<uint64_t>(mask_attr.new_axis_mask)) ^ static_cast<uint64_t>(mask_attr.shrink_axis_mask));
   GELOGI("handle mask conflict, new_axis_mask: %lld, shrink_axis_mask: %lld", mask_attr.new_axis_mask,
          mask_attr.shrink_axis_mask);
 }
 
 int64_t CountBitNum(const int64_t num) {
   int64_t count = 0L;
-  for (int64_t n = num; n > 0; n >>= 1) {
-    count += (n & 1L);
+  for (auto n = static_cast<size_t>(num); n > 0; n >>= 1) {
+    count += static_cast<int64_t>(n & 1UL);
   }
   return count;
 }
@@ -59,15 +59,15 @@ Status AppendNewAxis(const std::pair<int64_t, int64_t> &ellipsis_mask_range, con
                      const std::vector<Expression> &input_dims, std::vector<Expression> &input_append_axis_shape,
                      StrdedSliceIndexInputs &index_input) {
   const size_t begin_len = index_input.start_indexes.size();
-  int64_t new_axis_num = 0;
-  for (size_t i = 0; i < begin_len; ++i) {
-    if (new_axis_mask & (1 << i)) {
+  int64_t new_axis_num = 0L;
+  for (size_t i = 0U; i < begin_len; ++i) {
+    if ((static_cast<size_t>(new_axis_mask) & (1 << i)) > 0) {
       new_axis_num++;
     }
   }
-  int64_t mask_pos = 0L;
-  for (size_t i = 0L; i < input_dims.size();) {
-    if (new_axis_mask & (1 << mask_pos)) {
+  uint64_t mask_pos = 0U;
+  for (size_t i = 0UL; i < input_dims.size();) {
+    if ((static_cast<uint64_t>(new_axis_mask) & (1 << mask_pos)) > 0) {
       if (IsInEllipsisMaskRange(ellipsis_mask_range, static_cast<int64_t>(input_append_axis_shape.size()))) {
         input_append_axis_shape.emplace_back(input_dims[i++]);
         index_input.is_new_axis.emplace_back(false);
@@ -96,7 +96,7 @@ std::pair<int64_t, int64_t> GetEllipsisMaskRange(const StridedSliceMaskAttr &mas
   const int64_t ellipsis_mask_num = input_size + bit_count - slice_dim_num + 1;
   int64_t pos = 0L;
   for (; pos < slice_dim_num; pos++) {
-    if (mask_attr.ellipsis_mask & (1 << pos)) {
+    if ((static_cast<size_t>(mask_attr.ellipsis_mask) & (1 << static_cast<size_t>(pos))) > 0) {
       break;
     }
   }
@@ -127,7 +127,7 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
                         const std::vector<Expression> &input_dims, StrdedSliceIndexInputs &index_input) {
   std::vector<Expression> origin_start_indexes = index_input.start_indexes;
   std::vector<Expression> origin_strides_indexes = index_input.strides_indexes;
-  auto ori_start_size = origin_start_indexes.size();
+  const auto ori_start_size = origin_start_indexes.size();
   for (size_t i = ori_start_size; i < input_dims.size(); i++) {
     origin_start_indexes.emplace_back(Symbol(0));
     origin_strides_indexes.emplace_back(Symbol(1));
@@ -154,7 +154,7 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 
 Status HandleBeginMask(const StridedSliceMaskAttr &strided_slice_attr, const std::vector<Expression> &input_dims,
                           const std::pair<int64_t, int64_t> &ellipsis_mask_range, StrdedSliceIndexInputs &index_input) {
-  int64_t mask_pos = 0L;
+  uint64_t mask_pos = 0U;
   for (size_t i = 0UL; i < index_input.start_indexes.size(); i++) {
     if (IsInEllipsisMaskRange(ellipsis_mask_range, static_cast<int64_t>(i))) {
       if (static_cast<int64_t>(i) == ellipsis_mask_range.first) {
@@ -164,7 +164,7 @@ Status HandleBeginMask(const StridedSliceMaskAttr &strided_slice_attr, const std
     }
     int64_t strides_value = 0L;
     GE_ASSERT_TRUE(index_input.strides_indexes[i].GetConstValue(strides_value));
-    if (strided_slice_attr.begin_mask & (1 << mask_pos)) {
+    if ((static_cast<uint64_t>(strided_slice_attr.begin_mask) & (1 << mask_pos)) > 0) {
       index_input.start_indexes[i] = (strides_value > 0) ? Symbol(0) : input_dims[i] - Symbol(1);
     }
     mask_pos++;
