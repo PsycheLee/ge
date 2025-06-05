@@ -23,10 +23,13 @@ target_link_libraries(test_main PRIVATE
     # 在修改了att编译后引入找不到的问题，当前先手动增加规避
     ${ASCEND_ROOT}/tools/simulator/Ascend910B1/lib/libpem_davinci.so
 )
+target_link_options(test_main PRIVATE
+        -Wl,--no-as-needed
+)
 target_link_libraries(test_main PRIVATE
+    atrace
     error_manager
     aihac_symbolizer
-    test_common
     test_ascir_ut
     test_ascendc
     test_codegen

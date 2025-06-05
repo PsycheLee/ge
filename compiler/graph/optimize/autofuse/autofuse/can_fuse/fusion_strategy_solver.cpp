@@ -15,6 +15,7 @@
 #include "common/ge_common/ge_types.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
+#include "atrace/scope_tracing_recorder.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -324,6 +325,7 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
   const auto statistics_before_fusion = GetFusionStatisticsByGraph(graph);
 
   // 原图融合
+  TRACING_DURATION_START();
   auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(FuseGraph(graph, config.max_fuse_rounds, ""));
   auto end = std::chrono::high_resolution_clock::now();
@@ -353,6 +355,7 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
   end = std::chrono::high_resolution_clock::now();
   GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [FusedAscBackendGraphLoopMerge] in [CanFuse] is [%lu] micro seconds.",
           std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  TRACING_DURATION_END(TracingModule::kModelCompile, "FusedAscBackendGraphLoopMerge", "CanFuse");
 
   const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
   PrintFusionStatistics(statistics_before_fusion, statistics_after_fusion);
@@ -364,6 +367,7 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
 Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint32_t max_fuse_rounds,
                                        const std::string &suffix) const {
+  TRACING_PERF_SCOPE(TracingModule::kModelCompile, "OriginGraphFuse", "CanFuse");
   GE_ASSERT_NOTNULL(GetBackEnd(graph));
   std::vector<FusingNodePtr> nodes;
   GE_ASSERT_SUCCESS(GetNodes(graph, nodes));

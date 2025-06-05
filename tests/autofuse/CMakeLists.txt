@@ -1,15 +1,11 @@
 add_subdirectory(depends/slog)
+add_subdirectory(depends/trace)
 add_subdirectory(framework)
 add_subdirectory(st)
 add_subdirectory(ut)
 
-#####################################att###########################################
-SET(ENABLE_SYMENGINE "on")
-
-set(ATT_DIR ${CODE_ROOT_DIR}/att)
-
 include(CMakePrintHelpers)
-message(STATUS "Variables in Att project:")
+message(STATUS "Variables in project:")
 cmake_print_variables(CMAKE_PREFIX_PATH)
 cmake_print_variables(INSTALL_BASE_DIR)
 cmake_print_variables(ENABLE_OPEN_SRC)
@@ -21,9 +17,57 @@ if (ENABLE_OPEN_SRC)
     find_package(protoc MODULE REQUIRED)
     find_package(slog MODULE REQUIRED)
     find_package(mmpa MODULE REQUIRED)
+    find_package(atrace MODULE REQUIRED)
     find_package(ascend_protobuf_shared MODULE REQUIRED)
     find_package(ascend_protobuf_static MODULE REQUIRED)
 endif ()
+####################################common############################################
+set(COMMON_DIR ${CODE_ROOT_DIR}/common)
+file(GLOB_RECURSE CODEGEN_COMMON_SRCS CONFIGURE_DEPENDS "${COMMON_DIR}/*.cpp" "${COMMON_DIR}/*.cc")
+add_library(ascgen_common SHARED
+        ${CODEGEN_COMMON_SRCS}
+)
+
+target_include_directories(ascgen_common PUBLIC
+        ${COMMON_DIR}
+        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+)
+
+if (ENABLE_OPEN_SRC)
+    target_link_libraries(ascgen_common PUBLIC
+            -lgcov
+            graph
+            ascir
+            aihac_symbolizer
+            mmpa
+            c_sec
+            slog
+            atrace
+            ascend_protobuf
+            aihac_ir_register
+    )
+else ()
+    target_link_libraries(ascgen_common PUBLIC
+            $<BUILD_INTERFACE:intf_pub_cxx17>
+            $<BUILD_INTERFACE:mmpa_headers>
+            $<BUILD_INTERFACE:msprof_headers>
+            $<BUILD_INTERFACE:slog_headers>
+            $<BUILD_INTERFACE:atrace_headers>
+            mmpa
+            c_sec
+            slog
+            atrace
+            graph
+            json
+            ascend_protobuf
+            aihac_ir_register
+    )
+endif ()
+
+#####################################att###########################################
+SET(ENABLE_SYMENGINE "on")
+
+set(ATT_DIR ${CODE_ROOT_DIR}/att)
 
 file(GLOB SOURCES
     ${ATT_DIR}/generator/preprocess/*.cpp
@@ -40,8 +84,6 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/tiling_data_gen/*.cpp
     ${ATT_DIR}/generator/tiling_option_generator/*.cpp
     ${ATT_DIR}/generator/decision_tree/*.cpp
-    ${ATT_DIR}/../common/*.cpp
-    ${ATT_DIR}/../common/autofuse_config/*.cc
     ${ATT_DIR}/util/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${ATT_DIR}/gen_model_info/api_perf_register/utils/*.cpp
@@ -57,6 +99,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/gen_model_info/sketch_gen/*.cpp
     ${ATT_DIR}/gen_tiling_impl.cpp
     ${ATT_DIR}/dtree/*.cpp
+    ${CODEGEN_COMMON_SRCS}
     )
 
 add_library(att SHARED
@@ -134,6 +177,7 @@ if (DEFINED ENABLE_OPEN_SRC)
             $<BUILD_INTERFACE:slog_headers>
             mmpa
             slog
+            atrace
     )
 endif ()
 
@@ -181,53 +225,15 @@ else ()
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:atrace_headers>
         mmpa
         c_sec
         slog
+        atrace
         ascend_protobuf
         graph
         json
         ascendc_api_extend
-    )
-endif ()
-
-####################################common############################################
-set(COMMON_DIR ${CODE_ROOT_DIR}/common)
-file(GLOB_RECURSE CODEGEN_COMMON_SRCS CONFIGURE_DEPENDS "${COMMON_DIR}/*.cpp" "${COMMON_DIR}/*.cc")
-add_library(ascgen_common SHARED
-    ${CODEGEN_COMMON_SRCS}
-)
-
-target_include_directories(ascgen_common PUBLIC
-    ${COMMON_DIR}
-    ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
-    )
-
-if (ENABLE_OPEN_SRC)
-    target_link_libraries(ascgen_common PUBLIC
-        -lgcov
-        graph
-        ascir
-        aihac_symbolizer
-        mmpa
-        c_sec
-        slog
-        ascend_protobuf
-        aihac_ir_register
-        )
-else ()
-    target_link_libraries(ascgen_common PUBLIC
-        $<BUILD_INTERFACE:intf_pub_cxx17>
-        $<BUILD_INTERFACE:mmpa_headers>
-        $<BUILD_INTERFACE:msprof_headers>
-        $<BUILD_INTERFACE:slog_headers>
-        mmpa
-        c_sec
-        slog
-        graph
-        json
-        ascend_protobuf
-        aihac_ir_register
     )
 endif ()
 
@@ -255,6 +261,7 @@ if (ENABLE_OPEN_SRC)
             graph
             ascir
             slog
+            atrace
             graph_base
             ascir_builtin_ops
     )
@@ -262,6 +269,7 @@ else ()
     target_link_libraries(optimize PUBLIC
             graph
             slog
+            atrace
             graph_base
             c_sec
     )

@@ -60,6 +60,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH)
     set(CMAKE_MODULE_PATH
         ${ASCEND_3RD_LIB_PATH}/cmake/modules
         ${METADEF_DIR}/cmake/modules
+        ${CODE_ROOT_DIR}/cmake/third_party/scripts/modules
     )
 endif()
 
@@ -118,6 +119,7 @@ if (ENABLE_OPEN_SRC)
     find_package(slog)
     find_package(mmpa)
     find_package(runtime)
+    find_package(atrace)
 endif ()
 
 include(GoogleTest)
@@ -178,6 +180,7 @@ target_link_libraries(aihac_codegen PUBLIC
     aihac_symbolizer
     $<BUILD_INTERFACE:ge_log_utils>
     $<BUILD_INTERFACE:ascendc_api_extend>
+    $<BUILD_INTERFACE:atrace_headers>
     error_manager
     c_sec
     slog
@@ -186,6 +189,7 @@ target_link_libraries(aihac_codegen PUBLIC
     ascend_protobuf
     symengine
     Boost::boost
+    atrace_share
     -lgcov
 )
 

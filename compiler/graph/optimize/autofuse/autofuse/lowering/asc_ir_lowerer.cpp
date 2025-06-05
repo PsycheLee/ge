@@ -17,6 +17,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "utils/autofuse_attrs.h"
 #include "lower_concat_helper.h"
+#include "atrace/scope_tracing_recorder.h"
 
 namespace ge {
 namespace {
@@ -84,6 +85,7 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
 }  // namespace
 
 graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
+  TRACING_PERF_SCOPE(TracingModule::kModelCompile, "Lowering", graph->GetName());
   auto nodes = graph->GetAllNodes();
   if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) {
         return (node->GetType() == "AscBackend" || node->GetType() == "AscBackendNoKernelOp");
@@ -110,6 +112,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
 }
 
 graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
+  TRACING_PERF_SCOPE(TracingModule::kModelCompile, "Lifting", graph->GetName());
   if (!do_lowered_) {
     GELOGI("Skip lifting for graph %s as it is not lowered this time", graph->GetName().c_str());
     return GRAPH_SUCCESS;

@@ -21,7 +21,11 @@ function(do_backend_e2e_st_test)
     set(E2E_ST2_EXE_KERNEL_EXE_NAME ${TEST_NAME}_e2e)
 
     add_executable(${E2E_ST1_GENERATOR_EXE_NAME} ${ARG_CODEGEN})
+    target_link_options(${E2E_ST1_GENERATOR_EXE_NAME} PRIVATE
+            -Wl,--no-as-needed
+    )
     target_link_libraries(${E2E_ST1_GENERATOR_EXE_NAME}
+                          atrace
                           optimize
                           att
                           codegen

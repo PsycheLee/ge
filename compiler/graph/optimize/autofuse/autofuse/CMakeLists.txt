@@ -53,6 +53,7 @@ if (ENABLE_OPEN_SRC)
                json
                aihac_symbolizer
                aihac_codegen
+               atrace_share
         )
 else ()
         target_link_libraries(aihac_autofusion PRIVATE
@@ -63,11 +64,13 @@ else ()
                mmpa_headers
                metadef_headers
                ascir_ops_headers
+               atrace_headers
                error_manager
                ascend_protobuf
                c_sec
                json
                aihac_symbolizer
                aihac_codegen
+               atrace_share
         )
 endif ()

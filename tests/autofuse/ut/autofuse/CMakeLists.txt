@@ -39,25 +39,31 @@ target_compile_options(autofusion_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
         )
 
 target_include_directories(autofusion_ut PUBLIC
+        ${AUTOFUSE_ROOT_DIR}
         ${CODE_ROOT_DIR}/tests/framework/easy_graph/include
         ${CODE_ROOT_DIR}/tests/framework/ge_graph_dsl/include
         ${CODE_ROOT_DIR}/tests/framework/eager_style_graph_builder
         )
 
-target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
+target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         -Wl,--no-as-needed
         easy_graph_b
         ge_graph_dsl_b
         eager_graph_builder_lib
         ascir_ops_headers
-        aihac_autofusion
+        aihac_symbolizer
+        error_manager
+        mmpa
+        ascgen_common
         ascend_protobuf
         aihac_ir
         aihac_ir_register
         graph_base
         graph
         metadef_headers
+        atrace_headers
         asc_slog_stub
+        atrace
         GTest::gtest
         json
         )

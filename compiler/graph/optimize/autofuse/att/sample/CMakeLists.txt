@@ -37,6 +37,7 @@ if (NOT DEFINED CMAKE_MODULE_PATH)
             ${ASCEND_3RD_LIB_PATH}/cmake/modules
             ${METADEF_DIR}/cmake/modules
             ${CMAKE_CURRENT_LIST_DIR}/depends/cmake/modules
+            ${TOP_DIR}/cmake/third_party/scripts/modules
             )
 endif()
 if (NOT DEFINED CMAKE_PREFIX_PATH)
@@ -64,6 +65,11 @@ find_package(ascend_protobuf_shared MODULE REQUIRED)
 find_package(ascend_protobuf_static MODULE REQUIRED)
 find_package(slog MODULE REQUIRED)
 find_package(mmpa MODULE REQUIRED)
+find_package(atrace MODULE REQUIRED)
+include(${METADEF_DIR}/cmake/intf_pub_linux.cmake)
+include(${METADEF_DIR}/cmake/test_funcs.cmake)
+add_subdirectory("${TOP_DIR}/tests/depends/slog" "slog_build")
+add_subdirectory("${TOP_DIR}/tests/depends/trace" "trace_build")
 
 foreach(dir $ENV{LD_LIBRARY_PATH})
     file(TO_CMAKE_PATH "${dir}" dir)
@@ -172,6 +178,7 @@ target_link_libraries(code_gen PRIVATE
         error_manager
         ascir_custom_ops_headers
         ascend_protobuf
+        atrace_stub
         )
 target_link_libraries(code_gen PRIVATE ${TOP_DIR}/build/tests/libatt.so)
 

@@ -7,12 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "asc_backend_post_processor.h"
 #include "common/checker.h"
 #include "can_fuse/backend/backend_utils.h"
-#include "asc_backend_post_processor.h"
+#include "atrace/scope_tracing_recorder.h"
 
 namespace ge {
 Status AscBackendPostProcessor::Do(const ComputeGraphPtr &graph) const {
+  TRACING_PERF_SCOPE(TracingModule::kModelCompile, "PostProcess", "CanFuse", graph->GetName());
   const auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(adapter_.DoBeforePass(graph));
   GE_ASSERT_SUCCESS(pass_.Run(graph));
