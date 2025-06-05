@@ -174,6 +174,14 @@ struct ExprCmp {
   }
 };
 
+inline std::string GetVecString(const std::vector<Expr> &dims) {
+  std::string output;
+  for (const auto &dim : dims) {
+    output.append(ge::SymbolicUtils::ToString(dim)).append(",");
+  }
+  return output;
+}
+
 using ExprExprMap = std::map<Expr, Expr, ExprCmp>;
 using ExprUintMap = std::map<Expr, uint32_t, ExprCmp>;
 

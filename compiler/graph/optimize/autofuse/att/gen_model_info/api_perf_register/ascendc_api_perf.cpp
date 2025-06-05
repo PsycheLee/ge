@@ -23,14 +23,6 @@
 using namespace ge::sym;
 namespace att {
 namespace {
-std::string GetVecString(const std::vector<Expr> &dims) {
-  std::string output;
-  for (const auto &dim : dims) {
-    output.append(ge::SymbolicUtils::ToString(dim)).append(",");
-  }
-  return output;
-}
-
 inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32_t tensor_index) {
   return (node != nullptr) ? (node->GetName() + "_output_" + std::to_string(tensor_index)) : "nil_out";
 }
