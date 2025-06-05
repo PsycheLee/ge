@@ -45,8 +45,10 @@
 
 namespace optiling {
 class TilingSymbolEvalContext;
+class SymbolTilingParseContext;
 using TilingFunc = ge::graphStatus(*)(TilingSymbolEvalContext *);
 using GetTilingDataFunc = size_t(*)();
+using TilingParse = ge::graphStatus(*)(SymbolTilingParseContext *);
 namespace {
 constexpr char_t const *kCompileInfoJson = "compile_info_json";
 constexpr size_t kMaxTilingDataSize = 16UL * 1024UL;
@@ -618,6 +620,26 @@ static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_in
   return ge::GRAPH_SUCCESS;
 }
 
+static gert::KernelContextHolder DoTilingParse(
+    const fe::PlatFormInfos &platform_infos, const ge::OpDescPtr &op_desc, void *handle) {
+  const std::string tiling_parse_func_name("TilingParse");
+  const auto tiling_parse_func =
+      reinterpret_cast<TilingParse>(mmDlsym(handle, tiling_parse_func_name.c_str()));
+  if (tiling_parse_func == nullptr) {
+    gert::KernelContextHolder context_holder;
+    context_holder.context_ = nullptr;
+    return context_holder;
+  }
+  auto autofuse_tiling_parse_context_holder = gert::KernelRunContextBuilder()
+      .Inputs({reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos))})
+      .Outputs({nullptr})
+      .Build(op_desc);
+  auto autofuse_tiling_parse_context = autofuse_tiling_parse_context_holder.context_;
+  GE_ASSERT_NOTNULL(autofuse_tiling_parse_context);
+  GE_ASSERT_SUCCESS(tiling_parse_func(reinterpret_cast<SymbolTilingParseContext *>(autofuse_tiling_parse_context)));
+  return autofuse_tiling_parse_context_holder;
+}
+
 static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
     const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback) {
   const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
@@ -637,13 +659,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   // 构造输入, 构造输出
   std::vector<void *> inputs_holder(data_input_nodes.size());
   GE_ASSERT_TRUE(AutofuseNodeCreateInput(data_input_nodes, inputs_holder) == ge::GRAPH_SUCCESS);
-  inputs_holder.emplace_back(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)));
-  std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
-  const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
-  GE_ASSERT_NOTNULL(workspace_size);
-  outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputWorkspace)] =
-      static_cast<void *>(workspace_size.get());
-  // 获取tiling函数
+  // 打开Autofuse so
   const auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   std::string tiling_so_path;
@@ -653,6 +669,25 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   GE_ASSERT_TRUE(mmRealPath(tiling_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
   auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
   GE_ASSERT_NOTNULL(handle);
+
+  // TilingParser todo 兼容上库，后续删除
+  auto tiling_parse_context_holder = DoTilingParse(platform_infos, op_desc, handle);
+  if (tiling_parse_context_holder.context_ != nullptr) {
+    auto tiling_parse_data = tiling_parse_context_holder.context_->GetOutput(0U)->GetValue<void *>();
+    GE_ASSERT_NOTNULL(tiling_parse_data);
+    inputs_holder.emplace_back(tiling_parse_data);
+  } else {
+    inputs_holder.emplace_back(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)));
+  }
+
+  // 构造输出
+  std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
+  const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
+  GE_ASSERT_NOTNULL(workspace_size);
+  outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputWorkspace)] =
+      static_cast<void *>(workspace_size.get());
+
+  // 获取tiling函数
   const std::string get_tiling_data_size_func_name("GetTilingDataSize");
   const auto get_tiling_data_size_func =
       reinterpret_cast<GetTilingDataFunc>(mmDlsym(handle, get_tiling_data_size_func_name.c_str()));

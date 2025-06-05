@@ -25,6 +25,8 @@
 #include "register/node_converter_registry.h"
 #include "exe_graph/lowering/frame_selector.h"
 #include "bg_model_desc.h"
+#include "engine/node_converter_utils.h"
+#include "aicore/converter/autofuse_node_converter.h"
 
 namespace gert {
 namespace bg {
@@ -127,8 +129,8 @@ std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
   // 第一个输入input shapes
   inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
   // 第二个输入infershape函数
-  auto get_infer_shape_func = global_data.GetUniqueValueHolder(
-      node->GetName() + "_AutoFuseProcHandle_" +"InferShape");
+  auto get_infer_shape_func = AutofuseNodeConveter::GetAutofuseHandle(
+      global_data, node, GetAutofuseFuncsOutput::kInferShape);
   GE_ASSERT_NOTNULL(get_infer_shape_func);
   inputs_holders.emplace_back(get_infer_shape_func);
 

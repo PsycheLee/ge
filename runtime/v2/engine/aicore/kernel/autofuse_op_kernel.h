@@ -16,13 +16,13 @@
 
 namespace gert {
 namespace kernel {
-ge::graphStatus DlopenSoHandles(KernelContext *context);
 ge::graphStatus DlcloseSoHandles(KernelContext *context);
-ge::graphStatus DlsymFunctionFromHandles(KernelContext *context);
 ge::graphStatus SymbolTilingKernel(KernelContext *context);
 ge::graphStatus PrepareSymbolTilingCache(KernelContext *context);
 ge::graphStatus BuildPrepareSymbolTilingCacheOutput(const ge::FastNode *node, KernelContext *context);
 ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context);
+ge::graphStatus SymbolTilingParseKernel(KernelContext *context);
+ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context);
 }
 }
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_AUTOFUSE_OP_KERNEL_H_
