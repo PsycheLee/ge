@@ -1,4 +1,4 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -6,13 +6,13 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+#include "aicpu_launch_kernel.h"
 
 #include <cstddef>
 #include <iomanip>
 #include <cinttypes>
 #include "aicpu_ext_info_handle.h"
 #include "graph/ge_error_codes.h"
-#include "graph/def_types.h"
 #include "register/kernel_registry.h"
 #include "framework/common/debug/log.h"
 #include "exe_graph/runtime/tensor.h"
@@ -53,17 +53,6 @@ using CustAICPUKernelPtr = std::shared_ptr<ge::OpKernelBin>;
 enum class AllocHostCpuOutputMemoryInputs {
   kSize,
   kAllocator
-};
-
-enum class LaunchCommon {
-  kArgsHandler,
-  kStream,
-  kNum
-};
-
-enum class CCLaunch {
-  kBlockDim = static_cast<int32_t>(LaunchCommon::kNum),
-  kKernelType
 };
 
 inline int64_t CeilDivisor(const int64_t x, const int64_t base) {
@@ -109,7 +98,7 @@ void PrintStreamIdAndTaskId(const KernelContext *context, std::vector<std::strin
 
 void PrintIoAddresses(const KernelContext &context, std::vector<std::string> &msgs) {
   std::stringstream ss;
-  auto handle = context.MutableInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
+  auto handle = context.MutableInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
   GE_CHECK_NOTNULL_JUST_RETURN(handle);
   auto io_addrs = PtrToPtr<uint8_t, uint64_t>(handle->GetIoAddr());
   auto io_num = handle->GetIoNum();
@@ -129,7 +118,7 @@ void PrintIoAddresses(const KernelContext &context, std::vector<std::string> &ms
 void PrintArgsOffset(const KernelContext &context, std::vector<std::string> &msgs) {
   std::stringstream ss;
   ss << " Launch aicpu args offset: ";
-  auto handle = context.GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
+  auto handle = context.GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
   GE_CHECK_NOTNULL_JUST_RETURN(handle);
   auto &args = handle->GetArgsEx();
   ss << " soNameAddrOffset: " << args.soNameAddrOffset << " kernelNameAddrOffset: " << args.kernelNameAddrOffset;
@@ -146,13 +135,13 @@ void PrintArgsOffset(const KernelContext &context, std::vector<std::string> &msg
 }
 
 std::vector<std::string> PrintCCLaunchArgs(const KernelContext *context) {
-  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
+  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
   if (args_handler == nullptr) {
     return {};
   }
-  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(LaunchCommon::kStream));
-  auto block_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(CCLaunch::kBlockDim));
-  auto kernel_type = context->GetInputValue<ccKernelType>(static_cast<size_t>(CCLaunch::kKernelType));
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(AicpuLaunchCommon::kStream));
+  auto block_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(AicpuCCLaunch::kBlockDim));
+  auto kernel_type = context->GetInputValue<ccKernelType>(static_cast<size_t>(AicpuCCLaunch::kKernelType));
 
   uint32_t flag = RT_KERNEL_DEFAULT;
   if (kernel_type == ccKernelType::CUST_AI_CPU) {
@@ -171,11 +160,11 @@ std::vector<std::string> PrintCCLaunchArgs(const KernelContext *context) {
 }
 
 std::vector<std::string> PrintTfLaunchArgs(const KernelContext *context) {
-  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
+  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
   if (args_handler == nullptr) {
     return {};
   }
-  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(LaunchCommon::kStream));
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(AicpuLaunchCommon::kStream));
   std::vector<std::string> msgs;
   std::stringstream ss;
   ss << "Launch tf function arguments: "
@@ -219,8 +208,8 @@ ge::graphStatus DistributeAsyncWaitTask(rtStream stream, const std::string &op_n
 }
 
 ge::graphStatus AicpuLaunchTfKernel(KernelContext *context) {
-  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
-  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(LaunchCommon::kStream));
+  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(AicpuLaunchCommon::kStream));
   GE_ASSERT_NOTNULL(args_handler);
 
   const auto &arg_ex = args_handler->GetArgsEx();
@@ -232,10 +221,10 @@ ge::graphStatus AicpuLaunchTfKernel(KernelContext *context) {
 REGISTER_KERNEL(AicpuLaunchTfKernel).RunFunc(AicpuLaunchTfKernel).TracePrinter(PrintTfLaunchArgs);
 
 ge::graphStatus AicpuLaunchCCKernel(KernelContext *context) {
-  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(LaunchCommon::kArgsHandler));
-  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(LaunchCommon::kStream));
-  auto block_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(CCLaunch::kBlockDim));
-  auto kernel_type = context->GetInputValue<ccKernelType>(static_cast<size_t>(CCLaunch::kKernelType));
+  auto args_handler = context->GetInputPointer<AicpuArgsHandler>(static_cast<size_t>(AicpuLaunchCommon::kArgsHandler));
+  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(AicpuLaunchCommon::kStream));
+  auto block_dim = context->GetInputValue<uint32_t>(static_cast<size_t>(AicpuCCLaunch::kBlockDim));
+  auto kernel_type = context->GetInputValue<ccKernelType>(static_cast<size_t>(AicpuCCLaunch::kKernelType));
   GE_ASSERT_NOTNULL(args_handler);
 
   uint32_t flag = RT_KERNEL_DEFAULT;
