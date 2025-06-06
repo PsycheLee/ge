@@ -52,7 +52,7 @@ Status UdfModel::SerializeModelDef(ModelBufferData &model_buff) const{
 
 Status UdfModel::UnSerializeModel(const ModelBufferData &model_buff) {
   if (!GetIsBuiltinModel()) {
-    GELOGE(FAILED, "User define udf is not support unserialize model.");
+    GELOGE(FAILED, "User define udf does not support unserialize model.");
     return FAILED;
   }
   GE_CHECK_NOTNULL(model_buff.data);

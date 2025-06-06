@@ -1170,7 +1170,7 @@ bool DynamicShapePartitioner::IsNodeSupportAddrRefresh(const NodePtr &node) cons
   bool is_support_addr_refresh = true;
   bool got = AttrUtils::GetBool(node->GetOpDescBarePtr(), kIsSupportAddrRefresh, is_support_addr_refresh);
   if (got && (!is_support_addr_refresh)) {
-    GELOGI("Mark node[%s,%s] force unknown as is not support address refresh", node->GetNamePtr(), node->GetTypePtr());
+    GELOGI("Mark node[%s,%s] force unknown as it does not support address refresh", node->GetNamePtr(), node->GetTypePtr());
     (void)ge::AttrUtils::SetBool(node->GetOpDescBarePtr(), ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
     return false;
   }

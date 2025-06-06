@@ -888,7 +888,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   std::string short_soc_version =
     ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
   if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
-    GELOGW("Short soc version do not support addrs refresh op. short soc_version is %s.",
+    GELOGW("Short soc version does not support addrs refresh op. short soc_version is %s.",
             short_soc_version.c_str());
     return SUCCESS;
   }
@@ -3301,7 +3301,7 @@ Status DavinciModel::CpuModelRepeat() {
 
 Status DavinciModel::CpuStaticInputShapeValidate() {
   if (!aicpu_resources_.GetStaticModelShapeConfigRet() || model_queue_param_.no_need_check_inputs) {
-    GELOGI("GetStaticModelShapeConfigRet is not support or no need check inputs[%d], skip.",
+    GELOGI("GetStaticModelShapeConfigRet is not supported or no need check inputs[%d], skip.",
            static_cast<int32_t>(model_queue_param_.no_need_check_inputs));
     return SUCCESS;
   }

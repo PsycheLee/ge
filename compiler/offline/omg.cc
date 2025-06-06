@@ -557,7 +557,7 @@ domi::Status InitDomiOmgContext(const std::string &input_shape, const std::strin
     if (iter != ge::input_format_str_to_geformat.cend()) {
       domi::GetContext().format = iter->second;
     } else {
-      REPORT_INNER_ERROR("E19999", "param input_format:%s is not support, "
+      REPORT_INNER_ERROR("E19999", "param input_format:%s is not supported, "
                          "expect ND/NCHW/NHWC/CHWN/NC1HWC0/NHWC1C0.", input_format.c_str());
       GELOGE(PARAM_INVALID, "[Check][Param]Input format %s not support, "
              "expect ND/NCHW/NHWC/CHWN/NC1HWC0/NHWC1C0.", input_format.c_str());

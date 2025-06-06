@@ -1557,7 +1557,7 @@ Status GraphPrepare::CheckInternalFormat(const NodePtr &input_node, const GeTens
       std::string reason = "Origin_format[" + TypeUtils::FormatToSerialString(origin_format) + "] of op:" +
                            input_node->GetName() + " is not support";
       REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
-      GELOGE(PARAM_INVALID, "[Check][Param] Origin_format %s is not support.",
+      GELOGE(PARAM_INVALID, "[Check][Param] Origin_format %s is not supported.",
              TypeUtils::FormatToSerialString(origin_format).c_str());
       return FAILED;
     }
@@ -1573,7 +1573,7 @@ Status GraphPrepare::UpdateDataInputOutputDesc(int64_t index, const OpDescPtr &o
     std::string reason = "Input datatype[" + TypeUtils::DataTypeToSerialString(data_type) + "] of index:" +
                          std::to_string(index) + " input tensor is not support";
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
-    GELOGE(PARAM_INVALID, "[Check][Param] Input datatype %s is not support.",
+    GELOGE(PARAM_INVALID, "[Check][Param] Input datatype %s is not supported.",
            TypeUtils::DataTypeToSerialString(data_type).c_str());
     return FAILED;
   }
