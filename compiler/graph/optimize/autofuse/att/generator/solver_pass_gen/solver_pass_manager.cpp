@@ -159,8 +159,8 @@ auto SolverPassManager::GenerateSolverGen(bool open_dt, bool training) -> Solver
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetCutCons(args_manager_.GetTotalCutCons());
   solver_gen.SetInputAlign(GetInputsAlign(true));
-  solver_gen.SetReplaceVars(args_manager_.GetExeTimeReplaceVars());
-  solver_gen.SetExeTimeMap(args_manager_.GetExeTimeRelatedVars());
+  solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());
+  solver_gen.SetExeTimeMap(args_manager_.GetTenaryOpRelatedVars());
   solver_gen.SetInnestDim(args_manager_.GetNodeInnerestDimSizes());
   solver_gen.SetInitValue(init_value);
 
@@ -483,8 +483,8 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetContainerExpr(args_manager_.GetContainerMap());
   solver_gen.SetContainerNames(args_manager_.GetContainerNames());
-  solver_gen.SetReplaceVars(args_manager_.GetExeTimeReplaceVars());
-  solver_gen.SetExeTimeMap(args_manager_.GetExeTimeRelatedVars());
+  solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());
+  solver_gen.SetExeTimeMap(args_manager_.GetTenaryOpRelatedVars());
   solver_gen.SetInputAlign(GetInputsAlign(false));
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());

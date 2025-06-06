@@ -60,12 +60,13 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     pipe_cost.second = pipe_cost.second.Replace(old_to_new_expr_replacement);
     GELOGD("obj after: %s", pipe_cost.second.Str().get());
   }
-  for (auto &pair : exe_time_) {
-    GELOGD("hardware cons before: %s", pair.second.exe_time.GetStr().c_str());
-    pair.second.exe_time.cond = pair.second.exe_time.cond.Replace(old_to_new_expr_replacement);
-    pair.second.exe_time.choice_a = pair.second.exe_time.choice_a.Replace(old_to_new_expr_replacement);
-    pair.second.exe_time.choice_b = pair.second.exe_time.choice_b.Replace(old_to_new_expr_replacement);
-    GELOGD("hardware cons after: %s", pair.second.exe_time.GetStr().c_str());
+  for (auto &pair : tenary_op_) {
+    GELOGD("hardware cons before: %s", pair.second.tenary_op.GetStr().c_str());
+    pair.second.tenary_op.cond_left = pair.second.tenary_op.cond_left.Replace(old_to_new_expr_replacement);
+    pair.second.tenary_op.cond_right = pair.second.tenary_op.cond_right.Replace(old_to_new_expr_replacement);
+    pair.second.tenary_op.choice_a = pair.second.tenary_op.choice_a.Replace(old_to_new_expr_replacement);
+    pair.second.tenary_op.choice_b = pair.second.tenary_op.choice_b.Replace(old_to_new_expr_replacement);
+    GELOGD("hardware cons after: %s", pair.second.tenary_op.GetStr().c_str());
   }
   for (auto &leq_expr : cut_leq_cons_) {
     leq_expr = leq_expr.Replace(old_to_new_expr_replacement);
@@ -360,7 +361,7 @@ bool ArgsManager::DoVarsReplace() {
 void ArgsManager::SetOrigExprs() {
   hardware_cons_ = model_info_.hardware_cons;
   objs_ = model_info_.objects;
-  exe_time_ = model_info_.exe_time_map;
+  tenary_op_ = model_info_.tenary_op_map;
   for (const auto &var_info : vars_infos_) {
     if (var_info.second.is_input_var == false) {
       ori_var_init_values_[var_info.first] = GetDefaultInitValue(var_info.first);
@@ -630,17 +631,17 @@ const std::map<Expr, std::string, ExprCmp> &ArgsManager::GetContainerNames() con
   return model_info_.variable_name_map;
 }
 
-std::vector<std::pair<Expr, Expr>> ArgsManager::GetExeTimeReplaceVars() const {
+std::vector<std::pair<Expr, Expr>> ArgsManager::GetTenaryOpReplaceVars() const {
   std::vector<std::pair<Expr, Expr>> res;
-  for (const auto &pair : exe_time_) {
-    res.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.exe_time.GetStr().c_str())));
+  for (const auto &pair : tenary_op_) {
+    res.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.tenary_op.GetStr().c_str())));
   }
   return res;
 }
 
-std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetExeTimeRelatedVars() const {
+std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetTenaryOpRelatedVars() const {
   std::map<Expr, std::vector<Expr>, ExprCmp> res;
-  for (const auto &pair : model_info_.exe_time_map) {
+  for (const auto &pair : model_info_.tenary_op_map) {
     res[pair.first] = pair.second.related_vars;
   }
   return res;

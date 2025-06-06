@@ -1646,6 +1646,11 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    tiling_func_.AddLine("    double abs = (a > b) ? (a - b) : (b - a);");
    tiling_func_.AddLine("    return abs < epsilon;");
    tiling_func_.AddLine("}");
+   tiling_func_.AddLine("template<typename T1, typename T2>");
+   tiling_func_.AddLine("inline double TenaryOp(bool cond, T1 a, T2 b)");
+   tiling_func_.AddLine("{");
+   tiling_func_.AddLine("    return static_cast<double>(cond ? a : b);");
+   tiling_func_.AddLine("}");
    tiling_func_.AddLine("template<typename T>");
    tiling_func_.AddLine("inline T Ceiling(T a)");
    tiling_func_.AddLine("{");
@@ -1696,16 +1701,16 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
    std::string annotations;
    auto variable_names = args_manager.GetContainerNames();
-   auto variable_exe_time = args_manager.GetExeTimeReplaceVars();
+   auto variable_tenary_op = args_manager.GetTenaryOpReplaceVars();
    if (config_.do_variable_replace && !variable_names.empty()) {
      annotations += " Tensor used for tiling case " + tiling_id + " is:\n";
      for (const auto &pair : variable_names) {
        annotations += "  " + Str(pair.first) + ":" + pair.second + "\n";
      }
    }
-   if (!variable_exe_time.empty()) {
-    annotations += " Exe time used for tiling case " + tiling_id + " is:\n";
-    for (const auto &pair : variable_exe_time) {
+   if (!variable_tenary_op.empty()) {
+    annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
+    for (const auto &pair : variable_tenary_op) {
       annotations += "  " + Str(pair.first) + ":" + Str(pair.second) + "\n";
     }
    }
@@ -1878,8 +1883,8 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
        continue;
      }
      tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap(), args_manager.GetExeTimeRelatedVars()));
-     tiling_func_.AddLine("    return " + Str(pair.second.Replace(args_manager.GetExeTimeReplaceVars())) + ";");
+     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap(), args_manager.GetTenaryOpRelatedVars()));
+     tiling_func_.AddLine("    return " + Str(pair.second.Replace(args_manager.GetTenaryOpReplaceVars())) + ";");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
    }
@@ -1931,12 +1936,12 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
      if (iter != kPipetypeNameMap.end()) {
        funcs.emplace_back(pair.second);
        expression = CreateExpr(iter->second.c_str());
-       codes += "    double " + Str(expression) + " = " + Str(pair.second.Replace(args_manager.GetExeTimeReplaceVars())) + ";\n";
+       codes += "    double " + Str(expression) + " = " + Str(pair.second.Replace(args_manager.GetTenaryOpReplaceVars())) + ";\n";
        expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
      }
    }
    funcs.emplace_back(head_cost);
-   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap(), args_manager.GetExeTimeRelatedVars()));
+   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap(), args_manager.GetTenaryOpRelatedVars()));
    tiling_func_.AddLine(codes);
    if (!IsValid(expr)) {
      tiling_func_.AddLine("    return 0;");

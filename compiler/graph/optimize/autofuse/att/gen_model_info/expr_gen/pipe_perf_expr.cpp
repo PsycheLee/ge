@@ -60,6 +60,7 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
   tensor_shape_info.data_type_size = tensor->data_type_size;
   tensor_shape_info.repeats = tensor->repeat;
   tensor_shape_info.strides = tensor->stride;
+  tensor_shape_info.input_strides = tensor->input_stride;
   return ge::SUCCESS;
 }
 
@@ -80,7 +81,7 @@ ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<Tenso
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf) {
+ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   const auto &node_type = node.node_type;
   const auto &node_unit = node.node_unit;
   std::vector<TensorShapeInfo> inputs;
@@ -100,14 +101,14 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
     perf_func = EvalCosts::Instance().GetFunc(node_unit);
   }
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
-  if (perf_func(inputs, outputs, node.node_ptr, node_perf) != ge::SUCCESS) {
+  if (perf_func(inputs, outputs, node.node_ptr, node_perf, tenary_ops) != ge::SUCCESS) {
     node_perf.clear();
   }
   return ge::SUCCESS;
 }
 
 ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                                       std::map<uint32_t, HardwareDef> &buffer_map) {
+                                       std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
@@ -123,7 +124,7 @@ ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeTy
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
-  return perf_func(inputs, outputs, node.node_ptr, node_perf);
+  return perf_func(inputs, outputs, node.node_ptr, node_perf, tenary_ops);
 }
 
 // 如果node类型是data且输入tensor是gm，此时如果tensor有stride==0情况就认为数据来源是L2, broadcast场景
@@ -135,7 +136,7 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<
   return false;
 }
 
-ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, ExeTime &cur_exe_time) const {
+ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const {
   Expr exe_time = CreateExpr(1U);
   for (auto &loop_axis : node.loop_axes) {
     exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
@@ -176,7 +177,7 @@ ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<Pipe
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, ExeTime, ExprCmp> &exe_times) {
+ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput,
                                                      kNodeTbufData, kScalar};
   ExeTimePassManager exe_time_mgr(tuning_space_);
@@ -191,13 +192,13 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::
     if (is_input_from_l2) {
       return ge::SUCCESS;
     } else {
-      ExeTime node_exe_times;
+      TenaryOp node_exe_times;
       GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
-      exe_times[node_exe_times.variable] = node_exe_times;
-      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.exe_time.GetStr().c_str());
+      tenary_ops[node_exe_times.variable] = node_exe_times;
+      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.tenary_op.GetStr().c_str());
       std::map<PipeType, Expr> node_perf;
-      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf),
+      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
                          "Get node [%s] perf failed.", node.name.c_str());
       GE_ASSERT_SUCCESS(AddPerf(node_exe_times.variable, node_perf, pipe_costs));
     }

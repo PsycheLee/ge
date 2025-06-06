@@ -18,30 +18,30 @@
 
 namespace att {
 namespace {
-ExeTime SetExeTime(const Expr &expr, const std::vector<Expr> &args) {
-  ExeTime res;
-  res.exe_time.choice_a = expr;
-  for (const auto &arg : args) {
-    res.related_vars.emplace_back(arg);
-  }
-  return res;
-}
-
-ExeTime SetExeTime(const Expr &cond, const Expr &choice_a, const Expr &choice_b, const std::vector<Expr> &args) {
-  ExeTime res;
-  res.exe_time.cond = cond;
-  res.exe_time.choice_a = choice_a;
-  res.exe_time.choice_b = choice_b;
-  for (const auto &arg : args) {
-    res.related_vars.emplace_back(arg);
-  }
-  return res;
-}
-
 void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
   for (const auto &arg : expr.FreeSymbols()) {
     used_args.emplace_back(arg);
   }
+}
+
+TenaryOp SetExeTime(const Expr &expr) {
+  TenaryOp res;
+  res.tenary_op.choice_a = expr;
+  AddUsedArgs(expr, res.related_vars);
+  return res;
+}
+
+TenaryOp SetExeTime(const Expr &cond, const Expr &choice_a, const Expr &choice_b) {
+  TenaryOp res;
+  res.tenary_op.cond_type = CondType::K_EQ;
+  res.tenary_op.cond_left = cond;
+  res.tenary_op.cond_right = CreateExpr(1.0f);
+  res.tenary_op.choice_a = choice_a;
+  res.tenary_op.choice_b = choice_b;
+  AddUsedArgs(cond, res.related_vars);
+  AddUsedArgs(choice_a, res.related_vars);
+  AddUsedArgs(choice_b, res.related_vars);
+  return res;
 }
 
 void CheckSplit(const std::map<std::string, std::set<std::string>> &axis_list, 
@@ -140,7 +140,7 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
   GELOGD("Brc related node is {%s}.", log.c_str());
 }
 
-void ExeTimePassManager::GenLog(const std::string &type_name, const std::map<std::string, std::set<std::string>> &axis_list) {
+void ExeTimePassManager::GenLog(const std::string &type_name, const std::map<std::string, std::set<std::string>> &axis_list) const {
   std::string log;
   for (const auto &pair : axis_list) {
     log.clear();
@@ -180,13 +180,13 @@ brc缓存执行逻辑：
 1）若切分轴同时为R轴或非A轴，则使用性能公式除以切分轴的循环次数
 2）若切分轴同时是A轴，且当前loop axis中与R轴相关的循环轴的循环轮次为1，则使用性能公式除以B切分轴的循环次数，否则不做压缩
 */
-ExeTime ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
-  bool b_split;
-  bool a_split;
-  bool r_split;
+TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const {
+  bool b_split = false;
+  bool a_split = false;
+  bool r_split = false;
   Expr cur_exe_time;
   if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
-    return SetExeTime(exe_time, exe_time.FreeSymbols());
+    return SetExeTime(exe_time);
   }
   for (const auto &axis : node.loop_axes) {
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
@@ -211,24 +211,20 @@ ExeTime ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr &
     GELOGD("axis [%s] b_split.", axis->name.c_str());
     GELOGD("axis [%s] r_split:[%u].", axis->name.c_str(), r_split);
     GELOGD("axis [%s] a_split:[%u].", axis->name.c_str(), a_split);
-    std::vector<Expr> used_args;
     cur_exe_time = ge::sym::Div(exe_time, axis->repeat);
-    AddUsedArgs(cur_exe_time, used_args);
     if (r_split || !a_split) {
       GELOGD("Axis [%s] r_split and not asplit.", axis->name.c_str());
       GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(), Str(cur_exe_time).c_str());
-      return SetExeTime(cur_exe_time, used_args);
+      return SetExeTime(cur_exe_time);
     } else if (a_split) {
       GELOGD("Axis [%s] a_split.", axis->name.c_str());
       Expr r_loop;
       if (GetRLoop(node, r_loop)) {
-        AddUsedArgs(exe_time, used_args);
-        AddUsedArgs(r_loop, used_args);
         GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s == 1 ? %s : %s]", node.name.c_str(), Str(exe_time).c_str(), Str(r_loop).c_str(), Str(cur_exe_time).c_str(), Str(exe_time).c_str());
-        return SetExeTime(r_loop, ge::sym::Div(cur_exe_time, r_loop), exe_time, used_args);
+        return SetExeTime(r_loop, ge::sym::Div(cur_exe_time, r_loop), exe_time);
       }
     }
   }
-  return SetExeTime(exe_time, exe_time.FreeSymbols());
+  return SetExeTime(exe_time);
 }
 }  // namespace att

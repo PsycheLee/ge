@@ -105,43 +105,44 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
   return ge::SUCCESS;
 }
 
-ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output_dtype,
-                       const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res) {
+ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, 
+                       std::map<PipeType, Expr> &res,
+                       std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
-    input.data_type = input_dtype;
-    input.dims = data_size;
-    input.repeats = data_size; // 默认初始化
-    input.strides.resize(data_size.size());
-    InitTensorDefaultStride(data_size, input.strides);
+    input.data_type = node_info.input_dtype;
+    input.dims = node_info.dims;
+    input.repeats = node_info.dims; // 默认初始化
+    input.strides.resize(node_info.dims.size());
+    InitTensorDefaultStride(node_info.dims, input.strides);
     if (!input.strides.empty()) {
       input.strides.erase(input.strides.begin());
       input.strides.emplace_back(ge::sym::kSymbolOne);
     }
     TensorShapeInfo output;
-    output.data_type = output_dtype;
-    output.dims = data_size;
-    output.repeats = data_size; // 默认初始化
-    output.strides.resize(data_size.size());
-    output.strides = data_size;
-    InitTensorDefaultStride(data_size, output.strides);
+    output.data_type = node_info.output_dtype;
+    output.dims = node_info.dims;
+    output.repeats = node_info.dims; // 默认初始化
+    output.strides.resize(node_info.dims.size());
+    output.strides = node_info.dims;
+    InitTensorDefaultStride(node_info.dims, output.strides);
     std::vector<TensorShapeInfo> input_shapes = {input};
     std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res);
+    return op(input_shapes, output_shapes, node, res, tenary_ops);
 }
 
-ge::Status UtilBiPerf(const std::string &input_dtype, const std::string &output_dtype,
-                      const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res) {
+ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, std::map<PipeType, Expr> &res,
+                      std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
-    input.data_type = input_dtype;
-    input.dims = data_size;
+    input.data_type = node_info.input_dtype;
+    input.dims = node_info.dims;
     TensorShapeInfo output;
-    output.data_type = output_dtype;
-    output.dims = data_size;
+    output.data_type = node_info.output_dtype;
+    output.dims = node_info.dims;
     std::vector<TensorShapeInfo> input_shapes = {input, input};
     std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res);
+    return op(input_shapes, output_shapes, node, res, tenary_ops);
 }
 
 Expr GetPipeCost(const std::map<PipeType, Expr> &pipe_cost, const PipeType &pipe_type) {

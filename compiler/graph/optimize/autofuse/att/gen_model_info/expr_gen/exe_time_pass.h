@@ -41,14 +41,14 @@ public:
   ~ExeTimePassManager() = default;
   
   // 获取需要处理的节点
-  ExeTime UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const;
+  TenaryOp UpdateNodeExeTime(const NodeInfo &node, const Expr &exe_time) const;
 private:
   void CheckReduce(const NodeInfo &node);
   void CheckBroadcast(const NodeInfo &node);
   void AddRAxis(const std::string &dim_name, const Expr &repeat, const Expr &stride, const NodeInfo &node_info);
   void AddBAxis(const std::string &dim_name, const Expr &repeat, const Expr &stride, const NodeInfo &node_info);
   void UpdateBufNode(const std::vector<NodeInfo> &nodes);
-  void GenLog(const std::string &type_name, const std::map<std::string, std::set<std::string>> &axis_list);
+  void GenLog(const std::string &type_name, const std::map<std::string, std::set<std::string>> &axis_list) const;
   bool GetRLoop(const NodeInfo &node, Expr &r_loop) const;
   std::map<std::string, std::set<std::string>> broadcast_axis_;
   std::map<std::string, std::set<std::string>> reduce_axis_;

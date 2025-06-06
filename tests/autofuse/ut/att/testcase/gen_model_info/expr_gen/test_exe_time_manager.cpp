@@ -38,7 +38,7 @@ class TestExeTimePass : public ::testing::Test {
   }
 };
 
-void GetExeTime(const TuningSpacePtr &tuning_space, ExeTime &exe_cast0, ExeTime &exe_store) {
+void GetExeTime(const TuningSpacePtr &tuning_space, TenaryOp &exe_cast0, TenaryOp &exe_store) {
   ExeTimePassManager exe_mgr(tuning_space);
   Expr exe_time;
   for (const auto &node : tuning_space->node_infos) {
@@ -63,11 +63,11 @@ TEST_F(TestExeTimePass, case1)
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
-  ExeTime exe_time_cast0;
-  ExeTime exe_time_store;
+  TenaryOp exe_time_cast0;
+  TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "z0z2Tb_size");
-  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case2)
@@ -79,11 +79,11 @@ TEST_F(TestExeTimePass, case2)
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
-  ExeTime exe_time_cast0;
-  ExeTime exe_time_store;
+  TenaryOp exe_time_cast0;
+  TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(IsEqual(z0z2Tb_size, 1.0f) ? 1 : (Ceiling((Z1 / (z1t_size))) * z0z2Tb_size))");
-  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "TenaryOp(IsEqual(z0z2Tb_size, 1.0), 1, (Ceiling((Z1 / (z1t_size))) * z0z2Tb_size))");
+  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case3)
@@ -95,11 +95,11 @@ TEST_F(TestExeTimePass, case3)
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
-  ExeTime exe_time_cast0;
-  ExeTime exe_time_store;
+  TenaryOp exe_time_cast0;
+  TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "z0z2Tb_size");
-  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case4)
@@ -111,10 +111,10 @@ TEST_F(TestExeTimePass, case4)
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   auto ret = ascend_graph_parser.GraphParser(graph);
-  ExeTime exe_time_cast0;
-  ExeTime exe_time_store;
+  TenaryOp exe_time_cast0;
+  TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
-  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 }

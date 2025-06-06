@@ -31,6 +31,14 @@ enum class kModelInfoLevel : int32_t {
   K_INVALID_SCHEDULE_LEVEL,
 };
 
+enum class CondType : int32_t {
+  K_EQ = 0,
+  K_LT,
+  K_GT,
+  K_LE,
+  K_GE,
+};
+
 struct SymInfo {
   SymInfo() = default;
   explicit SymInfo(const Expr &e) : symbol_expr(e) {}
@@ -91,21 +99,36 @@ struct InputTensor {
 };
 
 struct IfCase {
-  Expr cond;
+  CondType cond_type;
+  Expr cond_left;
+  Expr cond_right;
   Expr choice_a;
   Expr choice_b;
   std::string GetStr() const {
-    if (!IsValid(cond) || !IsValid(choice_b)) {
+    if (!IsValid(cond_left) || !IsValid(cond_right) || !IsValid(choice_b)) {
       return Str(choice_a);
     } else {
-      return "(IsEqual(" + Str(cond) + ", 1.0f) ? " + Str(choice_a) + " : " + Str(choice_b) + ")";
+      std::string cond_str;
+      if (cond_type == CondType::K_EQ) {
+        cond_str = "IsEqual(" + Str(cond_left) + ", " + Str(cond_right) + ")";
+      } else if (cond_type == CondType::K_LT) {
+        cond_str = Str(cond_left) + " < " + Str(cond_right);
+      } else if (cond_type == CondType::K_GT) {
+        cond_str = Str(cond_left) + " > " + Str(cond_right);
+      } else if (cond_type == CondType::K_GE) {
+        cond_str = Str(cond_left) + " <= " + Str(cond_right);
+      } else if (cond_type == CondType::K_LE) {
+        cond_str = Str(cond_left) + " >= " + Str(cond_right);
+      }
+      return "TenaryOp(" + cond_str + ", " + Str(choice_a) + ", " + Str(choice_b) + ")";
     }
   }
 };
 
-struct ExeTime {
+class TenaryOp {
+public:
   Expr variable;
-  IfCase exe_time;
+  IfCase tenary_op;
   std::vector<Expr> related_vars;
 };
 
@@ -182,7 +205,7 @@ struct ModelInfo {
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
   ExprExprMap variable_expr_map; //用于记录tensor的表达式
   std::map<Expr, std::string, ExprCmp> variable_name_map; //用于记录tensor的名称
-  std::map<Expr, ExeTime, ExprCmp> exe_time_map; //用于记录exe_time的名称
+  std::map<Expr, TenaryOp, ExprCmp> tenary_op_map; //用于记录三目运算符的名称
   uint32_t output_size;
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
 };

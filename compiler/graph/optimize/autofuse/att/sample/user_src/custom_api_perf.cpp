@@ -59,7 +59,8 @@ constexpr char kVfCall1[] = "VfCall1";
 ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
               const std::vector<TensorShapeInfo> &output_shapes,
               const ge::AscNodePtr &node,
-              std::map<PipeType, Expr> &res) {
+              std::map<PipeType, Expr> &res,
+              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   (void)input_shapes;
   (void)output_shapes;
   (void)node;

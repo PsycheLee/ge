@@ -120,7 +120,7 @@ private:
   void SaveTmpBufferInfos(const std::string &node_name, std::map<int64_t, Expr> &max_tmp_buffers_map,
                           std::vector<ge::TmpBuffer> &tmp_buffers) const;
   void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) const;
-
+  
   // 校验axis map信息是否配置正确
   ge::Status CheckGraphInputInfos();
 

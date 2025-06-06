@@ -63,10 +63,11 @@ TEST_F(TestAscendcApiPerf, case0)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   std::string op_type = "CopyL0CToL2";
   ge::AscNodePtr node_ptr;
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIC_FIXPIPE];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(51200 , 387)");
@@ -98,10 +99,11 @@ TEST_F(TestAscendcApiPerf, case1)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   std::string op_type = "T_LoadTscm";
   ge::AscNodePtr node_ptr;
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AICORE_MTE2];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(56960 , 9)");
@@ -133,10 +135,11 @@ TEST_F(TestAscendcApiPerf, case2)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_LoadA";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AICORE_MTE1];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(8656 , 99)");
@@ -178,10 +181,11 @@ TEST_F(TestAscendcApiPerf, case3)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_Mmad";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AICORE_CUBE];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(232875 , 4096)");
@@ -213,10 +217,11 @@ TEST_F(TestAscendcApiPerf, case4)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VectorCompute";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(4132 , 33)");
@@ -244,10 +249,11 @@ TEST_F(TestAscendcApiPerf, case5)
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   std::string op_type = "CopyL2ToL1";
   ge::AscNodePtr node_ptr;
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AICORE_MTE2];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "Rational(51200 , 1089)");
@@ -278,10 +284,11 @@ TEST_F(TestAscendcApiPerf, Abs) {
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "43.1153006255627");
@@ -312,10 +319,11 @@ TEST_F(TestAscendcApiPerf, Adds) {
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Adds";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "43.3937997296453");
@@ -346,10 +354,11 @@ TEST_F(TestAscendcApiPerf, And) {
   output_shapes.emplace_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "And";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "49.2393007427454");
@@ -393,20 +402,21 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
   input_shapes3.emplace_back(input3);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "31.4819874202504");
 
-  EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "36.576176448704");
 
-  EXPECT_EQ(perf(input_shapes3, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes3, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "40.3992993682623");
@@ -441,15 +451,16 @@ TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
   input_shapes2.emplace_back(input2);
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "41511.3727959352");
 
-  EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res, tenary_ops), ge::SUCCESS);
   res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
   EXPECT_EQ(Str(res), "894553.699330963");
@@ -471,7 +482,6 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
   
-
   // 构造输入形状（float16类型）
   att::TensorShapeInfo input;
   input.data_type = "float16";
@@ -495,10 +505,11 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -530,10 +541,11 @@ TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -565,10 +577,11 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -583,10 +596,11 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -599,10 +613,11 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyOutputShapes) {
   input_shapes[0].dims = {CreateExpr(5)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -622,12 +637,13 @@ TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
   output_shapes[0].dims = {CreateExpr(100)};
   output_shapes[0].repeats = {CreateExpr(100)};
   output_shapes[0].strides = {CreateExpr(1)};
-
+  
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -641,10 +657,11 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyDims) {
   output_shapes[0].data_type = "float32";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Cast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -678,10 +695,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQ) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -716,10 +734,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGE) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -754,10 +773,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGT) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -792,10 +812,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLE) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarLE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -830,10 +851,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNE) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarNE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -849,10 +871,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -866,10 +889,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEmptyOutput) {
   input_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -887,10 +911,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarUnsupportedDataType) {
   output_shapes[0].dims = {CreateExpr(32)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -919,10 +944,11 @@ TEST_F(TestAscendcApiPerf, TestDiv) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -938,10 +964,11 @@ TEST_F(TestAscendcApiPerf, TestEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -959,10 +986,11 @@ TEST_F(TestAscendcApiPerf, TestUnsupportedDataType) {
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -991,10 +1019,11 @@ TEST_F(TestAscendcApiPerf, TestExp) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Exp";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1019,10 +1048,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "58.3298370838165");
@@ -1048,10 +1078,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOr) {
 
   // 计算预期结果
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "88.1791579127312");
@@ -1069,6 +1100,7 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   input.dims = {CreateExpr(16), CreateExpr(32)};
   input.repeats = {CreateExpr(16), CreateExpr(32)};
   input.strides = {CreateExpr(32), CreateExpr(1)};
+  input.input_strides = {CreateExpr(32), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1078,14 +1110,16 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   output.dims = {CreateExpr(16), CreateExpr(32)};
   output.repeats = {CreateExpr(16), CreateExpr(32)};
   output.strides = {CreateExpr(32), CreateExpr(1)};
+  output.input_strides = {CreateExpr(32), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   
   // 验证结果
@@ -1106,10 +1140,11 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1123,10 +1158,11 @@ TEST_F(TestAscendcApiPerf, TestMoveEmptyOutput) {
   input_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -1148,10 +1184,11 @@ TEST_F(TestAscendcApiPerf, TestMoveUnsupportedDataType) {
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -1180,10 +1217,11 @@ TEST_F(TestAscendcApiPerf, TestMaximum) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maximum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1214,10 +1252,11 @@ TEST_F(TestAscendcApiPerf, TestMaxs) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maxs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1248,10 +1287,11 @@ TEST_F(TestAscendcApiPerf, TestMax) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Max";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1282,10 +1322,11 @@ TEST_F(TestAscendcApiPerf, TestMinimum) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Minimum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1316,10 +1357,11 @@ TEST_F(TestAscendcApiPerf, TestMins) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Mins";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1350,10 +1392,11 @@ TEST_F(TestAscendcApiPerf, TestMin) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Min";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1384,10 +1427,11 @@ TEST_F(TestAscendcApiPerf, TestMul) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Mul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1418,10 +1462,11 @@ TEST_F(TestAscendcApiPerf, TestMuls) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Muls";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1452,10 +1497,11 @@ TEST_F(TestAscendcApiPerf, TestNeg) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Neg";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1486,10 +1532,11 @@ TEST_F(TestAscendcApiPerf, TestReciprocal) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Reciprocal";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1520,10 +1567,11 @@ TEST_F(TestAscendcApiPerf, TestRelu) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Relu";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1554,10 +1602,11 @@ TEST_F(TestAscendcApiPerf, TestRsqrt) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Rsqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1588,10 +1637,11 @@ TEST_F(TestAscendcApiPerf, TestSelect) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1616,10 +1666,11 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMask) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -1648,10 +1699,11 @@ TEST_F(TestAscendcApiPerf, TestSigmoid) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1682,10 +1734,11 @@ TEST_F(TestAscendcApiPerf, TestSign) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sign";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1716,10 +1769,11 @@ TEST_F(TestAscendcApiPerf, TestSqrt) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1750,10 +1804,11 @@ TEST_F(TestAscendcApiPerf, TestSub) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sub";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1784,10 +1839,11 @@ TEST_F(TestAscendcApiPerf, TestSum) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1818,10 +1874,11 @@ TEST_F(TestAscendcApiPerf, TestTanh) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Tanh";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1852,10 +1909,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMax) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1886,10 +1944,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMin) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1920,10 +1979,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSum) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1954,10 +2014,11 @@ TEST_F(TestAscendcApiPerf, TestZerosLike) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ZerosLike";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -1986,10 +2047,11 @@ TEST_F(TestAscendcApiPerf, TestWhere) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Where";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2012,10 +2074,11 @@ TEST_F(TestAscendcApiPerf, TestConstant) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Constant";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2038,10 +2101,11 @@ TEST_F(TestAscendcApiPerf, TestReduction) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Reduction";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2064,10 +2128,11 @@ TEST_F(TestAscendcApiPerf, TestStoreReduce) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store_Reduction";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2090,10 +2155,11 @@ TEST_F(TestAscendcApiPerf, TestToType) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "To_Type";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2129,10 +2195,11 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmax) {
   auto expected_value = Add(cycles, CreateExpr(h));
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "FlashSoftmax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2170,10 +2237,11 @@ TEST_F(TestAscendcApiPerf, TestDropOut) {
   auto expected_value = Add(cycles, CreateExpr(h));
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Dropout";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2204,10 +2272,11 @@ TEST_F(TestAscendcApiPerf, TestMatMul) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "MatMul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2230,10 +2299,11 @@ TEST_F(TestAscendcApiPerf, TestCalcMean) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CalcMean";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2256,10 +2326,11 @@ TEST_F(TestAscendcApiPerf, TestCalcRstd) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CalcRstd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2282,10 +2353,11 @@ TEST_F(TestAscendcApiPerf, TestCalcY) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CalcY";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2308,10 +2380,11 @@ TEST_F(TestAscendcApiPerf, TestCalcMeanSlice) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CalcMeanSlice";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2334,10 +2407,11 @@ TEST_F(TestAscendcApiPerf, TestCalcRstdSlice) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CalcRstdSlice";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2360,10 +2434,11 @@ TEST_F(TestAscendcApiPerf, TestVFWelfordPart1Update) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VFWelfordPart1Update";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2386,10 +2461,11 @@ TEST_F(TestAscendcApiPerf, TestVFWelfordPart1Finalize) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VFWelfordPart1Finalize";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2412,10 +2488,11 @@ TEST_F(TestAscendcApiPerf, TestVFCalcYWelford) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VFCalcYWelford";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2444,10 +2521,11 @@ TEST_F(TestAscendcApiPerf, TestErf) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Erf";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2475,10 +2553,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "2113.36481142044");
@@ -2508,10 +2587,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "7183.13282108307");
@@ -2536,10 +2616,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge2) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2562,10 +2643,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge3) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2591,10 +2673,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleInvalidDims) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_GE(result, ge::SUCCESS);
 }
 
@@ -2619,10 +2702,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleUnsupportedType) {
   output_shapes[0].data_type_size = 4;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2648,10 +2732,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "7183.13282108307");
@@ -2682,10 +2767,11 @@ TEST_F(TestAscendcApiPerf, TestErfFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Erf";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -2712,10 +2798,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "67.1615731632008");
@@ -2746,10 +2833,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
   auto expected_value = output.dims[0] * (input.dims[1] * CreateExpr(k) + CreateExpr(h));
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "67.5690893734203");
@@ -2775,10 +2863,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.0291764239019");
@@ -2805,10 +2894,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerWithStride) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.1671440434225");
@@ -2836,10 +2926,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner2) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -2865,10 +2956,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerMerge) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.0291764239019");
@@ -2894,10 +2986,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "78.3254064690833");
@@ -2922,10 +3015,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "80.8968982696533");
@@ -2950,10 +3044,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "144.791696548462");
@@ -2969,10 +3064,11 @@ TEST_F(TestAscendcApiPerf, TestErfEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Erf";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -2990,10 +3086,11 @@ TEST_F(TestAscendcApiPerf, TestErfUnsupportedType) {
   output_shapes[0].data_type_size = 4;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Erf";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -3008,6 +3105,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
+  input.input_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -3016,14 +3114,16 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
+  output.input_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(8.47000026702881), Div(CreateExpr(24.1000003814697), blockdim));
@@ -3043,6 +3143,7 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
+  input.input_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3051,14 +3152,16 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
+  output.input_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
@@ -3078,10 +3181,11 @@ TEST_F(TestAscendcApiPerf, TestEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Add";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -3125,10 +3229,11 @@ TEST_F(TestAscendcApiPerf, TestAbsFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3145,6 +3250,7 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
+  input.input_strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
@@ -3153,14 +3259,16 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
+  output.input_strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
   auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
@@ -3192,10 +3300,11 @@ TEST_F(TestAscendcApiPerf, TestAddsFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Adds";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3224,10 +3333,11 @@ TEST_F(TestAscendcApiPerf, TestAddFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Add";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3256,10 +3366,11 @@ TEST_F(TestAscendcApiPerf, TestAndFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "And";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3288,10 +3399,11 @@ TEST_F(TestAscendcApiPerf, TestBroadCastOneDimFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3320,10 +3432,11 @@ TEST_F(TestAscendcApiPerf, TestDuplicateFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Duplicate";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3352,10 +3465,11 @@ TEST_F(TestAscendcApiPerf, TestExpFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Exp";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3384,10 +3498,11 @@ TEST_F(TestAscendcApiPerf, TestMaxsFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maxs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3416,10 +3531,11 @@ TEST_F(TestAscendcApiPerf, TestMaxFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Max";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3448,10 +3564,11 @@ TEST_F(TestAscendcApiPerf, TestMinsFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Mins";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3480,10 +3597,11 @@ TEST_F(TestAscendcApiPerf, TestMinFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Min";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3508,10 +3626,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndFloat32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "552.477502822876");
@@ -3536,10 +3655,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrFloat32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "544.283803939819");
@@ -3570,10 +3690,11 @@ TEST_F(TestAscendcApiPerf, TestMaximumFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maximum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3605,10 +3726,11 @@ TEST_F(TestAscendcApiPerf, TestMinimumFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Minimum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3639,10 +3761,11 @@ TEST_F(TestAscendcApiPerf, TestMulsFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Muls";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3673,10 +3796,11 @@ TEST_F(TestAscendcApiPerf, TestMulFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Mul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3707,10 +3831,11 @@ TEST_F(TestAscendcApiPerf, TestNegFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Neg";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3741,10 +3866,11 @@ TEST_F(TestAscendcApiPerf, TestReciprocalFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Reciprocal";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3775,10 +3901,11 @@ TEST_F(TestAscendcApiPerf, TestReluFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Relu";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3809,10 +3936,11 @@ TEST_F(TestAscendcApiPerf, TestRsqrtFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Rsqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3837,10 +3965,11 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskFloat32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -3869,10 +3998,11 @@ TEST_F(TestAscendcApiPerf, TestSigmoidFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3903,10 +4033,11 @@ TEST_F(TestAscendcApiPerf, TestSignFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sign";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3937,10 +4068,11 @@ TEST_F(TestAscendcApiPerf, TestSqrtFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -3971,10 +4103,11 @@ TEST_F(TestAscendcApiPerf, TestSubFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sub";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4005,10 +4138,11 @@ TEST_F(TestAscendcApiPerf, TestTanhFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Tanh";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4039,10 +4173,11 @@ TEST_F(TestAscendcApiPerf, TestSelectFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4073,10 +4208,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4107,10 +4243,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4141,10 +4278,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4175,10 +4313,11 @@ TEST_F(TestAscendcApiPerf, TestZerosLikeFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ZerosLike";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4209,10 +4348,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4239,10 +4379,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupported) {
   output_shapes.push_back(output);
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4272,10 +4413,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4306,10 +4448,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4340,10 +4483,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarLE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4374,10 +4518,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarNE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -4401,10 +4546,11 @@ TEST_F(TestAscendcApiPerf, TestMatMulInsufficientInputs) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "MatMul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4430,10 +4576,11 @@ TEST_F(TestAscendcApiPerf, TestMatMulMismatchedDimensions) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "MatMul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4459,10 +4606,11 @@ TEST_F(TestAscendcApiPerf, TestMatMulInvalidDimCount) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "MatMul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4476,10 +4624,11 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CopyL0CToL2";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4494,10 +4643,11 @@ TEST_F(TestAscendcApiPerf, TestCopyEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CopyL0CToL2";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4511,10 +4661,11 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_LoadTscm";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4529,10 +4680,11 @@ TEST_F(TestAscendcApiPerf, TestCopyGMtoL1EmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_LoadTscm";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4546,10 +4698,11 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_LoadA";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4564,10 +4717,11 @@ TEST_F(TestAscendcApiPerf, TestCopyFromL1EmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_LoadA";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4586,10 +4740,11 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInsufficientInputs) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_Mmad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4613,10 +4768,11 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeInvalidDimCount) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_Mmad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4630,10 +4786,11 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VectorCompute";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4648,10 +4805,11 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "VectorCompute";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4665,10 +4823,11 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Dropout";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4683,10 +4842,11 @@ TEST_F(TestAscendcApiPerf, TestDropoutComputeEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Dropout";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4700,10 +4860,11 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyInput) {
   output_shapes[0].dims = {CreateExpr(64), CreateExpr(128)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "FlashSoftmax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4718,10 +4879,11 @@ TEST_F(TestAscendcApiPerf, TestSoftmaxFlashV2EmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "FlashSoftmax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -4750,10 +4912,11 @@ TEST_F(TestAscendcApiPerf, TestMatMulHighDimensions) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "MatMul";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4769,6 +4932,7 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   input.dims = {CreateExpr(64), CreateExpr(128)};
   input.repeats = {CreateExpr(64), CreateExpr(128)};
   input.strides = {CreateExpr(128), CreateExpr(1)};
+  input.input_strides = {CreateExpr(128), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状
@@ -4777,6 +4941,7 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output.repeats = {CreateExpr(64), CreateExpr(128)};
   output.strides = {CreateExpr(128), CreateExpr(1)};
+  output.input_strides = {CreateExpr(128), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 测试所有可能的硬件位置组合
@@ -4801,13 +4966,14 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   };
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (size_t i = 0; i < locations.size(); i++) {
     input.loc = locations[i].first;
     output.loc = locations[i].second;
     
     auto perf = GetPerfFunc(op_types[i]);
-    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -4821,6 +4987,7 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeDifferentTypes) {
   std::vector<std::string> data_types = {"float16", "float32", "int8", "int32"};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (const auto& input_type : data_types) {
     for (const auto& output_type : data_types) {
@@ -4841,7 +5008,7 @@ TEST_F(TestAscendcApiPerf, TestVectorComputeDifferentTypes) {
 
       std::string op_type = "VectorCompute";
       auto perf = GetPerfFunc(op_type);
-      auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+      auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
       
       if (input_type == "float16" || input_type == "float32") {
         EXPECT_EQ(result, ge::SUCCESS);
@@ -4875,10 +5042,11 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeSpecialDims) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "T_Mmad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 
   // 测试3维输入
@@ -4893,7 +5061,7 @@ TEST_F(TestAscendcApiPerf, TestCubeComputeSpecialDims) {
   input_shapes.push_back(input_b);
   output_shapes.push_back(output);
   
-  result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4917,10 +5085,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastSpecialDims) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 
   // 测试3维到4维广播
@@ -4933,7 +5102,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastSpecialDims) {
   input_shapes.push_back(input);
   output_shapes.push_back(output);
   
-  result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -4952,6 +5121,7 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
   };
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (const auto& type_size : type_sizes) {
     input_shapes.clear();
@@ -4964,6 +5134,7 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     input.dims = {CreateExpr(64), CreateExpr(128)};
     input.repeats = {CreateExpr(64), CreateExpr(128)};
     input.strides = {CreateExpr(128), CreateExpr(1)};
+    input.input_strides = {CreateExpr(128), CreateExpr(1)};
     input.loc = att::HardwareDef::GM;
     input_shapes.push_back(input);
 
@@ -4974,13 +5145,14 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     output.dims = {CreateExpr(64), CreateExpr(128)};
     output.repeats = {CreateExpr(64), CreateExpr(128)};
     output.strides = {CreateExpr(128), CreateExpr(1)};
+    output.input_strides = {CreateExpr(128), CreateExpr(1)};
     output.loc = att::HardwareDef::UB;
     output_shapes.push_back(output);
 
     // 测试Load
     std::string op_type = "Load";
     auto perf = GetPerfFunc(op_type);
-    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
     
     EXPECT_EQ(result, ge::SUCCESS);
 
@@ -4990,7 +5162,7 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     
     op_type = "Store";
     perf = GetPerfFunc(op_type);
-    result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+    result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
     
     EXPECT_EQ(result, ge::SUCCESS);
   }
@@ -5005,6 +5177,7 @@ TEST_F(TestAscendcApiPerf, TestMatMulDifferentTypes) {
   std::vector<std::string> data_types = {"float16", "float32", "int8", "int32"};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (const auto& type_a : data_types) {
     for (const auto& type_b : data_types) {
@@ -5031,7 +5204,7 @@ TEST_F(TestAscendcApiPerf, TestMatMulDifferentTypes) {
 
       std::string op_type = "MatMul";
       auto perf = GetPerfFunc(op_type);
-      auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+      auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
       
       if (type_a == "float16" && type_b == "float16") {
         EXPECT_EQ(result, ge::SUCCESS);
@@ -5056,6 +5229,7 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmaxDifferentDims) {
   };
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (const auto& dims : dim_combinations) {
     input_shapes.clear();
@@ -5075,7 +5249,7 @@ TEST_F(TestAscendcApiPerf, TestFlashSoftmaxDifferentDims) {
 
     std::string op_type = "FlashSoftmax";
     auto perf = GetPerfFunc(op_type);
-    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -5094,6 +5268,7 @@ TEST_F(TestAscendcApiPerf, TestDropOutDifferentDims) {
   };
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   for (const auto& dims : dim_combinations) {
     input_shapes.clear();
@@ -5113,7 +5288,7 @@ TEST_F(TestAscendcApiPerf, TestDropOutDifferentDims) {
 
     std::string op_type = "Dropout";
     auto perf = GetPerfFunc(op_type);
-    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+    auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
     EXPECT_EQ(result, ge::SUCCESS);
   }
 }
@@ -5135,10 +5310,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5152,10 +5328,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5172,10 +5349,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5189,10 +5367,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5206,10 +5385,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5226,10 +5406,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5243,10 +5424,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5260,10 +5442,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5280,10 +5463,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5297,10 +5481,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5314,10 +5499,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5334,10 +5520,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5351,10 +5538,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5368,10 +5556,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5388,10 +5577,11 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "WholeReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5405,10 +5595,11 @@ TEST_F(TestAscendcApiPerf, TestSelectEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5422,10 +5613,11 @@ TEST_F(TestAscendcApiPerf, TestSelectEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5442,10 +5634,11 @@ TEST_F(TestAscendcApiPerf, TestSelectUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5459,10 +5652,11 @@ TEST_F(TestAscendcApiPerf, TestTanhEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Tanh";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5476,10 +5670,11 @@ TEST_F(TestAscendcApiPerf, TestTanhEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Tanh";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5496,10 +5691,11 @@ TEST_F(TestAscendcApiPerf, TestTanhUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Tanh";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5513,10 +5709,11 @@ TEST_F(TestAscendcApiPerf, TestSubEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sub";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5530,10 +5727,11 @@ TEST_F(TestAscendcApiPerf, TestSubEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sub";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5550,10 +5748,11 @@ TEST_F(TestAscendcApiPerf, TestSubUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sub";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5567,10 +5766,11 @@ TEST_F(TestAscendcApiPerf, TestSqrtEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5584,10 +5784,11 @@ TEST_F(TestAscendcApiPerf, TestSqrtEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5604,10 +5805,11 @@ TEST_F(TestAscendcApiPerf, TestSqrtUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5621,10 +5823,11 @@ TEST_F(TestAscendcApiPerf, TestSignEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sign";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5638,10 +5841,11 @@ TEST_F(TestAscendcApiPerf, TestSignEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sign";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5658,10 +5862,11 @@ TEST_F(TestAscendcApiPerf, TestSignUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sign";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5675,10 +5880,11 @@ TEST_F(TestAscendcApiPerf, TestSigmoidEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5692,10 +5898,11 @@ TEST_F(TestAscendcApiPerf, TestSigmoidEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5712,10 +5919,11 @@ TEST_F(TestAscendcApiPerf, TestSigmoidUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Sigmoid";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5729,10 +5937,11 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5746,10 +5955,11 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5766,10 +5976,11 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5783,10 +5994,11 @@ TEST_F(TestAscendcApiPerf, TestRsqrtEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Rsqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5800,10 +6012,11 @@ TEST_F(TestAscendcApiPerf, TestRsqrtEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Rsqrt";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5817,10 +6030,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5834,10 +6048,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5854,10 +6069,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -5871,10 +6087,11 @@ TEST_F(TestAscendcApiPerf, TestLoadApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5887,10 +6104,11 @@ TEST_F(TestAscendcApiPerf, TestLoadApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -5911,14 +6129,48 @@ TEST_F(TestAscendcApiPerf, TestLoadApiUnsupportedType) {
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
-TEST_F(TestAscendcApiPerf, TestLoadApiForType) {
+TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0t_size = CreateExpr("z0t_size");
+  Expr z1t_size = CreateExpr("z1t_size");
+
+  input_shapes[0].data_type = "float32";
+  input_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
+  input_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  input_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
+  output_shapes[0].data_type = "float32";
+  output_shapes[0].repeats = {z0t_size, z1t_size, CreateExpr(64)};
+  output_shapes[0].input_strides = {z0t_size * CreateExpr(64), CreateExpr(64), CreateExpr(1)};
+  output_shapes[0].strides = {CreateExpr(64), CreateExpr(4096), CreateExpr(1)};
+  input_shapes[0].data_type_size = 2;
+  output_shapes[0].data_type_size = 2;
+
+  std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Load";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = pipe_res[PipeType::AIV_MTE2];
+  // 存在外抛
+  EXPECT_FALSE(tenary_ops.empty());
+  auto iter = tenary_ops.find(res);
+  EXPECT_TRUE(iter != tenary_ops.end());
+  EXPECT_EQ(iter->second.tenary_op.GetStr(),
+            "TenaryOp(z1t_size < z0t_size, (((256 * z0t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * z1t_size), (((256 * z1t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * z0t_size))");
+}
+
+TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
   Expr z0z1t_size = CreateExpr("z0z1t_size");
@@ -5927,26 +6179,35 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForType) {
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
-  // 连续 {true, false, true, true}}
+  // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
+                             ge::sym::kSymbolOne};
+  input_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
                              ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
   output_shapes[0].strides = {CreateExpr(7 * 40 * 34), CreateExpr(40 * 34), z4t_size, CreateExpr(7),
                              ge::sym::kSymbolOne};
+  output_shapes[0].input_strides = {z4t_size * CreateExpr(7 * 7 * 34), z4t_size * CreateExpr(7 * 34), z4t_size * CreateExpr(7), CreateExpr(7),
+                             ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Load";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_MTE2];
   // 外抛for循环
-  EXPECT_EQ(Str(res), "(((76160 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 7 * z0z1t_size)");
+  EXPECT_FALSE(tenary_ops.empty());
+  auto iter = tenary_ops.find(res);
+  EXPECT_TRUE(iter != tenary_ops.end());
+  EXPECT_EQ(iter->second.tenary_op.GetStr(),
+            "TenaryOp(34 < (7 * z0z1t_size), (((392 * z0z1t_size * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 34), (((1904 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 7 * z0z1t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -5958,26 +6219,28 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  // 连续 {true, false, true, true}}
+  // 连续 {true, false, true, true}
   input_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  input_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
-  // 连续 {true, false, true, true}}
+  // 连续 {true, false, true, true}
   output_shapes[0].strides = {CreateExpr(7 * 40) * z6t_size, CreateExpr(40) * z6t_size, z6t_size, ge::sym::kSymbolOne};
+  output_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_MTE3];
   EXPECT_EQ(Str(res),
-            "(((z6t_size * z6t_size) * 2240 * z0z1t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + "
-            "12.0900001525879)");
+            "((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)");
 }
 
 // 测试 StoreApi API 边界条件
@@ -5990,10 +6253,11 @@ TEST_F(TestAscendcApiPerf, TestStoreApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6007,10 +6271,11 @@ TEST_F(TestAscendcApiPerf, TestStoreApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6031,10 +6296,11 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUnsupportedType) {
   output_shapes[0].data_type_size = 8;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Store";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6048,10 +6314,11 @@ TEST_F(TestAscendcApiPerf, TestAbsApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6065,10 +6332,11 @@ TEST_F(TestAscendcApiPerf, TestAbsApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6085,10 +6353,11 @@ TEST_F(TestAscendcApiPerf, TestAbsApiUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6102,10 +6371,11 @@ TEST_F(TestAscendcApiPerf, TestAddsApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Adds";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6119,10 +6389,11 @@ TEST_F(TestAscendcApiPerf, TestAddsApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Adds";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6139,10 +6410,11 @@ TEST_F(TestAscendcApiPerf, TestAddsApiUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Adds";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6156,10 +6428,11 @@ TEST_F(TestAscendcApiPerf, TestAddApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Add";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6173,10 +6446,11 @@ TEST_F(TestAscendcApiPerf, TestAddApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Add";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6193,10 +6467,11 @@ TEST_F(TestAscendcApiPerf, TestAddApiUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Add";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6210,10 +6485,11 @@ TEST_F(TestAscendcApiPerf, TestAndApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "And";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6227,10 +6503,11 @@ TEST_F(TestAscendcApiPerf, TestAndApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "And";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6247,10 +6524,11 @@ TEST_F(TestAscendcApiPerf, TestAndApiUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "And";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6264,10 +6542,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6281,10 +6560,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6301,10 +6581,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6318,10 +6599,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6335,10 +6617,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6355,10 +6638,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6372,10 +6656,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6389,10 +6674,11 @@ TEST_F(TestAscendcApiPerf, TestBroadcastApiEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6407,10 +6693,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6424,10 +6711,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6444,10 +6732,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6461,10 +6750,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6478,10 +6768,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6498,10 +6789,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6515,10 +6807,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6532,10 +6825,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6552,10 +6846,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarGT";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6569,10 +6864,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarLE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6586,10 +6882,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarLE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6606,10 +6903,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarLE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6623,10 +6921,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarNE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6640,10 +6939,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarNE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6660,10 +6960,11 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CompareScalarNE";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6677,10 +6978,11 @@ TEST_F(TestAscendcApiPerf, TestDivEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6694,10 +6996,11 @@ TEST_F(TestAscendcApiPerf, TestDivEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6714,10 +7017,11 @@ TEST_F(TestAscendcApiPerf, TestDivUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Div";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6730,10 +7034,11 @@ TEST_F(TestAscendcApiPerf, TestDuplicateEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Duplicate";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6747,10 +7052,11 @@ TEST_F(TestAscendcApiPerf, TestDuplicateEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Duplicate";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6767,10 +7073,11 @@ TEST_F(TestAscendcApiPerf, TestDuplicateUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Duplicate";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6785,10 +7092,11 @@ TEST_F(TestAscendcApiPerf, TestErfEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Erf";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 // 测试 Exp API 边界条件
@@ -6801,10 +7109,11 @@ TEST_F(TestAscendcApiPerf, TestExpEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Exp";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6818,10 +7127,11 @@ TEST_F(TestAscendcApiPerf, TestExpEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Exp";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6838,10 +7148,11 @@ TEST_F(TestAscendcApiPerf, TestExpUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Exp";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6855,10 +7166,11 @@ TEST_F(TestAscendcApiPerf, TestMaxsEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maxs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6872,10 +7184,11 @@ TEST_F(TestAscendcApiPerf, TestMaxsEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maxs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6892,10 +7205,11 @@ TEST_F(TestAscendcApiPerf, TestMaxsUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Maxs";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6909,10 +7223,11 @@ TEST_F(TestAscendcApiPerf, TestMaxEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Max";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6926,10 +7241,11 @@ TEST_F(TestAscendcApiPerf, TestMaxEmptyDims) {
   output_shapes[0].data_type = "float16";
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Max";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6946,10 +7262,11 @@ TEST_F(TestAscendcApiPerf, TestMaxUnsupportedType) {
   output_shapes[0].data_type_size = 1;
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Max";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
@@ -6963,10 +7280,11 @@ TEST_F(TestAscendcApiPerf, TestMinsEmptyInput) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Mins";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -6988,10 +7306,11 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   auto expected_value = CreateExpr(1);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "UnitMTE1";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AICORE_MTE1];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7014,10 +7333,11 @@ TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceAny";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.478002905846");
@@ -7040,10 +7360,11 @@ TEST_F(TestAscendcApiPerf, TestReduceMaxPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.478002905846");
@@ -7066,10 +7387,11 @@ TEST_F(TestAscendcApiPerf, TestReduceAllPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceAll";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.362982153893");
@@ -7092,10 +7414,11 @@ TEST_F(TestAscendcApiPerf, TestReduceMinPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "612.362982153893");
@@ -7118,10 +7441,11 @@ TEST_F(TestAscendcApiPerf, TestReduceSumPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceSum";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "504.153908845037");
@@ -7144,10 +7468,11 @@ TEST_F(TestAscendcApiPerf, TestReduceProdPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceProd";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "536.264096941799");
@@ -7170,10 +7495,11 @@ TEST_F(TestAscendcApiPerf, TestReduceMeanPerf) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "ReduceMean";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "527.964508138597");
@@ -7196,10 +7522,11 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMax) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "BlockReduceMax";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "1112.00416696072");
@@ -7222,10 +7549,11 @@ TEST_F(TestAscendcApiPerf, TestBlockReduceMin) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "BlockReduceMin";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "1112.00916612148");
@@ -7248,10 +7576,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalNot) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "LogicalNot";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "105.123966054297");
@@ -7280,10 +7609,11 @@ TEST_F(TestAscendcApiPerf, TestOrUint16) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Or";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7298,10 +7628,11 @@ TEST_F(TestAscendcApiPerf, TestOrEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;  
   std::string op_type = "Or";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -7328,10 +7659,11 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat16) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CopyUbtoUb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7360,10 +7692,11 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CopyUbtoUb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7378,10 +7711,11 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "CopyUbtoUb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -7408,10 +7742,11 @@ TEST_F(TestAscendcApiPerf, TestBrcbFloat16) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Brcb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7440,10 +7775,11 @@ TEST_F(TestAscendcApiPerf, TestBrcb32) {
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Brcb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
@@ -7458,10 +7794,11 @@ TEST_F(TestAscendcApiPerf, TestBrcbEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Brcb";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -7485,10 +7822,11 @@ TEST_F(TestAscendcApiPerf, TestGatherFloat16) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Gather";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res1 = pipe_res[PipeType::AIV_VEC];
   Expr res2 = pipe_res[PipeType::AIV_MTE2];
   EXPECT_EQ(result, ge::SUCCESS);
@@ -7518,10 +7856,11 @@ TEST_F(TestAscendcApiPerf, TestGather32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Gather";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res1 = pipe_res[PipeType::AIV_VEC];
   Expr res2 = pipe_res[PipeType::AIV_MTE2];
   EXPECT_EQ(result, ge::SUCCESS);
@@ -7540,10 +7879,11 @@ TEST_F(TestAscendcApiPerf, TestGatherEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "Gather";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }
 
@@ -7563,10 +7903,11 @@ TEST_F(TestAscendcApiPerf, TestRemovePadFloat16) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "RemovePad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   std::cout << Str(res) << std::endl;
@@ -7589,10 +7930,11 @@ TEST_F(TestAscendcApiPerf, TestRemovePad32) {
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "RemovePad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   std::cout << Str(res) << std::endl;
@@ -7608,9 +7950,10 @@ TEST_F(TestAscendcApiPerf, TestRemovePadEmptyInputShapes) {
   output_shapes[0].dims = {CreateExpr(10)};
   
   std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
   ge::AscNodePtr node_ptr;
   std::string op_type = "RemovePad";
   auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res, tenary_ops);
   EXPECT_NE(result, ge::SUCCESS);
 }

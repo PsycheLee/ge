@@ -30,7 +30,7 @@ class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~PipePerfExpr() = default;
-  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, ExeTime, ExprCmp> &exe_times);
+  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
 private:
   // 把tensor信息转换为tensor shape
@@ -38,17 +38,17 @@ private:
                          std::vector<TensorShapeInfo> &output_dims) const;
 
   // 获取node 性能计算表达式
-  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
+  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
   
   // 获取node loop times
-  ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, ExeTime &cur_exe_time) const;
+  ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const;
 
   ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const;
   
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
   ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                           std::map<uint32_t, HardwareDef> &buffer_map);
+                           std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 
   // 判断node是否涉及L2， broadcast场景
   bool CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<TensorPtr> &l2_inputs,

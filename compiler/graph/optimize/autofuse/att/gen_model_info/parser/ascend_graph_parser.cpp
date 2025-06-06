@@ -455,6 +455,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
     auto axis_stride = tensor_attr.strides[axis_index];
     tensor->repeat.emplace_back(axis_repeat);
     tensor->stride.emplace_back(axis_stride);
+    tensor->input_stride.emplace_back(axis_stride);
     if (tensor->loc == HardwareDef::GM) {
       tensor->gm_stride.emplace_back(axis_stride);
     }

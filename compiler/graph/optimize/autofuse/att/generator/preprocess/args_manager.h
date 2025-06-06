@@ -184,11 +184,11 @@ public:
   /**
    * @brief 获取执行次数表达式替换表
    */
-  std::vector<std::pair<Expr, Expr>> GetExeTimeReplaceVars() const;
+  std::vector<std::pair<Expr, Expr>> GetTenaryOpReplaceVars() const;
   /**
    * @brief 获取执行次数表达式参数集
    */
-  std::map<Expr, std::vector<Expr>, ExprCmp> GetExeTimeRelatedVars() const;
+  std::map<Expr, std::vector<Expr>, ExprCmp> GetTenaryOpRelatedVars() const;
   /**
   * @brief 获取多核头开销
    */
@@ -242,7 +242,7 @@ private:
   ExprExprMap ori_var_max_values_;
   ExprExprMap ori_var_align_values_;
   ExprExprMap replaced_var_init_values_;
-  std::map<Expr, ExeTime, ExprCmp> exe_time_;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_op_;
 };
 bool GetNewVarsInExpr(const Expr &expr, const ExprExprMap &new_expr_replacements, std::vector<Expr> &expr_args);
 bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos);

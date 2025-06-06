@@ -53,9 +53,9 @@ ge::Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<H
   return ge::SUCCESS;
 }
 
-ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object, std::map<Expr, ExeTime, ExprCmp> &exe_times) {
+ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   PipePerfExpr pipe_perf(tuning_space_);
-  GE_ASSERT_SUCCESS(pipe_perf.GetPerfExpr(pipe_perf_object, exe_times), "Get tiling performance failed.");
+  GE_ASSERT_SUCCESS(pipe_perf.GetPerfExpr(pipe_perf_object, tenary_ops), "Get tiling performance failed.");
   return ge::SUCCESS;
 }
 
@@ -262,7 +262,7 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(GetCoreConstraint(model_info.hardware_cons), "Get core constraints failed.");
   GELOGD("Get core constraints success.");
 
-  GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.exe_time_map), "Get perf objects failed.");
+  GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects, model_info.tenary_op_map), "Get perf objects failed.");
   GELOGD("Get perf objects success.");
 
   GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
