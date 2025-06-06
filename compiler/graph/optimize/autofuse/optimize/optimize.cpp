@@ -55,15 +55,15 @@ const std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = 
     {Gt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
     {Le::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
     {Lt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Sub::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Div::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {TrueDiv::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {LogicalAnd::Type, {{0, 1}, {1}, true}},       // API只支持索引1是scalar，调换两个输入不影响结果
-    {LogicalOr::Type, {{0, 1}, {1}, true}},        // API只支持索引1是scalar，调换两个输入不影响结果
+    {Sub::Type, {{1}, {1}, false}},           // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Div::Type, {{1}, {1}, false}},           // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {TrueDiv::Type, {{1}, {1}, false}},       // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {LogicalAnd::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
+    {LogicalOr::Type, {{0, 1}, {1}, true}},   // API只支持索引1是scalar，调换两个输入不影响结果
     {ClipByValue::Type, {{0, 1, 2}, {0, 1, 2}, false}},
-    {Pow::Type, {{1, 2}, {1, 2}, false}},     // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Where::Type, {{1, 2}, {1, 2}, false}},   // API同时支持索引1和2是scalar
-    {Select::Type, {{1, 2}, {1, 2}, false}},  // API同时支持索引1和2是scalar
+    {Pow::Type, {{0, 1}, {0, 1}, false}},     // API同时支持索引0和1是scalar，不支持调换顺序
+    {Where::Type, {{1, 2}, {1, 2}, false}},   // API同时支持索引1和2是scalar，不支持调换顺序
+    {Select::Type, {{1, 2}, {1, 2}, false}},  // API同时支持索引1和2是scalar，不支持调换顺序
 };
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id, const int64_t post_id) {
