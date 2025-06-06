@@ -1048,7 +1048,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
 
 Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
                                        const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
-                                       std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
+                                       std::set<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
   const auto size = store_peer_node->GetAllOutDataAnchors().size();
   GE_ASSERT_TRUE(size > 0U);
   std::vector<int32_t> node_output_map(size, -1);
@@ -1086,7 +1086,7 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node
     GELOGI("delete load node %s(%s), input map {}, output map %s.", load_node->GetNamePtr(),
            load_node->GetType().c_str(), AutofuseUtils::VectorToStr(node_output_map).c_str());
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(store_peer_node, load_node, {}, node_output_map));
-    del_output_and_store_nodes.push_back(load_node);
+    del_output_and_store_nodes.insert(load_node);
   }
   return SUCCESS;
 }

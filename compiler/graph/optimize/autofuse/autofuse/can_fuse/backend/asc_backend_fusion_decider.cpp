@@ -237,8 +237,8 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
     }
     subgraph1->AddNode(node);
   }
-  std::vector<NodePtr> del_data_nodes;
-  std::vector<NodePtr> del_output_and_store_nodes;
+  std::set<NodePtr> del_data_nodes;
+  std::set<NodePtr> del_output_and_store_nodes;
   // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
   bool has_vertical = BackendUtils::HasSliceVertical(node1, node2);
   if (!has_vertical) {
@@ -252,7 +252,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
       // 完全相同的data或者只有一个是view才能合并，包括repeat和strides也要相同，如果不同需要回退接口融合的map信息，保证每个data都有正确的输入
       if (BackendUtils::TryAscDataNodeMerge(node1, node2, data1, data2)) {
         GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
-        del_data_nodes.push_back(data2);
+        del_data_nodes.insert(data2);
       } else {
         // 如果不能合并，需要回退映射关系，后面生成的融合节点的输入anchor才能正确
         GELOGW("data nodes can't merge, need rollback node2 input map info.");
@@ -488,7 +488,7 @@ Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const N
 
 Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2,
     std::vector<ge::NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
-    std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) const {
+    std::set<NodePtr> &del_data_nodes, std::set<NodePtr> &del_output_and_store_nodes, bool is_reduction) const {
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
     // 把data的输出achor和netoutput的peer out anchor replace
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.first) < outputs.size(), " size %zu VS size %zu.",
@@ -511,11 +511,11 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const 
     auto store_peer_node = in_anchor_peer->GetOwnerNode();
     GE_ASSERT_NOTNULL(store_peer_node);
     GE_ASSERT_SUCCESS(LinkDataNode(store_in_anchor, data_node, node_fuse_info.IsSingleReference(subgraph_link.first)));
-    del_data_nodes.push_back(data_node);
+    del_data_nodes.insert(data_node);
     // 单输出才需要删除store
     if (node_fuse_info.IsSingleReference(subgraph_link.first)) {
-      del_output_and_store_nodes.push_back(store_node);
-      del_output_and_store_nodes.push_back(output_node);
+      del_output_and_store_nodes.insert(store_node);
+      del_output_and_store_nodes.insert(output_node);
     }
     // 删除无效的load节点
     GE_ASSERT_SUCCESS(BackendUtils::DeleteInvalidLoad(node1, node2, store_peer_node, in_anchor_peer, data_node,
@@ -527,7 +527,7 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const 
 Status AscBackendFusionDecider::LinkSubGraphNode(const NodePtr &subgraph_netoutput,
                                                  const ComputeGraph::Vistor<NodePtr> &inputs,
                                                  const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map,
-                                                 std::vector<NodePtr> &del_data_nodes) const {
+                                                 std::set<NodePtr> &del_data_nodes) const {
   for (const auto &subgraph_link : subgraph_link_map) {
     // 把data的输出achor和netoutput的peer out anchor replace
     auto netoutput_in_anchor = subgraph_netoutput->GetInDataAnchor(subgraph_link.first);
@@ -537,13 +537,13 @@ Status AscBackendFusionDecider::LinkSubGraphNode(const NodePtr &subgraph_netoutp
     auto data_node = inputs.at(subgraph_link.second);
     GE_ASSERT_NOTNULL(data_node);
     GE_ASSERT_SUCCESS(LinkDataNode(netoutput_in_anchor, data_node));
-    del_data_nodes.push_back(data_node);
+    del_data_nodes.insert(data_node);
   }
   return SUCCESS;
 }
 
 Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                                              const NodeFuseInfo &node_fuse_info) const {
+                                              const NodeFuseInfo &node_fuse_info, const bool has_slice_vertical) const {
   const auto subgraph1_input_nodes = subgraph1->GetInputNodes();
   GE_ASSERT_EQ(subgraph1_input_nodes.size(), static_cast<size_t>(node_fuse_info.GetNode1InDataSize()));
   const auto subgraph2_input_nodes = subgraph2->GetInputNodes();
@@ -566,17 +566,19 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
     }
     subgraph1->AddNode(node);
   }
-  std::vector<NodePtr> del_data_nodes;
-  // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
-  for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
-    GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), " size %zu VS size %zu.",
-                   same_input.first, subgraph1_input_nodes.size());
-    GE_ASSERT_TRUE(static_cast<size_t>(same_input.second) < subgraph2_input_nodes.size(), " size %zu VS size %zu.",
-                   same_input.second, subgraph2_input_nodes.size());
-    const auto data1 = subgraph1_input_nodes.at(same_input.first);
-    const auto data2 = subgraph2_input_nodes.at(same_input.second);
-    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
-    del_data_nodes.push_back(data2);
+  std::set<NodePtr> del_data_nodes;
+  if (!has_slice_vertical) {
+    // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
+    for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
+      GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), " size %zu VS size %zu.",
+                     same_input.first, subgraph1_input_nodes.size());
+      GE_ASSERT_TRUE(static_cast<size_t>(same_input.second) < subgraph2_input_nodes.size(), " size %zu VS size %zu.",
+                     same_input.second, subgraph2_input_nodes.size());
+      const auto data1 = subgraph1_input_nodes.at(same_input.first);
+      const auto data2 = subgraph2_input_nodes.at(same_input.second);
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
+      del_data_nodes.insert(data2);
+    }
   }
   // 处理node1的输出链接node2
   GE_ASSERT_GRAPH_SUCCESS(LinkSubGraphNode(subgraph1_netoutput, subgraph2_input_nodes,
@@ -712,6 +714,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
   auto merged_subgraph = subgraph1;
   auto to_be_merged_subgraph = subgraph2;
 
+  const bool has_slice_vertical = BackendUtils::HasSliceVertical(node1, node2);
   // 如果一个node是AscBackend type, 先创建一个子图，再做合并，合并逻辑归一
   if (node1->GetType() == kAscBackendType) {
     merged_subgraph =
@@ -742,7 +745,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
     GELOGI("node %s(%s) and node %s(%s) possible fuse again.", node_pair.first->GetNamePtr(),
            node_pair.first->GetType().c_str(), node_pair.second->GetNamePtr(), node_pair.second->GetType().c_str());
   }
-  GE_ASSERT_SUCCESS(MergeSubGraph(merged_subgraph, to_be_merged_subgraph, node_fuse_info));
+  GE_ASSERT_SUCCESS(MergeSubGraph(merged_subgraph, to_be_merged_subgraph, node_fuse_info, has_slice_vertical));
   GELOGI("AscBackendGraphFuse: merged AscBackend node graph: %s, parent node: %s(%s).",
          merged_subgraph->GetName().c_str(), fused_node->GetNamePtr(), fused_node->GetType().c_str());
 

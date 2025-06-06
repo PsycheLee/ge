@@ -142,7 +142,7 @@ class BackendUtils {
    */
   static Status DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
                                   const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
-                                  std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction);
+                                  std::set<NodePtr> &del_output_and_store_nodes, bool is_reduction);
 
   /**
    * 该函数为子图（sub_graph）创建输入数据节点，并将这些数据节点与指定的节点（node）连接。

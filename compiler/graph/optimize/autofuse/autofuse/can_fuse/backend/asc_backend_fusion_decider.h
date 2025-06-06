@@ -230,7 +230,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 如果合并成功，返回SUCCESS；否则返回相应的错误码
    */
   Status MergeSubGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                       const NodeFuseInfo &node_fuse_info) const;
+                       const NodeFuseInfo &node_fuse_info, const bool has_slice_vertical) const;
 
   /**
    * 将子图的netoutput节点与输入节点进行连接，并记录需要删除的data节点
@@ -243,7 +243,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status LinkSubGraphNode(const NodePtr &subgraph_netoutput, const ComputeGraph::Vistor<NodePtr> &inputs,
                           const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map,
-                          std::vector<NodePtr> &del_data_nodes) const;
+                          std::set<NodePtr> &del_data_nodes) const;
 
   /**
    * 该函数根据子图链接映射关系，将子图的输出节点（store_node）与输入节点（data_node）进行链接，并记录需要删除的节点
@@ -259,7 +259,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2, std::vector<NodePtr> &outputs,
                              const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
-                             std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes,
+                             std::set<NodePtr> &del_data_nodes, std::set<NodePtr> &del_output_and_store_nodes,
                              bool is_reduction) const;
 
   /**

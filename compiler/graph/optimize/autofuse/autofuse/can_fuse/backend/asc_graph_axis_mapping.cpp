@@ -106,7 +106,7 @@ Status NodeFuseInfo::GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2
       auto node2_peer_out_anchor = node2_in_anchor->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(node2_peer_out_anchor);
       // 如果node1和node2的输入来自同一个节点的输出，fuse node只使用node1的，做多引用的合并
-      if (node1_peer_out_anchor == node2_peer_out_anchor) {
+      if (node1_peer_out_anchor == node2_peer_out_anchor && !BackendUtils::HasSliceVertical(node1, node2)) {
         node2_map[node2_input] = -1;
       }
       // node1是node2的祖先，node2的输入无效
