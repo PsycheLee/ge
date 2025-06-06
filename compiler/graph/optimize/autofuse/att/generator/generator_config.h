@@ -49,7 +49,7 @@ struct TilingCodeGenConfig {
     bool do_variable_replace{false};
     // 临时配置，用于控制变量替换是否开关
     double ub_threshold{0.2};
-    double corenum_threshold{0.4};
+    double corenum_threshold{0.05};
     TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;

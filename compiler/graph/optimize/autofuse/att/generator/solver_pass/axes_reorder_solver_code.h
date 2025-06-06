@@ -101,8 +101,8 @@ inline std::string GenAxesReorderSolverInput() {
   codes += "  uint32_t local_buffer_vars_size = 0u;\n";
   codes += "  uint32_t all_cons_size = 0u;\n";
   codes += "  double ub_threshold = 0.2f;\n";
-  codes += "  double corenum_threshold = 0.4f;\n";
-  codes += "  double perf_threshold = 5000.0f;\n";
+  codes += "  double corenum_threshold = 0.05f;\n";
+  codes += "  double perf_threshold = 3503.0f;\n";
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";
@@ -529,7 +529,7 @@ inline std::string GenAxesReorderRun() {
   codes += "    OP_LOGW(OP_NAME, \"autotune multicore tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
-  codes += "    input_.corenum_threshold += 0.2;\n";
+  codes += "    input_.corenum_threshold += 0.05;\n";
   codes +="   }\n";
   codes += "  return true;\n";
   codes += "}\n";
