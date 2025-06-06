@@ -31,10 +31,10 @@ constexpr size_t kShapeDataTypeAttrIndex = 0U;
 ge::graphStatus GetOutputDataType(const KernelContext *context, ge::DataType &out_data_type) {
   const auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   const auto compute_node_info = extend_context->GetComputeNodeInfo();
-  GE_ASSERT_NOTNULL(compute_node_info, "%s node info not exist", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(compute_node_info, "%s node info does not exist", extend_context->GetKernelName());
   const auto attrs = compute_node_info->GetAttrs();
   const int32_t *const data_type = attrs->GetAttrPointer<int32_t>(kShapeDataTypeAttrIndex);
-  GE_ASSERT_NOTNULL(data_type, "%s dtype not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(data_type, "%s dtype does not exist, ", extend_context->GetKernelName());
   out_data_type = static_cast<ge::DataType>(*data_type);
   return ge::GRAPH_SUCCESS;
 }

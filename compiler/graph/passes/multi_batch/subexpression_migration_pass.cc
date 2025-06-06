@@ -341,9 +341,9 @@ bool SubexpressionMigrationPass::IsParallelNodeSame(
     }
     const auto &in_anchor = in_anchors.at(anchor_idx);
     if (in_anchor == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%u anchor not exist in out:%u data anchor's peer of node:%s(%s)",
+      REPORT_INNER_ERROR("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
                          node_idx, kDataOutIndex, work_data->GetName().c_str(), work_data->GetType().c_str());
-      GELOGE(FAILED, "[Check][Param] Index:%u anchor not exist in out:%u data anchor's peer of node:%s(%s)",
+      GELOGE(FAILED, "[Check][Param] Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
              node_idx, kDataOutIndex, work_data->GetName().c_str(), work_data->GetType().c_str());
       return false;
     }
@@ -672,9 +672,9 @@ Status SubexpressionMigrationPass::MoveNodeToParent(
     const auto &in_anchors = out_anchor->GetPeerInDataAnchors();
     const auto &in_anchor = in_anchors.at(anchor_idx);
     if (in_anchor == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Index:%u anchor not exist in out:%u data anchor's peer of node:%s(%s)",
+      REPORT_INNER_ERROR("E19999", "Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
                          anchor_idx, kDataOutIndex, base_data->GetName().c_str(), base_data->GetType().c_str());
-      GELOGE(FAILED, "[Check][Param] Index:%u anchor not exist in out:%u data anchor's peer of node:%s(%s)",
+      GELOGE(FAILED, "[Check][Param] Index:%u anchor does not exist in out:%u data anchor's peer of node:%s(%s)",
              anchor_idx, kDataOutIndex, base_data->GetName().c_str(), base_data->GetType().c_str());
       return FAILED;
     }

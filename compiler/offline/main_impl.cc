@@ -1141,7 +1141,7 @@ void LoadModelParserLib(std::string caffe_parser_path) {
     }
     GELOGI("plugin load libfmk_onnx_parser.so success.");
   } else {
-    GELOGW("Framework:%s is not support.",
+    GELOGW("Framework:%s is not supported.",
            TypeUtilsInner::FmkTypeToSerialString(static_cast<domi::FrameworkType>(FLAGS_framework)).c_str());
     return;
   }

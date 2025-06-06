@@ -37,7 +37,7 @@ ge::graphStatus GetOutputDataType(KernelContext *context, ge::DataType &out_data
   GE_ASSERT_NOTNULL(compute_node_info);
   auto attrs = compute_node_info->GetAttrs();
   const int32_t *const data_type = attrs->GetAttrPointer<int32_t>(kDTypeAttrIndex);
-  GE_ASSERT_NOTNULL(data_type, "%s dtype not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(data_type, "%s dtype does not exist, ", extend_context->GetKernelName());
   out_data_type =  static_cast<ge::DataType>(*data_type);
   return ge::SUCCESS;
 }
@@ -47,7 +47,7 @@ ge::graphStatus GetAxes(KernelContext *context, const ContinuousVectorVector **c
   GE_ASSERT_NOTNULL(compute_node_info);
   auto attrs = compute_node_info->GetAttrs();
   *cvv = attrs->GetListListInt(kAxesAttrIndex);
-  GE_ASSERT_NOTNULL(*cvv, "%s axes not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(*cvv, "%s axes does not exist, ", extend_context->GetKernelName());
   return ge::SUCCESS;
 }
 std::string PrintContinuousVectorVector(const ContinuousVectorVector *cvv) {

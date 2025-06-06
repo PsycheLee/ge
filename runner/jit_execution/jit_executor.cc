@@ -154,7 +154,7 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,
                                    uint32_t &instance_id, rtStream_t stream) {
   /*
-   * | epm status    | instance exists | instance not exists |
+   * | epm status    | instance exists | instance does not exist |
    * |---------------|-----------------|--------------------|
    * | not compiled  | ERROR           | compile + load     |
    * | compiled      | load            | fork + load        |

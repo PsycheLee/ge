@@ -27,9 +27,9 @@ Status TensorFlowEnterParser::ParseParams(const Message *op_src, ge::OpDescPtr &
   const domi::tensorflow::NodeDef *node = PtrToPtr<const Message, const domi::tensorflow::NodeDef>(op_src);
   domi::tensorflow::AttrValue str_attr;
   if (!TensorFlowUtil::FindAttrValue(node, ENTER_ATTR_FRAME_NAME, str_attr)) {
-    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s not exist, check invalid",
+    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
                       name.c_str(), ENTER_ATTR_FRAME_NAME.c_str());
-    GELOGE(FAILED, "In NodeDef %s attr [%s] not exist.", name.c_str(), ENTER_ATTR_FRAME_NAME.c_str());
+    GELOGE(FAILED, "In NodeDef %s attr [%s] does not exist.", name.c_str(), ENTER_ATTR_FRAME_NAME.c_str());
     return FAILED;
   }
   std::string frame_name = str_attr.s();
@@ -43,9 +43,9 @@ Status TensorFlowEnterParser::ParseParams(const Message *op_src, ge::OpDescPtr &
 
   domi::tensorflow::AttrValue bool_attr;
   if (!TensorFlowUtil::FindAttrValue(node, ENTER_ATTR_CONSTANT_FLAG, bool_attr)) {
-    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s not exist, check invalid",
+    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
                       name.c_str(), ENTER_ATTR_CONSTANT_FLAG.c_str());
-    GELOGE(FAILED, "In NodeDef %s attr [%s] not exist.", name.c_str(), ENTER_ATTR_CONSTANT_FLAG.c_str());
+    GELOGE(FAILED, "In NodeDef %s attr [%s] does not exist.", name.c_str(), ENTER_ATTR_CONSTANT_FLAG.c_str());
     return FAILED;
   }
   bool is_constant = bool_attr.b();

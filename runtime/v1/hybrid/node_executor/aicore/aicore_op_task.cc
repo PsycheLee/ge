@@ -134,7 +134,7 @@ Status AiCoreOpTask::UpdateShapeToOutputDesc(const TaskContext &context, const G
   const auto origin_format = output_desc->GetOriginFormat();
   const auto format = output_desc->GetFormat();
   if (origin_format != format) {
-    GELOGE(PARAM_INVALID, "Node[%s] output[%d] origin_format[%s] != foramt[%s], is not support.", context.GetNodeName(),
+    GELOGE(PARAM_INVALID, "Node[%s] output[%d] origin_format[%s] != foramt[%s], is not supported.", context.GetNodeName(),
            output_index, GetFormatName(origin_format), GetFormatName(format));
     return PARAM_INVALID;
   }

@@ -568,7 +568,7 @@ Status PsModelBuilder::CreateCommGroups(::ModelCfgInfo &model_cfg) {
     comm_groups_.emplace_back(comm_group);
     GELOGD("Comm group name is %s, rank num is %u.", comm_group.groupName, comm_group.rankNum);
   }
-  GE_CHK_BOOL_RET_STATUS(!comm_groups_.empty(), FAILED, "Comm group is not exist. Please check.");
+  GE_CHK_BOOL_RET_STATUS(!comm_groups_.empty(), FAILED, "Comm group does not exist. Please check.");
   comm_groups_info_.groupNum = static_cast<uint32_t>(comm_groups_.size());
   comm_groups_info_.groups = comm_groups_.data();
   model_cfg.commGroupsAddr = reinterpret_cast<uint64_t>(&comm_groups_info_);

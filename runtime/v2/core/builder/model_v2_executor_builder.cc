@@ -45,7 +45,7 @@ bool EnableHostCache() {
   const char_t *enable_host_cache_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
   if (enable_host_cache_env == nullptr) {
-    GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE");
+    GELOGD("HOST_CACHE_CAPACITY env does not exist. Turn off HOST CACHE");
     return false;
   }
   GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);
@@ -257,7 +257,7 @@ ge::graphStatus ModelV2ExecutorBuilder::ReadInModelDesc(ModelV2Executor &executo
   if (space_registries != nullptr) {
     model_desc->SetSpaceRegistries(space_registries.get());
   } else {
-    GELOGW("Attention: default registry is not existed. Model desc and executor did not set space registry");
+    GELOGW("Attention: default registry does not exist. Model desc and executor did not set space registry");
   }
   auto file_constant_weight_dir = exe_graph_->TryGetExtAttr<std::string>(kExternalFileConstantDir, "");
   executor.SetFileConstantWeightDir(file_constant_weight_dir);

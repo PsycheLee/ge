@@ -1322,7 +1322,7 @@ static Status CheckInputShapeRangeNode(const ComputeGraphPtr &compute_graph,
     if (node == nullptr) {
       REPORT_INPUT_ERROR("E10016", std::vector<std::string>({"parameter", "opname"}),
                          std::vector<std::string>({"input_shape", node_name}));
-      GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape]'s opname[%s] is not exist in model",
+      GELOGE(PARAM_INVALID, "[Check][InputNode]Input parameter[--input_shape]'s opname[%s] does not exist in model",
              node_name.c_str());
       return PARAM_INVALID;
     }

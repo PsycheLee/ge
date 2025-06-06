@@ -68,10 +68,10 @@ Status ParseParams(const Message *op_src, FrameworkOpOperator *op) {
     op->TfOpDef(attr_v.s());
   } else {
     GE_CHK_BOOL_EXEC(type == "_Retval",
-                     REPORT_INNER_ERROR("E19999", "In NodeDef:%s Attr:opdef is not exist, check invalid",
+                     REPORT_INNER_ERROR("E19999", "In NodeDef:%s Attr:opdef does not exist, check invalid",
                                         pkg_node->name().c_str());
                      GE_DELETE_NEW_SINGLE(pkg_node);
-                     return PARAM_INVALID, "In NodeDef %s Attr opdef is not exist.", pkg_node->name().c_str());
+                     return PARAM_INVALID, "In NodeDef %s Attr opdef does not exist.", pkg_node->name().c_str());
   }
 
   pkg_node->mutable_attr()->erase(ge::ATTR_NAME_FRAMEWORK_OP_DEF);

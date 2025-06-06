@@ -75,7 +75,7 @@ Status ProcessUtils::AddToCtrlCpu() {
   const std::string shell_path = "/var/add_process_to_ctrlcpu.sh";
   const std::string real_path = RealPath(shell_path.c_str());
   if (real_path.empty()) {
-    GELOGW("Shell[%s] to add ctrlcpu is not exist.", shell_path.c_str());
+    GELOGW("Shell[%s] to add ctrlcpu does not exist.", shell_path.c_str());
     return SUCCESS;
   }
   std::string cmd = "cd /var/ && sudo ./add_process_to_ctrlcpu.sh " + std::to_string(getpid());

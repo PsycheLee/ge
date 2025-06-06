@@ -65,7 +65,7 @@ Status PackKernel::ValidateKernelParams(const ge::OpDescPtr &op_desc_ptr,
     GELOGD("Attr %s is not set, default value %ld is used.", PACK_ATTR_NAME_NUM.c_str(), n_);
   }
   if (!(AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_AXIS, axis_))) {
-    GELOGW("Attr %s is not exist.", ATTR_NAME_AXIS.c_str());
+    GELOGW("Attr %s does not exist.", ATTR_NAME_AXIS.c_str());
     return PARAM_INVALID;
   }
   if (input.empty()) {

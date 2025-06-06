@@ -82,7 +82,7 @@ Status TensorFlowSqueezeParser::ParseParams(const Message *op_src, ge::OpDescPtr
     return SUCCESS;
   }
   if (has_axis && has_dims) {
-    REPORT_CALL_ERROR("E19999", "In NodeDef %s, Attr %s or %s not exist, check invalid", node->name().c_str(),
+    REPORT_CALL_ERROR("E19999", "In NodeDef %s, Attr %s or %s does not exist, check invalid", node->name().c_str(),
                       SQUEEZE_ATTR_AXIS.c_str(), SQUEEZE_ATTR_DIMS.c_str());
     GELOGE(FAILED, "In NodeDef %s dim and axis is error.", node->name().c_str());
     return domi::PARAM_INVALID;

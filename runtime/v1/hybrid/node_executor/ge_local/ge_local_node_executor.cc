@@ -325,7 +325,7 @@ Status GeLocalNodeExecutor::LoadTask(const HybridModel &model,
     GE_CHK_STATUS_RET(task->InitTaskBasicInfo(node), "[Init][TaskBasicInfo]node:%s type:%s",
                       node->GetName().c_str(), node_type.c_str());
   } else {
-    GELOGE(UNSUPPORTED, "[Check][Param] node %s type %s is not support in GeLocalNodeExecutor now.",
+    GELOGE(UNSUPPORTED, "[Check][Param] node %s type %s is not supported in GeLocalNodeExecutor now.",
         node->GetName().c_str(), node_type.c_str());
     return UNSUPPORTED;
   }

@@ -259,7 +259,7 @@ bool EnableHostCache() {
   const char_t *enable_host_cache_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
   if (enable_host_cache_env == nullptr) {
-    GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE");
+    GELOGD("HOST_CACHE_CAPACITY env does not exist. Turn off HOST CACHE");
     return false;
   }
   GELOGD("HOST_CACHE_CAPACITY env is %s.", enable_host_cache_env);

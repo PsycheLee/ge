@@ -280,7 +280,7 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
   GE_CHK_BOOL_RET_STATUS(cluster_name.size() < COMM_NAME_MAX_LENGTH, ge::LLM_PARAM_INVALID,
                          "param cluster_name size should be smaller than:%u", COMM_NAME_MAX_LENGTH);
   GE_CHK_BOOL_RET_STATUS(cluster2rank.find(cluster_id_) != cluster2rank.end(), ge::LLM_PARAM_INVALID,
-                         "local cluster id is not exist in cluster2rank");
+                         "local cluster id does not exist in cluster2rank");
   // lock for process
   std::lock_guard<std::mutex> lock(mutex_);
   {

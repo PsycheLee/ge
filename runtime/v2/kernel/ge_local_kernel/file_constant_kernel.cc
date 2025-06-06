@@ -123,10 +123,10 @@ ge::graphStatus GetFileConstantInfoFromPrivateAttr(KernelContext *context, FileC
     return ge::GRAPH_SUCCESS;
   }
   const int64_t *const attr_offset = attrs->GetAttrPointer<int64_t>(kOffsetAttrIndex);
-  GE_ASSERT_NOTNULL(attr_offset, "%s offset not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(attr_offset, "%s offset does not exist, ", extend_context->GetKernelName());
   file_constant_info.file_offset = static_cast<size_t>(*attr_offset);
   const int64_t *const attr_length = attrs->GetAttrPointer<int64_t>(kLengthAttrIndex);
-  GE_ASSERT_NOTNULL(attr_length, "%s length not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(attr_length, "%s length does not exist, ", extend_context->GetKernelName());
   file_constant_info.file_length = static_cast<size_t>(*attr_length);
   file_constant_info.file_path =
       (file_constant_weight_dir.empty()) ? location : file_constant_weight_dir.append(location);

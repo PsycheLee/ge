@@ -66,7 +66,7 @@ Status FileSaver::OpenFile(int32_t &fd, const std::string &file_path, const bool
 
   std::array<char_t, MMPA_MAX_PATH> real_path = {};
   GE_IF_BOOL_EXEC(mmRealPath(file_path.c_str(), &real_path[0], MMPA_MAX_PATH) != EN_OK,
-                  GELOGI("File %s is not exist, it will be created.", file_path.c_str()));
+                  GELOGI("File %s does not exist, it will be created.", file_path.c_str()));
   // Open file
   constexpr mmMode_t mode = static_cast<mmMode_t>(static_cast<uint32_t>(M_IRUSR) | static_cast<uint32_t>(M_IWUSR));
   uint32_t open_flag = static_cast<uint32_t>(M_RDWR) | static_cast<uint32_t>(M_CREAT);

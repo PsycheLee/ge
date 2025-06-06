@@ -208,7 +208,7 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY domi::Status TensorFlowUtil::Pa
   // Find the value of attr_src from node_src
   domi::tensorflow::AttrValue attr_value;
   GE_RT_PARAM_INVALID_WITH_LOG_IF_FALSE(FindAttrValue(node_src, attr_src, attr_value),
-                                        "In NodeDef %s Attr %s is not exist.", node_name.c_str(), attr_src.c_str());
+                                        "In NodeDef %s Attr %s does not exist.", node_name.c_str(), attr_src.c_str());
 
   // Check whether the attr_src.value contains the type field
   GE_RETURN_WITH_LOG_IF_ERROR(CheckAttrHasType(attr_value, TENSORFLOW_ATTR_TYPE_TYPE), "check Attr %s failed",

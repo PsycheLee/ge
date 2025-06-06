@@ -33,7 +33,7 @@ ge::graphStatus GetSizeOutputDataType(KernelContext *context, ge::DataType &out_
   GE_ASSERT_NOTNULL(compute_node_info);
   auto attrs = compute_node_info->GetAttrs();
   const int32_t *const data_type = attrs->GetAttrPointer<int32_t>(kSizeDTypeAttrIndex);
-  GE_ASSERT_NOTNULL(data_type, "%s dtype not exist, ", extend_context->GetKernelName());
+  GE_ASSERT_NOTNULL(data_type, "%s dtype does not exist, ", extend_context->GetKernelName());
   out_data_type = static_cast<ge::DataType>(*data_type);
   GE_ASSERT_TRUE(out_data_type == ge::DataType::DT_INT32 || out_data_type == ge::DataType::DT_INT64,
                  "only support DT_INT32 and DT_INT64, but out_data_type is %s",

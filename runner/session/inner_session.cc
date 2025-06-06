@@ -435,7 +435,7 @@ Status InnerSession::LoadGraph(const uint32_t graph_id, const std::map<std::stri
   const ModelFileHeader *mdl_file_header = nullptr;
   GE_CHK_STATUS_RET(ModelHelper::GetModelFileHead(model, mdl_file_header), "[Get][Head] Get model header failed.");
   if (mdl_file_header->modeltype != MODEL_TYPE_FLOW_MODEL) {
-    GELOGE(FAILED, "Session load Graph interface is not support load ge root model.");
+    GELOGE(FAILED, "Session load Graph interface does not support load ge root model.");
     return FAILED;
   }
   model.om_path = real_path;

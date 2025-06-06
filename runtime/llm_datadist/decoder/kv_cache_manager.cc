@@ -261,7 +261,7 @@ ge::Status KvCacheManager::MergeKvWithCache(const uint64_t request_id,
   const auto it = req_id_to_cache_ids_[model_id].find(request_id);
   GE_CHK_BOOL_RET_STATUS(it != req_id_to_cache_ids_[model_id].cend(),
                          ge::LLM_KV_CACHE_NOT_EXIST,
-                         "Request [%lu] failed to merge KV, cache not exist", request_id);
+                         "Request [%lu] failed to merge KV, cache does not exist", request_id);
   GE_CHK_STATUS_RET_NOLOG(MergeKv(request_id, batch_id, batch_index, model_id));
   const auto cache_id = it->second;
   req_id_to_cache_ids_[model_id].erase(it);

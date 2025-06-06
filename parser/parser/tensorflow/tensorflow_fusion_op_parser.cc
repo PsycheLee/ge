@@ -56,9 +56,9 @@ Status TensorFlowFusionOpParser::GetTensorFromNode(const NodeDef *node_def, Tens
   domi::tensorflow::AttrValue attr_value;
   // Check that the attribute value must exist and get the value.
   if (!TensorFlowUtil::FindAttrValue(node_def, TENSORFLOW_ATTR_VALUE, attr_value)) {
-    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s not exist, check invalid",
+    REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
                       node_def->name().c_str(), TENSORFLOW_ATTR_VALUE.c_str());
-    GELOGE(domi::PARAM_INVALID, "NodeDef %s Attr %s is not exist.", node_name.c_str(), TENSORFLOW_ATTR_VALUE.c_str());
+    GELOGE(domi::PARAM_INVALID, "NodeDef %s Attr %s does not exist.", node_name.c_str(), TENSORFLOW_ATTR_VALUE.c_str());
     return domi::PARAM_INVALID;
   }
   // Check that the value attribute must be tensor.

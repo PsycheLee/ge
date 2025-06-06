@@ -548,7 +548,7 @@ bool FEOpsKernelInfoStore::CheckSupportedBase(const ge::NodePtr &node, std::stri
       FE_LOGI_IF(GetNotSupportedReasonByAttr(reason, ge_reason_oss) != SUCCESS,
                  "Get Node %s not supported reason not success.", op_desc_ptr->GetName().c_str());
       un_supported_reason = ge_reason_oss.str();
-      FE_LOGI("Node %s has been check_supported, result is not support.", op_desc_ptr->GetName().c_str());
+      FE_LOGI("Node %s has been check_supported, result is not supported.", op_desc_ptr->GetName().c_str());
       return false;
     }
   }

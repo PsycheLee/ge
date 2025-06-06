@@ -31,7 +31,7 @@ class MemoryDumper {
   MemoryDumper(const MemoryDumper &dumper) = delete;
 
   /** @ingroup domi_common
-   *  @brief write memory data to file, if the filename is not exist, create it first
+   *  @brief write memory data to file, if the filename does not exist, create it first
    *  @param [in] filename  the output file path, specific to filename
    *  @param [in] data the memory data
    *  @param [in] len length of data

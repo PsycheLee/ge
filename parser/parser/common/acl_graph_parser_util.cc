@@ -409,7 +409,7 @@ domi::Status AclGraphParserUtil::ParseAclInputFp16Nodes(const ComputeGraphPtr &g
     if (node == nullptr) {
       ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
                                                       {"input_fp16_nodes", input_fp16_nodes_vec[i]});
-      GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[input_fp16_nodes]'s opname[%s] is not exist in model",
+      GELOGE(PARAM_INVALID, "[Check][Param] Input parameter[input_fp16_nodes]'s opname[%s] does not exist in model",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
     }

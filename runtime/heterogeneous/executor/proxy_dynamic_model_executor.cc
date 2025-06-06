@@ -68,7 +68,7 @@ Status ProxyDynamicModelExecutor::SetNpuModelLoaderOutputInfo() {
     // range is checked before.
     if (output_queue_attrs_[i].queue_id != kDummyQId) {
       if ((!post_v2_support) && (is_output_dynamic_[i]) && (output_tensor_sizes_[i] == -1)) {
-        GELOGE(FAILED, "Max output size should be set while current version is not support aicpu post V2 task.");
+        GELOGE(FAILED, "Max output size should be set while current version does not support aicpu post V2 task.");
         return FAILED;
       }
       if (post_v2_support && (is_output_dynamic_[i])) {

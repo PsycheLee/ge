@@ -52,7 +52,7 @@ Status ClusterSpec::InitClusterSpec() {
   const char_t *file_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
   if (file_path == nullptr) {
-    GELOGD("Env: ESCLUSTER_CONFIG_PATH is not exist.");
+    GELOGD("Env: ESCLUSTER_CONFIG_PATH does not exist.");
     return SUCCESS;
   }
 

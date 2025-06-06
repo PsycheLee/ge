@@ -44,7 +44,7 @@ Status EngineManager::RegisterEngine(const std::string &engine_name, DNNEnginePt
 DNNEnginePtr EngineManager::GetEngine(const std::string &engine_name) {
   const std::map<std::string, DNNEnginePtr>::const_iterator it = engine_map_->find(engine_name);
   if (it == engine_map_->cend()) {
-    GELOGW("engine %s not exist.", engine_name.c_str());
+    GELOGW("engine %s does not exist.", engine_name.c_str());
     return nullptr;
   }
 
