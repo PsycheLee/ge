@@ -676,21 +676,22 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
                                                               AxisPairSet &node2_map) {
   AxisPairSet temp_node1_map;
   AxisPairSet temp_node2_map;
-  if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
-                 cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-    // 1.graph1 store节点和graph2轴能直接映射
-    GELOGD("node %s(%s) pre store and ascgraph sched axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
-  } else {
-    // 2.graph1 store和 graph2 data轴是否能映射
-    if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
+
+  if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
-      GELOGD("node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
-      if (pre_node_is_reduction_ &&
-          !CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
-                      cur_axis_info.graph_size, node1_map_, node2_map_, temp_node1_map, temp_node2_map)) {
+    // 1.graph1 store和 graph2 data轴是否能映射
+    GELOGD("node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
+    if (pre_node_is_reduction_ &&
+      !CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
+                  cur_axis_info.graph_size, node1_map_, node2_map_, temp_node1_map, temp_node2_map)) {
         GELOGI("pre node is reduction, graph sched axis can't map, can't fuse.");
         return FAILED;
-      }
+    }
+  } else {
+    // 2. graph1 store节点和graph2轴能直接映射
+    if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.graph_axis,
+                 cur_axis_info.graph_size, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
+      GELOGD("node %s(%s) pre store and ascgraph sched axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
     } else {
       // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,

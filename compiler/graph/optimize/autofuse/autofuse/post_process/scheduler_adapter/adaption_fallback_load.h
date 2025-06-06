@@ -387,6 +387,10 @@ inline Status GeFallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr 
     const auto data_node = out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(data_node);
     GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(data_node, node, attr_info));
+    auto transpose_info = attr_info.transpose_info;
+    if (!transpose_info.empty()) {
+      autofuse_attr->SetFuseType(loop::FuseType::kTranspose);
+    }
     GE_ASSERT_SUCCESS(InsertViewOpNodes(asc_graph, data_node, node, attr_info));
     // 非Data后面的load节点需要删除，Scalar场景前面已跳过
     if (data_node->GetType() != kDataType) {

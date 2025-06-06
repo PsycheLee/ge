@@ -51,11 +51,15 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     return asc_graph_;
   }
 
+  void SetFuseType(const loop::FuseType fuse_type) {
+    fuse_type_ = fuse_type;
+    inner_attrs_.fuse_type = (1UL << static_cast<uint64_t>(fuse_type));
+  }
+
   void SetAscGraph(const std::shared_ptr<AscGraph> &asc_graph,
                    const loop::FuseType fuse_type = loop::FuseType::kExtern) {
     asc_graph_ = asc_graph;
-    fuse_type_ = fuse_type;
-    inner_attrs_.fuse_type = (1UL << static_cast<uint64_t>(fuse_type));
+    SetFuseType(fuse_type);
   }
 
   [[nodiscard]] const ComputeGraphPtr &GetFuseComputeGraph() const {

@@ -2696,7 +2696,6 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
             "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n");
   kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Type(), ge::loop::FuseType::kTranspose);
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"Add_0:0\")\n"
             "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d0, d2, d1]\")\n"

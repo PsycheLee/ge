@@ -48,7 +48,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
                " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
-    source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform tiling_api)\n"
+    source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform tiling_api graph_base)\n"
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
