@@ -25,7 +25,7 @@ namespace ge {
 class DynamicModelExecutor {
  public:
   explicit DynamicModelExecutor(bool is_host);
-  virtual ~DynamicModelExecutor();
+  virtual ~DynamicModelExecutor() noexcept;
   virtual Status Initialize();
   virtual void Finalize();
   virtual Status LoadModel(const GeRootModelPtr &root_model, const ModelQueueParam &model_queue_param);
@@ -86,6 +86,8 @@ class DynamicModelExecutor {
   bool StopAndWaitRestart();
   Status CreateFakeAicpuModelAndStream();
   Status CheckAicpuKernelSupported(const std::string &kernel_name, bool &is_supported) const;
+ private:
+  void FinalizeInternal();
  protected:
   std::thread run_thread_;
   BlockingQueue<ModelExecuteParam> task_queue_;

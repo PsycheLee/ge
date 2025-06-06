@@ -158,17 +158,25 @@ Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &
     auto shape = ContructGeShapeFromRtShape(rt_tensor.GetShape().GetStorageShape());
     auto ge_tensor = TransRtTensorToGeTensor(rt_tensor);
     if (with_value) {
-      int64_t output_size = -1;
-      GE_ASSERT_SUCCESS((TensorUtils::CalcTensorMemSize(shape, rt_tensor.GetFormat().GetStorageFormat(),
-                                                        rt_tensor.GetDataType(), output_size)));
-      const auto aligned_ptr = MakeShared<AlignedPtr>(output_size, kValAlignment);
-      GE_CHECK_NOTNULL(aligned_ptr);
-      auto data_buf = aligned_ptr->MutableGet();
-      GE_CHECK_NOTNULL(data_buf);
-      GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(output_size), rt_tensor.GetAddr(),
-                             static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
-      ge_tensor.SetData(aligned_ptr, static_cast<size_t>(output_size));
+      if (!shape.IsEmptyTensor()) {
+        int64_t output_size = -1;
+        GE_ASSERT_SUCCESS((TensorUtils::CalcTensorMemSize(shape, rt_tensor.GetFormat().GetStorageFormat(),
+                                                          rt_tensor.GetDataType(), output_size)));
+        GE_ASSERT_TRUE(output_size > 0L);
+        const auto aligned_ptr = MakeShared<AlignedPtr>(output_size, kValAlignment);
+        GE_CHECK_NOTNULL(aligned_ptr);
+        auto data_buf = aligned_ptr->MutableGet();
+        GE_CHECK_NOTNULL(data_buf);
+        GE_CHK_RT_RET(rtMemcpy(data_buf, static_cast<uint64_t>(output_size), rt_tensor.GetAddr(),
+                               static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
+        ge_tensor.SetData(aligned_ptr, static_cast<size_t>(output_size));
+      } else {
+        ge_tensor.SetData(nullptr, 0);
+      }
       ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+    } else {
+      ge_tensor.ClearData();
+      ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementEnd);
     }
     dsts[i] = TensorAdapter::AsTensor(ge_tensor);
   }

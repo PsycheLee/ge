@@ -17,7 +17,8 @@ from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64
 from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
-    TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range, MemInfo
+    TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range, MemInfo, \
+    Memtype
 from llm_datadist.v2.llm_utils import (
     pack_cache_desc, pack_cache_key, pack_block_cache_key, pack_mem_info, \
     pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
@@ -367,8 +368,21 @@ class CacheManager(object):
         Args:
             mem_infos: Union[MemInfo, list[MemInfo]]
         """
-        mem_info_list = [mem_infos] if isinstance(mem_infos, MemInfo) else mem_infos
-        check_isinstance("mem_infos", mem_info_list, list, MemInfo, allow_none=False)
+        if not isinstance(mem_infos, list):
+            check_isinstance("mem_infos", mem_infos, MemInfo, allow_none=False)
+            mem_info_list = [mem_infos]
+        else:
+            check_isinstance("mem_infos", mem_infos, list, MemInfo, allow_none=False)
+            mem_info_list = mem_infos
+
+        for i, mem_info in enumerate(mem_info_list):
+            raise_if_false(mem_info.mem_type == Memtype.MEM_TYPE_DEVICE,
+                           f'check mem_info.mem_type failed, only support Memtype.MEM_TYPE_DEVICE, index={i}.')
+            raise_if_false(mem_info.addr != 0,
+                           f'check mem_info.addr failed, addr can not be zero, index={i}.')
+            raise_if_false(mem_info.size > 0,
+                           f'check mem_info.size failed, size must be > 0, index={i}.')
+
         log.info('[remap_registed_memory] start, mem_infos size = %s', len(mem_info_list))
         wrapped_mem_infos = [pack_mem_info(mem_info) for mem_info in mem_info_list]
         ret = self._llm_datadist.remap_registed_memory(wrapped_mem_infos)

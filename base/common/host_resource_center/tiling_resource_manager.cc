@@ -67,7 +67,7 @@ Status TilingResourceManager::AddResource(const std::shared_ptr<AttrHolder> &att
   return SUCCESS;
 }
 
-Status TilingResourceManager::TakeoverResources(const OpDescPtr op_desc) {
+Status TilingResourceManager::TakeoverResources(const OpDescPtr &op_desc) {
   std::shared_ptr<optiling::utils::OpRunInfo> tmp_op_run_info;
   std::shared_ptr<optiling::utils::OpRunInfo> tmp_atomic_op_run_info;
   tmp_op_run_info = op_desc->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tmp_op_run_info);

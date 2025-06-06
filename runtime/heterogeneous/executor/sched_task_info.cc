@@ -38,10 +38,6 @@ SchedTaskInfo::SchedTaskInfo(rtStream_t const stream) {
   stream_ = stream;
 }
 
-SchedTaskInfo::~SchedTaskInfo() noexcept {
-  (void) Release();
-}
-
 Status SchedTaskInfo::Release() {
   GE_FREE_RT_LOG(args_);
   args_size_ = 0UL;

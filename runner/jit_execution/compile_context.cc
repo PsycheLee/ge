@@ -18,8 +18,7 @@ Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, 
   GE_ASSERT_SUCCESS(inner_session_.AddGraph(graph_id, graph_to_add));
   GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld", graph_id);
   std::vector<Tensor> inputs_to_ge;
-  GE_ASSERT_SUCCESS(
-      TensorTransUtils::TransRtTensorToTensor(inputs, inputs_to_ge, false));
+  GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(inputs, inputs_to_ge, false));
   GE_ASSERT_TRUE(inputs_to_ge.size() == inputs.size());
   GE_ASSERT_SUCCESS(inner_session_.CompileGraph(graph_id, inputs_to_ge));
   return SUCCESS;

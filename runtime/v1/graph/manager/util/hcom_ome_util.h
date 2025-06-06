@@ -17,8 +17,6 @@
 #include "framework/common/debug/log.h"
 #include "common/opskernel/ge_task_info.h"
 #include "framework/common/string_util.h"
-#include "framework/common/types.h"
-#include "framework/common/util.h"
 #include "graph/op_desc.h"
 #include "hccl/hcom.h"
 #ifndef ONLY_COMPILE_OPEN_SRC

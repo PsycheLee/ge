@@ -98,7 +98,7 @@ Status FileSaver::WriteData(const void * const data, uint64_t size, const int32_
   constexpr uint32_t kMaxWriteSize = 1 * 1024 * 1024 * 1024U; // 1G
   auto seek = PtrToPtr<void, uint8_t>(const_cast<void *>(data));
   while (size > 0U) {
-    uint64_t expect_write_size = size > kMaxWriteSize ? kMaxWriteSize : size;
+    const uint32_t expect_write_size = std::min(static_cast<uint32_t>(size), kMaxWriteSize);
     write_count = mmWrite(fd, reinterpret_cast<void *>(seek), expect_write_size);
     GE_ASSERT_TRUE(((write_count != EN_INVALID_PARAM) && (write_count != EN_ERROR)),
         "Write data failed, errno: %lld", write_count);

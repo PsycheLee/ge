@@ -18,10 +18,10 @@
 namespace ge{
 class AutofuseOptimize {
  private:
-  Status PreProcess(ge::ComputeGraphPtr &compute_graph);
-  Status PostProcess(ge::ComputeGraphPtr &compute_graph);
+  Status PreProcess(const ge::ComputeGraphPtr &compute_graph);
+  Status PostProcess(const ge::ComputeGraphPtr &compute_graph);
  public:
-  Status Run(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
+  Status Run(const ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
 };
 } // namespace ge
 #endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSE_OPTIMIZE_H_

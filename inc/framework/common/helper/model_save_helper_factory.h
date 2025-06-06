@@ -65,16 +65,12 @@ class ModelSaveHelperFactory {
 };
 }  // namespace ge
 
-#define REGISTER_MODEL_SAVE_HELPER(type, clazz)                                                                      \
-  namespace {                                                                                                        \
-  ModelSaveHelperPtr Creator_##type##_Model_Save_Helper() {                                                          \
-    try {                                                                                                            \
-      return std::make_shared<clazz>();                                                                              \
-    } catch (...) {                                                                                                  \
-      return nullptr;                                                                                                \
-    }                                                                                                                \
-  }                                                                                                                  \
-  ModelSaveHelperFactory::Registerar g_##type##_Model_Save_Helper_Creator(type, Creator_##type##_Model_Save_Helper); \
+#define REGISTER_MODEL_SAVE_HELPER(type, clazz)                                                                       \
+  namespace {                                                                                                         \
+  ModelSaveHelperPtr Creator_##type##_Model_Save_Helper() noexcept {                                                  \
+    return std::make_shared<clazz>();                                                                                 \
+  }                                                                                                                   \
+  ModelSaveHelperFactory::Registerar g_##type##_Model_Save_Helper_Creator(type, &Creator_##type##_Model_Save_Helper); \
   }  // namespace
 
 #endif  // INC_FRAMEWORK_COMMON_HELPER_MODEL_SAVE_HELPER_H_

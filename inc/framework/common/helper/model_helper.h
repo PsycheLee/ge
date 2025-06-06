@@ -72,7 +72,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status HandleDeviceInfo(fe::PlatFormInfos &platform_infos) const;
   static Status InitRuntimePlatform();
 
-  void UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, int64_t platform_count,
+  void UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t platform_count,
                                  const int64_t core_num_rts, uint32_t &platform_info_count,
                                  const std::map<std::string, std::string> &options) const;
 

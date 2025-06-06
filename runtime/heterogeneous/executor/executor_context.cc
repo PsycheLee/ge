@@ -782,6 +782,7 @@ Status ExecutorContext::ModelHandle::DoLoadModel(const std::shared_ptr<GeRootMod
 Status ExecutorContext::ModelHandle::UnloadModel() {
   if (dynamic_model_executor_ != nullptr) {
     dynamic_model_executor_->UnloadModel();
+    dynamic_model_executor_->Finalize();
     dynamic_model_executor_.reset();
   } else if (server_model_executor_ != nullptr) {
     server_model_executor_->UnloadModel();
