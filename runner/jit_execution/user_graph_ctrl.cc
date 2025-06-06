@@ -177,32 +177,61 @@ std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
   return load_options_;
 }
 
-Status UserGraphControl::CompileGraph(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
+Status UserGraphControl::CompileGraph() {
+  bool is_unknown_input_shape;
+  auto inputs = GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
+    return SUCCESS;
+  }
+  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  GE_ASSERT_NOTNULL(compile_task);
+
+  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to CompileGraph");
-  GE_ASSERT_SUCCESS(jit_executor->CompileGraph(std::move(*task)));
+  GE_ASSERT_SUCCESS(jit_executor->CompileGraph(std::move(*compile_task)));
   jit_executor_pool_.BackToIdle(jit_executor);
   return SUCCESS;
 }
 
-CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
+CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
+  bool is_unknown_input_shape;
+  auto inputs = GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("dynamic graph %u skip.", user_graph_id_);
+    return nullptr;
+  }
+  auto get_summary_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+
+  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(get_summary_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to GetCompiledGraphSummary");
-  auto ret = jit_executor->GetCompiledGraphSummary(std::move(*task));
+  auto ret = jit_executor->GetCompiledGraphSummary(std::move(*get_summary_task));
   jit_executor_pool_.BackToIdle(jit_executor);
   return ret;
 }
 
-Status UserGraphControl::LoadGraph(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
+Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &options, void *stream) {
+  bool is_unknown_input_shape;
+  auto inputs = GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
+    SetLoadOptions(options);
+    return SUCCESS;
+  }
+  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  GE_ASSERT_NOTNULL(load_task);
+  load_task->stream = stream;
+  load_task->load_options = options;
+
+  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(load_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to LoadGraph");
-  GE_ASSERT_SUCCESS(jit_executor->LoadGraph(std::move(*task)));
+  GE_ASSERT_SUCCESS(jit_executor->LoadGraph(std::move(*load_task)));
   jit_executor_pool_.BackToIdle(jit_executor);
   return SUCCESS;
 }

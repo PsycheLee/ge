@@ -298,7 +298,7 @@ Status JitExecutor::Compile(const std::vector<ge::Tensor> &inputs, GuardedExecut
 }
 
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,
-                                   uint32_t &instance_id, rtStream_t stream, const std::map<AscendString, AscendString> &options) {
+                                   uint32_t &instance_id, rtStream_t stream, const std::map<AscendString, AscendString> &load_options) {
   /*
    * | epm status    | instance exists | instance does not exist |
    * |---------------|-----------------|--------------------|
@@ -323,14 +323,14 @@ Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, Guar
     // todo 编译失败的时候，需要处理死锁问题
     compiled_ge_graph_id_.emplace_back(instance_id);
     GE_ASSERT_TRUE(gep->SetCompiled(instance_id, gep->GetGraph()));
-    GE_ASSERT_SUCCESS(compile_context_.Load(instance_id, options, stream));
+    GE_ASSERT_SUCCESS(compile_context_.Load(instance_id, load_options, stream));
   } else {
     auto iter = geps_to_inner_ge_graph_id_.find(gep);
     if (iter == geps_to_inner_ge_graph_id_.end()) {
       instance_id = compile_context_.GenNewGraphId();
       GE_ASSERT_SUCCESS(compile_context_.Fork(gep->GetCompiledGraphId(), instance_id));
       GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-      GE_ASSERT_SUCCESS(compile_context_.Load(instance_id, options, stream));
+      GE_ASSERT_SUCCESS(compile_context_.Load(instance_id, load_options, stream));
       GE_ASSERT_TRUE(geps_to_inner_ge_graph_id_.emplace(gep, instance_id).second);
       gep->SetForked(instance_id);
     } else {

@@ -63,7 +63,7 @@ class JitExecutor {
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-                        rtStream_t stream, const std::map<AscendString, AscendString> &options);
+                        rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
   AllocatorPtr RegExternalAllocator(const void *const stream) const;
   Status UnRegExternalAllocator(const void *const stream) const;

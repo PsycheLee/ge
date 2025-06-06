@@ -61,19 +61,19 @@ class UserGraphControl {
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
   Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task);
-  Status CompileGraph(std::unique_ptr<UserGraphExecution> &task);
-  CompiledGraphSummaryPtr GetCompiledGraphSummary(std::unique_ptr<UserGraphExecution> &task);
-  Status LoadGraph(std::unique_ptr<UserGraphExecution> &task);
+  Status CompileGraph();
+  CompiledGraphSummaryPtr GetCompiledGraphSummary();
+  Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
   Status ConstructInputTensors(const ComputeGraphPtr &compute_graph);
-  std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape) const;
-  void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
   std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
   void StopQueue();
   void ExecuteUserGraph();
+  std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape) const;
+  void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
 
   uint32_t user_graph_id_;
   ExecutionOrder order_;

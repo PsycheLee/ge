@@ -62,15 +62,7 @@ Status UserGraphsManager::CompileGraph(uint32_t user_graph_id) {
     user_graph_control = iter->second.get();
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  bool is_unknown_input_shape;
-  auto inputs = user_graph_control->GetInputTensors(is_unknown_input_shape);
-  if (is_unknown_input_shape) {
-    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id);
-    return SUCCESS;
-  }
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), nullptr);
-  GE_ASSERT_NOTNULL(exe_task);
-  GE_ASSERT_SUCCESS(user_graph_control->CompileGraph(exe_task));
+  GE_ASSERT_SUCCESS(user_graph_control->CompileGraph());
   return SUCCESS;
 }
 
@@ -83,15 +75,7 @@ Status UserGraphsManager::GetCompiledGraphSummary(uint32_t user_graph_id, Compil
     user_graph_control = iter->second.get();
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  bool is_unknown_input_shape;
-  auto inputs = user_graph_control->GetInputTensors(is_unknown_input_shape);
-  if (is_unknown_input_shape) {
-    GELOGI("dynamic graph %u skip.", user_graph_id);
-    return SUCCESS;
-  }
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), nullptr);
-  GE_ASSERT_NOTNULL(exe_task);
-  summary = user_graph_control->GetCompiledGraphSummary(exe_task);
+  summary = user_graph_control->GetCompiledGraphSummary();
   return SUCCESS;
 }
 
@@ -105,18 +89,7 @@ Status UserGraphsManager::LoadGraph(const uint32_t user_graph_id, const std::map
       user_graph_control = iter->second.get();
     }
     GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-    bool is_unknown_input_shape;
-    auto inputs = user_graph_control->GetInputTensors(is_unknown_input_shape);
-    if (is_unknown_input_shape) {
-      GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id);
-      user_graph_control->SetLoadOptions(options);
-      return SUCCESS;
-    }
-    auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), nullptr);
-    GE_ASSERT_NOTNULL(exe_task);
-    exe_task->stream = stream;
-    exe_task->load_options = options;
-    GE_ASSERT_SUCCESS(user_graph_control->LoadGraph(exe_task));
+    GE_ASSERT_SUCCESS(user_graph_control->LoadGraph(options, stream));
     return SUCCESS;
 }
 
