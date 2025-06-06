@@ -194,6 +194,10 @@ void AxesReorderSolverGen::GetLocalBufferTilingVars() {
     if (arg.IsConstExpr()) {
       continue;
     }
+    if (!CheckExist(input_args_, arg) && !CheckExist(search_args_, arg) && !CheckExist(const_args_, arg)) {
+      input_args_.emplace_back(arg);
+      continue;
+    }
     if ((!CheckExist(local_buffer_tiling_vars_, arg)) && 
       (!CheckExist(mc_args_, arg)) && 
       (!CheckExist(const_args_, arg)) &&
@@ -502,7 +506,7 @@ std::string AxesReorderSolverGen::InitiateArgs() {
     std::string arg_string = arg.Str().get();
     strs += "    Variable " + arg_string + ";\n";
     if (IsValid(arg) && input_align_[arg] != 1) {
-      std::string input_align = std::to_string(input_align_[arg]);
+      std::string input_align = std::to_string(std::max(1u, input_align_[arg]));
       strs += "    " + arg_string + ".value = (tiling_data.get_" + arg_string + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
     } else {
       strs += "    " + arg_string + ".value = tiling_data.get_" + arg_string + "();\n";
@@ -746,7 +750,7 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
   for (const auto &local_var : local_buffer_tiling_vars_) {
     const auto align = arg_align_map_[local_var];
     const auto prompt_align = arg_prompt_align_map_[local_var];
-    strs += "    " + Str(local_var) + ".align = " + std::to_string(align) + ";\n";
+    strs += "    " + Str(local_var) + ".align = " + std::to_string(std::max(1u, align)) + ";\n";
     if ((is_concat_outer_map_[local_var] == 1) && (concat_inner_dims_.size() >= 1)) {
       const Expr concat_innner_dim = concat_inner_dims_[0];
       int32_t const_val = 0;

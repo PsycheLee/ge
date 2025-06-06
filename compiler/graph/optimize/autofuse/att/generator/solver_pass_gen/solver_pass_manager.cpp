@@ -481,6 +481,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons(do_variable_replace_));
   solver_gen.SetConstArgs(const_vars_map);
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
+  solver_gen.SetSearchArgs(args_manager_.GetSearchableVars());
   solver_gen.SetContainerExpr(args_manager_.GetContainerMap());
   solver_gen.SetContainerNames(args_manager_.GetContainerNames());
   solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());

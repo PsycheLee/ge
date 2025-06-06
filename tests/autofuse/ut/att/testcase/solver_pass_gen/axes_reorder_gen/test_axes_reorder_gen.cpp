@@ -36,6 +36,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
   Expr x1 = CreateExpr("x1");
   std::vector<Expr> cut_cons;
   std::vector<Expr> input_args;
+  std::vector<Expr> search_args{x0,x1};
   std::map<HardwareDef, Expr> hardware_cons;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
@@ -54,6 +55,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
   solver_gen.SetBufferUseAlg(hardware_cons);
   solver_gen.SetConstArgs(const_args);
   solver_gen.SetInputArgs(input_args);
+  solver_gen.SetSearchArgs(search_args);
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(axis_priority);
   solver_gen.Arrange();
@@ -63,12 +65,51 @@ TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE)
   EXPECT_EQ(Str(vars[0]), "x0");
 }
 
+TEST_F(TestAxesReorderSolverGen, TEST_ARRANGE_SIZE_VAR_AS_INPUT)
+{
+  Expr x0 = CreateExpr("x0");
+  Expr x1 = CreateExpr("x1");
+  Expr x2 = CreateExpr("x2");
+  std::vector<Expr> cut_cons;
+  std::vector<Expr> input_args;
+  std::map<HardwareDef, Expr> hardware_cons;
+  std::vector<Expr> search_args;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, uint32_t, ExprCmp> const_args;
+  std::map<Expr, uint32_t, ExprCmp> axis_priority;
+  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
+  arg_align_map[x0] = 16;
+  cut_cons.emplace_back(x0 - x1);
+  hardware_cons[HardwareDef::UB] = x0 + x1 + x2;
+  from_axes_map[x0] = {x1};
+  axis_priority[x0] = 1;
+  axis_priority[x1] = 2;
+  search_args = {x0, x1};
+
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetTotalCutCons(cut_cons);
+  solver_gen.SetBufferUseAlg(hardware_cons);
+  solver_gen.SetConstArgs(const_args);
+  solver_gen.SetInputArgs(input_args);
+  solver_gen.SetFromAxesMap(from_axes_map);
+  solver_gen.SetVarPriority(axis_priority);
+  solver_gen.SetSearchArgs(search_args);
+  solver_gen.Arrange();
+  
+  auto vars = solver_gen.input_args_;
+  EXPECT_NE(vars.size(), 0);
+  EXPECT_EQ(Str(vars[0]), "x2");
+}
+
+
 TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
 {
   Expr x0 = CreateExpr("x0");
   Expr x1 = CreateExpr("x1");
   std::vector<Expr> cut_cons;
   std::vector<Expr> input_args;
+  std::vector<Expr> search_args{x0,x1};
   std::map<HardwareDef, Expr> hardware_cons;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
   std::map<Expr, uint32_t, ExprCmp> const_args;
@@ -87,6 +128,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
   solver_gen.SetBufferUseAlg(hardware_cons);
   solver_gen.SetConstArgs(const_args);
   solver_gen.SetInputArgs(input_args);
+  solver_gen.SetSearchArgs(search_args);
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(axis_priority);
   solver_gen.Arrange();
@@ -106,6 +148,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
   Expr x1 = CreateExpr("block_dim");
   std::vector<Expr> cut_cons;
   std::vector<Expr> input_args;
+  std::vector<Expr> search_args;
   input_args.emplace_back(x1);
   std::map<HardwareDef, Expr> hardware_cons;
   std::map<Expr, uint32_t, ExprCmp> arg_align_map;
@@ -125,6 +168,7 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
   solver_gen.SetBufferUseAlg(hardware_cons);
   solver_gen.SetConstArgs(const_args);
   solver_gen.SetInputArgs(input_args);
+  solver_gen.SetSearchArgs(search_args);
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(axis_priority);
   solver_gen.Arrange();

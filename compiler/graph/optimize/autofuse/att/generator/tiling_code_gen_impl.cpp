@@ -1240,8 +1240,8 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
        }
      }
      if (!related) {
-       for (const auto &arg : args_manager.GetInputVars()) {
-         if (hardware.second.ContainVar(arg)) {
+       for (const auto &arg : hardware.second.FreeSymbols()) {
+         if (arg.GetExprType() == ge::ExprType::kExprVariable) {
            related_vars.insert(Str(arg));
          }
        }

@@ -111,6 +111,9 @@ namespace att {
     void SetHighPerfTiling(const bool enable_high_perf) {
       enable_high_perf_ = enable_high_perf;
     }
+    void SetSearchArgs(const std::vector<Expr> &search_args) {
+      search_args_ = search_args;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -167,6 +170,7 @@ namespace att {
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
     ExprUintMap mc_related_ub_args_map_;
+    std::vector<Expr> search_args_;
     double ub_threshold_{0.2};
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
