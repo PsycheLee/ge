@@ -778,6 +778,9 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
 
   code << this->block_dim.Define("GetBlockIdx()") << std::endl;
 
+  code << "if (" << this->block_dim.name << " >= " << tiling_data.name << ".block_dim) { " << std::endl
+       << "  return;" << std::endl << "}" << std::endl;
+
   for (auto& [id, axis] : this->axis_map) {
     (void)id;
     if (axis.type != ascir::Axis::Type::kAxisTypeBlockOuter) {
