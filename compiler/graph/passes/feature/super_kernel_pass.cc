@@ -105,7 +105,7 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
   return ge::SUCCESS;
 }
 
-Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) {
+Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) const {
   int64_t topo_id_refresh = 0;
   for (auto &seen_node : root_graph->GetAllNodesPtr()) {
     GE_ASSERT_NOTNULL(seen_node);
@@ -971,7 +971,7 @@ NodePtr SuperKernelScope::ConstructInnerOutputNode() {
   return sub_graph_->AddNode(netoutput_op_desc);
 }
 
-Status SuperKernelScope::UnlinkSrcSendLink(const NodePtr send_node) {
+Status SuperKernelScope::UnlinkSrcSendLink(const NodePtr send_node) const {
   auto in_ctrl_anchor = send_node->GetInControlAnchor();
   GE_ASSERT_NOTNULL(in_ctrl_anchor);
   auto out_ctrl_anchors = in_ctrl_anchor->GetPeerOutControlAnchors();
@@ -986,7 +986,7 @@ Status SuperKernelScope::UnlinkSrcSendLink(const NodePtr send_node) {
   return SUCCESS;
 }
 
-Status SuperKernelScope::UnlinkRcvDstLink(const NodePtr rcv_node) {
+Status SuperKernelScope::UnlinkRcvDstLink(const NodePtr rcv_node) const {
   auto out_ctrl_anchor = rcv_node->GetOutControlAnchor();
   GE_ASSERT_NOTNULL(out_ctrl_anchor);
   auto in_control_anchors = out_ctrl_anchor->GetPeerInControlAnchors();
@@ -1087,7 +1087,7 @@ Status SuperKernelScope::MergeSuperKernelsToSubgraph() {
   return SUCCESS;
 }
 
-size_t SuperKernelScope::GetScopeEventSize() {
+size_t SuperKernelScope::GetScopeEventSize() const {
   return event_num_;
 }
 }  // namespace ge

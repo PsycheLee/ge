@@ -3818,8 +3818,8 @@ TEST_F(UtestKernelTaskInfo, sk_sub_task_load_and_success) {
   aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
   aicore_context.set_op_id(sk_node->GetOpDescBarePtr()->GetId());
   aicore_context.set_op_index(sk_node->GetOpDescBarePtr()->GetId());
-  aicore_context.set_args_format("{skn1000i0}{skn1000i_desc1}{skn1000i_desc2}{skn1000i4}{skn1000i_desc6}{skn1000o_desc0}{skn1000ws0}{skn1000t}");
-  aicore_context.set_args_count(8);
+  aicore_context.set_args_format("{skn1000i0}{skn1000i_desc1}{skn1000i_desc2}{skn1000i4}{skn1000i_desc6}{skn1000o_desc0}{skn1000ws0}{skn1000t}{skn1000event_addr123*}");
+  aicore_context.set_args_count(9);
 
   size_t aicpu_args_size = 128UL;
   const std::vector<uint8_t> args_info(aicpu_args_size, 0);
@@ -3881,7 +3881,7 @@ TEST_F(UtestKernelTaskInfo, sk_sub_task_load_and_success) {
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
 
   auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
-  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 31}, {7, 37}, {8, 38}};
+  std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 20}, {2, 21}, {3, 27}, {4, 28}, {5, 3}, {6, 32}, {7, 38}, {8, 39}};
   EXPECT_EQ(golden, cust_to_relevant);
 
   free((void*)args[0].dev_addr);
