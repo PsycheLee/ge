@@ -137,6 +137,7 @@ ffts:
     unrelease:
       - tests/engines/fftseng
       - scripts/build_ffts.sh
+      - compiler/graphcompiler/engines/fftseng/common/ffts_constants.cc
   llt:
     ut_check:true
     st_check:true
