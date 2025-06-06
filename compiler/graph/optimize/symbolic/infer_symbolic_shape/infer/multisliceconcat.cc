@@ -27,11 +27,11 @@ namespace {
  *
  */
 constexpr size_t CONCAT_SIZE_LIST_IDX = 0U;
-constexpr size_t SLICE_BEGIN_IDX = 1U;
 constexpr size_t SLICE_SIZE_IDX = 2U;
 constexpr size_t CONCAT_NUM_IDX = 3U;
 constexpr size_t DIM_NUM = 2U;
 graphStatus InferShape4MultisliceConcat(gert::InferSymbolShapeContext *context) {
+  GE_CHECK_NOTNULL(context);
   auto input_shape = context->GetInputSymbolShape(0);
   GE_ASSERT_NOTNULL(input_shape);
   auto dim_num = input_shape->GetDimNum();
@@ -39,25 +39,26 @@ graphStatus InferShape4MultisliceConcat(gert::InferSymbolShapeContext *context) 
   auto input_row = input_shape->GetDim(0);
   auto input_col = input_shape->GetDim(1);
 
-  auto concate_num_ptr = context->GetAttrs()->GetInt(CONCAT_NUM_IDX);
-  GE_ASSERT_NOTNULL(concate_num_ptr);
-  auto concate_num = *(concate_num_ptr);
-  GE_ASSERT_TRUE(concate_num > 0U);
-  auto concate_size = context->GetAttrs()->GetListInt(CONCAT_SIZE_LIST_IDX);
-  GE_ASSERT_NOTNULL(concate_size);
-  GE_ASSERT_EQ(concate_size->GetSize(), static_cast<size_t>(concate_num));
+  GE_ASSERT_NOTNULL(context->GetAttrs());
+  auto concat_num_ptr = context->GetAttrs()->GetInt(CONCAT_NUM_IDX);
+  GE_ASSERT_NOTNULL(concat_num_ptr);
+  auto concat_num = *(concat_num_ptr);
+  GE_ASSERT_TRUE(concat_num > 0L);
+  auto concat_size = context->GetAttrs()->GetListInt(CONCAT_SIZE_LIST_IDX);
+  GE_ASSERT_NOTNULL(concat_size);
+  GE_ASSERT_EQ(concat_size->GetSize(), static_cast<size_t>(concat_num));
   auto slice_size = context->GetAttrs()->GetListInt(SLICE_SIZE_IDX);
   GE_ASSERT_NOTNULL(slice_size);
-  int64_t addr_offset = 0;
+  int64_t addr_offset = 0L;
 
-  for (int64_t i = 0; i < concate_num; i++) {
-    auto size = concate_size->GetData()[i];
+  for (int64_t i = 0L; i < concat_num; i++) {
+    auto size = concat_size->GetData()[i];
     ge::Expression out_col_size{Symbol(0)};
-    for (int64_t j = 0; j < size; j++) {
+    for (int64_t j = 0L; j < size; j++) {
       auto offset = addr_offset + j;
       GE_ASSERT_TRUE(static_cast<size_t>(offset) < slice_size->GetSize());
       auto slice_num = slice_size->GetData()[offset];
-      GE_ASSERT_TRUE(slice_num > 0U);
+      GE_ASSERT_TRUE(slice_num > 0L);
       out_col_size = out_col_size + Symbol(slice_num);
     }
     addr_offset += size;

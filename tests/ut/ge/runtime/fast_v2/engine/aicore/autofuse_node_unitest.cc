@@ -29,6 +29,7 @@
 #include "platform/platform_infos_def.h"
 #include "kernel/common_kernel_impl/tiling.h"
 #include "stub/gert_runtime_stub.h"
+#include "mmpa/mmpa_api.h"
 
 extern std::string g_qos_manager_stub_mock;
 
@@ -94,11 +95,29 @@ std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t ou
   args_info_desc->Init(input_num, output_num, input_num, output_num);
   return args_info_desc_holder;
 }
+
+void *DlopenAutofuseSo() {
+  auto so_path = GetAutofuseSoPath();
+  char real_path[MMPA_MAX_PATH] = {};
+  (void)mmRealPath(so_path.c_str(), &real_path[0], MMPA_MAX_PATH);
+  return mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+}
+
+void DlcloseSo(void *autofuse_so_handle) {
+  if (autofuse_so_handle != nullptr) {
+    (void)mmDlclose(autofuse_so_handle);
+  }
+}
+
+void *DlopenSym(const std::string &func_name, void *autofuse_so_handle) {
+  if (autofuse_so_handle == nullptr) {
+    return nullptr;
+  }
+  return mmDlsym(autofuse_so_handle, func_name.c_str());
+}
 }
 
 class AutofuseNodeUT : public bg::BgTestAutoCreate3StageFrame {
- public:
-
  protected:
   void SetUp() override {
     //BgTest::SetUp();
@@ -116,6 +135,8 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   auto graph = BuildAutofuseGraph();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("AscBackend", false).Build();
+  global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kInit);
+  global_data.SetExternalAllocator(nullptr, ExecuteGraphType::kMain);
   bg::LowerConstDataNode(global_data);
   LowerInput data_input = {{}, {}, &global_data};
   auto fused_graph_node = graph->FindNode("fused_graph");
@@ -153,7 +174,6 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   ASSERT_EQ(autofuse_ret.out_addrs.size(), 1);
   ASSERT_EQ(autofuse_ret.out_shapes.size(), 1);
   ASSERT_EQ(autofuse_ret.order_holders.size(), 1);
-  unsetenv("ENABLE_TILING_CACHE");
 
   auto exe_graph = autofuse_ret.out_addrs[0]->GetFastNode()->GetExtendInfo()->GetOwnerGraphBarePtr();
   ASSERT_NE(exe_graph, nullptr);
@@ -166,6 +186,7 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   size_t cacheable_sym_tiling_node = 0;
   size_t pre_tiling_cache_node = 0;
   size_t infer_shape_node = 0;
+  size_t tiling_parse_node = 0;
   for (auto node : execute_graph->GetAllNodes()) {
     auto node_type = node->GetType();
     if (node_type == "SymbolTiling") {
@@ -176,6 +197,8 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
       pre_tiling_cache_node++;
     } else if (node_type == "InferShape") {
       infer_shape_node++;
+    } else if (node_type == "SymbolTilingParse") {
+      tiling_parse_node++;
     }
   }
   // 两个asc节点一个开起来缓存，一个未开，两个节点infershapekey相同可以merge，所以lowring后以下节点个数都是1个
@@ -183,59 +206,17 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   ASSERT_EQ(cacheable_sym_tiling_node, 1);
   ASSERT_EQ(pre_tiling_cache_node, 1);
   ASSERT_EQ(infer_shape_node, 1);
+  ASSERT_EQ(tiling_parse_node, 2);
   DumpGraph(execute_graph.get(), "GeneralAutofuseExe");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
+  unsetenv("ENABLE_TILING_CACHE");
 }
 
-TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
-  GertRuntimeStub stub;
-  stub.GetSlogStub().SetLevelInfo();
-
-  // dlopenso
-  auto graph = BuildAutofuseGraph();
-  auto op_desc = graph->FindNode("fused_graph")->GetOpDesc();
-  auto autofuse_so_path = GetAutofuseSoPath();
-  auto dlopen_kernel_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({autofuse_so_path.data()})
-      .Outputs({nullptr})
-      .Build(op_desc);
-  auto dlopen_kernel_context = dlopen_kernel_context_holder.GetKernelContext();
-  ASSERT_EQ(kernel::DlopenSoHandles(dlopen_kernel_context), GRAPH_SUCCESS);
-  auto autofuse_handle = dlopen_kernel_context->GetOutput(0)->GetValue<void *>();
-
-
-  // dlopen infershape
-  std::string func_name = "InferShape";
-  auto func_infershape_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({func_name.data(), autofuse_handle})
-      .Outputs({nullptr})
-      .Build(op_desc);
-  auto func_infershape_context = func_infershape_context_holder.GetKernelContext();
-  ASSERT_EQ(kernel::DlsymFunctionFromHandles(func_infershape_context), GRAPH_SUCCESS);
-
-  // dlopen TilingFunc
-  func_name = "TilingFunc";
-  auto func_tilingfunc_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({func_name.data(), autofuse_handle})
-      .Outputs({nullptr})
-      .Build(op_desc);
-  auto func_tilingfunc_context = func_tilingfunc_context_holder.GetKernelContext();
-  ASSERT_EQ(kernel::DlsymFunctionFromHandles(func_tilingfunc_context), GRAPH_SUCCESS);
-  auto func_tilingfunc =  func_tilingfunc_context->GetOutput(0)->GetValue<void *>();
-
-  // dlopeng GetSymbolTilingCacheFunc
-  func_name = "GetSymbolTilingCacheKey";
-  auto func_getsymtilingcache_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({func_name.data(), autofuse_handle})
-      .Outputs({nullptr})
-      .Build(op_desc);
-  auto func_getsymtilingcache_context = func_getsymtilingcache_context_holder.GetKernelContext();
-  ASSERT_EQ(kernel::DlsymFunctionFromHandles(func_getsymtilingcache_context), GRAPH_SUCCESS);
-  auto func_getsymtilingcache = func_getsymtilingcache_context->GetOutput(0)->GetValue<void *>();
-
-  // autofuse tiling
-  gert::Shape shape0({1, 2});
-  gert::Shape shape1({1, 2});
+TEST_F(AutofuseNodeUT, symtiling_kernel_test) {
+  auto compute_graph = BuildAutofuseGraph();
+  auto op_desc = compute_graph->FindNode("fused_graph")->GetOpDesc();
+  auto autofuse_so_handle = DlopenAutofuseSo();
+  ASSERT_NE(autofuse_so_handle, nullptr);
 
   size_t compiled_args_size = 64;
   auto node_desc_holder = malloc(compiled_args_size + sizeof(ComputeNodeDesc));
@@ -256,16 +237,14 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   args->GetTilingData().SetDataSize(100);
   args->UpdateBaseArgsSize();
 
-  fe::PlatFormInfos platform_infos;
-  std::vector<void *> autofuse_tiling_inputs;
-  autofuse_tiling_inputs.push_back(&shape0);
-  autofuse_tiling_inputs.push_back(&shape1);
-  autofuse_tiling_inputs.push_back(func_tilingfunc);
-  autofuse_tiling_inputs.push_back(args);
-  autofuse_tiling_inputs.push_back(&platform_infos);
+  gert::Shape shape0 = gert::Shape({1, 2});
+  gert::Shape shape1 = gert::Shape({1, 2});
+  auto tiling_func = DlopenSym("TilingFunc", autofuse_so_handle);
+  AfTilingParseData parse_data{8, 16 * 1024};
+
   const auto workspace_size_t = gert::ContinuousVector::Create<size_t>(16);
   auto autofuse_tiling_context_holder = gert::KernelRunContextBuilder()
-      .Inputs(autofuse_tiling_inputs)
+      .Inputs({&shape0, &shape1, tiling_func, args, &parse_data})
       .Outputs({nullptr, nullptr, nullptr, nullptr,
                 static_cast<void *>(workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr, nullptr})
       .Build(op_desc);
@@ -283,12 +262,51 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
       autofuse_tiling_context->GetOutput(static_cast<size_t>(TilingContext::kOutputTilingData))->GetValue<void *>();
   ASSERT_NE(tiling_data, nullptr);
 
-  // BuildPrepareSymbolTilingCacheOutput
+  free(node_desc_holder);
+  DlcloseSo(autofuse_so_handle);
+}
+
+TEST_F(AutofuseNodeUT, cacheablesymtiling_kernel_test) {
+  auto compute_graph = BuildAutofuseGraph();
+  auto op_desc = compute_graph->FindNode("fused_graph")->GetOpDesc();
+  auto autofuse_so_handle = DlopenAutofuseSo();
+  ASSERT_NE(autofuse_so_handle, nullptr);
+
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevelInfo();
+
+  size_t compiled_args_size = 64;
+  auto node_desc_holder = malloc(compiled_args_size + sizeof(ComputeNodeDesc));
+  auto node_desc = reinterpret_cast<ComputeNodeDesc *>(node_desc_holder);
+  *node_desc = {.input_num = 1,
+      .output_num = 1,
+      .workspace_cap = 8,
+      .max_tiling_data = 128,
+      .need_shape_buffer = false,
+      .need_overflow = false,
+      .compiled_args_size = compiled_args_size};
+  auto args_info_desc_holder = CreateDefaultArgsInfoDesc(node_desc->input_num, node_desc->output_num);
+  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
+  auto holder = RtKernelLaunchArgsEx::Create(*node_desc, *args_info_desc);
+  ASSERT_NE(holder, nullptr);
+  auto args = reinterpret_cast<RtKernelLaunchArgsEx *>(holder.get());
+  args->UpdateBaseByTilingSize(100);
+  args->GetTilingData().SetDataSize(100);
+  args->UpdateBaseArgsSize();
+
+  // PrepareSymbolTilingCache
   size_t all_symbol_num = 16;
+  gert::Shape shape0 = gert::Shape({1, 2});
+  gert::Shape shape1 = gert::Shape({1, 2});
+  auto tiling_func = DlopenSym("TilingFunc", autofuse_so_handle);
+  ASSERT_NE(tiling_func, nullptr);
+  auto func_getsymtilingcache = DlopenSym("GetSymbolTilingCacheKey", autofuse_so_handle);
+  ASSERT_NE(func_getsymtilingcache, nullptr);
+
   auto prepare_symtilingcache_output_holder = gert::KernelRunContextBuilder()
-     .Inputs({&shape0, &shape1, func_tilingfunc, args, func_getsymtilingcache, (void *)all_symbol_num})
-     .Outputs({nullptr, nullptr})
-     .Build(op_desc);
+      .Inputs({&shape0, &shape1, tiling_func, args, func_getsymtilingcache, (void *)all_symbol_num})
+      .Outputs({nullptr, nullptr})
+      .Build(op_desc);
   auto prepare_symtilingcache_output_context = prepare_symtilingcache_output_holder.GetKernelContext();
   ASSERT_EQ(kernel::BuildPrepareSymbolTilingCacheOutput(nullptr, prepare_symtilingcache_output_context), GRAPH_SUCCESS);
   auto all_sym_num_vector = prepare_symtilingcache_output_context->GetOutputPointer<TypedContinuousVector<int64_t>>(0);
@@ -297,18 +315,13 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   auto tiling_fwk_data = prepare_symtilingcache_output_context->GetOutputPointer<kernel::CacheableTilingFwkData>(1);
   ASSERT_NE(tiling_fwk_data, nullptr);
 
-  // PrepareSymbolTilingCache
-  auto prepare_symtilingcache_ctx_holder = gert::KernelRunContextBuilder()
-      .Inputs({&shape0, &shape1, func_tilingfunc, args, func_getsymtilingcache, (void *)all_symbol_num})
-      .Outputs({all_sym_num_vector, tiling_fwk_data})
-      .Build(op_desc);
-  auto prepare_symtilingcache_ctx = prepare_symtilingcache_ctx_holder.GetKernelContext();
-  ASSERT_EQ(kernel::PrepareSymbolTilingCache(prepare_symtilingcache_ctx), GRAPH_SUCCESS);
+  ASSERT_EQ(kernel::PrepareSymbolTilingCache(prepare_symtilingcache_output_context), GRAPH_SUCCESS);
   ASSERT_EQ(all_sym_num_vector->GetSize(), 3);
-  // CacheableSymbolTilingKernel
+
+  AfTilingParseData parse_data{8, 16 * 1024};
   const auto cacheable_workspace_size_t = gert::ContinuousVector::Create<size_t>(16);
   auto cacheable_tiling_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({&shape0, &shape1, all_sym_num_vector, tiling_fwk_data, &platform_infos})
+      .Inputs({&shape0, &shape1, all_sym_num_vector, tiling_fwk_data, &parse_data})
       .Outputs({nullptr, nullptr, nullptr, nullptr,
                 static_cast<void *>(cacheable_workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr, nullptr})
       .Build(op_desc);
@@ -320,15 +333,10 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   ASSERT_EQ(kernel::CacheableSymbolTilingKernel(cacheable_tiling_cxt), GRAPH_SUCCESS);
   ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Find cache, start to apply cache."), -1);
 
-  // dlclose autofuse_so
-  auto dlclose_kernel_context_holder = gert::KernelRunContextBuilder()
-      .Inputs({autofuse_handle})
-      .Build(op_desc);
-  auto dlclose_kernel_context = dlclose_kernel_context_holder.GetKernelContext();
-  ASSERT_EQ(kernel::DlcloseSoHandles(dlclose_kernel_context), GRAPH_SUCCESS);
-  free(node_desc_holder);
   stub.GetSlogStub().SetLevel(DLOG_ERROR);
   stub.GetSlogStub().Clear();
+  free(node_desc_holder);
+  DlcloseSo(autofuse_so_handle);
 }
 
 TEST_F(AutofuseNodeUT, infer_trace_test) {
@@ -356,12 +364,48 @@ TEST_F(AutofuseNodeUT, symbol_infer_trace_test2) {
 }
 
 TEST_F(AutofuseNodeUT, input_platform_index_test) {
-  auto platform_idx = static_cast<size_t>(SymbolTilingInputIndex::kPlatform);
+  auto platform_idx = static_cast<size_t>(SymbolTilingInputIndex::kTilingParse);
   auto end_idx = static_cast<size_t>(SymbolTilingInputIndex::kEnd);
   ASSERT_EQ(end_idx - 1, platform_idx);
 
-  platform_idx = static_cast<size_t>(CacheableSymbolTilingInput::kPlatform);
+  platform_idx = static_cast<size_t>(CacheableSymbolTilingInput::kTilingParse);
   end_idx = static_cast<size_t>(CacheableSymbolTilingInput::kEnd);
   ASSERT_EQ(end_idx - 1, platform_idx);
+}
+
+TEST_F(AutofuseNodeUT, symbol_tiling_parse_kernel_test) {
+  auto compute_graph = BuildAutofuseGraph();
+  auto op_desc = compute_graph->FindNode("fused_graph")->GetOpDesc();
+  auto autofuse_so_handle = DlopenAutofuseSo();
+  ASSERT_NE(autofuse_so_handle, nullptr);
+
+  auto func_tilingparse = DlopenSym("TilingParse", autofuse_so_handle);
+  ASSERT_NE(func_tilingparse, nullptr);
+
+  fe::PlatFormInfos platform_infos;
+  auto tilingparse_context_holder = gert::KernelRunContextBuilder()
+      .Inputs({&platform_infos, func_tilingparse})
+      .Outputs({nullptr})
+      .Build(op_desc);
+  auto tilingparse_context = tilingparse_context_holder.GetKernelContext();
+  ASSERT_EQ(kernel::SymbolTilingParseKernel(tilingparse_context), GRAPH_SUCCESS);
+  auto tilingparse_data = tilingparse_context->GetOutputPointer<AfTilingParseData *>(0U);
+  ASSERT_NE(tilingparse_data, nullptr);
+  ASSERT_EQ((*tilingparse_data)->aiv_num, 8U);
+  ASSERT_EQ((*tilingparse_data)->ub_size, 184 * 1024);
+  DlcloseSo(autofuse_so_handle);
+}
+
+TEST_F(AutofuseNodeUT, dlopen_autofuseso_funcs_kernel_test) {
+  auto compute_graph = BuildAutofuseGraph();
+  auto op_desc = compute_graph->FindNode("fused_graph")->GetOpDesc();
+
+  auto so_path = GetAutofuseSoPath();
+  auto context_holder = gert::KernelRunContextBuilder()
+      .Inputs({so_path.data()})
+      .Outputs({nullptr, nullptr, nullptr, nullptr, nullptr})
+      .Build(op_desc);
+  auto context = context_holder.GetKernelContext();
+  ASSERT_EQ(kernel::GetAutofuseFuncsKernel(context), GRAPH_SUCCESS);
 }
 }

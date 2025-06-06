@@ -14,7 +14,9 @@
 #include "eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "framework/common/types.h"
+#define private public
 #include "jit_execution/exe_points/execution_order.h"
+#undef private
 #include <vector>
 using namespace std;
 using namespace testing;
@@ -74,4 +76,61 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
   ExecutionPoint *next_ep = nullptr;
   EXPECT_EQ(eo.NextPoint(*first_ep, input_tensors, next_ep), SUCCESS);
   EXPECT_EQ(next_ep, nullptr);
+}
+
+TEST_F(ExecutionOrderUT, test_has_next_ep) {
+  // prepare graph
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data", DATA);
+    data.SetShape({-1,-1,-1,-1});
+    auto relu = es::Relu(data);
+    auto relu1 = es::Relu(relu);
+    es_graph_->SetOutput(relu1, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  compute_graph->SetOutputSize(1);
+
+  // fake eo with 3 ep
+  UserGraph user_graph {0, compute_graph};
+  ExecutionOrder eo(user_graph);
+
+  auto ep0 = MakeUnique<ExecutionPoint>(0, compute_graph, compute_graph);
+  auto ep1 = MakeUnique<ExecutionPoint>(1, compute_graph, compute_graph);
+  auto ep2 = MakeUnique<ExecutionPoint>(2, compute_graph, nullptr);
+
+  eo.slice_graphs_.emplace_back(std::move(ep0));
+  eo.slice_graphs_.emplace_back(std::move(ep1));
+  eo.slice_graphs_.emplace_back(std::move(ep2));
+
+  // fake input tensor
+  std::vector<GeTensor> input_tensors(1);
+  GeTensorDesc td;
+  td.SetShape((GeShape({-1, -1, -1, -1})));
+  td.SetOriginShape((GeShape({-1, -1, -1, -1})));
+  td.SetFormat(FORMAT_ND);
+  td.SetOriginFormat(FORMAT_ND);
+  td.SetPlacement(Placement::kPlacementDevice);
+  td.SetDataType(DT_FLOAT16);
+  input_tensors[0] = GeTensor(td);
+
+  // check get first,next,last
+  ExecutionPoint *first_ep = nullptr;
+  EXPECT_EQ(eo.FirstPoint(input_tensors, first_ep), SUCCESS);
+  EXPECT_NE(first_ep, nullptr);
+  EXPECT_FALSE(first_ep->IsLast());
+
+  ExecutionPoint *next_ep = nullptr;
+  EXPECT_EQ(eo.NextPoint(*first_ep, input_tensors, next_ep), SUCCESS);
+  EXPECT_NE(next_ep, nullptr);
+  EXPECT_FALSE(next_ep->IsLast());
+
+  ExecutionPoint *last_ep = nullptr;
+  EXPECT_EQ(eo.NextPoint(*next_ep, input_tensors, last_ep), SUCCESS);
+  EXPECT_NE(last_ep, nullptr);
+  EXPECT_TRUE(last_ep->IsLast());
+
+  ExecutionPoint *try_last_ep = nullptr;
+  EXPECT_EQ(eo.NextPoint(*last_ep, input_tensors, try_last_ep), SUCCESS);
+  EXPECT_EQ(try_last_ep, nullptr);
 }

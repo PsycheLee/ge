@@ -17,29 +17,14 @@
 namespace ge {
 class TensorTransUtils {
  public:
-  static Status TransHostTensorToDeviceGertTensor(ge::Allocator *const allocator, const Tensor &tensor,
+  static Status TransHostTensorToDeviceGertTensor(ge::Allocator *allocator, const Tensor &tensor,
                                                   gert::Tensor &rt_tensor, MemBlock *&mem_block_to_keep);
-  static Status HostTensorToDeviceGertTensor(ge::Allocator *const allocator, void *host_addr, uint64_t length,
+  static Status HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *host_addr, uint64_t length,
                                              gert::Tensor &tensor, MemBlock *&mem_block_to_keep);
 
-  static gert::Tensor TransGeTensorToRtTensor(const GeTensor &input){
-    (void)input;
-    return gert::Tensor();
-  }
   static GeTensor TransRtTensorToGeTensor(const gert::Tensor &input);
   static Status TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst);
 
-  static Status TransGeTensorsToRtTensors(const std::vector<GeTensor> &srcs, std::vector<gert::Tensor> &dsts){
-    (void)srcs;
-    (void)dsts;
-    return {};
-  }
-  static Status TransRtTensorToGeTensor(const std::vector<gert::Tensor> &srcs, std::vector<GeTensor> &dsts){
-    (void)srcs;
-    (void)dsts;
-    return {};
-  }
-  // todo change name to DeviceRtTensorToHostTensor
   // before call this, make sure device tensor is ready, which means stream has been syncronized
   static Status TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs, std::vector<Tensor> &dsts,
                                       bool with_value);

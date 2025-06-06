@@ -163,6 +163,17 @@ TEST_F(JitExecutorUT, Run_Success) {
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
 
+/**
+ *      data0
+ *        |
+ *       relu data1
+ *        |     |
+ *        reshape
+ *        |
+ *       relu1
+ *        |
+ *    netoutput
+ **/
 TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
   // 1 准备构造jit executor的入参
   uint64_t session_id = 0;

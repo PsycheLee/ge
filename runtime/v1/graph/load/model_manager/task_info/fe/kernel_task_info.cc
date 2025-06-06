@@ -538,6 +538,7 @@ Status KernelTaskInfo::SuperKernelLaunch() {
     rtArgsEx_t args_ex = {};
     args_ex.args = skt_info.arg_list.front();
     args_ex.argsSize = skt_info.last_args_size;
+    args_ex.isNoNeedH2DCopy = 1U;
     GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(skt_info.kernel_list.front(), static_cast<uint32_t>(skt_info.last_block_dim),
                                            &args_ex, PtrToPtr<void, rtSmDesc_t>(skt_info.last_sm_desc),
                                            skt_info.last_stream, skt_info.last_dump_flag, nullptr));
@@ -647,6 +648,7 @@ Status KernelTaskInfo::SuperKernelDistribute() {
     args_ex.args = args_;
     args_ex.argsSize =
         customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
+    args_ex.isNoNeedH2DCopy = 1U;
     GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(stub_func_, block_dim_, &args_ex, PtrToPtr<void, rtSmDesc_t>(sm_desc_),
                                            stream_, dump_flag_, nullptr));
     call_save_dump_ = true;
@@ -736,6 +738,7 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   args_ex_.args = args_;
   args_ex_.argsSize =
       customized_args_info_.customized_aligned ? customized_args_info_.kernel_def_args_size : args_size_;
+  args_ex_.isNoNeedH2DCopy = 1U;
   GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
@@ -775,10 +778,10 @@ Status KernelTaskInfo::DistributeAicoreTask() {
   }
 
   GELOGI(
-      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, tiling key: %lu, block dim: %u, "
-      "stream_id: %u, task_id: %u, local memory size: %u.",
-      op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize, tiling_key_,
-      block_dim_, stream_id_, task_id_, local_memory_size_);
+      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, is no need h2d copy : %u, "
+      "tiling key: %lu, block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
+      op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
+      args_ex_.isNoNeedH2DCopy, tiling_key_, block_dim_, stream_id_, task_id_, local_memory_size_);
   is_support_redistribute_ = true;
   return SUCCESS;
 }
@@ -2697,7 +2700,6 @@ Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
   aicpu_args_ex_.kernelOffsetInfoPtr = nullptr;
   aicpu_args_ex_.hostInputInfoNum = 0U;
   aicpu_args_ex_.kernelOffsetInfoNum = 0U;
-  aicpu_args_ex_.isNoNeedH2DCopy = 1;
 
   uint32_t flag = RT_KERNEL_DEFAULT;
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {

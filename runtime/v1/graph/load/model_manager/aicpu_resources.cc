@@ -154,6 +154,7 @@ Status AiCpuResources::ExecuteKernel(const char_t *const so_name,
   rtArgsEx_t args_info = {};
   args_info.args = const_cast<void *>(static_cast<const void *>(task_args.data()));
   args_info.argsSize = static_cast<uint32_t>(task_args.size());
+  args_info.isNoNeedH2DCopy = 0U;
   GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name,
       kernel_name.c_str(), kKernelBlockDim, &args_info, nullptr, stream, RT_KERNEL_DEFAULT));
   GELOGD("Launch kernel successfully, kernel name = %s", kernel_name.c_str());

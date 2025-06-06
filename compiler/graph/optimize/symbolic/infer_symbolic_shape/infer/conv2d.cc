@@ -17,42 +17,42 @@
 namespace ge {
 namespace {
 // proto input index
-const size_t kXIdxConv2d = 0;
-const size_t kWIdxConv2d = 1;
+constexpr size_t kXIdxConv2d = 0U;
+constexpr size_t kWIdxConv2d = 1U;
 // proto output index
-const size_t kYIdxConv2d = 0;
+constexpr size_t kYIdxConv2d = 0U;
 // proto attribute index
-const size_t kStridesIdxConv2d = 0;
-const size_t kPadsIdxConv2d = 1;
-const size_t kDilationsIdxConv2d = 2;
-const size_t kGroupsIdxConv2d = 3;
-const size_t kPaddingIdxConv2d = 6;
+constexpr size_t kStridesIdxConv2d = 0U;
+constexpr size_t kPadsIdxConv2d = 1U;
+constexpr size_t kDilationsIdxConv2d = 2U;
+constexpr size_t kGroupsIdxConv2d = 3U;
+constexpr size_t kPaddingIdxConv2d = 6U;
 // NCHW shape
-const int32_t kNCHWdimNIdxConv2d = 0;
-const int32_t kNCHWdimCIdxConv2d = 1;
-const int32_t kNCHWdimHIdxConv2d = 2;
-const int32_t kNCHWdimWIdxConv2d = 3;
+constexpr int32_t kNCHWdimNIdxConv2d = 0;
+constexpr int32_t kNCHWdimCIdxConv2d = 1;
+constexpr int32_t kNCHWdimHIdxConv2d = 2;
+constexpr int32_t kNCHWdimWIdxConv2d = 3;
 // NHWC shape
-const int32_t kNHWCdimNIdxConv2d = 0;
-const int32_t kNHWCdimCIdxConv2d = 3;
-const int32_t kNHWCdimHIdxConv2d = 1;
-const int32_t kNHWCdimWIdxConv2d = 2;
+constexpr int32_t kNHWCdimNIdxConv2d = 0;
+constexpr int32_t kNHWCdimCIdxConv2d = 3;
+constexpr int32_t kNHWCdimHIdxConv2d = 1;
+constexpr int32_t kNHWCdimWIdxConv2d = 2;
 // HWCN shape
-const int32_t kHWCNdimNIdxConv2d = 3;
-const int32_t kHWCNdimCIdxConv2d = 2;
-const int32_t kHWCNdimHIdxConv2d = 0;
-const int32_t kHWCNdimWIdxConv2d = 1;
+constexpr int32_t kHWCNdimNIdxConv2d = 3;
+constexpr int32_t kHWCNdimCIdxConv2d = 2;
+constexpr int32_t kHWCNdimHIdxConv2d = 0;
+constexpr int32_t kHWCNdimWIdxConv2d = 1;
 // PAD IDX
-const int32_t kPadTopIdxConv2d = 0;
-const int32_t kPadBottomIdxConv2d = 1;
-const int32_t kPadLeftIdxConv2d = 2;
-const int32_t kPadRightIdxConv2d = 3;
+constexpr int32_t kPadTopIdxConv2d = 0;
+constexpr int32_t kPadBottomIdxConv2d = 1;
+constexpr int32_t kPadLeftIdxConv2d = 2;
+constexpr int32_t kPadRightIdxConv2d = 3;
 
 // support information
-const size_t kSupportedDimNumConv2d = 4;
-const size_t kPadLimitSizeConv2d = 4;
-const size_t kStrideLimitSizeConv2d = 4;
-const size_t kDilationLimitSizeConv2d = 4;
+constexpr size_t kSupportedDimNumConv2d = 4U;
+constexpr size_t kPadLimitSizeConv2d = 4U;
+constexpr size_t kStrideLimitSizeConv2d = 4U;
+constexpr size_t kDilationLimitSizeConv2d = 4U;
 
 struct Conv2DInputShapes {
   Expression in{kSymbolZero};
@@ -66,7 +66,7 @@ struct Conv2DOutputShape {
   Expression oc{kSymbolZero};
   Expression oh{kSymbolZero};
   Expression ow{kSymbolZero};
-  bool is_zerotensor = false;
+  bool is_zero_tensor = false;
 };
 
 struct Conv2DAttrs {
@@ -80,15 +80,16 @@ struct Conv2DAttrs {
   Expression padr{kSymbolZero};
 };
 
-ge::graphStatus GetConv2DXShapeDim(gert::InferSymbolShapeContext *context, Conv2DInputShapes &x_shapes) {
+ge::graphStatus GetConv2DXShapeDim(const gert::InferSymbolShapeContext *context, Conv2DInputShapes &x_shapes) {
   // Get x format
-  const gert::CompileTimeTensorDesc *xdesc_ptr = context->GetInputDesc(kXIdxConv2d);
-  GE_ASSERT_NOTNULL(xdesc_ptr);
-  const ge::Format x_format = xdesc_ptr->GetOriginFormat();
+  GE_CHECK_NOTNULL(context);
+  const gert::CompileTimeTensorDesc *x_desc_ptr = context->GetInputDesc(kXIdxConv2d);
+  GE_ASSERT_NOTNULL(x_desc_ptr);
+  const ge::Format x_format = x_desc_ptr->GetOriginFormat();
   // Get x shape
-  auto x_shape = context->GetInputSymbolShape(kXIdxConv2d);
+  const auto x_shape = context->GetInputSymbolShape(kXIdxConv2d);
   GE_ASSERT_NOTNULL(x_shape);
-  GE_ASSERT_TRUE(x_shape->GetDimNum() == kSupportedDimNumConv2d, "input x_shape dimnum should be %lu but is %lu.",
+  GE_ASSERT_TRUE(x_shape->GetDimNum() == kSupportedDimNumConv2d, "input x_shape dim num should be %lu but is %lu.",
                  kSupportedDimNumConv2d, x_shape->GetDimNum());
   // Set shapes
   if (x_format == ge::Format::FORMAT_NCHW) {
@@ -108,15 +109,16 @@ ge::graphStatus GetConv2DXShapeDim(gert::InferSymbolShapeContext *context, Conv2
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetConv2DWShapeDim(gert::InferSymbolShapeContext *context, Conv2DInputShapes &w_shapes) {
+ge::graphStatus GetConv2DWShapeDim(const gert::InferSymbolShapeContext *context, Conv2DInputShapes &w_shapes) {
   // Get w format
-  const gert::CompileTimeTensorDesc *wdesc_ptr = context->GetInputDesc(kWIdxConv2d);
-  GE_ASSERT_NOTNULL(wdesc_ptr);
-  ge::Format w_format = wdesc_ptr->GetOriginFormat();
+  GE_CHECK_NOTNULL(context);
+  const gert::CompileTimeTensorDesc *w_desc_ptr = context->GetInputDesc(kWIdxConv2d);
+  GE_ASSERT_NOTNULL(w_desc_ptr);
+  const ge::Format w_format = w_desc_ptr->GetOriginFormat();
   // Get w shape
-  auto w_shape = context->GetInputSymbolShape(kWIdxConv2d);
+  const auto w_shape = context->GetInputSymbolShape(kWIdxConv2d);
   GE_ASSERT_NOTNULL(w_shape);
-  GE_ASSERT_TRUE(w_shape->GetDimNum() == kSupportedDimNumConv2d, "Not support input x_shape dimnum %lu.",
+  GE_ASSERT_TRUE(w_shape->GetDimNum() == kSupportedDimNumConv2d, "Not support input x_shape dim num %lu.",
                  w_shape->GetDimNum());
   // Set shapes
   if (w_format == ge::Format::FORMAT_NCHW) {
@@ -143,51 +145,53 @@ ge::graphStatus GetConv2DWShapeDim(gert::InferSymbolShapeContext *context, Conv2
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus CheckGroupsAndOutChannel(const Expression out_channel, const Expression groups) {
+ge::graphStatus CheckGroupsAndOutChannel(const Expression& out_channel, const Expression& groups) {
   if (EXPECT_SYMBOL_NE(groups, kSymbolZero)) {
-    auto modresult = sym::Mod(out_channel, groups);
-    ASSERT_SYMBOL_EQ(modresult, kSymbolZero);
+    const auto mod_result = sym::Mod(out_channel, groups);
+    ASSERT_SYMBOL_EQ(mod_result, kSymbolZero);
   }
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus CheckConv2DGroups(gert::InferSymbolShapeContext *context, const Conv2DInputShapes &x_shapes,
+ge::graphStatus CheckConv2DGroups(const gert::InferSymbolShapeContext *context, const Conv2DInputShapes &x_shapes,
                                   const Conv2DInputShapes &w_shapes) {
-  auto attrs = context->GetAttrs();
+  GE_CHECK_NOTNULL(context);
+  const auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  auto group_ptr = attrs->GetAttrPointer<int64_t>(kGroupsIdxConv2d);
+  const auto group_ptr = attrs->GetAttrPointer<int64_t>(kGroupsIdxConv2d);
   GE_ASSERT_NOTNULL(group_ptr);
-  int64_t groups = *group_ptr;
-  Expression exgroups = Symbol(groups);
+  const int64_t groups = *group_ptr;
+  Expression ex_groups = Symbol(groups);
   if (groups == 1 && EXPECT_SYMBOL_NE(w_shapes.ic, kSymbolZero)) {
-    auto modresult = sym::Mod(x_shapes.ic, w_shapes.ic);
-    if (EXPECT_SYMBOL_EQ(modresult, kSymbolZero)) {
-      exgroups = x_shapes.ic / w_shapes.ic;
+    const auto mod_result = sym::Mod(x_shapes.ic, w_shapes.ic);
+    if (EXPECT_SYMBOL_EQ(mod_result, kSymbolZero)) {
+      ex_groups = x_shapes.ic / w_shapes.ic;
     } else {
       GELOGE(PARAM_INVALID, "in_channels(>0) should be divisible by kernel_channels when groups = 1.");
       return ge::PARAM_INVALID;
     }
   }
-  if (CheckGroupsAndOutChannel(w_shapes.in, exgroups) != ge::GRAPH_SUCCESS) {
+  if (CheckGroupsAndOutChannel(w_shapes.in, ex_groups) != ge::GRAPH_SUCCESS) {
     GELOGE(PARAM_INVALID, "out_channels should be divisible by groups.");
     return ge::PARAM_INVALID;
   }
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetConv2DStrides(gert::InferSymbolShapeContext *context, Conv2DAttrs &conv2d_attrs) {
-  auto attrs = context->GetAttrs();
+ge::graphStatus GetConv2DStrides(const gert::InferSymbolShapeContext *context, Conv2DAttrs &conv2d_attrs) {
+  GE_CHECK_NOTNULL(context);
+  const auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  const gert::ContinuousVector *strides_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kStridesIdxConv2d);
+  const auto *strides_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kStridesIdxConv2d);
   GE_ASSERT_NOTNULL(strides_ptr);
   if (strides_ptr->GetSize() != kStrideLimitSizeConv2d) {
     GELOGE(PARAM_INVALID, "strides list should be 4D.");
     return ge::PARAM_INVALID;
   }
-  auto strides_array = reinterpret_cast<const int64_t *>(strides_ptr->GetData());
+  const auto strides_array = static_cast<const int64_t *>(strides_ptr->GetData());
   GE_ASSERT_NOTNULL(strides_array);
   GE_ASSERT_NOTNULL(context->GetInputDesc(kXIdxConv2d));
-  ge::Format x_format = context->GetInputDesc(kXIdxConv2d)->GetOriginFormat();
+  const ge::Format x_format = context->GetInputDesc(kXIdxConv2d)->GetOriginFormat();
   int64_t strideh = 0;
   int64_t stridew = 0;
   if (x_format == ge::Format::FORMAT_NCHW) {
@@ -206,19 +210,20 @@ ge::graphStatus GetConv2DStrides(gert::InferSymbolShapeContext *context, Conv2DA
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetConv2DDilations(gert::InferSymbolShapeContext *context, Conv2DAttrs &conv2d_attrs) {
+ge::graphStatus GetConv2DDilations(const gert::InferSymbolShapeContext *context, Conv2DAttrs &conv2d_attrs) {
   const gert::RuntimeAttrs *attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  const gert::ContinuousVector *dilations_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kDilationsIdxConv2d);
+  const auto *dilations_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kDilationsIdxConv2d);
   GE_ASSERT_NOTNULL(dilations_ptr);
   if (dilations_ptr->GetSize() != kDilationLimitSizeConv2d) {
     GELOGW("dilations list should be 4D.");
     return ge::PARAM_INVALID;
   }
 
-  const int64_t *dilations_array = reinterpret_cast<const int64_t *>(dilations_ptr->GetData());
+  const auto dilations_array = static_cast<const int64_t *>(dilations_ptr->GetData());
   GE_ASSERT_NOTNULL(dilations_array);
-  ge::Format x_format = context->GetInputDesc(kXIdxConv2d)->GetOriginFormat();
+  GE_ASSERT_NOTNULL(context->GetInputDesc(kXIdxConv2d));
+  const ge::Format x_format = context->GetInputDesc(kXIdxConv2d)->GetOriginFormat();
   int64_t dilath = 0;
   int64_t dilatw = 0;
   if (x_format == ge::Format::FORMAT_NCHW) {
@@ -238,7 +243,7 @@ ge::graphStatus GetConv2DDilations(gert::InferSymbolShapeContext *context, Conv2
 }
 
 ge::graphStatus CutPads(const Conv2DInputShapes &x_shapes, const Conv2DInputShapes &w_shapes, Conv2DAttrs &attrs) {
-  Expression ho =
+  const Expression ho =
       (x_shapes.ih + attrs.padt + attrs.padb - (w_shapes.ih - kSymbolOne) * attrs.dilh - kSymbolOne) / attrs.strh +
       kSymbolOne;
   Expression hr = (x_shapes.ih + attrs.padt + attrs.padb - (w_shapes.ih - kSymbolOne) * attrs.dilh - kSymbolOne);
@@ -246,7 +251,7 @@ ge::graphStatus CutPads(const Conv2DInputShapes &x_shapes, const Conv2DInputShap
   if (EXPECT_SYMBOL_EQ(ho, kSymbolOne) && EXPECT_SYMBOL_LE(hr, attrs.padb)) {
     attrs.padb = attrs.padb - hr;
   }
-  Expression wo =
+  const Expression wo =
       (x_shapes.iw + attrs.padl + attrs.padr - (w_shapes.iw - kSymbolOne) * attrs.dilw - kSymbolOne) / attrs.strw +
       kSymbolOne;
   Expression wr = (x_shapes.iw + attrs.padl + attrs.padr - (w_shapes.iw - kSymbolOne) * attrs.dilw - kSymbolOne);
@@ -268,16 +273,16 @@ ge::graphStatus CheckPositivePads(const Conv2DAttrs &conv2d_attrs) {
 ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DInputShapes &x_shapes,
                                            const Conv2DInputShapes &w_shapes, const std::string &padding_str,
                                            Conv2DAttrs &conv2d_attrs) {
-  if (padding_str.size() == 0) {
+  if (padding_str.empty()) {
     return ge::GRAPH_SUCCESS;  // no padding on node, return
   }
-  if (padding_str.compare("EXPLICIT") == 0) {
-    GE_ASSERT_TRUE(pad_size == kPadLimitSizeConv2d, "pads list should be 4D. actual is: %lu.", pad_size);
-  } else if (padding_str.compare("SAME") == 0) {
-    auto tails_h = sym::Mod(x_shapes.ih, conv2d_attrs.strh);
-    auto tails_w = sym::Mod(x_shapes.iw, conv2d_attrs.strw);
-    auto dk_h = conv2d_attrs.dilh * (w_shapes.ih - kSymbolOne) + kSymbolOne;
-    auto dk_w = conv2d_attrs.dilw * (w_shapes.iw - kSymbolOne) + kSymbolOne;
+  if (padding_str == "EXPLICIT") {
+    GE_ASSERT_TRUE(pad_size == kPadLimitSizeConv2d, "pads list should be 4D. actual is: %zu.", pad_size);
+  } else if (padding_str == "SAME") {
+    const auto tails_h = sym::Mod(x_shapes.ih, conv2d_attrs.strh);
+    const auto tails_w = sym::Mod(x_shapes.iw, conv2d_attrs.strw);
+    const auto dk_h = conv2d_attrs.dilh * (w_shapes.ih - kSymbolOne) + kSymbolOne;
+    const auto dk_w = conv2d_attrs.dilw * (w_shapes.iw - kSymbolOne) + kSymbolOne;
     auto pad_h = kSymbolZero;
     auto pad_w = kSymbolZero;
     if (EXPECT_SYMBOL_GT(tails_h, kSymbolZero)) {
@@ -301,7 +306,7 @@ ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DIn
       conv2d_attrs.padl = kSymbolZero;
       conv2d_attrs.padr = kSymbolZero;
     }
-  } else if (padding_str.compare("VALID") == 0) {
+  } else if (padding_str == "VALID") {
     conv2d_attrs.padt = kSymbolZero;
     conv2d_attrs.padb = kSymbolZero;
     conv2d_attrs.padl = kSymbolZero;
@@ -313,15 +318,16 @@ ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DIn
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus GetConv2DPads(gert::InferSymbolShapeContext *context, const Conv2DInputShapes &x_shapes,
+ge::graphStatus GetConv2DPads(const gert::InferSymbolShapeContext *context, const Conv2DInputShapes &x_shapes,
                               const Conv2DInputShapes &w_shapes, Conv2DAttrs &conv2d_attrs) {
+  GE_ASSERT_NOTNULL(context);
   const gert::RuntimeAttrs *attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  const gert::ContinuousVector *pads_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kPadsIdxConv2d);
+  const auto *pads_ptr = attrs->GetAttrPointer<gert::ContinuousVector>(kPadsIdxConv2d);
   GE_ASSERT_NOTNULL(pads_ptr);
-  size_t pads_size = pads_ptr->GetSize();
+  const size_t pads_size = pads_ptr->GetSize();
   if (pads_size == kPadLimitSizeConv2d) {
-    const int64_t *pads_array = reinterpret_cast<const int64_t *>(pads_ptr->GetData());
+    const auto *pads_array = static_cast<const int64_t *>(pads_ptr->GetData());
     GE_ASSERT_NOTNULL(pads_array);
     conv2d_attrs.padt = Symbol(static_cast<int64_t>(pads_array[kPadTopIdxConv2d]));
     conv2d_attrs.padb = Symbol(static_cast<int64_t>(pads_array[kPadBottomIdxConv2d]));
@@ -346,14 +352,14 @@ ge::graphStatus CheckConv2DInputWithPad(const Expression &ih_pad, const Expressi
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus SetConv2DYShape(gert::InferSymbolShapeContext *context, Expression in, Expression kn, Expression oh,
-                                Expression ow) {
+ge::graphStatus SetConv2DYShape(gert::InferSymbolShapeContext *context, const Expression& in, const Expression& kn,
+                                const Expression& oh, const Expression& ow) {
   gert::SymbolShape *y_shape = context->GetOutputSymbolShape(kYIdxConv2d);
   GE_CHECK_NOTNULL(y_shape);
   y_shape->Clear();
-  auto xdesc_ptr = context->GetInputDesc(kXIdxConv2d);
-  GE_ASSERT_NOTNULL(xdesc_ptr);
-  auto x_format = xdesc_ptr->GetOriginFormat();
+  const auto x_desc_ptr = context->GetInputDesc(kXIdxConv2d);
+  GE_ASSERT_NOTNULL(x_desc_ptr);
+  const auto x_format = x_desc_ptr->GetOriginFormat();
   if (x_format == ge::Format::FORMAT_NCHW) {
     y_shape->AppendDim(in);
     y_shape->AppendDim(kn);
@@ -374,12 +380,12 @@ void InferOutputIsZeroTensor(const Conv2DInputShapes &x_shapes, const Conv2DInpu
       EXPECT_SYMBOL_EQ(x_shapes.ih, kSymbolZero) || EXPECT_SYMBOL_EQ(x_shapes.iw, kSymbolZero) ||
       EXPECT_SYMBOL_EQ(w_shapes.in, kSymbolZero) || EXPECT_SYMBOL_EQ(w_shapes.ic, kSymbolZero)) {
     // input is zero tensor
-    y_shape.is_zerotensor = true;
+    y_shape.is_zero_tensor = true;
   }
 }
 
-ge::graphStatus CheckOutputZeroTensor(Conv2DOutputShape &y_shape) {
-  if (!y_shape.is_zerotensor) {
+ge::graphStatus CheckOutputZeroTensor(const Conv2DOutputShape &y_shape) {
+  if (!y_shape.is_zero_tensor) {
     return ge::GRAPH_SUCCESS;
   }
   ASSERT_SYMBOL_GE(y_shape.on, kSymbolZero);
@@ -388,7 +394,7 @@ ge::graphStatus CheckOutputZeroTensor(Conv2DOutputShape &y_shape) {
   ASSERT_SYMBOL_GE(y_shape.ow, kSymbolZero);
   if (EXPECT_SYMBOL_NE(y_shape.on, kSymbolZero) && EXPECT_SYMBOL_NE(y_shape.oc, kSymbolZero) &&
       EXPECT_SYMBOL_NE(y_shape.oh, kSymbolZero) && EXPECT_SYMBOL_NE(y_shape.ow, kSymbolZero)) {
-    GELOGE(PARAM_INVALID, "outputshape should be zerotensor but dims are not zero");
+    GELOGE(PARAM_INVALID, "output shape should be zero tensor but dims are not zero");
     return ge::PARAM_INVALID;
   }
   return ge::GRAPH_SUCCESS;
@@ -437,7 +443,7 @@ graphStatus InferShape4Conv2D(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_GRAPH_SUCCESS(CheckFcKcEqualInZeroTensor(x_shapes, w_shapes));
 
   // For scenario input zero tensor, skip the ihpad and iw_pad check.
-  if (!y_shape.is_zerotensor) {
+  if (!y_shape.is_zero_tensor) {
     GE_ASSERT_GRAPH_SUCCESS(CheckConv2DInputWithPad(ih_pad, iw_pad));
   }
   GE_ASSERT_GRAPH_SUCCESS(CheckOutputZeroTensor(y_shape));

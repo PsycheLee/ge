@@ -18,7 +18,7 @@
 
 namespace ge {
 namespace {
-graphStatus BuildOutWithOneInput(gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
+graphStatus BuildOutWithOneInput(const gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
   std::vector<int64_t> input_dims;
   auto symbol_tensor = context->GetInputSymbolTensor(0);
   GE_ASSERT_NOTNULL(symbol_tensor);
@@ -42,7 +42,7 @@ graphStatus BuildOutWithOneInput(gert::InferSymbolComputeContext *context, gert:
   return SUCCESS;
 }
 
-graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, const int64_t N,
+graphStatus GetInputsValueAndShape(const gert::InferSymbolComputeContext *context, const int64_t N,
                                    std::vector<std::vector<Expression>> &inputs_values,
                                    std::vector<std::vector<int64_t>> &inputs_dims) {
   size_t dim_num = 0;
@@ -88,6 +88,7 @@ graphStatus BuildOutWithScalarInput(const std::vector<std::vector<Expression>> &
 graphStatus CalOutShape(const std::vector<std::vector<int64_t>> &inputs_dims, const int64_t concat_dim,
                         gert::SymbolTensor &out_tensor) {
   auto out_dims = inputs_dims[0];
+  GE_ASSERT_TRUE(static_cast<size_t>(concat_dim) < out_dims.size());
   auto concat_value = out_dims[concat_dim];
   for (size_t i = 1; i < inputs_dims.size(); ++i) {
     auto input_i = inputs_dims[i];

@@ -1,0 +1,88 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "common/memory/tensor_trans_utils.h"
+
+namespace ge {
+namespace {
+bool IsEqualWith(const gert::Shape &rt_shape, const ge::Shape &ge_shape) {
+  if (rt_shape.GetDimNum() != ge_shape.GetDimNum()) {
+    return false;
+  }
+
+  for (size_t i = 0U; i < rt_shape.GetDimNum(); ++i) {
+    if (rt_shape.GetDim(i) != ge_shape.GetDim(i)) {
+      return false;
+    }
+  }
+  return true;
+}
+}
+class UtestTensorTransUtils : public testing::Test {
+ protected:
+  void SetUp() {}
+  void TearDown() {}
+};
+
+TEST_F(UtestTensorTransUtils, TransDeviceRtTensorToHostTensor_without_value_Success) {
+  //  Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs,
+  //                                                           std::vector<Tensor> &dsts, bool with_value);
+  gert::Tensor tensor0 = {{{1000, 1000, 1, 1000}, {3, 1000, 1, 1000}},  // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},   // format
+                          gert::kOnDeviceHbm,                           // placement
+                          ge::DT_FLOAT,                                 // data type
+                          nullptr};
+  gert::Tensor tensor1 = {{{100, 100, 1, 100}, {3, 100, 1, 100}},  // shape
+                          {ge::FORMAT_ND, ge::FORMAT_NC1HWC0, {}},   // format
+                          gert::kOnDeviceHbm,                           // placement
+                          ge::DT_FLOAT,                                 // data type
+                          nullptr};
+  std::vector<gert::Tensor> srcs;
+  srcs.emplace_back(std::move(tensor0));
+  srcs.emplace_back(std::move(tensor1));
+
+  std::vector<Tensor> dsts;
+  EXPECT_EQ(TensorTransUtils::TransRtTensorToTensor(srcs, dsts, false), GRAPH_SUCCESS);
+
+  EXPECT_EQ(dsts.size(), srcs.size());
+  EXPECT_EQ(dsts[1].GetPlacement(), ge::kPlacementEnd);
+  const auto dst_tensor_desc = dsts[1].GetTensorDesc();
+  EXPECT_EQ(dst_tensor_desc.GetPlacement(), ge::kPlacementEnd);
+  EXPECT_TRUE(IsEqualWith(srcs[1].GetOriginShape(), dst_tensor_desc.GetOriginShape()));
+  EXPECT_TRUE(IsEqualWith(srcs[1].GetStorageShape(), dst_tensor_desc.GetShape()));
+  EXPECT_EQ(srcs[1].GetOriginFormat(), dst_tensor_desc.GetOriginFormat());
+  EXPECT_EQ(srcs[1].GetFormat().GetStorageFormat(), dst_tensor_desc.GetFormat());
+  EXPECT_EQ(srcs[1].GetFormat().GetOriginFormat(), dst_tensor_desc.GetOriginFormat());
+}
+
+TEST_F(UtestTensorTransUtils, TransDeviceRtTensorToHostTensor_empty_rttensor_with_value_Success) {
+  gert::Tensor tensor0 = {{{1000, 1000, 0, 1000}, {3, 1000, 0, 1000}},  // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},   // format
+                          gert::kOnDeviceHbm,                           // placement
+                          ge::DT_FLOAT,                                 // data type
+                          nullptr};
+  std::vector<gert::Tensor> srcs;
+  srcs.emplace_back(std::move(tensor0));
+
+  std::vector<Tensor> dsts;
+  EXPECT_EQ(TensorTransUtils::TransRtTensorToTensor(srcs, dsts, true), GRAPH_SUCCESS);
+
+  EXPECT_EQ(dsts.size(), srcs.size());
+  EXPECT_EQ(dsts[0].GetPlacement(), ge::kPlacementHost);
+  const auto dst_tensor_desc = dsts[0].GetTensorDesc();
+  EXPECT_EQ(dst_tensor_desc.GetPlacement(), ge::kPlacementHost);
+  EXPECT_TRUE(IsEqualWith(srcs[0].GetOriginShape(), dst_tensor_desc.GetOriginShape()));
+  EXPECT_TRUE(IsEqualWith(srcs[0].GetStorageShape(), dst_tensor_desc.GetShape()));
+  EXPECT_EQ(srcs[0].GetOriginFormat(), dst_tensor_desc.GetOriginFormat());
+  EXPECT_EQ(srcs[0].GetFormat().GetStorageFormat(), dst_tensor_desc.GetFormat());
+  EXPECT_EQ(srcs[0].GetFormat().GetOriginFormat(), dst_tensor_desc.GetOriginFormat());
+  EXPECT_EQ(dsts[0].GetTensorDesc().GetSize(), 0);
+}
+}

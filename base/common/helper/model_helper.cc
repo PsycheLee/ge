@@ -1694,7 +1694,7 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
 }
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
 
-void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, int64_t platform_count,
+void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t platform_count,
                                             const int64_t core_num_rts, uint32_t &platform_info_count,
                                             const std::map<std::string, std::string> &options) const {
   std::string core_num_str;
@@ -1712,11 +1712,11 @@ void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::s
     GELOGW("Parse %s failed, digit str: %s is invalid.", key.c_str(), core_num_str.c_str());
   }
 
-  if (core_num > 0 && std::to_string(core_num) == core_num_str && core_num <= platform_count) {
-    GELOGI("Change %s from platform %ld to option %d.", key.c_str(), platform_count, core_num);
-    platform_info_count = core_num;
+  if (core_num > 0 && std::to_string(core_num) == core_num_str && static_cast<uint32_t>(core_num) <= platform_count) {
+    GELOGI("Change %s from platform %u to option %d.", key.c_str(), platform_count, core_num);
+    platform_info_count = static_cast<uint32_t>(core_num);
   } else {
-    GELOGI("Change %s from platform %ld to rts %ld.", key.c_str(), platform_count, core_num_rts);
+    GELOGI("Change %s from platform %u to rts %ld.", key.c_str(), platform_count, core_num_rts);
     platform_info_count = static_cast<uint32_t>(core_num_rts);
   }
 }

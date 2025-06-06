@@ -24,6 +24,23 @@
 #define JIT_CTRL_ASSERT_SUCCESS(v, ...) JIT_CTRL_ASSERT(((v) == ge::SUCCESS), __VA_ARGS__)
 #define JIT_CTRL_ASSERT_RT_OK(v, ...) JIT_CTRL_ASSERT(((v) == 0), __VA_ARGS__)
 namespace ge {
+namespace {
+std::string UserGraphExecutionToString(const std::unique_ptr<UserGraphExecution> &task) {
+  std::stringstream ss;
+  ss << "ExeTask inputs_size: [" << task->rt_inputs.size() << "],";
+  for (size_t i = 0U; i < task->external_inputs.size(); ++i) {
+    auto ge_tensor = TensorAdapter::AsGeTensor(task->external_inputs[i]);
+    ss << i << ":[";
+    ss << "shape:[" << ge_tensor.GetTensorDesc().GetShape().ToString() << "],";
+    ss << "origin_shape:[" << ge_tensor.GetTensorDesc().GetOriginShape().ToString() << "],";
+    ss << "format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetFormat()) << "],";
+    ss << "origin_format:[" << TypeUtils::FormatToSerialString(ge_tensor.GetTensorDesc().GetOriginFormat()) << "],";
+    ss << "dtype:[" << TypeUtils::DataTypeToSerialString(ge_tensor.GetTensorDesc().GetDataType()) << "]";
+    ss << "]";
+  }
+  return ss.str();
+}
+} // namespace
 Status JitExecutorPool::AddJitExecutor(unique_ptr<JitExecutor> &jit_executor) {
   auto idle_executor = jit_executor.get();
   std::lock_guard<std::mutex> locker(executors_mutex_);
@@ -99,7 +116,7 @@ Status UserGraphControl::AddGraphInstance() {
   auto jit_executor = JitExecutor::Create(inner_session_, executions_, order_, compile_context_, compile_mutex_);
   JIT_CTRL_ASSERT_NOTNULL(jit_executor, "[Session:%lu][UserGraph:%u]Failed to create jit executor instance.",
                           inner_session_.GetSessionId(), user_graph_id_);
-  jit_executor_pool_.AddJitExecutor(jit_executor);
+  JIT_CTRL_ASSERT_SUCCESS(jit_executor_pool_.AddJitExecutor(jit_executor));
   const auto size = jit_executor_pool_.Size();
   GELOGD("[AddGraphInstance]Add new jit executor for graph[%u], total instance is %zu.", user_graph_id_,
          size);
@@ -107,7 +124,7 @@ Status UserGraphControl::AddGraphInstance() {
 }
 
 void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> &task) {
-  GELOGI("RunGraphAsync USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  GELOGI("RunGraphAsync USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   std::lock_guard<std::mutex> lock(add_execution_mutex_);
   executions_.push(std::move(task));
 }
@@ -153,7 +170,7 @@ void UserGraphControl::ExecuteUserGraph() {
   }
 }
 bool UserGraphControl::IsUserGraphNeedRebuild() {
-  auto is_need_rebuild = jit_executor_pool_.IsGraphNeedRebuild();
+  const auto is_need_rebuild = jit_executor_pool_.IsGraphNeedRebuild();
   GELOGI("Graph instance id %u need rebuild : %d", user_graph_id_, is_need_rebuild);
   return is_need_rebuild;
 }

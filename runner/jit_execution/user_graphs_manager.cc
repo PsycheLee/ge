@@ -36,8 +36,8 @@ Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<g
   return SUCCESS;
 }
 
-Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<Tensor> inputs,
-                                        RunAsyncCallback callback) {
+Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, const std::vector<Tensor> &inputs,
+                                        const RunAsyncCallback &callback) {
   UserGraphControl *user_graph_control = nullptr;
   {
     std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
@@ -46,7 +46,7 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<Tens
     user_graph_control = iter->second.get();
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), std::move(callback));
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
   user_graph_control->RunGraphAsync(exe_task);
   return SUCCESS;
 }
@@ -64,7 +64,7 @@ Status UserGraphsManager::RemoveGraph(uint32_t user_graph_id) {
     return FAILED;
   }
   GE_ASSERT_SUCCESS(iter->second->Finalize());
-  ids_to_user_graph_ctrl_.erase(user_graph_id);
+  (void)ids_to_user_graph_ctrl_.erase(user_graph_id);
   GELOGI("Remove graph %u success.", user_graph_id);
   return SUCCESS;
 }
@@ -73,8 +73,9 @@ bool UserGraphsManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
   std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
   auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
   if (iter == ids_to_user_graph_ctrl_.end()) {
-    GELOGE(PARAM_INVALID, "Failed to check graph %u need rebuild which is not exist.", user_graph_id);
-    return FAILED;
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist, check rebuild invalid", user_graph_id);
+    GELOGE(PARAM_INVALID, "Graph %u need rebuild when is not exist.", user_graph_id);
+    return true;
   }
   return iter->second->IsUserGraphNeedRebuild();
 }

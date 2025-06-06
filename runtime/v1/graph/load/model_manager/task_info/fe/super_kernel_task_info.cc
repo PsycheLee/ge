@@ -169,6 +169,7 @@ Status SuperKernelV2TaskInfo::Distribute() {
   SetTaskTag(op_name.c_str());
   args_ex_.args = args_;
   args_ex_.argsSize = args_size_;
+  args_ex_.isNoNeedH2DCopy = 1U;
   GE_CHK_STATUS_RET_NOLOG(SetQosCfg());
   cfg_.dumpflag = dump_flag_;
   cfg_.localMemorySize = local_memory_size_;
@@ -180,10 +181,11 @@ Status SuperKernelV2TaskInfo::Distribute() {
   // set for task_id_
   UpdateTaskId();
   GELOGI(
-      "SuperKernelV2TaskInfo Distribute Success, node: %s, task_type: %u, args: %p, argsize: %u, block dim: %u, "
-      "stream_id: %u, stream: %p, task_id: %u, local memory size: %u, stubfunc: %p.",
+      "SuperKernelV2TaskInfo Distribute Success, node: %s, task_type: %u, args: %p, argsize: %u, "
+      "is no need h2d copy : %u, block dim: %u, stream_id: %u, stream: %p, task_id: %u, local memory size: %u, "
+      "stubfunc: %p.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
-      block_dim_, stream_id_, stream_, task_id_, local_memory_size_, stub_func_);
+      args_ex_.isNoNeedH2DCopy, block_dim_, stream_id_, stream_, task_id_, local_memory_size_, stub_func_);
 
   if (!domi::GetContext().is_online_model) {
     op_desc_.reset(); // Release OpDesc after Distribute.
@@ -519,7 +521,11 @@ Status SuperKernelV2TaskInfo::AppendWorkspaceAddr(size_t node_idx, int32_t ir_id
     const size_t idx = static_cast<size_t>(ir_idx);
     GE_ASSERT(idx < sub_node_workspace_addrs_list_[node_idx].size(), "workspace idx:[%zu] is output of range, max_size:[%zu]",
               idx, sub_node_workspace_addrs_list_[node_idx].size());
-    l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
+    uint64_t index = std::numeric_limits<uint64_t>::max();
+    if (sub_node_op_desc_list_[node_idx] == op_desc_) {
+      index = op_desc_->GetInputsSize() + op_desc_->GetOutputsSize() + ir_idx;
+    }
+    l0_dump_list_.push_back(index);
     AppendIoAddr(sub_node_workspace_addrs_list_[node_idx][idx], sub_node_workspace_mem_types_list_[node_idx][idx]);
   }
   return SUCCESS;

@@ -185,7 +185,7 @@ using NamesToPass = std::vector<std::pair<std::string, BaseNodePass *>>;
 
 class GEPass {
  public:
-  explicit GEPass(ComputeGraphPtr &graph) : depth_(1), graph_(graph), root_graph_(graph) {
+  explicit GEPass(const ComputeGraphPtr &graph) : depth_(1), graph_(graph), root_graph_(graph) {
     GE_MAKE_SHARED(repass_nodes_on_root_graph_ = std::make_shared<RepassLevelState>(),
                    repass_nodes_on_root_graph_ = nullptr);
   }

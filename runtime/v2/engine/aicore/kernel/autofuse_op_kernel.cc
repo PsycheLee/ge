@@ -32,23 +32,11 @@ constexpr size_t kTilingCacheSizePerOp = 24UL;
 constexpr size_t kTilingCacheEvictNum = 8UL;
 
 class TilingSymbolEvalContext;
+class SymbolTilingParseContext;
 
 using TilingFunc = ge::graphStatus(*)(TilingSymbolEvalContext *);
 using GetTilingCacheKey = ge::graphStatus(*)(TilingSymbolEvalContext *);
-}
-
-ge::graphStatus DlopenSoHandles(KernelContext *context) {
-  auto so_path = context->GetInputValue<char *>(0);
-  GE_ASSERT_NOTNULL(so_path);
-  auto so_handle = context->GetOutputPointer<void *>(0);
-  GE_ASSERT_NOTNULL(so_handle);
-  char real_path[MMPA_MAX_PATH] = {};
-  GE_ASSERT_TRUE(mmRealPath(so_path, &real_path[0], MMPA_MAX_PATH) == EN_OK);
-  KLOGI("Get so path: %s", real_path);
-  auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
-  GE_ASSERT_NOTNULL(handle);
-  *so_handle = handle;
-  return ge::GRAPH_SUCCESS;
+using TilingParse = ge::graphStatus(*)(SymbolTilingParseContext *);
 }
 
 ge::graphStatus DlcloseSoHandles(KernelContext *context) {
@@ -56,22 +44,6 @@ ge::graphStatus DlcloseSoHandles(KernelContext *context) {
   if (so_handle != nullptr) {
     (void)mmDlclose(so_handle);
   }
-  return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus DlsymFunctionFromHandles(KernelContext *context) {
-  auto function_name =
-      context->GetInputValue<char *>(static_cast<size_t>(DlsymKernelInputIndex::kFuncName));
-  GE_ASSERT_NOTNULL(function_name);
-  KLOGI("Get function_name: %s", function_name);
-  auto so_handle =
-      context->GetInputValue<void *>(static_cast<size_t>(DlsymKernelInputIndex::kSoHandles));
-  GE_ASSERT_NOTNULL(so_handle);
-  auto infer_fun_ptr = context->GetOutputPointer<void *>(0);
-  GE_ASSERT_NOTNULL(infer_fun_ptr);
-  auto infer_func_handle = mmDlsym(so_handle, function_name);
-  GE_ASSERT_NOTNULL(infer_func_handle);
-  *infer_fun_ptr = infer_func_handle;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -200,9 +172,60 @@ ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context){
   return ge::GRAPH_SUCCESS;
 }
 
-REGISTER_KERNEL(DlopenSoHandles).RunFunc(DlopenSoHandles);
+// input: platform, TilingParseFunc
+// output: TilingParseData
+ge::graphStatus SymbolTilingParseKernel(KernelContext *context) {
+  auto tiling_parser_func = context->GetInputValue<TilingParse>(1U);
+  GE_ASSERT_NOTNULL(tiling_parser_func);
+  GE_ASSERT_SUCCESS(tiling_parser_func(reinterpret_cast<SymbolTilingParseContext *>(context)));
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
+  auto so_path = context->GetInputValue<char *>(0);
+  GE_ASSERT_NOTNULL(so_path);
+  auto so_handle = context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kAutofuseSo));
+  GE_ASSERT_NOTNULL(so_handle);
+  auto tiling_func_handle =
+      context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kTilingFunc));
+  GE_ASSERT_NOTNULL(tiling_func_handle);
+  auto infer_sahpe_handle =
+      context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kInferShape));
+  GE_ASSERT_NOTNULL(infer_sahpe_handle);
+  auto get_tiling_cache_key_handle =
+      context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kGetTilingCacheKey));
+  GE_ASSERT_NOTNULL(get_tiling_cache_key_handle);
+  auto tiling_parse_handle =
+      context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kTilingParse));
+  GE_ASSERT_NOTNULL(tiling_parse_handle);
+
+  char real_path[MMPA_MAX_PATH] = {};
+  GE_ASSERT_TRUE(mmRealPath(so_path, &real_path[0], MMPA_MAX_PATH) == EN_OK);
+  KLOGI("Get so path: %s", real_path);
+  auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+  GE_ASSERT_NOTNULL(handle);
+  *so_handle = handle;
+
+  auto tiling_func = mmDlsym(handle, "TilingFunc");
+  GE_ASSERT_NOTNULL(tiling_func);
+  *tiling_func_handle = tiling_func;
+
+  auto infer_shape = mmDlsym(handle, "InferShape");
+  GE_ASSERT_NOTNULL(infer_shape);
+  *infer_sahpe_handle = infer_shape;
+
+  auto get_tiling_cache_key = mmDlsym(handle, "GetSymbolTilingCacheKey");
+  GE_ASSERT_NOTNULL(get_tiling_cache_key);
+  *get_tiling_cache_key_handle = get_tiling_cache_key;
+
+  // todo 兼容上库先不校验是否为空
+  auto tiling_parse = mmDlsym(handle, "TilingParse");
+  *tiling_parse_handle = tiling_parse;
+
+  return ge::GRAPH_SUCCESS;
+}
+
 REGISTER_KERNEL(DlcloseSoHandles).RunFunc(DlcloseSoHandles);
-REGISTER_KERNEL(DlsymFunctionFromHandles).RunFunc(DlsymFunctionFromHandles);
 REGISTER_KERNEL(SymbolTiling)
     .RunFunc(SymbolTilingKernel)
     .OutputsCreator(BuildTilingOutputs)
@@ -216,5 +239,7 @@ REGISTER_KERNEL(CacheableSymbolTiling)
     .OutputsCreator(BuildTilingOutputs)
     .ExceptionDumpInfoFiller(FillTilingInfo)
     .TracePrinter(PrintTilingData);
+REGISTER_KERNEL(SymbolTilingParse).RunFunc(SymbolTilingParseKernel);
+REGISTER_KERNEL(GetAutofuseFuncs).RunFunc(GetAutofuseFuncsKernel);
 }
 }

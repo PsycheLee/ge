@@ -11,6 +11,7 @@
 #define GE_GRAPH_COMMON_OPTION_SUPPORTION_CHECKER_H_
 
 #include <map>
+#include <unordered_set>
 #include "external/graph/types.h"
 
 namespace ge {
@@ -19,5 +20,6 @@ namespace ge {
   Status GEAPICheckSupportedGlobalOptions(const std::map<std::string, std::string> &input_options);
   Status GEAPICheckSupportedSessionOptions(const std::map<std::string, std::string> &input_options);
   Status GEAPICheckSupportedGraphOptions(const std::map<std::string, std::string> &input_options);
+  const std::unordered_set<std::string> &GetAllGeOptionNames();
 } // namespace ge
 #endif

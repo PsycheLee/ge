@@ -33,13 +33,13 @@ const std::string kPostProcessV2 = "postprocessDynamicOutputV2";
 ProxyDynamicModelExecutor::ProxyDynamicModelExecutor() : DynamicModelExecutor(false) {
 }
 
-ProxyDynamicModelExecutor::~ProxyDynamicModelExecutor() {
-  Finalize();
-}
-
 Status ProxyDynamicModelExecutor::Initialize() {
   HeterogeneousProfiler::Instance().InitHeterogeneousPoriler();
   return SUCCESS;
+}
+
+void ProxyDynamicModelExecutor::Finalize() {
+  return;
 }
 
 Status ProxyDynamicModelExecutor::SetNpuModelLoaderOutputInfo() {
@@ -533,10 +533,6 @@ Status ProxyDynamicModelExecutor::OnModelExecuted(const Status status, rtMbufPtr
   (void) rtMbufFree(req_msg_mbuf);
   (void) rtMbufFree(resp_msg_mbuf);
   return SUCCESS;
-}
-
-void ProxyDynamicModelExecutor::Finalize() {
-  return;
 }
 
 Status ProxyDynamicModelExecutor::ClearModel(const int32_t clear_type) {
