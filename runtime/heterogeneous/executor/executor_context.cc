@@ -91,7 +91,7 @@ class SharedMemoryManager : public MemManager {
     std::lock_guard<std::mutex> lk(mu_);
     auto it = var_mem_bases_.find(memory_key);
     if (it == var_mem_bases_.cend()) {
-      GELOGW("MemoryAllocator::GetMemoryAddr failed, memory_key[%s] was not exist", memory_key.c_str());
+      GELOGW("MemoryAllocator::GetMemoryAddr failed, memory_key[%s] was does not exist", memory_key.c_str());
       return nullptr;
     }
     return it->second;

@@ -196,13 +196,13 @@ Status DeployerProxy::AddWorkerDeployers(const std::vector<EsNodeCfg> &node_conf
     const auto &device_iter = device_ip_2_devices.find(device_ip);
     GE_CHK_BOOL_RET_STATUS(device_iter != device_ip_2_devices.cend(),
                            PARAM_INVALID,
-                           "Work ip[%s] is not exist in resource configuration.",
+                           "Work ip[%s] does not exist in resource configuration.",
                            device_ip.c_str());
     auto node_key = device_iter->second[0].GetHostIp()+ ":" + std::to_string(device_iter->second[0].GetNodePort());
     const auto &node_iter = node_ip_2_node_ids_.find(node_key);
     GE_CHK_BOOL_RET_STATUS(node_iter != node_ip_2_node_ids_.cend(),
                            PARAM_INVALID,
-                           "Node[%s] is not exist in resource configuration.",
+                           "Node[%s] does not exist in resource configuration.",
                            node_key.c_str());
     auto node_id = node_iter->second;
     GELOGI("Get worker deployer successfully, node_id = %zu, node key = %s", node_id, node_key.c_str());

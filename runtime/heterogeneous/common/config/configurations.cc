@@ -223,7 +223,7 @@ Status Configurations::GetResourceConfigPath(std::string &config_dir) {
   if (file_path == nullptr) {
     (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
     GE_CHK_BOOL_RET_STATUS(!resource_path.empty(), ACL_ERROR_GE_PARAM_INVALID,
-                           "Env RESOURCE_CONFIG_PATH or option[%s] doesn't exist.", RESOURCE_CONFIG_PATH);
+                           "Env RESOURCE_CONFIG_PATH or option[%s] does not exist.", RESOURCE_CONFIG_PATH);
     GEEVENT("Get config dir[%s] success from option[%s]", resource_path.c_str(), RESOURCE_CONFIG_PATH);
   } else {
     resource_path = file_path;

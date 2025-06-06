@@ -104,7 +104,7 @@ void ProfilingProperties::GetFpBpPoint(std::string &fp_point, std::string &bp_po
     const char_t *env_profiling_options = nullptr;
     MM_SYS_GET_ENV(MM_ENV_PROFILING_OPTIONS, env_profiling_options);
     if (env_profiling_options == nullptr) {
-      GELOGI("PROFILING_OPTIONS env is not exist.");
+      GELOGI("PROFILING_OPTIONS env does not exist.");
       return;
     }
     GELOGI("Parse env PROFILING_OPTIONS:%s.", env_profiling_options);

@@ -165,7 +165,7 @@ void UnlinkCroppedNode(const ComputeGraphPtr &root_graph, const std::set<std::st
   for (const auto &node : root_graph->GetDirectNode()) {
     const auto &node_name = node->GetName();
     if (names_to_keep.count(node_name) == 0U) {
-      GELOGD("[%s] not exist in current graph, remove it", node_name.c_str());
+      GELOGD("[%s] does not exist in current graph, remove it", node_name.c_str());
       NodeUtils::UnlinkAll(*node);
     }
   }

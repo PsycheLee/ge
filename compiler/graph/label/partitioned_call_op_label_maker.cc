@@ -41,7 +41,7 @@ Status PartitionedCallOpLabelMaker::Run(uint32_t &label_index) {
 
   ComputeGraphPtr sub_graph = parent_graph_->GetSubgraph(sub_graph_name);
   if (sub_graph == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Node:%s(%s) subgraph_name:%s is not exist in parent_graph, check invalid",
+    REPORT_INNER_ERROR("E19999", "Node:%s(%s) subgraph_name:%s does not exist in parent_graph, check invalid",
                        call_desc->GetName().c_str(), call_desc->GetType().c_str(),
                        sub_graph_name.c_str());
     GELOGE(INTERNAL_ERROR, "[Get][SubGraph] Node:%s has no subgraph.", sub_graph_name.c_str());

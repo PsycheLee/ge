@@ -27,7 +27,7 @@ Status TensorFlowMergeParser::ParseParams(const Message *op_src, ge::OpDescPtr &
   const domi::tensorflow::NodeDef *node = PtrToPtr<const Message, const domi::tensorflow::NodeDef>(op_src);
   domi::tensorflow::AttrValue attr_num;
   if (!(TensorFlowUtil::FindAttrValue(node, ATTR_NAME_N, attr_num))) {
-    GELOGW("In NodeDef %s dynamic attr [%s] is not exist.", op_desc->GetName().c_str(), ATTR_NAME_N.c_str());
+    GELOGW("In NodeDef %s dynamic attr [%s] does not exist.", op_desc->GetName().c_str(), ATTR_NAME_N.c_str());
   }
   int32_t input_tensor_num = attr_num.i();
 

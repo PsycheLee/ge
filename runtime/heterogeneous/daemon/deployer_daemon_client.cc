@@ -133,8 +133,8 @@ Status DeployerDaemonClient::ProcessHeartbeatRequest(const deployer::DeployerReq
     GE_CHK_STATUS_RET(deployer_msg_client_->SendRequest(request, response, kHeartbeatTimeoutSec));
   } else if (sub_deployer_proc_stat_ == ProcStatus::EXITED) {
     response.set_error_code(FAILED);
-    response.set_error_message("Sub deployer process doesn't exist");
-    GELOGE(FAILED, "Sub deployer process doesn't exist, client id:%ld", client_id_);
+    response.set_error_message("Sub deployer process does not exist");
+    GELOGE(FAILED, "Sub deployer process does not exist, client id:%ld", client_id_);
     return FAILED;
   } else if (sub_deployer_proc_stat_ == ProcStatus::STOPPED) {
     response.set_error_code(static_cast<int32_t>(ProcStatus::STOPPED));

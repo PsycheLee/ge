@@ -68,7 +68,7 @@ Status FlowModelReceiver::GetDeployState(uint32_t root_model_id, DeployState *&d
   std::lock_guard<std::mutex> lk(mu_);
   const auto &it = deploy_states_.find(root_model_id);
   if (it == deploy_states_.end()) {
-    GELOGE(FAILED, "DeployPlan not exist, root_model_id = %u", root_model_id);
+    GELOGE(FAILED, "DeployPlan does not exist, root_model_id = %u", root_model_id);
     return FAILED;
   }
   deploy_state = &it->second;

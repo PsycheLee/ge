@@ -53,7 +53,7 @@ Status BinaryGraphBuilder::CopySubgraph(const ComputeGraphPtr &graph, const std:
                         src_subgraph->GetName().c_str(), node->GetName().c_str());
       (void)graph->AddSubGraph(dst_subgraph);
       const auto &new_node = graph->FindNode(node->GetName());
-      GE_ASSERT_NOTNULL(new_node, "node:%s not exist", node->GetName().c_str());
+      GE_ASSERT_NOTNULL(new_node, "node:%s does not exist", node->GetName().c_str());
       dst_subgraph->SetParentNode(new_node);
     }
   }
@@ -131,13 +131,13 @@ Status BinaryGraphBuilder::FindIOIdxMappingAndSet(BinaryGraphIOLinkage &io_link,
                                                   const int32_t out_node_idx, const int32_t out_idx) const {
   auto out_to_in_idx = io_link.binary_graph_mapping.find(out_node_name);
   GE_ASSERT_TRUE((out_to_in_idx != io_link.binary_graph_mapping.end()),
-                 "FindIOIdxMappingAndSet failed! out_node_name:%s is not exist", out_node_name.c_str());
+                 "FindIOIdxMappingAndSet failed! out_node_name:%s does not exist", out_node_name.c_str());
   auto peer_data = out_to_in_idx->second.find(static_cast<uint32_t>(out_node_idx));
   GE_ASSERT_TRUE((peer_data != out_to_in_idx->second.end()),
-                 "FindIOIdxMappingAndSet failed! out_node_name:%s idx:%d is not exist", out_node_name.c_str(), out_node_idx);
+                 "FindIOIdxMappingAndSet failed! out_node_name:%s idx:%d does not exist", out_node_name.c_str(), out_node_idx);
   for (const auto &in_data_pair : peer_data->second) {
     auto node = io_link.remaining_graph->FindNode(in_data_pair.first);
-    GE_ASSERT_NOTNULL(node, "FindIOIdxMappingAndSet failed! remaining garph node:%s is not exist", in_data_pair.first.c_str());
+    GE_ASSERT_NOTNULL(node, "FindIOIdxMappingAndSet failed! remaining garph node:%s does not exist", in_data_pair.first.c_str());
     GE_ASSERT_NOTNULL(node->GetInDataAnchor(static_cast<int32_t>(in_data_pair.second)), "node:%s in data anchor null", in_data_pair.first.c_str());
     auto in_data_anchor = node->GetInDataAnchor(static_cast<int32_t>(in_data_pair.second))->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(in_data_anchor, "FindIOIdxMappingAndSet failed! remaining garph node:%s has no in data",
@@ -149,7 +149,7 @@ Status BinaryGraphBuilder::FindIOIdxMappingAndSet(BinaryGraphIOLinkage &io_link,
     }
     auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
     auto it = std::find(in_data_nodes.begin(), in_data_nodes.end(), in_data_node);
-    GE_ASSERT_TRUE((it != in_data_nodes.end()), "FindIOIdxMappingAndSet failed! in_data_node:%s is not exist",
+    GE_ASSERT_TRUE((it != in_data_nodes.end()), "FindIOIdxMappingAndSet failed! in_data_node:%s does not exist",
                    in_data_node->GetName().c_str());
 
     auto in_idx = std::distance(in_data_nodes.begin(), it);
@@ -222,9 +222,9 @@ OpDescPtr BinaryGraphBuilder::MakeNetOutputDesc(const BinaryGraphIOLinkage &io_l
   GE_ASSERT_NOTNULL(netout_node);
   for (const auto &in_data_anchor : netout_node->GetAllInDataAnchors()) {
     auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(peer_out_anchor, "GetPeerOutAnchor failed! out_node_idx:%d is not exist", in_data_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(peer_out_anchor, "GetPeerOutAnchor failed! out_node_idx:%d does not exist", in_data_anchor->GetIdx());
     auto out_node = peer_out_anchor->GetOwnerNode();
-    GE_ASSERT_NOTNULL(out_node, "GetOwnerNode failed! out_node_idx:%d is not exist", in_data_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(out_node, "GetOwnerNode failed! out_node_idx:%d does not exist", in_data_anchor->GetIdx());
     GE_ASSERT_NOTNULL(out_node->GetOpDesc());
     if (IsReplaceNode(out_node)) {
       peer_out_ctrl_anchors.push_back(out_node->GetOutControlAnchor());

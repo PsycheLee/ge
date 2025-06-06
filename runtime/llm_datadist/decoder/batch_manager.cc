@@ -234,8 +234,8 @@ ge::Status BatchManager::CompleteRequest(const uint64_t request_id) {
   std::lock_guard<std::mutex> lk(mu_);
   const auto it = req_id_to_batch_index_.find(request_id);
   if (it == req_id_to_batch_index_.cend()) {
-    GELOGW("request id [%ld] not existed", request_id);
-    GEEVENT("request id [%ld] not existed", request_id);
+    GELOGW("request id [%ld] does not existed", request_id);
+    GEEVENT("request id [%ld] does not existed", request_id);
     return ge::SUCCESS;
   }
   // size 确保足够，不会超时

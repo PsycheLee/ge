@@ -69,7 +69,7 @@ Status TensorFlowAutoMappingParserAdapter::ParseParams(const Message *op_src, ge
     uint32_t dynamic_tensor_num = 0;
     domi::tensorflow::AttrValue attr_num;
     if (!(TensorFlowUtil::FindAttrValue(node, kTfAttrT, attr_num))) {
-      GELOGW("In NodeDef %s dynamic attr [%s] is not exist.", op_dest->GetName().c_str(), kTfAttrT);
+      GELOGW("In NodeDef %s dynamic attr [%s] does not exist.", op_dest->GetName().c_str(), kTfAttrT);
     }
     dynamic_tensor_num = attr_num.list().type_size();
 

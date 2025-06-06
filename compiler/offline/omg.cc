@@ -110,7 +110,7 @@ static domi::Status CheckInputShapeNode(const ComputeGraphPtr &graph, bool is_dy
     ge::NodePtr node = graph->FindNode(node_name);
     if (node == nullptr) {
       ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"}, {"input_shape", node_name});
-      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] is not exist in model",
+      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] does not exist in model",
              node_name.c_str());
       return PARAM_INVALID;
     }
@@ -162,7 +162,7 @@ static domi::Status CheckInputFp16Nodes(const ComputeGraphPtr &graph, const std:
     if (node == nullptr) {
       ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"},
                                                       {"input_fp16_nodes", input_fp16_nodes_vec[i]});
-      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_fp16_nodes]'s opname[%s] is not exist in model",
+      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_fp16_nodes]'s opname[%s] does not exist in model",
              input_fp16_nodes_vec[i].c_str());
       return PARAM_INVALID;
     }

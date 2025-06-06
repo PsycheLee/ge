@@ -120,7 +120,7 @@ Status ModelDeployerDaemon::AddToFwkCgroup() {
   const std::string shell_path = "/var/tsdaemon_add_to_fwkmemory.sh";
   char_t real_path[MMPA_MAX_PATH] = {};
   if (mmRealPath(shell_path.c_str(), &(real_path[0U]), MMPA_MAX_PATH) != EN_OK) {
-    GELOGW("Shell[%s] to add framework cgroup is not exist, add to user cgroup.", shell_path.c_str());
+    GELOGW("Shell[%s] to add framework cgroup does not exist, add to user cgroup.", shell_path.c_str());
     return ProcessUtils::AddToCgroup();
   }
   std::string cmd = "cd /var/ && sudo ./tsdaemon_add_to_fwkmemory.sh " + std::to_string(getpid());
