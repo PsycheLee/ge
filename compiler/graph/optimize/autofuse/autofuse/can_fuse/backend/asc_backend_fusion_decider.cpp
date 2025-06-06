@@ -82,8 +82,6 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GELOGI("AscBackendGraphFuse: before fuse fusedAscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
          orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*orgin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
-                                 "_CanFuseFusedAscBackendInnerBefore");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   AscGraphAxisMapping graph_axis_map;
@@ -216,12 +214,6 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
   GELOGI("subgraph: %s, output num=%zu, is_reduction=%d.", subgraph1->GetName().c_str(),
          GetInterAttrs(autofuse_attr1).fused_subgraph_outputs.size(), subgraph1_is_reduction);
 
-  GELOGI("AscBackendGraphFuse: before merge asc node graph1: %s, parent node: %s(%s).", subgraph1->GetName().c_str(),
-         node1->GetNamePtr(), node1->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*subgraph1, kCanFuseDir, node1->GetName() + "_CanFuseAscgraph");
-  GELOGI("AscBackendGraphFuse: before merge asc node graph2: %s, parent node: %s(%s).", subgraph2->GetName().c_str(),
-         node2->GetNamePtr(), node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*subgraph2, kCanFuseDir, node2->GetName() + "_CanFuseAscgraph");
   auto subgraph1_nodes = subgraph1->GetAllNodes();
   auto subgraph2_nodes = subgraph2->GetAllNodes();
 
@@ -840,8 +832,6 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GELOGI("AscBackendGraphFuse: before fuse origin graph: %s, fuse node: %s(%s) and %s(%s).",
          orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*orgin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
-                                 "_CanFuseOriginBefore");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   // 真正的轴映射，刷新两个子图的轴为一套轴

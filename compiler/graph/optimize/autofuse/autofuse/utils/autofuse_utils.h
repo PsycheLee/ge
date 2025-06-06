@@ -19,6 +19,9 @@
 namespace ge {
 const std::string kCanFuseDir = "canfuse";
 const std::string kPostProcessDir = "postprocess";
+const std::string kCanFuseOrigin = "CanFuseOrigin";
+const std::string kGeFallBack = "ge_fallback";
+const std::string kCompleteAscIoIndex = "complete_asc_io_index";
 
 class AutofuseUtils {
  public:

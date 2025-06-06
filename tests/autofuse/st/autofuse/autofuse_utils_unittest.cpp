@@ -458,7 +458,7 @@ TEST_F(AutofuseUtilsTest, DumpGEGraph_ok1) {
   unsetenv(kDumpGEGraph);
 }
 
-TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok1) {
+TEST_F(AutofuseUtilsTest, IsNoNeedDump_ok) {
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("Data1");
   auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
@@ -478,78 +478,22 @@ TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok1) {
   }
   EXPECT_EQ(graph->GetAllNodesSize(), 5);
 
+  // 1.不设置DUMP_GE_GRAPH就不dump图，直接返回
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  // 2.设置DUMP_GE_GRAPH=0
   const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
-  setenv(kDumpGEGraph, "2", 1);
-  const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
-  setenv(kDumpGraphPath, "./tmp0", 1);
-  const std::string prefix(256, 'a');
-  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
-  system(("rm -rf " + std::string("tmp0")).c_str());
-  system("rm -rf ./ge_onnx*");
+  setenv(kDumpGEGraph, "0", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
   unsetenv(kDumpGEGraph);
-  unsetenv(kDumpGraphPath);
-}
-
-TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok2) {
-  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Data1");
-  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Data2");
-  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
-                   .Build("AddN1");
-  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Shape");
-  DEF_GRAPH(g) {
-    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
-    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
-    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
-  };
-  auto graph = ToComputeGraph(g);
-  for (const auto &node : graph->GetAllNodes()) {
-    SetAttrsGroup(node);
-  }
-  EXPECT_EQ(graph->GetAllNodesSize(), 5);
-
-  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
-  setenv(kDumpGEGraph, "2", 1);
-  const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
-  setenv(kNpuCollectPath, "./tmp0", 1);
-  const std::string prefix = "tmp111";
-  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
-  system(("rm -rf " + std::string("tmp0")).c_str());
+  // 3.设置DUMP_GE_GRAPH=4
+  setenv(kDumpGEGraph, "4", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
   unsetenv(kDumpGEGraph);
-  unsetenv(kNpuCollectPath);
-}
-
-TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok3) {
-  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Data1");
-  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Data2");
-  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
-                   .Build("AddN1");
-  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("Shape");
-  DEF_GRAPH(g) {
-    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
-    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
-    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
-  };
-  auto graph = ToComputeGraph(g);
-  for (const auto &node : graph->GetAllNodes()) {
-    SetAttrsGroup(node);
-  }
-  EXPECT_EQ(graph->GetAllNodesSize(), 5);
-
-  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  // 4.设置DUMP_GE_GRAPH=2
   setenv(kDumpGEGraph, "2", 1);
-  const char_t *kAscendWorkPathEnvName = "ASCEND_WORK_PATH";;
-  setenv(kAscendWorkPathEnvName, "./tmp111", 1);
-  const std::string prefix = "tmp222";
-  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
-  system(("rm -rf " + std::string("tmp111")).c_str());
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  system(("rm -rf " + std::string("./test")).c_str());
   unsetenv(kDumpGEGraph);
-  unsetenv(kAscendWorkPathEnvName);
 }
 
 TEST_F(AutofuseUtilsTest, NoNeedDumpGraphBySuffix_ok) {
@@ -573,32 +517,124 @@ TEST_F(AutofuseUtilsTest, NoNeedDumpGraphBySuffix_ok) {
   EXPECT_EQ(graph->GetAllNodesSize(), 5);
 
   const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
-  const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
-  const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
   setenv(kDumpGEGraph, "2", 1);
-  setenv(kDumpGraphPath, "./tmp111", 1);
-  // 不设置DUMP_GRAPH_LEVEL，不dump
-  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "");
-  system(("rm -rf " + std::string("./tmp111")).c_str());
-
-  setenv(kDumpGraphLevel, "one", 1);
-  // suffix为空不dump
-  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "");
-  system(("rm -rf " + std::string("./tmp111")).c_str());
-  // suffix不为空
-  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp_suffix");
-  system(("rm -rf " + std::string("./tmp111")).c_str());
-  // suffix不为空，DUMP_GRAPH_LEVEL = 1
-  setenv(kDumpGraphLevel, "1", 1);
-  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp");
-  system(("rm -rf " + std::string("./tmp111")).c_str());
-  // suffix不为空，DUMP_GRAPH_LEVEL = 2
-  setenv(kDumpGraphLevel, "2", 1);
-  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp");
-  system(("rm -rf " + std::string("./tmp111")).c_str());
-  unsetenv(kDumpGEGraph);
-  unsetenv(kDumpGraphPath);
+  // 1.设置DUMP_GRAPH_LEVEL为字符串
+  const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+  setenv(kDumpGraphLevel, "a|b", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  system(("rm -rf " + std::string("./test")).c_str());
   unsetenv(kDumpGraphLevel);
+  // 2.设置DUMP_GRAPH_LEVEL为数字1
+  setenv(kDumpGraphLevel, "1", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  system(("rm -rf " + std::string("./test")).c_str());
+  unsetenv(kDumpGraphLevel);
+  // 3.设置DUMP_GRAPH_LEVEL为数字2
+  setenv(kDumpGraphLevel, "2", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  system(("rm -rf " + std::string("./test")).c_str());
+  unsetenv(kDumpGraphLevel);
+  unsetenv(kDumpGEGraph);
+}
+
+TEST_F(AutofuseUtilsTest, NeedDumpOriginGraphOrPostProcessGraph_ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  setenv(kDumpGEGraph, "2", 1);
+  const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+  setenv(kDumpGraphLevel, "1", 1);
+  // 1.不设置kExperimentalAutofusionDumpOriginGraph，dump_name为canfuse
+  const char_t *const kExperimentalAutofusionDumpOriginGraph = "experimental_autofusion_dump_origin_graph";
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./canfuse")).c_str());
+  // 2.不设置kExperimentalAutofusionDumpOriginGraph，dump_name为postprocess
+  AutofuseUtils::DumpGraphToOnnx(*graph, "postprocess", "test_suffix");
+  system(("rm -rf " + std::string("./postprocess")).c_str());
+  // 3.设置kExperimentalAutofusionDumpOriginGraph=1
+  setenv(kExperimentalAutofusionDumpOriginGraph, "1", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./canfuse")).c_str());
+  unsetenv(kExperimentalAutofusionDumpOriginGraph);
+  // 4.设置kExperimentalAutofusionDumpOriginGraph=2，dump_name为canfuse
+  setenv(kExperimentalAutofusionDumpOriginGraph, "2", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./canfuse")).c_str());
+  unsetenv(kExperimentalAutofusionDumpOriginGraph);
+  // 5.设置kExperimentalAutofusionDumpOriginGraph=2，dump_name为postprocess
+  setenv(kExperimentalAutofusionDumpOriginGraph, "2", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "postprocess", "test_suffix");
+  system(("rm -rf " + std::string("./postprocess")).c_str());
+  unsetenv(kExperimentalAutofusionDumpOriginGraph);
+  unsetenv(kDumpGraphLevel);
+  unsetenv(kDumpGEGraph);
+}
+
+TEST_F(AutofuseUtilsTest, GetDumpGraphPrefixAndCreateDir_ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  setenv(kDumpGEGraph, "2", 1);
+  const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+  setenv(kDumpGraphLevel, "1", 1);
+  const char_t *const kExperimentalAutofusionDumpOriginGraph = "experimental_autofusion_dump_origin_graph";
+  setenv(kExperimentalAutofusionDumpOriginGraph, "1", 1);
+  // 1.设置NPU_COLLECT_PATH
+  const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
+  setenv(kNpuCollectPath, "test_npu_collection_path", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./test_npu_collection_path")).c_str());
+  unsetenv(kNpuCollectPath);
+  // 2.不设置NPU_COLLECT_PATH，设置DUMP_GRAPH_PATH
+  unsetenv(kNpuCollectPath);
+  const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
+  setenv(kDumpGraphPath, "test_dir", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./test_dir")).c_str());
+  unsetenv(kDumpGraphPath);
+  // 3.不设置NPU_COLLECT_PATH，不设置DUMP_GRAPH_PATH，设置ASCEND_WORK_PATH
+  const char_t *kAscendWorkPathEnvName = "ASCEND_WORK_PATH";
+  setenv(kAscendWorkPathEnvName, "./test_ascend_work_path", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "canfuse", "test_suffix");
+  system(("rm -rf " + std::string("./test_ascend_work_path")).c_str());
+  unsetenv(kAscendWorkPathEnvName);
+  unsetenv(kExperimentalAutofusionDumpOriginGraph);
+  unsetenv(kDumpGraphLevel);
+  unsetenv(kDumpGEGraph);
 }
 
 }  // namespace
