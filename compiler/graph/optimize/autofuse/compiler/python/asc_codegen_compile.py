@@ -305,7 +305,7 @@ def asc_codegen_compile(*args, **kwargs):
                                             AscendCLogLevel.LOG_DEBUG)
         #反序列化graph和symbol_source_info
         if not check_keys_in_dict(extra_params, ['compute_graph', 'symbol_source_info']):
-            CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info are not exist",
+            CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info do not exist",
                                             AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check extra_params")
         compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params)

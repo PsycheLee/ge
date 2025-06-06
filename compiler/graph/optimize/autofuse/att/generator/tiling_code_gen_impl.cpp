@@ -2331,7 +2331,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine("  if (best_config == 0) {");
    tiling_func_.AddLine("    std::ifstream inFile(config_file);");
    tiling_func_.AddLine("    if (!inFile.is_open()) {");
-   tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"failed to open or not exist: %s.\", config_file);");
+   tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"failed to open or file not found: %s.\", config_file);");
    tiling_func_.AddLine("      return false;\n}");
    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[Start to use tiling result]: %s.\", config_file);");
    tiling_func_.AddLine("    std::string line;\n    // first line: 0:read everytime; 1:read first time");
