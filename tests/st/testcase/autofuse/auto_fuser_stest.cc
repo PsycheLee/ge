@@ -92,4 +92,16 @@ TEST_F(AutofuserUT, Symbolic_AllConstDimValue_AllConstSymbol) {
   EXPECT_EQ(std::string(input_symbol_shape1.GetDim(2).Serialize().get()), "s5");
 }
 
+TEST_F(AutofuserUT, Symbolic_DynamicShapeTest_InputNotMatch) {
+  const auto graph = cg::BuildAddGraph({-1, -1, -1}, {1, -1, 3});
+  ASSERT_NE(graph, nullptr);
+
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape()));
+  td.SetOriginShape((GeShape()));
+  inputs.emplace_back(td);
+  inputs.emplace_back(td);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS); // test input not match
+}
 } // namespace ge
