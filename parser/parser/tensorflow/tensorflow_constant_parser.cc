@@ -53,7 +53,7 @@ Status TensorFlowConstantParser::ParseValue(const domi::tensorflow::NodeDef *nod
   domi::tensorflow::AttrValue attr_value;
   // Check that the attribute value must exist and get the value of value
   GE_CHK_BOOL_RET_STATUS(TensorFlowUtil::FindAttrValue(node, TENSORFLOW_ATTR_VALUE, attr_value),
-                         domi::FAILED, "nodeDef %s Attr %s is not exist.", node->name().c_str(),
+                         domi::FAILED, "nodeDef %s Attr %s does not exist.", node->name().c_str(),
                          TENSORFLOW_ATTR_VALUE.c_str());
   // Check that the value attribute must be tensor
   GE_RETURN_WITH_LOG_IF_ERROR(TensorFlowUtil::CheckAttrHasType(attr_value, TENSORFLOW_ATTR_TYPE_TENSOR),

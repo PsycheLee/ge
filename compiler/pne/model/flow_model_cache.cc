@@ -101,7 +101,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
     return SUCCESS;
   }
   GE_CHK_BOOL_RET_STATUS(CheckFileExist(cache_dir_), PARAM_INVALID,
-                         "Init cache failed, as cache dir[%s] is not exist.", cache_dir_.c_str());
+                         "Init cache failed, as cache dir[%s] does not exist.", cache_dir_.c_str());
   GE_CHK_BOOL_RET_STATUS(IsMatchFileName(cache_index_.graph_key), FAILED,
                          "The graph_key[%s] can't be used as file name, should match pattern[%s].",
                          cache_index_.graph_key.c_str(), kFileNamePattern);
@@ -163,7 +163,7 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildState
   if (!CheckFileExist(cache_dir_)) {
     REPORT_INPUT_ERROR("E19026", std::vector<std::string>({"pathname", "reason"}),
                        std::vector<std::string>({cache_dir_.c_str(), "Cache directory does not exist."}));
-    GELOGE(PARAM_INVALID, "Init cache failed, as cache dir[%s] is not exist.", cache_dir_.c_str());
+    GELOGE(PARAM_INVALID, "Init cache failed, as cache dir[%s] does not exist.", cache_dir_.c_str());
     return PARAM_INVALID;
   }
   auto cache_config_file = cache_dir_ + "cache.conf";
@@ -206,7 +206,7 @@ std::string FlowModelCache::NormalizeDirPath(const std::string &dir_path) {
 }
 
 Status FlowModelCache::InitCacheFileInfo() {
-  // if index is not exist, try match om name.
+  // if index does not exist, try match om name.
   if (!CheckFileExist(index_file_)) {
     const std::string om_name = cache_dir_ + cache_file_prefix_ + ".om";
     if (CheckFileExist(om_name)) {
@@ -379,7 +379,7 @@ bool FlowModelCache::CompareVarDesc(uint64_t session_id, const VarDescCache &var
     GeTensorDesc current_tensor_desc;
     GE_CHECK_NOTNULL(VarManager::Instance(session_id));
     if (VarManager::Instance(session_id)->GetCurVarDesc(var_name, current_tensor_desc) != SUCCESS) {
-      GELOGI("The var[%s] is not exist in var manager, can not load from cache.", var_name.c_str());
+      GELOGI("The var[%s] does not exist in var manager, can not load from cache.", var_name.c_str());
       return false;
     }
 
@@ -398,7 +398,7 @@ Status FlowModelCache::MatchVariableDesc(uint64_t session_id,
                                          bool &matched,
                                          VarDescCache &update_var_desc) {
   if (var_desc_file_name.empty()) {
-    GELOGD("The file of var desc[%s] is not exist, no need match var desc.", var_desc_file_name.c_str());
+    GELOGD("The file of var desc[%s] does not exist, no need match var desc.", var_desc_file_name.c_str());
     matched = true;
     return SUCCESS;
   }
@@ -483,7 +483,7 @@ bool FlowModelCache::TryLoadCompileResultFromCache(CacheCompileResult &cache_com
 Status FlowModelCache::TryMatchVarDescWithCache(bool &is_matched, VarDescCache &update_var_desc) {
   is_matched = false;
   if (matched_file_list_.empty()) {
-    GELOGD("cache file is not exist, no need load cache.");
+    GELOGD("cache file does not exist, no need load cache.");
     return SUCCESS;
   }
 
@@ -737,7 +737,7 @@ std::string FlowModelCache::GetCacheDirFromContext() {
   std::string cache_dir;
   graphStatus ret = GetThreadLocalContext().GetOption(OPTION_GRAPH_COMPILER_CACHE_DIR, cache_dir);
   if (ret != GRAPH_SUCCESS) {
-    GELOGD("option[%s] is not exist, build cache is disable.", OPTION_GRAPH_COMPILER_CACHE_DIR);
+    GELOGD("option[%s] does not exist, build cache is disable.", OPTION_GRAPH_COMPILER_CACHE_DIR);
     return cache_dir;
   }
   GELOGD("compile cache dir is %s.", cache_dir.c_str());
@@ -748,7 +748,7 @@ std::string FlowModelCache::GetGraphKeyFromContext() {
   std::string graph_key;
   graphStatus ret = GetThreadLocalContext().GetOption(OPTION_GRAPH_KEY, graph_key);
   if (ret != GRAPH_SUCCESS) {
-    GELOGD("option[%s] is not exist, build cache is disable.", OPTION_GRAPH_KEY);
+    GELOGD("option[%s] does not exist, build cache is disable.", OPTION_GRAPH_KEY);
     return graph_key;
   }
   // just graph unique mark, log is ok.
@@ -1046,7 +1046,7 @@ Status FlowModelCache::TryAddCacheForUdfGraph() const {
     std::string split_om_data_base_dir;
     GE_CHK_STATUS_RET(GetSplitOmDataBaseDir(split_om_data_base_dir), "Get split om data file dir failed.");
     if (!CheckFileExist(split_om_data_base_dir + om_file)) {
-      GELOGI("The cache om file[%s] is not exist. Graph [%s] need to be compile again.",
+      GELOGI("The cache om file[%s] does not exist. Graph [%s] need to be compile again.",
              (split_om_data_base_dir + om_file).c_str(), root_graph_->GetName().c_str());
       return SUCCESS;
     }

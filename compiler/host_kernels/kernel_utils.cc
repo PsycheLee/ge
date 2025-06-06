@@ -178,7 +178,7 @@ bool KernelUtils::CheckSizeForTransOp(const ge::ConstGeTensorPtr &const_weight_p
 
   uint32_t length = 1U;
   if (!TypeUtils::GetDataTypeLength(data_type, length)) {
-    GELOGE(PARAM_INVALID, "Input datatype %d is not support .", data_type);
+    GELOGE(PARAM_INVALID, "Input datatype %d is not supported.", data_type);
     return false;
   }
 

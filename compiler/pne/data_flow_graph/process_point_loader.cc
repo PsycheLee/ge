@@ -71,7 +71,7 @@ Status ProcessPointLoader::LoadProcessPoint(const dataflow::ProcessPoint &proces
     // inner pp loader.
     return InnerPpLoader::LoadProcessPoint(process_point, data_flow_graph, node);
   } else {
-    GELOGE(FAILED, "The process point type[%d] is not support.", process_point.type());
+    GELOGE(FAILED, "The process point type[%d] is not supported.", process_point.type());
   }
   return FAILED;
 }
@@ -270,7 +270,7 @@ Status ProcessPointLoader::LoadInvokedProcessPoint(const dataflow::ProcessPoint 
                         "Failed to load invoked process point[%s] for process point[%s].",
                         it.second.name().c_str(), process_point.name().c_str());
     } else {
-      GELOGE(FAILED, "process point[%s] type[%d] is not support to be invoked,invoke key=%s.",
+      GELOGE(FAILED, "process point[%s] type[%d] does not support to be invoked,invoke key=%s.",
              invoke_process_point.name().c_str(), invoke_process_point.type(), invoke_key.c_str());
       return FAILED;
     }

@@ -710,7 +710,7 @@ ge::Status PromptManager::ReleasePromptPrefix(const LLMReq &req, uint64_t model_
   std::lock_guard<std::mutex> lock(prompt_execute_mtx_);
   auto iter = preload_prefix_ids_.find(req.GetPrefixId());
   if (iter == preload_prefix_ids_.end()) {
-    GEEVENT("Prefix id:%lu is not exist in current prompt cluster:%lu.", req.GetPrefixId(), cluster_id_);
+    GEEVENT("Prefix id:%lu does not exist in current prompt cluster:%lu.", req.GetPrefixId(), cluster_id_);
     return ge::SUCCESS;
   }
   LLMReqInfo info = {.req_id = kInvalidReqId,

@@ -94,8 +94,8 @@ class ClusterServer::Impl {
 
   Status StopClusterServer() {
     if (server_ == nullptr) {
-      REPORT_INNER_ERROR("E19999", "Stop Cluster server，server dose not exist.");
-      GELOGE(FAILED, "[Cluster][Server]Server dose not exist.");
+      REPORT_INNER_ERROR("E19999", "Stop Cluster server，server does not exist.");
+      GELOGE(FAILED, "[Cluster][Server]Server does not exist.");
       return FAILED;
     }
     server_->Shutdown();

@@ -289,7 +289,7 @@ void DavinciModel::DestroyResources() {
 
   op_list_.clear();
   operator_list_.clear();
-  // check rt ctx is exist. rt api call will cause error log when ctx not exist
+  // check rt ctx is exist. rt api call will cause error log when ctx does not exist
   rtContext_t current_ctx = nullptr;
   if (rtCtxGetCurrent(&current_ctx) == RT_ERROR_NONE) {
     for (size_t i = 0U; i < label_list_.size(); ++i) {
@@ -888,7 +888,7 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   std::string short_soc_version =
     ge::PlatformInfoUtil::ParseShortSocVersion(soc_version);
   if (short_soc_version != "ascend910b" && short_soc_version != "ascend910_93") {
-    GELOGW("Short soc version do not support addrs refresh op. short soc_version is %s.",
+    GELOGW("Short soc version does not support addrs refresh op. short soc_version is %s.",
             short_soc_version.c_str());
     return SUCCESS;
   }
@@ -3301,7 +3301,7 @@ Status DavinciModel::CpuModelRepeat() {
 
 Status DavinciModel::CpuStaticInputShapeValidate() {
   if (!aicpu_resources_.GetStaticModelShapeConfigRet() || model_queue_param_.no_need_check_inputs) {
-    GELOGI("GetStaticModelShapeConfigRet is not support or no need check inputs[%d], skip.",
+    GELOGI("GetStaticModelShapeConfigRet is not supported or no need check inputs[%d], skip.",
            static_cast<int32_t>(model_queue_param_.no_need_check_inputs));
     return SUCCESS;
   }
@@ -3669,9 +3669,9 @@ void DavinciModel::CreateOutput(const size_t index, const OpDescPtr &op_desc, In
   /// netoutput input tensor desc
   const auto input_desc = op_desc->GetInputDescPtr(static_cast<uint32_t>(index));
   GE_IF_BOOL_EXEC(input_desc == nullptr,
-      REPORT_INNER_ERROR("E19999", "input_desc index:%zu in op:%s(%s) not exist, model_id:%u, check invalid",
+      REPORT_INNER_ERROR("E19999", "input_desc index:%zu in op:%s(%s) does not exist, model_id:%u, check invalid",
                          index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-      GELOGE(FAILED, "[Get][InputDescPtr] input_desc index:%zu in op:%s(%s) not exist, model_id:%u",
+      GELOGE(FAILED, "[Get][InputDescPtr] input_desc index:%zu in op:%s(%s) does not exist, model_id:%u",
              index, op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
       return);
   const auto format = input_desc->GetFormat();
@@ -5077,7 +5077,7 @@ Status DavinciModel::ModelRunStop() {
 
 void DavinciModel::UnbindTaskSinkStream() {
   GELOGD("Npu model: %u start to unbind streams.", model_id_);
-  // check rt ctx is exist. rt api call will cause error log when ctx not exist
+  // check rt ctx is exist. rt api call will cause error log when ctx does not exist
   rtContext_t current_ctx = nullptr;
   if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
     return;
@@ -5113,7 +5113,7 @@ void DavinciModel::UnbindTaskSinkStream() {
 
 void DavinciModel::DestroyStream() {
   GELOGD("Npu model: %u start to destroy stream.", model_id_);
-  // check rt ctx is exist. rt api call will cause error log when ctx not exist
+  // check rt ctx is exist. rt api call will cause error log when ctx does not exist
   rtContext_t current_ctx = nullptr;
   if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
     return;
@@ -7724,9 +7724,9 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
     }
   }
 
-  const std::string reason = "Dynamic dims of user tensor is not exist in options. dims=" + ToString(cur_dynamic_dims);
+  const std::string reason = "Dynamic dims of user tensor does not exist in options. dims=" + ToString(cur_dynamic_dims);
   REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
-  GELOGE(INTERNAL_ERROR, "[Check][Param] Cur dynamic dims is %s, not exist in options.",
+  GELOGE(INTERNAL_ERROR, "[Check][Param] Cur dynamic dims is %s, does not exist in options.",
          ToString(cur_dynamic_dims).c_str());
   return INTERNAL_ERROR;
 }

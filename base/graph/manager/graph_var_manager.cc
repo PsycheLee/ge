@@ -978,7 +978,7 @@ ge::Status VarManager::AssignVarMem(const std::string &var_name, const OpDescPtr
       return ge::INTERNAL_ERROR;
     }
   }
-  // old not exist only save new tensor
+  // old does not exist only save new tensor
   result = var_resource_->GetCurVarDesc(var_name, cur_tensor_desc);
   if (result != SUCCESS) {
     var_resource_->SetVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc);

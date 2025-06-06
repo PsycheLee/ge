@@ -49,10 +49,10 @@ bool JsonParser::CheckFilePath(const std::string &file_path) {
   ret = mmStatGet(trusted_path, &stat);
   if (ret != EN_OK) {
     GELOGE(FAILED,
-           "[Check][File]Cannot get config file status,which path is %s, maybe not exist, return %d, errcode %d",
+           "[Check][File]Cannot get config file status,which path is %s, maybe does not exist, return %d, errcode %d",
            trusted_path, ret, mmGetErrorCode());
     REPORT_CALL_ERROR("E19999", "Cannot get config file status, which path is %s, "
-                      "maybe not exist, return %d, errcode %d", trusted_path, ret, mmGetErrorCode());
+                      "maybe does not exist, return %d, errcode %d", trusted_path, ret, mmGetErrorCode());
     return false;
   }
   if ((stat.st_mode & S_IFMT) != S_IFREG) {
@@ -120,7 +120,7 @@ Status JsonParser::ParseOptionalInfo(const nlohmann::json &js,
     GE_CHK_BOOL_RET_STATUS(!value.empty(), ACL_ERROR_GE_PARAM_INVALID,
                            "The item value is empty, item name = %s.", name);
   } else {
-    GELOGI("The item[%s] not exist, use default = [%s]", name, default_value.c_str());
+    GELOGI("The item[%s] does not exist, use default = [%s]", name, default_value.c_str());
     value = default_value;
     return SUCCESS;
   }

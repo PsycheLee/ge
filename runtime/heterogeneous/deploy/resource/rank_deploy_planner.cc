@@ -107,7 +107,7 @@ Status RankDeployPlanner::AddRankToDevices(const FlowModel &flow_model,
   uint32_t new_rank_id = model_ranks.size();
   for (auto &device_info : unused_devices) {
     if ((device_info->GetDeviceType() == CPU) && ExecutionRuntime::IsHeterogeneousHost()) {
-      GELOGI("Device [%s] is not support in rank table currently.", device_info->GetKey().c_str());
+      GELOGI("Device [%s] is not supported in rank table currently.", device_info->GetKey().c_str());
       continue;
     }
     device_info->AddRankId(new_rank_id);

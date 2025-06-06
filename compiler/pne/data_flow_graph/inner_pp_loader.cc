@@ -25,7 +25,7 @@ Status InnerPpLoader::LoadProcessPoint(const dataflow::ProcessPoint &process_poi
   const auto &pp_extend_attrs = process_point.pp_extend_attrs();
   const auto &find_ret = pp_extend_attrs.find(dflow::INNER_PP_CUSTOM_ATTR_INNER_TYPE);
   if (find_ret == pp_extend_attrs.cend()) {
-    GELOGE(FAILED, "custom inner pp type attr[%s] is not exist.", dflow::INNER_PP_CUSTOM_ATTR_INNER_TYPE);
+    GELOGE(FAILED, "custom inner pp type attr[%s] does not exist.", dflow::INNER_PP_CUSTOM_ATTR_INNER_TYPE);
     return FAILED;
   }
   const auto &inner_type = find_ret->second;

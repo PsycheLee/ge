@@ -96,7 +96,7 @@ void TBEPluginManager::FindParserUsedSo(const std::string &path, std::vector<std
     return;
   }
   const INT32 is_dir = mmIsDir(real_path.c_str());
-  // Lib plugin path not exist
+  // Lib plugin path does not exist
   if (is_dir != EN_OK) {
       char_t err_buf[kMaxErrBufStrLen + 1U] = {};
       const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrBufStrLen);

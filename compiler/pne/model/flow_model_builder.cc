@@ -308,7 +308,7 @@ Status FlowModelBuilder::BuildModel(ComputeGraphPtr &root_graph, const std::vect
     if (is_data_flow_graph) {
       std::string deploy_info_path = "";
       if (GetContext().GetOption(OPTION_DATAFLOW_DEPLOY_INFO_PATH, deploy_info_path) != GRAPH_SUCCESS) {
-        GELOGD("data flow deploy info path option[%s] is not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
+        GELOGD("data flow deploy info path option[%s] does not exist.", OPTION_DATAFLOW_DEPLOY_INFO_PATH);
       } else {
         deploy_info_path = kDeployInfoFilePrefix + deploy_info_path;
       }

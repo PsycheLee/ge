@@ -42,7 +42,7 @@ std::vector<std::pair<NodePtr, InDataAnchorPtr>> GetOutDataNodesByIndex(const No
   if (out_anchor == nullptr) {
     REPORT_INNER_ERROR("E19999", "Node:%s(%s) has no index:%d out data anchor, check invalid",
                        node->GetName().c_str(), node->GetType().c_str(), index);
-    GELOGE(PARAM_INVALID, "[Get][OutDataNodes] of index %d from node %s failed, the anchor does not exists",
+    GELOGE(PARAM_INVALID, "[Get][OutDataNodes] of index %d from node %s failed, the anchor does not exist",
            index, node->GetName().c_str());
     return {};
   }
@@ -56,13 +56,13 @@ std::vector<std::pair<NodePtr, InDataAnchorPtr>> GetOutDataNodesByIndex(const No
 std::pair<NodePtr, OutDataAnchorPtr> GetInDataNodeByIndex(const NodePtr &node, int32_t index) {
   auto in_anchor = node->GetInDataAnchor(index);
   if (in_anchor == nullptr) {
-    GELOGD("Failed to get in data node of index %d from node %s, the anchor does not exists", index,
+    GELOGD("Failed to get in data node of index %d from node %s, the anchor does not exist", index,
            node->GetName().c_str());
     return {};
   }
   auto out_anchor = in_anchor->GetPeerOutAnchor();
   if (out_anchor == nullptr) {
-    GELOGD("Failed to get in data node of index %d from node %s, the data input does not exists", index,
+    GELOGD("Failed to get in data node of index %d from node %s, the data input does not exist", index,
            node->GetName().c_str());
     return {};
   }

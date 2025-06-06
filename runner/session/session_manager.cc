@@ -132,8 +132,8 @@ SessionPtr SessionManager::GetSession(SessionId session_id) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
   if (it == session_manager_map_.end()) {
-    GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exists", session_id);
-    REPORT_INNER_ERROR("E19999", "GetSession fail for InnerSession is not exists, session_id:%lu.", session_id);
+    GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exist", session_id);
+    REPORT_INNER_ERROR("E19999", "GetSession fail for InnerSession does not exist, session_id:%lu.", session_id);
     return nullptr;
   }
   return it->second;
@@ -149,8 +149,8 @@ UserGraphsManagerPtr SessionManager::GetUserGraphsManager(SessionId session_id) 
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = user_graphs_manager_map_.find(session_id);
   if (it == user_graphs_manager_map_.cend()) {
-    GELOGE(GE_SESSION_NOT_EXIST, "[Find][UserGraphsManager] fail for %lu does not exists", session_id);
-    REPORT_INNER_ERROR("E19999", "GetUserGraphsManager fail for UserGraphsManager is not exists, session_id:%lu.", session_id);
+    GELOGE(GE_SESSION_NOT_EXIST, "[Find][UserGraphsManager] fail for %lu does not exist", session_id);
+    REPORT_INNER_ERROR("E19999", "GetUserGraphsManager fail for UserGraphsManager does not exist, session_id:%lu.", session_id);
     return nullptr;
   }
   return it->second;

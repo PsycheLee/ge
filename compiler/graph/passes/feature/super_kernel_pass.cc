@@ -75,7 +75,7 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     (void)AttrUtils::GetInt(op_desc, "supportSuperKernel", support);
     if ((support != 1) && (op_desc->GetType().find("Hcom") == std::string::npos)) {
       op_desc->DelAttr(super_scope_key);
-      GEEVENT("find super kernel sub op %s(%s) is not support sk, super_scope_name %s, stream_id %ld, so delete attr",
+      GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, so delete attr",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
       continue;
     }

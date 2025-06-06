@@ -184,7 +184,7 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
     begin_norm_axis += static_cast<int64_t>(real_dim_num);
   }
   if (begin_norm_axis < 0 || static_cast<size_t>(begin_norm_axis) >= real_dim_num) {
-    GELOGE(PARAM_INVALID, "the op layernormv3 do not support beginNormAxis"
+    GELOGE(PARAM_INVALID, "the op layernormv3 does not support beginNormAxis"
                           "(%ld) large than shape dims(%lu)", begin_norm_axis, real_dim_num);
     return ge::PARAM_INVALID;
   }

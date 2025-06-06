@@ -84,8 +84,8 @@ domi::Status ComputeArgRange(const domi::tensorflow::NodeDef &node_def, const do
     // Get attribute number_att, if the attribute does not exist, return failure
     GE_IF_BOOL_EXEC(
       !GraphToFunctionDef::FindAttrValue(&node_def, arg_def.number_attr(), attr_value),
-      GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr number_attr is not exist.", node_def.name().c_str());
-      REPORT_INNER_ERROR("E19999", "Attr:number_attr not exist in node:%s, check invalid", node_def.name().c_str());
+      GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr number_attr does not exist.", node_def.name().c_str());
+      REPORT_INNER_ERROR("E19999", "Attr:number_attr does not exist in node:%s, check invalid", node_def.name().c_str());
       return domi::INTERNAL_ERROR);
     *num = attr_value.i();
   } else if (!arg_def.type_list_attr().empty()) {
@@ -94,14 +94,14 @@ domi::Status ComputeArgRange(const domi::tensorflow::NodeDef &node_def, const do
     /// failure
     GE_IF_BOOL_EXEC(
       !GraphToFunctionDef::FindAttrValue(&node_def, arg_def.type_list_attr(), attr_value),
-      GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr is not exist.", node_def.name().c_str());
-      REPORT_INNER_ERROR("E19999", "Attr:type_list_attr not exist in node:%s, check invalid", node_def.name().c_str());
+      GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr does not exist.", node_def.name().c_str());
+      REPORT_INNER_ERROR("E19999", "Attr:type_list_attr does not exist in node:%s, check invalid", node_def.name().c_str());
       return domi::INTERNAL_ERROR);
     *num = attr_value.list().type_size();
   } else if ((!arg_def.type_attr().empty()) || (arg_def.type() != DT_INVALID)) {
     *num = 1;
   } else {
-    GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr is not exist.", node_def.name().c_str());
+    GELOGE(domi::INTERNAL_ERROR, "In NodeDef %s Attr type_list_attr does not exist.", node_def.name().c_str());
     REPORT_INNER_ERROR("E19999", "arg_def for node:%s is invalid, number_attr type_list_attr type_attr all empty",
                        node_def.name().c_str());
     return domi::INTERNAL_ERROR;
@@ -266,7 +266,7 @@ domi::Status GraphToFunctionDef::RecordResult(ge::ComputeGraphPtr graph,
       }
     }
     GE_IF_BOOL_EXEC(!node_exists,
-                    GELOGE(FAILED, "node not exists!");
+                    GELOGE(FAILED, "node does not exist!");
                     REPORT_CALL_ERROR("E19999", "Node:%s(%s) not found in graph:%s, check invalid",
                                       anchor->GetOwnerNode()->GetName().c_str(),
                                       anchor->GetOwnerNode()->GetType().c_str(),
@@ -344,7 +344,7 @@ domi::Status GraphToFunctionDef::RecordArg(ge::ComputeGraphPtr graph, const vect
                                       anchor->GetOwnerNode()->GetName().c_str(),
                                       anchor->GetOwnerNode()->GetType().c_str(),
                                       graph->GetName().c_str());
-                    GELOGE(FAILED, "node not exists!"); return FAILED);
+                    GELOGE(FAILED, "node does not exist!"); return FAILED);
     arg_datetypes_.emplace_back(domi::tensorflow::DataType(dtype));
     index++;
   }

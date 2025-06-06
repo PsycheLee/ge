@@ -505,7 +505,7 @@ void UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const st
   string core_num_str = "";
   int64_t core_num_ini = std::stoi(it->second);
   if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
-    GELOGI("Attr: %s not exist in op_desc", key_op.c_str());
+    GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
     return;
   }
   if (ge::AttrUtils::GetStr(op_desc, key_op, core_num_str)) {

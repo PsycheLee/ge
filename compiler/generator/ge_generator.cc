@@ -1190,7 +1190,7 @@ Status GeGenerator::ResetOutputShapeRange(const OpDescPtr &op_desc, const size_t
                          "Netoutput node inputs des size and outputs des size must same.");
   (void)op_desc->GetOutputDesc(index).GetShapeRange(shape_range);
   if (shape_range.size() == 0U) {
-    // if outputdesc shaperange is not exist, use inputdesc shaperange which infer by ge
+    // if outputdesc shaperange does not exist, use inputdesc shaperange which infer by ge
     GELOGI("Netoutput do not has outputdesc shape range use inputdes shape range.");
     (void)op_desc->GetInputDesc(index).GetShapeRange(shape_range);
   }

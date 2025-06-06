@@ -259,9 +259,9 @@ void MemcpyAddrAsyncPass::FindUserDataForNonDynamic(const ge::NodePtr &parent_no
   }
   OutDataAnchorPtr out_anchor = in_data_anchor->GetPeerOutAnchor();
   GE_IF_BOOL_EXEC(out_anchor == nullptr,
-                  REPORT_INNER_ERROR("E19999", "Index:%u in data node of op:%s(%s) not exist, check invalid",
+                  REPORT_INNER_ERROR("E19999", "Index:%u in data node of op:%s(%s) does not exist, check invalid",
                                      parent_index, parent_node->GetName().c_str(), parent_node->GetType().c_str());
-                  GELOGE(INTERNAL_ERROR, "[Get][PeerOutAnchor] Index:%u in data node of op:%s(%s) not exist",
+                  GELOGE(INTERNAL_ERROR, "[Get][PeerOutAnchor] Index:%u in data node of op:%s(%s) does not exist",
                          parent_index, parent_node->GetName().c_str(), parent_node->GetType().c_str());
                   return);
   NodePtr in_node = out_anchor->GetOwnerNode();
