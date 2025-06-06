@@ -108,6 +108,15 @@ class LlmCacheManagerSt(unittest.TestCase):
             print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
+        # invalid mem_infos
+        try:
+            cache_mgr.remap_registed_memory("some val")
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
+            self.has_exception = True
+        self.assertEqual(self.has_exception, True)
         # invalid mem_type
         mem_info = MemInfo(Memtype.MEM_TYPE_HOST, 1234, 1)
         try:
