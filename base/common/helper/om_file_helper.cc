@@ -271,7 +271,8 @@ ModelPartitionTable *OmFileSaveHelper::GetPartitionTable() {
   return GetPartitionTable(0U);
 }
 
-ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_index) {
+ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_index,
+                                                         const bool is_partition_align, const uint32_t align_bytes) {
   auto &cur_ctx = model_contexts_[cur_ctx_index];
   const uint64_t partition_size = static_cast<uint64_t>(cur_ctx.partition_datas_.size());
   // Build ModelPartitionTable, flex array
@@ -282,6 +283,13 @@ ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_in
   partition_table->num = static_cast<uint32_t>(partition_size);
 
   uint64_t mem_offset = 0UL;
+  if (is_partition_align) {
+    auto table_size = (SizeOfModelPartitionTable(*partition_table));
+    mem_offset = MemSizeAlign(table_size, align_bytes) - table_size;
+    GELOGI("cur_ctx_index:%u, raw table size:%u, partition start offset:%u, align bytes:%u",
+           cur_ctx_index, table_size, mem_offset, align_bytes);
+  }
+
   for (size_t i = 0U; i < static_cast<size_t>(partition_size); i++) {
     const ModelPartition partition = cur_ctx.partition_datas_[i];
     partition_table->partition[i] = {partition.type, mem_offset, partition.size};
@@ -289,8 +297,16 @@ ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_in
       GELOGE(FAILED, "UINT64 %lu and %lu addition can result in overflow!", mem_offset, partition.size);
       return nullptr;
     }
-    mem_offset += partition.size;
-    GELOGD("Partition, type:%d, size:%lu", static_cast<int32_t>(partition.type), partition.size);
+
+    GELOGD("Partition index:%u, type:%d, size:%lu, offset:%lu, is align:%s, align bytes:%u",
+           i, static_cast<int32_t>(partition.type), partition.size, mem_offset,
+           is_partition_align ? "true" : "false", align_bytes);
+
+    if (is_partition_align) {
+      mem_offset += MemSizeAlign(partition.size, align_bytes);
+    } else {
+      mem_offset += partition.size;
+    }
   }
   return partition_table;
 }
@@ -321,7 +337,8 @@ Status OmFileSaveHelper::AddPartition(const ModelPartition &partition, const siz
   return SUCCESS;
 }
 
-Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferData &model, const bool save_to_file) {
+Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferData &model, const bool save_to_file,
+                                   const bool is_partition_align, const uint32_t align_bytes) {
   if (model_contexts_.empty()) {
     GELOGE(FAILED, "mode contexts empty");
     return FAILED;
@@ -331,15 +348,25 @@ Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferD
   std::vector<std::vector<ModelPartition>> all_model_partitions;
   for (size_t ctx_index = 0U; ctx_index < model_contexts_.size(); ++ctx_index) {
     auto &cur_ctx = model_contexts_[ctx_index];
-    const uint64_t cur_model_data_len = cur_ctx.model_data_len_;
+    uint64_t cur_model_data_len = cur_ctx.model_data_len_;
     if (cur_model_data_len == 0U) {
       GELOGE(PARAM_INVALID, "Model data len error! should not be 0");
       return PARAM_INVALID;
     }
 
-    ModelPartitionTable *const tmp_table = GetPartitionTable(ctx_index);
+    // partition对齐
+    if (is_partition_align) {
+      cur_model_data_len = 0U;
+      for (auto one_partition : cur_ctx.partition_datas_) {
+        cur_model_data_len += MemSizeAlign(one_partition.size, align_bytes);
+      }
+    }
+    ModelPartitionTable *const tmp_table = GetPartitionTable(ctx_index, is_partition_align, align_bytes);
     GE_CHECK_NOTNULL(tmp_table);
-    const uint64_t size_of_table = (SizeOfModelPartitionTable(*tmp_table));
+    uint64_t size_of_table = (SizeOfModelPartitionTable(*tmp_table));
+    if (is_partition_align) {
+      size_of_table = MemSizeAlign(size_of_table, align_bytes);
+    }
     FMK_UINT64_ADDCHECK(size_of_table, cur_model_data_len)
     FMK_UINT64_ADDCHECK(size_of_table + cur_model_data_len, model_header_.model_length)
 
@@ -351,7 +378,8 @@ Status OmFileSaveHelper::SaveModel(const char_t *const output_file, ModelBufferD
   }
   Status ret;
   if (save_to_file) {
-    ret = FileSaver::SaveToFile(output_file, model_header_, model_partition_tabels, all_model_partitions);
+    ret = FileSaver::SaveToFile(
+        output_file, model_header_, model_partition_tabels, all_model_partitions, is_partition_align, align_bytes);
   } else {
     ret = FileSaver::SaveToBuffWithFileHeader(model_header_, model_partition_tabels, all_model_partitions, model);
   }

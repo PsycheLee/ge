@@ -18,6 +18,10 @@
 #include "common/preload/partition/nano_task_desc_partition.h"
 #include "common/preload/partition/model_desc_extend_partition.h"
 
+namespace {
+  constexpr uint32_t KAlignBytes8 = 8U;
+}
+
 namespace ge {
 Status NanoModelSaveHelper::SaveToOmRootModel(const GeRootModelPtr &ge_root_model, const std::string &output_file,
                                               ModelBufferData &model, const bool is_unknown_shape) {
@@ -91,7 +95,7 @@ Status NanoModelSaveHelper::SaveToExeOmModel(const GeModelPtr &ge_model, const s
   GE_ASSERT_SUCCESS(ret, "[Save][SaveModelHeader]Failed, model %s, error_code %u", ge_model->GetName().c_str(), ret);
 
   GELOGD("begin to save exeom file, output_file:%s.", output_file.c_str());
-  ret = om_file_save_helper->SaveModel(output_file.c_str(), model, true);
+  ret = om_file_save_helper->SaveModel(output_file.c_str(), model, true, true, KAlignBytes8);
   GE_ASSERT_SUCCESS(ret, "[Save][Model]Failed, model %s, output file %s", ge_model->GetName().c_str(),
                     output_file.c_str());
   GELOGD("success save exeom model, output_file:%s", output_file.c_str());
