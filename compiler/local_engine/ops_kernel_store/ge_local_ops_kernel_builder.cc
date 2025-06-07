@@ -32,7 +32,15 @@ std::map<std::string, CalcOpParamCall> GeLocalOpsKernelBuilder::calc_op_param_ca
   {PHONYCONCAT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonyConcatNodeOffset},
   {PHONYSPLIT, GeLocalOpsKernelBuilderCalcOpParam::CalcPhonySplitNodeOffset},
   {"Bitcast", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
-  {"Flatten", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput}
+  {"Flatten", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"ExpandDims", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"ReFormat", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"Squeeze", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"Unsqueeze", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"SqueezeV2", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"UnsqueezeV2", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"SqueezeV3", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput},
+  {"UnsqueezeV3", GeLocalOpsKernelBuilderCalcOpParam::CalcNodeOffsetByReuseInput}
 };
 
 namespace {
