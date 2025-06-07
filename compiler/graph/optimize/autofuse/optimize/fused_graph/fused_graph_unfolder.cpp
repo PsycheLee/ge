@@ -399,6 +399,11 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHK_STATUS_RET(SelectCommonLoopAxis(asc_backend_to_asc_graph, new_loop_axes),
                     "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
                     fused_graph->GetName().c_str());
+  // set loop and convert to ascgraph
+  auto graph_attr = fused_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_CHECK_NOTNULL(graph_attr);
+  graph_attr->axis = new_loop_axes;
+
   // reset data ir attr
   GE_ASSERT_SUCCESS(ReAssembleDataIrAttr(fused_graph, asc_backend_to_asc_graph),
                     "ReAssembleDataIrAttr failed, graph:[%s].", fused_graph->GetName().c_str());
@@ -435,10 +440,6 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHK_STATUS_RET(fused_graph->TopologicalSorting(), "Failed to do topological sorting for graph:[%s].",
                     fused_graph->GetName().c_str());
 
-  // step6 set loop and convert to ascgraph
-  auto graph_attr = fused_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
-  GE_CHECK_NOTNULL(graph_attr);
-  graph_attr->axis = new_loop_axes;
   GE_ASSERT_GRAPH_SUCCESS(ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph, unfolded_asc_graph));
   // concat场景需要把stride=0的轴的改为连续
   GE_ASSERT_SUCCESS(AscGraphInfoComplete::CompleteApiInfo(unfolded_asc_graph),
@@ -449,22 +450,46 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                                 std::vector<ge::AxisPtr> &new_loop_axes) {
   GE_ASSERT_TRUE(!asc_backend_to_asc_graph.empty(),
                  "The map is empty after deserialization, which means the fused graph is valid.");
-  // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并，concat_dim这根轴要跳过size校验
-  new_loop_axes = asc_backend_to_asc_graph.begin()->second.GetAllAxis();
+  // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并
+  ConcatDimAxisMap repeat_to_axis_id;
   size_t concat_dim = 0UL;
   bool has_concat = false;
-  for (const auto &iter : asc_backend_to_asc_graph) {
+  std::vector<ge::AxisId> loop_axis_ids;
+  ge::AscGraph *concat_graph = nullptr;
+  for (auto &iter : asc_backend_to_asc_graph) {
     for (const auto &node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
       has_concat = true;
-      new_loop_axes = iter.second.GetAllAxis();
+      concat_graph = &iter.second;
+      auto loop_axis = iter.second.GetAllAxis();
+      loop_axis_ids.resize(loop_axis.size());
+      for (size_t i = 0UL; i < loop_axis.size(); ++i) {
+        loop_axis_ids[i] = loop_axis[i]->id;
+      }
       GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
+      repeat_to_axis_id[node->outputs[0].attr.repeats[concat_dim]] = node->outputs[0].attr.axis[concat_dim];
+      size_t new_axis_id{0UL};
+      for (auto &in_node : node->GetInDataNodes()) {
+        auto load_node = std::dynamic_pointer_cast<ge::AscNode>(in_node);
+        GE_CHECK_NOTNULL(load_node);
+        auto cur_repeat = load_node->outputs[0].attr.repeats[concat_dim];
+        if (repeat_to_axis_id.find(cur_repeat) == repeat_to_axis_id.end()) {
+          auto new_axis =
+              iter.second.CreateAxis(loop_axis[concat_dim]->name + "_" + std::to_string(new_axis_id++), cur_repeat);
+          repeat_to_axis_id[cur_repeat] = new_axis.id;
+          GELOGD("Create axis [%s] for input repeat=[%s].", new_axis.name.c_str(),
+                 ge::SymbolicUtils::ToString(cur_repeat).c_str());
+        }
+        load_node->attr.sched.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
+        load_node->outputs[0].attr.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
+      }
+      new_loop_axes = iter.second.GetAllAxis();
       break;
     }
   }
@@ -474,53 +499,62 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::A
 
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
-    GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, concat_dim));
+    if (&iter.second != concat_graph) {
+      GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, repeat_to_axis_id, concat_dim));
+    }
   }
 
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes,
-                                               size_t expanded_index) {
+Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
+                                               const std::vector<ge::AxisId> &loop_axis_ids,
+                                               const ConcatDimAxisMap &repeat_to_axis_id, const size_t concat_dim) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   const auto graph_attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr);    
-
+  GE_ASSERT_NOTNULL(graph_attr);
+  bool need_expand = false;
+  std::vector<int64_t> graph_loop_axis_ids = loop_axis_ids;
   auto old_axis = graph_attr->axis;
-  if (old_axis.size() == new_loop_axes.size()) {
-    return ge::SUCCESS;
+  if (old_axis.size() == loop_axis_ids.size()) {
+    const auto iter = repeat_to_axis_id.find(old_axis[concat_dim]->size);
+    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Graph [%s] has invalid size:[%s].", graph.GetName().c_str(),
+                   ge::SymbolicUtils::ToString(old_axis[concat_dim]->size).c_str());
+    graph_loop_axis_ids[concat_dim] = iter->second;
+  } else {
+    GE_ASSERT_TRUE(old_axis.size() + 1UL == loop_axis_ids.size(), "Only Expand 1 dim and pack is supported");
+    // expand dim scene
+    need_expand = true;
+    auto iter = repeat_to_axis_id.find(ge::sym::kSymbolOne);
+    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Not find size 1 axis from concat dim.");
+    graph_loop_axis_ids[concat_dim] = iter->second;
   }
-  GE_ASSERT_TRUE(old_axis.size() + 1UL == new_loop_axes.size());
   graph_attr->axis = new_loop_axes;
-
-  const size_t axis_size = new_loop_axes.size();
-  std::vector<int64_t> loop_axes_ids;
-  loop_axes_ids.reserve(axis_size);
-  for (const auto &axis : new_loop_axes) {
-    loop_axes_ids.emplace_back(axis->id);
-  }
 
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
 
-    node->attr.sched.axis = loop_axes_ids;
+    node->attr.sched.axis = graph_loop_axis_ids;
     for (auto &output : node->outputs()) {
       GE_ASSERT_NOTNULL(output);
-      output->attr.axis = loop_axes_ids;
-      if (expanded_index == output->attr.repeats.size()) {
+      output->attr.axis = graph_loop_axis_ids;
+      if (!need_expand) {
+        continue;
+      }
+      if (concat_dim == output->attr.repeats.size()) {
         output->attr.repeats.push_back(ge::sym::kSymbolOne);
         output->attr.strides.push_back(ge::sym::kSymbolOne);
       } else {
-        GE_ASSERT_TRUE(expanded_index < output->attr.repeats.size(), "ex:[%zu] name:[%s]", expanded_index,
-                       node->GetNamePtr());
-        GE_ASSERT_TRUE(expanded_index < output->attr.strides.size());
-        auto stride = output->attr.repeats[expanded_index] * output->attr.strides[expanded_index];
-        output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(expanded_index),
+        GE_ASSERT_TRUE(concat_dim < output->attr.repeats.size(), "concat dim:[%zu] is invalid, node name:[%s]",
+                       concat_dim, node->GetNamePtr());
+        GE_ASSERT_TRUE(concat_dim < output->attr.strides.size());
+        auto stride = output->attr.repeats[concat_dim] * output->attr.strides[concat_dim];
+        output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(concat_dim),
                                     ge::sym::kSymbolOne);
-        output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(expanded_index), stride);
+        output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(concat_dim), stride);
       }
     }
   }

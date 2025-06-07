@@ -494,7 +494,7 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
                                  output_repeats.size());
   size_t concat_dim = std::numeric_limits<size_t>::max();
   for (size_t i = 0U; i < input_repeats.size(); ++i) {
-    if (input_repeats[i] != output_repeats[i]) {
+    if (!ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i])) {
       concat_dim = i;
       break;
     }

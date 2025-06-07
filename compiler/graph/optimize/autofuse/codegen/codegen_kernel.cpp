@@ -2965,7 +2965,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
   bool find_concat_dim = false;
   for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
     auto pos = y.vectorized_axis_pos[i];
-    if (x0.axis_size[pos] != y.axis_size[pos]) {
+    if (!ge::SymbolicUtils::StaticCheckEq(x0.axis_size[pos], y.axis_size[pos])) {
       concat_dim = i;
       find_concat_dim = true;
       ss << "uint32_t concat_dim = " << i <<";" << std::endl;

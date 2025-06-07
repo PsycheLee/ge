@@ -40,12 +40,11 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
   static void UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
                                std::set<ge::Node *> &visited_nodes, const ge::Axis &concat_axis,
                                const ge::Axis &new_axis);
-
-  static Status SplitConcatAxis(ascir::ImplGraph &owner_graph);
   static Status GenerateScoreFuncForUbConcat(const ascir::HintGraph &graph,
                                              const ge::AscNodePtr &concat_node,
                                              size_t concat_dim,
                                              std::string &score_func);
+  static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph, size_t concat_dim);
 
   std::vector<ge::Expression> offsets_;
   std::vector<ge::AscNodePtr> new_store_nodes_;

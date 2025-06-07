@@ -288,6 +288,14 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
 
 Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph,
                                                    const NodePtr &node, std::string &output) {
+  nlohmann::json symbol_info;
+  auto root_graph = GraphUtils::FindRootGraph(node->GetOwnerComputeGraph());
+  GE_ASSERT_NOTNULL(root_graph);
+  const auto shape_env_attr = root_graph->GetAttrsGroup<ShapeEnvAttr>();
+  GE_ASSERT_NOTNULL(shape_env_attr);
+  auto sub_graph_env_attr = compute_graph->GetOrCreateAttrsGroup<ge::ShapeEnvAttr>();
+  GE_ASSERT_NOTNULL(sub_graph_env_attr);
+  *sub_graph_env_attr = *shape_env_attr;
   // 序列化compute graph
   proto::GraphDef graph_proto;
   const ModelSerializeImp serialize_imp;
@@ -309,11 +317,6 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
     output_attr_array.push_back(ori_symbols);
   }
 
-  nlohmann::json symbol_info;
-  auto root_graph = GraphUtils::FindRootGraph(node->GetOwnerComputeGraph());
-  GE_ASSERT_NOTNULL(root_graph);
-  const auto shape_env_attr = root_graph->GetAttrsGroup<ShapeEnvAttr>();
-  GE_ASSERT_NOTNULL(shape_env_attr);
   for (const auto &sym_2_src : shape_env_attr->GetAllSym2Src()) {
     std::string sym_str(sym_2_src.first.Serialize().get());
     symbol_info[sym_str.c_str()] = sym_2_src.second->GetSourceStr();

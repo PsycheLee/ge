@@ -265,10 +265,11 @@ Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) 
   // 仅在需要时重新分配
   if (needs_reallocation) {
     AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums);
-    // 超过限制直接报错,防止kernel卡死
-    GE_ASSERT_TRUE(total_vecin_nums <= kMaxVecQueNum && total_vecout_nums <= kMaxVecQueNum,
-                   "Graph [%s] still exceeds queue limits after lifetime adjustment: vecin=%zu, vecout=%zu",
-                   impl_graph.GetName().c_str(), total_vecin_nums, total_vecout_nums);
+    // 超过限制存在kernel卡死风险
+    GE_CHK_BOOL_ONLY_LOG(
+        total_vecin_nums <= kMaxVecQueNum && total_vecout_nums <= kMaxVecQueNum,
+        "Graph [%s] still exceeds queue limits after lifetime adjustment: vecin=%zu, vecout=%zu, may be error.",
+        impl_graph.GetName().c_str(), total_vecin_nums, total_vecout_nums);
   }
   return ge::SUCCESS;
 }

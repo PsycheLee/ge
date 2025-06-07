@@ -20,6 +20,7 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "common/ge_common/debug/log.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 #include "pyascir_types.h"
 #include "ascgen_log.h"
@@ -83,6 +84,10 @@ bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_
                                  "ComputeGraph ParseFromString fail");
   GE_CHK_BOOL_RET_SPECIAL_STATUS(!serialize_imp.UnserializeGraph(compute_graph->compute_graph, graph_def), false,
                                  "ModelSerializeImp deserialize ComputeGraph fail");
+  const auto shape_env_attr = compute_graph->compute_graph->GetAttrsGroup<ge::ShapeEnvAttr>();
+  if (shape_env_attr != nullptr) {
+    SetCurShapeEnvContext(shape_env_attr);
+  }
   LOG_PRINT("ComputeGraphDeserialize finish");
   return true;
 }

@@ -361,8 +361,6 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s1 = graph.CreateSizeVar("s1");
-
-  auto tmp = graph.CreateAxis("tmp", s1);
   auto z1 = graph.CreateAxis("z1", s1);
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
@@ -415,11 +413,6 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
   y.ir_attr.SetIndex(0);
-
-  auto axis = graph.GetAllAxis();
-  axis.erase(axis.begin());
-  const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
-  graph_attr->axis = axis;
 }
 
 void CreateAddAscGraph2(ge::AscGraph &graph, const int64_t load1_offset = 0) {
@@ -559,6 +552,77 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const int64_t load1_offset = 0) {
   *store2.y.axis = {z0.id, z1.id};
   *store2.y.repeats = {s0, s2 + s2};
   *store2.y.strides = {s2 + s2, ONE};
+
+  ge::ascir_op::Output y2("sub2_out1");
+  y2.x = store2.y;
+  y2.y.dtype = ge::DT_FLOAT16;
+  y2.ir_attr.SetIndex(1);
+}
+
+void CreatePackFirstDimAscGraph(ge::AscGraph &graph, const int64_t load1_offset = 0) {
+  auto ONE = Symbol(1);
+  const Expression s2 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", ge::Symbol(2));
+  auto z1 = graph.CreateAxis("z1", s2);
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+
+  ge::ascir_op::Data x1("sub2_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {ge::sym::kSymbolOne, s2};
+  *x1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x1Local("sub2_load0");
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset));
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {z0.id, z1.id};
+  *x1Local.y.axis = {z0.id, z1.id};
+  *x1Local.y.repeats = {ge::sym::kSymbolOne, s2};
+  *x1Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Data x2("sub2_data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {ge::sym::kSymbolOne, s2};
+  *x2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x2Local("sub2_load1");
+  x2Local.ir_attr.SetOffset(Symbol(0));
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {z0.id, z1.id};
+  *x2Local.y.axis = {z0.id, z1.id};
+  *x2Local.y.repeats = {ge::sym::kSymbolOne, s2};
+  *x2Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {x1Local.y, x2Local.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {ge::Symbol(2), s2};
+  *concat.y.strides = {s2, ONE};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store x_out("sub2_store0");
+  x_out.x = concat.y;
+  x_out.attr.sched.axis = {z0.id, z1.id};
+  *x_out.y.axis = {z0.id, z1.id};
+  *x_out.y.repeats = {ge::Symbol(2), s2};
+  *x_out.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y("sub2_out0");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Store store2("sub2_store1");
+  store2.x = concat.y;
+  store2.attr.sched.axis = {z0.id, z1.id};
+  *store2.y.axis = {z0.id, z1.id};
+  *store2.y.repeats = {ge::Symbol(2), s2};
+  *store2.y.strides = {s2, ONE};
 
   ge::ascir_op::Output y2("sub2_out1");
   y2.x = store2.y;
@@ -763,9 +827,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   ASSERT_EQ(ret, 0);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 4);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
+  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 15UL);
 }
 
@@ -807,9 +873,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Repeats) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 4);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
+  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
@@ -851,9 +919,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 4);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
+  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
@@ -895,9 +965,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 4);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
+  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
 }
 
@@ -932,7 +1004,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Multi_Output) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 3);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
 }
 
@@ -957,7 +1029,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_DifferentAxis) {
   ge::AscGraph add_sub_graph2("sub2_add");
 
   CreateAddAscGraphOneDim(add_sub_graph1);
-  CreateAddAscGraph3(add_sub_graph2);
+  CreatePackFirstDimAscGraph(add_sub_graph2);
   optimize::AscGraphInfoComplete::CompleteApiInfo(add_sub_graph1);
   optimize::AscGraphInfoComplete::CompleteApiInfo(add_sub_graph2);
 
@@ -968,13 +1040,18 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_DifferentAxis) {
   Status ret = FusedGraphUnfolder::UnfoldFusedGraph(compute_graph, asc_backend_to_asc_graph, unfolded_asc_graph);
   ASSERT_EQ(ret, ge::SUCCESS);
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 15UL);
 
-  std::vector<int64_t> golden_axis = {axis[0]->id, axis[1]->id};
+  ASSERT_EQ(axis.size(), 3);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
+  std::vector<int64_t> golden_axis_concat = {axis[0]->id, axis[1]->id};
+  std::vector<int64_t> golden_axis_schedule = {axis[2]->id, axis[1]->id};
+
   for (auto node : unfolded_asc_graph.GetAllNodes()) {
-    if (!ScheduleUtils::IsBuffer(node)) {
-      EXPECT_EQ(node->attr.sched.axis, golden_axis);
+    if (ScheduleUtils::IsLoad(node)) {
+      EXPECT_EQ(node->attr.sched.axis, golden_axis_schedule);
+    }
+    if (ScheduleUtils::IsConcat(node)) {
+      EXPECT_EQ(node->attr.sched.axis, golden_axis_concat);
     }
   }
 }
@@ -1017,9 +1094,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
   ASSERT_EQ(ret, ge::SUCCESS);
 
   auto axis = unfolded_asc_graph.GetAllAxis();
-  ASSERT_EQ(axis.size(), 2);
+  ASSERT_EQ(axis.size(), 4);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
+  EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
+  EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 16UL);
   auto data0 = unfolded_asc_graph.FindNode("data0");
   ASSERT_NE(data0, nullptr);
