@@ -8,6 +8,7 @@ target_compile_definitions(codegen_st PRIVATE
 )
 target_link_libraries(codegen_st
     -Wl,--no-as-needed
+    atrace
     codegen
     aihac_ir
     aihac_ir_register

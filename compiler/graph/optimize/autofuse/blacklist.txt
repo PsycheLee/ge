@@ -1,5 +1,6 @@
 ascir/generator/ascir_builtin_ops.cpp
 tests/depends/slog/src/slog_stub.cc
+tests/depends/trace/atrace_api_stub.cc
 tests/depends/ascir/generator/ascir_builtin_ops.cpp
 att/ascir/generator/ascir_builtin_ops.cpp
 att/sample/user_src/custom_ascend_graph.cpp

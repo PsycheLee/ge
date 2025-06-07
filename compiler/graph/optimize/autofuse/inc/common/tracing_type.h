@@ -18,14 +18,13 @@ enum class TracingModule : uint8_t {
   kTracingModuleEnd,
 };
 enum class TracingEvent : uint8_t {
-  kEventStart,
-  kEventEnd,
   kEventDuration,
   kEventTypeEnd
 };
 struct TracingRecord {
   std::vector<std::string> tracing_msgs;
-  uint64_t time;
+  uint64_t start;
+  uint64_t duration;
   int32_t pid;
   int32_t thread;
   uint8_t event;
@@ -36,7 +35,8 @@ struct TracingRecord {
     for (const auto &msg : tracing_msgs) {
       ss << msg << ",";
     }
-    ss << "time:" << time << ", pid=" << pid << ", tid=" << thread << ", event=" << std::to_string(event) << std::endl;
+    ss << "start:" << start << ", duration:" << duration << ", pid=" << pid << ", tid=" << thread
+       << ", event=" << std::to_string(event) << std::endl;
     return ss.str();
   }
 };

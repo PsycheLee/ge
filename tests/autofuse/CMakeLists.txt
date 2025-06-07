@@ -274,9 +274,128 @@ else ()
             c_sec
     )
 endif ()
+
+######################################autofuse##########################################
+set(AUTOFUSE_DIR ${CODE_ROOT_DIR}/autofuse)
+file(GLOB_RECURSE AUTOFUSE_SOURCES "${AUTOFUSE_DIR}/*.cpp")
+
+add_library(autofuse SHARED
+   ${AUTOFUSE_SOURCES}
+)
+target_compile_definitions(autofuse PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+)
+
+target_include_directories(autofuse PUBLIC
+    ${AUTOFUSE_DIR}
+    ${CODE_ROOT_DIR}
+    ${CODE_ROOT_DIR}/autofuse
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_BINARY_DIR}/proto/metadef_protos
+)
+
+target_compile_options(autofuse PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)
+
+if (ENABLE_OPEN_SRC)
+    target_link_libraries(autofuse PUBLIC
+        -lgcov
+        slog_headers
+        mmpa_headers
+        metadef_headers
+        ascir_ops_headers
+        ascend_protobuf
+        c_sec
+        json
+        atrace
+        slog
+        error_manager
+        graph_base
+        graph
+        aihac_symbolizer
+        ascgen_common
+        codegen
+    )
+else ()
+    target_link_libraries(autofuse PUBLIC
+        graph
+        slog
+        atrace_share
+        graph_base
+        slog_headers
+        mmpa_headers
+        metadef_headers
+        ascir_ops_headers
+        atrace_headers
+        error_manager
+        ascend_protobuf
+        c_sec
+        json
+        aihac_symbolizer
+        aihac_codegen
+    )
+endif ()
+
+####################################pyautofuse_test############################################
+set(PYAUTOFUSE_DIR ${CODE_ROOT_DIR}/compiler/py_module/)
+
+Python3_add_library(pyautofuse_test MODULE
+        ${PYAUTOFUSE_DIR}/pyascir.cpp
+        ${PYAUTOFUSE_DIR}/pyascir_types.cpp
+        ${PYAUTOFUSE_DIR}/pyascir_common_utils.cpp
+        ${PYAUTOFUSE_DIR}/pyautofuse.cpp
+)
+target_compile_options(pyautofuse_test PRIVATE -Wno-error=variadic-macros)
+target_include_directories(pyautofuse_test PRIVATE
+        ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/optimize
+        ${CODE_ROOT_DIR}/codegen
+        ${CODE_ROOT_DIR}/autofuse
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
+)
+target_compile_definitions(pyautofuse_test PRIVATE
+        google=ascend_private
+)
+message("set(CMAKE_VERBOSE_MAKEFILE ON  ) for pyautofuse_test")
+set(CMAKE_VERBOSE_MAKEFILE ON)
+if (ENABLE_OPEN_SRC)
+    target_link_libraries(pyautofuse_test PUBLIC
+            -Wl,--no-as-needed
+            $<BUILD_INTERFACE:ascir_ops_headers>
+            atrace
+            ascgen_common
+            att
+            codegen
+            autofuse
+            aihac_ir
+            ascend_protobuf
+            json
+            graph
+            graph_base
+    )
+else ()
+    target_link_libraries(pyautofuse_test PRIVATE
+            $<BUILD_INTERFACE:atrace_headers>
+            $<BUILD_INTERFACE:ascir_ops_headers>
+            $<BUILD_INTERFACE:c_sec_headers>
+            $<BUILD_INTERFACE:slog_headers>
+            atrace_share
+            ascgen_common
+            att
+            codegen
+            aihac_autofusion
+            aihac_ir
+            ascend_protobuf
+            json
+            graph
+            graph_base
+            slog
+    )
+endif ()
 if (ENABLE_OPEN_SRC)
     target_compile_options(att PRIVATE -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(optimize PRIVATE -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(ascgen_common PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(codegen PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
+    target_compile_options(pyautofuse_test PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
 endif ()

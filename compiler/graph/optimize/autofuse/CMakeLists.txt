@@ -171,8 +171,11 @@ target_link_options(aihac_codegen PRIVATE
     -Wl,--exclude-libs,All
 )
 
+message("set(CMAKE_VERBOSE_MAKEFILE ON) for aihac_codegen")
+set(CMAKE_VERBOSE_MAKEFILE ON)
 target_link_libraries(aihac_codegen PUBLIC
     $<BUILD_INTERFACE:ascir_ops_headers>
+    $<BUILD_INTERFACE:atrace_headers>
     graph
     graph_base
     aihac_ir
@@ -180,16 +183,15 @@ target_link_libraries(aihac_codegen PUBLIC
     aihac_symbolizer
     $<BUILD_INTERFACE:ge_log_utils>
     $<BUILD_INTERFACE:ascendc_api_extend>
-    $<BUILD_INTERFACE:atrace_headers>
     error_manager
     c_sec
     slog
+    atrace_share
     mmpa
     json
     ascend_protobuf
     symengine
     Boost::boost
-    atrace_share
     -lgcov
 )
 

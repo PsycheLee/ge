@@ -32,6 +32,8 @@ target_compile_options(optimize_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 )
 
 target_link_libraries(optimize_st ${ASCGEN_COMMON_LINK_OPTION}
+        -Wl,--no-as-needed
+        atrace
         optimize
         ascir
         aihac_ir

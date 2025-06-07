@@ -17,7 +17,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "utils/autofuse_attrs.h"
 #include "lower_concat_helper.h"
-#include "atrace/scope_tracing_recorder.h"
+#include "common/scope_tracing_recorder.h"
 
 namespace ge {
 namespace {

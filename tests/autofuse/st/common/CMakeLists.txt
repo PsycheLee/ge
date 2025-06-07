@@ -31,6 +31,7 @@ target_compile_options(test_common_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 
 target_link_libraries(test_common_st ${ASCGEN_COMMON_LINK_OPTION}
         -Wl,--no-as-needed
+        atrace
         ascgen_common
         json
         mmpa_headers

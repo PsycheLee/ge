@@ -28,12 +28,14 @@ std::string AtracingReporter::ToAtracingProfilingData() const {
       .append(std::to_string(tracing_record_->pid))
       .append(",t=")
       .append(std::to_string(tracing_record_->thread))
-      .append(",e=")
+      .append(",et=")
       .append(std::to_string(tracing_record_->event))
+      .append(",s=")
+      .append(std::to_string(tracing_record_->start))
       .append(",d=")
-      .append(std::to_string(tracing_record_->time));
+      .append(std::to_string(tracing_record_->duration));
   for (const auto &msg : tracing_record_->tracing_msgs) {
-    merged_msg.append(",m=").append(msg);
+    merged_msg.append(",msg=").append(msg);
   }
   return merged_msg;
 }

@@ -42,6 +42,7 @@ if (ENABLE_OPEN_SRC)
         target_link_libraries(aihac_autofusion PUBLIC
                graph
                slog
+               atrace_share
                graph_base
                slog_headers
                mmpa_headers
@@ -53,12 +54,12 @@ if (ENABLE_OPEN_SRC)
                json
                aihac_symbolizer
                aihac_codegen
-               atrace_share
         )
 else ()
         target_link_libraries(aihac_autofusion PRIVATE
                graph
                slog
+               atrace_share
                graph_base
                slog_headers
                mmpa_headers
@@ -71,6 +72,5 @@ else ()
                json
                aihac_symbolizer
                aihac_codegen
-               atrace_share
         )
 endif ()

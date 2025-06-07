@@ -7,9 +7,9 @@ add_library(test_py_module OBJECT
 target_link_options(test_py_module PRIVATE
         -Wl,--no-as-needed
 )
-target_link_libraries(test_py_module
+target_link_libraries(test_py_module PRIVATE
     atrace
-    pyautofuse
+    pyautofuse_test
     graph_base
     graph
     json

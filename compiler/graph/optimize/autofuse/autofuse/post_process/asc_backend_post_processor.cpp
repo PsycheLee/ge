@@ -10,7 +10,7 @@
 #include "asc_backend_post_processor.h"
 #include "common/checker.h"
 #include "can_fuse/backend/backend_utils.h"
-#include "atrace/scope_tracing_recorder.h"
+#include "common/scope_tracing_recorder.h"
 
 namespace ge {
 Status AscBackendPostProcessor::Do(const ComputeGraphPtr &graph) const {

@@ -1,13 +1,9 @@
 set(AUTOFUSION_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
-file(GLOB_RECURSE AUTOFUSION_SRC_FILES CONFIGURE_DEPENDS
-        "${AUTOFUSION_ROOT_DIR}/*.cpp"
-        )
 
 file(GLOB_RECURSE AUTOFUSION_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(autofusion_st
         test.cpp
-        ${AUTOFUSION_SRC_FILES}
         ${AUTOFUSION_TEST_FILES}
         )
 
@@ -50,9 +46,11 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         easy_graph_b
         ge_graph_dsl_b
         eager_graph_builder_lib
+        atrace
         graph_base
         graph
         aihac_symbolizer
+        autofuse
         error_manager
         mmpa
         ascgen_common
@@ -66,5 +64,4 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         -Wl,--no-as-needed
         aihac_ir
         aihac_ir_register
-        atrace
 )

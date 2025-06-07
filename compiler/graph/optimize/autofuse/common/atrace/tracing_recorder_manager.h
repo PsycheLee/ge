@@ -9,7 +9,7 @@
 
 #ifndef AUTOFUSE_TRACING_RECORDER_MANAGER_H
 #define AUTOFUSE_TRACING_RECORDER_MANAGER_H
-#include "tracing_type.h"
+#include "common/tracing_type.h"
 #include "tracing_recorder.h"
 namespace ge {
 class TracingRecorderManager {
@@ -17,15 +17,11 @@ class TracingRecorderManager {
   static TracingRecorderManager &Instance();
   // 记录一个外部事件，包括:
   // module:模块
-  // msg:事件名
-  // et:事件开始/结束/时间戳
-  void Record(TracingModule module, const std::string &msg, TracingEvent et);
-  // 记录一个外部事件，包括:
-  // module:模块
   // msgs:事件名(主事件名/子事件名)
-  // et:事件开始/结束/时间戳
-  void Record(TracingModule module, const std::vector<std::string> &msgs, TracingEvent et);
-  void RecordDuration(TracingModule module, const std::vector<std::string> &msgs, uint64_t duration);
+  // start:开始时间
+  // duration:经历时间
+  void RecordDuration(TracingModule module, const std::string &msg, uint64_t start, uint64_t duration);
+  void RecordDuration(TracingModule module, const std::vector<std::string> &msgs, uint64_t start, uint64_t duration);
   // 上报Tracing日志(落盘)
   Status Report(TracingModule module);
   TracingRecorderManager(const TracingRecorderManager &) = delete;

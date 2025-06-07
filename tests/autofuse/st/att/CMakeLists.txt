@@ -96,6 +96,7 @@ target_link_libraries(att_st
         GTest::gtest GTest::gtest_main -lgcov
         symengine
         Boost::boost
+        atrace
         att
         asc_slog_stub
         slog

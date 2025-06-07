@@ -23,7 +23,7 @@
 #include "autofuse_config/auto_fuse_config.h"
 #include "util/option_register.h"
 #include "reuse_group_utils/reuse_group_utils.h"
-#include "atrace/scope_tracing_recorder.h"
+#include "common/scope_tracing_recorder.h"
 
 namespace att {
 namespace {

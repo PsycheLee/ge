@@ -27,15 +27,6 @@ TracingRecorder::TracingRecorder(const TracingModule module) {
   Initialize();
 }
 
-void TracingRecorder::Record(const std::vector<std::string> &tracing_msg, const TracingEvent ev) {
-  auto record = RecordMsgs(tracing_msg, ev);
-  if (record != nullptr) {
-    auto now = std::chrono::high_resolution_clock::now();
-    record->time = std::chrono::time_point_cast<std::chrono::nanoseconds>(now).time_since_epoch().count();
-  }
-  GELOGD("Record tracing record %s", record->Debug().c_str());
-}
-
 void TracingRecorder::Initialize() {
   TraceAttr attr{};
   attr.exitSave = true; // 退出进程时落盘
@@ -96,11 +87,13 @@ TracingRecorder::~TracingRecorder() {
   Report();
 }
 
-void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t duration) {
+void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration) {
   auto record = RecordMsgs(tracing_msg, TracingEvent::kEventDuration);
   if (record != nullptr) {
-    record->time = duration;
+    record->start = start;
+    record->duration = duration;
   }
+  GELOGD("Record tracing record %s", record->Debug().c_str());
 }
 
 TracingRecord *TracingRecorder::RecordMsgs(const std::vector<std::string> &tracing_msg, const TracingEvent ev) {

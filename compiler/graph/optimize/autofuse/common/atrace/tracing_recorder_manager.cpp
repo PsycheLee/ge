@@ -16,28 +16,19 @@ TracingRecorderManager &TracingRecorderManager::Instance() {
   return ins;
 }
 
-void TracingRecorderManager::Record(const TracingModule module, const std::string &msg, const TracingEvent et) {
-  Record(module, std::vector<std::string>{msg}, et);
-}
-
-void TracingRecorderManager::Record(const TracingModule module, const std::vector<std::string> &msgs,
-                                    const TracingEvent et) {
-  auto tracing_recorder = GetTracingRecorder(module);
-  if (tracing_recorder == nullptr) {
-    GELOGW("Can not find tracing recorder of module[%u]", module);
-    return;
-  }
-  tracing_recorder->Record(msgs, et);
+void TracingRecorderManager::RecordDuration(const TracingModule module, const std::string &msg, uint64_t start,
+                                            uint64_t duration) {
+  RecordDuration(module, std::vector<std::string>{msg}, start, duration);
 }
 
 void TracingRecorderManager::RecordDuration(TracingModule module, const std::vector<std::string> &msgs,
-                                            uint64_t duration) {
+                                            uint64_t start, uint64_t duration) {
   auto tracing_recorder = GetTracingRecorder(module);
   if (tracing_recorder == nullptr) {
     GELOGW("Can not find tracing recorder of module[%u]", module);
     return;
   }
-  tracing_recorder->RecordDuration(msgs, duration);
+  tracing_recorder->RecordDuration(msgs, start, duration);
 }
 
 Status TracingRecorderManager::Report(const TracingModule module) {

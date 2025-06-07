@@ -9,6 +9,8 @@ add_subdirectory(e2e)
 add_subdirectory(common)
 add_subdirectory(ascir)
 find_program(PYTEST_EXECUTABLE pytest)
+
+set(CMAKE_VERBOSE_MAKEFILE ON)
 if(PYTEST_EXECUTABLE)
   message(STATUS "Found pytest: ${PYTEST_EXECUTABLE}")
   add_subdirectory(python)
@@ -23,9 +25,7 @@ target_link_libraries(test_main PRIVATE
     # 在修改了att编译后引入找不到的问题，当前先手动增加规避
     ${ASCEND_ROOT}/tools/simulator/Ascend910B1/lib/libpem_davinci.so
 )
-target_link_options(test_main PRIVATE
-        -Wl,--no-as-needed
-)
+
 target_link_libraries(test_main PRIVATE
     atrace
     error_manager

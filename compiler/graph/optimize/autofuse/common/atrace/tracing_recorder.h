@@ -10,7 +10,7 @@
 #ifndef AUTOFUSE_TRACING_RECORDER_H
 #define AUTOFUSE_TRACING_RECORDER_H
 
-#include "tracing_type.h"
+#include "common/tracing_type.h"
 #include "atracing_reporter.h"
 namespace ge {
 constexpr int64_t kInvalidHandle = -1;
@@ -18,10 +18,8 @@ class TracingRecorder {
  public:
   explicit TracingRecorder(TracingModule module);
   ~TracingRecorder();
-  // 记录message的启动及结束
-  void Record(const std::vector<std::string> &tracing_msg, TracingEvent ev);
   // 记录message的经历的时间
-  void RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t duration);
+  void RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration);
   // 上报tracing日志到tracing模块
   void Report();
 

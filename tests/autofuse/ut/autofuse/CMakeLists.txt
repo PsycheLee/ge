@@ -1,13 +1,9 @@
 set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
-file(GLOB_RECURSE AUTOFUSE_SRC_FILES CONFIGURE_DEPENDS
-        "${AUTOFUSE_ROOT_DIR}/*.cpp"
-        )
 
 file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(autofusion_ut
         test.cpp
-        ${AUTOFUSE_SRC_FILES}
         ${AUTOFUSE_TEST_FILES}
         )
 
@@ -52,6 +48,8 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         eager_graph_builder_lib
         ascir_ops_headers
         aihac_symbolizer
+        atrace
+        autofuse
         error_manager
         mmpa
         ascgen_common
@@ -63,7 +61,6 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         metadef_headers
         atrace_headers
         asc_slog_stub
-        atrace
         GTest::gtest
         json
         )

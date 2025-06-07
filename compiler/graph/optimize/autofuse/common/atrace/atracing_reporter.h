@@ -9,7 +9,7 @@
 
 #ifndef AUTOFUSE_ATRACING_REPORTER_H
 #define AUTOFUSE_ATRACING_REPORTER_H
-#include "tracing_type.h"
+#include "common/tracing_type.h"
 #include "utrace/atrace_types.h"
 #include "utrace/atrace_api.h"
 namespace ge {

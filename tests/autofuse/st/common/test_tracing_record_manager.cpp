@@ -13,11 +13,10 @@
  */
 #include <gtest/gtest.h>
 #include <string>
-#include <fstream>
 #define private public
 #include "atrace/tracing_recorder_manager.h"
 #include "atrace/tracing_recorder.h"
-#include "atrace/scope_tracing_recorder.h"
+#include "common/scope_tracing_recorder.h"
 #undef private
 using namespace ge;
 namespace att
@@ -34,39 +33,33 @@ class TracingRecordManagerTest: public testing::Test {
 };
 
 TEST_F(TracingRecordManagerTest, InitTracingRecordAndRecord) {
-  TracingRecorderManager::Instance().Record(ge::TracingModule::kModelCompile, "Start", TracingEvent::kEventStart);
-  TracingRecorderManager::Instance().Record(ge::TracingModule::kModelCompile, "End", TracingEvent::kEventEnd);
-  auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
-  ASSERT_NE(compile_recorder, nullptr);
-  EXPECT_EQ(compile_recorder->records_.size(), 2);
-  ASSERT_EQ(compile_recorder->records_.back().tracing_msgs.size(), 1);
-  EXPECT_EQ(compile_recorder->records_.back().tracing_msgs.back(), "End");
-}
-
-TEST_F(TracingRecordManagerTest, InitTracingRecordAndRecordDuration) {
-  TRACING_DURATION_START();
-  TRACING_DURATION_END(ge::TracingModule::kModelCompile, "InitTracingRecordAndRecordDuration");
+  TracingRecorderManager::Instance().RecordDuration(ge::TracingModule::kModelCompile, "Start", 10, 0);
   auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
   ASSERT_NE(compile_recorder, nullptr);
   EXPECT_EQ(compile_recorder->records_.size(), 1);
   ASSERT_EQ(compile_recorder->records_.back().tracing_msgs.size(), 1);
-  EXPECT_EQ(compile_recorder->records_.back().tracing_msgs.back(), "InitTracingRecordAndRecordDuration");
-  const auto msg = compile_recorder->records_.back().Debug();
-  EXPECT_NE(msg.find("event=2"), std::string::npos);
+  EXPECT_EQ(compile_recorder->records_.back().tracing_msgs.back(), "Start");
+}
+
+TEST_F(TracingRecordManagerTest, InitTracingRecordAndRecordDuration) {
+  TRACING_DURATION_START(InitTracingRecordAndRecordDuration);
+  TRACING_INIT_DURATION_END(InitTracingRecordAndRecordDuration, "InitTracingRecordAndRecordDuration");
+  auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
+  ASSERT_NE(compile_recorder, nullptr);
+  auto init_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kCANNInitialize);
+  ASSERT_NE(init_recorder, nullptr);
+  EXPECT_EQ(init_recorder->records_.size(), 1);
+  ASSERT_EQ(init_recorder->records_.back().tracing_msgs.size(), 1);
+  EXPECT_EQ(init_recorder->records_.back().tracing_msgs.back(), "InitTracingRecordAndRecordDuration");
+  const auto msg = init_recorder->records_.back().Debug();
+  EXPECT_NE(msg.find("event=0"), std::string::npos);
   // for cov
   compile_recorder->SubmitTraceMsgs(nullptr);
 }
 
 TEST_F(TracingRecordManagerTest, InitTracingRecordAndRecordDurationInvalid) {
-  TRACING_DURATION_START();
-  TRACING_DURATION_END(ge::TracingModule::kTracingModuleEnd, "Invalid");
-  auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
-  ASSERT_NE(compile_recorder, nullptr);
-  EXPECT_EQ(compile_recorder->records_.size(), 0);
-}
-
-TEST_F(TracingRecordManagerTest, InitTracingRecordAndRecordInvalid) {
-  TRACING_TIMESTAMP_START(ge::TracingModule::kTracingModuleEnd, "Invalid");
+  TRACING_DURATION_START(Invalid);
+  TRACING_DURATION_END(ge::TracingModule::kTracingModuleEnd, Invalid, "Invalid");
   auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
   ASSERT_NE(compile_recorder, nullptr);
   EXPECT_EQ(compile_recorder->records_.size(), 0);

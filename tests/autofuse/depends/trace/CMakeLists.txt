@@ -23,4 +23,5 @@ target_link_libraries(atrace_stub
         atrace_headers
 )
 
+stub_module(atrace_share atrace_stub)
 stub_module(atrace atrace_stub)
