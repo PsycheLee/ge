@@ -17,7 +17,12 @@ enum class TracingModule : uint8_t {
   kModelLoad,
   kTracingModuleEnd,
 };
-enum class TracingEvent : uint8_t { kEventStart, kEventEnd, kEventDuration, kEventTypeEnd };
+enum class TracingEvent : uint8_t {
+  kEventStart,
+  kEventEnd,
+  kEventDuration,
+  kEventTypeEnd
+};
 struct TracingRecord {
   std::vector<std::string> tracing_msgs;
   uint64_t time;

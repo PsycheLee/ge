@@ -15,15 +15,15 @@
 namespace ge {
 class AtracingReporter {
  public:
-  explicit AtracingReporter(const TraHandle handle, const TracingRecord *tracing_record)
+  AtracingReporter(const TraHandle handle, const TracingRecord *tracing_record)
       : tracing_record_(tracing_record), handle_(handle) {
   }
   Status Report();
 
  private:
   std::string ToAtracingProfilingData() const;
-  const TracingRecord *tracing_record_{nullptr};
-  TraHandle handle_{-1};
+  const TracingRecord *tracing_record_;
+  TraHandle handle_;
 };
 }  // namespace ge
 
