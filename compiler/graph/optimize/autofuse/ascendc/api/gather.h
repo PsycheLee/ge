@@ -63,6 +63,7 @@ inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1>& dst, const Global
 
   AscendC::DataCopyPad(src1_ub, src1, param_src1, AscendC::DataCopyPadExtParams<T2>());
   int32_t event_id_mte2_to_v = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
+  int32_t event_id_v_to_mte3 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE3));
   int32_t data_bytes_t1 = sizeof(T1);
   if constexpr (AscendC::IsSameType<T2, int64_t>::value) {
     auto src1_tmp_ub = tmp_buf[offset].template ReinterpretCast<int32_t>();
@@ -86,6 +87,8 @@ inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1>& dst, const Global
     AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id_mte2_to_v);
     AscendC::Gather(dst, src0_ub, src1_uint32t_ub, 0, vectorized_axis_size);
   }
+  AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
+  AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(event_id_v_to_mte3);
 }
 
 template <typename T1, typename T2>
