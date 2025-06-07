@@ -44,8 +44,24 @@ Status NodeFuseInfo::GetSubgraphSameInputIndex(const NodePtr &node1, const NodeP
       }
     }
   }
-  GELOGI("node %s(%s) and node %s(%s), same input map: %s.", node1->GetNamePtr(), node1->GetType().c_str(),
-         node2->GetNamePtr(), node2->GetType().c_str(), AutofuseUtils::VectorPairToStr(same_input_map).c_str());
+  GELOGI("before removing duplicates, node %s(%s) and node %s(%s), same input map: %s.", node1->GetNamePtr(),
+         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+         AutofuseUtils::VectorPairToStr(same_input_map).c_str());
+  /*
+   *              data
+   *            / /  \ \
+   *           / /    \ \
+   *          node1    node2
+   * 两个节点水平融合且node2与node1的多个输入都来自于同一个节点，类似于same_input_map=[(0, 0), (0, 1), (1, 0), (1, 1)]，此时需要对
+   * same_input_map进行去重，按照pair中的第2个元素（node2的输入index）进行去重，比如这个例子中需要将后两个(1, 0)和(1, 1)去掉。
+   */
+  std::unordered_set<int32_t> seen;
+  same_input_map.erase(
+      std::remove_if(same_input_map.begin(), same_input_map.end(),
+                     [&seen](const auto &p) { return !seen.insert(p.second).second; }), same_input_map.end());
+  GELOGI("after removing duplicates, node %s(%s) and node %s(%s), same input map: %s.", node1->GetNamePtr(),
+         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+         AutofuseUtils::VectorPairToStr(same_input_map).c_str());
   return SUCCESS;
 }
 
