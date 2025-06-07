@@ -13,6 +13,7 @@
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
+namespace codegen {
 using namespace ge::ascir_op;
 using namespace ascir;
 using namespace codegen;
@@ -486,6 +487,45 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   return ss.str();
 }
 
+static void GetTilingParse(std::string &tiling_parse)
+{
+  tiling_parse = R"(
+struct AfTilingParseData{
+  uint32_t aiv_num;
+  uint64_t ub_size;
+};
+
+extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) {
+  auto platform = context->GetPlatFormInfos();
+  if (platform == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
+
+  uint32_t aiv_num = 0;
+  uint64_t ub_size = (184 * 1024);
+
+  aiv_num = ascendc_platform.GetCoreNumAiv();
+  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+
+  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
+  auto tiling_parse_data_av = extend_context->GetOutput(0);
+  if (tiling_parse_data_av == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
+  if (tiling_parse_data_ptr == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
+
+  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
+  (*tiling_parse_data)->aiv_num = aiv_num;
+  (*tiling_parse_data)->ub_size = ub_size;
+  return ge::GRAPH_SUCCESS;
+})";
+}
+
 std::string TilingLib::GenExternTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
                                            const std::map<std::string, std::string> &shape_info,
                                            const std::string func, const std::string tiling) const {
@@ -505,6 +545,17 @@ namespace gert {
         return tensor;
       }
   };
+
+  class SymbolTilingParseContext : public KernelContext {
+    public:
+      fe::PlatFormInfos *GetPlatFormInfos() const {
+        auto platform = GetInputValue<fe::PlatFormInfos *>(0);
+        if (platform == nullptr) {
+          return nullptr;
+        }
+        return platform;
+      }
+  };
 })";
   for (auto vars : schedule_results[0].origin_vars) {
     if (!(vars.IsConstExpr())) {
@@ -518,28 +569,22 @@ namespace gert {
     }
   }
   ss << tiling_context << std::endl;
+  std::string tiling_parse_def;
+  GetTilingParse(tiling_parse_def);
+  ss << tiling_parse_def << std::endl;
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
   if (!IsEmptyTensorSence(schedule_results)) {
     ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
     ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
-    ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
-    ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
-    ss << "  static thread_local bool not_init = true;" << std::endl;
-    ss << "  static thread_local uint32_t aiv_num = 0;" << std::endl;
-    ss << "  static thread_local uint64_t ub_size = (184 * 1024);" << std::endl;
-    ss << "  if (not_init) {" << std::endl;
-    ss << "    not_init = false;" << std::endl;
-    ss << "    aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
-    ss << "    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
-    ss << "  }" << std::endl;
+    ss << "  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_size - 1);" << std::endl;
     ss << shape_dim_def.str();
     ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
     ss << "  uint32_t workspace_size;" << std::endl;
     ss << "  uint64_t block_dim;" << std::endl;
     ss << "  auto ret = " << func << "(";
     ss << shape_dim_param.str();
-    ss << "tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);" << std::endl;
+    ss << "tiling_data, &workspace_size, &block_dim, parse->aiv_num, (uint32_t)parse->ub_size);" << std::endl;
     ss << "  context->SetBlockDim(block_dim);" << std::endl;
     ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
     ss << "  return ret;" << std::endl;
@@ -739,4 +784,5 @@ static const std::string GeDtypeName(ge::DataType dtype) {
   }
 
   return it->second;
+}
 }

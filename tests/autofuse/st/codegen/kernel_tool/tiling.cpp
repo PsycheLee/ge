@@ -38,34 +38,71 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
 
 namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
-    public:
-      const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
-        auto *tensor = GetInputPointer<gert::Tensor>(data_index);
-        if (tensor == nullptr) {
-          return nullptr;
-        }
-        return tensor;
+  public:
+    const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+      auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+      if (tensor == nullptr) {
+        return nullptr;
       }
+      return tensor;
+    }
   };
+
+  class SymbolTilingParseContext : public KernelContext {
+  public:
+    fe::PlatFormInfos *GetPlatFormInfos() const {
+      auto platform = GetInputValue<fe::PlatFormInfos *>(0);
+      if (platform == nullptr) {
+        return nullptr;
+      }
+      return platform;
+    }
+  };
+}
+
+struct AfTilingParseData{
+  uint32_t aiv_num;
+  uint64_t ub_size;
+};
+
+extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) {
+  auto platform = context->GetPlatFormInfos();
+  if (platform == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
+
+  uint32_t aiv_num = 0;
+  uint64_t ub_size = (184 * 1024);
+
+  aiv_num = ascendc_platform.GetCoreNumAiv();
+  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+
+  auto extend_context = reinterpret_cast<gert::KernelContext *>(context);
+  auto tiling_parse_data_av = extend_context->GetOutput(0);
+  if (tiling_parse_data_av == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  auto tiling_parse_data_ptr = new (std::nothrow) uint8_t[sizeof(AfTilingParseData)];
+  if (tiling_parse_data_ptr == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  tiling_parse_data_av->SetWithDefaultDeleter<uint8_t[]>(tiling_parse_data_ptr);
+
+  auto tiling_parse_data = extend_context->GetOutputPointer<AfTilingParseData *>(0);
+  (*tiling_parse_data)->aiv_num = aiv_num;
+  (*tiling_parse_data)->ub_size = ub_size;
+  return ge::GRAPH_SUCCESS;
 }
 extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
 {
   auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);
   auto input_size = extend_context->GetInputNum();
-  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);
-  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
-  static bool not_init = true;
-  static uint32_t aiv_num = 0;
-  static uint64_t ub_size = (184 * 1024);
-  if (not_init) {
-    not_init = false;
-    aiv_num = ascendc_platform.GetCoreNumAiv();
-    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
-  }
+  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_size - 1);
   auto tiling_data =  context->GetTilingData<AutofuseTilingData>();
   uint32_t workspace_size;
   uint64_t block_dim;
-  auto ret = AutofuseTiling(tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);
+  auto ret = AutofuseTiling(tiling_data, &workspace_size, &block_dim, parse->aiv_num, (uint32_t)parse->ub_size);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
   return ret;
