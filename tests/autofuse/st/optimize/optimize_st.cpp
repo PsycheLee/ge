@@ -3693,7 +3693,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 2UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto res_axis = impl_graph.GetAllAxis();

@@ -310,8 +310,10 @@ Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeat
                                        const std::vector<int64_t> &vector_axis,
                                        std::vector<ge::Expression> &vector_repeats) {
   GE_ASSERT_EQ(repeats.size(), axis.size());
-  GE_ASSERT_TRUE(vector_axis.size() <= axis.size());
-  GE_ASSERT_TRUE(!vector_axis.empty());
+  GE_ASSERT_TRUE(vector_axis.size() <= axis.size(), "Vector axis size(%zu) >= axis size(%zu)", vector_axis.size(), axis.size());
+  if (vector_axis.empty()) {
+    return ge::SUCCESS;
+  }
 
   std::map<int64_t, ge::Expression> id_2_repeat_map;
   for (size_t i = 0UL; i < repeats.size(); ++i) {
@@ -319,7 +321,7 @@ Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeat
   }
   vector_repeats.clear();
   for (const auto &v_axis : vector_axis) {
-    GE_ASSERT_TRUE(id_2_repeat_map.find(v_axis) != id_2_repeat_map.end());
+    GE_ASSERT_TRUE(id_2_repeat_map.find(v_axis) != id_2_repeat_map.end(), "Not found axis=%ld", v_axis);
     vector_repeats.push_back(id_2_repeat_map.at(v_axis));
   }
   return ge::SUCCESS;

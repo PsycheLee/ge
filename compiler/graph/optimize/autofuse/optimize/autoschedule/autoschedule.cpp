@@ -34,15 +34,19 @@ bool CompareByOrderInTensorAxis(const int64_t &lhs, const int64_t &rhs, const st
 
 bool IsRedundantBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &brc_node,
                           const ge::AscNodePtr &pre_node, const uint32_t pre_node_out_index) {
-  auto &brc_in_strides = pre_node->outputs[pre_node_out_index].attr.vectorized_strides;
-  auto &brc_out_strides = brc_node->outputs[0].attr.vectorized_strides;
+  std::vector<ge::Expression> in_vec_repeats;
+  const auto &in_attr = pre_node->outputs[pre_node_out_index].attr;
+  GE_WARN_ASSERT(optimize::ScheduleUtils::GetVectorRepeats(in_attr.repeats, in_attr.axis, in_attr.vectorized_axis,
+                                                           in_vec_repeats) == ge::SUCCESS);
+  std::vector<ge::Expression> out_vec_repeats;
+  GE_WARN_ASSERT(optimize::ScheduleUtils::GetNodeOutVectorRepeats(brc_node, out_vec_repeats) == ge::SUCCESS);
 
-  if (brc_out_strides.size() != brc_in_strides.size()) {
+  if (out_vec_repeats.size() != in_vec_repeats.size()) {
     GELOGD("Graph [%s] Broadcast [%s] output vector strides.size(%zu) != in vector strides.size(%zu), skip it",
-           impl_graph.GetName().c_str(), brc_node->GetNamePtr(), brc_out_strides.size(), brc_in_strides.size());
+           impl_graph.GetName().c_str(), brc_node->GetNamePtr(), out_vec_repeats.size(), in_vec_repeats.size());
     return false;
   }
-  return brc_out_strides == brc_in_strides;
+  return out_vec_repeats == in_vec_repeats;
 }
 
 /**
