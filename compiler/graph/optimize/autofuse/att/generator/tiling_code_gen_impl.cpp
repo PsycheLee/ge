@@ -2078,11 +2078,11 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   tiling_func_.AddLine("    std::array<uint32_t, INPUT_VARS_SIZE> input_shapes = {" + input_shapes_code + "};");
   tiling_func_.AddLine("    if (cache != nullptr) {");
   tiling_func_.AddLine("      if (FindCache(input_shapes, tiling_data, *cache)) {");
-  tiling_func_.AddLine("        OP_LOGD(OP_NAME, \"ScheduleGroup find cache for this shape.\");");
+  tiling_func_.AddLine("        OP_LOGD(OP_NAME, \"" + config_.tiling_data_type_name + " find cache for this shape.\");");
   tiling_func_.AddLine("        return true;");
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("    }");
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Find no cache, turn to main tiling procedure.\");");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"" + config_.tiling_data_type_name + " find no cache, turn to main tiling procedure.\");");
   return ge::SUCCESS;
 }
 
