@@ -149,16 +149,10 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   // 对于fork接口，需要全盘接收编译时信息。如下三个size字段也算。
   // 临时方案：fork这里先复制
   // 正式方案：将如上的数据解耦
-  if (this->const_mem_.first == nullptr) {
-    GELOGI("graph %u const_mem size is %zu", this->graph_id_ ,this->const_mem_.second);
-    graph_node->const_mem_ = this->const_mem_;
-  }
-  if (this->feature_mem_.first == nullptr) {
-    graph_node->feature_mem_ = this->feature_mem_;
-  }
-  if (this->refreshable_feature_mem_.first == nullptr) {
-    graph_node->refreshable_feature_mem_ = this->refreshable_feature_mem_;
-  }
+  graph_node->const_mem_ = std::make_pair(nullptr, this->const_mem_.second);
+  graph_node->feature_mem_ = std::make_pair(nullptr, this->feature_mem_.second);
+  graph_node->refreshable_feature_mem_ = std::make_pair(nullptr, this->refreshable_feature_mem_.second);
+
   GELOGI("graph %u is forking", this->graph_id_);
   graph_node->compiled_summary_ = this->compiled_summary_;
   graph_node->net_output_node_ = this->net_output_node_;
