@@ -29,7 +29,7 @@ std::vector<std::string> splitString(const std::string& input, char delimiter) {
 class ScheduleMultiGoupWsReuseOutputTest : public testing::Test {
 };
 
-void MultiGroupDoScheduler(std::vector<ascir::ScheduleResult> &schedule_results, std::vector<ge::AscGraph> &impl_graphs_group) {
+void MultiGroupDoScheduler(ascir::FusedScheduledResult &fused_schedule_result, std::vector<ge::AscGraph> &impl_graphs_group) {
   // Scheduler
   // impl_graph1
   auto all_axis1 = impl_graphs_group[0].GetAllAxis();
@@ -202,19 +202,17 @@ void MultiGroupDoScheduler(std::vector<ascir::ScheduleResult> &schedule_results,
   sch_groups1.impl_graphs.push_back(impl_graphs_group[0]);
   sch_groups2.impl_graphs.push_back(impl_graphs_group[1]);
 
-  ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString("schedule_multi_group_ws_reuse_output");
+  ascir::ScheduledResult schedule_result;
   schedule_result.schedule_groups.push_back(sch_groups1);
   schedule_result.schedule_groups.push_back(sch_groups2);
 
-  schedule_results.push_back(schedule_result);
+  std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
 
-  for (auto &result : schedule_results) {
-    result.input_nodes.push_back(data0);
-    result.input_nodes.push_back(data1);
-    result.output_nodes.push_back(output0);
-    result.output_nodes.push_back(output1);
-  }
+  fused_schedule_result.input_nodes.push_back(data0);
+  fused_schedule_result.input_nodes.push_back(data1);
+  fused_schedule_result.output_nodes.push_back(output0);
+  fused_schedule_result.output_nodes.push_back(output1);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
 }
 
 /**
@@ -226,7 +224,7 @@ void MultiGroupDoScheduler(std::vector<ascir::ScheduleResult> &schedule_results,
  *              |   
  *            data0  
  */
-void ConstructMultiGroupWsReuseOutputGraph(ge::AscGraph& graph, std::vector<ascir::ScheduleResult> &schedule_results) {
+void ConstructMultiGroupWsReuseOutputGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &fused_schedule_result) {
   ge::AscGraph impl_graph1("AscBc1");
   ge::AscGraph impl_graph2("AscBc2");
 
@@ -326,21 +324,22 @@ void ConstructMultiGroupWsReuseOutputGraph(ge::AscGraph& graph, std::vector<asci
   std::vector<ge::AscGraph> impl_graphs_group;
   impl_graphs_group.push_back(impl_graph1);
   impl_graphs_group.push_back(impl_graph2);
-  MultiGroupDoScheduler(schedule_results, impl_graphs_group);
+  MultiGroupDoScheduler(fused_schedule_result, impl_graphs_group);
 }
 
 TEST_F(ScheduleMultiGoupWsReuseOutputTest, ScheduleMultiGoupWsReuseOutputCodegen) {
 
   bool gen_success = true;
   ge::AscGraph graph("schedule_multi_group_ws_reuse_output");
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("schedule_multi_group_ws_reuse_output");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs;
 
-  ConstructMultiGroupWsReuseOutputGraph(graph, schedule_results);
+  ConstructMultiGroupWsReuseOutputGraph(graph, fused_schedule_result);
 
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // schedule_multi_group_ws_reuse_output_kernel.cpp
@@ -356,7 +355,7 @@ TEST_F(ScheduleMultiGoupWsReuseOutputTest, ScheduleMultiGoupWsReuseOutputCodegen
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(schedule_results, result),0);
+    EXPECT_EQ(codegen.Generate(fused_schedule_result, result),0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

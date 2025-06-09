@@ -20,7 +20,7 @@
  
  void PrintResult(graph_normalTilingData& tilingData) {
    std::cout << "====================================================" << std::endl;
-   auto tiling_key = tilingData.get_tiling_key();
+   auto tiling_key = tilingData.get_graph0_tiling_key();
    std::cout << "get_tiling_key"<< " = " << tiling_key << std::endl;
    std::cout << "====================================================" << std::endl;
  }
@@ -29,9 +29,9 @@
    graph_normalTilingData tilingData;
    tilingData.set_block_dim(64);
    tilingData.set_ub_size(245760);
-   auto &schedule0_g0_tiling_data = tilingData.schedule_result0_g0_tiling_data;
-   auto &schedule0_g1_tiling_data = tilingData.schedule_result0_g1_tiling_data;
-   auto &schedule1_g0_tiling_data = tilingData.schedule_result1_g0_tiling_data;
+   auto &schedule0_g0_tiling_data = tilingData.graph0_result0_g0_tiling_data;
+   auto &schedule0_g1_tiling_data = tilingData.graph0_result0_g1_tiling_data;
+   auto &schedule1_g0_tiling_data = tilingData.graph0_result1_g0_tiling_data;
    schedule0_g0_tiling_data.set_A(1536);
    schedule0_g0_tiling_data.set_R(128);
    schedule0_g0_tiling_data.set_BL(8);

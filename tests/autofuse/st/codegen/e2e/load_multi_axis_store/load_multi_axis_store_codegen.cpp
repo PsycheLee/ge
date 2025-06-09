@@ -50,12 +50,14 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
         .tiling_lib_path = ATT_SO_NAME,
         .tiling_lib_codegen_symbol = "CodegenTiling",
     });
-    ascir::ScheduleResult schedule_result;
-    schedule_result.fused_graph_name = ge::AscendString("load_multi_axis_store");
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-    InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
+    ascir::ScheduledResult schedule_result;
+    std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.fused_graph_name = ge::AscendString("load_multi_axis_store");
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    InitScheduleResultsByImplGraphs({impl_graph}, fused_schedule_result);
     codegen::CodegenResult result;
-    EXPECT_EQ(c.Generate(schedule_results, result), 0);
+    EXPECT_EQ(c.Generate(fused_schedule_result, result), 0);
 
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);

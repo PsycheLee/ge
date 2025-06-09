@@ -24,12 +24,14 @@ int main(int argc, char *argv[]) {
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
   });
-  ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString("load_broadcast_store");
-  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-  InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("load_broadcast_store");
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  InitScheduleResultsByImplGraphs({impl_graph}, fused_schedule_result);
   codegen::CodegenResult result;
-  c.Generate(schedule_results, result);
+  c.Generate(fused_schedule_result, result);
 
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
@@ -56,11 +58,13 @@ int main(int argc, char *argv[]) {
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
   });
-  ascir::ScheduleResult schedule_result_int64;
-  schedule_result_int64.fused_graph_name = ge::AscendString("load_broadcast_store_int64");
-  std::vector<ascir::ScheduleResult> schedule_results_int64{schedule_result_int64};
-  InitScheduleResultsByImplGraphs({impl_graph_int64}, schedule_results_int64);
-  if (c_int64.Generate(schedule_results_int64, result) != ge::SUCCESS) {
+  ascir::ScheduledResult schedule_result_int64;
+  std::vector<ascir::ScheduledResult> schedule_results_int64{schedule_result_int64};
+  ascir::FusedScheduledResult fused_schedule_result_int64;
+  fused_schedule_result_int64.fused_graph_name = ge::AscendString("load_broadcast_store_int64");
+  fused_schedule_result_int64.node_idx_to_scheduled_results.push_back(schedule_results_int64);
+  InitScheduleResultsByImplGraphs({impl_graph_int64}, fused_schedule_result_int64);
+  if (c_int64.Generate(fused_schedule_result_int64, result) != ge::SUCCESS) {
     std::cout<<"graph_uint8 generate faild"<<std::endl;
   }
 
@@ -87,11 +91,13 @@ int main(int argc, char *argv[]) {
       .tiling_lib_path = "./libtest_load_broadcast_store_codegen_tiling_gen.so",
       .tiling_lib_codegen_symbol = "CodegenTiling",
   });
-  ascir::ScheduleResult schedule_result_uint8;
-  schedule_result_uint8.fused_graph_name = ge::AscendString("load_broadcast_store_uint8");
-  std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
-  InitScheduleResultsByImplGraphs({impl_graph_uint8}, schedule_results_uint8);
-  if (c_uint8.Generate(schedule_results_uint8, result) != ge::SUCCESS) {
+  ascir::ScheduledResult schedule_result_uint8;
+  std::vector<ascir::ScheduledResult> schedule_results_uint8{schedule_result_uint8};
+  ascir::FusedScheduledResult fused_schedule_result_uint8;
+  fused_schedule_result_uint8.fused_graph_name = ge::AscendString("load_broadcast_store_uint8");
+  fused_schedule_result_uint8.node_idx_to_scheduled_results.push_back(schedule_results_uint8);
+  InitScheduleResultsByImplGraphs({impl_graph_uint8}, fused_schedule_result_uint8);
+  if (c_uint8.Generate(fused_schedule_result_uint8, result) != ge::SUCCESS) {
     std::cout<<"graph_uint8 generate faild"<<std::endl;
   }
   

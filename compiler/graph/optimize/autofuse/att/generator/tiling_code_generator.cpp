@@ -94,20 +94,22 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
 }
 
 ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
-                                              const std::map<std::size_t, ParsedScheduleResult> &model_infos,
+                                              const FusedParsedScheduleResult &fused_parsed_schedule_result,
                                               const TilingCodeGenConfig &config,
                                               std::map<std::string, std::string> &tiling_res) {
   TilingCodeGenConfig cur_config = config;
   TilingModelInfo all_model_infos;
   ScoreFuncs schedule_result_score_func;
   size_t group_num = 0UL;
-  for (const auto &impl_graph_groups : model_infos) {
-    for (const auto &sub_graphs : impl_graph_groups.second.groups_tiling_model_info) {
-      group_num++;
-      all_model_infos.insert(all_model_infos.end(), sub_graphs.second.begin(), sub_graphs.second.end());
+  for (const auto &asc_graph_models : fused_parsed_schedule_result) {
+    for (const auto &impl_graph_groups : asc_graph_models.second) {
+      for (const auto &sub_graphs : impl_graph_groups.second.groups_tiling_model_info) {
+        group_num++;
+        all_model_infos.insert(all_model_infos.end(), sub_graphs.second.begin(), sub_graphs.second.end());
+      }
+      schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_models.first]
+                                [impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.score_func;
     }
-    schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][impl_graph_groups.second.impl_graph_id] =
-        impl_graph_groups.second.score_func;
   }
   GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());
   const bool is_uniq_group = (group_num == 1UL);
@@ -117,24 +119,28 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   GenTilingHead(op_type, all_model_infos, config, tiling_res);
   GELOGD("Got model infos size %zu of op type = %s.", all_model_infos.size(), op_type.c_str());
   std::unordered_map<std::string, std::string> cache_reuse_info = {};
-  for (auto &graph_groups : model_infos) {
-    for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
-      const auto &cur_ident = group_graphs.second[0].schedule_group_ident;
-      const auto &cur_prefix = cur_ident.GetGroupPrefix();
-      if(group_graphs.second[0].reuse_schedule_group->IsReuseGroup(cur_ident)){
-        const auto &reuse_ident = group_graphs.second[0].reuse_schedule_group->reuse_group_ident;
-        const auto &reuse_prefix = reuse_ident.GetGroupPrefix();
-        cache_reuse_info[cur_prefix] = reuse_prefix;
+  for (auto &asc_graph_groups : fused_parsed_schedule_result) {
+    for (auto &schedule_results_groups : asc_graph_groups.second) {
+      for (auto &group_graphs : schedule_results_groups.second.groups_tiling_model_info) {
+        const auto &cur_ident = group_graphs.second[0].schedule_group_ident;
+        const auto &cur_prefix = cur_ident.GetGroupPrefix();
+        if(group_graphs.second[0].reuse_schedule_group->IsReuseGroup(cur_ident)){
+          const auto &reuse_ident = group_graphs.second[0].reuse_schedule_group->reuse_group_ident;
+          const auto &reuse_prefix = reuse_ident.GetGroupPrefix();
+          cache_reuse_info[cur_prefix] = reuse_prefix;
+        }
       }
     }
   }
   uint32_t cache_capacity = static_cast<uint32_t>(all_model_infos.size()) * 2;
-  for (auto &graph_groups : model_infos) {
-    for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
+  for (auto &asc_graph_models : fused_parsed_schedule_result) {
+    for (auto &graph_groups : asc_graph_models.second) {
+      for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
       cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + "TilingData";
       GenTilingParams params = {op_type, group_graphs.second, cur_config, cache_reuse_info};
       GE_ASSERT_SUCCESS(GenTilingBody(params, tiling_res, is_uniq_group, cache_capacity));
-      tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
+        tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
+      }
     }
   }
   GenTilingParams params = {op_type, all_model_infos, config, cache_reuse_info};

@@ -56,7 +56,7 @@ TEST_F(TestGenMatmulModelInfoE2E, case1) {
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), ge::SUCCESS);
 
   auto ret = std::system(std::string("cp ").append(UT_DIR).append("/testcase/tiling_func_matmul_main.cpp ./ -f").c_str());

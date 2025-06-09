@@ -138,6 +138,7 @@ struct GraphInputInfo {
 };
 
 struct ScheduleGroupIdent {
+  size_t asc_graph_id{0L}; // AscGraph的ID
   size_t impl_graph_id{0L}; // ImplGraph的ID
   size_t group_id{0L}; // ScheduleGroup的ID
   bool operator < (const ScheduleGroupIdent &other) const {
@@ -155,11 +156,13 @@ struct ScheduleGroupIdent {
   bool operator != (const ScheduleGroupIdent &other) const {
     return (impl_graph_id != other.impl_graph_id) || (group_id != other.group_id);
   }
-  std::string GetGroupPrefix() const {
-    return "ScheduleResult" + std::to_string(impl_graph_id) + "G" + std::to_string(group_id);
+  [[nodiscard]] std::string GetGroupPrefix() const {
+    return "AscGraph" + std::to_string(asc_graph_id) + "ScheduleResult" + std::to_string(impl_graph_id) + "G" +
+           std::to_string(group_id);
   }
-  std::string GetItemPrefix() const {
-    return "schedule_result" + std::to_string(impl_graph_id) + "_g" + std::to_string(group_id);
+  [[nodiscard]] std::string GetItemPrefix() const {
+    return "graph" + std::to_string(asc_graph_id) + "_result" + std::to_string(impl_graph_id) + "_g" +
+           std::to_string(group_id);
   }
 };
 
@@ -212,13 +215,16 @@ struct ModelInfo {
 
 using TilingModelInfo = std::vector<ModelInfo>;
 using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
-using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::string>>;
+// score_funcs: {level, {asc_graph_id, {impl_graph_id, score_func}}
+using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::map<size_t, std::string>>>;
 // schedule result id->{score_func, group_model_infos}
 struct ParsedScheduleResult {
+  size_t asc_graph_id{0UL};
   size_t impl_graph_id{0UL};
   std::string score_func;
   GroupsTilingModelInfo groups_tiling_model_info;
 };
+using FusedParsedScheduleResult = std::map<size_t, std::map<size_t, ParsedScheduleResult>>;
 }
 #endif
 

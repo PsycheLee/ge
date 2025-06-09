@@ -2118,9 +2118,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
+  ascir::FusedScheduledResult schedule_results;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2156,15 +2156,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  schedule_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, schedule_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2175,7 +2175,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  FusedParsedScheduleResult all_model_infos;
   GetModelInfoMap(schedule_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
@@ -2202,8 +2202,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
 {
   ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleResult schedule_result1;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::FusedScheduledResult scheduled_results;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2237,14 +2237,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   schedule_group1.impl_graphs.emplace_back(graph_welford);
 
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_results.emplace_back(schedule_result1);
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2255,8 +2256,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2283,9 +2284,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2314,8 +2314,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
@@ -2323,7 +2324,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2334,8 +2335,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2364,9 +2365,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2404,15 +2404,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
   setenv("experimental_autofusion_att_enable_score_func", "1", 1);
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   EXPECT_NE(tiling_func.find("ScheduleResult0::CalcScore"), std::string::npos);
   unsetenv("experimental_autofusion_att_enable_score_func");
   std::ofstream oss;
@@ -2425,8 +2426,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2455,9 +2456,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2486,8 +2486,9 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
@@ -2495,7 +2496,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   options.emplace(kGenConfigType, "AxesReorder");
   options.emplace("enable_score_func", "1");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2506,8 +2507,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2541,9 +2542,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2579,15 +2579,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2598,8 +2599,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_first_a
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2628,9 +2629,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2666,15 +2666,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group3);
   schedule_result2.schedule_groups.emplace_back(schedule_group2);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
 
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2685,8 +2686,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_high_perf_choose_second_
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::HIGH_PERF;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2716,9 +2717,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   // 1101
@@ -2745,13 +2745,14 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "HighPerf");
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
@@ -2763,9 +2764,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
 
@@ -2801,15 +2801,16 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
 
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "Golden");
   options.emplace(kDurationLevelName, "1");
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2819,8 +2820,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   TilingCodeGenerator generator;
   TilingCodeGenConfig generator_config;
   std::map<std::string, std::string> tiling_res;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GetModelInfoMap(schedule_results, options, all_model_infos);
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(scheduled_results, options, all_model_infos);
   generator_config.type = TilingImplType::GOLDEN;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
@@ -2852,9 +2853,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden_by_env)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   // 1101
@@ -2881,12 +2881,13 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden_by_env)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
@@ -2904,9 +2905,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   // 1101
@@ -2933,12 +2933,13 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   EXPECT_NE(tiling_func.find("axes reorder solver"), std::string::npos);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
@@ -2964,9 +2965,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
   ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result1;
+  ascir::ScheduledResult schedule_result2;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
   // 1101
@@ -2993,12 +2993,13 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   schedule_result1.schedule_groups.emplace_back(schedule_group1);
   schedule_result1.schedule_groups.emplace_back(schedule_group2);
   schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
+  ascir::FusedScheduledResult scheduled_results;
+  std::vector<ascir::ScheduledResult> schedule_result1s{schedule_result1, schedule_result2};
+  scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_result1s);
   std::map<std::string, std::string> options;
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  auto res = GenTilingImplAutoFuseV3(op_name, scheduled_results, options, tiling_func);
   EXPECT_NE(tiling_func.find("cfg_iterations = 1234"), std::string::npos);
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);

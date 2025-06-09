@@ -4885,12 +4885,12 @@ TEST_F(TestOptimizer, EnableCacheMax) {
   try {
     auto codegen = codegen::Codegen(
         codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
-    std::vector<::ascir::ScheduleResult> schedule_results;
+    ::ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-    optimizer.Optimize(test_graph, schedule_results);
+    optimizer.Optimize(test_graph, fused_schedule_result);
 
     codegen::CodegenResult result;
-    codegen.Generate(schedule_results, result);
+    codegen.Generate(fused_schedule_result, result);
   } catch (...) {
     gen_success = false;
   }
@@ -4905,12 +4905,12 @@ TEST_F(TestOptimizer, EnableCacheSum) {
   try {
     auto codegen = codegen::Codegen(
         codegen::CodegenOptions{.tiling_lib_path = "gen_tiling.so", .tiling_lib_codegen_symbol = "CodegenTiling"});
-    std::vector<::ascir::ScheduleResult> schedule_results;
+    ::ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-    optimizer.Optimize(test_graph, schedule_results);
+    optimizer.Optimize(test_graph, fused_schedule_result);
 
     codegen::CodegenResult result;
-    codegen.Generate(schedule_results, result);
+    codegen.Generate(fused_schedule_result, result);
   } catch (...) {
     gen_success = false;
   }

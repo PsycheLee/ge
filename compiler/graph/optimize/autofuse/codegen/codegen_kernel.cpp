@@ -4514,7 +4514,7 @@ static bool IsWorkspaceTensor(ascir::TensorView &output) {
   return false;
 }
 
-Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::ScheduleResult &schedule_result,
+Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::FusedScheduledResult& fused_schedule_result,
                                     std::set<int64_t> &output_indices,
                                     const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
                                     const std::map<size_t, std::string> output_index_to_name) {
@@ -4524,7 +4524,7 @@ Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir
   // workspace 复用 output节点场景需要将该节点添加到该kernel中 用于声明kernel函数入参及变量
   if (output_tensorid_to_index.find(tensor->attr.mem.tensor_id) != output_tensorid_to_index.cend()) {
     int64_t index;
-    const auto &out_node = schedule_result.output_nodes[output_tensorid_to_index.at(tensor->attr.mem.tensor_id)];
+    const auto &out_node = fused_schedule_result.output_nodes[output_tensorid_to_index.at(tensor->attr.mem.tensor_id)];
     GE_CHK_GRAPH_STATUS_RET(out_node->attr.ir_attr->GetAttrValue("index", index),
                             "Failed to get Workspace reuse Output index, node = %s", out_node->GetNamePtr());
     GE_ASSERT_TRUE(index >= 0, "invalid Workspace reuse Output index, node = %s, index = %ld",
@@ -4542,13 +4542,13 @@ Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir
   return ge::SUCCESS;
 }
 
-Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel) {
+Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel) {
   // Parse kernel input output
   std::map<size_t, std::string> input_index_to_name;
   std::map<size_t, std::string> output_index_to_name;
   std::unordered_map<ascir::TensorId, size_t> output_tensorid_to_index;
-  for (size_t i = 0U; i < schedule_result.input_nodes.size(); ++i) {
-    const auto &input = schedule_result.input_nodes[i];
+  for (size_t i = 0U; i < fused_schedule_result.input_nodes.size(); ++i) {
+    const auto &input = fused_schedule_result.input_nodes[i];
     GE_ASSERT_TRUE(IsOps<Data>(input),
                    "Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
     const auto &normalized_name = GenValidName(input->GetName());
@@ -4556,8 +4556,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     input_index_to_name[i] = normalized_name;
     GELOGD("input_index = %zu, input_name = %s", i, normalized_name.c_str());
   }
-  for (size_t i = 0U; i < schedule_result.output_nodes.size(); ++i) {
-    const auto &output = schedule_result.output_nodes[i];
+  for (size_t i = 0U; i < fused_schedule_result.output_nodes.size(); ++i) {
+    const auto &output = fused_schedule_result.output_nodes[i];
     const auto &normalized_name = GenValidName(output->GetName());
     kernel.output_name_to_index_[normalized_name] = i;
     output_index_to_name[i] = output->GetName();
@@ -4598,8 +4598,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       continue;
     }
   }
-  for (auto workspace : schedule_result.workspace_nodes) {
-    GE_ASSERT_NOTNULL(workspace, "schedule_result workspace node is null");
+  for (auto workspace : fused_schedule_result.workspace_nodes) {
+    GE_ASSERT_NOTNULL(workspace, "fused_schedule_result workspace node is null");
     auto ws_size = CalculateOneWorkspaceSize(workspace);
     ascir::TensorId t_id = workspace->outputs[0].attr.mem.tensor_id;
     GELOGI("Process workspace tensor id: %ld", t_id);
@@ -4675,7 +4675,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
           "Codegen add tensor failed");
       } else if (IsOps<Workspace>(node)) {
-        GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensor(output, schedule_result, output_indices,
+        GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensor(output, fused_schedule_result, output_indices,
                                                       output_tensorid_to_index, output_index_to_name),
                           "Codegen parse workspace tensor failed");
       } else if (IsOps<Store>(node)) {
@@ -4691,7 +4691,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
   }
 
-  for (auto node : schedule_result.input_nodes) {
+  for (auto node : fused_schedule_result.input_nodes) {
     auto desc = node->GetOpDesc();
     for (auto output : node->outputs()) {
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(ge::ascir::AscTensorUtils::Index(*output));
@@ -4699,8 +4699,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
   }
 
-  for (auto node : schedule_result.workspace_nodes) {
-    GE_ASSERT_TRUE(IsOps<Workspace>(node), "schedule_result node[%s] is not workspace", node->GetName().c_str());
+  for (auto node : fused_schedule_result.workspace_nodes) {
+    GE_ASSERT_TRUE(IsOps<Workspace>(node), "fused_schedule_result node[%s] is not workspace", node->GetName().c_str());
     auto &output = node->outputs[0U];
     // workspace作为schedule group之间的输入时需要在此处AddTensor
     // 作为schedule group之间的输出时映射为store的输出，在Store节点被AddTensor
@@ -4750,7 +4750,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   return ge::SUCCESS;
 }
 
-std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
+std::string Kernel::IncludeAndDefines(bool use_list_tensor) {
   std::stringstream ss;
 
   ss << "#include \"kernel_operator.h\"" << std::endl;
@@ -4774,7 +4774,7 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_li
 }
 
 std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
-                                      const ascir::ScheduleResult &schedule_result,
+                                      const ascir::FusedScheduledResult& fused_schedule_result,
                                       bool use_list_tensor, bool is_inductor) {
   const char* flags[] = {"extern \"C\"", "__global__", "__aicore__"};
   const char* return_type = "void";
@@ -4790,10 +4790,10 @@ std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
     ss << GM_ADDR("inputs").AsArg() << ", ";
     ss << GM_ADDR("outputs").AsArg() << ", ";
   } else {
-    for (auto& input : schedule_result.input_nodes) {
+    for (auto& input : fused_schedule_result.input_nodes) {
       ss << GM_ADDR(GenValidName(input->GetName())).AsArg() << ", ";
     }
-    for (auto& output : schedule_result.output_nodes) {
+    for (auto& output : fused_schedule_result.output_nodes) {
       ss << GM_ADDR(GenValidName(output->GetName())).AsArg() << ", ";
     }
   }
@@ -4826,17 +4826,17 @@ std::string Kernel::GenTilingFuncCall(const std::string& impl_graph_name, const 
   return ss.str();
 }
 
-Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult> &schedule_results,
+Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
                                         std::stringstream &ss, std::string &result,
                                         bool use_list_tensor, bool is_inductor) {
   std::stringstream ss1;
-  std::string graph_name = GenValidName(schedule_results[0].fused_graph_name.GetString());
+  std::string graph_name = GenValidName(fused_schedule_result.fused_graph_name.GetString());
   if (is_inductor) {
-    ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor, is_inductor) << " {" << std::endl;
+    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, is_inductor) << " {" << std::endl;
   } else {
-    ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor, is_inductor) << " {" << std::endl;
+    ss1 << Kernel::KernelFuncDeclare(graph_name, fused_schedule_result, use_list_tensor, is_inductor) << " {" << std::endl;
     ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
-    if (IsEmptyTensorSence(schedule_results)) {
+    if (IsEmptyTensorSence(fused_schedule_result)) {
       ss1 << std::endl << "}" << std::endl;
       ss << ss1.str();
       result = ss.str();
@@ -4851,68 +4851,74 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
   }
   std::string tiling_data_type = "AutofuseTilingData";
   std::unordered_set<const std::string*> kernel_file_ptr;
-  if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
-    auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-    for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
-      ascir::ImplGraph kernel_graph(graph_name.c_str());
-      kernel_graph.CopyFrom(schedule_graphs[i]);
-      Kernel kernel(kernel_graph.GetName());
-      kernel.SetUseListTensor(use_list_tensor);
-      kernel.tiler.SetTilingCaseId(i);
-      GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
-        "Codegen parse graph failed");
-      GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
-      std::string tmp;
-      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
-        "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
-      ss << tmp;
-      ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
-    }
-  } else {
-    uint32_t function_id = kFuncIdBegin;
-    for (uint32_t i = 0; i < schedule_results.size(); i++) {
-      auto schedule_groups = schedule_results[i].schedule_groups;
-      ss1 << (i == 0 ? "  if" : " else if ") << "(t.tiling_key == " << std::to_string(i) << ") {" << std::endl;
-      std::vector<std::vector<std::string>> per_group_func_calls;
-      for (uint32_t j = 0; j < schedule_groups.size(); j++) {
-        std::vector<std::string> func_calls;
-        auto schedule_graphs = schedule_groups[j].impl_graphs;
-        for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
-          std::string tiling_data = "ScheduleResult" + std::to_string(i) + "G" + std::to_string(j) + "TilingData";
-          ascir::ImplGraph kernel_graph(graph_name.c_str());
-          kernel_graph.CopyFrom(schedule_graphs[k]);
-          Kernel kernel(kernel_graph.GetName());
-          kernel.SetUseListTensor(use_list_tensor);
-          kernel.tiler.SetTilingCaseId(k);
-          GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
-            "Codegen parse graph failed");
-          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
-          std::string tmp;
-          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
-            "Codegen generate kernel for %s failed",
-            schedule_graphs[k].GetName().c_str());
-          ss << tmp;
-          func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(),
-                                                           "t." + CamelToLowerSneak(tiling_data),
-                                                           k));
+  for (size_t graph_id = 0;graph_id < fused_schedule_result.node_idx_to_scheduled_results.size();graph_id++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[graph_id];
+    if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) && (scheduled_results.size() == 1) &&
+        (scheduled_results[0].schedule_groups.size() == 1)) {
+      auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
+      for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
+        ascir::ImplGraph kernel_graph(graph_name.c_str());
+        kernel_graph.CopyFrom(schedule_graphs[i]);
+        Kernel kernel(kernel_graph.GetName());
+        kernel.SetUseListTensor(use_list_tensor);
+        kernel.tiler.SetTilingCaseId(i);
+        GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
+          "Codegen parse graph failed");
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
+        std::string tmp;
+        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
+          "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
+        ss << tmp;
+        ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
+      }
+    } else {
+      uint32_t function_id = kFuncIdBegin;
+      for (uint32_t i = 0; i < scheduled_results.size(); i++) {
+        auto schedule_groups = scheduled_results[i].schedule_groups;
+        ss1 << (i == 0 ? "  if" : " else if ") << "(t." << "graph" << std::to_string(graph_id) <<
+                "_tiling_key == " << std::to_string(i) << ") {" << std::endl;
+        std::vector<std::vector<std::string>> per_group_func_calls;
+        for (uint32_t j = 0; j < schedule_groups.size(); j++) {
+          std::vector<std::string> func_calls;
+          auto schedule_graphs = schedule_groups[j].impl_graphs;
+          for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
+            std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
+                                      "G" + std::to_string(j) + "TilingData";
+            ascir::ImplGraph kernel_graph(graph_name.c_str());
+            kernel_graph.CopyFrom(schedule_graphs[k]);
+            Kernel kernel(kernel_graph.GetName());
+            kernel.SetUseListTensor(use_list_tensor);
+            kernel.tiler.SetTilingCaseId(k);
+            GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
+              "Codegen parse graph failed");
+            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
+            std::string tmp;
+            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
+              "Codegen generate kernel for %s failed",
+              schedule_graphs[k].GetName().c_str());
+            ss << tmp;
+            std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) +
+                                      "_g" + std::to_string(j) + "_tiling_data";
+            func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), filed_name, k));
+          }
+          per_group_func_calls.emplace_back(std::move(func_calls));
         }
-        per_group_func_calls.emplace_back(std::move(func_calls));
+        if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
+          AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
+        } else {
+          const auto kernel_args = PackingFuncArgs(tiling_data_type, fused_schedule_result, use_list_tensor);
+          const auto packing_func_names = GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
+          GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
+        }
+        ss1 << "  }";
       }
-      if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
-        AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
-      } else {
-        const auto kernel_args = PackingFuncArgs(tiling_data_type, schedule_results.front(), use_list_tensor);
-        const auto packing_func_names = GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
-        GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
-      }
-      ss1 << "  }";
+      FakeTilingIds(ss, function_id);
     }
-    FakeTilingIds(ss, function_id);
+    ss1 << std::endl << "}" << std::endl;
+    ss << ss1.str();
+    result = ss.str();
+    return ge::SUCCESS;
   }
-  ss1 << std::endl << "}" << std::endl;
-  ss << ss1.str();
-  result = ss.str();
-  return ge::SUCCESS;
 }
 
 void Kernel::SetUseListTensor(bool use_list_tensor) {
@@ -4944,17 +4950,17 @@ void Kernel::AppendFuncCall(std::stringstream &ss,
 }
 
 std::vector<Variable> Kernel::PackingFuncArgs(const std::string &tiling_data_type,
-                                              const ascir::ScheduleResult &schedule_result,
+                                              const ascir::FusedScheduledResult& fused_schedule_result,
                                               bool use_list_tensor) {
   std::vector<Variable> args;
   if (use_list_tensor) {
     args.emplace_back(Type("ListTensorDesc&"), kInputTensorDescName);
     args.emplace_back(Type("ListTensorDesc&"), kOutputTensorDescName);
   } else {
-    for (auto &input : schedule_result.input_nodes) {
+    for (auto &input : fused_schedule_result.input_nodes) {
       args.emplace_back(GM_ADDR(GenValidName(input->GetName())));
     }
-    for (auto &output : schedule_result.output_nodes) {
+    for (auto &output : fused_schedule_result.output_nodes) {
       args.emplace_back(GM_ADDR(GenValidName(output->GetName())));
     }
   }

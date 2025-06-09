@@ -37,7 +37,7 @@ TEST_P(E2E_LoadZerosLikeStore_Code, CalculateCorrect) {
     tiling_data.z0z1Tb_size = test_tiling[1];
     tiling_data.z1t_size = test_tiling[2];
   }
-  tiling_data.tiling_key = 0;
+  tiling_data.graph0_tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(load_zeros_like_store, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);

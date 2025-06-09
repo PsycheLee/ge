@@ -28,7 +28,7 @@ class CommonUtilsTest: public testing::Test {
 };
 
 TEST_F(CommonUtilsTest, IsStaticSchedResultTest) {
- ascir::ScheduleResult static_result;
+ ascir::FusedScheduledResult static_result;
  static_result.origin_vars.push_back(ge::Symbol(10));
  static_result.origin_vars.push_back(ge::Symbol(20));
  EXPECT_EQ(IsStaticSchedResult({static_result}), true);

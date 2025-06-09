@@ -10,8 +10,8 @@ namespace codegen {
 class TilingData {
  public:
   explicit TilingData(const std::string &kernel, const std::string &name_class = "TilingData");
-  std::string Generate(const std::vector<ascir::ScheduleResult> &schedule_results);
-  std::string GenerateConst(const std::vector<ascir::ScheduleResult> &schedule_results);
+  std::string Generate(const ascir::FusedScheduledResult& fused_schedule_result);
+  std::string GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result);
 
  protected:
   std::string class_name;
@@ -29,8 +29,8 @@ class TilingData {
   std::string ClassEnd() const;
   std::string ClassRegister();
   void ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss);
-  void ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups, std::stringstream &ss1,
-                         std::stringstream &ss2);
+  void ProcessMultiGroup(uint64_t pos, const int graph_id, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+                         std::stringstream &ss1, std::stringstream &ss2);
   void AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id);
 
   private:
@@ -48,7 +48,7 @@ class TilingData {
    std::string GenConstGenResultReplace();
 
    std::string GenTlingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
-   std::string GetCommonTilingField();
+   std::string GetCommonTilingField(bool is_group, const ascir::FusedScheduledResult& fused_schedule_result);
 
    std::vector<std::string> const_tiling_data_field;
    std::stringstream pre_var_ss;

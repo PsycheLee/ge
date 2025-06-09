@@ -299,61 +299,74 @@ ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_i
   return ge::SUCCESS;
 }
 
-ge::Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
-                               std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs) {
+ge::Status GetAllSubImplGraphs(const ascir::FusedScheduledResult &schedule_results,
+                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs) {
   bool has_none_graph = true;
-  for (const auto &schedule_result : schedule_results) {
-    std::vector<std::vector<ge::AscGraph>> cur_graph;
-    cur_graph.reserve(schedule_result.schedule_groups.size());
-    for (const auto &schedule_group : schedule_result.schedule_groups) {
-      cur_graph.emplace_back(schedule_group.impl_graphs);
-      if (!schedule_group.impl_graphs.empty()) {
-        has_none_graph = false;
+  for (const auto &asc_graph : schedule_results.node_idx_to_scheduled_results) {
+    std::vector<std::vector<std::vector<ge::AscGraph>>> cur_asc_graphs;
+    for (const auto &schedule_result : asc_graph) {
+      std::vector<std::vector<ge::AscGraph>> schedule_result_graphs;
+      for (const auto &schedule_group : schedule_result.schedule_groups) {
+        schedule_result_graphs.emplace_back(schedule_group.impl_graphs);
+        if (!schedule_group.impl_graphs.empty()) {
+          has_none_graph = false;
+        }
       }
+      cur_asc_graphs.emplace_back(schedule_result_graphs);
     }
-    all_graphs.emplace_back(cur_graph);
+    all_graphs.emplace_back(cur_asc_graphs);
   }
   GE_ASSERT_TRUE(!has_none_graph);
   return ge::SUCCESS;
 }
 
-ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
+ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
                            const std::map<std::string, std::string> &options,
-                           std::map<size_t, ParsedScheduleResult> &all_model_infos) {
-  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists;
+                           FusedParsedScheduleResult &out_all_model_infos) {
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists;
   GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists));
-  for (size_t impl_graph_id = 0UL; impl_graph_id < all_graphs_lists.size(); impl_graph_id++) {
-    if (all_graphs_lists[impl_graph_id].empty() || all_graphs_lists[impl_graph_id][0].empty()) {
-      continue;
-    }
-    auto &schedule_groups = all_model_infos[impl_graph_id];
-    // 临时增加option判断，待后续验证充分后放开
-    const auto iter = options.find("enable_score_func");
-    if (((iter != options.cend()) && (iter->second == "1")) ||
-        (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
-      GELOGD("Set score func to %s of schedule result %zu.", schedule_results[impl_graph_id].score_func.GetString());
-      schedule_groups.score_func = schedule_results[impl_graph_id].score_func.GetString();
-    }
-    schedule_groups.impl_graph_id = impl_graph_id;
-    for (size_t schedule_group_id = 0UL; schedule_group_id < all_graphs_lists[impl_graph_id].size();
-         schedule_group_id++) {
-      auto &model_info_list = schedule_groups.groups_tiling_model_info[schedule_group_id];
-      GE_ASSERT_SUCCESS(GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
-                        "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id,
-                        schedule_group_id);
-      for (auto &model_info : model_info_list) {
-        model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
-        model_info.schedule_group_ident.group_id = schedule_group_id;
+  // 最外层表示asc_graph_id
+  for (size_t asc_graph_id = 0UL; asc_graph_id < all_graphs_lists.size(); asc_graph_id++) {
+    auto &out_asc_graph_model_infos = out_all_model_infos[asc_graph_id];
+    auto &asc_graph_list = all_graphs_lists[asc_graph_id];
+    // 第二层表示impl_graph_id
+    for (size_t impl_graph_id = 0UL; impl_graph_id < asc_graph_list.size(); impl_graph_id++) {
+      if (asc_graph_list[impl_graph_id].empty() || asc_graph_list[impl_graph_id][0].empty()) {
+        continue;
       }
-      const size_t result_id = model_info_list[0].schedule_group_ident.impl_graph_id;
-      const size_t group_id = model_info_list[0].schedule_group_ident.group_id;
-      GELOGD("Get result_id[%zu], group_id[%zu].", result_id, group_id);
-      GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(result_id, group_id, model_info_list),
-                        "Init reuse schedule group failed, impl_graph_id[%zu], group_id[%zu].", result_id, group_id);
+      auto &schedule_groups = asc_graph_list[impl_graph_id];
+      auto &out_schedule_groups = out_asc_graph_model_infos[impl_graph_id];
+      // 临时增加option判断，待后续验证充分后放开
+      const auto iter = options.find("enable_score_func");
+      if (((iter != options.cend()) && (iter->second == "1")) ||
+          (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
+        const auto &schedule_result = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id];
+        GELOGD("Set score func to %s of schedule result %zu.", schedule_result.score_func.GetString());
+        out_schedule_groups.score_func = schedule_result.score_func.GetString();
+      }
+      out_schedule_groups.asc_graph_id = asc_graph_id;
+      out_schedule_groups.impl_graph_id = impl_graph_id;
+      // 第三层表示schedule_group_id
+      for (size_t schedule_group_id = 0UL; schedule_group_id < schedule_groups.size(); schedule_group_id++) {
+        auto &model_info_list = out_schedule_groups.groups_tiling_model_info[schedule_group_id];
+        GE_ASSERT_SUCCESS(GenerateModelInfo(schedule_groups[schedule_group_id], model_info_list, options),
+                          "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id,
+                          schedule_group_id);
+        for (auto &model_info : model_info_list) {
+          model_info.schedule_group_ident.asc_graph_id = asc_graph_id;
+          model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
+          model_info.schedule_group_ident.group_id = schedule_group_id;
+        }
+        const auto &ident = model_info_list[0].schedule_group_ident;
+        GELOGD("Get result_id[%zu], group_ident[%s].", ident.GetItemPrefix().c_str());
+        GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(ident, model_info_list),
+                          "Init reuse schedule group failed, impl_graph_id[%zu], group_ident[%s].", impl_graph_id, 
+                          ident.GetItemPrefix().c_str());
+      }
     }
   }
   // 合并所有可以复用的group
-  GE_ASSERT_SUCCESS(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos));
+  GE_ASSERT_SUCCESS(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, out_all_model_infos));
   return ge::SUCCESS;
 }
 }  // namespace att

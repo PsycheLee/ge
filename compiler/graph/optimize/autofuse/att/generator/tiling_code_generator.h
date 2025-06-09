@@ -40,10 +40,8 @@ class TilingCodeGenerator {
   ge::Status GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                        const TilingCodeGenConfig &config);
   // for autofuse
-  ge::Status GenTilingCode(const std::string &op_type,
-                       const std::map<size_t, ParsedScheduleResult> &model_infos,
-                       const TilingCodeGenConfig &config,
-                       std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingCode(const std::string &op_type, const FusedParsedScheduleResult &fused_parsed_schedule_result,
+                           const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res);
  protected:
   virtual TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
                                                        const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,

@@ -3958,15 +3958,15 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   workspace2->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y1);
-  schedule_result.output_nodes.push_back(y2);
-  schedule_result.workspace_nodes.push_back(workspace1);
-  schedule_result.workspace_nodes.push_back(workspace2);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y1);
+  fused_schedule_result.output_nodes.push_back(y2);
+  fused_schedule_result.workspace_nodes.push_back(workspace1);
+  fused_schedule_result.workspace_nodes.push_back(workspace2);
 
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
@@ -4057,14 +4057,14 @@ TEST(CodegenKernel, TwoWorkspaceReuseAsInputCodegen) {
   workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   workspace2->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.output_nodes.push_back(y1);
-  schedule_result.output_nodes.push_back(y2);
-  schedule_result.workspace_nodes.push_back(workspace1);
-  schedule_result.workspace_nodes.push_back(workspace2);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.output_nodes.push_back(y1);
+  fused_schedule_result.output_nodes.push_back(y2);
+  fused_schedule_result.workspace_nodes.push_back(workspace1);
+  fused_schedule_result.workspace_nodes.push_back(workspace2);
 
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
@@ -4141,12 +4141,12 @@ TEST(CodegenKernel, WorkspaceReuseOutputAsInputCodegen) {
 
   workspace->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.output_nodes.push_back(y1);
-  schedule_result.output_nodes.push_back(y2);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.output_nodes.push_back(y1);
+  fused_schedule_result.output_nodes.push_back(y2);
 
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
@@ -4248,11 +4248,11 @@ TEST(CodegenKernel, Kernel_GlobalTensorInit) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
 
   std::string result;
   kernel.GlobalTensorInit(result);
@@ -4276,9 +4276,9 @@ TEST(CodegenKernel, Kernel_ConstantTensorInit) {
   constant_node->outputs[0].attr.mem.tensor_id = 0;
   constant_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
 
-  ::ascir::ScheduleResult schedule_result;
+  ::ascir::FusedScheduledResult fused_schedule_result;
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
@@ -4302,9 +4302,9 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
   index_node->outputs[0].attr.mem.tensor_id = 0;
   index_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
 
-  ::ascir::ScheduleResult schedule_result;
+  ::ascir::FusedScheduledResult fused_schedule_result;
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
@@ -4349,15 +4349,15 @@ TEST(CodegenKernel, Kernel_KernelFunctionDeclare) {
   x3_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   x3_node->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x1_node);
-  schedule_result.input_nodes.push_back(x2_node);
-  schedule_result.input_nodes.push_back(x3_node);
-  schedule_result.output_nodes.push_back(y1_node);
-  schedule_result.output_nodes.push_back(y2_node);
-  schedule_result.output_nodes.push_back(y3_node);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x1_node);
+  fused_schedule_result.input_nodes.push_back(x2_node);
+  fused_schedule_result.input_nodes.push_back(x3_node);
+  fused_schedule_result.output_nodes.push_back(y1_node);
+  fused_schedule_result.output_nodes.push_back(y2_node);
+  fused_schedule_result.output_nodes.push_back(y3_node);
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   EXPECT_EQ(kernel.TilingKeyFuncDeclare("test_kernel_general_0_nil_0_nil", "test_kernelTilingData"), std::string{
     "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR y1, GM_ADDR y2, GM_ADDR y3, GM_ADDR workspace, test_kernelTilingData t)"
   });
@@ -4408,11 +4408,11 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.LocalTensorQueBufAlloc(result, graph);
   EXPECT_EQ(result, std::string{
@@ -4527,13 +4527,13 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 6;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x1);
-  schedule_result.input_nodes.push_back(x2);
-  schedule_result.input_nodes.push_back(x3);
-  schedule_result.output_nodes.push_back(y);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x1);
+  fused_schedule_result.input_nodes.push_back(x2);
+  fused_schedule_result.input_nodes.push_back(x3);
+  fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.LocalTensorQueBufAlloc(result, graph);
   EXPECT_EQ(result, std::string{
@@ -4604,20 +4604,18 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   ::ascir::ScheduleGroup schedule_result1_group0 = {{ge::AscGraph("test_kernel_general_5_nil_5_nil"),
     ge::AscGraph("test_kernel_general_6_nil_6_nil")}};
 
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  ::ascir::ScheduledResult schedule_result0;
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
   schedule_result0.schedule_groups.push_back(schedule_result0_group1);
 
-  ::ascir::ScheduleResult schedule_result1;
+  ::ascir::ScheduledResult schedule_result1;
   schedule_result1.schedule_groups.push_back(schedule_result1_group0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  std::vector<::ascir::ScheduledResult> schedule_results;
   schedule_results.push_back(schedule_result0);
   schedule_results.push_back(schedule_result1);
+
   for (uint32_t i = 0; i < schedule_results.size(); i++) {
-    schedule_results[i].input_nodes.push_back(x);
-    schedule_results[i].output_nodes.push_back(output);
     for (auto schedule_group : schedule_results[i].schedule_groups) {
       for (auto impl_graph : schedule_group.impl_graphs) {
         impl_graph.CopyFrom(graph);
@@ -4625,9 +4623,15 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     }
   }
 
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(output);
+
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
 
   EXPECT_EQ(string, std::string{
     "\n"
@@ -4670,7 +4674,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "                                      const uint32_t size) {\n"
     "  AscendC::DataCopy(dst, src, size);\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4691,7 +4695,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4712,7 +4716,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult0G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4733,7 +4737,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_3_nil_3_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G1TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_3_nil_3_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult0G1TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4754,7 +4758,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_4_nil_4_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G1TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_4_nil_4_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult0G1TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4775,7 +4779,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_5_nil_5_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult1G0TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_5_nil_5_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult1G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4796,7 +4800,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_6_nil_6_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult1G0TilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_6_nil_6_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AscGraph0ScheduleResult1G0TilingData t) {\n"
     "int block_dim = GetBlockIdx();\n"
     "if (block_dim >= t.block_dim) { \n"
     "  return;\n"
@@ -4820,24 +4824,24 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
     "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
-    "  if(t.tiling_key == 0) {\n"
-    "    if (t.schedule_result0_g0_tiling_data.tiling_key == 0) {\n"
-    "      test_kernel_general_0_nil_0_nil(x, y, workspace, t.schedule_result0_g0_tiling_data);\n"
-    "    } else if (t.schedule_result0_g0_tiling_data.tiling_key == 1) {\n"
-    "      test_kernel_general_1_nil_1_nil(x, y, workspace, t.schedule_result0_g0_tiling_data);\n"
-    "    } else if (t.schedule_result0_g0_tiling_data.tiling_key == 2) {\n"
-    "      test_kernel_general_2_nil_2_nil(x, y, workspace, t.schedule_result0_g0_tiling_data);\n"
+    "  if(t.graph0_tiling_key == 0) {\n"
+    "    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {\n"
+    "      test_kernel_general_0_nil_0_nil(x, y, workspace, t.graph0_result0_g0_tiling_data);\n"
+    "    } else if (t.graph0_result0_g0_tiling_data.tiling_key == 1) {\n"
+    "      test_kernel_general_1_nil_1_nil(x, y, workspace, t.graph0_result0_g0_tiling_data);\n"
+    "    } else if (t.graph0_result0_g0_tiling_data.tiling_key == 2) {\n"
+    "      test_kernel_general_2_nil_2_nil(x, y, workspace, t.graph0_result0_g0_tiling_data);\n"
     "    }\n"
-    "    if (t.schedule_result0_g1_tiling_data.tiling_key == 0) {\n"
-    "      test_kernel_general_3_nil_3_nil(x, y, workspace, t.schedule_result0_g1_tiling_data);\n"
-    "    } else if (t.schedule_result0_g1_tiling_data.tiling_key == 1) {\n"
-    "      test_kernel_general_4_nil_4_nil(x, y, workspace, t.schedule_result0_g1_tiling_data);\n"
+    "    if (t.graph0_result0_g1_tiling_data.tiling_key == 0) {\n"
+    "      test_kernel_general_3_nil_3_nil(x, y, workspace, t.graph0_result0_g1_tiling_data);\n"
+    "    } else if (t.graph0_result0_g1_tiling_data.tiling_key == 1) {\n"
+    "      test_kernel_general_4_nil_4_nil(x, y, workspace, t.graph0_result0_g1_tiling_data);\n"
     "    }\n"
-    "  } else if (t.tiling_key == 1) {\n"
-    "    if (t.schedule_result1_g0_tiling_data.tiling_key == 0) {\n"
-    "      test_kernel_general_5_nil_5_nil(x, y, workspace, t.schedule_result1_g0_tiling_data);\n"
-    "    } else if (t.schedule_result1_g0_tiling_data.tiling_key == 1) {\n"
-    "      test_kernel_general_6_nil_6_nil(x, y, workspace, t.schedule_result1_g0_tiling_data);\n"
+    "  } else if (t.graph0_tiling_key == 1) {\n"
+    "    if (t.graph0_result1_g0_tiling_data.tiling_key == 0) {\n"
+    "      test_kernel_general_5_nil_5_nil(x, y, workspace, t.graph0_result1_g0_tiling_data);\n"
+    "    } else if (t.graph0_result1_g0_tiling_data.tiling_key == 1) {\n"
+    "      test_kernel_general_6_nil_6_nil(x, y, workspace, t.graph0_result1_g0_tiling_data);\n"
     "    }\n"
     "  }\n"
     "}\n"});
@@ -4887,15 +4891,12 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil"),
     ge::AscGraph("test_kernel_general_1_nil_1_nil"), ge::AscGraph("test_kernel_general_2_nil_2_nil")}};
 
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  ::ascir::ScheduledResult schedule_result0;
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  std::vector<::ascir::ScheduledResult> schedule_results;
   schedule_results.push_back(schedule_result0);
   for (uint32_t i = 0; i < schedule_results.size(); i++) {
-    schedule_results[i].input_nodes.push_back(x);
-    schedule_results[i].output_nodes.push_back(output);
     for (auto schedule_group : schedule_results[i].schedule_groups) {
       for (auto impl_graph : schedule_group.impl_graphs) {
         impl_graph.CopyFrom(graph);
@@ -4903,9 +4904,15 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     }
   }
 
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(output);
+
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
 
   EXPECT_EQ(string, std::string{
     "\n"
@@ -5069,23 +5076,29 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.schedule_groups.resize(1);
-  schedule_result.schedule_groups[0].impl_graphs.emplace_back(graph);
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
+  ::ascir::ScheduledResult schedule_result0;
+  schedule_result0.schedule_groups.resize(1);
+  schedule_result0.schedule_groups[0].impl_graphs.emplace_back(graph);
+
+  std::vector<::ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
   kernel.SetUseListTensor(true);
-  std::string include_and_defines = codegen::Kernel::IncludeAndDefines("fused_graph", true);
+  std::string include_and_defines = codegen::Kernel::IncludeAndDefines(true);
   EXPECT_TRUE(include_and_defines.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
 
-  auto declare = codegen::Kernel::KernelFuncDeclare("fused_graph", schedule_result, true);
+  auto declare = codegen::Kernel::KernelFuncDeclare("fused_graph", fused_schedule_result, true);
   std::string expected = "extern \"C\" __global__ __aicore__ void "
                          "fused_graph(GM_ADDR inputs, GM_ADDR outputs, GM_ADDR workspace, GM_ADDR gm_tiling_data)";
   EXPECT_EQ(declare, expected);
   kernel.SetUseListTensor(true);
   std::string global_tensor_init_result;
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   auto func_call = kernel.GenTilingFuncCall("fused_graph", "fused_graphTilingData", 0);
   std::string expected_func_call =
       "    if (fused_graph_tiling_data.tiling_key == 0) {\n"
@@ -5142,17 +5155,24 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
-  schedule_result.schedule_groups.resize(6);
-  for (auto &schedule_group : schedule_result.schedule_groups) {
+  ::ascir::ScheduledResult schedule_result0;
+  schedule_result0.schedule_groups.resize(6);
+  for (auto &schedule_group : schedule_result0.schedule_groups) {
     schedule_group.impl_graphs.emplace_back(graph);
   }
+
+  std::vector<::ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+  schedule_results.push_back(schedule_result0);
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   std::stringstream ss;
   std::string result;
-  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({schedule_result, schedule_result}, ss, result, true);
+  auto ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, true);
 
   EXPECT_TRUE(result.find("packed_functions_20000000") != std::string::npos);
   EXPECT_TRUE(result.find("packed_functions_20000001") != std::string::npos);
@@ -5345,40 +5365,40 @@ TEST(CodegenKernel, DichotomyReduceApicall) {
 
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  ::ascir::ScheduledResult schedule_result0;
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  std::vector<::ascir::ScheduledResult> schedule_results;
   schedule_results.push_back(schedule_result0);
-  for (uint32_t i = 0; i < schedule_results.size(); i++) {
-    for (auto schedule_group : schedule_results[i].schedule_groups) {
-      for (auto impl_graph : schedule_group.impl_graphs) {
-        impl_graph.CopyFrom(graph);
-        for (auto node : impl_graph.GetAllNodes()) {
-          if (node->GetType() == "Data") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
-            }
-            schedule_results[i].input_nodes.emplace_back(node);
-          } else if (node->GetType() == "Output") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
-            }
-            schedule_results[i].output_nodes.emplace_back(node);
-          }
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+
+  for (auto impl_graph : schedule_result0_group0.impl_graphs) {
+    impl_graph.CopyFrom(graph);
+    for (auto node : impl_graph.GetAllNodes()) {
+      if (node->GetType() == "Data") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.input_nodes.size()));
         }
+        fused_schedule_result.input_nodes.emplace_back(node);
+      } else if (node->GetType() == "Output") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.output_nodes.size()));
+        }
+        fused_schedule_result.output_nodes.emplace_back(node);
       }
     }
   }
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5544,40 +5564,40 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
 
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  ::ascir::ScheduledResult schedule_result0;
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  std::vector<::ascir::ScheduledResult> schedule_results;
   schedule_results.push_back(schedule_result0);
-  for (uint32_t i = 0; i < schedule_results.size(); i++) {
-    for (auto schedule_group : schedule_results[i].schedule_groups) {
-      for (auto impl_graph : schedule_group.impl_graphs) {
-        impl_graph.CopyFrom(graph);
-        for (auto node : impl_graph.GetAllNodes()) {
-          if (node->GetType() == "Data") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
-            }
-            schedule_results[i].input_nodes.emplace_back(node);
-          } else if (node->GetType() == "Output") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
-            }
-            schedule_results[i].output_nodes.emplace_back(node);
-          }
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+
+  for (auto impl_graph : schedule_result0_group0.impl_graphs) {
+    impl_graph.CopyFrom(graph);
+    for (auto node : impl_graph.GetAllNodes()) {
+      if (node->GetType() == "Data") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.input_nodes.size()));
         }
+        fused_schedule_result.input_nodes.emplace_back(node);
+      } else if (node->GetType() == "Output") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.output_nodes.size()));
+        }
+        fused_schedule_result.output_nodes.emplace_back(node);
       }
     }
   }
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5748,40 +5768,40 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
 
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  ::ascir::ScheduledResult schedule_result0;
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  std::vector<::ascir::ScheduledResult> schedule_results;
   schedule_results.push_back(schedule_result0);
-  for (uint32_t i = 0; i < schedule_results.size(); i++) {
-    for (auto schedule_group : schedule_results[i].schedule_groups) {
-      for (auto impl_graph : schedule_group.impl_graphs) {
-        impl_graph.CopyFrom(graph);
-        for (auto node : impl_graph.GetAllNodes()) {
-          if (node->GetType() == "Data") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
-            }
-            schedule_results[i].input_nodes.emplace_back(node);
-          } else if (node->GetType() == "Output") {
-            int64_t index = -1;
-            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
-              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
-            }
-            schedule_results[i].output_nodes.emplace_back(node);
-          }
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+
+  for (auto impl_graph : schedule_result0_group0.impl_graphs) {
+    impl_graph.CopyFrom(graph);
+    for (auto node : impl_graph.GetAllNodes()) {
+      if (node->GetType() == "Data") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.input_nodes.size()));
         }
+        fused_schedule_result.input_nodes.emplace_back(node);
+      } else if (node->GetType() == "Output") {
+        int64_t index = -1;
+        if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+          attr.SetIndex(static_cast<int64_t>(fused_schedule_result.output_nodes.size()));
+        }
+        fused_schedule_result.output_nodes.emplace_back(node);
       }
     }
   }
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5890,12 +5910,12 @@ TEST(CodegenKernel, GenerateTQueBind) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.tensor_id = 2;
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
-  schedule_result.output_nodes.push_back(y_1);
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.output_nodes.push_back(y_1);
   codegen::Kernel kernel(graph.GetName());
-  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  codegen::Kernel::ParseGraph(graph, fused_schedule_result, kernel);
   std::string result;
   kernel.LocalTensorQueBufAlloc(result, graph);
   EXPECT_EQ(result, std::string{
@@ -6158,28 +6178,36 @@ TEST(CodegenKernel, EmptyTensorKernel) {
   store->outputs[0].attr.repeats = {z0.size};
   store->outputs[0].attr.strides = {One};
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
-  schedule_result.schedule_groups.resize(1);
-  for (auto &schedule_group : schedule_result.schedule_groups) {
+  ::ascir::ScheduledResult schedule_result0;
+  schedule_result0.schedule_groups.resize(1);
+  for (auto &schedule_group : schedule_result0.schedule_groups) {
     schedule_group.impl_graphs.emplace_back(graph);
   }
+
+  std::vector<::ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+
   std::stringstream ss;
   std::string result;
-  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({schedule_result}, ss, result, true);
+  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({fused_schedule_result}, ss, result, true);
   EXPECT_EQ(ret, ge::SUCCESS);
 
   EXPECT_TRUE(result.find("test_graph") == result.rfind("test_graph"));
 
-  schedule_result.schedule_groups.resize(2);
-  for (auto &schedule_group : schedule_result.schedule_groups) {
+  schedule_result0.schedule_groups.resize(2);
+  for (auto &schedule_group : schedule_result0.schedule_groups) {
     schedule_group.impl_graphs.emplace_back(graph);
   }
+  fused_schedule_result.node_idx_to_scheduled_results[0].push_back(schedule_result0);
   std::stringstream ss1;
   std::string result1;
-  ret = codegen::Kernel::GenKernelFuncByTilingKey({schedule_result, schedule_result}, ss1, result1, true);
+  ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss1, result1, true);
   EXPECT_EQ(ret, ge::SUCCESS);
 
   EXPECT_TRUE(result.find("test_graph") == result.rfind("test_graph"));

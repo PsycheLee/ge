@@ -111,8 +111,8 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
   LoadAbsStore_AfterScheduler(test_impl_graphs[0]);
   LoadAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
 
-  std::vector<ScheduleResult> schedule_results;
-  auto tiling_data_code = codegen.GenerateTilingData(schedule_results);
+  FusedScheduledResult fused_schedule_result;
+  auto tiling_data_code = codegen.GenerateTilingData(fused_schedule_result);
   EXPECT_EQ(tiling_data_code, string{
     "#ifndef __Autofuse_Tiling_Data_H__\n"
     "#define __Autofuse_Tiling_Data_H__\n"
@@ -157,8 +157,8 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
+    "\n"
     "END_TILING_DATA_DEF;\n\n"
     "#endif\n"
     });
@@ -201,11 +201,11 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   std::map<std::string, std::string> shape_info = {{"s0", s0_source},
                                                    {"s1", s1_source},
                                                    {"s2", s2_source}};
-  ::ascir::ScheduleResult schedule_result0;
-  schedule_result0.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
-  std::vector<ScheduleResult> schedule_results;
-  schedule_results.push_back(schedule_result0);
-  auto tiling_code = codegen.GenerateTiling(schedule_results, shape_info);
+  FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
+  std::vector<ScheduledResult> schedule_results;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  auto tiling_code = codegen.GenerateTiling(fused_schedule_result, shape_info);
   std::string expect_code = R"(#include <stdexcept>
 #include <sstream>
 #include "autofuse_tiling_data.h"

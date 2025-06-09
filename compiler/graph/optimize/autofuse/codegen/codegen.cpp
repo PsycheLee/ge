@@ -21,27 +21,29 @@ constexpr size_t kKernelMaxIoNum = 190U;
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
-Status Codegen::Generate(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
+Status Codegen::Generate(const ascir::FusedScheduledResult& fused_schedule_result,
+                         CodegenResult &result) const {
   // fot UT/ST shape info stub
   std::map<std::string, std::string> shape_info;
-  return this->Generate(shape_info, schedule_results, result);
+  return this->Generate(shape_info, fused_schedule_result, result);
 }
 
-Status Codegen::GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
+Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result,
                                     CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(schedule_results, result.kernel, true),
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true),
     "Codegen generate kernel failed");
-  result.tiling_data = GenerateTilingData(schedule_results);
-  result.tiling = GenerateTilingForInductor(schedule_results);
+  result.tiling_data = GenerateTilingData(fused_schedule_result);
+  result.tiling = GenerateTilingForInductor(fused_schedule_result);
   return ge::SUCCESS;
 }
 
 Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
-                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(schedule_results, result.kernel, false),
+                         const ascir::FusedScheduledResult& fused_schedule_result,
+                         CodegenResult &result) const {
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false),
     "Codegen generate kernel failed");
-  result.tiling_data = GenerateTilingData(schedule_results);
-  result.tiling = GenerateTiling(schedule_results, shape_info);
+  result.tiling_data = GenerateTilingData(fused_schedule_result);
+  result.tiling = GenerateTiling(fused_schedule_result, shape_info);
   return ge::SUCCESS;
 }
 
@@ -51,19 +53,19 @@ std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
   return j.dump();
 }
 
-std::string Codegen::GenerateTilingData(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const {
   std::stringstream ss;
-  ss << TilingData("Autofuse").Generate(schedule_results);
+  ss << TilingData("Autofuse").Generate(fused_schedule_result);
   return ss.str();
 }
 
-std::string Codegen::GenerateTilingForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const {
-  return this->tiling_lib_.GenerateForInductor(schedule_results);
+std::string Codegen::GenerateTilingForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const {
+  return this->tiling_lib_.GenerateForInductor(fused_schedule_result);
 }
 
-std::string Codegen::GenerateTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
+std::string Codegen::GenerateTiling(const ascir::FusedScheduledResult& fused_schedule_result,
                                     const std::map<std::string, std::string> &shape_info) const {
-  return this->tiling_lib_.Generate(schedule_results, shape_info);
+  return this->tiling_lib_.Generate(fused_schedule_result, shape_info);
 }
 
 std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
@@ -72,23 +74,22 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
   return gen.GenInferShapeFunc(symbol_shape_str, shape_info);
 }
 
-Status Codegen::GenerateKernel(const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result,
+Status Codegen::GenerateKernel(const ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
                                bool is_inductor) const {
-  GE_ASSERT_TRUE(!schedule_results.empty(), "schedule result is empty");
-  const auto io_num = schedule_results.front().input_nodes.size() + schedule_results.front().output_nodes.size();
+  const auto io_num = fused_schedule_result.input_nodes.size() + fused_schedule_result.output_nodes.size();
   bool use_list_tensor = io_num >= kMaxUnfoldedIoNum;
   if (is_inductor) {
     use_list_tensor = false;
     GE_ASSERT_TRUE(io_num < kKernelMaxIoNum, "Too many io, io num is %zu", io_num);
   }
-  std::string graph_name = ascgen_utils::GenValidName(schedule_results[0].fused_graph_name.GetString());
+  std::string graph_name = ascgen_utils::GenValidName(fused_schedule_result.fused_graph_name.GetString());
   GELOGI("kernel_name = %s, num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
-         graph_name.c_str(), schedule_results.front().input_nodes.size(),
-         schedule_results.front().output_nodes.size(),
+         graph_name.c_str(), fused_schedule_result.input_nodes.size(),
+         fused_schedule_result.output_nodes.size(),
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
-  ss << Kernel::IncludeAndDefines(graph_name, use_list_tensor);
-  return Kernel::GenKernelFuncByTilingKey(schedule_results, ss, result, use_list_tensor, is_inductor);
+  ss << Kernel::IncludeAndDefines(use_list_tensor);
+  return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, is_inductor);
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {

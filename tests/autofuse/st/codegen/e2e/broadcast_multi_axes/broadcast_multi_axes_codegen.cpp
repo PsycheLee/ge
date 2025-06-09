@@ -52,12 +52,14 @@ TEST_F(BroadcastMultiAxesST, BroadcastMultiAxesCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    ascir::ScheduleResult schedule_result;
-    schedule_result.fused_graph_name = ge::AscendString("broadcast_multi_axes");
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-    InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, schedule_results);
+    ascir::ScheduledResult schedule_result;
+    std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.fused_graph_name = ge::AscendString("broadcast_multi_axes");
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, fused_schedule_result);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
@@ -84,12 +86,14 @@ TEST_F(BroadcastMultiAxesST, BroadcastMultiAxesCodegen) {
         .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
     std::fstream kernel_file_bab(kernel_src_file_name_bab, std::ios::out);
 
-    ascir::ScheduleResult schedule_result_bab;
-    schedule_result_bab.fused_graph_name = ge::AscendString("broadcast_multi_axes_bab");
-    std::vector<ascir::ScheduleResult> schedule_results_bab{schedule_result_bab};
-    InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_bab, schedule_results_bab);
+    ascir::ScheduledResult schedule_result_bab;
+    std::vector<ascir::ScheduledResult> schedule_results_bab{schedule_result_bab};
+    ascir::FusedScheduledResult fused_schedule_result_bab;
+    fused_schedule_result_bab.fused_graph_name = ge::AscendString("broadcast_multi_axes_bab");
+    fused_schedule_result_bab.node_idx_to_scheduled_results.push_back(schedule_results_bab);
+    InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_bab, fused_schedule_result_bab);
     codegen::CodegenResult result_bab;
-    EXPECT_EQ(codegen_bab.Generate(schedule_results_bab, result_bab), 0);
+    EXPECT_EQ(codegen_bab.Generate(fused_schedule_result_bab, result_bab), 0);
     kernel_file_bab << tilig_stub_bab << result_bab.kernel;
   }
   catch (...) {

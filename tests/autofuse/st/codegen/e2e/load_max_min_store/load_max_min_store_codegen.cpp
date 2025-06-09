@@ -56,12 +56,14 @@ TEST_F(LoadMaxMinStoreUT, MaxMinCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    ascir::ScheduleResult schedule_result;
-    schedule_result.fused_graph_name = ge::AscendString("load_max_min_store");
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-    InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
+    ascir::ScheduledResult schedule_result;
+    std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.fused_graph_name = ge::AscendString("load_max_min_store");
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    InitScheduleResultsByImplGraphs({impl_graph}, fused_schedule_result);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
@@ -81,12 +83,12 @@ TEST_F(LoadMaxMinStoreUT, EnableCacheMax) {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
                                                             .tiling_lib_path = ATT_SO_NAME,
                                                             .tiling_lib_codegen_symbol = "CodegenTiling"});
-    std::vector<::ascir::ScheduleResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-    optimizer.Optimize(test_graph, schedule_results);
+    optimizer.Optimize(test_graph, fused_schedule_result);
 
     codegen::CodegenResult result;
-    codegen.Generate(schedule_results, result);
+    codegen.Generate(fused_schedule_result, result);
   } catch (...) {
     gen_success = false;
   }
@@ -102,12 +104,12 @@ TEST_F(LoadMaxMinStoreUT, EnableCacheSum) {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
                                                             .tiling_lib_path = ATT_SO_NAME,
                                                             .tiling_lib_codegen_symbol = "CodegenTiling"});
-    std::vector<::ascir::ScheduleResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
     optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-    optimizer.Optimize(test_graph, schedule_results);
+    optimizer.Optimize(test_graph, fused_schedule_result);
 
     codegen::CodegenResult result;
-    codegen.Generate(schedule_results, result);
+    codegen.Generate(fused_schedule_result, result);
   } catch (...) {
     gen_success = false;
   }

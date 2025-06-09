@@ -29,7 +29,7 @@ namespace ascgen_utils {
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);
   bool GetRealPath(const std::string& file_path, std::string& real_file_path);
-  bool IsEmptyTensorSence(const std::vector<ascir::ScheduleResult>& schedule_results);
+  bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result);
 
   template <typename T>
   static std::string VectorToStr(const std::vector<T> &vec) {
@@ -53,7 +53,7 @@ namespace ascgen_utils {
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
-  bool IsStaticSchedResult(const std::vector<ascir::ScheduleResult> &schedule_results);
+  bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
 };
 
 #endif

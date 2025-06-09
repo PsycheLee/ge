@@ -30,6 +30,10 @@
 
 namespace att {
 class TilingCodeGenImpl {
+  // asc_graph_id->impl_graph_id->schedule_result_id->(score_func_name, score_func_impl)
+  using AscGraphNamepspaceMap = std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>>;
+  using FusedGraphNamespaceMap = std::map<size_t, AscGraphNamepspaceMap>;
+
  public:
   TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
                     const TilingModelInfo &tiling_model_info, const ScoreFuncs &score_funcs, const bool is_uniq_group);
@@ -56,28 +60,29 @@ class TilingCodeGenImpl {
   ge::Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
   // schedule group相关
-  ge::Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
-    std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
-  ge::Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map,
+                               FusedGraphNamespaceMap &namespace_map);
   // 生成sche group的tiling函数初始化部分
   ge::Status GenGetTilingForAllInitLines();
   ge::Status GenGetResultSummary(
+      const size_t asc_graph_id,
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数，不支持工具场景
-  ge::Status GenGetTilingForAll();
-  void GenGetScoreFuncs(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status GenGetTilingForScheduleResult();
+  ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  void GenGetScoreFuncs(const size_t asc_graph_id,
+                        const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   void GenGetScoreFuncsCalling(
+      const size_t asc_graph_id,
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的cache初始化部分
   void GenCacheInit();
-  void GenGetScheduleResult(const size_t impl_graph_id,
+  void GenGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
-  void GenGetMaxScoreIndex(
-      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
-  void GenGetAllSchedulesResults(
-      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
   bool HitSmallShapePattern(ArgsManager &args_manager) const;
@@ -178,7 +183,7 @@ class TilingCodeGenImpl {
   bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
   bool hardware_has_ub_{false};  // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
   // schedule result打分函数, 当前支持ScheduleResult的选择，考虑未来支持其他级别的打分选择
-  std::map<kModelInfoLevel, std::map<size_t, std::string>> score_funcs_;
+  ScoreFuncs score_funcs_;
   std::unordered_map<std::string, std::string> cache_reuse_info_{};
   uint32_t cache_capacity_;
   bool with_reuse_info_{false};

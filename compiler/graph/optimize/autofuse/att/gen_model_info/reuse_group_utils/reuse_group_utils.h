@@ -28,16 +28,17 @@ class ReuseGroupUtils {
                                       const std::vector<ge::AscGraph> &graphs_from,
                                       ReuseScheduleGroupInfo &group_info_to,
                                       ReuseScheduleGroupInfo &group_info_from);
-  static ge::Status InitReuseScheduleGroup(const size_t result_id, const size_t group_id,
+  static ge::Status InitReuseScheduleGroup(const ScheduleGroupIdent &group_ident,
                                            TilingModelInfo &group_tiling_model_info);
-  static ge::Status MergeAllReusableGroups(const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
-                                           std::map<size_t, ParsedScheduleResult> &all_model_infos);
+  static ge::Status MergeAllReusableGroups(
+      const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+      FusedParsedScheduleResult &out_fused_schedule_result);
 
  private:
   static ge::Status MergeEqualReusableGroups(
       const ReuseScheduleGroupPtr &group_from, const ReuseScheduleGroupPtr &group_to,
-      const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
-      std::map<size_t, ParsedScheduleResult> &all_model_infos);
+      const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+      FusedParsedScheduleResult &out_fused_schedule_result);
 };
 }
 #endif  // AUTOFUSE_REUSE_GROUP_UTILS_H

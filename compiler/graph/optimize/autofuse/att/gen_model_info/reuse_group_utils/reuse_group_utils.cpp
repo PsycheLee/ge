@@ -24,23 +24,33 @@
 namespace att {
 namespace {
 ge::Status GetGroupAscGraphsByIdent(const ScheduleGroupIdent &group_ident,
-                                    const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
-                                    std::vector<ge::AscGraph> &group_asc_graphs) {
+    const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+    std::vector<ge::AscGraph> &group_asc_graphs) {
+  const auto &reuse_asc_graph_id = group_ident.asc_graph_id;
   const auto &reuse_group_id = group_ident.group_id;
   const auto &reuse_result_id = group_ident.impl_graph_id;
-  GE_ASSERT_TRUE(all_graphs_lists.size() > reuse_result_id, "Get group asc graphs failed, result id[%zu] not found, size = %zu.",
-                 reuse_result_id, all_graphs_lists.size());
-  GE_ASSERT_TRUE(all_graphs_lists[reuse_result_id].size() > reuse_group_id,
-                 "Get group asc graphs failed, group id[%zu] not found, reuse_result_id = %zu size = %zu.",
-                 reuse_group_id, reuse_result_id, all_graphs_lists[reuse_result_id].size());
-  group_asc_graphs = all_graphs_lists[reuse_result_id][reuse_group_id];
+  GE_ASSERT_TRUE(all_graphs_lists.size() > reuse_asc_graph_id,
+                 "Get group asc graphs failed, asc graph id[%zu] not found, size = %zu.", reuse_asc_graph_id,
+                 all_graphs_lists.size());
+  GE_ASSERT_TRUE(all_graphs_lists[reuse_asc_graph_id].size() > reuse_result_id,
+                 "Get group asc graphs failed, asc graph id[%zu], result id[%zu] not found, size = %zu.",
+                 reuse_asc_graph_id, reuse_result_id, all_graphs_lists[reuse_asc_graph_id].size());
+  GE_ASSERT_TRUE(
+      all_graphs_lists[reuse_asc_graph_id][reuse_result_id].size() > reuse_group_id,
+      "Get group asc graphs failed, asc graph id[%zu], group id[%zu] not found, reuse_result_id = %zu size = %zu.",
+      reuse_asc_graph_id, reuse_group_id, reuse_result_id,
+      all_graphs_lists[reuse_asc_graph_id][reuse_result_id].size());
+  group_asc_graphs = all_graphs_lists[reuse_asc_graph_id][reuse_result_id][reuse_group_id];
   return ge::SUCCESS;
 }
 
-TilingModelInfo *GetGroupModelInfosByIdent(std::map<size_t, ParsedScheduleResult> &all_model_infos,
+TilingModelInfo *GetGroupModelInfosByIdent(FusedParsedScheduleResult &all_model_infos,
                                            ScheduleGroupIdent &group_ident) {
-  const auto &result_iter = all_model_infos.find(group_ident.impl_graph_id);
-  GE_ASSERT_TRUE(result_iter != all_model_infos.cend(), "Get model info failed, result id[%zu] not found.",
+  const auto &asc_graph_iter = all_model_infos.find(group_ident.asc_graph_id);
+  GE_ASSERT_TRUE(asc_graph_iter != all_model_infos.cend(), "Get model info failed, result id[%zu] not found.",
+                 group_ident.impl_graph_id);
+  const auto &result_iter = asc_graph_iter->second.find(group_ident.impl_graph_id);
+  GE_ASSERT_TRUE(result_iter != asc_graph_iter->second.cend(), "Get model info failed, result id[%zu] not found.",
                  group_ident.impl_graph_id);
   const auto &groups_iter = result_iter->second.groups_tiling_model_info.find(group_ident.group_id);
   GE_ASSERT_TRUE(groups_iter != result_iter->second.groups_tiling_model_info.cend(),
@@ -119,11 +129,11 @@ bool ReuseGroupUtils::IsGroupGraphsEquivalent(const std::vector<ge::AscGraph> &g
   return true;
 }
 
-ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const size_t result_id, const size_t group_id,
+ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const ScheduleGroupIdent &group_ident,
                                                    TilingModelInfo &group_tiling_model_info) {
   auto reuse_schedule_groups = std::make_shared<ReuseScheduleGroup>();
   GE_ASSERT_NOTNULL(reuse_schedule_groups);
-  reuse_schedule_groups->reuse_group_ident = {result_id, group_id};
+  reuse_schedule_groups->reuse_group_ident = group_ident;
   std::set<std::string> input_var_names;
   std::vector<std::string> ordered_var_names;
   // 记录输入轴的顺序，保证输入轴的顺序一致
@@ -141,7 +151,7 @@ ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const size_t result_id, const
   // 按照输入轴的顺序排序
   std::sort(ordered_var_names.begin(), ordered_var_names.end());
   for (auto &ordered_var_name : ordered_var_names) {
-    GELOGD("Add input reuse axis: %s for result[%zu] group[%zu] %d", ordered_var_name.c_str(), result_id, group_id);
+    GELOGD("Add input reuse axis: %s for group[%s]", ordered_var_name.c_str(), group_ident.GetItemPrefix().c_str());
     reuse_schedule_groups->info.reuse_input_axes.emplace_back(ordered_var_name);
   }
   for (auto &model_info : group_tiling_model_info) {
@@ -151,7 +161,8 @@ ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const size_t result_id, const
         const auto &exp = arg->size->symbol_expr.Serialize();
         GE_ASSERT_NOTNULL(exp.get());
         reuse_schedule_groups->info.reuse_search_axes.emplace_back(exp.get());
-        GELOGD("Add search reuse axis: %s for result[%zu] group[%zu] %d", exp.get(), result_id, group_id, arg->axis_pos);
+        GELOGD("Add search reuse axis: %s for group[%s] axis_pos[%d]", exp.get(), group_ident.GetItemPrefix().c_str(),
+               arg->axis_pos);
       }
     }
     reuse_schedule_groups->info.tiling_keys.emplace_back(model_info.tiling_case_id);
@@ -162,8 +173,8 @@ ge::Status ReuseGroupUtils::InitReuseScheduleGroup(const size_t result_id, const
 
 ge::Status ReuseGroupUtils::MergeEqualReusableGroups(
     const ReuseScheduleGroupPtr &group_to, const ReuseScheduleGroupPtr &group_from,
-    const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
-    std::map<size_t, ParsedScheduleResult> &all_model_infos) {
+    const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+    FusedParsedScheduleResult &out_fused_schedule_result) {
   std::vector<ge::AscGraph> got_asc_graphs_to;
   GE_ASSERT_SUCCESS(GetGroupAscGraphsByIdent(group_to->reuse_group_ident, all_graphs_lists, got_asc_graphs_to));
   std::vector<ge::AscGraph> got_asc_graphs_from;
@@ -174,8 +185,8 @@ ge::Status ReuseGroupUtils::MergeEqualReusableGroups(
     GELOGI("AscGraphs are equivalent, graph size[%zu], ident is [%s vs %s]", got_asc_graphs_from.size(),
            group_to->reuse_group_ident.GetGroupPrefix().c_str(),
            group_from->reuse_group_ident.GetGroupPrefix().c_str());
-    auto model_group_from = GetGroupModelInfosByIdent(all_model_infos, group_from->reuse_group_ident);
-    auto model_group_to = GetGroupModelInfosByIdent(all_model_infos, group_to->reuse_group_ident);
+    auto model_group_from = GetGroupModelInfosByIdent(out_fused_schedule_result, group_from->reuse_group_ident);
+    auto model_group_to = GetGroupModelInfosByIdent(out_fused_schedule_result, group_to->reuse_group_ident);
     GE_ASSERT_NOTNULL(model_group_from);
     GE_ASSERT_NOTNULL(model_group_to);
     GE_ASSERT_SUCCESS(MergeScheduleReuseGroups(model_group_from, model_group_to));
@@ -184,14 +195,16 @@ ge::Status ReuseGroupUtils::MergeEqualReusableGroups(
 }
 
 ge::Status ReuseGroupUtils::MergeAllReusableGroups(
-    const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
-    std::map<size_t, ParsedScheduleResult> &all_model_infos) {
+    const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+    FusedParsedScheduleResult &out_fused_schedule_result) {
   std::vector<ReuseScheduleGroupPtr> reuse_schedule_groups;
-  for (const auto &model_info : all_model_infos) {
-    for (const auto &group_info : model_info.second.groups_tiling_model_info) {
-      if (!group_info.second.empty()) {
-        reuse_schedule_groups.emplace_back(group_info.second[0].reuse_schedule_group);
-        GELOGD("Insert reuse group: %s", group_info.second[0].schedule_group_ident.GetGroupPrefix().c_str());
+  for (const auto &asc_graph_parsed_result : out_fused_schedule_result) {
+    for (const auto &parsed_schedule_result : asc_graph_parsed_result.second) {
+      for (const auto &group_info : parsed_schedule_result.second.groups_tiling_model_info) {
+        if (!group_info.second.empty()) {
+          reuse_schedule_groups.emplace_back(group_info.second[0].reuse_schedule_group);
+          GELOGD("Insert reuse group: %s", group_info.second[0].schedule_group_ident.GetGroupPrefix().c_str());
+        }
       }
     }
   }
@@ -212,7 +225,7 @@ ge::Status ReuseGroupUtils::MergeAllReusableGroups(
       }
       if (IsReuseAxesSame(group1, group2)) {
         GE_ASSERT_SUCCESS(MergeEqualReusableGroups(reuse_schedule_groups[i], reuse_schedule_groups[j], all_graphs_lists,
-                                                   all_model_infos));
+                                                   out_fused_schedule_result));
       }
     }
   }

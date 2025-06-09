@@ -27,12 +27,14 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file("load_broadcast_multi_axis_store_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
 
-  ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store");
-  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, schedule_results);
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store");
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, fused_schedule_result);
   codegen::CodegenResult result;
-  c.Generate(schedule_results, result);
+  c.Generate(fused_schedule_result, result);
   kernel_file << tilig_stub << result.kernel;
   tiling_data_file << result.tiling_data;
 
@@ -56,11 +58,13 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file_2("load_broadcast_multi_axis_store_2_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_2("autofuse_tiling_data.h", std::ios::out);
 
-  ascir::ScheduleResult schedule_result_2;
-  schedule_result_2.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_2");
-  std::vector<ascir::ScheduleResult> schedule_results_2{schedule_result_2};
-  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_2, schedule_results_2);
-  c_2.Generate(schedule_results_2, result);
+  ascir::ScheduledResult schedule_result_2;
+  std::vector<ascir::ScheduledResult> schedule_results_2{schedule_result_2};
+  ascir::FusedScheduledResult fused_schedule_result_2;
+  fused_schedule_result_2.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_2");
+  fused_schedule_result_2.node_idx_to_scheduled_results.push_back(schedule_results_2);
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_2, fused_schedule_result_2);
+  c_2.Generate(fused_schedule_result_2, result);
   kernel_file_2 << tilig_stub_2 << result.kernel;
   tiling_data_file_2 << result.tiling_data;
 
@@ -84,11 +88,13 @@ int main(int argc, char *argv[]) {
   std::fstream tiling_file_3("load_broadcast_multi_axis_store_3_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_3("autofuse_tiling_data.h", std::ios::out);
 
-  ascir::ScheduleResult schedule_result_3;
-  schedule_result_3.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_3");
-  std::vector<ascir::ScheduleResult> schedule_results_3{schedule_result_3};
-  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_3, schedule_results_3);
-  c_3.Generate(schedule_results_3, result);
+  ascir::ScheduledResult schedule_result_3;
+  std::vector<ascir::ScheduledResult> schedule_results_3{schedule_result_3};
+  ascir::FusedScheduledResult fused_schedule_result_3;
+  fused_schedule_result_3.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_3");
+  fused_schedule_result_3.node_idx_to_scheduled_results.push_back(schedule_results_3);
+  InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_3, fused_schedule_result_3);
+  c_3.Generate(fused_schedule_result_3, result);
   kernel_file_3 << tilig_stub_3 << result.kernel;
   tiling_data_file_3 << result.tiling_data;
 

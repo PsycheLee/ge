@@ -10,9 +10,9 @@ extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::
 
   ss << OptilingStub() << std::endl;
   ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
-  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_block_dim(48);" << std::endl;
-  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_z0Tb_size(64);" << std::endl;
-  ss << "  tiling_data.schedule_result0_g0_tiling_data.set_z0t_size(4);" << std::endl;
+  ss << "  tiling_data.graph0_result0_g0_tiling_data.set_block_dim(48);" << std::endl;
+  ss << "  tiling_data.graph0_result0_g0_tiling_data.set_z0Tb_size(64);" << std::endl;
+  ss << "  tiling_data.graph0_result0_g0_tiling_data.set_z0t_size(4);" << std::endl;
   ss << "}";
 
   tiling_func = ss.str();

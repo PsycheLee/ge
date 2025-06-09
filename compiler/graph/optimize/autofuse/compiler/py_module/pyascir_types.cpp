@@ -898,6 +898,60 @@ PyObject *ScheduleResult::_get_schedule_groups(PyObject *self_pyobject) {
   return list_schedule_group;
 }
 }  // namespace pyascir
+
+/** FusedScheduledResult */
+namespace pyascir {
+void FusedScheduledResult::Dealloc(PyObject *self_pyobject) {
+  Py_TYPE(self_pyobject)->tp_free(self_pyobject);
+}
+
+PyObject *FusedScheduledResult::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<FusedScheduledResult::Object *>(type->tp_alloc(type, 0));
+  if (self == nullptr) {
+    return nullptr;
+  }
+
+  return reinterpret_cast<PyObject *>(self);
+}
+
+int32_t FusedScheduledResult::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)self_pyobject;
+  (void)args;
+  (void)kwargs;
+  return 0;
+}
+
+PyObject *FusedScheduledResult::GetName(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
+  return PyUnicode_FromString(self->fused_schedule_result.fused_graph_name.GetString());
+}
+
+PyObject *FusedScheduledResult::GetInputNum(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
+  int64_t input_num = self->fused_schedule_result.input_nodes.size();
+  return PyLong_FromLong(input_num);
+}
+
+PyObject *FusedScheduledResult::GetOutputNum(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<FusedScheduledResult::Object *>(self_pyobject);
+  int64_t output_num = self->fused_schedule_result.output_nodes.size();
+  return PyLong_FromLong(output_num);
+}
+
+PyMemberDef FusedScheduledResult::members[] = {{nullptr}};
+PyMethodDef FusedScheduledResult::methods[] = {
+    {"get_input_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetInputNum), METH_NOARGS, "Get graph input num"},
+    {"get_output_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetOutputNum), METH_NOARGS, "Get graph output num"},
+    {"get_name", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetName), METH_NOARGS, "Get graph name"},
+    {nullptr}};
+
+PyTypeObject FusedScheduledResult::type = {
+    PyVarObject_HEAD_INIT(nullptr, 0)
+};
+}  // namespace pyascir
+
 namespace {
 void pyascir_graph_types_type_init() {
   using namespace pyascir;
@@ -1003,4 +1057,16 @@ void pyascir_types_type_init() {
   ScheduleResult::type.tp_getset = ScheduleResult::GetSetters;
   ScheduleResult::type.tp_init = ScheduleResult::Init;
   ScheduleResult::type.tp_new = ScheduleResult::New;
+  // FusedScheduledResult::type
+  FusedScheduledResult::type.tp_name = "FusedScheduledResult";
+  FusedScheduledResult::type.tp_basicsize = sizeof(FusedScheduledResult::Object);
+  FusedScheduledResult::type.tp_itemsize = 0;
+  FusedScheduledResult::type.tp_dealloc = FusedScheduledResult::Dealloc;
+  FusedScheduledResult::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  FusedScheduledResult::type.tp_doc = "FusedScheduledResult object";
+  FusedScheduledResult::type.tp_methods = FusedScheduledResult::methods;
+  FusedScheduledResult::type.tp_members = FusedScheduledResult::members;
+  FusedScheduledResult::type.tp_init = FusedScheduledResult::Init;
+  FusedScheduledResult::type.tp_new = FusedScheduledResult::New;
+  PyType_Ready(&FusedScheduledResult::type);
 }

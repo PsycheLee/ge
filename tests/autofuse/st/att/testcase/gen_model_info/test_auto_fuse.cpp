@@ -226,8 +226,8 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
 TEST_F(TestAutoFuse, casev2)
 {
   ascir::ScheduleGroup schedule_group;
-  ascir::ScheduleResult schedule_result;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
@@ -245,7 +245,9 @@ TEST_F(TestAutoFuse, casev2)
   options.emplace(kGenConfigType, "HighPerf");
   std::string tiling_func;
   std::string op_name = "OpTest";
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  ascir::FusedScheduledResult fused_scheduled_results;
+  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("autofuse_tiling_func.cpp", std::ios::out);
   oss << tiling_func;
@@ -270,8 +272,8 @@ TEST_F(TestAutoFuse, casev3)
 {
   setenv("experimental_autofusion_att_enable_score_func", "1", 1);
   ascir::ScheduleGroup schedule_group;
-  ascir::ScheduleResult schedule_result;
-  std::vector<ascir::ScheduleResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
   std::vector<att::ModelInfo> model_info_list;
 
   ge::AscGraph graph("graph");
@@ -289,7 +291,9 @@ TEST_F(TestAutoFuse, casev3)
   options.emplace(kGenConfigType, "HighPerf");
   std::string tiling_func;
   std::string op_name = "OpTest";
-  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  ascir::FusedScheduledResult fused_scheduled_results;
+  fused_scheduled_results.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  auto res = GenTilingImplAutoFuseV3(op_name, fused_scheduled_results, options, tiling_func);
   std::ofstream oss;
   oss.open("autofuse_tiling_func.cpp", std::ios::out);
   oss << tiling_func;

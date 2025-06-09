@@ -531,23 +531,24 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
   group_info2.reuse_search_axes.emplace_back("z0bt_size");
   EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
   // init all_graphs_lists
-  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists; // schedule result->group->tiling cases
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists; // schedule result->group->tiling cases
+  all_graphs_lists.resize(1);
   std::vector<std::vector<ge::AscGraph>> groups1_graph;
   groups1_graph.emplace_back(group_graphs1);
   groups1_graph.emplace_back(group_graphs2);
-  all_graphs_lists.emplace_back(groups1_graph);
+  all_graphs_lists[0].emplace_back(groups1_graph);
   // init parsed_model_info
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  FusedParsedScheduleResult all_model_infos;
   ParsedScheduleResult parsed_schedule_result;
   TilingModelInfo tiling_model_info1;
   tiling_model_info1.resize(1);
   TilingModelInfo tiling_model_info2;
   tiling_model_info2.resize(1);
-  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup(0, 0, tiling_model_info1) == ge::SUCCESS);
-  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup(0, 1, tiling_model_info2) == ge::SUCCESS);
-  all_model_infos[0].groups_tiling_model_info[0] = tiling_model_info1;
-  all_model_infos[0].groups_tiling_model_info[1] = tiling_model_info2;
-  all_model_infos[0].impl_graph_id = 0;
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, tiling_model_info1) == ge::SUCCESS);
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 1UL}, tiling_model_info2) == ge::SUCCESS);
+  all_model_infos[0][0].groups_tiling_model_info[0] = tiling_model_info1;
+  all_model_infos[0][0].groups_tiling_model_info[1] = tiling_model_info2;
+  all_model_infos[0][0].impl_graph_id = 0;
   EXPECT_TRUE(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos) == ge::SUCCESS);
 }
 

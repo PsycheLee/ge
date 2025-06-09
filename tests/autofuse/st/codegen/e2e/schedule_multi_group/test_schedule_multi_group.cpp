@@ -30,15 +30,15 @@ TEST_P(E2E_ScheduleMultiGroup_Code, CalculateCorrect) {
 
   // Launch
   tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result0_g0_tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result0_g0_tiling_data.s0 = test_shape[0];
-  tiling_data.schedule_result0_g0_tiling_data.s1 = test_shape[1];
-  tiling_data.schedule_result0_g1_tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result0_g1_tiling_data.s0 = test_shape[0];
-  tiling_data.schedule_result0_g1_tiling_data.s1 = test_shape[1];
-  tiling_data.tiling_key = 0;
-  tiling_data.schedule_result0_g0_tiling_data.tiling_key = 0;
-  tiling_data.schedule_result0_g1_tiling_data.tiling_key = 0;
+  tiling_data.graph0_result0_g0_tiling_data.block_dim = block_dim;
+  tiling_data.graph0_result0_g0_tiling_data.s0 = test_shape[0];
+  tiling_data.graph0_result0_g0_tiling_data.s1 = test_shape[1];
+  tiling_data.graph0_result0_g1_tiling_data.block_dim = block_dim;
+  tiling_data.graph0_result0_g1_tiling_data.s0 = test_shape[0];
+  tiling_data.graph0_result0_g1_tiling_data.s1 = test_shape[1];
+  tiling_data.graph0_tiling_key = 0;
+  tiling_data.graph0_result0_g0_tiling_data.tiling_key = 0;
+  tiling_data.graph0_result0_g1_tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(schedule_multi_group, tiling_data.block_dim, (uint8_t *)x1, (uint8_t *)x2, (uint8_t *)y, (uint8_t *)ws, (uint8_t*)&tiling_data);

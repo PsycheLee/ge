@@ -23,8 +23,9 @@ std::vector<std::string> splitString(const std::string& input, char delimiter) {
   return result;
 }
 
-ascir::ScheduleResult GenTestCase(int32_t num_groups) {
-  ascir::ScheduleResult schedule_result;
+ascir::FusedScheduledResult GenTestCase(int32_t num_groups) {
+  ascir::FusedScheduledResult fused_schedule_result;
+  ascir::ScheduledResult schedule_result;
   schedule_result.schedule_groups.resize(num_groups);
   int64_t tensor_id_gen = 0;
   for (size_t i = 0U; i < schedule_result.schedule_groups.size(); ++i) {
@@ -46,10 +47,12 @@ ascir::ScheduleResult GenTestCase(int32_t num_groups) {
     auto &y_attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*y->attr.ir_attr);
     y_attr.SetIndex(i);
     y->GetOpDesc()->SetName("y_" + std::to_string(i));
-    schedule_result.input_nodes.emplace_back(x);
-    schedule_result.output_nodes.emplace_back(y);
+    fused_schedule_result.input_nodes.emplace_back(x);
+    fused_schedule_result.output_nodes.emplace_back(y);
   }
-  return schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  return fused_schedule_result;
 }
 
 class DynamicInputsAndOutputsST : public testing::Test {
@@ -75,11 +78,10 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    auto schedule_result = GenTestCase(10);
-    schedule_result.fused_graph_name = ge::AscendString("dynamic_inputs_and_outputs");
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    auto fused_schedule_result = GenTestCase(10);
+    fused_schedule_result.fused_graph_name = ge::AscendString("dynamic_inputs_and_outputs");
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") == std::string::npos);
     EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
     // cpu编译不支持多进程并法编译，修改kernel为单kernel编译的方式
@@ -99,9 +101,8 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     tiling_data_file << result.tiling_data;
 
     // use list tensor desc
-    auto schedule_result_64_inputs = GenTestCase(64);
-    schedule_results = {schedule_result_64_inputs};
-    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+    auto fused_schedule_result_64_inputs = GenTestCase(64);
+    EXPECT_EQ(codegen.Generate(fused_schedule_result_64_inputs, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
     EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
   }

@@ -42,10 +42,12 @@ TEST_F(TestBackendAddAbsE2e, AddAbsE2eCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    std::vector<::ascir::ScheduleResult> scheduled_results;
-    EXPECT_EQ(optimizer.Optimize(graph, scheduled_results), 0);
+    std::vector<::ascir::ScheduledResult> schedule_results;
+    ascir::FusedScheduledResult fused_schedule_result;
+    fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+    EXPECT_EQ(optimizer.Optimize(graph, fused_schedule_result), 0);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(shape_info, scheduled_results, result), 0);
+    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

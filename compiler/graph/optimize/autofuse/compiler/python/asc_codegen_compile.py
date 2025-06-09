@@ -190,21 +190,21 @@ def timestamp_set(is_start_stamp):
         timestamp_list[-1] = cost_time
 
 
-def asc_graph_compile(*args, asc_graph, temp_dir, params):
+def asc_graph_compile(*args, temp_dir, params):
     """入口为asc graph场景"""
     #获取ascgraph信息
-    graph_name = gen_valid_name(asc_graph.get_name())
-    input_num = asc_graph.get_input_num()
-    output_num = asc_graph.get_output_num()
-    kernel_name = args[-1]
     schedule_results = params['schedule_results']
+    graph_name = gen_valid_name(schedule_results.get_name())
+    input_num = schedule_results.get_input_num()
+    output_num = schedule_results.get_output_num()
+    kernel_name = args[-1]
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
     timestamp_set(is_start_stamp=True)
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
-    tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
+    tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
     os.makedirs(kernel_build_dir, exist_ok=True)
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
@@ -229,7 +229,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     timestamp_set(is_start_stamp=True)
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
-    tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(asc_graph, schedule_results,
+    tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(schedule_results,
         shape_info, output_symbol, kernel_file, json_file)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(host_build_dir, exist_ok=True)
@@ -268,14 +268,14 @@ def compute_graph_compile(*args, temp_dir, params):
         symbol_source_info = ascir.utils.deserialize("symbol_source_info", value)
     #Do schedule
     sched = Schedule()
-    schedule_results, asc_graph = sched.scheduleV2(compute_graph)
+    schedule_results = sched.scheduleV2(compute_graph)
     timestamp_set(is_start_stamp=False)
     #构造ascgraph参数
     asc_param = {}
     asc_param['schedule_results'] = schedule_results
     asc_param['symbol_source_info'] = symbol_source_info
     asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
-    asc_graph_compile(*args, asc_graph=asc_graph, temp_dir=temp_dir, params=asc_param)
+    asc_graph_compile(*args, temp_dir=temp_dir, params=asc_param)
     if perf_trace != '0' and len(timestamp_list) == 5:
         logger.event("[AUTOFUSE_PERFTRACE] The time cost of [Schedule;GenDevice;CompileDevice;GenHost;CompileHost]"
                      " of {%s} is [%lu;%lu;%lu;%lu;%lu] micro seconds.", compute_graph.get_name(), timestamp_list[0],

@@ -8,11 +8,11 @@
 
 namespace codegen {
 struct CodegenResult {
-  std::string proto;
-  std::string tiling_data;
-  std::string tiling;
-  std::string kernel;
-  std::string infer_shape;
+  std::string proto = "";
+  std::string tiling_data = "";
+  std::string tiling = "";
+  std::string kernel = "";
+  std::string infer_shape = "";
 };
 
 struct CodegenOptions {
@@ -23,18 +23,18 @@ struct CodegenOptions {
 class Codegen {
  public:
   explicit Codegen(const CodegenOptions& options);
-  Status Generate(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+  Status Generate(const ascir::FusedScheduledResult& fused_schedule_result, CodegenResult &result) const;
   Status Generate(const std::map<std::string, std::string> &shape_info,
-                  const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
-  Status GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+                  const ascir::FusedScheduledResult& fused_schedule_result, CodegenResult &result) const;
+  Status GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result, CodegenResult &result) const;
 
   std::string GenerateProto(const ascir::HintGraph& graph) const;
-  std::string GenerateTilingData(const std::vector<ascir::ScheduleResult>& schedule_results) const;
-  std::string GenerateTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
+  std::string GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const;
+  std::string GenerateTiling(const ascir::FusedScheduledResult& fused_schedule_result,
                              const std::map<std::string, std::string> &shape_info) const;
-  std::string GenerateTilingForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const;
+  std::string GenerateTilingForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const;
                              
-  Status GenerateKernel(const std::vector<ascir::ScheduleResult> &schedule_results, std::string &result,
+  Status GenerateKernel(const ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
                         bool is_inductor = false) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,

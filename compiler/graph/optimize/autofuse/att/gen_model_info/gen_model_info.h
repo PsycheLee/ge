@@ -34,11 +34,11 @@ ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, T
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list);
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                              const std::map<std::string, std::string> &options);
-ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
+ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
                            const std::map<std::string, std::string> &options,
-                           std::map<size_t, ParsedScheduleResult> &all_model_infos);
-ge::Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
-                               std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs);
+                           std::map<size_t, std::map<size_t, ParsedScheduleResult>> &out_all_model_infos);
+ge::Status GetAllSubImplGraphs(const ascir::FusedScheduledResult &schedule_results,
+                               std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs);
 ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info);
 } // namespace att
 

@@ -51,17 +51,17 @@ TEST_P(E2E_MultiLoadAbsStore_Code, packing_func_with_10_io) {
   if (test_tiling.empty()) { // tiling data 来源于tiling函数GetTiling
     GetTiling(tiling_data);
   }
-  tiling_data.tiling_key = 0;
-  SetParams(tiling_data.schedule_result0_g0_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g1_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g2_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g3_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g4_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g5_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g6_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g7_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g8_tiling_data, test_shape);
-  SetParams(tiling_data.schedule_result0_g9_tiling_data, test_shape);
+  tiling_data.graph0_tiling_key = 0;
+  SetParams(tiling_data.graph0_result0_g0_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g1_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g2_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g3_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g4_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g5_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g6_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g7_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g8_tiling_data, test_shape);
+  SetParams(tiling_data.graph0_result0_g9_tiling_data, test_shape);
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(dynamic_inputs_and_outputs,
               tiling_data.block_dim,

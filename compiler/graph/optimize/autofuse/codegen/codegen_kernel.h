@@ -488,19 +488,19 @@ class Kernel {
   explicit Kernel(const std::string& kernel_name);
   ~Kernel();
 
-  static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
+  static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
   Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph);
 
-  static std::string IncludeAndDefines(const std::string &graph_name, bool use_tensor_desc = false);
+  static std::string IncludeAndDefines(bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index) const;
   static std::string KernelFuncDeclare(const std::string& graph_name,
-                                       const ascir::ScheduleResult &schedule_result,
+                                       const ascir::FusedScheduledResult& fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);
   Status GlobalTensorInit(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
-  static Status GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult> &schedule_results,
+  static Status GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused_schedule_result,
                                          std::stringstream &ss, std::string &result,
                                          bool use_list_tensor = false, bool is_inductor = false);
   void SetUseListTensor(bool use_list_tensor);
@@ -521,10 +521,10 @@ class Kernel {
                              std::vector<std::vector<std::string>>::const_iterator begin,
                              std::vector<std::vector<std::string>>::const_iterator end);
   static std::vector<Variable> PackingFuncArgs(const std::string &tiling_data_type,
-                                               const ::ascir::ScheduleResult &schedule_result,
+                                               const ::ascir::FusedScheduledResult& fused_schedule_result,
                                                bool use_list_tensor);
   static void FakeTilingIds(std::stringstream &ss, uint32_t function_id_end);
-  Status ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::ScheduleResult &schedule_result,
+  Status ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::FusedScheduledResult& fused_schedule_result,
                               std::set<int64_t> &output_indices,
                               const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
                               const std::map<size_t, std::string> output_index_to_name);

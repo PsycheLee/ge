@@ -54,7 +54,6 @@ std::string codegen::TilingData::common_tiling_filed = { // 非const模式
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);"};
 
 std::string codegen::TilingData::GenGenTlingDataFieldConstDefFunc(std::string &field_name) {
@@ -88,15 +87,33 @@ std::string codegen::TilingData::GenGenTlingDataFieldConstValueFunc(std::string 
   return ss.str();
 }
 
-std::string codegen::TilingData::GetCommonTilingField() {
+std::string codegen::TilingData::GetCommonTilingField(bool is_group,
+                                                      const ascir::FusedScheduledResult& fused_schedule_result) {
+  std::stringstream ss;
   if (!const_mode_) {
     // 非const模式
-    return common_tiling_filed;
+    ss << common_tiling_filed << std::endl;
+    if (is_group || ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
+        (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
+        (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
+      ss << "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);";
+      return ss.str();
+    }
+    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+      ss << "  TILING_DATA_FIELD_DEF(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
+    }
+    return ss.str();
   }
 
   // const模式
-  std::stringstream ss;
-  std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "tiling_key", "hbm_size"};
+  std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "hbm_size"};
+  if (is_group) {
+    common_tiling_fileds.push_back("tiling_key");
+  } else {
+    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
+      common_tiling_fileds.push_back("graph" + std::to_string(i) + "_tiling_key");
+    }
+  }
   uint32_t idx = 0U;
   for (auto &field : common_tiling_fileds) {
     pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
@@ -115,7 +132,7 @@ std::string codegen::TilingData::GetCommonTilingField() {
   return ss.str();
 }
 
-std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResult> &schedule_results) {
+std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fused_schedule_result) {
   std::stringstream ss;
   std::stringstream ss1;    // ss1 是最外层的tilingData结构体定义
   std::stringstream ss2;    // ss1 是最内层的子tilingData结构体定义
@@ -127,17 +144,19 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
   ss << std::endl;
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
-  ss1 << GetCommonTilingField() << std::endl;
-
-  uint64_t results_size = schedule_results.size();
-  for (uint64_t i = 0; i < results_size; i++) {
-    uint64_t group_size = schedule_results[i].schedule_groups.size();
-    if (results_size == 1 && group_size == 1) {
-      this->ProcessSingleGroup(schedule_results[i].schedule_groups[0], ss1);
-      GELOGI("TilingCaseId:ProcessSingleGroup\n");
-    } else {
-      this->ProcessMultiGroup(i, schedule_results[i].schedule_groups, ss1, ss2);
-      GELOGI("TilingCaseId:ProcessMultiGroup\n");
+  ss1 << GetCommonTilingField(false, fused_schedule_result) << std::endl;
+  for (size_t i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
+    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
+    uint64_t results_size = scheduled_results.size();
+    for (uint64_t j = 0; j < results_size; j++) {
+      uint64_t group_size = scheduled_results[j].schedule_groups.size();
+      if (results_size == 1 && group_size == 1) {
+        this->ProcessSingleGroup(scheduled_results[j].schedule_groups[0], ss1);
+        GELOGI("TilingCaseId:ProcessSingleGroup\n");
+      } else {
+        this->ProcessMultiGroup(j, i, scheduled_results[j].schedule_groups, ss1, ss2);
+        GELOGI("TilingCaseId:ProcessMultiGroup\n");
+      }
     }
   }
   ss1 << this->ClassEnd() << std::endl;
@@ -282,17 +301,21 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
   return;
 }
 
-void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const int graph_id,
+                                            const std::vector<ascir::ScheduleGroup> &schedule_groups,
                                             std::stringstream &ss1, std::stringstream &ss2) {
   for (uint64_t i = 0; i < schedule_groups.size(); i++) {
     std::stringstream struct_name;
-    struct_name << "ScheduleResult" << std::to_string(pos) << "G" << std::to_string(i);
-    std::string filed_name = CamelToLowerSneak(struct_name.str() + this->class_name);
+    struct_name << "AscGraph" << std::to_string(graph_id) << "Schedule";
+    std::stringstream struct_name_tail;
+    struct_name_tail << "Result" << std::to_string(pos) << "G" << std::to_string(i);
+    struct_name << struct_name_tail.str();
+    std::string filed_name = "graph" + std::to_string(graph_id) + "_" + CamelToLowerSneak(struct_name_tail.str() + this->class_name);
     ss1 << "  " << this->StructDataFiledDefine(struct_name.str() + this->class_name, filed_name) << std::endl;
     const_tiling_data_field.push_back(filed_name);
     std::unordered_set<std::string> size_var_names;
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;
-    ss2 << GetCommonTilingField() << std::endl;
+    ss2 << GetCommonTilingField(true, ascir::FusedScheduledResult()) << std::endl;
 
     for (uint32_t j = 0; j <  schedule_groups[i].impl_graphs.size(); j++) {
       auto &graph =  schedule_groups[i].impl_graphs[j];
@@ -350,8 +373,8 @@ void codegen::TilingData::ConstTilingDataFieldPopBack() {
 }
 
 // GenerateConst生成的信息放在tiling func .cpp中
-std::string codegen::TilingData::GenerateConst(const std::vector<ascir::ScheduleResult> &schedule_results) {
-  if (!IsStaticSchedResult(schedule_results)) {
+std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result) {
+  if (!IsStaticSchedResult(fused_schedule_result)) {
     return "";
   }
 
@@ -372,7 +395,7 @@ std::string codegen::TilingData::GenerateConst(const std::vector<ascir::Schedule
   const_gen_ss << "  uint32_t block_dim;" << std::endl;
   const_gen_ss << "  (void)AutofuseTiling(&" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
 
-  std::string g_str = Generate(schedule_results);
+  std::string g_str = Generate(fused_schedule_result);
   global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,
 
   const_gen_ss << pre_var_ss.str() << std::endl;     // 前置函数的调用，生成"const声明"放在这里

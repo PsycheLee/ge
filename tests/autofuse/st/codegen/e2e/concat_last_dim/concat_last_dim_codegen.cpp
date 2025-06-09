@@ -58,12 +58,14 @@ TEST_F(ConcatLastDimUT, ConcatLastDimCodegen) {
   std::fstream tiling_file(tiling_src_file_name, std::ios::out);
   std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-  ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString("concat_last_dim");
-  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-  InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
+  ascir::ScheduledResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results{schedule_result};
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString("concat_last_dim");
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  InitScheduleResultsByImplGraphs(test_impl_graphs, fused_schedule_result);
   codegen::CodegenResult result;
-  EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
+  EXPECT_EQ(codegen.Generate(fused_schedule_result, result), 0);
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;

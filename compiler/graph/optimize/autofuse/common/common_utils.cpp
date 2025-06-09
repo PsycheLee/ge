@@ -174,26 +174,26 @@ ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspa
   return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
 }
 
-bool IsStaticSchedResult(const std::vector<ascir::ScheduleResult> &schedule_results) {
-  for (auto &result : schedule_results) {
-    for (auto &var : result.origin_vars) {
-      GELOGD("var:%s, is_const:%d", var.Str().get(), static_cast<int32_t>(var.IsConstExpr()));
-      if (!var.IsConstExpr()) {
-        return false;
-      }
+bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result) {
+  for (auto &var : fused_schedule_result.origin_vars) {
+    GELOGD("var:%s, is_const:%d", var.Str().get(), static_cast<int32_t>(var.IsConstExpr()));
+    if (!var.IsConstExpr()) {
+      return false;
     }
   }
 
   return true;
 }
 
-bool IsEmptyTensorSence(const std::vector<ascir::ScheduleResult>& schedule_results)
+bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result)
 {
-  if (schedule_results.empty() || schedule_results[0].schedule_groups.empty() ||
-    schedule_results[0].schedule_groups[0].impl_graphs.empty()) {
+  if (fused_schedule_result.node_idx_to_scheduled_results.empty() ||
+      fused_schedule_result.node_idx_to_scheduled_results[0].empty() ||
+      fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.empty() ||
+      fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.empty()) {
     return false;
   }
-  for (const auto &node : schedule_results[0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
+  for (const auto &node : fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllNodes()) {
     if (node->GetType() == "Store") {
       GE_CHECK_NOTNULL_EXEC(node->GetOwnerComputeGraph(), return false;);
       auto attr = node->GetOwnerComputeGraph()->GetAttrsGroup<ge::AscGraphAttr>();

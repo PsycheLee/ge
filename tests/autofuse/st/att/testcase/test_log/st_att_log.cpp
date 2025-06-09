@@ -35,7 +35,7 @@ class TestAttLog : public ::testing::Test {
     config.gen_extra_infos = true;
     config.scenario_type = TilingScenarioType::ATT_TOOLS;
     config.tiling_data_type_name = "MMTilingData";
-    (void)ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos);
+    (void)ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos);
     generator.GenTilingCode(op_name, modelInfos, config);
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_attlog_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());

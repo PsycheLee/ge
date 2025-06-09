@@ -172,6 +172,25 @@ class ScheduleResult {
   static PyObject* _add_schedule_group(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
   static PyObject* _get_schedule_groups(PyObject* self_pyobject);
 };
+
+class FusedScheduledResult {
+ public:
+  struct Object {
+    PyObject_HEAD
+    ascir::FusedScheduledResult fused_schedule_result;
+  };
+
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
+
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int32_t Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+  static PyObject* GetInputNum(PyObject *self_pyobject);
+  static PyObject* GetOutputNum(PyObject *self_pyobject);
+  static PyObject* GetName(PyObject *self_pyobject);
+};
 }
 
 #endif

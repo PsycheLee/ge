@@ -24,14 +24,16 @@ TEST_F(TestCodegenTiling, NoWorkspaceTest) {
   std::vector<ascir::ImplGraph> impl_graphs;
   impl_graphs.push_back(graph0);
 
-  std::vector<ascir::ScheduleResult> schedule_results;
-  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
   ascir::ScheduleGroup schedule_group;
   schedule_group.impl_graphs = impl_graphs;
   schedule_result.schedule_groups.push_back(schedule_group);
   schedule_results.push_back(schedule_result);
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(schedule_results), "0");
+  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "0");
 }
 
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
@@ -66,15 +68,17 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
   std::vector<ascir::ImplGraph> impl_graphs;
   impl_graphs.push_back(graph0);
 
-  std::vector<ascir::ScheduleResult> schedule_results;
-  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
   ascir::ScheduleGroup schedule_group;
   schedule_group.impl_graphs = impl_graphs;
   schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_result.workspace_nodes.push_back(workspace_node);
   schedule_results.push_back(schedule_result);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(schedule_results), "(512 * Ceiling((Max(0, (2 * tiling->s0 * tiling->s1)) * Rational(1 , 512))))");
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.workspace_nodes.push_back(workspace_node);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "(512 * Ceiling((Max(0, (2 * tiling->s0 * tiling->s1)) * Rational(1 , 512))))");
 }
 
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
@@ -109,15 +113,17 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
   std::vector<ascir::ImplGraph> impl_graphs;
   impl_graphs.push_back(graph0);
 
-  std::vector<ascir::ScheduleResult> schedule_results;
-  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
   ascir::ScheduleGroup schedule_group;
   schedule_group.impl_graphs = impl_graphs;
   schedule_result.schedule_groups.push_back(schedule_group);
-  schedule_result.workspace_nodes.push_back(workspace_node);
   schedule_results.push_back(schedule_result);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(schedule_results), "1024");
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.workspace_nodes.push_back(workspace_node);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "1024");
 }
 
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
@@ -177,19 +183,21 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
   load1_node->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load1_node->outputs[0].attr.mem.tensor_id = 3;
 
-  std::vector<ascir::ScheduleResult> schedule_results;
-  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
   ascir::ScheduleGroup sch_groups0;
   ascir::ScheduleGroup sch_groups1;
   sch_groups0.impl_graphs = {graph0};
   sch_groups1.impl_graphs = {graph1};
   schedule_result.schedule_groups.push_back(sch_groups0);
   schedule_result.schedule_groups.push_back(sch_groups1);
-  schedule_result.workspace_nodes.push_back(workspace_node);
-  schedule_result.workspace_nodes.push_back(workspace1_node);
   schedule_results.push_back(schedule_result);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(schedule_results), "(512 * Ceiling((Max(0, (2 * tiling->schedule_result0_g1_tiling_data.s0 * tiling->schedule_result0_g1_tiling_data.s1)) * Rational(1 , 256))))");
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.workspace_nodes.push_back(workspace_node);
+  fused_schedule_result.workspace_nodes.push_back(workspace1_node);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "(512 * Ceiling((Max(0, (2 * tiling->graph0_result0_g1_tiling_data.s0 * tiling->graph0_result0_g1_tiling_data.s1)) * Rational(1 , 256))))");
 }
 
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
@@ -249,19 +257,21 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
   load1_node->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load1_node->outputs[0].attr.mem.tensor_id = 3;
 
-  std::vector<ascir::ScheduleResult> schedule_results;
-  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  ascir::ScheduledResult schedule_result;
   ascir::ScheduleGroup sch_groups0;
   ascir::ScheduleGroup sch_groups1;
   sch_groups0.impl_graphs = {graph0};
   sch_groups1.impl_graphs = {graph1};
   schedule_result.schedule_groups.push_back(sch_groups0);
   schedule_result.schedule_groups.push_back(sch_groups1);
-  schedule_result.workspace_nodes.push_back(workspace_node);
-  schedule_result.workspace_nodes.push_back(workspace1_node);
   schedule_results.push_back(schedule_result);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(schedule_results), "2048");
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.workspace_nodes.push_back(workspace_node);
+  fused_schedule_result.workspace_nodes.push_back(workspace1_node);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
+  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "2048");
 }
 
 TEST_F(TestCodegenTiling, GenSavePGOProcess_MultiGroup) {
@@ -413,16 +423,22 @@ TEST_F(TestCodegenTiling, EmptyTensorKernel) {
   store->outputs[0].attr.repeats = {z0.size};
   store->outputs[0].attr.strides = {ge::ops::One};
 
-  ::ascir::ScheduleResult schedule_result;
-  schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
-  schedule_result.input_nodes.push_back(x);
-  schedule_result.output_nodes.push_back(y);
+  ::ascir::ScheduledResult schedule_result;
   schedule_result.schedule_groups.resize(1);
   for (auto &schedule_group : schedule_result.schedule_groups) {
     schedule_group.impl_graphs.emplace_back(graph);
   }
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_results.push_back(schedule_result);
+  schedule_results.push_back(schedule_result);
+
+  ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
+  fused_schedule_result.input_nodes.push_back(x);
+  fused_schedule_result.output_nodes.push_back(y);
+  fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   const std::map<std::string, std::string> shape_info;
-  auto res = this->Generate({schedule_result, schedule_result}, shape_info);
+  auto res = this->Generate(fused_schedule_result, shape_info);
   std::string tiling_func_declare {"TilingFunc(gert::TilingSymbolEvalContext *context)\n{\n"};
   auto pos = res.find(tiling_func_declare) + tiling_func_declare.size();
   std::string expect_str {"  context->SetBlockDim(1);\n  *context->GetWorkspaceSizes(1) = 0;\n  return ge::GRAPH_SUCCESS;\n"};

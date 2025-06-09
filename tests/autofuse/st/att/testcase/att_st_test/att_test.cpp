@@ -44,7 +44,7 @@ TEST_F(TestAtt, test_generator)
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "MMTilingData";
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   
@@ -75,7 +75,7 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
   config.with_tiling_ctx= true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
 }
 
@@ -91,7 +91,7 @@ TEST_F(TestAtt, test_ceiling_generator)
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "CeilingTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ceiling.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());

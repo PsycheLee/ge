@@ -2,28 +2,32 @@
 #include "schedule_result.h"
 #include "ascendc_ir.h"
 
-void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph>& impl_graphs,
-  std::vector<ascir::ScheduleResult>& schedule_results) {
+void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
+                                     ascir::FusedScheduledResult &fused_schedule_result) {
   for (auto node : impl_graphs[0].GetAllNodes()) {
     if (node->GetType() == "Data") {
       int64_t index = -1;
       if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
         auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-        attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
+        attr.SetIndex(static_cast<int64_t>(fused_schedule_result.input_nodes.size()));
       }
-      schedule_results[0].input_nodes.emplace_back(node);
+      fused_schedule_result.input_nodes.emplace_back(node);
     } else if (node->GetType() == "Output") {
       int64_t index = -1;
       if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
         auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-        attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
+        attr.SetIndex(static_cast<int64_t>(fused_schedule_result.output_nodes.size()));
       }
-      schedule_results[0].output_nodes.emplace_back(node);
+      fused_schedule_result.output_nodes.emplace_back(node);
     } else if (node->GetType() == "Workspace") {
-      schedule_results[0].workspace_nodes.emplace_back(node);
+      fused_schedule_result.workspace_nodes.emplace_back(node);
     }
   }
-  schedule_results[0].schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
+  for (auto& schedule_results: fused_schedule_result.node_idx_to_scheduled_results) {
+    for (auto& schedule_result: schedule_results) {
+      schedule_result.schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
+    }
+  }
 }
 
 

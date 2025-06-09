@@ -28,28 +28,28 @@ TEST_P(E2E_LoadErfStore_Code, CalculateCorrect) {
 
   // Launch
   tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result0_g0_tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result0_g0_tiling_data.s0 = test_shape[0];
-  tiling_data.schedule_result0_g0_tiling_data.s1 = test_shape[1];
-  tiling_data.schedule_result0_g0_tiling_data.s2 = test_shape[2];
-  tiling_data.schedule_result1_g0_tiling_data.block_dim = block_dim;
-  tiling_data.schedule_result1_g0_tiling_data.s0 = test_shape[0];
-  tiling_data.schedule_result1_g0_tiling_data.s1 = test_shape[1];
-  tiling_data.schedule_result1_g0_tiling_data.s2 = test_shape[2];
+  tiling_data.graph0_result0_g0_tiling_data.block_dim = block_dim;
+  tiling_data.graph0_result0_g0_tiling_data.s0 = test_shape[0];
+  tiling_data.graph0_result0_g0_tiling_data.s1 = test_shape[1];
+  tiling_data.graph0_result0_g0_tiling_data.s2 = test_shape[2];
+  tiling_data.graph0_result1_g0_tiling_data.block_dim = block_dim;
+  tiling_data.graph0_result1_g0_tiling_data.s0 = test_shape[0];
+  tiling_data.graph0_result1_g0_tiling_data.s1 = test_shape[1];
+  tiling_data.graph0_result1_g0_tiling_data.s2 = test_shape[2];
   if (test_tiling.size() == 0U) { // tiling data 来源于tiling函数GetTiling
     GetTiling(tiling_data);
   } else { // tiling信息来源于测试用例入参
     tiling_data.block_dim = test_tiling[0];
-    tiling_data.schedule_result0_g0_tiling_data.block_dim = test_tiling[0];
-    tiling_data.schedule_result0_g0_tiling_data.z0z1Tb_size = test_tiling[1];
-    tiling_data.schedule_result0_g0_tiling_data.z1t_size = test_tiling[2];
-    tiling_data.schedule_result1_g0_tiling_data.block_dim = test_tiling[0];
-    tiling_data.schedule_result1_g0_tiling_data.z0z1Tb_size = test_tiling[1];
-    tiling_data.schedule_result1_g0_tiling_data.z1t_size = test_tiling[2];
+    tiling_data.graph0_result0_g0_tiling_data.block_dim = test_tiling[0];
+    tiling_data.graph0_result0_g0_tiling_data.z0z1Tb_size = test_tiling[1];
+    tiling_data.graph0_result0_g0_tiling_data.z1t_size = test_tiling[2];
+    tiling_data.graph0_result1_g0_tiling_data.block_dim = test_tiling[0];
+    tiling_data.graph0_result1_g0_tiling_data.z0z1Tb_size = test_tiling[1];
+    tiling_data.graph0_result1_g0_tiling_data.z1t_size = test_tiling[2];
   }
-  tiling_data.tiling_key = 0;
-  tiling_data.schedule_result0_g0_tiling_data.tiling_key = 0;
-  tiling_data.schedule_result1_g0_tiling_data.tiling_key = 0;
+  tiling_data.graph0_tiling_key = 0;
+  tiling_data.graph0_result0_g0_tiling_data.tiling_key = 0;
+  tiling_data.graph0_result1_g0_tiling_data.tiling_key = 0;
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
   ICPU_RUN_KF(load_erf_store, tiling_data.block_dim, (uint8_t *)x, (uint8_t *)y, nullptr, (uint8_t*)&tiling_data);

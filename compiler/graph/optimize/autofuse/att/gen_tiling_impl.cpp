@@ -161,7 +161,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     DurationInitGuard duration_init_guard(duration_level);
     std::vector<ModelInfo> model_info_list;
     GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, inner_options), "Get model info failed.");
-    GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_info_list),
+    GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_info_list),
                       "Init reuse schedule group failed");
     TilingCodeGenConfig generator_config;
     InitializeConfig(generator_config, inner_options);
@@ -182,15 +182,41 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
 
 bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results,
                              std::map<std::string, std::string> &options, std::string &tiling_func) {
-  GELOGI("Gen tiling for total [%zu] schedules for op [%s].", schedule_results.size(), op_name.c_str());
-  GE_ASSERT_TRUE(!schedule_results.empty(), "schedule results of %s empty.", op_name.c_str());
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  ascir::FusedScheduledResult fused_schedule_result;
+  for (const auto &scheduled_result : schedule_results) {
+    ascir::ScheduledResult scheduled_result_tmp{scheduled_result.schedule_groups, scheduled_result.score_func};
+    scheduled_results.emplace_back(scheduled_result_tmp);
+    if (fused_schedule_result.fused_graph_name.GetLength() == 0UL) {
+      fused_schedule_result.fused_graph_name = scheduled_result.fused_graph_name;
+      fused_schedule_result.input_nodes = scheduled_result.input_nodes;
+      fused_schedule_result.output_nodes = scheduled_result.output_nodes;
+    }
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  return GenTilingImplAutoFuseV3(op_name, fused_schedule_result, options, tiling_func);
+}
+
+bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
+                             std::map<std::string, std::string> &options, std::string &tiling_func) {
+  GE_ASSERT_TRUE(!fused_schedule_result.node_idx_to_scheduled_results.empty(), "fused schedule results of %s empty.",
+                 op_name.c_str());
+  size_t id = 0UL;
+  for (const auto &schedule_result : fused_schedule_result.node_idx_to_scheduled_results) {
+    GE_ASSERT_TRUE(!schedule_result.empty(), "schedule results of %s in asc graph[%zu] empty.", op_name.c_str(), id);
+    GELOGI("Gen tiling for total [%zu] schedules for op [%s].",
+           fused_schedule_result.node_idx_to_scheduled_results.size(), op_name.c_str());
+    id++;
+  }
   const auto duration_level = GetDurationLevel(options);
   DurationInitGuard duration_init_guard(duration_level);
+  // 四个层级的结构，分别是：
+  // asc graphs->schedule results->schedule groups->impl graphs
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists;
   if (options.find(kTilingDataTypeName) == options.cend()) {
-    std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists;
-    GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists),
+    GE_ASSERT_SUCCESS(GetAllSubImplGraphs(fused_schedule_result, all_graphs_lists),
                       "Get all sub impl graphs failed of op %s", op_name.c_str());
-    options[kTilingDataTypeName] = all_graphs_lists[0][0][0].GetName() + "TilingData";
+    options[kTilingDataTypeName] = all_graphs_lists[0][0][0][0].GetName() + "TilingData";
     GELOGD("Set tiling data type name %s", options[kTilingDataTypeName].c_str());
   }
   TilingCodeGenConfig generator_config;
@@ -202,9 +228,9 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   InitializeConfigByEnvOrIni(generator_config);
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GE_ASSERT_SUCCESS(GetModelInfoMap(schedule_results, options, all_model_infos));
-  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
+  FusedParsedScheduleResult fused_parsed_schedule_result;
+  GE_ASSERT_SUCCESS(GetModelInfoMap(fused_schedule_result, options, fused_parsed_schedule_result));
+  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, fused_parsed_schedule_result, generator_config, tiling_res));
   GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Get tiling func failed.");
   tiling_func = tiling_res[kTilingFuncIdentify];
   return true;
