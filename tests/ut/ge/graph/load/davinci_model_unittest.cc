@@ -9495,5 +9495,28 @@ TEST_F(UtestDavinciModel, InputBatchCopyFallbackFailedWithMergeH2DDisabled) {
   ge::GetThreadLocalContext().SetSessionOption({});
 }
 
+TEST_F(UtestDavinciModel, testConstructActiveMemBaseAddrs) {
+  DavinciModel davinci_model(0, nullptr);
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = 25600U + 32U; // random value for test
+  mem_allocation0.tensor_size = 25600U; // random value for test
+  mem_allocation0.logical_addr = 30902000U; // random value for test
+  mem_allocation0.type = MemAllocation::Type::INPUT;
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.allocation_ids_to_active_base_addr_ = new uint64_t[1];
+  davinci_model.allocation_ids_to_active_base_addr_[0] = 123456; // random value for test
+  davinci_model.ConstructActiveMemBaseAddrs();
+  EXPECT_EQ(davinci_model.allocation_ids_to_active_base_addr_[0], mem_allocation0.logical_addr);
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  davinci_model.ConstructActiveMemBaseAddrs();
+  EXPECT_EQ(davinci_model.allocation_ids_to_active_base_addr_[0], 0U);
+  davinci_model.logical_mem_allocations_[0].type = MemAllocation::Type::OUTPUT;
+  davinci_model.ConstructActiveMemBaseAddrs();
+  EXPECT_EQ(davinci_model.allocation_ids_to_active_base_addr_[0], 0U);
+  delete[] davinci_model.allocation_ids_to_active_base_addr_;
+  davinci_model.allocation_ids_to_active_base_addr_ = nullptr;
+}
 
 }  // namespace ge
