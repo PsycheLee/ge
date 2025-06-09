@@ -9,7 +9,7 @@
 
 #include "pne/data_flow_graph/data_flow_graph.h"
 #include "nlohmann/json.hpp"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/flow_graph/data_flow_attr_define.h"
@@ -131,7 +131,7 @@ Status DataFlowGraph::CheckAndFixDataFlowAttrs() const {
 Status DataFlowGraph::Initialize() {
   GE_CHECK_NOTNULL(root_graph_);
   graph_name_ = data_flow_scope_.empty() ? root_graph_->GetName() : data_flow_scope_ + "/" + root_graph_->GetName();
-  GE_TIMESTAMP_START(Initialize);
+  GE_TRACE_START(Initialize);
   GE_DUMP(root_graph_, "DataFlowGraph");
   GE_CHK_STATUS_RET(CheckAndFixDataFlowAttrs(), "Failed to check dataflow attrs for graph[%s].", graph_name_.c_str());
   PassManager pass_manager;
@@ -170,7 +170,7 @@ Status DataFlowGraph::Initialize() {
   }
 
   std::string trace_log = "Initialize dataflow graph[" + graph_name_ + "] during building";
-  GE_TIMESTAMP_EVENT_END(Initialize, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(Initialize, trace_log.c_str());
   return SUCCESS;
 }
 

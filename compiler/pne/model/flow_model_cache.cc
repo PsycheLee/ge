@@ -32,7 +32,7 @@
 #include "pne/flow_model_helper.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "common/file_constant_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/thread_pool.h"
 
 namespace ge {
@@ -455,7 +455,7 @@ bool FlowModelCache::TryLoadCompileResultFromCache(CacheCompileResult &cache_com
            static_cast<int32_t>(cache_enable_), static_cast<int32_t>(buildinfo_exist));
     return false;
   }
-  GE_TIMESTAMP_START(LoadCompileResult);
+  GE_TRACE_START(LoadCompileResult);
   bool match_cache = false;
   nlohmann::json json_obj;
   auto ret = ReadJsonFile(build_info_path_, json_obj);
@@ -475,7 +475,7 @@ bool FlowModelCache::TryLoadCompileResultFromCache(CacheCompileResult &cache_com
       GELOGE(FAILED, "Failed to read cache info from json file[%s], err msg[%s].", build_info_path_.c_str(), e.what());
       match_cache = false;
     }
-    GE_TIMESTAMP_EVENT_END(LoadCompileResult, "loading compile result cache");
+    GE_COMPILE_TRACE_TIMESTAMP_END(LoadCompileResult, "loading compile result cache");
   }
   return match_cache;
 }
@@ -506,7 +506,7 @@ Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refresh
   if (refreshed_models.empty()) {
     return SUCCESS;
   }
-  GE_TIMESTAMP_START(UpdateFlowModelCache);
+  GE_TRACE_START(UpdateFlowModelCache);
   size_t pool_size = refreshed_models.size() > kMaxUpdateCacheThreadPoolSize ?
                                                kMaxUpdateCacheThreadPoolSize :
                                                refreshed_models.size();
@@ -534,7 +534,7 @@ Status FlowModelCache::UpdateFlowModelCache(const std::set<PneModelPtr> &refresh
   for (auto &fut : fut_rets) {
     GE_CHK_STATUS_RET(fut.get(), "Failed to update model cache");
   }
-  GE_TIMESTAMP_EVENT_END(UpdateFlowModelCache, "Update flow model cache cost");
+  GE_COMPILE_TRACE_TIMESTAMP_END(UpdateFlowModelCache, "Update flow model cache cost");
   return SUCCESS;
 }
 
@@ -554,7 +554,7 @@ Status FlowModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_gra
     return SUCCESS;
   }
   flow_model = nullptr;
-  GE_TIMESTAMP_START(LoadFlowModel);
+  GE_TRACE_START(LoadFlowModel);
   std::string split_om_data_base_dir;
   GE_CHK_STATUS_RET(GetSplitOmDataBaseDir(split_om_data_base_dir), "Get split om data file dir failed.");
   GE_CHK_STATUS_RET(FlowModelHelper::LoadToFlowModel(cache_index_.cache_file_name, flow_model, split_om_data_base_dir),
@@ -575,7 +575,7 @@ Status FlowModelCache::TryLoadFlowModelFromCache(const ComputeGraphPtr &root_gra
   GE_CHK_STATUS_RET(UpdateFlowModelCache(refreshed_models), "Failed to update flow model cache");
 
   const std::string trace_log = "loading flow model cache by key[" + cache_index_.graph_key + "]";
-  GE_TIMESTAMP_EVENT_END(LoadFlowModel, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(LoadFlowModel, trace_log.c_str());
   GE_DISMISS_GUARD(record_var_desc);
   GELOGI("load flow model from cache file:%s success.", cache_index_.cache_file_name.c_str());
   return SUCCESS;

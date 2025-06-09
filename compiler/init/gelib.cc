@@ -14,7 +14,7 @@
 #include <string>
 
 #include "analyzer/analyzer.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/plugin/ge_util.h"
 #include "platform/platform_info.h"
 #include "common/platform_info_util.h"
@@ -91,7 +91,7 @@ static std::shared_ptr<GELib> instancePtr_ = nullptr;
 // Initial each module of GE, if one failed, release all
 Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   GEEVENT("[GEPERFTRACE] GE Init Start");
-  GE_TIMESTAMP_START(GELibInitializePrepare);
+  GE_TRACE_START(GELibInitializePrepare);
   // Multiple initializations are not allowed
   instancePtr_ = MakeShared<GELib>();
   if (instancePtr_ == nullptr) {
@@ -156,8 +156,8 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
     new_options[OPTION_HOST_ENV_CPU] = cpu_iter->second;
   }
 
-  GE_TIMESTAMP_EVENT_END(GELibInitializePrepare, "GELib::InitializePrepare");
-  GE_TIMESTAMP_START(Init);
+  GE_INIT_TRACE_TIMESTAMP_END(GELibInitializePrepare, "GELib::InitializePrepare");
+  GE_TRACE_START(Init);
   ret = instancePtr_->InnerInitialize(new_options);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][GeLib]GeLib initial failed.");
@@ -167,7 +167,7 @@ Status GELib::Initialize(const std::map<std::string, std::string> &options) {
   }
   // init ccm while ge init, ge serial init and finalize several times in a process in some cases
   OpBinaryCache::GetInstance().GetNodeCcm()->Initialize();
-  GE_TIMESTAMP_EVENT_END(Init, "GELib::Initialize");
+  GE_INIT_TRACE_TIMESTAMP_END(Init, "GELib::Initialize");
   return SUCCESS;
 }
 
@@ -184,9 +184,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   const std::string path_base = GetModelPath();
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);
   GELOGI("GE System initial.");
-  GE_TIMESTAMP_START(SystemInitialize);
+  GE_TRACE_START(SystemInitialize);
   Status initSystemStatus = SystemInitialize(options);
-  GE_TIMESTAMP_EVENT_END(SystemInitialize, "InnerInitialize::SystemInitialize");
+  GE_INIT_TRACE_TIMESTAMP_END(SystemInitialize, "InnerInitialize::SystemInitialize");
   if (initSystemStatus != SUCCESS) {
     GELOGE(initSystemStatus, "[Init][GESystem]GE system initial failed.");
     RollbackInit();
@@ -208,9 +208,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kEngineInit);
-  GE_TIMESTAMP_START(ProcessNodeEngine);
+  GE_TRACE_START(ProcessNodeEngine);
   Status initProcessNodeEngineStatus = ProcessNodeEngineManager::GetInstance().Initialize(options);
-  GE_TIMESTAMP_EVENT_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
+  GE_INIT_TRACE_TIMESTAMP_END(ProcessNodeEngine, "InnerInitialize::ProcessNodeEngine");
   if (initProcessNodeEngineStatus != SUCCESS) {
     GELOGE(initProcessNodeEngineStatus, "[Init][EngineManager]GE process node engine manager initial failed.");
     REPORT_CALL_ERROR("E19999", "Process node engine manager initial failed.");
@@ -219,9 +219,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   GELOGI("engineManager initial.");
-  GE_TIMESTAMP_START(EngineInitialize);
+  GE_TRACE_START(EngineInitialize);
   Status initEmStatus = DNNEngineManager::GetInstance().Initialize(options);
-  GE_TIMESTAMP_EVENT_END(EngineInitialize, "InnerInitialize::EngineInitialize");
+  GE_INIT_TRACE_TIMESTAMP_END(EngineInitialize, "InnerInitialize::EngineInitialize");
   if (initEmStatus != SUCCESS) {
     GELOGE(initEmStatus, "[Init][EngineManager]GE engine manager initial failed.");
     REPORT_CALL_ERROR("E19999", "EngineManager initialize failed.");
@@ -231,9 +231,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
 
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsKernelInit);
   GELOGI("opsManager initial.");
-  GE_TIMESTAMP_START(OpsManagerInitialize);
+  GE_TRACE_START(OpsManagerInitialize);
   Status initOpsStatus = OpsKernelManager::GetInstance().Initialize(options);
-  GE_TIMESTAMP_EVENT_END(OpsManagerInitialize, "InnerInitialize::OpsManagerInitialize");
+  GE_INIT_TRACE_TIMESTAMP_END(OpsManagerInitialize, "InnerInitialize::OpsManagerInitialize");
   if (initOpsStatus != SUCCESS) {
     GELOGE(initOpsStatus, "[Init][OpsManager]GE ops manager initial failed.");
     REPORT_CALL_ERROR("E19999", "OpsManager initialize failed.");
@@ -243,9 +243,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
 
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOpsKernelBuilderInit);
   GELOGI("opsBuilderManager initial.");
-  GE_TIMESTAMP_START(OpsKernelBuilderManagerInitialize);
+  GE_TRACE_START(OpsKernelBuilderManagerInitialize);
   Status initOpsBuilderStatus = OpsKernelBuilderManager::Instance().Initialize(options, path_base);
-  GE_TIMESTAMP_EVENT_END(OpsKernelBuilderManagerInitialize, "InnerInitialize::OpsKernelBuilderManager");
+  GE_INIT_TRACE_TIMESTAMP_END(OpsKernelBuilderManagerInitialize, "InnerInitialize::OpsKernelBuilderManager");
   if (initOpsBuilderStatus != SUCCESS) {
     GELOGE(initOpsBuilderStatus, "[Init][OpsKernelBuilderManager]GE ops builder manager initial failed.");
     REPORT_CALL_ERROR("E19999", "OpsBuilderManager initialize failed.");
@@ -254,9 +254,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   GELOGI("Start to initialize HostCpuEngine");
-  GE_TIMESTAMP_START(HostCpuEngineInitialize);
+  GE_TRACE_START(HostCpuEngineInitialize);
   Status initHostCpuEngineStatus = HostCpuEngine::GetInstance().Initialize(path_base);
-  GE_TIMESTAMP_EVENT_END(HostCpuEngineInitialize, "InnerInitialize::HostCpuEngineInitialize");
+  GE_INIT_TRACE_TIMESTAMP_END(HostCpuEngineInitialize, "InnerInitialize::HostCpuEngineInitialize");
   if (initHostCpuEngineStatus != SUCCESS) {
     GELOGE(initHostCpuEngineStatus, "[Init][HostCpuEngine]Failed to initialize HostCpuEngine.");
     REPORT_CALL_ERROR("E19999", "HostCpuEngine initialize failed.");
@@ -265,9 +265,9 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   GELOGI("Start to init Analyzer!");
-  GE_TIMESTAMP_START(AnalyzerInitialize);
+  GE_TRACE_START(AnalyzerInitialize);
   Status init_analyzer_status = ge::Analyzer::GetInstance()->Initialize();
-  GE_TIMESTAMP_EVENT_END(AnalyzerInitialize, "InnerInitialize::AnalyzerInitialize");
+  GE_INIT_TRACE_TIMESTAMP_END(AnalyzerInitialize, "InnerInitialize::AnalyzerInitialize");
   if (init_analyzer_status != SUCCESS) {
     GELOGE(init_analyzer_status, "[Init][Analyzer]Failed to initialize Analyzer.");
     REPORT_CALL_ERROR("E19999", "ge::Analyzer initialize failed.");

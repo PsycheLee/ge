@@ -11,7 +11,7 @@
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
 #include "common/file_constant_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/context/local_context.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/ge_global_options.h"
@@ -780,7 +780,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
       std::string pne_id = PNE_ID_NPU;
       (void)AttrUtils::GetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
       (void)AttrUtils::SetStr(graph, ATTR_NAME_DATA_FLOW_DATA_FLOW_SCOPE, data_flow_graph.GetDataFlowScope());
-      GE_TIMESTAMP_START(BuildDataFlowSubGraph);
+      GE_TRACE_START(BuildDataFlowSubGraph);
       FlowModelCache sub_flow_model_cache;
       GE_CHK_STATUS_RET(sub_flow_model_cache.InitSubmodelCache(graph, cache_dir, graph_key),
                         "Failed to init subgraphs flow model cache, graph[%s].", graph_name.c_str());
@@ -824,7 +824,7 @@ Status FlowModelBuilder::BuildDataFlowSubGraphs(const DataFlowGraph &data_flow_g
                           graph_name.c_str());
       }
       std::string trace_log = "building data flow subgraph[" + graph_name + "], pne=" + pne_id;
-      GE_TIMESTAMP_EVENT_END(BuildDataFlowSubGraph, trace_log.c_str());
+      GE_COMPILE_TRACE_TIMESTAMP_END(BuildDataFlowSubGraph, trace_log.c_str());
       return SUCCESS;
     };
     std::future<Status> f = thread_pool.commit(func);
@@ -842,7 +842,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
                                             const std::map<std::string, std::string> &options,
                                             const FlowModelPtr &flow_model, const CacheParam &cache_param,
                                             const DataFlowGraphParam &df_param) {
-  GE_TIMESTAMP_START(BuildDataFlowGraph);
+  GE_TRACE_START(BuildDataFlowGraph);
   DataFlowGraph data_flow_graph(root_graph, df_param.df_scope, cache_param.enable_cache,
                                 cache_param.manual_check, df_param.df_depth);
   GE_CHK_STATUS_RET_NOLOG(data_flow_graph.Initialize());
@@ -875,7 +875,7 @@ Status FlowModelBuilder::BuildDataFlowGraph(ComputeGraphPtr &root_graph,
   GE_CHK_STATUS_RET(RemoveDataFlowSubgraphs(flow_model, cache_param),
                     "Remove all subgraphs from dataflow root graph failed.");
   std::string trace_log = "building data flow graph[" + root_graph->GetName() + "]";
-  GE_TIMESTAMP_EVENT_END(BuildDataFlowGraph, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildDataFlowGraph, trace_log.c_str());
   return SUCCESS;
 }
 

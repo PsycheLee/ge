@@ -12,7 +12,7 @@
 #include "init/gelib.h"
 #include "proto/optimizer_priority.pb.h"
 #include "common/proto_util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "external/graph/types.h"
 
@@ -73,10 +73,10 @@ Status OpsKernelManager::Initialize(const std::map<std::string, std::string> &in
   GetExternalEnginePath(extern_engine_path, options);
   GELOGI("OPTION_EXEC_EXTERN_PLUGIN_PATH=%s.", extern_engine_path.c_str());
   op_tiling_manager_.LoadSo();
-  GE_TIMESTAMP_START(LoadPluginManagerSo);
+  GE_TRACE_START(LoadPluginManagerSo);
   Status ret = plugin_manager_.LoadSo(extern_engine_path, func_check_list);
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ret, "OpsKernelManager::Initialize failed for not find any valid so file.");
-  GE_TIMESTAMP_EVENT_END(LoadPluginManagerSo, "OpsKernelManager::LoadPluginManagerSo");
+  GE_INIT_TRACE_TIMESTAMP_END(LoadPluginManagerSo, "OpsKernelManager::LoadPluginManagerSo");
   initialize_ = options;
   GE_CHK_BOOL_RET_STATUS(
       (plugin_manager_.InvokeAll<std::map<std::string, std::string> &, Status>(kInitialize, initialize_) == SUCCESS),
