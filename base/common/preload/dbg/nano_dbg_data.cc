@@ -338,10 +338,11 @@ Status NanoDbgData::AddDbgMemInfo(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_o
   const auto weight_size = PreModelUtils::GetWeightSize(op_desc);
 
   NanoDbgMemInfoDesc dbg_mem = {};
-  dbg_mem.input_mem_size = static_cast<uint64_t>(std::accumulate(input_size.begin(), input_size.end(), 0));
-  dbg_mem.output_mem_size = static_cast<uint64_t>(std::accumulate(output_size.begin(), output_size.end(), 0));
-  dbg_mem.workspace_mem_size = static_cast<uint64_t>(std::accumulate(workspace_size.begin(), workspace_size.end(), 0));
-  dbg_mem.weight_mem_size = static_cast<uint64_t>(std::accumulate(weight_size.begin(), weight_size.end(), 0));
+  dbg_mem.input_mem_size = static_cast<uint64_t>(std::accumulate(input_size.begin(), input_size.end(), 0LL));
+  dbg_mem.output_mem_size = static_cast<uint64_t>(std::accumulate(output_size.begin(), output_size.end(), 0LL));
+  dbg_mem.workspace_mem_size =
+      static_cast<uint64_t>(std::accumulate(workspace_size.begin(), workspace_size.end(), 0LL));
+  dbg_mem.weight_mem_size = static_cast<uint64_t>(std::accumulate(weight_size.begin(), weight_size.end(), 0LL));
   dbg_mem.total_mem_size =
       dbg_mem.input_mem_size + dbg_mem.output_mem_size + dbg_mem.workspace_mem_size + dbg_mem.weight_mem_size;
   dbg_op.mem_info_list.emplace_back(dbg_mem);
