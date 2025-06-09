@@ -124,7 +124,7 @@ void TestConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
     tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_stride);
     tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_stride);
     tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_stride);
-    tpipe.InitBuffer(tmp, 8 * 1024);
+    tpipe.InitBuffer(tmp, sizeof(T) * 8 * 1024);
 
     auto l_x1 = x1buf.Get<T>();
     auto l_x2 = x2buf.Get<T>();
@@ -188,7 +188,8 @@ TEST(TestApiConcat, Test_concat_last_axis) {
     {{15, 31}, {15, 129}, {15, 160}},
     {{15, 300}, {15, 129}, {15, 429}},
     {{23, 1}, {23, 127}, {23, 128}},
-    {{48, 10}, {48, 1}, {48, 11}}
+    {{48, 10}, {48, 1}, {48, 11}},
+    {{33, 13}, {33, 17}, {33, 30}},
     };
   for (auto idx = 0; idx < shape.size(); idx++) {
     TestConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1], shape[idx][2]);
@@ -320,7 +321,7 @@ void Test8inputConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
     tpipe.InitBuffer(x7buf, sizeof(T) * first_axis_size * x7_stride);
     tpipe.InitBuffer(x8buf, sizeof(T) * first_axis_size * x8_stride);
     tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_stride);
-    tpipe.InitBuffer(tmp, 16 * 1024);
+    tpipe.InitBuffer(tmp, 4 * 16 * 1024);
 
     auto l_x1 = x1buf.Get<T>();
     auto l_x2 = x2buf.Get<T>();
@@ -396,13 +397,16 @@ TEST(TestApiConcat, Test_8input_concat_last_axis) {
     {{16, 5}, {16, 1}, {16, 13}, {16, 2}, {16, 17}, {16, 9}, {16, 1}, {16, 1},},
     {{31, 7}, {31, 104}, {31, 13}, {31, 2}, {31, 105}, {31, 9}, {31, 1}, {31, 1},},
     {{5, 5}, {5, 1}, {5, 13}, {5, 2}, {5, 17}, {5, 9}, {5, 1}, {5, 1},},
-    {{32, 5}, {32, 1}, {32, 13}, {32, 130}, {32, 17}, {32, 9}, {32, 1}, {32, 103},},
+    {{32, 5}, {32, 1}, {32, 13}, {32, 65}, {32, 17}, {32, 9}, {32, 1}, {32, 51},},
     {{15, 15}, {32, 224}, {32, 13}, {32, 2}, {32, 225}, {32, 9}, {32, 1}, {32, 1},},
-    {{15, 5}, {15, 1}, {15, 13}, {15, 300}, {15, 270}, {15, 9}, {15, 1}, {15, 1},},
-    {{17, 31}, {17, 256}, {17, 1}, {17, 32}, {17, 270}, {17, 9}, {17, 1}, {17, 1},},
+    {{15, 5}, {15, 1}, {15, 13}, {15, 150}, {15, 135}, {15, 9}, {15, 1}, {15, 1},},
+    {{17, 31}, {17, 128}, {17, 1}, {17, 32}, {17, 135}, {17, 9}, {17, 1}, {17, 1},},
     {{17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1},},
     {{2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115},},
     {{16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32},},
+    {{33, 13}, {33, 17}, {33, 1}, {33, 17}, {33, 8}, {33, 8}, {33, 8}, {33, 8},},
+    {{3, 1}, {3, 1}, {3, 1}, {3, 1}, {3, 16}, {3, 16}, {3, 16}, {3, 16},},
+    {{1, 8}, {1, 257}, {1, 257}, {1, 12}, {1, 383}, {1, 2}, {1, 1}, {1, 170},},
   };
   for (auto idx = 0; idx < shape.size(); idx++) {
     Test8inputConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1],

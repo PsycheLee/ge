@@ -19,6 +19,7 @@ namespace ge {
 namespace ascir {
 
 constexpr int32_t TWO = 2;
+constexpr int32_t FOUR = 4;
 
 constexpr int32_t BASIC_TMP_SIZE = 16384;
 constexpr int32_t MAX_TMP_SIZE = 65536;
@@ -32,10 +33,10 @@ constexpr int32_t ALIGNSIZE8 = 8;
 constexpr int32_t ALIGNSIZE16 = 16;
 constexpr int32_t ALIGNSIZE32 = 32;
 
-constexpr int32_t ALIGNPAD_8 = 22;
-constexpr int32_t ALIGNPAD_4 = 22;
-constexpr int32_t ALIGNPAD_2 = 30;
-constexpr int32_t ALIGNPAD_1 = 62;
+constexpr int32_t ALIGNPAD_8 = 29;
+constexpr int32_t ALIGNPAD_4 = 29;
+constexpr int32_t ALIGNPAD_2 = 45;
+constexpr int32_t ALIGNPAD_1 = 93;
 
 constexpr int32_t TMPSIZEOF8_4 = 128;
 constexpr int32_t TMPSIZEOF2 = 64;
@@ -75,14 +76,17 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
     auto typeSize = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
     Expression minTempSize = ge::Symbol(0);
     if (typeSize == TYPESIZEEQ8) { 
-        minTempSize = (sym::Align(ge::Symbol(TWO) * maxAxisSize, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_8)) *
-          ge::Symbol(TMPSIZEOF8_4);
+        minTempSize = (sym::Align(ge::Symbol(FOUR) * maxAxisSize, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_8)) *
+            ge::Symbol(TMPSIZEOF8_4);
     } else if (typeSize == TYPESIZEEQ4) {
-        minTempSize = (sym::Align(maxAxisSize, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_4)) * ge::Symbol(TMPSIZEOF8_4);
+        minTempSize = (sym::Align(ge::Symbol(TWO) * maxAxisSize, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_4)) *
+            ge::Symbol(TMPSIZEOF8_4);
     } else if (typeSize == TYPESIZEEQ2) {
-        minTempSize = (sym::Align(maxAxisSize , ALIGNSIZE16) + ge::Symbol(ALIGNPAD_2)) * ge::Symbol(TMPSIZEOF2);
+        minTempSize = (sym::Align(ge::Symbol(TWO) * maxAxisSize , ALIGNSIZE16) + ge::Symbol(ALIGNPAD_2)) *
+            ge::Symbol(TMPSIZEOF2);
     } else if (typeSize == TYPESIZEEQ1) {
-        minTempSize = (sym::Align(maxAxisSize , ALIGNSIZE32) + ge::Symbol(ALIGNPAD_1)) * ge::Symbol(TMPSIZEOF1);
+        minTempSize = (sym::Align(ge::Symbol(TWO) * maxAxisSize , ALIGNSIZE32) + ge::Symbol(ALIGNPAD_1)) *
+            ge::Symbol(TMPSIZEOF1);
     }
     minTempSize = sym::Max(ge::Symbol(BASIC_TMP_SIZE), minTempSize);
     minTempSize = sym::Min(ge::Symbol(MAX_TMP_SIZE), minTempSize);

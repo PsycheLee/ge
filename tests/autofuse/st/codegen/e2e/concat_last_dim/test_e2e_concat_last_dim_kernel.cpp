@@ -79,6 +79,6 @@ TEST_P(E2E_ConcatLastDim_Code, ConcatLastDim) {
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_ConcatLastDim_Code,
     ::testing::Values(
       std::pair<std::vector<int>, std::vector<int>>{{31, 17, 31, 6}, {1 , 1, 31}},
-      std::pair<std::vector<int>, std::vector<int>>{{128, 7, 128, 97}, {8 , 1, 16}}));
+      std::pair<std::vector<int>, std::vector<int>>{{128, 7, 128, 37}, {8, 1, 16}}));
 
 

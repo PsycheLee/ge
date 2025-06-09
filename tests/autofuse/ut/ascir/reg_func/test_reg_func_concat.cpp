@@ -188,7 +188,8 @@
      std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
-     Expression minTempSize = sym::Min(ge::Symbol(65536), sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), s2), 8) + ge::Symbol(22)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
+     Expression minTempSize = sym::Min(ge::Symbol(65536),
+      sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), s2), 8) + ge::Symbol(29)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -203,7 +204,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 8) + ge::Symbol(22)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
+      sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 8) + ge::Symbol(29)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -218,7 +219,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), s2), 16) + ge::Symbol(30)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(2)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), s2), 16) + ge::Symbol(45)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(2)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -233,7 +234,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 16) + ge::Symbol(30)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(2)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 16) + ge::Symbol(45)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(2)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -248,7 +249,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), s2), 32) + ge::Symbol(62)) * ge::Symbol(16) * ge::Symbol(3) * ge::Symbol(1)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), s2), 32) + ge::Symbol(93)) * ge::Symbol(16) * ge::Symbol(3) * ge::Symbol(1)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -263,7 +264,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 32) + ge::Symbol(62)) * ge::Symbol(16) * ge::Symbol(3) * ge::Symbol(1)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 32) + ge::Symbol(93)) * ge::Symbol(16) * ge::Symbol(3) * ge::Symbol(1)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -278,7 +279,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), s2), 8) + ge::Symbol(22)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(4) * sym::Max(ge::Symbol(0), s2), 8) + ge::Symbol(29)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
@@ -293,7 +294,7 @@
      std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
      ASSERT_EQ(result.size(), 1);
      Expression minTempSize = sym::Min(ge::Symbol(65536),
-       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(2) * sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 8) + ge::Symbol(22)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
+       sym::Max(ge::Symbol(16384), (sym::Align(ge::Symbol(4) * sym::Max(ge::Symbol(0), sym::Mul(s2, s1)), 8) + ge::Symbol(29)) * ge::Symbol(16) * ge::Symbol(2) * ge::Symbol(4)));
      ASSERT_EQ(result[0]->size, minTempSize);
      ASSERT_EQ(result[0]->life_time_axis_id, -1);
  }
