@@ -1202,7 +1202,7 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
 }
 
 void HybridModelRtV2Executor::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
-  // input.data_buf = input_data.blobs[i]
+  GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
   output.dsts.emplace_back(input.mem_addr);
   output.srcs.emplace_back(input.data_buf.data);
   output.sizes.emplace_back(input.data_buf.length);
@@ -1298,7 +1298,6 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
     } else {
       MemBlock *mem_block_to_keep = nullptr;
       if (run_ctx_.enable_input_batch_cpy_) {
-        GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
         GE_CHECK_LE(input_data.blobs[i].length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
         const auto data_size = ((input_data.blobs[i].length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
         auto mem_block = allocator->Malloc(data_size);
@@ -1308,7 +1307,6 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
         input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
         if (input_data.blobs[i].length <= 0) {
           GELOGD("Skip input[%zu] with length %zu, no need to execute rtMemcpy.", i, input_data.blobs[i].length);
-          idx++;
           input_mem_block.emplace_back(mem_block_to_keep);
           continue;
         }
