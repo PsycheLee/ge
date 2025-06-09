@@ -844,9 +844,10 @@ TEST_F(LoopApiUT, StorePackNullInput) {
     auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
     EXPECT_EQ(result_box.Readable(),                                  \
               "tmp0 = ops.Load(\"data0:0\")\n"                        \
-              "tmp1 = ops." #LOOPOP                                   \
-              "(tmp0, tmp0)\n"                                        \
-              "tmp2 = ops.Store(\"Reciprocal_0:0\", tmp1)\n");        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops." #LOOPOP                                   \
+              "(tmp1, tmp1)\n"                                        \
+              "tmp3 = ops.Store(\"Reciprocal_0:0\", tmp2)\n");        \
   }
 
 #define TEST_F_LOOP_INST3(LOOPOP)                                     \
@@ -867,9 +868,11 @@ TEST_F(LoopApiUT, StorePackNullInput) {
     auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
     EXPECT_EQ(result_box.Readable(),                                  \
               "tmp0 = ops.Load(\"data0:0\")\n"                        \
-              "tmp1 = ops." #LOOPOP                                   \
-              "(tmp0, tmp0, tmp0)\n"                                  \
-              "tmp2 = ops.Store(\"Reciprocal_0:0\", tmp1)\n");        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops.Load(\"data0:0\")\n"                        \
+              "tmp3 = ops." #LOOPOP                                   \
+              "(tmp2, tmp2, tmp2)\n"                                  \
+              "tmp4 = ops.Store(\"Reciprocal_0:0\", tmp3)\n");        \
   }
 
 #define TEST_F_LOOP_INST4(LOOPOP)                                     \
@@ -890,9 +893,12 @@ TEST_F(LoopApiUT, StorePackNullInput) {
     auto result_box = loop::Store(tmp->GetOutDataAnchor(0), tmp_box); \
     EXPECT_EQ(result_box.Readable(),                                  \
               "tmp0 = ops.Load(\"data0:0\")\n"                        \
-              "tmp1 = ops." #LOOPOP                                   \
-              "(tmp0, tmp0, tmp0, tmp0)\n"                            \
-              "tmp2 = ops.Store(\"Reciprocal_0:0\", tmp1)\n");        \
+              "tmp1 = ops.Load(\"data0:0\")\n"                        \
+              "tmp2 = ops.Load(\"data0:0\")\n"                        \
+              "tmp3 = ops.Load(\"data0:0\")\n"                        \
+              "tmp4 = ops." #LOOPOP                                   \
+              "(tmp3, tmp3, tmp3, tmp3)\n"                            \
+              "tmp5 = ops.Store(\"Reciprocal_0:0\", tmp4)\n");        \
   }
 
 #define TEST_F_LOOP_DTYPE_INST1(LOOPOP)                               \

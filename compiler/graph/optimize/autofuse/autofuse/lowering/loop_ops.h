@@ -84,6 +84,7 @@ class LoopOp {
     GE_WARN_ASSERT(false, "LoopOp %s can not reindex", Type().c_str());
   }
   [[nodiscard]] virtual const std::string &Type() const = 0;
+  [[nodiscard]] virtual LoopOpPtr CloneImpl() const = 0;
   virtual graphStatus RealizeImpl() {
     GE_WARN_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
@@ -106,6 +107,13 @@ class LoopOp {
     return inputs_;
   }
 
+  [[nodiscard]] LoopOpPtr Clone() const {
+    auto op = CloneImpl();
+    for (size_t i = 0U; i < inputs_.size(); ++i) {
+      op->inputs_[i] = op->inputs_[i]->Clone();
+    }
+    return op;
+  }
  protected:
   graphStatus Realize() {
     return RealizeImpl();
@@ -133,6 +141,9 @@ class LoopVar {
     return op_ != nullptr;
   }
 
+  LoopVar Clone() const {
+    return op_ ? LoopVar(op_->Clone()) : LoopVar();
+  }
  private:
   LoopOpPtr op_;
 };
@@ -160,6 +171,9 @@ class PointwiseOp : public LoopOp {
     return type_;
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<PointwiseOp>(*this);
+  };
  private:
   std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     if (readable_) {
@@ -208,6 +222,9 @@ class LoadOp : public LoopOp {
     return {src_, dst_};
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<LoadOp>(*this);
+  };
  private:
   const ge::OutDataAnchor *src_;
   const ge::InDataAnchor *dst_;
@@ -236,6 +253,10 @@ class LoadGatherOp : public LoopOp {
     const static std::string kType = "ops.LoadGather";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<LoadGatherOp>(*this);
+  };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
@@ -288,6 +309,10 @@ class StoreOp : public LoopOp {
     const static std::string kType = "ops.Store";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreOp>(*this);
+  };
 
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
@@ -352,6 +377,10 @@ class StoreReductionOp : public ReductionBaseOp {
     const static std::string kType = "ops.StoreReduction";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreReductionOp>(*this);
+  };
 
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
@@ -418,6 +447,10 @@ class StoreConcatOp : public LoopOp {
     return kType;
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreConcatOp>(*this);
+  };
+
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
@@ -461,6 +494,10 @@ class ReduceThenBroadcastOp : public ReductionBaseOp {
     return kType;
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<ReduceThenBroadcastOp>(*this);
+  };
+
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
     ss << "ops." << ReduceTypeToString(reduce_type_) << "Broadcast(" << var_names[0] << ", dim=" << reduce_dim_ << ")";
@@ -484,6 +521,10 @@ class ScalarOp : public LoopOp {
     const static std::string kType = "ops.Scalar";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<ScalarOp>(*this);
+  };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     static_cast<void>(var_names);
@@ -526,6 +567,10 @@ class BroadcastOp : public LoopOp {
     return kType;
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<BroadcastOp>(*this);
+  };
+
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override;
 
  private:
@@ -555,6 +600,10 @@ class PermuteOp : public LoopOp {
     const static std::string kType = "ops.Permute";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<PermuteOp>(*this);
+  };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
@@ -597,6 +646,10 @@ class SqueezeOp : public LoopOp {
     return kType;
   }
 
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<SqueezeOp>(*this);
+  };
+
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
     ss << Type() << "(" << var_names[0] << ", " << removed_dim_ << ")";
@@ -629,6 +682,10 @@ class UnsqueezeOp : public LoopOp {
     const static std::string kType = "ops.Unsqueeze";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<UnsqueezeOp>(*this);
+  };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
@@ -675,6 +732,10 @@ public:
     const static std::string kType = "ops.StoreStridedSlice";
     return kType;
   }
+
+  [[nodiscard]] LoopOpPtr CloneImpl() const override {
+    return std::make_shared<StoreStridedSliceOp>(*this);
+  };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;

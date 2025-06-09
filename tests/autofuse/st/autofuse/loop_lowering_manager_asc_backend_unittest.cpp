@@ -222,7 +222,9 @@ TEST_F(LoopLoweringToAscBackendUT, ComplexCseOnlyComputNode) {
   cg->FindNode("SquaredDifference_1")->GetOpDesc()->SetType("SquaredDifferenceStub");
   auto add = cg->FindNode("Add_2");
 
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  LoweringConfig config;
+  config.max_loop_loads = 8U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
@@ -264,7 +266,9 @@ TEST_F(LoopLoweringToAscBackendUT, ComplexCseBothComputeAndLoad) {
   cg->FindNode("SquaredDifference_1")->GetOpDesc()->SetType("SquaredDifferenceStub");
   auto add = cg->FindNode("Add_2");
 
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  LoweringConfig config;
+  config.max_loop_loads = 8U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
@@ -1877,17 +1881,20 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleReluGrad) {
   auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"gradients:0\")\n"
-            "tmp1 = ops.Load(\"features:0\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-            "tmp6 = ops.Gt(tmp1, tmp3)\n"
-            "tmp7 = ops.Where(tmp6, tmp5, tmp3)\n"
-            "tmp8 = ops.Mul(tmp0, tmp7)\n"
-            "tmp9 = ops.Store(\"ReluGrad_0:0\", tmp8)\n");
+          "tmp0 = ops.Load(\"gradients:0\")\n"
+          "tmp1 = ops.Load(\"features:0\")\n"
+          "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+          "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+          "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+          "tmp5 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+          "tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+          "tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
+          "tmp8 = ops.Gt(tmp1, tmp5)\n"
+          "tmp9 = ops.Where(tmp8, tmp7, tmp5)\n"
+          "tmp10 = ops.Mul(tmp0, tmp9)\n"
+          "tmp11 = ops.Store(\"ReluGrad_0:0\", tmp10)\n");
 }
+
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleRsqrtGrad) {
   [this]() {
@@ -5461,6 +5468,42 @@ tmp5.attr = {axis = [0, 1], repeats = [1, 1], strides = [0, 0]}
 tmp6 = ascir.Store(Store_0, [tmp5])
 tmp6.attr = {axis = [0, 1], repeats = [1, 1], strides = [0, 0]}
 tmp7 = ascir.Output(Output_0, [tmp6])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleClipByValueConstScalar) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"28", "28"});
+    auto min = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{1.0});
+    min.SetSymbolShape({});
+    auto max = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{2.0});
+    max.SetSymbolShape({});
+    auto expanddims = es::ClipByValue(data0, min, max);
+    expanddims.SetSymbolShape({"28", "28"});
+    es_graph_->SetOutput(expanddims, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto expanddims = cg->FindNode("ClipByValue_2");
+  ASSERT_NE(expanddims, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(expanddims->GetOutDataAnchor(0));
+  auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:28, 1:28])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Scalar(Scalar_1, [])
+tmp4 = ascir.ClipByValue(ClipByValue_0, [tmp1, tmp2, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [28, 28], strides = [28, 1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 

@@ -467,7 +467,9 @@ TEST_F(LoopAscIrLowerPrunerUT, TestNoExtraDataOutputAfterCanFuseLiftingBothWithM
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ge::AscIrLowerer lowerer;
+  AutoFuseConfig::MutableLoweringConfig().max_fused_loop_loads = 8U;
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  AutoFuseConfig::MutableLoweringConfig().max_fused_loop_loads = 4U;
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Data(data1, [])

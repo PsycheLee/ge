@@ -37,13 +37,15 @@ graphStatus LoopOp::Dfs(const LoopOp *start, const std::function<graphStatus(con
 }
 
 graphStatus LoopOp::StrictTopoExecute(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func) {
-  std::map<int64_t, const LoopOp *> loop_ops;
+  std::map<int64_t, vector<const LoopOp *>> loop_ops;
   Dfs(start, [&loop_ops](const LoopOp *op) -> graphStatus {
-    loop_ops[op->Id()] = op;
+    loop_ops[op->Id()].emplace_back(op);
     return GRAPH_SUCCESS;
   });
   for (const auto &item : loop_ops) {
-    GE_WARN_ASSERT_GRAPH_SUCCESS(func(item.second));
+    for (const auto &op : item.second) {
+      GE_WARN_ASSERT_GRAPH_SUCCESS(func(op));
+    }
   }
   return GRAPH_SUCCESS;
 }
@@ -51,8 +53,9 @@ graphStatus LoopOp::StrictTopoExecute(const LoopOp *start, const std::function<g
 [[nodiscard]] std::string LoopOp::Readable() const {
   std::stringstream ss;
   std::map<const LoopOp *, std::string> op_var_names;
-  StrictTopoExecute(this, [&ss, &op_var_names](const LoopOp *op) -> graphStatus {
-    const std::string var_name = "tmp" + std::to_string(op_var_names.size());
+  size_t tmpNum = 0U;
+  StrictTopoExecute(this, [&ss, &op_var_names, &tmpNum](const LoopOp *op) -> graphStatus {
+    const std::string var_name = "tmp" + std::to_string(tmpNum++);
     std::vector<std::string> var_names;
     var_names.reserve(op->inputs_.size());
     for (const auto &input : op->inputs_) {
@@ -203,6 +206,9 @@ graphStatus StoreOp::RealizeImpl() {
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
+    if (!result.IsValid()) {
+      GELOGW("Compute failed");
+    }
     GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;

@@ -214,7 +214,7 @@ class KernelBox {
     if (IsRealizedPersistent() || IsExternKernel()) {
       return LoopVar(std::make_shared<LoadOp>(target_, dst.get()));
     }
-    return Var();
+    return Var().Clone();
   }
 
   const ge::OutDataAnchor *TargetBuffer() const {

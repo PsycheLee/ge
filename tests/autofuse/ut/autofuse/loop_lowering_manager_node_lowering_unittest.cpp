@@ -1038,8 +1038,9 @@ TEST_F(LoopNodeLoweringUT, SquareLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Mul(tmp0, tmp0)\n"
-            "tmp2 = ops.Store(\"Square_0:0\", tmp1)\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Mul(tmp1, tmp1)\n"
+            "tmp3 = ops.Store(\"Square_0:0\", tmp2)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, SquaredDifferenceLowering) {
@@ -1063,10 +1064,13 @@ TEST_F(LoopNodeLoweringUT, SquaredDifferenceLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.Sub(tmp0, tmp1)\n"
-            "tmp3 = ops.Mul(tmp2, tmp2)\n"
-            "tmp4 = ops.Store(\"SquaredDifference_0:0\", tmp3)\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Load(\"data1:0\")\n"
+            "tmp4 = ops.Sub(tmp1, tmp3)\n"
+            "tmp5 = ops.Sub(tmp1, tmp3)\n"
+            "tmp6 = ops.Mul(tmp5, tmp5)\n"
+            "tmp7 = ops.Store(\"SquaredDifference_0:0\", tmp6)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, SquaredDifferenceWithBroadcastLowering) {
@@ -1090,11 +1094,15 @@ TEST_F(LoopNodeLoweringUT, SquaredDifferenceWithBroadcastLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Broadcast(tmp0, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
-            "tmp2 = ops.Load(\"data1:0\")\n"
-            "tmp3 = ops.Sub(tmp1, tmp2)\n"
-            "tmp4 = ops.Mul(tmp3, tmp3)\n"
-            "tmp5 = ops.Store(\"SquaredDifference_0:0\", tmp4)\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Broadcast(tmp1, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
+            "tmp3 = ops.Broadcast(tmp1, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Load(\"data1:0\")\n"
+            "tmp5 = ops.Load(\"data1:0\")\n"
+            "tmp6 = ops.Sub(tmp3, tmp5)\n"
+            "tmp7 = ops.Sub(tmp3, tmp5)\n"
+            "tmp8 = ops.Mul(tmp7, tmp7)\n"
+            "tmp9 = ops.Store(\"SquaredDifference_0:0\", tmp8)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, CastLowering) {
@@ -1158,8 +1166,9 @@ TEST_F(LoopNodeLoweringUT, SquareSumV1Lowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"x:0\")\n"
-            "tmp1 = ops.Mul(tmp0, tmp0)\n"
-            "tmp2 = ops.StoreReduction(\"SquareSumV1_0:0\", ops.Sum(tmp1, \"[d0, d1, d2]->[1, 1, d2]\"))\n");
+            "tmp1 = ops.Load(\"x:0\")\n"
+            "tmp2 = ops.Mul(tmp1, tmp1)\n"
+            "tmp3 = ops.StoreReduction(\"SquareSumV1_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[1, 1, d2]\"))\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringBiasAddGrad) {
@@ -1231,13 +1240,27 @@ TEST_F(LoopNodeLoweringUT, LoweringConfusionSoftmaxGrad) {
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"grad:0\")\n"
             "tmp1 = ops.Load(\"x:0\")\n"
-            "tmp2 = ops.Exp(tmp1)\n"
-            "tmp3 = ops.SumBroadcast(tmp2, dim=2)\n"
-            "tmp4 = ops.Div(tmp2, tmp3)\n"
-            "tmp5 = ops.Mul(tmp4, tmp4)\n"
-            "tmp6 = ops.Sub(tmp4, tmp5)\n"
-            "tmp7 = ops.Mul(tmp0, tmp6)\n"
-            "tmp8 = ops.Store(\"ConfusionSoftmaxGrad_0:0\", tmp7)\n");
+            "tmp2 = ops.Load(\"x:0\")\n"
+            "tmp3 = ops.Load(\"x:0\")\n"
+            "tmp4 = ops.Load(\"x:0\")\n"
+            "tmp5 = ops.Load(\"x:0\")\n"
+            "tmp6 = ops.Load(\"x:0\")\n"
+            "tmp7 = ops.Exp(tmp6)\n"
+            "tmp8 = ops.Exp(tmp6)\n"
+            "tmp9 = ops.Exp(tmp6)\n"
+            "tmp10 = ops.Exp(tmp6)\n"
+            "tmp11 = ops.Exp(tmp6)\n"
+            "tmp12 = ops.Exp(tmp6)\n"
+            "tmp13 = ops.SumBroadcast(tmp12, dim=2)\n"
+            "tmp14 = ops.SumBroadcast(tmp12, dim=2)\n"
+            "tmp15 = ops.SumBroadcast(tmp12, dim=2)\n"
+            "tmp16 = ops.Div(tmp12, tmp15)\n"
+            "tmp17 = ops.Div(tmp12, tmp15)\n"
+            "tmp18 = ops.Div(tmp12, tmp15)\n"
+            "tmp19 = ops.Mul(tmp18, tmp18)\n"
+            "tmp20 = ops.Sub(tmp18, tmp19)\n"
+            "tmp21 = ops.Mul(tmp0, tmp20)\n"
+            "tmp22 = ops.Store(\"ConfusionSoftmaxGrad_0:0\", tmp21)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2Neg) {
@@ -1333,13 +1356,15 @@ TEST_F(LoopNodeLoweringUT, LoweringReluGrad) {
             "tmp0 = ops.Load(\"gradients:0\")\n"
             "tmp1 = ops.Load(\"features:0\")\n"
             "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-            "tmp6 = ops.Gt(tmp1, tmp3)\n"
-            "tmp7 = ops.Where(tmp6, tmp5, tmp3)\n"
-            "tmp8 = ops.Mul(tmp0, tmp7)\n"
-            "tmp9 = ops.Store(\"ReluGrad_0:0\", tmp8)\n");
+            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+            "tmp5 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+            "tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+            "tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
+            "tmp8 = ops.Gt(tmp1, tmp5)\n"
+            "tmp9 = ops.Where(tmp8, tmp7, tmp5)\n"
+            "tmp10 = ops.Mul(tmp0, tmp9)\n"
+            "tmp11 = ops.Store(\"ReluGrad_0:0\", tmp10)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringRsqrtGrad) {
@@ -1363,14 +1388,15 @@ TEST_F(LoopNodeLoweringUT, LoweringRsqrtGrad) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"y:0\")\n"
-            "tmp1 = ops.Load(\"dy:0\")\n"
-            "tmp2 = ops.Sqrt(tmp0)\n"
-            "tmp3 = ops.Scalar(\"DT_FLOAT(-0.5)\")\n"
-            "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-            "tmp5 = ops.Mul(tmp0, tmp2)\n"
-            "tmp6 = ops.Mul(tmp4, tmp5)\n"
-            "tmp7 = ops.Mul(tmp1, tmp6)\n"
-            "tmp8 = ops.Store(\"RsqrtGrad_0:0\", tmp7)\n");
+            "tmp1 = ops.Load(\"y:0\")\n"
+            "tmp2 = ops.Load(\"dy:0\")\n"
+            "tmp3 = ops.Sqrt(tmp1)\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(-0.5)\")\n"
+            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp6 = ops.Mul(tmp1, tmp3)\n"
+            "tmp7 = ops.Mul(tmp5, tmp6)\n"
+            "tmp8 = ops.Mul(tmp2, tmp7)\n"
+            "tmp9 = ops.Store(\"RsqrtGrad_0:0\", tmp8)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringMuls) {
@@ -1575,12 +1601,15 @@ TEST_F(LoopNodeLoweringUT, LoweringDivNoNan) {
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Eq(tmp1, tmp3)\n"
-            "tmp5 = ops.Div(tmp0, tmp1)\n"
-            "tmp6 = ops.Where(tmp4, tmp3, tmp5)\n"
-            "tmp7 = ops.Store(\"DivNoNan_0:0\", tmp6)\n");
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp6 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp7 = ops.Eq(tmp2, tmp6)\n"
+            "tmp8 = ops.Div(tmp0, tmp2)\n"
+            "tmp9 = ops.Where(tmp7, tmp6, tmp8)\n"
+            "tmp10 = ops.Store(\"DivNoNan_0:0\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
@@ -1629,19 +1658,22 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp5 = ops.Gt(tmp1, tmp3)\n"
-            "tmp6 = ops.Le(tmp1, tmp3)\n"
-            "tmp7 = ops.Cast(tmp5, DT_FLOAT)\n"
-            "tmp8 = ops.Cast(tmp6, DT_FLOAT)\n"
-            "tmp9 = ops.Mul(tmp0, tmp7)\n"
-            "tmp10 = ops.Mul(tmp0, tmp8)\n"
-            "tmp11 = ops.Mul(tmp10, tmp4)\n"
-            "tmp12 = ops.Add(tmp9, tmp11)\n"
-            "tmp13 = ops.Store(\"LeakyReluGrad_0:0\", tmp12)\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Load(\"data1:0\")\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+            "tmp5 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp6 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp7 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp8 = ops.Gt(tmp3, tmp6)\n"
+            "tmp9 = ops.Le(tmp3, tmp6)\n"
+            "tmp10 = ops.Cast(tmp8, DT_FLOAT)\n"
+            "tmp11 = ops.Cast(tmp9, DT_FLOAT)\n"
+            "tmp12 = ops.Mul(tmp1, tmp10)\n"
+            "tmp13 = ops.Mul(tmp1, tmp11)\n"
+            "tmp14 = ops.Mul(tmp13, tmp7)\n"
+            "tmp15 = ops.Add(tmp12, tmp14)\n"
+            "tmp16 = ops.Store(\"LeakyReluGrad_0:0\", tmp15)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LogLowering) {
@@ -1990,24 +2022,27 @@ TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering) {
   ASSERT_FALSE(asc_kernel.IsExternKernel());
   EXPECT_EQ(asc_kernel.Readable(),"tmp0 = ops.Load(\"accum:0\")\n"
 "tmp1 = ops.Load(\"grad:0\")\n"
-"tmp2 = ops.Mul(tmp1, tmp1)\n"
-"tmp3 = ops.Add(tmp0, tmp2)\n"
-"tmp4 = ops.Load(\"var:0\")\n"
-"tmp5 = ops.Load(\"lr:0\")\n"
-"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Rsqrt(tmp3)\n"
-"tmp8 = ops.Mul(tmp6, tmp1)\n"
-"tmp9 = ops.Mul(tmp8, tmp7)\n"
-"tmp10 = ops.Sub(tmp4, tmp9)\n"
-"tmp11 = ops.Store(\"ApplyAdagradD_0:0\", tmp10)\n");
+"tmp2 = ops.Load(\"grad:0\")\n"
+"tmp3 = ops.Load(\"grad:0\")\n"
+"tmp4 = ops.Mul(tmp3, tmp3)\n"
+"tmp5 = ops.Add(tmp0, tmp4)\n"
+"tmp6 = ops.Load(\"var:0\")\n"
+"tmp7 = ops.Load(\"lr:0\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
+"tmp9 = ops.Rsqrt(tmp5)\n"
+"tmp10 = ops.Mul(tmp8, tmp3)\n"
+"tmp11 = ops.Mul(tmp10, tmp9)\n"
+"tmp12 = ops.Sub(tmp6, tmp11)\n"
+"tmp13 = ops.Store(\"ApplyAdagradD_0:0\", tmp12)\n");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   ASSERT_FALSE(asc_kernel1.IsExternKernel());
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"accum:0\")\n"
 "tmp1 = ops.Load(\"grad:0\")\n"
-"tmp2 = ops.Mul(tmp1, tmp1)\n"
-"tmp3 = ops.Add(tmp0, tmp2)\n"
-"tmp4 = ops.Store(\"ApplyAdagradD_0:1\", tmp3)\n");
+"tmp2 = ops.Load(\"grad:0\")\n"
+"tmp3 = ops.Mul(tmp2, tmp2)\n"
+"tmp4 = ops.Add(tmp0, tmp3)\n"
+"tmp5 = ops.Store(\"ApplyAdagradD_0:1\", tmp4)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering1) {
@@ -2091,69 +2126,84 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering) {
   ASSERT_FALSE(asc_kernel.IsExternKernel());
   EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"var:0\")\n"
 "tmp1 = ops.Load(\"m:0\")\n"
-"tmp2 = ops.Load(\"v:0\")\n"
-"tmp3 = ops.Load(\"beta2_powerr:0\")\n"
-"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-"tmp5 = ops.Load(\"lr:0\")\n"
+"tmp2 = ops.Load(\"m:0\")\n"
+"tmp3 = ops.Load(\"v:0\")\n"
+"tmp4 = ops.Load(\"v:0\")\n"
+"tmp5 = ops.Load(\"beta2_powerr:0\")\n"
 "tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Load(\"beta1:0\")\n"
+"tmp7 = ops.Load(\"lr:0\")\n"
 "tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Load(\"beta2:0\")\n"
-"tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
-"tmp11 = ops.Load(\"epsilon:0\")\n"
-"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
-"tmp13 = ops.Load(\"grad:0\")\n"
-"tmp14 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp15 = ops.Broadcast(tmp14, \"[]->[d0, d1, d2]\")\n"
-"tmp16 = ops.Sub(tmp13, tmp1)\n"
-"tmp17 = ops.Sub(tmp15, tmp8)\n"
-"tmp18 = ops.Mul(tmp17, tmp16)\n"
-"tmp19 = ops.Add(tmp1, tmp18)\n"
-"tmp20 = ops.Sub(tmp15, tmp8)\n"
-"tmp21 = ops.Sub(tmp15, tmp4)\n"
-"tmp22 = ops.Sqrt(tmp21)\n"
-"tmp23 = ops.Div(tmp22, tmp20)\n"
-"tmp24 = ops.Mul(tmp6, tmp23)\n"
-"tmp25 = ops.Mul(tmp13, tmp13)\n"
-"tmp26 = ops.Sub(tmp25, tmp2)\n"
-"tmp27 = ops.Sub(tmp15, tmp10)\n"
-"tmp28 = ops.Mul(tmp27, tmp26)\n"
-"tmp29 = ops.Add(tmp2, tmp28)\n"
-"tmp30 = ops.Sqrt(tmp29)\n"
-"tmp31 = ops.Add(tmp12, tmp30)\n"
-"tmp32 = ops.Div(tmp19, tmp31)\n"
-"tmp33 = ops.Mul(tmp24, tmp32)\n"
-"tmp34 = ops.Sub(tmp0, tmp33)\n"
-"tmp35 = ops.Store(\"ApplyAdamD_0:0\", tmp34)\n");
+"tmp9 = ops.Load(\"beta1:0\")\n"
+"tmp10 = ops.Load(\"beta1:0\")\n"
+"tmp11 = ops.Broadcast(tmp10, \"[]->[d0, d1, d2]\")\n"
+"tmp12 = ops.Broadcast(tmp10, \"[]->[d0, d1, d2]\")\n"
+"tmp13 = ops.Load(\"beta2:0\")\n"
+"tmp14 = ops.Broadcast(tmp13, \"[]->[d0, d1, d2]\")\n"
+"tmp15 = ops.Load(\"epsilon:0\")\n"
+"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
+"tmp17 = ops.Load(\"grad:0\")\n"
+"tmp18 = ops.Load(\"grad:0\")\n"
+"tmp19 = ops.Load(\"grad:0\")\n"
+"tmp20 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp21 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp22 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp23 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp24 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
+"tmp25 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
+"tmp26 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
+"tmp27 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
+"tmp28 = ops.Sub(tmp19, tmp2)\n"
+"tmp29 = ops.Sub(tmp27, tmp12)\n"
+"tmp30 = ops.Mul(tmp29, tmp28)\n"
+"tmp31 = ops.Add(tmp2, tmp30)\n"
+"tmp32 = ops.Sub(tmp27, tmp12)\n"
+"tmp33 = ops.Sub(tmp27, tmp6)\n"
+"tmp34 = ops.Sqrt(tmp33)\n"
+"tmp35 = ops.Div(tmp34, tmp32)\n"
+"tmp36 = ops.Mul(tmp8, tmp35)\n"
+"tmp37 = ops.Mul(tmp19, tmp19)\n"
+"tmp38 = ops.Sub(tmp37, tmp4)\n"
+"tmp39 = ops.Sub(tmp27, tmp14)\n"
+"tmp40 = ops.Mul(tmp39, tmp38)\n"
+"tmp41 = ops.Add(tmp4, tmp40)\n"
+"tmp42 = ops.Sqrt(tmp41)\n"
+"tmp43 = ops.Add(tmp16, tmp42)\n"
+"tmp44 = ops.Div(tmp31, tmp43)\n"
+"tmp45 = ops.Mul(tmp36, tmp44)\n"
+"tmp46 = ops.Sub(tmp0, tmp45)\n"
+"tmp47 = ops.Store(\"ApplyAdamD_0:0\", tmp46)\n");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   ASSERT_FALSE(asc_kernel1.IsExternKernel());
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
-"tmp1 = ops.Load(\"beta1:0\")\n"
-"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-"tmp3 = ops.Load(\"grad:0\")\n"
-"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-"tmp6 = ops.Sub(tmp3, tmp0)\n"
-"tmp7 = ops.Sub(tmp5, tmp2)\n"
-"tmp8 = ops.Mul(tmp7, tmp6)\n"
-"tmp9 = ops.Add(tmp0, tmp8)\n"
-"tmp10 = ops.Store(\"ApplyAdamD_0:1\", tmp9)\n");
+"tmp1 = ops.Load(\"m:0\")\n"
+"tmp2 = ops.Load(\"beta1:0\")\n"
+"tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+"tmp4 = ops.Load(\"grad:0\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Sub(tmp4, tmp1)\n"
+"tmp8 = ops.Sub(tmp6, tmp3)\n"
+"tmp9 = ops.Mul(tmp8, tmp7)\n"
+"tmp10 = ops.Add(tmp1, tmp9)\n"
+"tmp11 = ops.Store(\"ApplyAdamD_0:1\", tmp10)\n");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
   ASSERT_FALSE(asc_kernel2.IsExternKernel());
   EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
-"tmp1 = ops.Load(\"beta2:0\")\n"
-"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-"tmp3 = ops.Load(\"grad:0\")\n"
-"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-"tmp6 = ops.Mul(tmp3, tmp3)\n"
-"tmp7 = ops.Sub(tmp6, tmp0)\n"
-"tmp8 = ops.Sub(tmp5, tmp2)\n"
-"tmp9 = ops.Mul(tmp8, tmp7)\n"
-"tmp10 = ops.Add(tmp0, tmp9)\n"
-"tmp11 = ops.Store(\"ApplyAdamD_0:2\", tmp10)\n");
+"tmp1 = ops.Load(\"v:0\")\n"
+"tmp2 = ops.Load(\"beta2:0\")\n"
+"tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+"tmp4 = ops.Load(\"grad:0\")\n"
+"tmp5 = ops.Load(\"grad:0\")\n"
+"tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
+"tmp8 = ops.Mul(tmp5, tmp5)\n"
+"tmp9 = ops.Sub(tmp8, tmp1)\n"
+"tmp10 = ops.Sub(tmp7, tmp3)\n"
+"tmp11 = ops.Mul(tmp10, tmp9)\n"
+"tmp12 = ops.Add(tmp1, tmp11)\n"
+"tmp13 = ops.Store(\"ApplyAdamD_0:2\", tmp12)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
@@ -2196,73 +2246,95 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
   ASSERT_FALSE(asc_kernel.IsExternKernel());
   EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"var:0\")\n"
 "tmp1 = ops.Load(\"m:0\")\n"
-"tmp2 = ops.Load(\"v:0\")\n"
-"tmp3 = ops.Load(\"beta2_powerr:0\")\n"
-"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-"tmp5 = ops.Load(\"lr:0\")\n"
+"tmp2 = ops.Load(\"m:0\")\n"
+"tmp3 = ops.Load(\"v:0\")\n"
+"tmp4 = ops.Load(\"v:0\")\n"
+"tmp5 = ops.Load(\"beta2_powerr:0\")\n"
 "tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Load(\"beta1:0\")\n"
+"tmp7 = ops.Load(\"lr:0\")\n"
 "tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Load(\"beta2:0\")\n"
-"tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
-"tmp11 = ops.Load(\"epsilon:0\")\n"
-"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
-"tmp13 = ops.Load(\"grad:0\")\n"
-"tmp14 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp15 = ops.Broadcast(tmp14, \"[]->[d0, d1, d2]\")\n"
-"tmp16 = ops.Sub(tmp13, tmp1)\n"
-"tmp17 = ops.Sub(tmp15, tmp8)\n"
-"tmp18 = ops.Mul(tmp17, tmp16)\n"
-"tmp19 = ops.Add(tmp1, tmp18)\n"
-"tmp20 = ops.Sub(tmp15, tmp8)\n"
-"tmp21 = ops.Sub(tmp15, tmp4)\n"
-"tmp22 = ops.Sqrt(tmp21)\n"
-"tmp23 = ops.Div(tmp22, tmp20)\n"
-"tmp24 = ops.Mul(tmp6, tmp23)\n"
-"tmp25 = ops.Mul(tmp13, tmp13)\n"
-"tmp26 = ops.Sub(tmp25, tmp2)\n"
-"tmp27 = ops.Sub(tmp15, tmp10)\n"
-"tmp28 = ops.Mul(tmp27, tmp26)\n"
-"tmp29 = ops.Add(tmp2, tmp28)\n"
-"tmp30 = ops.Sqrt(tmp29)\n"
-"tmp31 = ops.Add(tmp12, tmp30)\n"
-"tmp32 = ops.Sub(tmp15, tmp8)\n"
-"tmp33 = ops.Mul(tmp32, tmp13)\n"
-"tmp34 = ops.Mul(tmp19, tmp8)\n"
-"tmp35 = ops.Add(tmp34, tmp33)\n"
-"tmp36 = ops.Div(tmp35, tmp31)\n"
-"tmp37 = ops.Mul(tmp24, tmp36)\n"
-"tmp38 = ops.Sub(tmp0, tmp37)\n"
-"tmp39 = ops.Store(\"ApplyAdamD_0:0\", tmp38)\n");
+"tmp9 = ops.Load(\"beta1:0\")\n"
+"tmp10 = ops.Load(\"beta1:0\")\n"
+"tmp11 = ops.Load(\"beta1:0\")\n"
+"tmp12 = ops.Load(\"beta1:0\")\n"
+"tmp13 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
+"tmp14 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
+"tmp15 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
+"tmp16 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
+"tmp17 = ops.Load(\"beta2:0\")\n"
+"tmp18 = ops.Broadcast(tmp17, \"[]->[d0, d1, d2]\")\n"
+"tmp19 = ops.Load(\"epsilon:0\")\n"
+"tmp20 = ops.Broadcast(tmp19, \"[]->[d0, d1, d2]\")\n"
+"tmp21 = ops.Load(\"grad:0\")\n"
+"tmp22 = ops.Load(\"grad:0\")\n"
+"tmp23 = ops.Load(\"grad:0\")\n"
+"tmp24 = ops.Load(\"grad:0\")\n"
+"tmp25 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp26 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp27 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp28 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp29 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp30 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
+"tmp31 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
+"tmp32 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
+"tmp33 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
+"tmp34 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
+"tmp35 = ops.Sub(tmp24, tmp2)\n"
+"tmp36 = ops.Sub(tmp34, tmp16)\n"
+"tmp37 = ops.Mul(tmp36, tmp35)\n"
+"tmp38 = ops.Add(tmp2, tmp37)\n"
+"tmp39 = ops.Sub(tmp34, tmp16)\n"
+"tmp40 = ops.Sub(tmp34, tmp6)\n"
+"tmp41 = ops.Sqrt(tmp40)\n"
+"tmp42 = ops.Div(tmp41, tmp39)\n"
+"tmp43 = ops.Mul(tmp8, tmp42)\n"
+"tmp44 = ops.Mul(tmp24, tmp24)\n"
+"tmp45 = ops.Sub(tmp44, tmp4)\n"
+"tmp46 = ops.Sub(tmp34, tmp18)\n"
+"tmp47 = ops.Mul(tmp46, tmp45)\n"
+"tmp48 = ops.Add(tmp4, tmp47)\n"
+"tmp49 = ops.Sqrt(tmp48)\n"
+"tmp50 = ops.Add(tmp20, tmp49)\n"
+"tmp51 = ops.Sub(tmp34, tmp16)\n"
+"tmp52 = ops.Mul(tmp51, tmp24)\n"
+"tmp53 = ops.Mul(tmp38, tmp16)\n"
+"tmp54 = ops.Add(tmp53, tmp52)\n"
+"tmp55 = ops.Div(tmp54, tmp50)\n"
+"tmp56 = ops.Mul(tmp43, tmp55)\n"
+"tmp57 = ops.Sub(tmp0, tmp56)\n"
+"tmp58 = ops.Store(\"ApplyAdamD_0:0\", tmp57)\n");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   ASSERT_FALSE(asc_kernel1.IsExternKernel());
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
-"tmp1 = ops.Load(\"beta1:0\")\n"
-"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-"tmp3 = ops.Load(\"grad:0\")\n"
-"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-"tmp6 = ops.Sub(tmp3, tmp0)\n"
-"tmp7 = ops.Sub(tmp5, tmp2)\n"
-"tmp8 = ops.Mul(tmp7, tmp6)\n"
-"tmp9 = ops.Add(tmp0, tmp8)\n"
-"tmp10 = ops.Store(\"ApplyAdamD_0:1\", tmp9)\n");
+"tmp1 = ops.Load(\"m:0\")\n"
+"tmp2 = ops.Load(\"beta1:0\")\n"
+"tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+"tmp4 = ops.Load(\"grad:0\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Sub(tmp4, tmp1)\n"
+"tmp8 = ops.Sub(tmp6, tmp3)\n"
+"tmp9 = ops.Mul(tmp8, tmp7)\n"
+"tmp10 = ops.Add(tmp1, tmp9)\n"
+"tmp11 = ops.Store(\"ApplyAdamD_0:1\", tmp10)\n");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
   ASSERT_FALSE(asc_kernel2.IsExternKernel());
   EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
-"tmp1 = ops.Load(\"beta2:0\")\n"
-"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-"tmp3 = ops.Load(\"grad:0\")\n"
-"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-"tmp6 = ops.Mul(tmp3, tmp3)\n"
-"tmp7 = ops.Sub(tmp6, tmp0)\n"
-"tmp8 = ops.Sub(tmp5, tmp2)\n"
-"tmp9 = ops.Mul(tmp8, tmp7)\n"
-"tmp10 = ops.Add(tmp0, tmp9)\n"
-"tmp11 = ops.Store(\"ApplyAdamD_0:2\", tmp10)\n");
+"tmp1 = ops.Load(\"v:0\")\n"
+"tmp2 = ops.Load(\"beta2:0\")\n"
+"tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+"tmp4 = ops.Load(\"grad:0\")\n"
+"tmp5 = ops.Load(\"grad:0\")\n"
+"tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
+"tmp8 = ops.Mul(tmp5, tmp5)\n"
+"tmp9 = ops.Sub(tmp8, tmp1)\n"
+"tmp10 = ops.Sub(tmp7, tmp3)\n"
+"tmp11 = ops.Mul(tmp10, tmp9)\n"
+"tmp12 = ops.Add(tmp1, tmp11)\n"
+"tmp13 = ops.Store(\"ApplyAdamD_0:2\", tmp12)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ApplyGradientDescentLowering) {
@@ -2392,8 +2464,9 @@ TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
-"tmp1 = ops.Mul(tmp0, tmp0)\n"
-"tmp2 = ops.StoreReduction(\"BNTrainingReduce_0:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3]->[d3]\"))\n");
+"tmp1 = ops.Load(\"x:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.StoreReduction(\"BNTrainingReduce_0:1\", ops.Sum(tmp2, \"[d0, d1, d2, d3]->[d3]\"))\n");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr1->GetOutDataAnchor(0));
   EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"x1:0\")\n"
@@ -2401,8 +2474,9 @@ TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
 
   loop::KernelBox asc_kernel3 = ge::loop::GetKernelBox(nodeptr1->GetOutDataAnchor(1));
   EXPECT_EQ(asc_kernel3.Readable(), "tmp0 = ops.Load(\"x1:0\")\n"
-"tmp1 = ops.Mul(tmp0, tmp0)\n"
-"tmp2 = ops.StoreReduction(\"BNTrainingReduce_1:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3]->[d1]\"))\n");
+"tmp1 = ops.Load(\"x1:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.StoreReduction(\"BNTrainingReduce_1:1\", ops.Sum(tmp2, \"[d0, d1, d2, d3]->[d1]\"))\n");
 
   loop::KernelBox asc_kernel4 = ge::loop::GetKernelBox(nodeptr2->GetOutDataAnchor(0));
   EXPECT_EQ(asc_kernel4.Readable(), "tmp0 = ops.Load(\"x2:0\")\n"
@@ -2410,8 +2484,9 @@ TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
 
   loop::KernelBox asc_kernel5 = ge::loop::GetKernelBox(nodeptr2->GetOutDataAnchor(1));
   EXPECT_EQ(asc_kernel5.Readable(), "tmp0 = ops.Load(\"x2:0\")\n"
-"tmp1 = ops.Mul(tmp0, tmp0)\n"
-"tmp2 = ops.StoreReduction(\"BNTrainingReduce_2:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4]->[d4]\"))\n");
+"tmp1 = ops.Load(\"x2:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.StoreReduction(\"BNTrainingReduce_2:1\", ops.Sum(tmp2, \"[d0, d1, d2, d3, d4]->[d4]\"))\n");
 
   loop::KernelBox asc_kernel6 = ge::loop::GetKernelBox(nodeptr3->GetOutDataAnchor(0));
   EXPECT_EQ(asc_kernel6.Readable(), "tmp0 = ops.Load(\"x3:0\")\n"
@@ -2419,8 +2494,9 @@ TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
 
   loop::KernelBox asc_kernel7 = ge::loop::GetKernelBox(nodeptr3->GetOutDataAnchor(1));
   EXPECT_EQ(asc_kernel7.Readable(), "tmp0 = ops.Load(\"x3:0\")\n"
-"tmp1 = ops.Mul(tmp0, tmp0)\n"
-"tmp2 = ops.StoreReduction(\"BNTrainingReduce_3:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4, d5]->[d2, d5]\"))\n");
+"tmp1 = ops.Load(\"x3:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.StoreReduction(\"BNTrainingReduce_3:1\", ops.Sum(tmp2, \"[d0, d1, d2, d3, d4, d5]->[d2, d5]\"))\n");
 
   loop::KernelBox asc_kernel8 = ge::loop::GetKernelBox(nodeptr4->GetOutDataAnchor(0));
   EXPECT_EQ(asc_kernel8.Readable(), "tmp0 = ops.Load(\"x4:0\")\n"
@@ -2428,8 +2504,9 @@ TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
 
   loop::KernelBox asc_kernel9 = ge::loop::GetKernelBox(nodeptr4->GetOutDataAnchor(1));
   EXPECT_EQ(asc_kernel9.Readable(), "tmp0 = ops.Load(\"x4:0\")\n"
-"tmp1 = ops.Mul(tmp0, tmp0)\n"
-"tmp2 = ops.StoreReduction(\"BNTrainingReduce_4:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4]->[d1]\"))\n");
+"tmp1 = ops.Load(\"x4:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.StoreReduction(\"BNTrainingReduce_4:1\", ops.Sum(tmp2, \"[d0, d1, d2, d3, d4]->[d1]\"))\n");
 
   loop::KernelBox asc_kernel10 = ge::loop::GetKernelBox(nodeptr5->GetOutDataAnchor(0));
   ASSERT_EQ(asc_kernel10.IsExternKernel(), true);
@@ -2489,29 +2566,39 @@ TEST_F(LoopNodeLoweringUT, LoweringBNTrainingUpdate) {
   ASSERT_FALSE(kernel.IsExternKernel());
 
   EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
-"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
-"tmp2 = ops.Load(\"sum:0\")\n"
-"tmp3 = ops.Div(tmp2, tmp1)\n"
-"tmp4 = ops.Load(\"square_sum:0\")\n"
-"tmp5 = ops.Mul(tmp3, tmp3)\n"
-"tmp6 = ops.Div(tmp4, tmp1)\n"
-"tmp7 = ops.Sub(tmp6, tmp5)\n"
-"tmp8 = ops.Load(\"x:0\")\n"
-"tmp9 = ops.Load(\"scale:0\")\n"
-"tmp10 = ops.Broadcast(tmp9, \"[d3]->[d0, d1, d2, d3]\")\n"
-"tmp11 = ops.Load(\"offset:0\")\n"
-"tmp12 = ops.Broadcast(tmp11, \"[d3]->[d0, d1, d2, d3]\")\n"
-"tmp13 = ops.Broadcast(tmp3, \"[d3]->[d0, d1, d2, d3]\")\n"
-"tmp14 = ops.Broadcast(tmp7, \"[d3]->[d0, d1, d2, d3]\")\n"
-"tmp15 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
-"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2, d3]\")\n"
-"tmp17 = ops.Add(tmp14, tmp16)\n"
-"tmp18 = ops.Sqrt(tmp17)\n"
-"tmp19 = ops.Sub(tmp8, tmp13)\n"
-"tmp20 = ops.Div(tmp19, tmp18)\n"
-"tmp21 = ops.Mul(tmp10, tmp20)\n"
-"tmp22 = ops.Add(tmp21, tmp12)\n"
-"tmp23 = ops.Store(\"BNTrainingUpdate_0:0\", tmp22)\n");
+"tmp1 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp3 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0]\")\n"
+"tmp5 = ops.Broadcast(tmp3, \"[]->[d0]\")\n"
+"tmp6 = ops.Broadcast(tmp3, \"[]->[d0]\")\n"
+"tmp7 = ops.Broadcast(tmp3, \"[]->[d0]\")\n"
+"tmp8 = ops.Load(\"sum:0\")\n"
+"tmp9 = ops.Load(\"sum:0\")\n"
+"tmp10 = ops.Load(\"sum:0\")\n"
+"tmp11 = ops.Div(tmp10, tmp7)\n"
+"tmp12 = ops.Div(tmp10, tmp7)\n"
+"tmp13 = ops.Div(tmp10, tmp7)\n"
+"tmp14 = ops.Load(\"square_sum:0\")\n"
+"tmp15 = ops.Mul(tmp13, tmp13)\n"
+"tmp16 = ops.Div(tmp14, tmp7)\n"
+"tmp17 = ops.Sub(tmp16, tmp15)\n"
+"tmp18 = ops.Load(\"x:0\")\n"
+"tmp19 = ops.Load(\"scale:0\")\n"
+"tmp20 = ops.Broadcast(tmp19, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp21 = ops.Load(\"offset:0\")\n"
+"tmp22 = ops.Broadcast(tmp21, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp23 = ops.Broadcast(tmp13, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp24 = ops.Broadcast(tmp17, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp25 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp26 = ops.Broadcast(tmp25, \"[]->[d0, d1, d2, d3]\")\n"
+"tmp27 = ops.Add(tmp24, tmp26)\n"
+"tmp28 = ops.Sqrt(tmp27)\n"
+"tmp29 = ops.Sub(tmp18, tmp23)\n"
+"tmp30 = ops.Div(tmp29, tmp28)\n"
+"tmp31 = ops.Mul(tmp20, tmp30)\n"
+"tmp32 = ops.Add(tmp31, tmp22)\n"
+"tmp33 = ops.Store(\"BNTrainingUpdate_0:0\", tmp32)\n");
   EXPECT_EQ(kernel1.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
 "tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
 "tmp2 = ops.Load(\"sum:0\")\n"
@@ -2520,44 +2607,45 @@ TEST_F(LoopNodeLoweringUT, LoweringBNTrainingUpdate) {
 "tmp5 = ops.Broadcast(tmp4, \"[]->[d0]\")\n"
 "tmp6 = ops.Load(\"mean:0\")\n"
 "tmp7 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
-"tmp8 = ops.Broadcast(tmp7, \"[]->[d0]\")\n"
-"tmp9 = ops.Sub(tmp5, tmp8)\n"
-"tmp10 = ops.Mul(tmp9, tmp3)\n"
-"tmp11 = ops.Mul(tmp8, tmp6)\n"
-"tmp12 = ops.Add(tmp11, tmp10)\n"
-"tmp13 = ops.Store(\"BNTrainingUpdate_0:1\", tmp12)\n");
-  EXPECT_EQ(kernel2.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
-"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
-"tmp2 = ops.Load(\"sum:0\")\n"
-"tmp3 = ops.Div(tmp2, tmp1)\n"
-"tmp4 = ops.Load(\"square_sum:0\")\n"
-"tmp5 = ops.Mul(tmp3, tmp3)\n"
-"tmp6 = ops.Div(tmp4, tmp1)\n"
-"tmp7 = ops.Sub(tmp6, tmp5)\n"
-"tmp8 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp8 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
 "tmp9 = ops.Broadcast(tmp8, \"[]->[d0]\")\n"
-"tmp10 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
-"tmp11 = ops.Broadcast(tmp10, \"[]->[d0]\")\n"
-"tmp12 = ops.Load(\"variance:0\")\n"
-"tmp13 = ops.Sub(tmp9, tmp11)\n"
-"tmp14 = ops.Mul(tmp13, tmp7)\n"
-"tmp15 = ops.Mul(tmp11, tmp12)\n"
-"tmp16 = ops.Add(tmp15, tmp14)\n"
-"tmp17 = ops.Store(\"BNTrainingUpdate_0:2\", tmp16)\n");
+"tmp10 = ops.Broadcast(tmp8, \"[]->[d0]\")\n"
+"tmp11 = ops.Sub(tmp5, tmp10)\n"
+"tmp12 = ops.Mul(tmp11, tmp3)\n"
+"tmp13 = ops.Mul(tmp10, tmp6)\n"
+"tmp14 = ops.Add(tmp13, tmp12)\n"
+"tmp15 = ops.Store(\"BNTrainingUpdate_0:1\", tmp14)\n");
+  EXPECT_EQ(kernel2.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp3 = ops.Broadcast(tmp2, \"[]->[d0]\")\n"
+"tmp4 = ops.Broadcast(tmp2, \"[]->[d0]\")\n"
+"tmp5 = ops.Broadcast(tmp2, \"[]->[d0]\")\n"
+"tmp6 = ops.Load(\"sum:0\")\n"
+"tmp7 = ops.Load(\"sum:0\")\n"
+"tmp8 = ops.Div(tmp7, tmp5)\n"
+"tmp9 = ops.Div(tmp7, tmp5)\n"
+"tmp10 = ops.Load(\"square_sum:0\")\n"
+"tmp11 = ops.Mul(tmp9, tmp9)\n"
+"tmp12 = ops.Div(tmp10, tmp5)\n"
+"tmp13 = ops.Sub(tmp12, tmp11)\n"
+"tmp14 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp15 = ops.Broadcast(tmp14, \"[]->[d0]\")\n"
+"tmp16 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp17 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp18 = ops.Broadcast(tmp17, \"[]->[d0]\")\n"
+"tmp19 = ops.Broadcast(tmp17, \"[]->[d0]\")\n"
+"tmp20 = ops.Load(\"variance:0\")\n"
+"tmp21 = ops.Sub(tmp15, tmp19)\n"
+"tmp22 = ops.Mul(tmp21, tmp13)\n"
+"tmp23 = ops.Mul(tmp19, tmp20)\n"
+"tmp24 = ops.Add(tmp23, tmp22)\n"
+"tmp25 = ops.Store(\"BNTrainingUpdate_0:2\", tmp24)\n");
   EXPECT_EQ(kernel3.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
 "tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
 "tmp2 = ops.Load(\"sum:0\")\n"
 "tmp3 = ops.Div(tmp2, tmp1)\n"
 "tmp4 = ops.Store(\"BNTrainingUpdate_0:3\", tmp3)\n");
-  EXPECT_EQ(kernel4.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
-"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
-"tmp2 = ops.Load(\"sum:0\")\n"
-"tmp3 = ops.Div(tmp2, tmp1)\n"
-"tmp4 = ops.Load(\"square_sum:0\")\n"
-"tmp5 = ops.Mul(tmp3, tmp3)\n"
-"tmp6 = ops.Div(tmp4, tmp1)\n"
-"tmp7 = ops.Sub(tmp6, tmp5)\n"
-"tmp8 = ops.Store(\"BNTrainingUpdate_0:4\", tmp7)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringBNTrainingUpdateNCHW) {
@@ -2783,28 +2871,31 @@ TEST_F(LoopNodeLoweringUT, GeluLowering) {
   ASSERT_EQ(LoweringManager::Lowering(gelu), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(gelu->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-  "tmp0 = ops.Load(\"x:0\")\n"
-  "tmp1 = ops.Scalar(\"DT_FLOAT(3)\")\n"
-  "tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-  "tmp3 = ops.Pow(tmp0, tmp2)\n"
-  "tmp4 = ops.Scalar(\"DT_FLOAT(0.044715)\")\n"
-  "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-  "tmp6 = ops.Mul(tmp3, tmp5)\n"
-  "tmp7 = ops.Add(tmp0, tmp6)\n"
-  "tmp8 = ops.Scalar(\"DT_FLOAT(0.7978846)\")\n"
-  "tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
-  "tmp10 = ops.Mul(tmp7, tmp9)\n"
-  "tmp11 = ops.Tanh(tmp10)\n"
-  "tmp12 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-  "tmp13 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
-  "tmp14 = ops.Add(tmp11, tmp13)\n"
-  "tmp15 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
-  "tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
-  "tmp17 = ops.Mul(tmp0, tmp14)\n"
-  "tmp18 = ops.Mul(tmp17, tmp16)\n"
-  "tmp19 = ops.Mul(tmp0, tmp18)\n"
-  "tmp20 = ops.Store(\"Gelu_0:0\", tmp19)\n");
+  EXPECT_EQ(kernel.Readable(),"tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Load(\"x:0\")\n"
+"tmp2 = ops.Load(\"x:0\")\n"
+"tmp3 = ops.Load(\"x:0\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(3)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Pow(tmp3, tmp5)\n"
+"tmp7 = ops.Scalar(\"DT_FLOAT(0.044715)\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
+"tmp9 = ops.Mul(tmp6, tmp8)\n"
+"tmp10 = ops.Add(tmp3, tmp9)\n"
+"tmp11 = ops.Scalar(\"DT_FLOAT(0.7978846)\")\n"
+"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
+"tmp13 = ops.Mul(tmp10, tmp12)\n"
+"tmp14 = ops.Tanh(tmp13)\n"
+"tmp15 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
+"tmp17 = ops.Add(tmp14, tmp16)\n"
+"tmp18 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
+"tmp19 = ops.Broadcast(tmp18, \"[]->[d0, d1, d2]\")\n"
+"tmp20 = ops.Mul(tmp3, tmp17)\n"
+"tmp21 = ops.Mul(tmp20, tmp19)\n"
+"tmp22 = ops.Mul(tmp3, tmp21)\n"
+"tmp23 = ops.Store(\"Gelu_0:0\", tmp22)\n"
+);
 }
 
 TEST_F(LoopNodeLoweringUT, FusedMulAddNLowering) {
@@ -2855,13 +2946,14 @@ TEST_F(LoopNodeLoweringUT, FloorModLowering) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(floor_mod->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.FloorDiv(tmp0, tmp1)\n"
-            "tmp3 = ops.Mul(tmp2, tmp1)\n"
-            "tmp4 = ops.Sub(tmp0, tmp3)\n"
-            "tmp5 = ops.Store(\"FloorMod_0:0\", tmp4)\n");
+  EXPECT_EQ(kernel.Readable(),"tmp0 = ops.Load(\"data0:0\")\n"
+"tmp1 = ops.Load(\"data0:0\")\n"
+"tmp2 = ops.Load(\"data1:0\")\n"
+"tmp3 = ops.Load(\"data1:0\")\n"
+"tmp4 = ops.FloorDiv(tmp1, tmp3)\n"
+"tmp5 = ops.Mul(tmp4, tmp3)\n"
+"tmp6 = ops.Sub(tmp1, tmp5)\n"
+"tmp7 = ops.Store(\"FloorMod_0:0\", tmp6)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, L2LossLowering) {
@@ -2883,11 +2975,12 @@ TEST_F(LoopNodeLoweringUT, L2LossLowering) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Mul(tmp0, tmp0)\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
-            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1]\")\n"
-            "tmp4 = ops.Mul(tmp1, tmp3)\n"
-            "tmp5 = ops.StoreReduction(\"L2Loss_0:0\", ops.Sum(tmp4, \"[d0, d1]->[]\"))\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Mul(tmp1, tmp1)\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
+            "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1]\")\n"
+            "tmp5 = ops.Mul(tmp2, tmp4)\n"
+            "tmp6 = ops.StoreReduction(\"L2Loss_0:0\", ops.Sum(tmp5, \"[d0, d1]->[]\"))\n");
 }
 
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \

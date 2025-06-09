@@ -102,12 +102,11 @@ graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar
   GE_WARN_ASSERT(node != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc();
   GE_WARN_ASSERT(desc != nullptr);
-  auto input_names = desc->GetAllInputNames();
   const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   ge::Tensor val_tensor;
-  GE_WARN_ASSERT(static_cast<size_t>(src->GetIdx()) < input_names.size(), "idx %d is out of names size %zu", src->GetIdx(), input_names.size());
-  GE_WARN_ASSERT(op.GetInputConstData(input_names.at(static_cast<size_t>(src->GetIdx())).c_str(), val_tensor) == ge::SUCCESS,
-                 "%s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(op.GetInputConstData(desc->GetInputNameByIndex(src->GetIdx()).c_str(), val_tensor) == ge::SUCCESS,
+                 "%s %s as failed to get tensor %s", node->GetNamePtr(), node->GetTypePtr(),
+                 desc->GetInputNameByIndex(src->GetIdx()).c_str());
   GE_WARN_ASSERT(val_tensor.GetData() != nullptr);
   const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
   if (dtype == ge::DT_FLOAT) {

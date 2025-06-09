@@ -775,12 +775,15 @@ TEST_F(LoopNodeLoweringUT, LoweringDivNoNan) {
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Eq(tmp1, tmp3)\n"
-            "tmp5 = ops.Div(tmp0, tmp1)\n"
-            "tmp6 = ops.Where(tmp4, tmp3, tmp5)\n"
-            "tmp7 = ops.Store(\"DivNoNan_0:0\", tmp6)\n");
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp6 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp7 = ops.Eq(tmp2, tmp6)\n"
+            "tmp8 = ops.Div(tmp0, tmp2)\n"
+            "tmp9 = ops.Where(tmp7, tmp6, tmp8)\n"
+            "tmp10 = ops.Store(\"DivNoNan_0:0\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
@@ -829,19 +832,22 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Load(\"data1:0\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp5 = ops.Gt(tmp1, tmp3)\n"
-            "tmp6 = ops.Le(tmp1, tmp3)\n"
-            "tmp7 = ops.Cast(tmp5, DT_FLOAT)\n"
-            "tmp8 = ops.Cast(tmp6, DT_FLOAT)\n"
-            "tmp9 = ops.Mul(tmp0, tmp7)\n"
-            "tmp10 = ops.Mul(tmp0, tmp8)\n"
-            "tmp11 = ops.Mul(tmp10, tmp4)\n"
-            "tmp12 = ops.Add(tmp9, tmp11)\n"
-            "tmp13 = ops.Store(\"LeakyReluGrad_0:0\", tmp12)\n");
+            "tmp1 = ops.Load(\"data0:0\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Load(\"data1:0\")\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+            "tmp5 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp6 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp7 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp8 = ops.Gt(tmp3, tmp6)\n"
+            "tmp9 = ops.Le(tmp3, tmp6)\n"
+            "tmp10 = ops.Cast(tmp8, DT_FLOAT)\n"
+            "tmp11 = ops.Cast(tmp9, DT_FLOAT)\n"
+            "tmp12 = ops.Mul(tmp1, tmp10)\n"
+            "tmp13 = ops.Mul(tmp1, tmp11)\n"
+            "tmp14 = ops.Mul(tmp13, tmp7)\n"
+            "tmp15 = ops.Add(tmp12, tmp14)\n"
+            "tmp16 = ops.Store(\"LeakyReluGrad_0:0\", tmp15)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringPackLastDim) {
