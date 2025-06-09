@@ -682,24 +682,6 @@ Status FEGraphOptimizer::OptimizeAfterStage1(ge::ComputeGraph &graph) {
     return status;
   }
 
-  if (!PlatformUtils::Instance().IsMiniSoc()) {
-    FE_LOGD("Optimizing after stage1 only takes effect for mini.");
-    return SUCCESS;
-  }
-  std::vector<ge::NodePtr> cast_node_vec;
-  for (ge::NodePtr &node : graph.GetDirectNode()) {
-    if (node->GetType() == CAST) {
-      cast_node_vec.push_back(node);
-    }
-  }
-
-  FE_CHECK_NOTNULL(graph_fusion_ptr_);
-  Status ret = graph_fusion_ptr_->SwitchTransDataAndCast(graph, cast_node_vec);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][AfterStage1] Fail to optimize graph[%s] after stage1.", graph.GetName().c_str());
-    return ret;
-  }
-
   return SUCCESS;
 }
 

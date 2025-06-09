@@ -3119,8 +3119,8 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_after_stage1_case1) {
   EXPECT_EQ(ret, fe::SUCCESS);
   for (ge::NodePtr &node : graph->GetDirectNode()) {
     if (node->GetType() == "TransData") {
-      EXPECT_EQ(node->GetOpDesc()->MutableInputDesc(0)->GetDataType(), DT_FLOAT16);
-      EXPECT_EQ(node->GetOpDesc()->MutableOutputDesc(0)->GetDataType(), DT_FLOAT16);
+      EXPECT_EQ(node->GetOpDesc()->MutableInputDesc(0)->GetDataType(), DT_FLOAT);
+      EXPECT_EQ(node->GetOpDesc()->MutableOutputDesc(0)->GetDataType(), DT_FLOAT);
     }
   }
 }

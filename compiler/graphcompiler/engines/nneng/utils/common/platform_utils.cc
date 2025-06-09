@@ -23,7 +23,6 @@ namespace {
 const int32_t kDecimal = 10;
 const size_t kAicVersionSize = 3;
 constexpr const char* kShortSocVersionAscend310P = "Ascend310P";
-constexpr const char* kSocVersionAscend310 = "Ascend310";
 constexpr const char* kSocVersionAscend910 = "Ascend910";
 constexpr const char* kSocVersionAscend910A = "Ascend910A";
 constexpr const char* SOC_VERSION_HI3796CV300ES = "Hi3796CV300ES";
@@ -36,8 +35,7 @@ const std::unordered_set<std::string> kLhisiSocVersionSet = {SOC_VERSION_HI3796C
                                                              SOC_VERSION_SD3403};
 
 const std::unordered_set<std::string> kUnsupportDynamicShapeSocVersionSet = {
-        kSocVersionAscend310, SOC_VERSION_SD3403,
-        SOC_VERSION_HI3796CV300ES, SOC_VERSION_HI3796CV300CS
+        SOC_VERSION_SD3403, SOC_VERSION_HI3796CV300ES, SOC_VERSION_HI3796CV300CS
 };
 
 // maps aic version to ISA arch VERSION
@@ -613,10 +611,6 @@ bool PlatformUtils::IsDCSoc() const {
 
 bool PlatformUtils::IsLhisiSoc() const {
   return kLhisiSocVersionSet.count(soc_version_) != 0;
-}
-
-bool PlatformUtils::IsMiniSoc() const {
-  return soc_version_ == kSocVersionAscend310;
 }
 
 bool PlatformUtils::IsSocSupportDynamicShape() const {

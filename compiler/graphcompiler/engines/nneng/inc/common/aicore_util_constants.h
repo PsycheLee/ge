@@ -207,7 +207,6 @@ const std::string kStrTrue = "true";
 const std::string kStrFalse = "false";
 
 // no usage for fe, keep it for op pass
-constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
 
 constexpr const char* kFESingleOpScene = "_fe_single_op_scene";
 constexpr const char* kStrRangeLimit = "rangeLimit";
