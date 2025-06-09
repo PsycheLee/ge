@@ -1410,7 +1410,7 @@ Status CheckHostEnvOsAndHostEnvCpuValid(const std::string &host_env_os, const st
   if (cpu_os_iter->second.count(host_env_cpu) == 0U) {
     const std::string &opp_supported_cpu = SupportedHostEnvCpuList(cpu_os_iter->second);
     std::stringstream reason;
-    reason << "The cpu [" << host_env_os << "] not supported, support list is [" << opp_supported_cpu
+    reason << "The cpu [" << host_env_cpu << "] not supported, support list is [" << opp_supported_cpu
            << "], the supported cpu type is same as opp package.";
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"value", "parameter", "reason"}),
                        std::vector<std::string>({host_env_cpu, "--host_env_cpu", reason.str()}));
