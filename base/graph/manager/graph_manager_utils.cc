@@ -150,6 +150,7 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   // 临时方案：fork这里先复制
   // 正式方案：将如上的数据解耦
   if (this->const_mem_.first == nullptr) {
+    GELOGI("graph %u const_mem size is %zu", this->graph_id_ ,this->const_mem_.second);
     graph_node->const_mem_ = this->const_mem_;
   }
   if (this->feature_mem_.first == nullptr) {
@@ -158,6 +159,7 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   if (this->refreshable_feature_mem_.first == nullptr) {
     graph_node->refreshable_feature_mem_ = this->refreshable_feature_mem_;
   }
+  GELOGI("graph %u is forking", this->graph_id_);
   graph_node->compiled_summary_ = this->compiled_summary_;
   graph_node->net_output_node_ = this->net_output_node_;
   graph_node->tensor_sizes_ = this->tensor_sizes_;
