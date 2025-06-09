@@ -139,6 +139,7 @@ target_include_directories(graph_engine_test PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
     ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
     ${AIR_CODE_DIR}/tests/framework/macro_utils
+    ${ASCGEN_DIR}/inc
 )
 
 set_target_properties(graph_engine_test PROPERTIES CXX_STANDARD 17)
@@ -182,6 +183,7 @@ target_include_directories(helper_runtime_test PRIVATE
     ${AIR_CODE_DIR}/runtime/deploy/abnormal_status_handler
     ${CMAKE_BINARY_DIR}/proto/ge
     ${CMAKE_BINARY_DIR}/proto/ge/proto
+    ${ASCGEN_DIR}/inc
 )
 
 set_target_properties(helper_runtime_test PROPERTIES CXX_STANDARD 17)
@@ -290,6 +292,7 @@ target_include_directories(llm_engine_test PRIVATE
         ${AIR_CODE_DIR}/runtime/llm_datadist/decoder
         ${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCGEN_DIR}/inc
         )
 
 set_target_properties(llm_engine_test PROPERTIES CXX_STANDARD 17)
