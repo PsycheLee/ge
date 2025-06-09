@@ -497,7 +497,7 @@ target_link_libraries(ge_compiler
         c_sec
         error_manager
         slog
-        runtime
+        runtime_headers
         aihac_symbolizer
         -Wl,--as-needed
         json

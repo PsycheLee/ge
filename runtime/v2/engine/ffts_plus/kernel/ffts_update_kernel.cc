@@ -24,6 +24,8 @@
 #include "engine/aicore/fe_rt2_common.h"
 #include "engine/ffts_plus/converter/ffts_plus_proto_transfer.h"
 #include "engine/ffts_plus/converter/ffts_plus_common.h"
+#include "acl.h"
+#include "acl_base.h"
 namespace gert {
 namespace kernel {
 inline void UpdateStartCtx(KernelContext *context, rtFftsPlusComCtx_t *comCtx, uint32_t slice_num, uint32_t window_size)
@@ -190,7 +192,7 @@ ge::graphStatus FFTSTaskAndArgsCopy(KernelContext *context) {
     GELOGD("No need to copy args to device.");
     return ge::GRAPH_SUCCESS;
   }
-  auto stream = context->GetInputValue<rtStream_t>(static_cast<size_t>(H2DInKey::STREAM_ID));
+  auto stream = context->GetInputValue<aclrtStream>(static_cast<size_t>(H2DInKey::STREAM_ID));
   auto dev_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(H2DInKey::DEV_ADDR));
   FE_ASSERT_NOTNULL(dev_addr);
   auto host_addr = context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(H2DInKey::HOST_ADDR));
@@ -198,8 +200,8 @@ ge::graphStatus FFTSTaskAndArgsCopy(KernelContext *context) {
   void* dev_addr_base = dev_addr->GetAddr();
   void* host_addr_base = host_addr->GetAddr();
   GELOGD("H2D{%lx}{%lx}{%zu}{%zu}.", dev_addr_base, host_addr_base, dev_addr->GetSize(), host_addr->GetSize());
-  GE_CHK_RT_RET(rtMemcpyAsync(dev_addr_base, dev_addr->GetSize(), host_addr_base,
-                              host_addr->GetSize(), RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
+  GE_CHK_RT_RET(aclrtMemcpyAsync(dev_addr_base, dev_addr->GetSize(), host_addr_base,
+                              host_addr->GetSize(), ACL_MEMCPY_HOST_TO_DEVICE, stream));
   return ge::GRAPH_SUCCESS;
 }
 std::vector<std::string> CheckMemGuard(const KernelContext *context) {

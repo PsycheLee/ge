@@ -107,3 +107,9 @@ target_include_directories(tprt_headers INTERFACE
     ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src
     ${ASCEND_INSTALL_PATH}/include/experiment/tprt/src/api
 )
+
+add_library(ascendcl_headers INTERFACE)
+target_include_directories(ascendcl_headers INTERFACE
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCEND_INSTALL_PATH}/include/acl
+)

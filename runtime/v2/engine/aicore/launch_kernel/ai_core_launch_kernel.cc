@@ -36,6 +36,8 @@
 #include "common/dump/exception_dumper.h"
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "inc/graph/small_vector.h"
+#include "acl.h"
+#include "acl_base.h"
 
 using namespace ge;
 
@@ -72,9 +74,10 @@ thread_local MixVectorProf mix_prof_data;
 std::string PrintStreamIdAndTaskId(const KernelContext *context) {
   (void)context;
   std::stringstream ss;
-  uint32_t stream_id = 0U;
+  int32_t stream_id = 0;
   uint32_t flip_task_id = 0U;
-  if (rtGetTaskIdAndStreamID(&flip_task_id, &stream_id) == RT_ERROR_NONE) {
+  auto stream = context->GetInputValue<void *>(static_cast<int32_t>(InputCommon::kStream));
+  if (aclrtGetThreadLastTaskId(&flip_task_id)==ACL_SUCCESS && aclrtStreamGetId(stream, &stream_id)==ACL_SUCCESS) {
     const uint32_t task_id = flip_task_id & 0xFFFF; // lower 16bits
     const uint32_t flip_num = flip_task_id >> 16U;   // high 16bits
     ss << "stream_id=" << stream_id << ", task_id=" << task_id << ", flip_num=" << flip_num
@@ -544,16 +547,16 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
     return LaunchMixMainTask(launch_args, mix_para);
   }
   mix_prof_data.sub_task_enable = true;
-  auto sub_stream = context->GetInputValue<rtStream_t>(mix_start + 1);
+  auto sub_stream = context->GetInputValue<aclrtStream>(mix_start + 1);
   FE_ASSERT_NOTNULL(sub_stream);
-  rtNotify_t rt_notify1 = context->GetInputValue<rtNotify_t>(mix_start + 2);
+  aclrtNotify rt_notify1 = context->GetInputValue<aclrtNotify>(mix_start + 2);
   FE_ASSERT_NOTNULL(rt_notify1);
-  rtNotify_t rt_notify2 = context->GetInputValue<rtNotify_t>(mix_start + 3);
+  aclrtNotify rt_notify2 = context->GetInputValue<aclrtNotify>(mix_start + 3);
   FE_ASSERT_NOTNULL(rt_notify2);
   auto shape_buffer =
       context->GetInputValue<gert::GertTensorData *>(static_cast<size_t>(InputCommon::kShapeBufferAddr));
-  FE_CHK_RT_RET(rtNotifyRecord(rt_notify1, launch_args.stream));
-  FE_CHK_RT_RET(rtNotifyWait(rt_notify1, sub_stream));
+  FE_CHK_RT_RET(aclrtRecordNotify(rt_notify1, launch_args.stream));
+  FE_CHK_RT_RET(aclrtWaitAndResetNotify(rt_notify1, sub_stream, UINT32_MAX));
   auto &io_args_info = args.GetIoArgsInfo();
   if (launch_args.is_dynamic) {
     // main
@@ -584,8 +587,8 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
                                            launch_args.smDesc, sub_stream, launch_args.flags, launch_args.cfgInfo));
     mix_prof_data.sub_end_time = MsprofSysCycleTime();
   }
-  FE_CHK_RT_RET(rtNotifyRecord(rt_notify2, sub_stream));
-  FE_CHK_RT_RET(rtNotifyWait(rt_notify2, launch_args.stream));
+  FE_CHK_RT_RET(aclrtRecordNotify(rt_notify2, sub_stream));
+  FE_CHK_RT_RET(aclrtWaitAndResetNotify(rt_notify2, launch_args.stream, UINT32_MAX));
   GELOGI("Mix vector core launch main/sub block dim [%ld][%ld] success", mix_para.main_blk_dim, mix_para.sub_blk_dim);
   return ge::GRAPH_SUCCESS;
 }
