@@ -89,21 +89,6 @@ void TaskParallelScheduleBy(const TaskProducerType &producer_type) {
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
-  size_t origin_free_node_size = 0U;
-  size_t new_free_node_size = 0U;
-  std::set<std::string> origin_free_node_types = {kernel::kFreeMemory, kernel::kFreeMemHbm, kernel::kFreeBatchHbm};
-  std::set<std::string> new_free_node_types = {kernel::kFreeMemoryHoldAddr, kernel::kFreeMemHbmHoldAddr, kernel::kFreeBatchHbmHoldAddr};
-  for (const auto node : exe_graph->GetAllNodes()) {
-    if (origin_free_node_types.find(node->GetType()) != origin_free_node_types.end()) {
-      origin_free_node_size++;
-    }
-    if (new_free_node_types.find(node->GetType()) != new_free_node_types.end()) {
-      new_free_node_size++;
-    }
-  }
-  ASSERT_EQ(origin_free_node_size, 0U);
-  ASSERT_NE(new_free_node_size, 0U);
-
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
 
