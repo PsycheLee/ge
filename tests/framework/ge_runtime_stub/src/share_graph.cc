@@ -342,12 +342,16 @@ ComputeGraphPtr ShareGraph::AicoreGraph() {
   auto data1 = graph->FindNode("data1");
   SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1});
   AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  AttrUtils::SetStr(data1->GetOpDesc(), "_op_aicore_num", "2");
+  AttrUtils::SetStr(data1->GetOpDesc(), "_op_vectorcore_num", "4");
   data1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data1->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
 
   auto data2 = graph->FindNode("data2");
   SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1});
   AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  AttrUtils::SetStr(data2->GetOpDesc(), "_op_aicore_num", "2");
+  AttrUtils::SetStr(data2->GetOpDesc(), "_op_vectorcore_num", "4");
   data2->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data2->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
 
@@ -359,6 +363,8 @@ ComputeGraphPtr ShareGraph::AicoreGraph() {
   add1->GetOpDesc()->AppendIrInput("x1", kIrInputRequired);
   add1->GetOpDesc()->AppendIrInput("x2", kIrInputRequired);
   ge::AttrUtils::SetBool(add1->GetOpDesc(), ATTR_NAME_IS_FIXED_ADDR_PRIOR, true);
+  AttrUtils::SetStr(add1->GetOpDesc(), "_op_aicore_num", "2");
+  AttrUtils::SetStr(add1->GetOpDesc(), "_op_vectorcore_num", "4");
   add1->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
 
   auto net_output = graph->FindNode("NetOutput");

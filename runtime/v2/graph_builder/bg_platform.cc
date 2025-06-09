@@ -18,6 +18,8 @@ namespace bg {
 namespace {
 constexpr char const *kPlatformInfo = "PlatformInfos";
 constexpr char const *kDefaultCoreType = "AiCore";
+constexpr char const *kAiCoreNum = "_op_aicore_num";
+constexpr char const *kVectorCoreNum = "_op_vectorcore_num";
 }  // namespace
 ValueHolderPtr GetPlatformInfo(LoweringGlobalData *global_data) {
   auto builder = []() -> std::vector<bg::ValueHolderPtr> {
@@ -31,23 +33,39 @@ ValueHolderPtr GetPlatformInfo(LoweringGlobalData *global_data) {
 ValueHolderPtr AppendCoreTypeToPlatform(const ge::NodePtr &node, LoweringGlobalData *global_data) {
   GE_ASSERT_NOTNULL(global_data);
   std::string core_type = kDefaultCoreType;
+  int32_t aicore_num = -1;
+  int32_t vec_core_num = -1;
+  string aicore_num_str;
+  string vec_core_num_str;
   const auto op_desc = node->GetOpDescBarePtr();
   if (op_desc != nullptr) {
     if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type)) {
-      GELOGD("Get attr: %s of node: %s is %s.", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(),
-             op_desc->GetNamePtr(), core_type.c_str());
+      GELOGD("Get attr: %s of node: %s is %s.", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(), op_desc->GetNamePtr(), core_type.c_str());
+    }
+
+    if (ge::AttrUtils::GetStr(op_desc, kAiCoreNum, aicore_num_str)) {
+      aicore_num = std::stoi(aicore_num_str);
+      GELOGD("Get attr: %s of node: %s is %s.", kAiCoreNum, op_desc->GetNamePtr(), aicore_num_str.c_str());
+    }
+
+    if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNum, vec_core_num_str)) {
+      vec_core_num = std::stoi(vec_core_num_str);
+      GELOGD("Get attr: %s of node: %s is %s.", kVectorCoreNum, op_desc->GetNamePtr(), vec_core_num_str.c_str());
     }
   }
 
   std::string core_type_key = kPlatformInfo;
-  core_type_key += ("_Append_CoreType_" + core_type);
-  auto builder = [&global_data, &node]() -> std::vector<bg::ValueHolderPtr> {
-    return bg::FrameSelector::OnInitRoot([&global_data, &node]() -> std::vector<bg::ValueHolderPtr> {
+  core_type_key += ("_Append_CoreType_" + core_type + "_" + aicore_num_str + "_" + vec_core_num_str);
+  auto builder = [&global_data, &node, &aicore_num, &vec_core_num]() -> std::vector<bg::ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&global_data, &node, &aicore_num, &vec_core_num]() -> std::vector<bg::ValueHolderPtr> {
       auto platform_info = HolderOnInit(bg::GetPlatformInfo(global_data));
       GE_ASSERT_NOTNULL(platform_info);
       auto core_type_holder = HolderOnInit(bg::GetCoreType(node, global_data));
       GE_ASSERT_NOTNULL(core_type_holder);
-      return bg::ValueHolder::CreateDataOutput("AppendCoreTypeToPlatform", {platform_info, core_type_holder}, 1U);
+      auto ai_core_num_holder = ValueHolder::CreateConst(&aicore_num, sizeof(aicore_num));
+      auto vector_core_num_holder = ValueHolder::CreateConst(&vec_core_num, sizeof(vec_core_num));
+
+      return bg::ValueHolder::CreateDataOutput("AppendCoreTypeToPlatform", {platform_info, core_type_holder, ai_core_num_holder, vector_core_num_holder}, 1U);
     });
   };
   return global_data->GetOrCreateUniqueValueHolder(core_type_key, builder)[0];
