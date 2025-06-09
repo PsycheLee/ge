@@ -23,6 +23,7 @@ class TensorTransUtils {
                                              gert::Tensor &tensor, MemBlock *&mem_block_to_keep);
 
   static GeTensor TransRtTensorToGeTensor(const gert::Tensor &input);
+  static Status TransTensorToGertTensor(const Tensor &tensor, gert::Tensor &rt_tensor);
   static Status TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst);
 
   // before call this, make sure device tensor is ready, which means stream has been syncronized

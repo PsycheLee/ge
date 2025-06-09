@@ -56,9 +56,9 @@ class JitExecutor {
 
   Status CompileGraph(UserGraphExecution &&task);
 
-  CompiledGraphSummaryPtr GetCompiledGraphSummary(UserGraphExecution &&task) const;
-
   Status LoadGraph(UserGraphExecution &&task);
+
+  Status Execute(UserGraphExecution &&task);
  private:
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, std::mutex &mutex);
@@ -68,6 +68,7 @@ class JitExecutor {
   AllocatorPtr RegExternalAllocator(const void *const stream) const;
   Status UnRegExternalAllocator(const void *const stream) const;
   Status SetExternalStream(const rtStream_t ex_stream);
+  Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream, std::vector<Tensor> &final_outputs);
  private:
   InnerSession &inner_session_;
   UserGraphExecutionQueue &task_queue_;

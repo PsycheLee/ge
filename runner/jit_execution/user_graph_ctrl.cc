@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "user_graph_ctrl.h"
+#include "common/memory/tensor_trans_utils.h"
 
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
@@ -203,14 +204,32 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
     GELOGI("dynamic graph %u skip.", user_graph_id_);
     return nullptr;
   }
-  auto get_summary_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
 
-  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(get_summary_task).c_str());
-  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
-  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
-  GELOGD("Start to GetCompiledGraphSummary");
-  auto ret = jit_executor->GetCompiledGraphSummary(std::move(*get_summary_task));
-  jit_executor_pool_.BackToIdle(jit_executor);
+  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u]", user_graph_id_);
+  std::vector<GeTensor> ge_tensors;
+  std::vector<gert::Tensor> rt_inputs;
+  rt_inputs.resize(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(inputs[i], rt_inputs[i]));
+    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(inputs[i]));
+  }
+  ExecutionPoint *ep;
+  GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
+  GELOGD("Get EP[%ld] of USER_GRAPH[%u] for GetCompiledGraphSummary", ep->GetId(), user_graph_id_);
+  if (!ep->IsLast()) {
+    GELOGD("CompiledGraph is not last");
+    return nullptr;
+  }
+
+  auto gep = ep->FindGuarded(rt_inputs);
+  if (gep == nullptr || !gep->Compiled()) {
+    GELOGD("Guarde is not exist or Compiled");
+    return nullptr;
+  }
+  GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+         gep->Compiled(), ep->GetId(), user_graph_id_);
+  CompiledGraphSummaryPtr ret{nullptr};
+  GE_ASSERT_SUCCESS(compile_context_.GetCompiledGraphSummary(gep->GetCompiledGraphId(), ret));
   return ret;
 }
 
@@ -241,7 +260,7 @@ Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphEx
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to ExecuteGraphWithStreamAsync");
-  GE_ASSERT_SUCCESS(jit_executor->Run(std::move(*task)));
+  GE_ASSERT_SUCCESS(jit_executor->Execute(std::move(*task)));
   jit_executor_pool_.BackToIdle(jit_executor);
   return SUCCESS;
 }

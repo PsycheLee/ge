@@ -23,7 +23,7 @@ Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph, c
   if (iter == ids_to_user_graph_ctrl_.end()) {
     auto user_graph_ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context_, inner_session_);
     GE_ASSERT_NOTNULL(user_graph_ctrl);
-    GE_ASSERT_SUCCESS(user_graph_ctrl->ConstructInputTensors(compute_graph));
+    GE_ASSERT_SUCCESS(user_graph_ctrl->ConstructInputTensors(compute_graph), "ConstructInputTensors fail id:%u", user_graph_id);
     GE_ASSERT_SUCCESS(user_graph_ctrl->AddGraphInstance());
     ids_to_user_graph_ctrl_[user_graph_id] = std::move(user_graph_ctrl);
   } else {
@@ -85,7 +85,7 @@ Status UserGraphsManager::LoadGraph(const uint32_t user_graph_id, const std::map
     {
       std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
       auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
-      GE_ASSERT_TRUE(iter != ids_to_user_graph_ctrl_.end());
+      GE_ASSERT_TRUE(iter != ids_to_user_graph_ctrl_.end(), "Failed to find user graph ctrl of graph[%u]", user_graph_id);
       user_graph_control = iter->second.get();
     }
     GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
@@ -104,9 +104,9 @@ Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, vo
     user_graph_control = iter->second.get();
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  std::vector<Tensor> jit_inputs;
-  GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(inputs, jit_inputs, true));
-  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_inputs), nullptr);
+  std::vector<Tensor> jit_input;
+  GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(inputs, jit_input, true));
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_input), nullptr);
   GE_ASSERT_NOTNULL(exe_task);
   exe_task->stream = stream;
   exe_task->rt_outputs = &outputs;

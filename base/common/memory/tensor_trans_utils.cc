@@ -87,6 +87,28 @@ Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *alloca
          RtTensorDescToString(rt_tensor).c_str());
   return SUCCESS;
 }
+Status TensorTransUtils::TransTensorToGertTensor(const Tensor &tensor, gert::Tensor &rt_tensor) {
+  static std::unordered_map<Placement, gert::TensorPlacement> kPlacementToRtPlacement = {
+      {Placement::kPlacementDevice, gert::TensorPlacement::kOnDeviceHbm},
+      {Placement::kPlacementHost, gert::TensorPlacement::kOnHost, },
+      {Placement::kPlacementEnd, gert::TensorPlacement::kTensorPlacementEnd}
+  };
+  auto tensor_desc = tensor.GetTensorDesc();
+  auto origin_shape = ContructRtShapeFromGeShape(tensor_desc.GetOriginShape());
+  auto storage_shape = ContructRtShapeFromGeShape(tensor_desc.GetShape());
+  rt_tensor.MutableOriginShape() = origin_shape;
+  rt_tensor.MutableStorageShape() = storage_shape;
+  rt_tensor.MutableFormat() =
+      gert::StorageFormat(tensor_desc.GetOriginFormat(), tensor_desc.GetFormat(), gert::ExpandDimsType());
+  rt_tensor.SetDataType(tensor_desc.GetDataType());
+  GE_ASSERT_TRUE(tensor_desc.GetPlacement() <= Placement::kPlacementEnd);
+  rt_tensor.SetPlacement(kPlacementToRtPlacement[tensor_desc.GetPlacement()]);
+
+  GELOGD("Transed ge_tensor %s to rt_tensor %s",
+         GeTensorDescToString(TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc)).c_str(),
+         RtTensorDescToString(rt_tensor).c_str());
+  return SUCCESS;
+}
 Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *allocator, const void *host_addr, uint64_t length,
                                                       gert::Tensor &tensor, MemBlock *&mem_block_to_keep) {
   GE_CHECK_LE(length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
