@@ -23,7 +23,7 @@ const size_t kOutputIndex = 0;
 const size_t kExpandDimsOutputNum = 1;
 const size_t kExpandDimsInputNum = 2;
 
-graphStatus BuildOutTensor(std::vector<Expression> &input_symbol_value, const gert::SymbolShape &input_shape,
+graphStatus BuildOutTensor(const std::vector<Expression> &input_symbol_value, const gert::SymbolShape &input_shape,
                            int64_t axis, gert::SymbolTensor &out_tensor) {
   std::vector<Expression> out_dims;
   for (int64_t i = 0; i < axis; ++i) {
@@ -50,7 +50,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
 
   auto input_symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
   GE_ASSERT_NOTNULL(input_symbol_tensor);
-  auto input_symbol_value = input_symbol_tensor->GetSymbolicValue();
+  const vector<Expression> *input_symbol_value = input_symbol_tensor->GetSymbolicValue();
   if (input_symbol_value == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
            context->GetNodeName(), context->GetNodeType());
@@ -88,7 +88,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
 
   auto symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
   GE_ASSERT_NOTNULL(symbolic_tensor);
-  auto ret = BuildOutTensor((vector<Expression> &)*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
+  auto ret = BuildOutTensor(*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
          SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
   return ret;

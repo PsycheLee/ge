@@ -45,6 +45,75 @@ class UtestDim1TransposeToSqueezePass : public Test {
     int64_t dims_size = 1;
     for_each(data_vec.begin(), data_vec.end(), [&](int64_t &data) { dims_size *= data; });
     std::vector<inner_data_type> data_value_vec(dims_size, inner_data_type(1));
+    GeTensorDesc data_tensor_desc(GeShape(data_vec), FORMAT_ND, data_type);
+    GeTensorPtr data_tensor = std::make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec.data(),
+                                                         data_value_vec.size() * sizeof(inner_data_type));
+    if (isSymbol) {
+      gert::SymbolShape symbol_shape({
+          Symbol(1),
+          Symbol(1),
+          Symbol("s0"),
+          Symbol("s1"),
+      });
+      const auto attr = data_tensor_desc.GetOrCreateAttrsGroup<SymbolicDescAttr>();
+      attr->symbolic_tensor.SetSymbolShape(symbol_shape);
+    }
+    OpDescUtils::SetWeights(data_op_desc, data_tensor);
+    data_op_desc->AddOutputDesc(data_tensor_desc);
+    NodePtr data_node = graph->AddNode(data_op_desc);
+    data_node->Init();
+
+    // add dim node
+    ge::OpDescPtr dim_op_desc = std::make_shared<ge::OpDesc>("dim", CONSTANTOP);
+    std::vector<int64_t> dim_vec;
+    dim_vec.push_back(dim_value_vec.size());
+    GeTensorDesc dim_tensor_desc(ge::GeShape(dim_vec), FORMAT_ND, dim_type);
+    GeTensorPtr dim_tensor = std::make_shared<GeTensor>(dim_tensor_desc, (uint8_t *)dim_value_vec.data(),
+                                                        dim_value_vec.size() * sizeof(inner_dim_type));
+    OpDescUtils::SetWeights(dim_op_desc, dim_tensor);
+    dim_op_desc->AddOutputDesc(dim_tensor_desc);
+    NodePtr dim_node = graph->AddNode(dim_op_desc);
+    dim_node->Init();
+
+    // add perm node
+    OpDescPtr perm_op_desc = std::make_shared<OpDesc>("Transpose", transpose_type);
+    if (transpose_type == TRANSPOSED) {
+      perm_op_desc->SetAttr(PERMUTE_ATTR_PERM, GeAttrValue::CreateFrom<std::vector<inner_dim_type>>(dim_value_vec));
+    }
+    GeTensorDesc perm_tensor_desc(ge::GeShape(result_vec), FORMAT_ND, data_type);
+    GeTensorPtr perm_tensor = std::make_shared<GeTensor>(perm_tensor_desc, (uint8_t *)data_value_vec.data(),
+                                                         data_value_vec.size() * sizeof(inner_data_type));
+    OpDescUtils::SetWeights(perm_op_desc, perm_tensor);
+    perm_op_desc->AddInputDesc(data_tensor_desc);
+    perm_op_desc->AddInputDesc(dim_tensor_desc);
+    perm_op_desc->AddOutputDesc(perm_tensor_desc);
+    NodePtr op_node = graph->AddNode(perm_op_desc);
+    op_node->Init();
+
+    // add output node
+    OpDescPtr netoutput_op_desc = std::make_shared<OpDesc>("NetOutput", "NetOutput");
+    netoutput_op_desc->AddInputDesc(perm_tensor_desc);
+    NodePtr netoutput_node = graph->AddNode(netoutput_op_desc);
+    netoutput_node->Init();
+
+    // add edge
+    GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), op_node->GetInDataAnchor(0));
+    GraphUtils::AddEdge(dim_node->GetOutDataAnchor(0), op_node->GetInDataAnchor(1));
+    GraphUtils::AddEdge(op_node->GetOutDataAnchor(0), netoutput_node->GetInDataAnchor(0));
+
+    return graph;
+  }
+
+  template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
+  ComputeGraphPtr BuildGraphForDifferentFormat(std::vector<int64_t> &data_vec, std::vector<inner_dim_type> &dim_value_vec,
+                             std::vector<int64_t> &result_vec, const string &transpose_type, const bool isSymbol) {
+    ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
+
+    // add data node
+    OpDescPtr data_op_desc = std::make_shared<OpDesc>("data", CONSTANTOP);
+    int64_t dims_size = 1;
+    for_each(data_vec.begin(), data_vec.end(), [&](int64_t &data) { dims_size *= data; });
+    std::vector<inner_data_type> data_value_vec(dims_size, inner_data_type(1));
     GeTensorDesc data_tensor_desc(GeShape(data_vec), FORMAT_NCHW, data_type);
     GeTensorPtr data_tensor = std::make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value_vec.data(),
                                                          data_value_vec.size() * sizeof(inner_data_type));
@@ -67,7 +136,7 @@ class UtestDim1TransposeToSqueezePass : public Test {
     ge::OpDescPtr dim_op_desc = std::make_shared<ge::OpDesc>("dim", CONSTANTOP);
     std::vector<int64_t> dim_vec;
     dim_vec.push_back(dim_value_vec.size());
-    GeTensorDesc dim_tensor_desc(ge::GeShape(dim_vec), FORMAT_NCHW, dim_type);
+    GeTensorDesc dim_tensor_desc(ge::GeShape(dim_vec), FORMAT_ND, dim_type);
     GeTensorPtr dim_tensor = std::make_shared<GeTensor>(dim_tensor_desc, (uint8_t *)dim_value_vec.data(),
                                                         dim_value_vec.size() * sizeof(inner_dim_type));
     OpDescUtils::SetWeights(dim_op_desc, dim_tensor);
@@ -214,6 +283,20 @@ class UtestDim1TransposeToSqueezePass : public Test {
     EXPECT_EQ(squeeze_out.GetDim(0), -1);
     EXPECT_EQ(squeeze_out.GetDim(1), -1);
   }
+
+  template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
+  void EXPECT_TestTransposeDifferentFormatNotTrigger(std::vector<int64_t> &data_vec,
+                                                std::vector<inner_dim_type> &dim_value_vec,
+                                                std::vector<int64_t> &result_vec) {
+    ComputeGraphPtr graph = BuildGraphForDifferentFormat<inner_data_type, data_type, inner_dim_type, dim_type>(
+        data_vec, dim_value_vec, result_vec, TRANSPOSE, true);
+    auto op_node = graph->FindNode("Transpose");
+    std::shared_ptr<Dim1TransposeToSqueezePass> pass = std::make_shared<Dim1TransposeToSqueezePass>();
+    EXPECT_EQ(4, graph->GetDirectNodesSize());
+    Status ret = pass->Run(op_node);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(4, op_node->GetOwnerComputeGraph()->GetDirectNodesSize());
+  }
 };
 
 TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_failed) {
@@ -277,4 +360,10 @@ TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_symbol_trigger1) {
   std::vector<int64_t> dim_value_vec = {1, 0, 2, 3};
   std::vector<int64_t> result_vec = {32, 16, 1, 64};
   EXPECT_TestTransposeSymbolReplaceTrigger<uint64_t, DT_UINT64, int64_t, DT_INT64>(data_vec, dim_value_vec, result_vec);
+}
+TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_different_format_not_trigger1) {
+  std::vector<int64_t> data_vec = {1, 16, 32, 64};
+  std::vector<int32_t> dim_value_vec = {2, 1, 0, 3};
+  std::vector<int64_t> result_vec = {32, 16, 1, 64};
+  EXPECT_TestTransposeDifferentFormatNotTrigger<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
 }

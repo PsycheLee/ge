@@ -1424,7 +1424,7 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
       }
       case (AddrType::EVENT_ADDR): {
         const uint32_t mem_event_id = static_cast<uint32_t>(arg_format.ir_idx);
-        AppendIoAddr(reinterpret_cast<uint64_t>(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
+        AppendIoAddr(PtrToValue(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
         break;
       }
       default:

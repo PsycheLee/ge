@@ -31,6 +31,7 @@ class Dim1TransposeToSqueezePass : public BaseNodePass {
 
  private:
   int64_t GetBlockSize();
+  bool ShouldIgnoreOp(const NodePtr &node);
   Status ReplaceTransposeToSqueeze(const GeTensorDescPtr &tensor, const std::vector<int64_t> &squeeze_axis,
                                    const std::vector<int64_t> &unsqueeze_axis, NodePtr &transpose_node);
   Status DeleteTranspose(NodePtr &node);

@@ -22,7 +22,7 @@ constexpr size_t kXInputIndex = 0UL;
 constexpr size_t kAxisInputIndex = 1UL;
 constexpr size_t kOutputIndex = 0UL;
 
-graphStatus GetAxisDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &axis_dims) {
+graphStatus GetAxisDims(const gert::InferSymbolComputeContext *context, std::vector<int64_t> &axis_dims) {
   std::vector<int64_t> axis_input_shape;
   context->GetConstInputDims(kAxisInputIndex, axis_input_shape);
   if (axis_input_shape.size() != 1) {

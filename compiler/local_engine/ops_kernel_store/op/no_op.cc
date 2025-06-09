@@ -74,5 +74,13 @@ REGISTER_OP_CREATOR(PhonyConcat, NoOp);
 REGISTER_OP_CREATOR(PhonySplit, NoOp);
 
 REGISTER_OP_CREATOR(Flatten, NoOp);
+REGISTER_OP_CREATOR(ExpandDims, NoOp);
+REGISTER_OP_CREATOR(ReFormat, NoOp);
+REGISTER_OP_CREATOR(Squeeze, NoOp);
+REGISTER_OP_CREATOR(Unsqueeze, NoOp);
+REGISTER_OP_CREATOR(SqueezeV2, NoOp);
+REGISTER_OP_CREATOR(UnsqueezeV2, NoOp);
+REGISTER_OP_CREATOR(SqueezeV3, NoOp);
+REGISTER_OP_CREATOR(UnsqueezeV3, NoOp);
 }  // namespace ge_local
 }  // namespace ge
