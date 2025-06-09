@@ -156,6 +156,10 @@ public:
     if (type == 6) {
       add_node->GetOpDesc()->SetAttachedStreamId(-1);
     }
+    if (type == 7) {
+      (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_aicore_num", "2");
+      (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_vectorcore_num", "4");
+    }
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {
     }
     bg::ValueHolder::PushGraphFrame();
@@ -762,5 +766,6 @@ TEST_F(AicoreNodeConverterST, ConvertEnableVectorNode) {
   TestAicoreNodeConvert(4);
   TestAicoreNodeConvert(5);
   TestAicoreNodeConvert(6);
+  TestAicoreNodeConvert(7);
 }
 }  // namespace gert

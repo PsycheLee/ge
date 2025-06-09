@@ -193,6 +193,10 @@ class AicoreNodeConverterUT : public bg::BgTestAutoCreate3StageFrame {
     if (type == 6) {
       add_node->GetOpDesc()->SetAttachedStreamId(-1);
     }
+    if (type == 7) {
+      (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_aicore_num", "2");
+      (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_vectorcore_num", "4");
+    }
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {
     }
     bg::ValueHolder::PushGraphFrame();
@@ -252,6 +256,8 @@ class AicoreNodeConverterUT : public bg::BgTestAutoCreate3StageFrame {
 TEST_F(AicoreNodeConverterUT, ConvertGeneralAicoreNode) {
   auto graph = ShareGraph::AicoreGraph();
   auto add_node = graph->FindNode("add1");
+  (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_aicore_num", "2");
+  (void)ge::AttrUtils::SetStr(add_node->GetOpDesc(), "_op_vectorcore_num", "4");
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
   bg::LowerConstDataNode(global_data);
@@ -1415,5 +1421,6 @@ TEST_F(AicoreNodeConverterUT, ConvertEnableVectorNode) {
   TestAicoreNodeConvert(4);
   TestAicoreNodeConvert(5);
   TestAicoreNodeConvert(6);
+  TestAicoreNodeConvert(7);
 }
 }  // namespace gert

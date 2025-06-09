@@ -228,6 +228,40 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwice) {
   EXPECT_EQ(workspace[2], 2);
 }
 
+TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingWithOpCoreNumSuccess) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  tiling_parse_count = 0U;
+  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = ShareGraph::ConcatV2ConstDependencyGraph();
+  auto concatv2_node = graph->FindNode("concatv2");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "testst");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_aicore_num", "5");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_vectorcore_num", "10");
+  utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  fe::PlatFormInfos platform_infos;
+  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(tiling_parse_count, 1U);
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  ParseContextHolderPtr default_context_holder;
+  EXPECT_NE(op_desc->TryGetExtAttr(OP_TILING_PARSE_RESULT, default_context_holder), nullptr);
+
+  // check tiling output
+  EXPECT_EQ(run_info.GetTilingKey(), 123);
+  EXPECT_EQ(run_info.GetBlockDim(), 456);
+  EXPECT_EQ(run_info.GetClearAtomic(), true);
+  EXPECT_EQ(run_info.GetTilingCond(), 789);
+  std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
+  EXPECT_EQ(tiling_data_str, "1 2 ");
+  auto workspace = run_info.GetAllWorkspaces();
+  EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
+  EXPECT_EQ(workspace[0], 0);
+  EXPECT_EQ(workspace[1], 1);
+  EXPECT_EQ(workspace[2], 2);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
 // 自动融合算子tiling ut验证
 TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
   auto graph = ShareGraph::AutoFuseNodeGraph();
