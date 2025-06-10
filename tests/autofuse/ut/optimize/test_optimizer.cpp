@@ -262,7 +262,7 @@ TEST_F(TestOptimizer, ReOrderMergeAxisGraph_scheduler) {
   optimizer.Optimize(graph, schedule_results);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto abs_sched = optimize_graph.FindNode("abs");
@@ -396,7 +396,7 @@ TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
   optimizer.Optimize(graph, schedule_results);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
   auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
 
   auto cg = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
@@ -1622,7 +1622,6 @@ static void CreateConcatAscGraph(ge::AscGraph &graph, const std::string &head_di
                                  const std::vector<std::string> &concat_dims,
                                  const std::vector<std::string> &tail_dims) {
   std::vector<ge::Expression> concat_axis_sizes;
-  int32_t index = 0;
   ge::Expression concat_axis_size = ge::Symbol(0);
   for (const auto &dim : concat_dims) {
     if (dim[0] == 's') {
@@ -1907,8 +1906,8 @@ TEST_F(TestOptimizer, OptimizeWithFusedTailPack) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
-  // 1 aligned + 1 not aligned
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2UL);
+  // 1 aligned
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1UL);
 
@@ -5182,7 +5181,7 @@ TEST_F(TestOptimizer, BufQueAllocator_RemovePad_MemUnique) {
   EXPECT_EQ(res, ge::SUCCESS);
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 3UL);
 
   auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[2]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 12);

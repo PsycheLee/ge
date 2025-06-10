@@ -67,6 +67,15 @@ class ScheduleUtils {
     return node->attr.api.type == ge::ApiType::kAPITypeCompute;
   }
 
+  static bool IsIOBuffer(const ge::NodePtr &node) {
+    return ge::ops::IsOps<ge::ascir_op::Scalar>(node) || ge::ops::IsOps<ge::ascir_op::Data>(node) ||
+           ge::ops::IsOps<ge::ascir_op::Output>(node);
+  }
+
+  static bool IsRemovePad(const ge::NodePtr &node) {
+    return ge::ops::IsOps<ge::ascir_op::RemovePad>(node);
+  }
+
   static const char *GetAscGraphTypeStr(const ge::AscGraphType type) {
     return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
   }
@@ -259,6 +268,8 @@ class ScheduleUtils {
 
   static bool IsContinuesStrides(const std::vector<ge::Expression> &repeats,
                                  const std::vector<ge::Expression> &strides);
+
+  static bool IsContinuesVecStrides(const ascir::NodeView &node);
 
   static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
 

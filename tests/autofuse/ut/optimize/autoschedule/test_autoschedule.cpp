@@ -1835,7 +1835,6 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
   scheduler.DoScheduler();
   auto dump_graph = utils::DebugStr(graph);
 
-  int block_axis_id = 0;
   int ub_axis_id = 1;
 
   auto output = except_graph.FindNode("store");
@@ -1891,7 +1890,6 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis) {
   scheduler.DoScheduler();
   auto dump_graph = utils::DebugStr(graph);
 
-  int block_axis_id = 0;
   int ub_axis_id = 0;
 
   auto output = except_graph.FindNode("store");
@@ -1930,10 +1928,9 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  ASSERT_EQ(impl_graphs.size(), 2);
+  ASSERT_EQ(impl_graphs.size(), 1);
   auto dump_graph = utils::DebugStr(impl_graphs[0]);
 
-  int block_axis_id = 0;
   int ub_axis_id = 0;
 
   auto output = except_graph.FindNode("store");
@@ -1972,10 +1969,9 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 2);
+  EXPECT_EQ(impl_graphs.size(), 1);
   auto dump_graph = utils::DebugStr(impl_graphs[0]);
 
-  int block_axis_id = 0;
   int ub_axis_id = 0;
 
   auto output = except_graph.FindNode("store");
@@ -2890,7 +2886,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_scala
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 10);
+  EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -2930,7 +2926,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 10);
+  EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc3"), nullptr);
@@ -2994,7 +2990,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 8);
+  EXPECT_EQ(impl_graphs.size(), 7);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3010,7 +3006,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 8);
+  EXPECT_EQ(impl_graphs.size(), 7);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3026,7 +3022,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 10);
+  EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_NE(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3046,7 +3042,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 10);
+  EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3116,7 +3112,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_multi
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 8);
+  EXPECT_EQ(impl_graphs.size(), 7);
 
   EXPECT_NE(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3163,7 +3159,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
   // check don't remove brc
   auto impl_grp_0_exp1 = impl_graphs[0].FindNode("exp1");
   EXPECT_NE(impl_grp_0_exp1, nullptr);
@@ -3431,7 +3427,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
 
   EXPECT_NE(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc2"), nullptr);
@@ -3458,12 +3454,6 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   EXPECT_EQ(impl_graphs[1].FindNode("brc0_remove_pad"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc2_remove_pad"), nullptr);
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[1])->GetAllNodesSize(), 12);
-
-  EXPECT_EQ(impl_graphs[3].FindNode("brc0"), nullptr);
-  EXPECT_EQ(impl_graphs[3].FindNode("brc2"), nullptr);
-  EXPECT_EQ(impl_graphs[3].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_EQ(impl_graphs[3].FindNode("brc2_remove_pad"), nullptr);
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[3])->GetAllNodesSize(), 12);
 }
 
 TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_reduce) {
@@ -3594,7 +3584,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_dtype) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs.size(), 2);
   for (const auto &impl_graph : impl_graphs) {
     EXPECT_EQ(impl_graph.FindNode("brc0_remove_pad"), nullptr);
   }
@@ -3660,7 +3650,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
 
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[2])->GetAllNodesSize(), 6);
   const auto &remove_pad = impl_graphs[2].FindNode("load0_remove_pad");
@@ -3730,7 +3720,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_ind
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
 
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[2])->GetAllNodesSize(), 6);
   const auto &remove_pad = impl_graphs[2].FindNode("load0_remove_pad");

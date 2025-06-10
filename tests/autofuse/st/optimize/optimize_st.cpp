@@ -1924,7 +1924,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Multi_Out_Success) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
@@ -2034,7 +2034,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 6UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 5UL);
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
@@ -2153,7 +2153,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Ne_Common_Scalar_Success) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
@@ -2358,7 +2358,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Select_2S_3S_Success) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 12);
@@ -2483,7 +2483,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 6UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 5UL);
 
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
@@ -2638,7 +2638,7 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_All_One) {
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
 
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 10);
+  EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -2712,7 +2712,7 @@ TEST_F(OptimizerSt, RemoveRedundantBroadcast) {
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
   // check don't remove brc
   auto impl_grp_0_exp1 = impl_graphs[0].FindNode("exp1");
   EXPECT_NE(impl_grp_0_exp1, nullptr);
@@ -2891,7 +2891,7 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 8);
+  EXPECT_EQ(impl_graphs.size(), 7);
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc2"), nullptr);
@@ -3057,7 +3057,7 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(impl_graphs.size(), 3);
 
   EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
@@ -3171,7 +3171,7 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast_BAB) {
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 6);
+  EXPECT_EQ(impl_graphs.size(), 5);
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
   auto impl_grp_0_brc1 = impl_graphs[0].FindNode("brc1");
@@ -3307,7 +3307,7 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   EXPECT_EQ(res, ge::SUCCESS);
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 3UL);
 
   auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[2]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 13);
@@ -3432,7 +3432,7 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   EXPECT_EQ(res, ge::SUCCESS);
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   const auto &impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto load_result = impl_graph.FindNode("load0");  // vec in

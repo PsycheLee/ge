@@ -392,8 +392,7 @@ Status Scheduler::DoScheduler() {
 Status Scheduler::ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
                                         std::set<ge::NodePtr> &visited_nodes) {
   // 这些节点不需要对齐
-  if (ge::ops::IsOps<ge::ascir_op::Data>(ge_node) || ge::ops::IsOps<ge::ascir_op::RemovePad>(ge_node) ||
-      ge::ops::IsOps<ge::ascir_op::Scalar>(ge_node)) {
+  if (ScheduleUtils::IsIOBuffer(ge_node) || ScheduleUtils::IsRemovePad(ge_node)) {
     return ge::SUCCESS;
   }
   const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
@@ -425,21 +424,29 @@ Status Scheduler::ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::
  * 处理逻辑如下：先找到所有的output节点，然后倒序遍历，逐节点还原vector_strides，若遇到brc则停止，并在其后插入RemovePad节点。
  */
 Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
-  // step1: 收集所有的output节点
-  std::vector<ge::NodePtr> output_nodes;
+  // step1: 收集所有的Store节点，因为Output只有1个输入且必定是Store
+  std::vector<ge::NodePtr> store_nodes;
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
-      output_nodes.push_back(node);
+    if (ScheduleUtils::IsStore(node)) {
+      store_nodes.push_back(node);
     }
   }
 
   std::set<ge::NodePtr> visited_nodes;
-  // step2: 从output节点倒序遍历，output节点本身不需要取消对齐
-  GE_CHECK_GE(output_nodes.size(), 1UL);
-  for (const auto &node : output_nodes) {
-    for (const auto &in_node : node->GetInDataNodes()) {
-      GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes) == ge::SUCCESS);
+  // step2: 从Store节点倒序遍历，output节点本身不需要取消对齐
+  GE_CHECK_GE(store_nodes.size(), 1UL);
+  size_t continues_store_cnt = 0UL;
+  for (const auto &node : store_nodes) {
+    if (ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
+      GELOGD("Graph[%s] Node[%s] is continues.", impl_graph.GetName().c_str(), node->GetNamePtr());
+      continues_store_cnt++;
+      continue;
     }
+    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, node, visited_nodes) == ge::SUCCESS);
+  }
+  if (continues_store_cnt == store_nodes.size()) {
+    GELOGD("Graph[%s] is continues, do not need generate un-aligned tiling case.", impl_graph.GetName().c_str());
+    return ge::FAILED;
   }
   GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph));
   visited_nodes.clear();

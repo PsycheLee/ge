@@ -74,7 +74,7 @@ bool IsMulConsumerStruct(const NodePtr &node) {
 bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
   // 如果当前节点是单输出多引用，则后继节点中只会有1个RemovePad，不会每个引用都单独去Pad。
   const auto &out_nodes = node->GetOutDataNodes();
-  return out_nodes.size() == 1UL && ge::ops::IsOps<ge::ascir_op::RemovePad>(out_nodes.at(0));
+  return out_nodes.size() == 1UL && IsRemovePad(out_nodes.at(0));
 }
 
 bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
@@ -122,6 +122,12 @@ bool ScheduleUtils::IsContinuesStrides(const std::vector<ge::Expression> &repeat
   return true;
 }
 
+bool ScheduleUtils::IsContinuesVecStrides(const ascir::NodeView &node) {
+  std::vector<ge::Expression> vec_repeats;
+  GE_WARN_ASSERT(GetNodeOutVectorRepeats(node, vec_repeats) == ge::SUCCESS);
+  return IsContinuesStrides(vec_repeats, node->outputs[0].attr.vectorized_strides);
+}
+
 /**
  * 当前只支持对Elementwise、Broadcast、等效成Load的节点做不对齐，其中Data、Output节点没有VectorStride
  */
@@ -129,8 +135,7 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
   using func_type = std::function<bool(ge::AscNodePtr)>;
   static std::vector<func_type> support_list{IsElewise, IsBroadcast, IsLoad, IsStore, IsConcat};
   for (const auto &node : graph.GetAllNodes()) {
-    if (ge::ops::IsOps<ge::ascir_op::Data>(node) || ge::ops::IsOps<ge::ascir_op::Output>(node) ||
-        ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
+    if (IsIOBuffer(node)) {
       continue;
     }
     if (!std::any_of(support_list.begin(), support_list.end(), [&node](const auto &func) { return func(node); })) {
@@ -330,12 +335,14 @@ Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeat
 Status ScheduleUtils::GetNodeInputVectorRepeats(const ascir::NodeView &node,
                                                 std::vector<ge::Expression> &vector_repeats) {
   GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_TRUE(!node->inputs().empty());
   const auto &attr = node->inputs[0].attr;
   return GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vector_repeats);
 }
 
 Status ScheduleUtils::GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats) {
   GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_TRUE(!node->outputs().empty());
   const auto &attr = node->outputs[0].attr;
   return GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vec_repeats);
 }
