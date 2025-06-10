@@ -103,7 +103,7 @@ TEST_F(UtestOmFileHelper, LoadModelPartitionTableWithNum)
   EXPECT_EQ(loader.LoadModelPartitionTable(model_data, model_data_size, model_num, nullptr), PARAM_INVALID);
 }
 
-TEST_F(UtestOmFileHelper, SaverGetPartitionTable)
+TEST_F(UtestOmFileHelper, SaverGetPartitionTable1)
 {
   OmFileSaveHelper saver;
   OmFileContext oc;
@@ -111,6 +111,18 @@ TEST_F(UtestOmFileHelper, SaverGetPartitionTable)
   saver.model_contexts_.push_back(oc);
   size_t cur_ctx_index = 0;
   EXPECT_NE(saver.GetPartitionTable(cur_ctx_index), nullptr);
+}
+
+TEST_F(UtestOmFileHelper, SaverGetPartitionTable2)
+{
+  OmFileSaveHelper saver;
+  OmFileContext oc;
+  oc.partition_datas_.push_back(ModelPartition());
+  saver.model_contexts_.push_back(oc);
+  size_t cur_ctx_index = 0;
+  const bool is_partition_align = true;
+  const uint32_t align_bytes = 8U; // 8字节对齐
+  EXPECT_NE(saver.GetPartitionTable(cur_ctx_index, is_partition_align, align_bytes), nullptr);
 }
 
 TEST_F(UtestOmFileHelper, SaveModel)
@@ -123,6 +135,20 @@ TEST_F(UtestOmFileHelper, SaveModel)
   ModelBufferData model;
   const bool is_offline = true;
   EXPECT_NE(saver.SaveModel(output_file, model, is_offline), SUCCESS);
+}
+
+TEST_F(UtestOmFileHelper, SaveModel2)
+{
+  OmFileSaveHelper saver;
+  OmFileContext oc;
+  oc.model_data_len_ = 1024;
+  saver.model_contexts_.push_back(oc);
+  const char_t *const output_file = "root.model";
+  ModelBufferData model;
+  const bool is_offline = true;
+  const bool is_partition_align = true;
+  const uint32_t align_bytes = 8U; // 8字节对齐
+  EXPECT_NE(saver.SaveModel(output_file, model, is_offline, is_partition_align, align_bytes), SUCCESS);
 }
 
 TEST_F(UtestOmFileHelper, AddPartition)

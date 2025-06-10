@@ -1026,6 +1026,13 @@ REG_OP(SplitVD)
     .REQUIRED_ATTR(split_dim, Int)
     .REQUIRED_ATTR(num_split, Int)
     .OP_END_FACTORY_REG(SplitVD)
+REG_OP(Assign)
+    .INPUT(ref, TensorType({BasicType(), DT_BOOL, DT_STRING}))
+    .INPUT(value, TensorType({BasicType(), DT_BOOL, DT_STRING}))
+    .OUTPUT(ref, TensorType({BasicType(), DT_BOOL, DT_STRING}))
+    .ATTR(validate_shape, Bool, true)
+    .ATTR(use_locking, Bool, false)
+    .OP_END_FACTORY_REG(Assign)
 
 TEST_F(SymbolicShapeInferenceST, test_splitvd) {
   // INPUT
@@ -6273,5 +6280,376 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForSparseSoftmaxCrossEntropyWithLogit
   auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr1, nullptr);
   EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForAssign) {
+
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto assign = EsAssign(data0, data1, false, false);
+  // auto assign = EsAbs(data0);
+  ASSERT_EQ(EsSetGraphOutput(assign, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Assign");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2, s3}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForGatherV2) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  std::vector<int64_t> const_data = {2, 3};
+  auto const0 = EsCreateVectorInt64(graph_, const_data.data(), 2);
+  auto const1 = EsCreateScalarInt32(graph_, -1);
+  ASSERT_NE(const0, nullptr);
+  ASSERT_NE(const1, nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+
+  auto gatherv2 = EsGatherV2(data0, const0, const1, 0,true, true);
+  ASSERT_EQ(EsSetGraphOutput(gatherv2, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("GatherV2");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
+  op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2, Symbol(2)}));
+}
+
+REG_OP(MatMul)
+    .INPUT(x1, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
+    .INPUT(x2, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
+    .OPTIONAL_INPUT(bias, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
+    .OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16, DT_INT32, DT_BF16}))
+    .ATTR(transpose_x1, Bool, false)
+    .ATTR(transpose_x2, Bool, false)
+    .OP_END_FACTORY_REG(MatMul)
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForMatMul) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_NE(data2, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s0"}).data(), 2), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1"}).data(), 2), 0);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s2"}).data(), 1), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto matmul = EsMatMul(data0, data1, data2, true, true);
+  ASSERT_EQ(EsSetGraphOutput(matmul, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("MatMul");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s2}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSqueeze) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "1", "s2", "1"}).data(), 5), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  const vector<int64_t> axis = {2, 4};
+  auto squeeze = EsSqueeze(data0, axis.data(), static_cast<int64_t>(axis.size()));
+  ASSERT_EQ(EsSetGraphOutput(squeeze, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("Squeeze");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1, s2}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsGtMultiSize) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto symbol_two = ge::Symbol(2);
+  auto symbol_four = ge::Symbol(4);
+  const vector<int64_t> multiples = {2, 4};
+  auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
+  ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("TileD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1 * symbol_two, s2 * symbol_four}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsLtMultiSize) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto symbol_one = ge::Symbol(1);
+  auto symbol_two = ge::Symbol(2);
+  auto symbol_three = ge::Symbol(3);
+  auto symbol_four = ge::Symbol(4);
+  const vector<int64_t> multiples = {1, 2, 3, 4};
+  auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
+  ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("TileD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({symbol_one, symbol_two * s0, symbol_three * s1, symbol_four * s2}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTileDInDimsEqMultiSize) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto symbol_one = ge::Symbol(1);
+  auto symbol_two = ge::Symbol(2);
+  auto symbol_three = ge::Symbol(3);
+  const vector<int64_t> multiples = {1, 2, 3};
+  auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
+  ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("TileD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0 * symbol_one, s1 * symbol_two, s2 * symbol_three}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTileDMultiSizeGt8) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+
+  const vector<int64_t> multiples = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  auto tiled = EsTileD(data0, multiples.data(), static_cast<int64_t>(multiples.size()));
+  ASSERT_EQ(EsSetGraphOutput(tiled, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("TileD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTranspose) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  std::vector<int32_t> perm = {1, 0, 2};
+  int64_t perm_dim = 3;
+  auto perm_tensor = EsCreateConstInt32(graph_, perm.data(), &perm_dim, 1);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto transpose = EsTranspose(data0, perm_tensor);
+  ASSERT_EQ(EsSetGraphOutput(transpose, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("Transpose");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  {
+    op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
+    SymbolicShapeInference ssi;
+    ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+    const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+    ASSERT_NE(attr, nullptr);
+    EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s1, s0, s2}));
+  }
+  {
+    op_desc->MutableInputDesc(1)->SetDataType(DT_INT64);
+    SymbolicShapeInference ssi;
+    ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+    const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+    ASSERT_NE(attr, nullptr);
+    EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s1, s0, s2}));
+  }
+  {
+    op_desc->MutableInputDesc(1)->SetDataType(DT_INT16);
+    SymbolicShapeInference ssi;
+    ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+  }
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForTransposeD) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  std::vector<int64_t> perm = {1, 0, 2};
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto transpose = EsTransposeD(data0, perm.data(), perm.size());
+  ASSERT_EQ(EsSetGraphOutput(transpose, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto node = cg->FindFirstNodeMatchType("TransposeD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  const auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s1, s0, s2}));
+}
+
+REG_OP(Unpack)
+    .INPUT(x, TensorType::BasicType())
+    .DYNAMIC_OUTPUT(y, TensorType::BasicType())
+    .REQUIRED_ATTR(num, Int)
+    .ATTR(axis, Int, 0)
+    .OP_END_FACTORY_REG(Unpack)
+TEST_F(SymbolicShapeInferenceST, InferShapeForUnpack) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node = cg->FindNode("data0");
+  ASSERT_NE(data_node, nullptr);
+  GeTensorDesc unpack_input_desc(GeShape({-1, -1, 3}), FORMAT_ND, DT_INT32);
+  auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
+  unpack_op_desc->AppendIrAttrName("num");
+  AttrUtils::SetInt(unpack_op_desc, "num", 3);
+  unpack_op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetInt(unpack_op_desc, "axis", 2);
+  unpack_op_desc->AddInputDesc(unpack_input_desc);
+  GeTensorDesc unpack_output_desc(GeShape({-1, -1, 6}), FORMAT_ND, DT_INT32);
+  for (auto i = 0; i < 3; ++i) {
+    unpack_op_desc->AddOutputDesc(unpack_output_desc);
+  }
+  auto unpack_node = cg->AddNode(unpack_op_desc);
+  ASSERT_EQ(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), unpack_node->GetInDataAnchor(0)), SUCCESS);
+
+  auto node = cg->FindFirstNodeMatchType(UNPACK);
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  for (auto i = 0; i < 3; i++) {
+    const auto attr = op_desc->GetOutputDesc(i).GetAttrsGroup<SymbolicDescAttr>();
+    ASSERT_NE(attr, nullptr);
+    EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s1}));
+  }
 }
 }  // namespace ge

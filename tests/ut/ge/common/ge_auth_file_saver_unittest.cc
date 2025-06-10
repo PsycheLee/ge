@@ -159,4 +159,20 @@ TEST_F(UTEST_file_saver, SaveToFile4_success) {
   model_partition.data = nullptr;
   system("rm -rf ./test.om");
 }
+
+TEST_F(UTEST_file_saver, SaveWithAlignFill1_success) {
+  std::string file_path("./test.om");
+  int32_t fd = 0;
+  Status ret = FileSaver::OpenFile(fd, file_path);
+  if (ret == FAILED) {
+    fd = 0;
+  }
+  uint32_t size = 0;
+  uint32_t align_bytes = 32U;
+  EXPECT_EQ(FileSaver::SaveWithAlignFill(size, align_bytes, fd), SUCCESS);
+  size = 1;
+  EXPECT_EQ(FileSaver::SaveWithAlignFill(size, align_bytes, fd), SUCCESS);
+  system("rm -rf ./test.om");
+}
+
 }  // namespace ge

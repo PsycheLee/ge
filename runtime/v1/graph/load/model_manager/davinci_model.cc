@@ -4856,8 +4856,16 @@ Status DavinciModel::ResetResult() {
 }
 
 void DavinciModel::ConstructActiveMemBaseAddrs() {
+  bool need_dev_va_2_pa = false;
+  (void)rtNeedDevVA2PA(&need_dev_va_2_pa);
   for (size_t i = 0U; i < logical_mem_allocations_.size(); i++) {
-    allocation_ids_to_active_base_addr_[i] = logical_mem_allocations_[i].logical_addr;
+    if (need_dev_va_2_pa && ModelUtils::IsReuseZeroCopyMemory() &&
+        ((logical_mem_allocations_[i].type == ge::MemAllocation::Type::INPUT) ||
+         (logical_mem_allocations_[i].type == ge::MemAllocation::Type::OUTPUT))) {
+      allocation_ids_to_active_base_addr_[i] = 0U;
+    } else {
+      allocation_ids_to_active_base_addr_[i] = logical_mem_allocations_[i].logical_addr;
+    }
     GELOGI("[ActiveMemBase], model_id:%u, id:%zu, active mem base:0x%lx", model_id_, i,
            allocation_ids_to_active_base_addr_[i]);
   }

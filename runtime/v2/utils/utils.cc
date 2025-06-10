@@ -64,15 +64,7 @@ ge::Status GetKernelStream(const Node *node, rtStream_t &stream) {
   return ge::SUCCESS;
 }
 
-bool IsEnableMultiThreadExecute() {
-  const char_t *max_runtime_core_num = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_MAX_RUNTIME_CORE_NUMBER, max_runtime_core_num);
-  int32_t max_core_num;
-  if (max_runtime_core_num != nullptr) {
-    GE_ASSERT_SUCCESS(ge::ConvertToInt32(std::string(max_runtime_core_num), max_core_num));
-  } else {
-    max_core_num = 1;
-  }
-  return max_core_num > 1;
+bool IsEnableRmLaunchFreeEdge() {
+  return false;
 }
 }  // namespace gert
