@@ -122,7 +122,7 @@ Status NodeFuseInfo::GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2
       auto node2_peer_out_anchor = node2_in_anchor->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(node2_peer_out_anchor);
       // 如果node1和node2的输入来自同一个节点的输出，fuse node只使用node1的，做多引用的合并
-      if (node1_peer_out_anchor == node2_peer_out_anchor && !BackendUtils::HasSliceVertical(node1, node2)) {
+      if (node1_peer_out_anchor == node2_peer_out_anchor && !has_slice_vertical_) {
         node2_map[node2_input] = -1;
       }
       // node1是node2的祖先，node2的输入无效
@@ -244,6 +244,7 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   // 融合的两个节点如果垂直融合，一定是node1是前序，node2是后续
   GE_ASSERT_TRUE(node1_to_node2_link_map_.empty());
   Clear();
+  has_slice_vertical_ = BackendUtils::HasSliceVertical(node1, node2);
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node1, node2, node1_to_node2_link_map_));
   // 垂直融合场景，node1是前序节点
   node1_in_data_size_ = node1->GetAllInDataAnchorsSize();
@@ -1044,8 +1045,7 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
   node1_map_.clear();
   node2_map_.clear();
   pre_node_is_reduction_ = false;
-  bool has_vertical = BackendUtils::HasSliceVertical(node1, node2);
-  if (!has_vertical) {
+  if (!fuse_info.GetHasSliceVertical()) {
     // 水平融合轴映射
     if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
       return FAILED;

@@ -61,6 +61,9 @@ struct NodeFuseInfo {
   uint32_t GetNode2OutNodeSize() const {
     return node2_out_node_size_;
   }
+  bool GetHasSliceVertical() const {
+    return has_slice_vertical_;
+  }
   bool IsSingleReference(int32_t index) const {
     auto it = std::find_if(is_single_reference_.begin(), is_single_reference_.end(),
                            [&index](const std::pair<int32_t, bool> &p) { return p.first == index; });
@@ -114,6 +117,7 @@ struct NodeFuseInfo {
     node2_output_index_.clear();
     node1_pre_nodes_.clear();
     node2_pre_nodes_.clear();
+    has_slice_vertical_ = false;
   }
 
   /**
@@ -227,6 +231,7 @@ struct NodeFuseInfo {
   std::vector<std::pair<int32_t, bool>> is_single_reference_;
   std::vector<std::pair<ge::NodePtr, int32_t>> node1_pre_nodes_;
   std::vector<std::pair<ge::NodePtr, int32_t>> node2_pre_nodes_;
+  bool has_slice_vertical_{false};  // slice节点需要判断初始状态是否同时可以水平融合和垂直融合
 };
 
 class AscGraphAxisMapping {

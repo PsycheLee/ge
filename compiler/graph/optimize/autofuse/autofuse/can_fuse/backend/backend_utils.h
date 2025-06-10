@@ -142,7 +142,7 @@ class BackendUtils {
    */
   static Status DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
                                   const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
-                                  std::set<NodePtr> &del_output_and_store_nodes, bool is_reduction);
+                                  std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction);
 
   /**
    * 该函数为子图（sub_graph）创建输入数据节点，并将这些数据节点与指定的节点（node）连接。
@@ -644,7 +644,8 @@ class BackendUtils {
   static Status GetPreAscNode(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor, NodePtr &asc_node);
   static Status GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &finded_node);
   static Status UpdateBroadcastInfoToLoad(AscGraph &asc_graph);
-  static Status FusedBackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
+  static Status FusedBackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info,
+                                        const bool is_merge_check);
   static Status FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                                  ViewOpAttrInfo &attr_info);
   static Status GetPreAscNodeAttrs(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
@@ -663,7 +664,8 @@ class BackendUtils {
                                             ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                        const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool is_fuse);
+                                        const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool is_fuse,
+                                        const bool is_merge_check);
   static Status FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                           ViewOpAttrInfo &attr_info);
   static Status FusedApplyViewOpSlice(AscTensorAttr *output_attr, const NodePtr &data_node, const NodePtr &load_node,

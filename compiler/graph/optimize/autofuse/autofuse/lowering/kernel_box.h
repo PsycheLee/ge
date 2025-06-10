@@ -193,13 +193,11 @@ class KernelBox {
 
   KernelBox &Realize(bool persistent = true) {
     if (IsExternKernel()) {  // Do nothing if realize on an extern kernel
-      GELOGI("IsExternKernel is: true");
       return *this;
     }
     if (meta_ != nullptr) {
       meta_->realize = true;
       meta_->realize_persistent = persistent;
-      GELOGI("change realize to true");
     }
     return *this;
   }

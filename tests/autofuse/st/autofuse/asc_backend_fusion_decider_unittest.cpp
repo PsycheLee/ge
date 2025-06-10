@@ -700,6 +700,120 @@ static std::shared_ptr<AscGraph> CreatStridedSliceAscGraph(ge::AscGraph &graph) 
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
+static std::shared_ptr<ge::AscGraph> CreatSplitAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+
+  ge::ascir_op::Data x1("data_1", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x1Local("load1");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Data x2("data_2", graph);
+  x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x2.attr.sched.loop_axis = c.id;
+  *x2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x2.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x2Local("load2");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x2Local.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Data x3("data_3", graph);
+  x3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x3.attr.sched.loop_axis = c.id;
+  *x3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x3.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x3Local("load3");
+  x3Local.x = x3.y;
+  x3Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x3Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x3Local.y.repeats = {A + ONE, B + ONE, C, D, E};
+  *x3Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Store x_store("store");
+  x_store.x = x1Local.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store.y.repeats = {A, B, C, D, E};
+  *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out("out");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out.y.repeats = {A, B, C, D, E};
+  *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  auto x_out_node = graph.FindNode("out");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+  ge::ascir_op::Store x_store1("store1");
+  x_store1.x = x2Local.y;
+  x_store1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store1.attr.sched.loop_axis = c.id;
+  *x_store1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store1.y.repeats = {A, B, C, D, E};
+  *x_store1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out1("out1");
+  x_out1.x = x_store1.y;
+  x_out1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out1.attr.sched.loop_axis = c.id;
+  *x_out1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out1.y.repeats = {A, B, C, D, E};
+  *x_out1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  auto x_out_node1 = graph.FindNode("out1");
+
+  ge::ascir_op::Store x_store2("store2");
+  x_store2.x = x3Local.y;
+  x_store2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store2.attr.sched.loop_axis = c.id;
+  *x_store2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store2.y.repeats = {A, B, C, D, E};
+  *x_store2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out2("out2");
+  x_out2.x = x_store2.y;
+  x_out2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out2.attr.sched.loop_axis = c.id;
+  *x_out2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out2.y.repeats = {A, B, C, D, E};
+  *x_out2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  auto x_out_node2 = graph.FindNode("out2");
+
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 1}, {x_out_node2, 2}};
+  compute_graph->SetOutputSize(3U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
 
 static std::shared_ptr<ge::AscGraph> CreatConcatAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
@@ -822,6 +936,8 @@ static Status SetAttrsGroup(const NodePtr &node) {
     attr->SetAscGraph(CreatCalcRstdAscGraph(add_graph), loop::FuseType::kConcat);
   } else if (node->GetName().find("Slice") != std::string::npos) {
     attr->SetAscGraph(CreatStridedSliceAscGraph(add_graph));
+  } else if (node->GetName().find("Split") != std::string::npos) {
+    attr->SetAscGraph(CreatSplitAscGraph(add_graph));
   } else {
     attr->SetAscGraph(CreatAddAscGraph(add_graph));
   }
@@ -939,6 +1055,40 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_StridedSliceAndStrid
   ASSERT_EQ(decider.CanFuseVertical(stridedSlice1_node, stridedSlice2_node), true);
   auto fused_node = decider.Fuse(stridedSlice1_node, stridedSlice2_node, nullptr);
   ASSERT_NE(fused_node, nullptr);
+}
+
+// split和concat可以融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_SplitAndConcat_Ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto split1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(3).InNames({"x"})
+                   .OutNames({"y"}).Build("Split1");
+  auto concat1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(3).OutCnt(1).OutNames({"y"})
+                   .Build("Concat1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(split1));
+    CHAIN(NODE(split1)->EDGE(0, 0)->NODE(concat1));
+    CHAIN(NODE(split1)->EDGE(1, 1)->NODE(concat1));
+    CHAIN(NODE(split1)->EDGE(2, 2)->NODE(concat1));
+    CHAIN(NODE(concat1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("Split1");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("Concat1");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
 
 // elementwise和elementwise可以融合
