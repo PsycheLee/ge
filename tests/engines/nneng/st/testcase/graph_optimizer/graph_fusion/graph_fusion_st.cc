@@ -295,7 +295,6 @@ void RegisterPruningPassFunc(CreateFn create_fn) {
 TEST_F(GRAPH_FUSION_ST, PruningPassSuccess) {
   RegisterPruningPassFunc(CreatePruningFunc);
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  fusion_priority_mgr_->ConstructPassSwitchNotRegister();
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
 
   auto node1 = AddOneNode(graph, "dequant1", ASCEND_DEQUANT);
@@ -458,11 +457,9 @@ TEST_F(GRAPH_FUSION_ST, converage_11) {
   Configuration::Instance(AI_CORE_NAME).enable_network_analysis_ = false;
 
   vector<FusionPassOrRule> graph_fusion_pass_vector;
-  StringToBoolMap graph_fusion_all_pass;
-  fusion_priority_mgr_->GetGraphFusionPassInfosByType(BUILT_IN_PREPARE_GRAPH_PASS, false,
-                                                       graph_fusion_pass_vector, graph_fusion_all_pass);
+  fusion_priority_mgr_->GetGraphFusionPassInfosByType(BUILT_IN_PREPARE_GRAPH_PASS, false, graph_fusion_pass_vector);
   fusion_priority_mgr_->GetGraphFusionPassInfosByType(BUILT_IN_BEFORE_QUANT_OPTIMIZATION_GRAPH_PASS, false,
-                                                      graph_fusion_pass_vector, graph_fusion_all_pass);
+                                                      graph_fusion_pass_vector);
 
   EXPECT_EQ(SUCCESS, graph_optimizer_->OptimizeOriginalGraph(*graph));
 

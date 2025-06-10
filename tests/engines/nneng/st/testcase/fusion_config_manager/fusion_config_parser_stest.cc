@@ -102,9 +102,6 @@ TEST_F(STestFusionConfigParser, fusion_switch_03) {
   EXPECT_EQ(ret, false);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("CUSTOM_PASS2", "GraphFusion");
   EXPECT_EQ(ret, false);
-  ret = fusionConfigParserPtr->GetFusionSwitchByName("LayerNormV4FusionPass", "GraphFusion");
-  EXPECT_EQ(ret, true);
-  
   ret = fusionConfigParserPtr->GetFusionSwitchByName("TbeCommonRules2FusionPass", "UBFusion");
   EXPECT_EQ(ret, true);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS1", "UBFusion");
