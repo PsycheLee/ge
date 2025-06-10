@@ -10,9 +10,6 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
 
-#include <functional>
-#include <memory>
-#include <vector>
 
 #include "graph/node.h"
 #include "loop_api.h"

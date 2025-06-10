@@ -1265,7 +1265,6 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "new_axis_mask", mask_attr.new_axis_mask));
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "shrink_axis_mask", mask_attr.shrink_axis_mask));
 
-  GE_WARN_ASSERT(stride_list.size() > 0);
   auto stride_list_end_index = stride_list.size() - 1;
   GE_WARN_ASSERT(stride_list[stride_list_end_index] == 1, "The end stride of %s is %ld, it must be equal to one.",
                  node->GetName().c_str(), stride_list[stride_list_end_index]);
@@ -1464,8 +1463,8 @@ graphStatus LowerTranspose(const NodePtr &node) {
     }
   }
   std::vector<size_t> perm_tmp;
-  for (size_t i = 0U; i < perm.size(); i++) {
-    perm_tmp.emplace_back((size_t)perm[i]);
+  for (int64_t i : perm) {
+    perm_tmp.emplace_back(static_cast<size_t>(i));
   }
   x = loop::Permute(x, perm_tmp);
   loop::Store(node->GetOutDataAnchor(0), x).Realize();
@@ -1661,6 +1660,9 @@ REGISTER_LOWERING(Cast) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   int32_t data_type = 0;
   GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
+  GE_WARN_ASSERT(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
+                 "Skip lowering node %s %s as dst type no support bool.", node->GetName().c_str(), node->GetNamePtr(),
+                 node->GetTypePtr());
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
   return GRAPH_SUCCESS;
 }
@@ -2049,7 +2051,7 @@ REGISTER_LOWERING(Log) {
   float base = -1.0f;
   float scale = 1.0f;
   float shift = 0.0f;
-  const double epsilon = 1e-8;
+  constexpr double epsilon = 1e-8;
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "base", base);
   GE_ASSERT(base > 0 || std::abs(base - (-1.0)) < epsilon, "Log base should be greater than 0");
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
@@ -2378,13 +2380,13 @@ REGISTER_LOWERING(ApplyGradientDescent) {
   return GRAPH_SUCCESS;
 }
 
-const size_t kFormatNHWCDimSize = 4U;
-const size_t kFormatNCHWDimMinSize = 2U;
-const size_t kFormatNCHWCDimIdx = 1U;
-const size_t kFormatNCHWDimMaxSize = 4U;
-const size_t kFormatNDHWCDimSize = 5U;
-const size_t kFormatNDC1HWC0DimSize = 6U;
-const size_t kFormatNCDHWDimSize = 5U;
+constexpr size_t kFormatNHWCDimSize = 4U;
+constexpr size_t kFormatNCHWDimMinSize = 2U;
+constexpr size_t kFormatNCHWCDimIdx = 1U;
+constexpr size_t kFormatNCHWDimMaxSize = 4U;
+constexpr size_t kFormatNDHWCDimSize = 5U;
+constexpr size_t kFormatNDC1HWC0DimSize = 6U;
+constexpr size_t kFormatNCDHWDimSize = 5U;
 REGISTER_LOWERING(BNTrainingReduce) {
   GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();

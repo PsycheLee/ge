@@ -63,7 +63,7 @@ class AscVar : public Var {
     return tensor_ != nullptr && tensor_->attr.dtype != ge::DT_UNDEFINED;
   }
 
-  void SetTensorLoop(std::vector<int64_t> axis, std::vector<Expression> repeats, std::vector<Expression> strides) {
+  void SetTensorLoop(std::vector<int64_t> axis, std::vector<Expression> repeats, std::vector<Expression> strides) const {
     if (!IsValid()) {
       return;
     }
@@ -981,7 +981,7 @@ class AscOverrides final : public OpOverrides {
     return AscVar(node);
   }
 
-  static void AddToVector(std::vector<AscVar> &vec) {
+  static void AddToVector(const std::vector<AscVar> &vec) {
     static_cast<void>(vec);
   }
 

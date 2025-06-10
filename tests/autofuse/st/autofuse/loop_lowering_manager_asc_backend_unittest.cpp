@@ -1639,6 +1639,28 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleCastBool) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto cast = es::Cast(data0, ge::DataType::DT_BOOL);
+    cast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(cast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto cast = cg->FindNode("Cast_0");
+  auto cast_desc = cast->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(cast_desc, nullptr);
+  cast_desc->SetDataType(DT_BOOL);
+  cast_desc->SetOriginDataType(DT_BOOL);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(cast->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
+}
+
 TEST_F(LoopLoweringToAscBackendUT, SimpleSquareSumV1) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

@@ -60,6 +60,7 @@ void GetOriginNamesAndTypes(OpDescPtr &op_desc, std::vector<std::string> &origin
 
 graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_CHECK_NOTNULL(fuse_attrs);
   std::vector<const ge::Node *> original_nodes;
   std::set<const ge::Node *> original_nodes_set;
   for (const ge::Node *ge_node : fuse_attrs->GetOriginNodes()) {

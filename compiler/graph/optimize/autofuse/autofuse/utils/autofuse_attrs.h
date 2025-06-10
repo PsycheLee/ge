@@ -130,8 +130,8 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     inner_attrs_.fusion_nodes_size_ = fusion_nodes_size;
   }
 
-  void SetAndPrintOriginNames(const std::string &graph_name, vector<const OutDataAnchor *> &origin_inputs,
-                              ge::OutDataAnchor *anchor) {
+  void SetAndPrintOriginNames(const std::string &graph_name, const vector<const OutDataAnchor *> &origin_inputs,
+                              const ge::OutDataAnchor *anchor) {
     vector<std::pair<std::string, int32_t>> origin_output_names;
     vector<std::pair<std::string, int32_t>> origin_input_names;
     origin_input_names.reserve(origin_inputs.size());

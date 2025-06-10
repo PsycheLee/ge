@@ -1120,6 +1120,23 @@ TEST_F(LoopNodeLoweringUT, CastLowering) {
             "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, CastLoweringBool) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto cast = es::Cast(data0, DT_BOOL);
+    cast.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(cast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto cast = cg->FindNode("Cast_0");
+  ASSERT_NE(cast, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(cast), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopNodeLoweringUT, SquareSumV1Lowering) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
