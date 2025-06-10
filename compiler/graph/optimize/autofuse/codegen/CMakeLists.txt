@@ -6,7 +6,6 @@ target_sources(aihac_codegen PRIVATE
     codegen_tiling_data.cpp
     codegen_infershape.cpp
     codegen.cpp
-    tiling_key_stub.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE

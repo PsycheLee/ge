@@ -1,11 +1,11 @@
 #include "codegen.h"
 
 #include <sstream>
+#include <fstream>
 
 #include "codegen_proto.h"
 #include "codegen_kernel.h"
 #include "codegen_tiling_data.h"
-#include "tiling_key_stub.h"
 #include "ascir_utils.h"
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"

@@ -146,7 +146,6 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/codegen_tiling_data.cpp
     ${CODEGEN_DIR}/codegen_infershape.cpp
     ${CODEGEN_DIR}/codegen.cpp
-    ${CODEGEN_DIR}/tiling_key_stub.cpp
     ${CODEGEN_DIR}/api_call/leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/api_call/clip_by_value_api_call.cpp
     ${CODEGEN_DIR}/api_call/gather_api_call.cpp
