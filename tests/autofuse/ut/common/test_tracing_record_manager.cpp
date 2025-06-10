@@ -64,4 +64,19 @@ TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDurationInvalid) {
   ASSERT_NE(compile_recorder, nullptr);
   EXPECT_EQ(compile_recorder->records_.size(), 0);
 }
+
+TEST_F(TracingRecordManagerUTest, ScopeTracingRecorderRecordSuccess) {
+  {
+    TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "Compile1");
+    auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
+    ASSERT_NE(compile_recorder, nullptr);
+    EXPECT_EQ(compile_recorder->records_.size(), 0);
+  }
+  auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
+  ASSERT_NE(compile_recorder, nullptr);
+  EXPECT_EQ(compile_recorder->records_.size(), 1);
+  {
+    ge::ScopeTracingRecorder scope(ge::TracingModule::kModelCompile, "");
+  }
+}
 } //namespace

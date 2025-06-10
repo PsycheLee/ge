@@ -147,7 +147,10 @@ add_subdirectory(optimize)
 add_subdirectory(att)
 add_subdirectory(codegen)
 add_subdirectory(common)
+# 判断 RUN_TEST 未定义或值不为 1
+if(NOT DEFINED RUN_TEST OR NOT RUN_TEST EQUAL 1)
 add_subdirectory(compiler)
+endif ()
 
 # todo: att代码中部分通过宏控制, 根目录CMakelist需要增加定义, 后续整改
 add_definitions(-DFORMULAS_PERF)
@@ -171,8 +174,6 @@ target_link_options(aihac_codegen PRIVATE
     -Wl,--exclude-libs,All
 )
 
-message("set(CMAKE_VERBOSE_MAKEFILE ON) for aihac_codegen")
-set(CMAKE_VERBOSE_MAKEFILE ON)
 target_link_libraries(aihac_codegen PUBLIC
     $<BUILD_INTERFACE:ascir_ops_headers>
     $<BUILD_INTERFACE:atrace_headers>
@@ -195,14 +196,15 @@ target_link_libraries(aihac_codegen PUBLIC
     -lgcov
 )
 
+add_subdirectory(autofuse)
+##########################以下为业务代码生成的so################################
+if(NOT DEFINED RUN_TEST OR NOT RUN_TEST EQUAL 1)
 install(TARGETS aihac_codegen
                 pyautofuse
     LIBRARY DESTINATION lib OPTIONAL
     ARCHIVE DESTINATION lib OPTIONAL
     RUNTIME DESTINATION bin OPTIONAL
 )
-
-add_subdirectory(autofuse)
 
 # #########################以下内容是生成一个autofuse的so################################
 install(TARGETS aihac_autofusion
@@ -273,4 +275,5 @@ if (ENABLE_OPEN_SRC)
     set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_INSTALL_PATH}/toolkit/tools/op_project_templates/ascendc/customize/cmake/makeself.cmake)
     set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
     include(CPack)
+endif()
 endif()

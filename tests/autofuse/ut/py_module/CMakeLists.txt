@@ -9,7 +9,7 @@ target_link_options(test_py_module PRIVATE
 )
 target_link_libraries(test_py_module PRIVATE
     atrace
-    pyautofuse_test
+    pyautofuse
     graph_base
     graph
     json

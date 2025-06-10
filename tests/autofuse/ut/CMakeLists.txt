@@ -10,7 +10,6 @@ add_subdirectory(common)
 add_subdirectory(ascir)
 find_program(PYTEST_EXECUTABLE pytest)
 
-set(CMAKE_VERBOSE_MAKEFILE ON)
 if(PYTEST_EXECUTABLE)
   message(STATUS "Found pytest: ${PYTEST_EXECUTABLE}")
   add_subdirectory(python)

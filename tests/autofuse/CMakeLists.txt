@@ -315,6 +315,7 @@ if (ENABLE_OPEN_SRC)
         aihac_symbolizer
         ascgen_common
         codegen
+        optimize
     )
 else ()
     target_link_libraries(autofuse PUBLIC
@@ -336,30 +337,30 @@ else ()
     )
 endif ()
 
-####################################pyautofuse_test############################################
+####################################pyautofuse############################################
 set(PYAUTOFUSE_DIR ${CODE_ROOT_DIR}/compiler/py_module/)
 
-Python3_add_library(pyautofuse_test MODULE
+Python3_add_library(pyautofuse MODULE
         ${PYAUTOFUSE_DIR}/pyascir.cpp
         ${PYAUTOFUSE_DIR}/pyascir_types.cpp
         ${PYAUTOFUSE_DIR}/pyascir_common_utils.cpp
         ${PYAUTOFUSE_DIR}/pyautofuse.cpp
 )
-target_compile_options(pyautofuse_test PRIVATE -Wno-error=variadic-macros)
-target_include_directories(pyautofuse_test PRIVATE
+target_compile_options(pyautofuse PRIVATE -Wno-error=variadic-macros)
+target_include_directories(pyautofuse PRIVATE
         ${CODE_ROOT_DIR}
         ${CODE_ROOT_DIR}/optimize
         ${CODE_ROOT_DIR}/codegen
         ${CODE_ROOT_DIR}/autofuse
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
 )
-target_compile_definitions(pyautofuse_test PRIVATE
+target_compile_definitions(pyautofuse PRIVATE
         google=ascend_private
 )
-message("set(CMAKE_VERBOSE_MAKEFILE ON  ) for pyautofuse_test")
+message("set(CMAKE_VERBOSE_MAKEFILE ON  ) for pyautofuse")
 set(CMAKE_VERBOSE_MAKEFILE ON)
 if (ENABLE_OPEN_SRC)
-    target_link_libraries(pyautofuse_test PUBLIC
+    target_link_libraries(pyautofuse PUBLIC
             -Wl,--no-as-needed
             $<BUILD_INTERFACE:ascir_ops_headers>
             atrace
@@ -374,7 +375,7 @@ if (ENABLE_OPEN_SRC)
             graph_base
     )
 else ()
-    target_link_libraries(pyautofuse_test PRIVATE
+    target_link_libraries(pyautofuse PRIVATE
             $<BUILD_INTERFACE:atrace_headers>
             $<BUILD_INTERFACE:ascir_ops_headers>
             $<BUILD_INTERFACE:c_sec_headers>
@@ -397,5 +398,5 @@ if (ENABLE_OPEN_SRC)
     target_compile_options(optimize PRIVATE -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(ascgen_common PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
     target_compile_options(codegen PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
-    target_compile_options(pyautofuse_test PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
+    target_compile_options(pyautofuse PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
 endif ()
