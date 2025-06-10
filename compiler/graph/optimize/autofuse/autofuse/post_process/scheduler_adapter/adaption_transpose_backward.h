@@ -19,7 +19,7 @@
 namespace ge {
 namespace asc_adapt {
 inline Status GetTransposeInfos(
-    AscGraph &asc_graph, bool &has_only_one_transpose, bool &has_adjacent_transposes,
+    AscGraph &asc_graph, bool &has_only_one_transpose,
     std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> &fallback_node_to_transpose_info) {
   TensorAttrInfo temp_graph_attr;
   GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, temp_graph_attr));
@@ -48,11 +48,8 @@ inline Status GetTransposeInfos(
       GELOGI("node %s %s need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
              node->GetType().c_str(), AutofuseUtils::VectorPairToStr(transpose_info).c_str(),
              asc_graph.GetName().c_str());
+      swap_count_tal += 1;  // 后端需要把多个轴变化的transpose用一个transpose来表示，此处一个transpose_info统计一次
     }
-    if (swap_count > 1) {
-      has_adjacent_transposes = true;
-    }
-    swap_count_tal += swap_count;
   }
   if (swap_count_tal == 1) {
     has_only_one_transpose = true;
@@ -321,17 +318,13 @@ inline Status TransposeBackwardPro(
 
 inline Status TransposeBackward(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   bool has_only_one_transpose = false;
-  bool has_adjacent_transposes = false;
   std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> fallback_node_to_transpose_info;
   GE_ASSERT_SUCCESS(
-      GetTransposeInfos(asc_graph, has_only_one_transpose, has_adjacent_transposes, fallback_node_to_transpose_info));
+      GetTransposeInfos(asc_graph, has_only_one_transpose, fallback_node_to_transpose_info));
   if (fallback_node_to_transpose_info.empty()) {
     GELOGI("graph %s fuse type has no transpose, don't transpose backward.", asc_graph.GetName().c_str());
     return SUCCESS;
-  } else if (has_adjacent_transposes) {  // 连续transpose节点，codegen不支持
-    GELOGW("graph %s has adjacent transposes, codegen don't support adjacent transposes.", asc_graph.GetName().c_str());
-    GE_ASSERT_SUCCESS(InsertTranspose(asc_graph, fallback_node_to_transpose_info));
-  } else if (has_only_one_transpose) {  // 只有一个transpose，不需要后移
+  }else if (has_only_one_transpose) {  // 只有一个transpose，不需要后移
     GELOGI("graph %s has only one transpose, don't transpose backward.", asc_graph.GetName().c_str());
     GE_ASSERT_SUCCESS(InsertTranspose(asc_graph, fallback_node_to_transpose_info));
   } else {

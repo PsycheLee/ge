@@ -261,6 +261,11 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
     }
     GE_ASSERT_SUCCESS(UpdateInvalidIndices(node, graph_invalid_axis_id));
   }
+  if (size_t == graph_invalid_axis_id.size()) {
+    GELOGI("all graph axis is invalid, id %" PRId64 " is kept in graph %s.", *(graph_invalid_axis_id.begin()),
+           asc_graph.GetName().c_str());
+    graph_invalid_axis_id.erase(graph_invalid_axis_id.begin());
+  }
   GELOGI("after update with node tensor info, graph invalid axis id %s in graph %s.",
          (AutofuseUtils::VectorToStr(graph_invalid_axis_id)).c_str(), asc_graph.GetName().c_str());
   return SUCCESS;

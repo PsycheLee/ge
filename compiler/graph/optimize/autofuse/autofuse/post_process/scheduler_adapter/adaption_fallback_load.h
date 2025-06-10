@@ -283,7 +283,7 @@ inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_nod
 }
 
 inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &current_node_attr,
-                                       const std::pair<int64_t, int64_t> &axis_id_pair) {
+                                       const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
   const auto t_opdesc = t_node->GetOpDesc();
   GE_ASSERT_NOTNULL(t_opdesc);
   const auto t_node_attr = t_opdesc->GetAttrsGroup<AscNodeAttr>();
@@ -295,8 +295,8 @@ inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &cu
 
   auto sched_axis = current_node_attr.sched_axis;
   // 此 sched_axis 是冗余的，ApplySwap接口会更新sched_axis，但是此处不希望更新current_node_attr.sched_axis
-  BackendUtils::ApplySwap(current_node_attr.axis, current_node_attr.repeats, current_node_attr.strides, sched_axis,
-                          axis_id_pair);
+  BackendUtils::ApplySwaps(current_node_attr.axis, current_node_attr.repeats, current_node_attr.strides, sched_axis,
+                           transpose_info);
 
   t_node_attr->sched.axis = current_node_attr.sched_axis;
   t_o_attr->axis = current_node_attr.axis;
@@ -337,20 +337,21 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
   TensorAttrInfo current_node_attr;
   GE_ASSERT_SUCCESS(GetNodeFallbackInfo(asc_graph, node, current_node_attr));
 
-  GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, transpose_info.size()));
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, 1));
   auto current_topo_id = node_opdesc->GetId();
   auto dtype = output_tensor_desc->GetDataType();
 
-  // 插入的transpose在load后面或着store前面均从上到下依次插入
+  // 插入的transpose在load后面或着store前面，多根轴也只插入一个transpose，后端codegen api支持多根轴transpose
   auto connect_node = static_cast<NodePtr>(node);
   for (auto index = 0U; index < transpose_info.size(); index++) {
     const auto t_node = CreateTransposeNode(asc_graph, node, index);
     GE_ASSERT_NOTNULL(t_node);
     GE_ASSERT_SUCCESS(ConnectNodeWithLoadOrStore(connect_node, t_node));
-    GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info[index]));
+    GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info));
     GE_ASSERT_SUCCESS(UpdateTopoInfo(node, t_node, current_topo_id));
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(t_node, DT_FLOAT, dtype)); // 默认类型是DT_FLOAT
     current_topo_id++;
+    break; // 把所有transpose整合成一个插入一次
   }
 
   return SUCCESS;
@@ -359,7 +360,6 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
 // 根据反推结果进行节点插入是按照info元素反向的顺序进行的，即每一次插入节点都插入在load节点后面，预期靠后的节点先插入
 inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
                                 ViewOpAttrInfo &attr_info) {
-  // TF插入transpose的流程还没有验证InsertViewOpTranspose暂时删除,后面验证时候再加回来
   GE_ASSERT_SUCCESS(InsertViewOpBroadcast(asc_graph, data_node, load_node, attr_info));
   GE_ASSERT_SUCCESS(InsertViewOpTranspose(asc_graph, data_node, load_node, attr_info));
   return SUCCESS;

@@ -24,13 +24,22 @@
 
 namespace ge {
 namespace {
+struct NodePtrCompare {
+  bool operator()(const NodePtr &a, const NodePtr &b) const {
+    const auto op_desc_a = a->GetOpDesc();
+    const auto op_desc_b = b->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc_a);
+    GE_ASSERT_NOTNULL(op_desc_b);
+    return op_desc_a->GetId() < op_desc_b->GetId();  // 升序排序
+  }
+};
 struct CandidateNodes {
-  std::queue<NodePtr> node_queue;
+  std::set<NodePtr, NodePtrCompare> sorted_nodes;
   std::unordered_set<NodePtr> candidate_nodes_set;
   void InsertCandidate(const NodePtr &node) {
     if (candidate_nodes_set.insert(node).second) {
       GELOGD("Node %s is candidate of CSE.", node->GetNamePtr());
-      node_queue.emplace(node);
+      sorted_nodes.insert(node);
     }
   }
 };
@@ -132,7 +141,7 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
       if (type_2_nodes.second.size() < 2U) {
         continue;
       }
-      // 因为node_type_2_nodes有序，所以queue candidate_nodes id sorted nodes by topo idx
+      // 因为node_type_2_nodes有序(只是当前可消除的节点是有序，后续新产生的节点加入到candidate_nodes需要重新排序后才是有序的)
       GELOGD("Node %s output %d has %zu sibling of type %s.", node->GetNamePtr(), out_data_anchor->GetIdx(),
              type_2_nodes.second.size(), type_2_nodes.first.c_str());
       for (const auto &candidate : type_2_nodes.second) {
@@ -149,9 +158,9 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
                                  std::unordered_set<NodePtr> &removed_output_nodes) {
   std::unordered_map<std::string, NodePtr> keys_to_node;
   bool has_removed_node = false;
-  while (!candidate_nodes.node_queue.empty()) {
-    const auto node = candidate_nodes.node_queue.front();
-    candidate_nodes.node_queue.pop();
+  while (!candidate_nodes.sorted_nodes.empty()) {
+    const auto node = *(candidate_nodes.sorted_nodes.begin());
+    candidate_nodes.sorted_nodes.erase(node);
     std::string key;
     GELOGD("Generating CSE key for node %s", node->GetName().c_str());
     GE_ASSERT_SUCCESS(GetCseKey(node, key));
