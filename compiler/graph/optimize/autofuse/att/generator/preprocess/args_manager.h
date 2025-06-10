@@ -116,6 +116,12 @@ public:
    */
   std::vector<Expr> GetAncestor(const Expr &var) const;
   /**
+   * @brief 获取待搜参数的祖先轴的名字
+   * @param var 输入，带搜索参数
+   * @return std::vector<Expr> 祖先轴的名字
+   */
+  std::vector<std::string> GetAncestorNames(const Expr &var) const;
+  /**
    * @brief 获取给定变量的最大值表达式
    * @param var 输入，待搜索参数
    * @return 输出，最大值表达式

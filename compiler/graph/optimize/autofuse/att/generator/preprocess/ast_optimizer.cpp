@@ -53,6 +53,7 @@ void HandleIdentifier(const string &s, size_t &i, vector<string> &tokens) {
   tokens.push_back(token);
 }
 
+// 词法分析器
 vector<string> Parser::Tokenize(const string &s) {
   vector<string> tokens;
   for (size_t i = 0; i < s.size();) {
@@ -80,6 +81,7 @@ vector<string> Parser::Tokenize(const string &s) {
 }
 
 ASTPtr Parser::ParseFunction(const string &func) {
+  // consume两次，第一次是函数名，第二次是(
   Consume();
   Consume();
   vector<ASTPtr> args;

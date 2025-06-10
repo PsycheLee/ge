@@ -720,10 +720,28 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
      tiling_func_.AddLine("    tiling_data.set_" + Str(hardware_arg) + "(" + Str(hardware_arg) + "_upper_bound);");
    }
  }
+
+ std::set<std::string> GetConsRelatedAncestors(HardwareDef hardware_def, const ArgsManager &args_manager, const std::map<HardwareDef, Expr> &hardware_cons) {
+   std::set<std::string> cons_related_ancestor_vars;
+   for (const auto &pair : hardware_cons) {
+     if (pair.first != hardware_def) {
+       continue;
+     }
+     auto hardware_expr = pair.second;
+     auto hardware_args = hardware_expr.FreeSymbols();
+     for (const auto &hardware_arg : hardware_args) {
+       auto ancestor_vars = args_manager.GetAncestorNames(hardware_arg);
+       for (const auto &ancestor_var : ancestor_vars) {
+         GELOGD("cons_related_ancestor_vars: %s", ancestor_var.c_str());
+         cons_related_ancestor_vars.insert(ancestor_var);
+       }
+     }
+     break;
+   }
+   return cons_related_ancestor_vars;
+ }
  
  bool TilingCodeGenImpl::HitSmallShapePattern(ArgsManager &args_manager) const {
-   auto input_vars = args_manager.GetInputVars();
-   auto const_vars = args_manager.GetConstVars();
    auto hardware_cons = args_manager.GetTotalHardwareCons(config_.do_variable_replace);
    // 仅对vv融合做优化，涉及cube类不做此优化，另外ub或者多核约束缺失的不做优化
    if ((hardware_cons.find(HardwareDef::UB) == hardware_cons.end()) ||
@@ -732,42 +750,24 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
        (hardware_cons.find(HardwareDef::L0A) != hardware_cons.end()) ||
        (hardware_cons.find(HardwareDef::L0B) != hardware_cons.end()) ||
        (hardware_cons.find(HardwareDef::L0C) != hardware_cons.end())) {
+     GELOGD("HitSmallShapePattern: not support this case");
      return false;
    }
-   // 如果ub相关变量的原始轴不包含所有的输入变量和const变量，那么不做优化
+   // 如果ub相关变量的原始轴和多核相关变量的原始轴不一致，那么不做优化
    // 例如： z0z1 is merged by [z0,z1], ub约束只和z1相关，和z0无关，z0z1用来做多核切分
    // 这个case里ub即使能全载，也不能直接返回，因为有一根轴z0和ub无关，但是和多核有关
    // 多核还有切分空间，不能直接返回1个核全载，否则会有严重的性能问题
-   std::set<std::string> ub_cons_related_ancestor_vars;
-   for (const auto &pair : hardware_cons) {
-     if (pair.first != HardwareDef::UB) {
-       continue;
-     }
-     auto hardware_expr = pair.second;
-     auto hardware_args = hardware_expr.FreeSymbols();
-     for (const auto &hardware_arg : hardware_args) {
-       auto ancestor_vars = args_manager.GetAncestor(hardware_arg);
-       for (const auto &ancestor_var : ancestor_vars) {
-         auto ancestor_prim_args = ancestor_var.FreeSymbols();
-         for (const auto &prim_arg : ancestor_prim_args) {
-           ub_cons_related_ancestor_vars.insert(Str(prim_arg));
-         }
-       }
-     }
-     break;
+   std::set<std::string> ub_cons_related_ancestor_vars = GetConsRelatedAncestors(HardwareDef::UB, args_manager, hardware_cons);
+   std::set<std::string> mc_cons_related_ancestor_vars = GetConsRelatedAncestors(HardwareDef::CORENUM, args_manager, hardware_cons);
+   if (mc_cons_related_ancestor_vars.empty() && ub_cons_related_ancestor_vars.empty()) {
+     GELOGD("HitSmallShapePattern: ub_cons_related_ancestor_vars and mc_cons_related_ancestor_vars is empty");
+     return false;
    }
-   std::vector<Expr> input_const_vars;
-   input_const_vars.insert(input_const_vars.end(), input_vars.begin(), input_vars.end());
-   for (const auto &pair : const_vars) {
-     input_const_vars.emplace_back(pair.first);
-   }
-   for (const auto &var : input_const_vars) {
-     auto prim_args = var.FreeSymbols();
-     for (const auto &prim_arg : prim_args) {
-       if (ub_cons_related_ancestor_vars.find(Str(prim_arg)) == ub_cons_related_ancestor_vars.end()) {
-         return false;
-       }
-     } 
+   for (const auto &mc_var : mc_cons_related_ancestor_vars) {
+    if (ub_cons_related_ancestor_vars.find(mc_var) == ub_cons_related_ancestor_vars.end()) {
+      GELOGD("Cannot find ub_cons_related_ancestor_vars: %s", mc_var.c_str());
+      return false;
+    }
    }
    return true;
  }

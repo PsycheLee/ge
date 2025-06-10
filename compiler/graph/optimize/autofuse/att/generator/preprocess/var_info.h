@@ -53,6 +53,7 @@ struct VarInfo {
   std::vector<Expr> from_axis_size;
   uint32_t const_value{0u};
   std::vector<Expr> orig_axis_size;
+  std::vector<std::string> orig_axis_name;
 };
 using ExprInfoMap = std::map<Expr, VarInfo, ExprCmp>;
 using ExprExprMap = std::map<Expr, Expr, ExprCmp>;

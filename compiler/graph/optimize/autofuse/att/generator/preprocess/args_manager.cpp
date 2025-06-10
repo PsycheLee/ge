@@ -183,10 +183,12 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
   for (const auto orig_axis : arg_axis->orig_axis) {
     if ((orig_axis != nullptr) && (orig_axis->size != nullptr)) {
       info.orig_axis_size.emplace_back(orig_axis->size->symbol_expr);
+      info.orig_axis_name.emplace_back(orig_axis->name);
     }
   }
   if ((info.orig_axis_size.empty()) && (arg_axis->axis_pos == AxisPosition::ORIGIN)) {
     info.orig_axis_size.emplace_back(arg_axis->size->symbol_expr);
+    info.orig_axis_name.emplace_back(arg_axis->name);
   }
   return info;
 }
@@ -515,6 +517,15 @@ std::vector<Expr> ArgsManager::GetAncestor(const Expr &var) const {
   }
   GELOGW("CreateExpr : [%s] has no ancestor", var.Str().get());
   std::vector<Expr> res;
+  return res;
+}
+
+std::vector<std::string> ArgsManager::GetAncestorNames(const Expr &var) const {
+  if (vars_infos_.find(var) != vars_infos_.end()) {
+    return vars_infos_.at(var).orig_axis_name;
+  }
+  GELOGW("CreateExpr : [%s] has no ancestor", var.Str().get());
+  std::vector<std::string> res;
   return res;
 }
 

@@ -30,6 +30,7 @@
 
 using namespace std;
 namespace att {
+// AST节点类型
 enum class NodeType : uint8_t{ 
   OPERATOR,
   FUNCTION,
@@ -37,6 +38,7 @@ enum class NodeType : uint8_t{
   NUMBER 
 };
 
+// AST节点数据结构
 struct ASTNode {
   string expr;
   string op;
@@ -89,6 +91,7 @@ struct ASTNode {
 
 using ASTPtr = shared_ptr<ASTNode>;
 
+// AST解析模块，功能包含词法分析和语法分析，最终生成AST
 class Parser {
  public:
   explicit Parser(const string &e) : expr_(e) {}
@@ -113,6 +116,7 @@ class Parser {
   size_t pos_ = 0;
 };
 
+// AST优化器，功能为遍历语法树，提取公共子表达式，表达为临时变量，返回优化后的表达式
 class Optimizer {
  public:
   Optimizer() = default;

@@ -426,20 +426,65 @@ TEST_F(TestArgManager, test_small_shape_pattern) {
   ModelInfo model_info;
   Expr s0 = CreateExpr("s0");
   Expr s1 = CreateExpr("s1");
-  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(s0 * s1);
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(s0);
   AttAxisPtr z0 = std::make_shared<AttAxis>();
   z0->axis_pos = AxisPosition::ORIGIN;
   z0->size = sym_m;
+  z0->name = "z0";
+
+  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
+  AttAxisPtr z1 = std::make_shared<AttAxis>();
+  z1->axis_pos = AxisPosition::ORIGIN;
+  z1->size = sym_n;
+  z1->name = "z1";
+
   model_info.arg_list.emplace_back(z0);
-  ArgsManager args_manager(model_info);
-  EXPECT_TRUE(args_manager.Process(true));
+  model_info.arg_list.emplace_back(z1);
   std::map<HardwareDef, Expr> hardware_cons;
   hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
   hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * s0;
+  model_info.hardware_cons = hardware_cons;
   TilingCodeGenConfig config;
-  TilingModelInfo model_infos;
+  TilingModelInfo model_infos{model_info};
   ScoreFuncs score_funcs;
   TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
     "op", config, model_infos, score_funcs, false));
+  ArgsManager args_manager(model_info);
+  EXPECT_TRUE(args_manager.Process(true));
   EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
+}
+
+TEST_F(TestArgManager, test_small_shape_pattern_case2) {
+  ModelInfo model_info;
+  Expr s0 = CreateExpr(128);
+  Expr s1 = CreateExpr("s1_size");
+  SymConstInfoPtr sym_m = std::make_shared<SymConstInfo>(s0);
+  AttAxisPtr z0 = std::make_shared<AttAxis>();
+  z0->axis_pos = AxisPosition::ORIGIN;
+  z0->size = sym_m; 
+  z0->name = "z0";
+
+  SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(s1);
+  AttAxisPtr z0t = std::make_shared<AttAxis>();
+  z0t->axis_pos = AxisPosition::INNER;
+  z0t->size = sym_n; 
+  z0t->name = "z0t";
+  z0t->orig_axis.emplace_back(z0.get());
+  
+  model_info.arg_list.emplace_back(z0);
+  model_info.arg_list.emplace_back(z0t);
+
+
+  std::map<HardwareDef, Expr> hardware_cons;
+  hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
+  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * s0;
+  model_info.hardware_cons = hardware_cons;
+  TilingCodeGenConfig config;
+  TilingModelInfo model_infos = {model_info};
+  ScoreFuncs score_funcs;
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
+    "op", config, model_infos, score_funcs, false));
+  ArgsManager args_manager(model_info);
+  EXPECT_TRUE(args_manager.Process(true));
+  EXPECT_TRUE(impl->HitSmallShapePattern(args_manager));
 }
