@@ -153,7 +153,6 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   graph_node->feature_mem_ = std::make_pair(nullptr, this->feature_mem_.second);
   graph_node->refreshable_feature_mem_ = std::make_pair(nullptr, this->refreshable_feature_mem_.second);
 
-  GELOGI("graph %u is forking", this->graph_id_);
   graph_node->compiled_summary_ = this->compiled_summary_;
   graph_node->net_output_node_ = this->net_output_node_;
   graph_node->tensor_sizes_ = this->tensor_sizes_;

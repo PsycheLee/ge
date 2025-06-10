@@ -101,7 +101,7 @@ Status JitExecutor::Finalize() {
   device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
-  
+
   return SUCCESS;
 }
 Status JitExecutor::Run(UserGraphExecution &&task) {

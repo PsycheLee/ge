@@ -1968,10 +1968,6 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   GE_ASSERT_SUCCESS(InnerRemoveGraph(graph_id));
 
   if (!graph_node->IsForkedGraph()) {
-    for (const auto &forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
-      GE_ASSERT_SUCCESS(InnerRemoveGraph(forked_graph_id));
-      GELOGI("[GraphManager] remove forked graph success, graph_id=%u.", forked_graph_id);
-    }
     graph_ids_to_forked_ids_.erase(graph_id);
     GELOGI("[GraphManager] remove origin graph success, graph_id=%u.", graph_id);
   } else {

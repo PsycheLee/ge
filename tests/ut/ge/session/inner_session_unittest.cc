@@ -1046,10 +1046,14 @@ TEST_F(UtestInnerSession, ForkAndLoadGraph_SUCCESS) {
   std::map<AscendString, AscendString> load_options;
   EXPECT_NE(inner_session.LoadGraph(forked_graph_id, load_options, nullptr), SUCCESS); // mock lowering func failed
 
-  // remove origin graph, fork graph will removed together
+  // remove origin graph, fork graph will not removed together
+  EXPECT_EQ(inner_session.getGraphManagerObj().graph_ids_.size(), 2);
   EXPECT_EQ(inner_session.RemoveGraph(origin_graph_id), SUCCESS);
   EXPECT_TRUE(inner_session.getGraphManagerObj().graph_ids_to_forked_ids_.empty());
-  EXPECT_TRUE(inner_session.getGraphManagerObj().graph_ids_.empty());
+  EXPECT_EQ(inner_session.getGraphManagerObj().graph_ids_.size(), 1);
+
+  EXPECT_EQ(inner_session.RemoveGraph(forked_graph_id), SUCCESS);
+  EXPECT_EQ(inner_session.getGraphManagerObj().graph_ids_.size(), 0);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 
   TearDownForAiCoreGenerateTask();
