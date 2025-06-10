@@ -45,9 +45,10 @@ constexpr const ge::char_t *kAttrMemsetKernelBinId = "_memset_kernel_bin_id";
 constexpr const ge::char_t *kOptionalInputMode = "optionalInputMode";
 constexpr const ge::char_t *kOptionalOutputMode = "optionalOutputMode";
 constexpr const ge::char_t *kGenPlaceHolder = "gen_placeholder";
-constexpr const ge::char_t *kInputParaTypeList = "_input_para_type_list";
+
 constexpr const ge::char_t *kOpKernelAllInputSize = "_op_kernel_all_input_size";
 constexpr const ge::char_t *kOpKernelAllOutputSize = "_op_kernel_all_output_size";
+constexpr const ge::char_t *kInputInsertOptPosList = "_input_insert_opt_pos_list";
 
 constexpr const ge::char_t *kAttrDynamicParamMode = "dynamicParamMode";
 constexpr const ge::char_t *kFoldedWithDesc = "folded_with_desc";

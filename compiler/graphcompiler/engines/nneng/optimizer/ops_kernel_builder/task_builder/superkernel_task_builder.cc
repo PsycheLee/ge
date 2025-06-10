@@ -370,35 +370,6 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
   return SUCCESS;
 }
 
-void ProcSuperKernelDfxBufferSize(const ge::OpDescPtr sub_op_desc,
-    const ge::OpDescPtr super_op_desc, bool &has_set_workspace) {
-  int64_t buffer_size = 0;
-  if (!ge::AttrUtils::GetInt(sub_op_desc, kOpDfxBufferSize, buffer_size)) {
-    FE_LOGD("Sub op[%s] has no dfx buffer size.", sub_op_desc->GetNamePtr());
-    return;
-  }
-  auto new_workspaces_bytes = sub_op_desc->GetWorkspaceBytes();
-  auto new_workspaces = sub_op_desc->GetWorkspace();
-  if (new_workspaces_bytes.empty() || new_workspaces.empty()) {
-    FE_LOGW("Sub op[%s] need dfx buffer but not has workspace or bytes.", sub_op_desc->GetNamePtr());
-    return;
-  }
-  FE_LOGI("Sub op[%s] workspace[0] size[%ld] offset[%ld] expand with [%ld].",
-          sub_op_desc->GetNamePtr(), new_workspaces_bytes[0], new_workspaces[0], buffer_size);
-  auto super_ws = super_op_desc->GetWorkspace();
-  auto super_ws_bytes = super_op_desc->GetWorkspaceBytes();
-  super_ws.clear();
-  super_ws_bytes.clear();
-  super_ws.insert(super_ws.begin(), new_workspaces[0]);
-  super_ws_bytes.insert(super_ws_bytes.begin(), (new_workspaces_bytes[0] + buffer_size));
-  FE_LOGI("Super op[%s] workspace[0] size [%ld] offset [%ld] expand with [%ld].",
-          super_op_desc->GetNamePtr(), super_ws_bytes[0], super_ws[0], buffer_size);
-  super_op_desc->SetWorkspace(super_ws);
-  super_op_desc->SetWorkspaceBytes(super_ws_bytes);
-  has_set_workspace = true;
-  return;
-}
-
 Status SuperkernelTaskBuilder::DoSuperKernelCompile(const ge::Node &parent_node, const ScopeNodeIdMap &fusion_nodes_map) {
   OpStoreAdapterPtr op_store_adapter =
           OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE);
@@ -623,17 +594,7 @@ Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
-  GEEVENT("[FE] End to compile for sk node.");
-  bool has_set_workspace = false;
-  for (const ge::Node *sub_node : sub_nodes) {
-    if (sub_node == nullptr) {
-      continue;
-    }
-    if (!has_set_workspace) {
-      ProcSuperKernelDfxBufferSize(sub_node->GetOpDesc(), node.GetOpDesc(), has_set_workspace);
-    }
-  }
-  GEEVENT("[FE] Begin to gentask for sk node.");
+  GEEVENT("[FE] End to compile for sk node, begin to gentask for sk node.");
   auto sk_gentask = OpExtGenTaskRegistry::GetInstance().FindSKRegisterFunc(node.GetType());
   if (sk_gentask == nullptr) {
     REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] has no gentask func.", node.GetNamePtr(), node.GetTypePtr());

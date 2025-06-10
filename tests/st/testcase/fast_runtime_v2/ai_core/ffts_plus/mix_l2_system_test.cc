@@ -877,7 +877,8 @@ TEST_F(MixL2LoweringST, lowering_mix_l2_dynamic_new_kernel_success) {
   (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 10);
-  NodeUtils::AppendInputAnchor(node, 3);
+  std::vector<uint32_t> insert_pos_vec = {7, 8, 9};
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputInsertOptPosList, insert_pos_vec);
   std::vector<JudgeInfo> judge_v;
   JudgeInfo info = {"IFA_NODE", "FFTSUpdateMixL2Args", "IFA_NODE", "LaunchFFTSPlusTaskNoCopy"};
   judge_v.emplace_back(info);

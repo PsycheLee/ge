@@ -493,7 +493,7 @@ bool FEGraphOptimizer::IsProcessBlockedByFusionSwitchCfg(const std::string &proc
     return false;
   }
 
-  return (!fusion_priority_mgr_ptr_->GetFusionSwitchByName(process_name, GRAPH_FUSION));
+  return (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(process_name));
 }
 
 Status FEGraphOptimizer::GraphFusionAfterJudge(ge::ComputeGraph& graph) const {
@@ -682,24 +682,6 @@ Status FEGraphOptimizer::OptimizeAfterStage1(ge::ComputeGraph &graph) {
     return status;
   }
 
-  if (!PlatformUtils::Instance().IsMiniSoc()) {
-    FE_LOGD("Optimizing after stage1 only takes effect for mini.");
-    return SUCCESS;
-  }
-  std::vector<ge::NodePtr> cast_node_vec;
-  for (ge::NodePtr &node : graph.GetDirectNode()) {
-    if (node->GetType() == CAST) {
-      cast_node_vec.push_back(node);
-    }
-  }
-
-  FE_CHECK_NOTNULL(graph_fusion_ptr_);
-  Status ret = graph_fusion_ptr_->SwitchTransDataAndCast(graph, cast_node_vec);
-  if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][AfterStage1] Fail to optimize graph[%s] after stage1.", graph.GetName().c_str());
-    return ret;
-  }
-
   return SUCCESS;
 }
 
@@ -780,6 +762,23 @@ Status FEGraphOptimizer::OptimizeGraphInit(ge::ComputeGraph& graph) {
       FE_LOGE("[GraphOpt][SortBufferFusion] Failed to sort buffer fusion by priority.");
       return FAILED;
     }
+  }
+
+  fusion_priority_mgr_ptr_->ConstructPassSwitchNotRegister();
+  const auto& pass_dict = fusion_priority_mgr_ptr_->GetAllFusionPassList(graph);
+  std::string pass_list = "";
+  for (const auto &it : pass_dict) {
+    if (it.second) {
+      FE_LOGD("Get pass %s switch is on.", it.first.c_str());
+      pass_list += (it.first + ":on;");
+    } else {
+      FE_LOGD("Get pass %s switch is off.", it.first.c_str());
+      pass_list += (it.first + ":off;");
+    }
+  }
+  if (ge::GetThreadLocalContext().GetOo().RefreshPassSwitch(pass_list) != ge::GRAPH_SUCCESS) {
+    FE_LOGE("Refresh pass switch failed.");
+    return FAILED;
   }
 
   FE_TIMECOST_END(SortFusionPassByPriority, "FEGraphOptimizer::SortFusionPassByPriority");
@@ -1412,7 +1411,7 @@ Status FEGraphOptimizer::BufferFusionMatch(ge::ComputeGraph& graph,
   FE_MAKE_SHARED(auto_buffer_fusion_ptr =
                  std::make_shared<AutomaticBufferFusion>(std::move(connection_matrix)),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
-  if (fusion_priority_mgr_ptr_->GetFusionSwitchByName("AutomaticUbFusion", UB_FUSION)) {
+  if (fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel("AutomaticUbFusion")) {
     if (auto_buffer_fusion_ptr->Run(graph) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][FusionMatch] Failed to do automatic buffer fusion for graph[%s].",
                       graph.GetName().c_str());
@@ -1865,8 +1864,7 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
 
   // set fusion_virtual_op info to op
   bool need_set_virtual_op =
-          (fusion_priority_mgr_ptr_->GetFusionSwitchByName(kFusionVirtualOpSetSwitch, UB_FUSION)) &&
-          (fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(kFusionVirtualOpSetSwitch));
+          fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(kFusionVirtualOpSetSwitch);
   if (SplitOptimizer(graph, need_set_virtual_op) != SUCCESS) {
     FE_LOGD("SplitOptimizer unsuccess, graph [%s].", graph.GetName().c_str());
     return FAILED;

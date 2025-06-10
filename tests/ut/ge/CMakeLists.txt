@@ -1586,13 +1586,16 @@ target_link_libraries(ge_ut_parser PRIVATE
     c_sec
     ascend_protobuf
     json
+    ascendcl_stub
 )
 
 # build common
 add_library(ge_ut_common STATIC ${COMMON_SRC_FILES} ${COMPILER_COMMON_SRC_FILES}
     ${EXECUTOR_COMMON_SRC_FILES} ${PROTO_HDRS} ${UDF_PROTO_HDRS})
 
-target_include_directories(ge_ut_common PRIVATE ${AIR_CODE_DIR})
+target_include_directories(ge_ut_common PRIVATE
+    ${AIR_CODE_DIR}
+    ${ASCEND_INSTALL_PATH}/include)
 
 target_compile_definitions(ge_ut_common PRIVATE
     google=ascend_private
@@ -1619,9 +1622,12 @@ target_link_libraries(ge_ut_common PRIVATE
     amct_stub
     profiler_stub
     crypto_static
+    ascendcl_stub
 )
 
-target_link_libraries(ge_ut_common PUBLIC ge_graph_dsl)
+target_link_libraries(ge_ut_common PUBLIC
+    ge_graph_dsl
+    ascendcl_stub)
 
 # build common format
 add_library(ge_ut_common_format STATIC ${COMMON_FORMAT_SRC_FILES} ${PROTO_HDRS})
@@ -1644,6 +1650,7 @@ target_link_libraries(ge_ut_common_format PRIVATE
     c_sec
     ascend_protobuf
     json
+    ascendcl_stub
 )
 
 # build graph prepare common
@@ -1671,6 +1678,7 @@ target_link_libraries(ge_prepare_common PRIVATE
     c_sec
     ascend_protobuf
     json
+    ascendcl_stub
 )
 
 # build build graph load common
@@ -1701,6 +1709,7 @@ target_link_libraries(ge_davinci_model PRIVATE
     c_sec
     ascend_protobuf
     json
+    ascendcl_stub
 )
 
 # build graph build common
@@ -1728,9 +1737,12 @@ target_link_libraries(ge_build_common PRIVATE
     json
     gert_static
     qos_manager_headers
+    ascendcl_stub
 )
 
-target_include_directories(ge_build_common PRIVATE ${AIR_CODE_DIR})
+target_include_directories(ge_build_common PRIVATE
+    ${AIR_CODE_DIR}
+    ${ASCEND_INSTALL_PATH}/include)
 
 # build graph pass common
 add_library(ge_pass_common STATIC
@@ -1755,6 +1767,7 @@ target_include_directories(ge_pass_common PRIVATE
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${ASCGEN_DIR}
         ${ASCGEN_DIR}/inc
+        ${ASCEND_INSTALL_PATH}/include
 )
 
 target_link_libraries(ge_pass_common PRIVATE
@@ -1767,12 +1780,15 @@ target_link_libraries(ge_pass_common PRIVATE
     c_sec
     json
     aihac_autofusion
+    ascendcl_stub
 #    aihacb_autofusion
 )
 
 # build single_op common
 add_library(ge_single_op STATIC ${SINGLE_OP_SRC_FILES} ${PROTO_HDRS})
-target_include_directories(ge_single_op PRIVATE ${AIR_CODE_DIR}/runtime/v2)
+target_include_directories(ge_single_op PRIVATE
+    ${AIR_CODE_DIR}/runtime/v2
+    ${ASCEND_INSTALL_PATH}/include)
 add_dependencies(ge_single_op ge)
 target_compile_definitions(ge_single_op PRIVATE
     intf_pub
@@ -1799,6 +1815,7 @@ target_link_libraries(ge_single_op PRIVATE
     ascend_protobuf
     json
     c_sec
+    ascendcl_stub
 )
 
 #build runtime
@@ -1836,6 +1853,7 @@ target_link_libraries(helper_ut_runtime PUBLIC
     dl
     -Wl,--as-needed
     -lrt -ldl -lpthread -lgcov
+    ascendcl_stub
 )
 
 target_include_directories(helper_ut_runtime PRIVATE
@@ -1848,6 +1866,7 @@ target_include_directories(helper_ut_runtime PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/stub
+    ${ASCEND_INSTALL_PATH}/include
 )
 
 # ut binary
@@ -1870,11 +1889,14 @@ target_compile_definitions(ut_libge_multiparts_utest PRIVATE
     google=ascend_private
 )
 
-target_include_directories(ut_libge_multiparts_utest PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include)
+target_include_directories(ut_libge_multiparts_utest PRIVATE
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${ASCEND_INSTALL_PATH}/include)
 
 target_link_libraries(ut_libge_multiparts_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     gert gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
@@ -1907,6 +1929,7 @@ target_compile_definitions(ut_libge_common_utest PRIVATE
 target_link_libraries(ut_libge_common_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     -Wl,--whole-archive
     ge_davinci_model gert_op_impl ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common ge_runtime_stub
     gert eager_graph_builder_lib
@@ -1935,7 +1958,9 @@ target_compile_options(ut_libge_others_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION
     -Wno-subobject-linkage
 )
 
-target_include_directories(ut_libge_others_utest PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include)
+target_include_directories(ut_libge_others_utest PRIVATE
+    ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+    ${ASCEND_INSTALL_PATH}/include)
 
 target_compile_definitions(ut_libge_others_utest PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -1944,6 +1969,7 @@ target_compile_definitions(ut_libge_others_utest PRIVATE
 target_link_libraries(ut_libge_others_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format eager_graph_builder_lib
@@ -1966,10 +1992,15 @@ target_compile_options(ut_libge_label_maker_utest PRIVATE -g ${AIR_COV_COMPILE_O
     -Wno-deprecated-declarations
     -Wall -Wfloat-equal -Werror
 )
+
+target_include_directories(ut_libge_label_maker_utest PRIVATE
+    ${ASCEND_INSTALL_PATH}/include)
+
 # TODO:ge_ut_common need shrink; it has too many depends so
 target_link_libraries(ut_libge_label_maker_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     -Wl,--whole-archive
     ge_common_base eager_graph_builder_lib
     ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
@@ -1998,6 +2029,7 @@ target_link_libraries(ut_libge_kernel_utest
         intf_pub
         metadef_headers
         -Wl,--whole-archive
+        ascendcl_stub
         ge_common_base eager_graph_builder_lib
         ge_davinci_model ge_build_common ge_prepare_common ge_pass_common ge_single_op ge_ut_common ge_ut_common_format
         -Wl,--no-whole-archive
@@ -2037,11 +2069,12 @@ target_include_directories(ut_libge_distinct_load_utest PRIVATE
     ${AIR_CODE_DIR}/runtime/communication
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/fast_v2
     ${AIR_CODE_DIR}/tests/depends/op_stub
-)
+    ${ASCEND_INSTALL_PATH}/include)
 
 target_link_libraries(ut_libge_distinct_load_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     msprof_headers
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
@@ -2070,6 +2103,7 @@ target_include_directories(ut_libge_helper_utest PRIVATE
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/runtime/src
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 target_compile_options(ut_libge_helper_utest PRIVATE -g ${AIR_COMMON_COMPILE_OPTION}
@@ -2088,6 +2122,7 @@ target_compile_definitions(ut_libge_helper_utest PRIVATE
 target_link_libraries(ut_libge_helper_utest
     intf_pub
     metadef_headers
+    ascendcl_stub
     datagw_headers
     ascend_hal_headers
     runtime_headers
@@ -2118,11 +2153,13 @@ target_compile_definitions(ge_manual_test PRIVATE
 
 target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/base/ascgen-dev/autofuse
-        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta)
+        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta
+        ${ASCEND_INSTALL_PATH}/include)
 
 target_link_libraries(ge_manual_test
         intf_pub
         metadef_headers
+        ascendcl_stub
         -Wl,--whole-archive
         ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
         jit_exe
@@ -2233,11 +2270,13 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${AIR_CODE_DIR}/runtime/heterogeneous
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCEND_INSTALL_PATH}/include
         )
 
 target_link_libraries(ut_llm_engine_utest
         intf_pub
         metadef_headers
+        ascendcl_stub
         msprof_headers
         datagw_headers
         ascend_hal_headers
@@ -2275,11 +2314,13 @@ target_compile_definitions(ut_jit_execution PRIVATE
 target_include_directories(ut_jit_execution PRIVATE
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/tests/st/stubs/utils
+        ${ASCEND_INSTALL_PATH}/include
 )
 
 target_link_libraries(ut_jit_execution
         intf_pub
         metadef_headers
+        ascendcl_stub
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         ge_common_base

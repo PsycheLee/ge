@@ -11,6 +11,7 @@
 #define AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_FUSION_CONFIG_MANAGER_FUSION_PRIORITY_MANAGER_H_
 
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -56,6 +57,7 @@ const std::vector<GraphFusionPassType> GRAPH_FUSION_QUANT_PASS_VEC = {
 
 using FusionConfigParserPtr = std::unique_ptr<FusionConfigParser>;
 using BufferFusionPassBasePtr = std::unique_ptr<BufferFusionPassBase>;
+using StringToBoolMap = std::unordered_map<std::string, bool>;
 
 struct FusionPassOrRule {
   std::string name;
@@ -132,6 +134,8 @@ class FusionPriorityManager {
   const std::vector<FusionPassOrRule>& GetSortedGraphFusionList(const bool is_single_scene = false) const;
   const std::vector<BufferFusionInfo>& GetSortedBufferFusionList(const ge::ComputeGraph &graph) const;
 
+  const StringToBoolMap& GetAllFusionPassList(const ge::ComputeGraph &graph) const;
+
   bool GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
                              const uint64_t pass_attr = 0, const bool can_close_fusion = false) const;
 
@@ -140,20 +144,25 @@ class FusionPriorityManager {
 
   bool GetFusionSwitchInCompileLevel(const std::string &pass_name) const;
 
+  void ConstructPassSwitchNotRegister();
+
  private:
   Status SortGraphFusionForScene(const bool &is_single_op_scene,
                                  const std::map<std::string, int32_t> &graph_fusion_priority_map,
-                                 std::vector<FusionPassOrRule> &sorted_graph_fusion_vec) const;
+                                 std::vector<FusionPassOrRule> &sorted_graph_fusion_vec,
+                                 StringToBoolMap &all_fusion_pass_status) const;
   Status SortBufferFusionForScene(const bool &can_close_buffer_fusion,
                                   const std::map<std::string, int32_t> &buffer_fusion_priority_map,
-                                  std::vector<BufferFusionInfo> &sorted_buffer_fusion_vec) const;
+                                  std::vector<BufferFusionInfo> &sorted_buffer_fusion_vec,
+                                  StringToBoolMap &all_fusion_pass_status) const;
   Status LoadGraphPriorityCfg(std::map<std::string, int32_t> &graph_fusion_priority_map) const;
 
   Status LoadBufferPriorityCfg(std::map<std::string, int32_t> &buffer_fusion_priority_map) const;
 
   Status GetGraphFusionPassesAndRules(const bool &is_single_op_scene,
                                       std::vector<FusionPassOrRule> &custom_pass_or_rule_vec,
-                                      std::vector<FusionPassOrRule> &built_in_pass_or_rule_vec) const;
+                                      std::vector<FusionPassOrRule> &built_in_pass_or_rule_vec,
+                                      StringToBoolMap &all_fusion_pass_status) const;
 
   void ModifyGraphFusionPriority(const std::map<std::string, int32_t> &graph_fusion_priority_map,
                                  bool &has_configured_custom_priority,
@@ -167,13 +176,16 @@ class FusionPriorityManager {
 
   Status GetGraphFusionPassInfosByType(const GraphFusionPassType &pass_type,
                                        const bool &is_single_op_scene,
-                                       vector<FusionPassOrRule> &graph_fusion_pass_vector) const;
+                                       vector<FusionPassOrRule> &graph_fusion_pass_vector,
+                                       StringToBoolMap &all_fusion_pass_status) const;
 
-  Status GetGraphFusionRuleInfosByType(RuleType type, vector<FusionPassOrRule> &graph_fusion_rule_vector) const;
+  Status GetGraphFusionRuleInfosByType(RuleType type, vector<FusionPassOrRule> &graph_fusion_rule_vector,
+                                      StringToBoolMap &all_fusion_pass_status) const;
 
   Status GetBufferFusionPassInfosByType(const BufferFusionPassType &pass_type,
                                         const bool &can_close_buffer_fusion,
-                                        vector<BufferFusionInfo> &buffer_fusion_pass_infos) const;
+                                        vector<BufferFusionInfo> &buffer_fusion_pass_infos,
+                                        StringToBoolMap &all_fusion_pass_status) const;
 
   static int32_t AdjustDownStagePriority(int32_t priority);
 
@@ -184,6 +196,8 @@ class FusionPriorityManager {
   FusionConfigParserPtr fusion_config_parser_ptr_{nullptr};
   bool has_graph_fusion_inited_;
   bool has_buffer_fusion_inited_;
+  StringToBoolMap all_fusion_pass_status_;
+  StringToBoolMap all_fusion_single_scene_pass_status_;
   std::vector<FusionPassOrRule> sorted_graph_fusion_vec_;
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec_;
   std::vector<FusionPassOrRule> sorted_graph_fusion_single_scene_vec_;

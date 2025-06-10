@@ -1113,7 +1113,7 @@ TEST_F(FEOpsKernelInfoStoreTest, check_unknown_shape_6)
     string soc_version_bk = PlatformUtils::Instance().soc_version_;
     PlatformUtils::Instance().soc_version_ = "Ascend310";
     (void)fe_ops_kernel_info_store_ptr->CheckSupported(node, un_supported_reason, flag);
-    EXPECT_EQ(flag, ge::CheckSupportFlag::kNotSupportDynamicShape);
+    EXPECT_NE(flag, ge::CheckSupportFlag::kNotSupportDynamicShape);
     PlatformUtils::Instance().soc_version_ = soc_version_bk;
 }
 

@@ -117,7 +117,7 @@ TEST_F(PlatFormUtilsUT, init_success_case_mini)
   EXPECT_EQ(instance.IsSpecifiedMemBase(), false);
   EXPECT_EQ(instance.IsDCSoc(), false);
   EXPECT_EQ(instance.IsLhisiSoc(), false);
-  EXPECT_EQ(instance.IsSocSupportDynamicShape(), false);
+  EXPECT_EQ(instance.IsSocSupportDynamicShape(), true);
   EXPECT_EQ(instance.GetAICoreNum(), 2);
   EXPECT_EQ(instance.IsHardwareSupportCoreSync(), false);
   std::vector<uint32_t> vir_type_list = {};

@@ -207,7 +207,6 @@ const std::string kStrTrue = "true";
 const std::string kStrFalse = "false";
 
 // no usage for fe, keep it for op pass
-constexpr const char* SOC_VERSION_ASCEND310 = "Ascend310";
 
 constexpr const char* kFESingleOpScene = "_fe_single_op_scene";
 constexpr const char* kStrRangeLimit = "rangeLimit";
@@ -266,6 +265,7 @@ const std::map<int64_t, std::string> kOpImplIntToStr{
 
 constexpr const char* kComLevelO1Opt = "fe_compile_o1_opt";
 constexpr const char* kComLevelO3Opt = "fe_compile_o3_opt";
+constexpr const char* kForbiddenPass = "forbidden_close_pass";
 
 constexpr const char* kDyInputsIndexes = "_dynamic_inputs_indexes";
 constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";

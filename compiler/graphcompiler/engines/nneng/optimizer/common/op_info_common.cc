@@ -663,13 +663,18 @@ Status GetAllInputAndOutputKernelInfo(const OpKernelInfoPtr& op_kernel_info_ptr,
     return FAILED;
   }
 
-  for (size_t index = 0; index < current_node->GetOpDesc()->GetInputsSize(); index++) {
+  for (size_t index = 0; index < op_desc_ptr->GetAllInputsSize(); index++) {
+    auto input_desc = op_desc_ptr->GetInputDescPtr(index);
+    if (input_desc == nullptr) {
+      continue;
+    }
     InputOrOutputInfoPtr input_info;
     auto iter = tensor_map[INPUT_INDEX].find(index);
     if (iter == tensor_map[INPUT_INDEX].end()) {
       FE_LOGW("Can not find input %zu in tensor map!", index);
       continue;
     }
+    FE_LOGD("Valid input index %zu for node[%s].", index, op_desc_ptr->GetName().c_str());
     Status ret = op_kernel_info_ptr->GetInputInfoByName(iter->second, input_info);
 
     if (ret == FAILED) {
@@ -678,13 +683,18 @@ Status GetAllInputAndOutputKernelInfo(const OpKernelInfoPtr& op_kernel_info_ptr,
     input_and_output_kernel[INPUT_INDEX].emplace_back(input_info);
   }
 
-  for (size_t index = 0; index < current_node->GetOpDesc()->GetOutputsSize(); index++) {
+  for (size_t index = 0; index < op_desc_ptr->GetAllOutputsDescSize(); index++) {
+    auto output_desc = op_desc_ptr->GetOutputDescPtr(index);
+    if (output_desc == nullptr) {
+      continue;
+    }
     InputOrOutputInfoPtr output_info;
     auto iter = tensor_map[OUTPUT_INDEX].find(index);
     if (iter == tensor_map[OUTPUT_INDEX].end()) {
       FE_LOGW("Can not find output %zu in tensor map!", index);
       continue;
     }
+    FE_LOGD("Valid output index %zu for node[%s].", index, op_desc_ptr->GetName().c_str());
     Status ret = op_kernel_info_ptr->GetOutputInfoByName(iter->second, output_info);
     if (ret == FAILED) {
       return FAILED;
