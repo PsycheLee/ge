@@ -767,7 +767,7 @@ Status FEGraphOptimizer::OptimizeGraphInit(ge::ComputeGraph& graph) {
   fusion_priority_mgr_ptr_->ConstructPassSwitchNotRegister();
   const auto& pass_dict = fusion_priority_mgr_ptr_->GetAllFusionPassList(graph);
   std::string pass_list = "";
-  for (const auto it : pass_dict) {
+  for (const auto &it : pass_dict) {
     if (it.second) {
       FE_LOGD("Get pass %s switch is on.", it.first.c_str());
       pass_list += (it.first + ":on;");
