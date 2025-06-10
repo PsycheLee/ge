@@ -26,8 +26,17 @@ using namespace ascgen_utils;
 Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
-  const auto& x1 = inputs[0].get();
-  const auto& x2 = inputs[1].get();
+  size_t x1_idx = 0;
+  size_t x2_idx = 1;
+  bool switch_scalar = false;
+  // 对于input[0]为Data节点，input[1]为Scalar节点，scheduler无法调换顺序，需要codegen调换顺序
+  if (inputs[0].get().is_constant) {
+    x1_idx = 1;
+    x2_idx = 0;
+    switch_scalar = true;
+  }
+  const auto& x1 = inputs[x1_idx].get();
+  const auto& x2 = inputs[x2_idx].get();
 
   GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
     static_cast<int32_t>(x2.is_constant),
@@ -40,9 +49,10 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(x1.dtype));
+  const std::string is_scalar_latter = switch_scalar ? "false" : "true";
   if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
-      ss << this->api_name_ << "s<" << dtype_name << ", true>" << "("
+      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
          << "(" << dtype_name << ")" << x2.ub_scalar_name << ", " << x1.actual_size << ", "
@@ -58,7 +68,7 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     }
   } else if (is_scalar) {
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
-      ss << this->api_name_ << "s<" << dtype_name << ", true>" << "("
+      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
         << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
         << "(" << dtype_name << ")" << x2 << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
