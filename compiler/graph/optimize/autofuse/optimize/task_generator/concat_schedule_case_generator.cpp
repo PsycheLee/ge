@@ -19,6 +19,7 @@
 namespace optimize {
 namespace {
 constexpr uint32_t kMaxInputNum = 63U;
+constexpr int32_t kAlignment = 32;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -34,24 +35,42 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   GE_CHK_STATUS_RET(ResolveConcatDim(concat_node, concat_dim, is_first_dim), "ResolveConcatDim failed");
   GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim), "Failed to split data for graph:[%s].",
                     graph.GetName().c_str());
-
-  if (is_first_dim || (concat_node->inputs.Size() > kMaxInputNum)) {
+  // case1. 首轴concat，转store
+  if (is_first_dim) {
     // gm concat
     GE_CHK_STATUS_RET(ConvertConcatToStores(graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     graphs.emplace_back(graph);
     GELOGI("concat_first_dim = %d, num_inputs = %u, 1 template was generated",
            static_cast<int32_t>(is_first_dim), concat_node->inputs.Size());
-  } else {
-    ascir::ImplGraph optimized_graph((graph.GetName() + "_remove_concat").c_str());
-    optimized_graph.CopyFrom(graph);
-    concat_node = FindConcatNodes(optimized_graph).front();
+    return ge::SUCCESS;
+  }
+
+  // 改轴之前，备份图用于ub不全载case
+  ascir::ImplGraph optimized_graph((graph.GetName() + "_group_concat").c_str());
+  optimized_graph.CopyFrom(graph);
+
+  // case2. 生成ub内concat的case
+  if (concat_node->inputs.Size() <= kMaxInputNum) {
+    graphs.emplace_back(graph);
+  }
+
+  // case3. 在ub不全载的case的图中, 对concat进行分组
+  concat_node = FindConcatNodes(optimized_graph).front();
+  bool split = false;
+  GE_CHK_STATUS_RET(SplitConcats(optimized_graph, concat_node, concat_dim, split), "SplitConcats failed");
+  if (!split) {
+    GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
+  }
+  graphs.emplace_back(optimized_graph);
+  GELOGI("Concat on non-first dim, split concat into groups templates generated, split = %d",
+         static_cast<int32_t>(split));
+  GE_ASSERT_TRUE(!graphs.empty(), "No template was generated");
+  // 多模板, 为ub concat模板提供打分函数
+  if (graphs.size() > 1U) {
+    concat_node = FindConcatNodes(graphs[0]).front();
     score_functions.resize(2U); // ub_concat + concat_2_store
     GE_CHK_STATUS_RET(GenerateScoreFuncForUbConcat(graph, concat_node, concat_dim, score_functions[0]),
                       "Failed to generate score func");
-    GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
-    graphs.emplace_back(graph);
-    graphs.emplace_back(optimized_graph);
-    GELOGI("Concat on non-first dim, 2 templates generated");
   }
   return ge::SUCCESS;
 }
@@ -84,7 +103,7 @@ Status ConcatFusionCaseGenerator::ResolveConcatDim(const ge::AscNodePtr &concat_
       ++non_one_count;
     }
   }
-  is_first_dim |= (concat_dim == 0UL);
+  is_first_dim = (is_first_dim || (concat_dim == 0UL)); // 单输入时，当成首轴转store处理
   GELOGI("node:%s input_shape = %s, output_shape = %s, is_first_dim_concat = %d", concat_node->GetName().c_str(),
          ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str(), is_first_dim);
   return ge::SUCCESS;
@@ -98,11 +117,53 @@ Status ConcatFusionCaseGenerator::ConvertConcatToStores(ascir::HintGraph &owner_
   for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
     const auto in_index = all_in_data_anchors.size() - i - 1UL;
     const auto &concat_in_anchor = all_in_data_anchors.at(in_index);
-    GE_CHK_STATUS_RET(ReplaceNodes(owner_graph, concat_node, concat_in_anchor), "ReplaceNodes failed");
+    GE_CHK_STATUS_RET(ReplaceWithStore(owner_graph, concat_node, concat_in_anchor), "ReplaceWithStore failed");
   }
   GE_CHK_STATUS_RET(RemoveUnusedNodes(concat_node), "RemoveUnusedNodes failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(owner_graph));
   ascir::utils::DumpGraph(owner_graph, "AfterConvertConcatToStore");
+  return ge::SUCCESS;
+}
+
+Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph,
+                                               const ge::AscNodePtr &concat_node,
+                                               size_t concat_dim,
+                                               bool &split) {
+  GE_CHK_STATUS_RET(Prepare(concat_node, concat_dim), "Prepare failed");
+  std::vector<ConcatGroupPartitioner::ConcatGroup> groups;
+  ConcatGroupPartitioner partitioner(concat_node, concat_dim);
+  GE_ASSERT_SUCCESS(partitioner.PartitionGroups(groups));
+  if (groups.size() == 1U) {
+    return ge::SUCCESS;
+  }
+  const auto &all_in_data_anchors = concat_node->GetAllInDataAnchors();
+  std::vector<ge::OutDataAnchorPtr> out_data_anchors;
+  for (size_t i = 0U; i < groups.size(); ++i) {
+    const auto &group = groups[i];
+    GELOGI("group[%zu] start = %ld, end = %ld", i, group.start, group.end);
+  }
+  for (size_t i = 0U; i < groups.size(); ++i) {
+    const auto &group = groups[groups.size() - i - 1];
+    if (group.end - group.start == 1) {
+      // load -> store
+      const auto in_index = group.start;
+      const auto &concat_in_anchor = all_in_data_anchors.at(in_index);
+      GE_CHK_STATUS_RET(ReplaceWithStore(owner_graph, concat_node, concat_in_anchor), "ReplaceWithStore failed");
+    } else {
+      // loads -> concat -> store
+      GE_CHK_STATUS_RET(ReplaceWithConcat(owner_graph, concat_node, concat_dim, group.start, group.end));
+    }
+  }
+  for (auto node : owner_graph.GetAllNodes()) {
+    const auto it = concat_node_to_start_index_.find(node);
+    if (it != concat_node_to_start_index_.cend()) {
+      GE_ASSERT_SUCCESS(UpdateConcatAxis(owner_graph, node, concat_dim, it->second));
+    }
+  }
+  GE_CHK_STATUS_RET(RemoveUnusedNodes(concat_node), "RemoveUnusedNodes failed");
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(owner_graph));
+  ascir::utils::DumpGraph(owner_graph, "AfterSplitConcat");
+  split = true;
   return ge::SUCCESS;
 }
 
@@ -132,8 +193,8 @@ Status ConcatFusionCaseGenerator::Prepare(const ge::AscNodePtr &concat_node, siz
   return ge::SUCCESS;
 }
 
-Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
-                                               const ge::InDataAnchorPtr &concat_in_anchor) {
+Status ConcatFusionCaseGenerator::ReplaceWithStore(::ascir::ImplGraph &owner_graph, const ge::AscNodePtr &concat_node,
+                                                   const ge::InDataAnchorPtr &concat_in_anchor) {
   const auto in_index = concat_in_anchor->GetIdx();
   const auto &peer_out_anchor = concat_in_anchor->GetPeerOutAnchor();
   GE_CHECK_NOTNULL(peer_out_anchor, "peer_out_anchor is null, Concat node = %s, input index = %u",
@@ -169,7 +230,6 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   }
   ge::ascir_op::Output output_op(output_op_name.c_str());
   output_op.x = store_op.y;
-  new_store_nodes_.emplace_back(store_node);
   int64_t index = -1;
   (void) ori_output_node_->attr.ir_attr->GetAttrValue("index", index);
   output_op.ir_attr.SetIndex(index);
@@ -177,26 +237,89 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   return ge::SUCCESS;
 }
 
-void ConcatFusionCaseGenerator::UpdateAxes(ascir::HintGraph &owner_graph, std::vector<ge::AscNodePtr> &store_nodes,
-                                           size_t concat_dim) {
-  ascir::AxisId concat_axis_id = store_nodes.front()->attr.sched.axis[concat_dim];
-  ascir::Axis concat_axis = *(owner_graph.GetAllAxis().at(concat_axis_id));
-  std::unordered_map<std::string, ascir::Axis> dim_size_to_axis;
-  for (size_t i = 0U; i < store_nodes.size(); ++i) {
-    const auto &store_node = store_nodes[i];
-    const auto &dim_size = store_node->outputs[0].attr.repeats[concat_dim];
-    const auto &it = dim_size_to_axis.find(dim_size.Str().get());
-    ascir::Axis new_axis;
-    if (it != dim_size_to_axis.cend()) {
-      new_axis = it->second;
-    } else {
-      new_axis = owner_graph.CreateAxis(concat_axis.name + "_s_" + std::to_string(i), ascir::Axis::kAxisTypeOriginal,
-                                        dim_size, {concat_axis.id}, ge::kIdNone);
-    }
-    std::set<ge::Node *> unused_visited_nodes;
-    UpdateAxisByPath(owner_graph, store_node, unused_visited_nodes, concat_axis, new_axis);
+Status ConcatFusionCaseGenerator::ReplaceWithConcat(ascir::ImplGraph &owner_graph,
+                                                    const ge::AscNodePtr &concat_node,
+                                                    size_t concat_dim,
+                                                    size_t start,
+                                                    size_t end) {
+  auto suffix = "_" + std::to_string(start) + "_" + std::to_string(end);
+  ge::ascir_op::Concat concat_op((concat_node->GetName() + suffix).c_str());
+  SetConcatOpAttr(concat_op, concat_node, concat_dim, start, end);
+  auto new_concat_node = owner_graph.AddNode(concat_op);
+  GE_ASSERT_NOTNULL(new_concat_node);
+  for (size_t i = end; i > start; --i) {
+    auto concat_in_anchor = concat_node->GetInDataAnchor(static_cast<int32_t>(i) - 1);
+    GE_CHECK_NOTNULL(concat_in_anchor);
+    auto peer_out_anchor = concat_in_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor);
+    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(peer_out_anchor, concat_in_anchor), "Failed to RemoveEdge");
+    GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(peer_out_anchor, new_concat_node->GetInDataAnchor(i - start - 1)),
+                      "Failed to AddEdge");
   }
+
+  const auto store_op_name = ori_store_node_->GetName() + suffix;
+  ge::ascir_op::Store store_op(store_op_name.c_str());
+  GE_CHK_STATUS_RET(SetStoreOpAttr(store_op, concat_op, start), "Failed to set attr to %s", store_op_name.c_str());
+  GELOGI("Store node: %s added, offset = %s", store_op_name.c_str(), offsets_[start].Serialize().get());
+  auto output_op_name = ori_output_node_->GetName();
+  if (start > 0UL) {
+    output_op_name += suffix;
+  }
+  ge::ascir_op::Output output_op(output_op_name.c_str());
+  output_op.x = store_op.y;
+  int64_t index = -1;
+  (void) ori_output_node_->attr.ir_attr->GetAttrValue("index", index);
+  output_op.ir_attr.SetIndex(index);
+  GELOGI("Output node: %s added", output_op_name.c_str());
+  concat_node_to_start_index_[std::dynamic_pointer_cast<ge::AscNode>(new_concat_node)] = start;
+  return ge::SUCCESS;
 }
+
+ge::Status ConcatFusionCaseGenerator::SetConcatOpAttr(ge::ascir_op::Concat &concat_op,
+                                                      const ge::AscNodePtr &concat_node,
+                                                      size_t concat_dim,
+                                                      size_t start,
+                                                      size_t end) {
+  GE_ASSERT_TRUE(end <= concat_node->inputs.Size());
+  auto repeats = concat_node->inputs[start].attr.repeats;
+  for (size_t i = start + 1U; i < end; ++i) {
+    repeats[concat_dim] = repeats[concat_dim] + concat_node->inputs[i].attr.repeats[concat_dim];
+  }
+  ge::Expression stride = ge::sym::kSymbolOne;
+  std::vector<ge::Expression> strides(repeats.size(), ge::sym::kSymbolOne);
+  for (auto i = static_cast<int32_t>(repeats.size() - 1); i >= 0; --i) {
+    strides[i] = stride;
+    stride = (stride * repeats[i]);
+  }
+  const auto &concat_output_tensor_attr = concat_node->outputs[0].attr;
+  concat_op.attr = concat_node->attr;
+  concat_op.y.dtype = concat_output_tensor_attr.dtype;
+  *concat_op.y.repeats = repeats;
+  *concat_op.y.strides = strides;
+  *concat_op.y.axis = concat_output_tensor_attr.axis;
+  concat_op.DynamicInputRegister("x", end - start);
+  return ge::SUCCESS;
+}
+
+ge::Status ConcatFusionCaseGenerator::SetStoreOpAttr(ge::ascir_op::Store &store_op,
+                                                     const ge::ascir_op::Concat &concat_op,
+                                                     size_t start_index) const {
+  auto store_attr = ori_store_node_->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+  GE_CHECK_NOTNULL(store_attr, "Node attr is null, node = %s", ori_store_node_->GetNamePtr());
+  store_op.x = concat_op.y;
+  store_op.attr = *store_attr;
+  const auto &output_tensor_attr = ori_store_node_->outputs[0];
+  store_op.y.dtype = static_cast<ge::DataType>(output_tensor_attr.attr.dtype);
+  *store_op.y.axis = output_tensor_attr.attr.axis;
+  *store_op.y.strides = output_tensor_attr.attr.strides;
+  *store_op.y.repeats = *concat_op.y.repeats;
+  // no member, safe to cast
+  auto &ir_attr = reinterpret_cast<ge::ascir_op::Store::AscStoreIrAttrDef &>(*store_op.attr.ir_attr);
+  GE_ASSERT_TRUE(start_index < offsets_.size());
+  GE_CHK_STATUS_RET(ir_attr.SetOffset(offsets_[start_index]), "Failed to set offset");
+  return ge::SUCCESS;
+}
+
 
 Status ConcatFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &concat_node) const {
   auto owner_compute_graph = concat_node->GetOwnerComputeGraph();
@@ -209,32 +332,36 @@ Status ConcatFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &concat
   return ge::SUCCESS;
 }
 
-void ConcatFusionCaseGenerator::UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
-                                                 std::set<ge::Node *> &visited_nodes, const ge::Axis &concat_axis,
-                                                 const ge::Axis &new_axis) {
-  std::queue<ge::NodePtr> path_nodes;
-  path_nodes.emplace(input_node);
-  while (!path_nodes.empty()) {
-    auto top = path_nodes.front();
-    path_nodes.pop();
+Status ConcatFusionCaseGenerator::UpdateConcatAxis(ascir::ImplGraph &owner_graph,
+                                                   ge::AscNodePtr &node,
+                                                   uint32_t concat_dim,
+                                                   size_t start_index) {
+  const auto &output_repeats = node->outputs[0].attr.repeats;
+  ascir::AxisId concat_axis_id = node->attr.sched.axis[concat_dim];
+  ascir::Axis concat_axis = *(owner_graph.GetAllAxis().at(concat_axis_id));
+  GELOGI("concat_axis = %s, output_repeats[concat_dim] = %s",
+         ge::SymbolicUtils::ToString(concat_axis.size).c_str(),
+         ge::SymbolicUtils::ToString(output_repeats[concat_dim]).c_str());
+  auto new_concat_axis = owner_graph.CreateAxis(concat_axis.name + "_ss_" + std::to_string(start_index),
+                                                output_repeats[concat_dim]);
+  GELOGI("new axis, name = %s, size = %s",
+         new_concat_axis.name.c_str(), ge::SymbolicUtils::ToString(new_concat_axis.size).c_str());
+  std::set<ge::Node *> visited_nodes;
+  std::queue<ge::NodePtr> output_path_nodes;
+  output_path_nodes.emplace(node);
+  while (!output_path_nodes.empty()) {
+    auto &top = output_path_nodes.front();
     visited_nodes.emplace(top.get());
     ::ascir::NodeView input_view = std::dynamic_pointer_cast<ge::AscNode>(top);
     if (!ScheduleUtils::IsBuffer(input_view)) {
-      owner_graph.TryApplyAxisReplace(input_view, concat_axis, new_axis);
+      owner_graph.TryApplyAxisReplace(input_view, concat_axis, new_concat_axis);
     }
-    // 向上遍历
-    for (size_t idx = 0UL; idx < top->GetInDataNodesSize(); ++idx) {
-      if (visited_nodes.count(top->GetInDataNodes().at(idx).get()) == 0UL) {
-        path_nodes.push(top->GetInDataNodes().at(idx));
-      }
+    for (const auto &out_node : top->GetOutDataNodes()) {
+      output_path_nodes.emplace(out_node);
     }
-    // 向下遍历
-    for (auto &out_node : top->GetOutDataNodes()) {
-      if (visited_nodes.count(out_node.get()) == 0UL) {
-        path_nodes.emplace(out_node);
-      }
-    }
+    output_path_nodes.pop();
   }
+  return ge::SUCCESS;
 }
 
 Status ConcatFusionCaseGenerator::GenerateScoreFuncForUbConcat(const ascir::HintGraph &graph,
@@ -327,7 +454,6 @@ Status ConcatScoreFunctionGenerator::Generate(std::string &score_func) {
     score_func = ss_.str();
     return ASCCOMMON_SUC;
   }
-  max_unaligned_input_num_ = std::ceil(num_inputs_ * kMaxUnalignedRate);
 
   int32_t score = 0;
   GE_CHK_STATUS_RET(TryGetScoreByConstExpr(score));
@@ -427,4 +553,189 @@ Status ConcatScoreFunctionGenerator::GenerateForUnaligned() {
   GELOGI("code generated: %s", ss_.str().c_str());
   return ASCCOMMON_SUC;
 }
+
+ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_t concat_dim)
+    : concat_node_(std::move(concat_node)), concat_dim_(concat_dim) {
+}
+
+Status ConcatGroupPartitioner::Initialize() {
+  GE_ASSERT_SUCCESS(IndexIo());
+  const auto &output_attr = concat_node_->outputs[0].attr;
+  dtype_size_ = ge::GetSizeByDataType(output_attr.dtype);
+  GE_ASSERT_TRUE(dtype_size_ > 0,
+                 "unsupported dtype: %d, size = %ld",
+                 static_cast<int32_t>(output_attr.dtype),
+                 dtype_size_);
+  const auto is_tail_concat = (concat_dim_ == output_attr.repeats.size() - 1UL);
+  can_use_small_tail = is_tail_concat && (dtype_size_ == sizeof(uint16_t) || dtype_size_ == sizeof(uint32_t));
+  group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
+  group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
+  group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
+  return ge::SUCCESS;
+}
+
+Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups) {
+  GE_ASSERT_SUCCESS(Initialize());
+  const auto &output_attr = concat_node_->outputs[0].attr;
+  for (size_t i = concat_dim_ + 1; i < output_attr.repeats.size(); ++i) {
+    const auto &expr = output_attr.repeats[i];
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(!expr.IsConstExpr(), ge::SUCCESS, "contains non-static dim after concat dim");
+    int64_t value = -1;
+    GE_ASSERT_TRUE(expr.GetConstValue(value));
+    GE_ASSERT_TRUE(value >= 0);
+    stride_ *= value;
+  }
+  GELOGD("stride = %ld", stride_);
+
+  const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchors();
+  for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
+    const auto &repeats = concat_node_->inputs[i].attr.repeats;
+    const auto &expr = repeats[concat_dim_];
+    int64_t size = -1;
+    if (expr.IsConstExpr()) {
+      GE_ASSERT_TRUE(expr.GetConstValue(size));
+      GE_ASSERT_TRUE(size >= 0);
+      size *= stride_;
+    }
+    // 需要单独一组的case: 动态, 或存在输出多引用, 或大小超过阈值
+    if (!expr.IsConstExpr() || (multi_ref_input_indices_.count(i) > 0)
+        || ((size * dtype_size_) > kGroupEltSizeThreshold)) {
+      if (index_start_ != -1) {
+        GroupEnd(i);
+      }
+      groups_.emplace_back(ConcatGroup{i, i + 1, kGroupTypeNone, -1});
+      continue;
+    }
+    auto new_group_type = GetGroupType(size);
+    if (index_start_ == -1) {
+      GroupStart(static_cast<int64_t>(i), new_group_type, size);
+    } else {
+      // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
+      if ((group_type_ != new_group_type) ||
+          ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
+          (i - index_start_ > kMaxInputNum)) {
+        GroupEnd(i);
+        GroupStart(static_cast<int64_t>(i), new_group_type, size);
+      } else {
+        cur_size_ += size;
+      }
+    }
+  }
+  if (index_start_ != -1) {
+    GroupEnd(all_in_data_anchors.size());
+  }
+  MergeSmallGroups(groups);
+  return ge::SUCCESS;
+}
+
+void ConcatGroupPartitioner::GroupStart(int64_t index_start, int32_t group_type, int64_t size) {
+  index_start_ = index_start;
+  group_type_ = group_type;
+  cur_size_ = size;
+}
+
+void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
+  groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
+  index_start_ = -1;
+}
+
+ge::Status ConcatGroupPartitioner::IndexIo() {
+  // 防止后续拆出同一个图有多个Concat，先简单处理，都转为Store
+  for (const auto &in_data_anchor : concat_node_->GetAllInDataAnchors()) {
+    GE_CHECK_NOTNULL(in_data_anchor);
+    // 遍历到Load为止
+    auto peer_anchor = in_data_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_anchor);
+    auto peer_node = peer_anchor->GetOwnerNode();
+    GE_CHECK_NOTNULL(peer_node);
+    auto root_nodes = FindRootNodes(peer_node);
+    for (const auto &root_node : root_nodes) {
+      root_to_in_[root_node->GetName()].emplace(in_data_anchor->GetIdx());
+    }
+  }
+  for (const auto &root_and_in : root_to_in_) {
+    if (root_and_in.second.size() > 1U) {
+      for (auto index : root_and_in.second) {
+        multi_ref_input_indices_.emplace(index);
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+std::vector<ge::NodePtr> ConcatGroupPartitioner::FindRootNodes(const ge::NodePtr &node) {
+  std::vector<ge::NodePtr> load_nodes;
+  std::set<ge::NodePtr> visited;
+  std::vector<ge::NodePtr> nodes{node};
+  while (!nodes.empty()) {
+    auto cur_node = nodes.back();
+    nodes.pop_back();
+    // 向上，到Load为止
+    if (ge::ops::IsOps<ge::ascir_op::Load>(cur_node)) {
+      load_nodes.emplace_back(cur_node);
+      continue;
+    }
+    (void) visited.emplace(cur_node).second;
+    for (const auto &in_data_node : cur_node->GetInDataNodes()) {
+      if (in_data_node != nullptr && visited.find(in_data_node) == visited.cend()) {
+        nodes.emplace_back(in_data_node);
+      }
+    }
+  }
+  return load_nodes;
+}
+
+int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(int32_t group_type) {
+  return group_type_to_limit_.at(group_type);
+}
+
+int32_t ConcatGroupPartitioner::GetGroupType(int64_t size) const {
+  if (((size * dtype_size_) % kAlignment) == 0) {
+    return kGroupTypeAligned;
+  }
+  if (can_use_small_tail && (size <= kSmallTailLimit)) {
+    return kGroupTypeSmallTail;
+  }
+  return kGroupTypeDefault;
+}
+
+void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) {
+  // 将过小的group转为default, 供后续合并
+  ConvertToDefaultIfTooSmall();
+  for (size_t index = 0UL; index < groups_.size() - 1UL; ++index) {
+    auto &lhs_group = groups_[index];
+    auto &rhs_group = groups_[index + 1];
+    if (CanMerge(lhs_group, rhs_group)) {
+      // align + default -> default
+      // default + default -> default
+      if (((lhs_group.group_type == kGroupTypeAligned) || (lhs_group.group_type == kGroupTypeDefault)) &&
+          (rhs_group.group_type == kGroupTypeDefault)) {
+        rhs_group.start = lhs_group.start;
+        rhs_group.size += lhs_group.size;
+        lhs_group.size = 0;
+        lhs_group.end = lhs_group.start;
+      }
+    }
+  }
+  for (const auto &group : groups_) {
+    if (group.start != group.end) {
+      groups.emplace_back(group);
+    }
+  }
+}
+
+bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup &lhs,
+                                      const ConcatGroupPartitioner::ConcatGroup &rhs) {
+  auto total_num = (lhs.end - lhs.start) + (rhs.end - rhs.start);
+  return (total_num <= kMaxInputNum) && ((lhs.size + rhs.size) <= kMaxBlockSize);
+}
+
+void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {
+  for (auto &group : groups_) {
+    if ((group.group_type == kGroupTypeSmallTail) && (group.end - group.start == 1)) {
+      group.group_type = kGroupTypeDefault;
+    }
+  }
+}
+
 }  // namespace optimize

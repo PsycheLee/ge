@@ -13,6 +13,27 @@
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
 constexpr int32_t kBaseOfIntegerValue = 10;
+
+bool IsStoreWithoutStride(const ge::AscNode &node) {
+  constexpr size_t kMinDimNum = 2UL;
+  const auto &out_nodes = node.GetOutDataNodes();
+  GE_WARN_ASSERT(!out_nodes.empty(), "concat does not have out data nodes");
+  const auto peer_node = std::dynamic_pointer_cast<ge::AscNode>(out_nodes.at(0UL));
+  GE_WARN_ASSERT(peer_node != nullptr);
+  GE_WARN_ASSERT(peer_node->attr.api.compute_type == ge::ComputeType::kComputeStore,
+                 "peer node_type of %s is not Store, but %s",
+                 node.GetNamePtr(), peer_node->GetTypePtr());
+  GE_WARN_ASSERT(!peer_node->outputs().empty(), "Node %s[%s] output is empty.",
+                 peer_node->GetTypePtr(), peer_node->GetNamePtr());
+  const auto &output_tensor_attr = peer_node->outputs[0].attr;
+  GELOGI("%s output_repeat = %s, output_stride = %s",
+         peer_node->GetNamePtr(),
+         ge::ToString(output_tensor_attr.repeats).c_str(),
+         ge::ToString(output_tensor_attr.strides).c_str());
+  const auto dim_num = output_tensor_attr.repeats.size();
+  GE_WARN_ASSERT(dim_num >= kMinDimNum);
+  return output_tensor_attr.repeats[dim_num - 1U] == output_tensor_attr.strides[dim_num - 2U];
+}
 }  // namespace
 
 namespace ascir::utils {
@@ -472,19 +493,12 @@ void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_resul
 }
 
 bool UseSmallTailConcatApi(const ge::AscNode &node) {
-  constexpr uint32_t kMaxInputNum = 8;
-  constexpr uint32_t kAlignSize = 32;
+  constexpr uint32_t kAlignSize = 32U;
   auto node_inputs = node.inputs;
   auto node_outputs = node.outputs;
   const auto dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
-  const uint32_t kMaxDimSize = 32 / static_cast<uint32_t >(dtype_size); // TTODO 最小16K的tmp buffer, 只支持32bytes
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dtype_size != sizeof(uint16_t) && dtype_size != sizeof(uint32_t), false,
                                  "[%s] only support dytpe size = 2 or 4, but = %d", node.GetNamePtr(), dtype_size);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(node_inputs.Size() > kMaxInputNum, false,
-                                 "[%s] input num(%u) > %u, do not use small tail kernel",
-                                 node.GetNamePtr(),
-                                 node_inputs.Size(),
-                                 kMaxInputNum);
   const auto &input_repeats = node_inputs[0].attr.repeats;
   const auto &output_repeats = node_outputs[0].attr.repeats;
   GE_CHK_BOOL_RET_SPECIAL_STATUS(input_repeats.size() != output_repeats.size(), false,
@@ -508,6 +522,7 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
                                  "[%s] output concat dim = %s, not a static dim",
                                  node.GetNamePtr(),
                                  output_dim_size_expr.Str().get());
+  const uint32_t kMaxDimSize = 16; // TTODO 最小16K的tmp buffer, 只支持16
   int64_t output_dim_size = -1;
   (void) output_dim_size_expr.GetConstValue(output_dim_size);
   GE_CHK_BOOL_RET_SPECIAL_STATUS(output_dim_size > kMaxDimSize, false,
@@ -527,6 +542,12 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
   }
   GE_CHK_BOOL_RET_SPECIAL_STATUS(aligned_cnt == node_inputs.Size(), false,
                                  "[%s] inputs is all aligned", node.GetNamePtr());
+
+  if ((output_dim_size * dtype_size) % kAlignSize != 0) {
+    // 如果concat输出没有对齐到32byte, 则需要多次repeat, 此时store不能跳写
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsStoreWithoutStride(node)), false,
+                                   "[%s] output is not aligned and need store with strides", node.GetNamePtr());
+  }
   GELOGI("[%s] will use small tail kernel", node.GetNamePtr());
   return true;
 }
