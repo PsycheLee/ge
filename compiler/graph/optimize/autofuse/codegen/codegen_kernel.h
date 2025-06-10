@@ -390,7 +390,7 @@ struct Loop {
                       std::stringstream& ss, bool api_call_mask);
   void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss,
                                 bool is_need_divide_sum, bool is_redefine_var = false) const;
-  bool IsFindInUsedCalls(const ApiCall *call);
+  bool IsFindInUsedCalls(const ApiCall *call) const;
   std::string GetReduceType() const;
   std::string GetReduceOpFunc(const TPipe &tpipe) const;
   bool IsNumericReduction(std::string reduce_type) const;
@@ -491,7 +491,7 @@ class Kernel {
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
   Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph);
 
-  static std::string IncludeAndDefines(bool use_tensor_desc = false);
+  static std::string IncludeAndDefines(bool use_list_tensor = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index) const;

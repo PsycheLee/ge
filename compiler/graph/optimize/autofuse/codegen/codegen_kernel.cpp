@@ -2264,6 +2264,7 @@ static bool isTilerLastReduceAxis(const Tensor &tensor) {
 Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)api_attr;
   std::map<std::string, std::pair<int, std::string>> reduce_not_sum_mapping = {
     {"Min", {ReduceOpType::kMin, "Min"}},
     {"Max", {ReduceOpType::kMax, "Max"}},
@@ -2412,7 +2413,7 @@ Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const st
   return ASCCOMMON_SUC;
 }
 
-void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
+static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
                        const std::vector<ascir::SizeExpr> &merge_gm_strides,
                        const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param) {
   param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
@@ -2432,6 +2433,7 @@ static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_
 
 bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in,
                         DataCopyParams &param) {
+  (void)tpipe;
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
   }
@@ -2520,7 +2522,7 @@ static void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_par
   }
 }
 
-void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+static void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                    const DataCopyParams &param, const ApiAttr &api_attr, std::stringstream &ss, bool copy_in,
                    bool need_swap) {
   int64_t total_len = param.repeats.size();
@@ -2563,7 +2565,7 @@ void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Tensor &o
   }
 }
 
-void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
+static void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                    const DataCopyParams &param, const ApiAttr &api_attr, std::stringstream &ss, bool copy_in) {
   CreateDmaCallInner(tpipe, input, output, gm_offset, param, api_attr, ss, copy_in, true);
   CreateDmaCallInner(tpipe, input, output, gm_offset, param, api_attr, ss, copy_in, false);
@@ -2574,6 +2576,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
                    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
                    std::string &result) {
   (void)api_attr;
+  (void)api_name;
   std::stringstream ss;
   const auto &gm = inputs[0].get();
   const auto &ub = outputs[0].get();
@@ -2594,7 +2597,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   return ge::SUCCESS;
 }
 
-Status StoreApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+static Status StoreApiCall(const std::string &api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                     const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
                     std::string &result) {
@@ -2955,6 +2958,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   (void)api_name;
   (void)api_attr;
+  (void)current_axis;
   if (inputs.empty() || outputs.empty()) {
     GELOGE(ge::FAILED, "Codegen input or output tensor is empty");
     return ge::FAILED;
@@ -3114,6 +3118,7 @@ Status ApiCall::PostProcess(const TPipe &tpipe,
                             const std::vector<ascir::AxisId> &current_axis,
                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
                             std::string &result) const {
+  (void)tpipe;
   stringstream ss;
   GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
   const auto& ub = outputs[0].get();
@@ -3837,11 +3842,11 @@ void Loop::CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>
   return;
 }
 
-bool Loop::IsFindInUsedCalls(const ApiCall *call) {
+bool Loop::IsFindInUsedCalls(const ApiCall *call) const {
   if (parent == nullptr) {
     return false;
   }
-  if (parent->used_calls.count(call)) {
+  if (parent->used_calls.count(call) > 0) {
     return true;
   }
   return parent->IsFindInUsedCalls(call);
@@ -3929,6 +3934,7 @@ std::string Loop::GetReduceType() const {
 }
 
 std::string Loop::GetReduceOpFunc(const TPipe &tpipe) const {
+  (void)tpipe;
   std::map<std::string, std::string> reduce_map = {{Max::Type, "Max"}, {Sum::Type, "Add"}, {Min::Type, "Min"},
                                                    {Mean::Type, "Add"}, {Prod::Type, "Mul"}};
   for (auto body : this->bodys) {
@@ -3944,6 +3950,7 @@ std::string Loop::GetReduceOpFunc(const TPipe &tpipe) const {
 }
 
 bool Loop::IsReduceAxisNeedDivideSum(const TPipe &tpipe) const {
+  (void)tpipe;
   auto reduce_type = GetReduceType();
   return false;
 }
@@ -3963,6 +3970,7 @@ const Tensor& Loop::GetReduceApiTensor(const TPipe &tpipe, bool is_input) const 
 
 Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
                                   std::stringstream &ss, bool is_tail_block) {
+  (void)tiler;
   for (auto body : this->bodys) {
     if (body.type == LoopType::CALL) {
       if (body.call->unit == ge::ComputeUnit::kUnitNone) {
