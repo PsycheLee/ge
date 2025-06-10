@@ -1,4 +1,9 @@
 {
+  "ExceptionalPassOfO1Level":[
+      "LayerNormV4FusionPass",
+      "WeightQuantBatchMatmulV2TransposeFusionPass",
+      "SxpyFusionPass"
+  ],
   "Switch": {
     "GraphFusion": {
       "CUSTOM_PASS1": "off"
