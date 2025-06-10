@@ -25,6 +25,9 @@
 #include "pyascir_types.h"
 #include "ascgen_log.h"
 #include "pyascir_common_utils.h"
+/*
+ * include tracing head
+ */
 
 namespace pyascir {
 bool ShapeInfoDeserialize(const std::string to_be_deserialized, PyObject *py_obj) {
@@ -152,5 +155,43 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
   }
 
   return PyErr_Format(PyExc_TypeError, "value of type is invalid");
+}
+
+bool PyListToVector(PyObject *list, std::vector<std::string> &vec) {
+  if (PyList_Check(list) == kPythonFail) {
+    return false;
+  }
+  size_t list_size = PyList_Size(list);
+  for (size_t i = 0U; i < list_size; i++) {
+    PyObject *item = PyList_GetItem(list, i);
+    if (PyUnicode_Check(item) == kPythonFail) {
+      return false;
+    }
+    std::string item_str = PyUnicode_AsUTF8(item);
+    vec.push_back(item_str);
+  }
+  return true;
+}
+
+PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+  (void)self_pyobject;
+  (void)kwds;
+  PyObject* target_list_obj = nullptr;
+  int int_val;
+  if (PyArg_ParseTuple(args, "Oi", &target_list_obj, &int_val) == kPythonFail) {
+    return PyErr_Format(PyExc_TypeError, "UtilsDurationRecord param parse failed");
+  }
+  std::vector<std::string> va_args;
+  PY_ASSERT(PyListToVector(target_list_obj, va_args), "target param is invalid");
+
+  if (int_val < 0) {
+    return PyErr_Format(PyExc_TypeError, "duration param is invalid");
+  }
+  uint64_t duration = static_cast<uint64_t>(int_val);
+  /*
+   * ge::TracingModule::kModelCompile  va_args  duration
+   * call RecordDuration
+   */
+  Py_RETURN_NONE;
 }
 }  // namespace pyascir

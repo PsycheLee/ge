@@ -1227,6 +1227,7 @@ PyMethodDef UtilsMethods[] = {
     {"debug_str", UtilsDebugStr, METH_VARARGS, "Get graph debug string"},
     {"dump", UtilsDumpGraph, METH_VARARGS, "Dump graph"},
     {"deserialize", reinterpret_cast<PyCFunction>(pyascir::UtilsDeserialize), METH_VARARGS, "info deserialize"},
+    {"duration_record", reinterpret_cast<PyCFunction>(pyascir::UtilsDurationRecord), METH_VARARGS, "duration record"},
     {NULL}};
 }
 

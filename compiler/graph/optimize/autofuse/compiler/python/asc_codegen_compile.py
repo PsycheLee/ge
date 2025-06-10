@@ -175,7 +175,7 @@ def modify_json_file(json_file, host_so):
         json.dump(data, f, indent=4)
 
 
-def timestamp_set(is_start_stamp):
+def timestamp_set(is_start_stamp, graph_name, stage):
     """
     设置时间戳列表
     """
@@ -188,6 +188,7 @@ def timestamp_set(is_start_stamp):
         start = timestamp_list[-1]
         cost_time = (timestamp - start) * 1e6
         timestamp_list[-1] = cost_time
+        ascir.utils.duration_record([stage, graph_name], int(cost_time))
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -201,7 +202,7 @@ def asc_graph_compile(*args, temp_dir, params):
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
-    timestamp_set(is_start_stamp=True)
+    timestamp_set(True, graph_name, "GenDevice")
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(schedule_results)
@@ -211,13 +212,13 @@ def asc_graph_compile(*args, temp_dir, params):
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
     generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
-    timestamp_set(is_start_stamp=False)
-    timestamp_set(is_start_stamp=True)
+    timestamp_set(False, graph_name, "GenDevice")
+    timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
         input_num=input_num, output_num=output_num,
         temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
         use_list_tensor_desc=use_list_tensor_desc, enable_parallel_compile=enable_parallel_compile)
-    timestamp_set(is_start_stamp=False)
+    timestamp_set(False, graph_name, "CompileDevice")
 
     #编译host so
     if not check_keys_in_dict(params, ['output_symbol_shape']):
@@ -226,7 +227,7 @@ def asc_graph_compile(*args, temp_dir, params):
     # output_symbol_shape stub
     CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
                                     AscendCLogLevel.LOG_INFO)
-    timestamp_set(is_start_stamp=True)
+    timestamp_set(True, graph_name, "GenHost")
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
     tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(schedule_results,
@@ -237,10 +238,10 @@ def asc_graph_compile(*args, temp_dir, params):
     generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
     generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
-    timestamp_set(is_start_stamp=False)
-    timestamp_set(is_start_stamp=True)
+    timestamp_set(False, graph_name, "GenHost")
+    timestamp_set(True, graph_name, "CompileHost")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir)
-    timestamp_set(is_start_stamp=False)
+    timestamp_set(False, graph_name, "CompileHost")
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
@@ -253,7 +254,7 @@ def asc_graph_compile(*args, temp_dir, params):
 
 def compute_graph_compile(*args, temp_dir, params):
     """入口为compute graph场景"""
-    timestamp_set(is_start_stamp=True)
+    timestamp_set(True, "start", "Schedule")
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
     logger.info("[AUTOFUSE_BACKEND]compile start graph[%s], build dir[%s], kernel_name[%s], "
                 "symbol_source_info[%s], output_symbol_shape[%s]",
@@ -269,7 +270,7 @@ def compute_graph_compile(*args, temp_dir, params):
     #Do schedule
     sched = Schedule()
     schedule_results = sched.scheduleV2(compute_graph)
-    timestamp_set(is_start_stamp=False)
+    timestamp_set(False, gen_valid_name(compute_graph.get_name()), "Schedule")
     #构造ascgraph参数
     asc_param = {}
     asc_param['schedule_results'] = schedule_results

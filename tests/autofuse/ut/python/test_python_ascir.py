@@ -14,6 +14,7 @@
 import math
 import pytest
 import json
+import time
 import os
 from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
 from autofuse import ascir_api
@@ -318,6 +319,27 @@ class TestAscir():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
         ])
+
+    @staticmethod
+    def test_duration_record():
+        start = time.perf_counter()
+        time.sleep(0.1)
+        end = time.perf_counter()
+        ascir.utils.duration_record(["device", "fused_graph"], int((end - start) * 1e6))
+        try:
+            ascir.utils.duration_record(["device", "fused_graph"], "time")
+        except TypeError as e:
+            assert e.args[0] == 'UtilsDurationRecord param parse failed'
+
+        try:
+            ascir.utils.duration_record(["device", "fused_graph"], int(-1))
+        except TypeError as e:
+            assert e.args[0] == 'duration param is invalid'
+
+        try:
+            ascir.utils.duration_record([0, 1], int(-1))
+        except TypeError as e:
+            assert e.args[0] == 'target param is invalid'
 
 
 class TestAutofuseLoadAbsStore():
