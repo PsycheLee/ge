@@ -317,7 +317,7 @@ void LxFusionOptimizer::GetLxfusionOptimizeConfig(OptimizeConfig &optimize_confi
 }
 
 Status LxFusionOptimizer::OptimizeConcatCAxis(ge::ComputeGraph& graph, bool &need_re_compile) const {
-  bool need_concat_c_optimize = fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel("ConcatCOptimize");
+  bool need_concat_c_optimize = fusion_priority_mgr_ptr_->GetFusionSwitchByName("ConcatCOptimize", GRAPH_FUSION);
   if (!need_concat_c_optimize) {
     FE_LOGI("No need to do concat-c-optimize for graph[%s].", graph.GetName().c_str());
     return SUCCESS;
