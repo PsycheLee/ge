@@ -69,6 +69,12 @@ namespace {
     bg::ValueHolderPtr v_ratio_holder;
   };
 
+struct InsertOptArgs {
+  bg::ValueHolderPtr empty_shape;
+  bg::DevMemValueHolderPtr empty_val;
+  InsertOptArgs(bg::ValueHolderPtr shape, bg::DevMemValueHolderPtr val): empty_shape(shape), empty_val(val){}
+};
+
 ge::Status UpdateContextByDynRatio(const ge::NodePtr &node, const MixProcArgs &proc_args,
                                    std::vector<bg::ValueHolderPtr> &inputs) {
   DynRatioInfos ratio_info;
@@ -348,11 +354,17 @@ std::vector<bg::ValueHolderPtr> MixL2TaskInfoPreProc(const ge::NodePtr &node, FF
   return {task_para, task_info};
 }
 
-inline void AddEmptyTensorData(const ge::NodePtr &node, std::vector<bg::DevMemValueHolderPtr> &tensor_data) {
-  GertTensorData empty_data(0, kOnDeviceHbm, -1, nullptr);
-  auto value_holder = bg::DevMemValueHolder::CreateConst(&empty_data, sizeof(empty_data),
-                                                         node->GetOpDesc()->GetStreamId());
-  tensor_data.emplace_back(value_holder);
+void InsertMissOptAddr(size_t &arg_idx, std::vector<uint32_t> &insert_pos_vec, InsertOptArgs &insertArgs,
+    std::vector<bg::ValueHolderPtr> &placed_input_shapes, std::vector<bg::DevMemValueHolderPtr> &placed_input_addrs) {
+  for (auto insert_pos : insert_pos_vec) {
+    if (arg_idx == insert_pos) {
+      GELOGD("Insert optional input in pos %u.", insert_pos);
+      placed_input_addrs.emplace_back(insertArgs.empty_val);
+      placed_input_shapes.emplace_back(insertArgs.empty_shape);
+      arg_idx++;
+    }
+  }
+  return;
 }
 
 ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_input,
@@ -370,13 +382,19 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
   size_t all_input_size = 0;
   (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllInputSize, all_input_size);
   FE_ASSERT_TRUE(all_input_size >= node->GetAllInDataAnchorsSize());
+  std::vector<uint32_t> insert_pos_vec;
+  (void)ge::AttrUtils::GetListInt(op_desc, kInputInsertOptPosList, insert_pos_vec);
   int32_t tmp_val = 1;
   auto empty_shape = bg::ValueHolder::CreateConst(&tmp_val, sizeof(tmp_val));
+  GertTensorData empty_data(0, kOnDeviceHbm, -1, nullptr);
+  auto empty_val = bg::DevMemValueHolder::CreateConst(&empty_data, sizeof(empty_data), op_desc->GetStreamId());
   size_t index = 0;
   size_t anchor_index = 0;
+  InsertOptArgs insertArgs(empty_shape, empty_val);
   for (const auto &anchor : node->GetAllInDataAnchorsPtr()) {
+    InsertMissOptAddr(anchor_index, insert_pos_vec, insertArgs, placed_input_shapes, placed_input_addrs);
     if ((anchor == nullptr) || (anchor->GetPeerOutAnchor() == nullptr)) {
-      AddEmptyTensorData(node, placed_input_addrs);
+      placed_input_addrs.emplace_back(empty_val);
       placed_input_shapes.emplace_back(empty_shape);
       GELOGD("Input anchor [%zu] is suspend.", anchor_index);
       anchor_index++;
@@ -388,11 +406,7 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
     index++;
     anchor_index++;
   }
-  size_t append_size = all_input_size - placed_input_addrs.size();
-  for (size_t i = 0; i < append_size; ++i) {
-    AddEmptyTensorData(node, placed_input_addrs);
-    placed_input_shapes.emplace_back(empty_shape);
-  }
+  InsertMissOptAddr(anchor_index, insert_pos_vec, insertArgs, placed_input_shapes, placed_input_addrs);
   return ge::SUCCESS;
 }
 
@@ -413,13 +427,15 @@ ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::De
   FE_ASSERT_TRUE(all_output_size >= node_anchors_size);
   int32_t tmp_val = 1;
   auto empty_shape = bg::ValueHolder::CreateConst(&tmp_val, sizeof(tmp_val));
+  GertTensorData empty_data(0, kOnDeviceHbm, -1, nullptr);
+  auto empty_val = bg::DevMemValueHolder::CreateConst(&empty_data, sizeof(empty_data), op_desc->GetStreamId());
   size_t index = 0;
   for (size_t anchor_index = 0;anchor_index < node_anchors_size;anchor_index++) {
     int32_t calc_type = 0;
     auto output_desc_ptr = op_desc->MutableOutputDesc(anchor_index);
     (void)ge::AttrUtils::GetInt(output_desc_ptr, ge::ATTR_NAME_MEMORY_SIZE_CALC_TYPE, calc_type);
     if (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
-      AddEmptyTensorData(node, placed_output_addrs);
+      placed_output_addrs.emplace_back(empty_val);
       placed_output_shapes.emplace_back(empty_shape);
       GELOGD("Output anchor [%zu] is suspend.", anchor_index);
       continue;
@@ -431,7 +447,7 @@ ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::De
   }
   size_t append_size = all_output_size - placed_output_addrs.size();
   for (size_t i = 0; i < append_size; ++i) {
-    AddEmptyTensorData(node, placed_output_addrs);
+    placed_output_addrs.emplace_back(empty_val);
     placed_output_shapes.emplace_back(empty_shape);
   }
   return ge::SUCCESS;

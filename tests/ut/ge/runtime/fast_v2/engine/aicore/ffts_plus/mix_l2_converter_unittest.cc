@@ -689,7 +689,8 @@ TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_success) {
   (void)ge::AttrUtils::SetListListInt(node->GetOpDesc(), kDynamicOutputsIndexes, dyn_out_vv);
   (void)ge::AttrUtils::SetStr(node->GetOpDesc(), kOptionalInputMode, kGenPlaceHolder);
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, 10);
-  NodeUtils::AppendInputAnchor(node, 3);
+  std::vector<uint32_t> insert_pos_vec = {7, 8, 9};
+  (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kInputInsertOptPosList, insert_pos_vec);
   TestMixL2Lowering(root_graph, global_data, true);
 }
 TEST_F(MixL2LoweringUT, lowering_mix_l2_dynamic_new_kernel_with_host_cache_success) {
