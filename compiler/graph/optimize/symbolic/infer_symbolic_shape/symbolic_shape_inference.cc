@@ -32,17 +32,20 @@
 namespace ge {
 namespace {
 constexpr int64_t kMaxSymbolicValueSize = 200;
+
+template <typename T>
+ge::Symbol CreateSymbol(const uint8_t *ptr, size_t i) {
+  T value;
+  GE_ASSERT_EOK(memcpy_s(&value, sizeof(T), ptr + i * sizeof(T), sizeof(T)));
+  return ge::Symbol(value);
+}
+
 std::map<ge::DataType, std::function<ge::Symbol(const uint8_t *, size_t)>> kComputeSupportTypes = {
-    {DataType::DT_INT32,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const int32_t *>(ptr) + i)); }},
-    {DataType::DT_UINT32,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const uint32_t *>(ptr) + i)); }},
-    {DataType::DT_INT64,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const int64_t *>(ptr) + i)); }},
-    {DataType::DT_UINT64,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const uint64_t *>(ptr) + i)); }},
-    {DataType::DT_FLOAT,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const float *>(ptr) + i)); }}};
+    {DataType::DT_INT32, [](const uint8_t *ptr, size_t i) { return CreateSymbol<int32_t>(ptr, i); }},
+    {DataType::DT_UINT32, [](const uint8_t *ptr, size_t i) { return CreateSymbol<uint32_t>(ptr, i); }},
+    {DataType::DT_INT64, [](const uint8_t *ptr, size_t i) { return CreateSymbol<int64_t>(ptr, i); }},
+    {DataType::DT_UINT64, [](const uint8_t *ptr, size_t i) { return CreateSymbol<uint64_t>(ptr, i); }},
+    {DataType::DT_FLOAT, [](const uint8_t *ptr, size_t i) { return CreateSymbol<float>(ptr, i); }}};
 
 std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &stage) {
   std::stringstream ss;

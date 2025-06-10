@@ -69,19 +69,25 @@ Status NormalizeInput(std::vector<Expression> &input_indexes, const std::vector<
 
 // 如果new_axis_mask和shrink_axis_mask的bit位与ellipsis_mask冲突，则不生效
 void HandleMaskConflict(StridedSliceAttr &strided_slice_attr) {
-  strided_slice_attr.new_axis_mask =
-      ((strided_slice_attr.new_axis_mask & strided_slice_attr.ellipsis_mask) ^ strided_slice_attr.new_axis_mask);
-  strided_slice_attr.shrink_axis_mask =
-      ((strided_slice_attr.shrink_axis_mask & strided_slice_attr.ellipsis_mask) ^ strided_slice_attr.shrink_axis_mask);
-  strided_slice_attr.shrink_axis_mask =
-      ((strided_slice_attr.shrink_axis_mask & strided_slice_attr.new_axis_mask) ^ strided_slice_attr.shrink_axis_mask);
+  strided_slice_attr.new_axis_mask = ((static_cast<uint64_t>(strided_slice_attr.new_axis_mask) &
+                                       static_cast<uint64_t>(strided_slice_attr.ellipsis_mask)) ^
+                                      static_cast<uint64_t>(strided_slice_attr.new_axis_mask));
+  strided_slice_attr.shrink_axis_mask = ((static_cast<uint64_t>(strided_slice_attr.shrink_axis_mask) &
+                                          static_cast<uint64_t>(strided_slice_attr.ellipsis_mask)) ^
+                                         static_cast<uint64_t>(strided_slice_attr.shrink_axis_mask));
+  strided_slice_attr.shrink_axis_mask = ((static_cast<uint64_t>(strided_slice_attr.shrink_axis_mask) &
+                                          static_cast<uint64_t>(strided_slice_attr.new_axis_mask)) ^
+                                         static_cast<uint64_t>(strided_slice_attr.shrink_axis_mask));
   GELOGI("handle mask conflict, new_axis_mask: %lld, shrink_axis_mask: %lld", strided_slice_attr.new_axis_mask,
          strided_slice_attr.shrink_axis_mask);
 }
 
 int64_t CountBitNum(const int64_t num) {
   int64_t count = 0L;
-  for (int64_t n = num; n > 0; n >>= 1) {
+  if (num <= 0) {
+    return count;
+  }
+  for (uint64_t n = num; n > 0; n >>= 1) {
     count += (n & 1L);
   }
   return count;
@@ -263,10 +269,10 @@ Status HandleBeginEndMask(const StridedSliceAttr &strided_slice_attr, const std:
     }
     int64_t strides_value = 0L;
     GE_ASSERT_TRUE(index_input.strides_indexes[i].GetConstValue(strides_value));
-    if ((strided_slice_attr.begin_mask & (1 << mask_pos)) > 0) {
+    if ((static_cast<uint64_t>(strided_slice_attr.begin_mask) & (1 << mask_pos)) > 0) {
       index_input.start_indexes[i] = (strides_value > 0) ? Symbol(0) : input_dims[i] - Symbol(1);
     }
-    if ((strided_slice_attr.end_mask & (1 << mask_pos)) > 0) {
+    if ((static_cast<uint64_t>(strided_slice_attr.end_mask) & (1 << mask_pos)) > 0) {
       index_input.end_indexes[i] = (strides_value > 0) ? input_dims[i] : Symbol(0);
     }
     mask_pos++;
