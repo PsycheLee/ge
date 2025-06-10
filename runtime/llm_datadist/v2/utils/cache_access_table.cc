@@ -266,7 +266,7 @@ ge::Status CacheAccessTable::FindCacheEntry(const TransferCacheReq &request,
     const auto it = cache_id_to_entry_.find(cache_id);
     GE_CHK_BOOL_RET_STATUS(it != cache_id_to_entry_.cend(),
                            ge::LLM_KV_CACHE_NOT_EXIST,
-                           "cache_id: %ld not exist", cache_id);
+                           "cache_id: %ld does not exist", cache_id);
     cache_entry = it->second;
     GELOGI("CacheEntry found by cache_id: %ld", cache_id);
     return ge::SUCCESS;
@@ -276,7 +276,7 @@ ge::Status CacheAccessTable::FindCacheEntry(const TransferCacheReq &request,
   const auto it = cache_key_to_cache_id_.find(cache_key);
   GE_CHK_BOOL_RET_STATUS(it != cache_key_to_cache_id_.cend(),
                          ge::LLM_KV_CACHE_NOT_EXIST,
-                         "cache_key: (%lu, %lu) not exist", cache_key.first, cache_key.second);
+                         "cache_key: (%lu, %lu) does not exist", cache_key.first, cache_key.second);
   GELOGI("CacheEntry found by cache_key: (%lu, %lu), cache_id = %lu", cache_key.first, cache_key.second, it->second);
   cache_entry = cache_id_to_entry_.at(it->second);
   return ge::SUCCESS;

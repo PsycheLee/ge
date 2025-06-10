@@ -60,7 +60,7 @@ Status UserGraphsManager::RemoveGraph(uint32_t user_graph_id) {
   std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
   auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
   if (iter == ids_to_user_graph_ctrl_.end()) {
-    GELOGE(PARAM_INVALID, "Failed to remove graph %u which is not exist.", user_graph_id);
+    GELOGE(PARAM_INVALID, "Failed to remove graph %u which does not exist.", user_graph_id);
     return FAILED;
   }
   GE_ASSERT_SUCCESS(iter->second->Finalize());
@@ -73,8 +73,8 @@ bool UserGraphsManager::IsGraphNeedRebuild(uint32_t user_graph_id) {
   std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
   auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
   if (iter == ids_to_user_graph_ctrl_.end()) {
-    REPORT_INNER_ERROR("E19999", "Graph:%u not exist, check rebuild invalid", user_graph_id);
-    GELOGE(PARAM_INVALID, "Graph %u need rebuild when is not exist.", user_graph_id);
+    REPORT_INNER_ERROR("E19999", "Graph:%u does not exist, check rebuild invalid", user_graph_id);
+    GELOGE(PARAM_INVALID, "Graph %u need rebuild when does not exist.", user_graph_id);
     return true;
   }
   return iter->second->IsUserGraphNeedRebuild();

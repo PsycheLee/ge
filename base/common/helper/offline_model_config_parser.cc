@@ -637,7 +637,7 @@ Status OfflineModelConfigParser::ResolveSubmodelPath(const std::string &offline_
   }
   char_t err_buf[kMaxErrorStrLen + 1U] = {};
   const int32_t is_dir = mmIsDir(real_path.c_str());
-  // Lib plugin path not exist
+  // Lib plugin path does not exist
   if (is_dir != EN_OK) {
     const auto err_msg = mmGetErrorFormatMessage(mmGetErrorCode(), &err_buf[0], kMaxErrorStrLen);
     GELOGE(FAILED, "Invalid path for load: %s, errmsg:%s", real_path.c_str(), err_msg);

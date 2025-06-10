@@ -301,7 +301,7 @@ Status CommDomainManager::GetOrCreateDomainNode(const std::string &node_ip,
 
   auto node_it = ip_to_node.find(node_ip);
   if (node_it == ip_to_node.end()) {
-    GELOGI("Node is not exist in list, node_ip = %s", node_ip.c_str());
+    GELOGI("Node does not exist in list, node_ip = %s", node_ip.c_str());
     CommDomainNode domain_node;
     domain_node.node_addr = node_ip;
     nodes.emplace_back(domain_node);
@@ -332,7 +332,7 @@ Status CommDomainManager::CreateNodesForWorker(std::vector<CommDomainNode> &node
     const auto &device_it = device_ip_to_device.find(device_ip);
     GE_CHK_BOOL_RET_STATUS(device_it != device_ip_to_device.cend(),
                            PARAM_INVALID,
-                           "Device ipaddr:%s is not exist in worker resource list.",
+                           "Device ipaddr:%s does not exist in worker resource list.",
                            device_ip.c_str());
     const auto &device_list = device_it->second;
     const auto &node_ip = device_list[0]->GetHostIp();

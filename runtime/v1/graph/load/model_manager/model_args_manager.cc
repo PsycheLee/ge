@@ -690,7 +690,7 @@ void ModelArgsManager::InitForUpdate() {
 
 Status ModelArgsManager::TaskArgsVa2PaAssociatedWithModelIO(rtStream_t const stm) const {
   auto &model_update_data = update_policies_to_model_data_[kUpdateModelIo];
-  GE_ASSERT_NOTNULL(model_update_data, "Failed to exe model args va 2 pa, policy %s does not exists",
+  GE_ASSERT_NOTNULL(model_update_data, "Failed to exe model args va 2 pa, policy %s does not exist",
                     GetUpdatePolicyStr(kUpdateModelIo));
 
   for (const auto &cp_data : model_update_data->h2d_copy_datas) {
@@ -884,7 +884,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       return SUCCESS;
     }
     auto &model_update_data = update_policies_to_model_data_[up_];
-    GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+    GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exist",
                       GetUpdatePolicyStr(up_));
 
     for (const auto &update_data : model_update_data->update_datas) {
@@ -921,7 +921,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
         davinci_model_->GetOpDugReg() ||              // overflow dump include L0
         gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) { // exception dump
       auto &model_update_data = update_policies_to_model_data_[up_];
-      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exist",
                         GetUpdatePolicyStr(up_));
       for (const auto &update_data : model_update_data->update_datas) {
         GE_ASSERT_SUCCESS(update_data.task_info->UpdateDumpInfos(update_data.host_args));
@@ -954,7 +954,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
         gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kExceptionDump)) { // exception dump
       UpdateHostArgs(active_mem_base_addr);
       auto &model_update_data = update_policies_to_model_data_[up_];
-      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+      GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exist",
                         GetUpdatePolicyStr(up_));
       for (const auto &update_data : model_update_data->update_datas) {
         GE_ASSERT_SUCCESS(update_data.task_info->UpdateDumpInfos(update_data.host_args));
@@ -1006,7 +1006,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
 
   GetStageTimeInfo(kStageHostArgsH2dBegin);
   auto &model_update_data = update_policies_to_model_data_[up_];
-  GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
+  GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exist",
                     GetUpdatePolicyStr(up_));
   if (update_version_ != kUpdateVersionKernelLaunch  || model_execute_stage == kModelLoadStage
     || davinci_model_->GetForbiddenStreamFlag()) {

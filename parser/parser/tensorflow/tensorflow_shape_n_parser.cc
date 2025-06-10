@@ -102,7 +102,7 @@ Status TensorFlowShapeNParser::ParseParams(const Message *op_src, ge::OpDescPtr 
   // add dynamic input/output
   domi::tensorflow::AttrValue attr_num;
   CHECK_FALSE_EXEC(TensorFlowUtil::FindAttrValue(node, SHAPEN_ATTR_N, attr_num),
-                   REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s not exist, check invalid",
+                   REPORT_CALL_ERROR("E19999", "In NodeDef:%s attr:%s does not exist, check invalid",
                                      node->name().c_str(), SHAPEN_ATTR_N.c_str());
                    GELOGE(FAILED, "Get Attr N failed in Node %s.", node->name().c_str());
                    return PARAM_INVALID);

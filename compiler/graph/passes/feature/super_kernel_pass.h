@@ -61,7 +61,7 @@ class SuperKernelPass : public GraphPass {
  private:
   Status SelectFusionScope();
 
-  Status RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph);
+  Status RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) const;
 
   std::map<std::string, std::vector<NodePtr>> ori_super_nodes_;
   std::map<std::string, std::map<int64_t, std::vector<size_t>>> ori_super_nodes_id_;
@@ -77,7 +77,7 @@ public:
   
   Status MergeSuperKernelsToSubgraph();
 
-  size_t GetScopeEventSize();
+  size_t GetScopeEventSize() const;
   
 private:
   Status RecordSendInfo(const NodePtr &send_node);
@@ -116,9 +116,9 @@ private:
 
   Status UnlinkSkNodes();
 
-  Status UnlinkSrcSendLink(const NodePtr send_node);
+  Status UnlinkSrcSendLink(const NodePtr send_node) const;
 
-  Status UnlinkRcvDstLink(const NodePtr send_node);
+  Status UnlinkRcvDstLink(const NodePtr send_node) const;
 
   Status UnlinkSyncLink(EventNodeInfo &event_node_info);
 

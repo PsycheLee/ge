@@ -114,7 +114,7 @@ Status DepthwiseInsertTransDataFusionPass::VerifyFusionPattern(const ge::NodePtr
   FE_CHECK_NOTNULL(trans_desc->GetInputDescPtr(0));
   ge::Format src_format = static_cast<ge::Format>(ge::GetPrimaryFormat(trans_desc->GetInputDescPtr(0)->GetFormat()));
   if (src_format != ge::FORMAT_NHWC) {
-    FE_LOGD("TransData node[%s] src format[%s] is not support.", trans_desc->GetName().c_str(),
+    FE_LOGD("TransData node[%s] src format[%s] is not supported.", trans_desc->GetName().c_str(),
             ge::TypeUtils::FormatToSerialString(src_format).c_str());
     return NOT_CHANGED;
   }

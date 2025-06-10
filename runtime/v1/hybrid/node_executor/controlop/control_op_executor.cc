@@ -108,7 +108,7 @@ Status ControlOpNodeTask::ToBool(const TensorValue &tensor, const DataType data_
   const std::map<ge::DataType, std::function<ge::Status(const ge::hybrid::TensorValue &, bool &)>>::const_iterator
       iter = data_type_to_copy_func.find(data_type);
   if (iter == data_type_to_copy_func.cend()) {
-    GELOGE(UNSUPPORTED, "Data type %s is not support by cond.", TypeUtils::DataTypeToSerialString(data_type).c_str());
+    GELOGE(UNSUPPORTED, "Data type %s is not supported by cond.", TypeUtils::DataTypeToSerialString(data_type).c_str());
     return UNSUPPORTED;
   }
   return iter->second(tensor, value);

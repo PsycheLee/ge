@@ -78,7 +78,7 @@ Status DynamicStitchKernel::ValidateParams(const OpDescPtr &op_desc_ptr, const s
   }
   // validate attrs
   if (!(AttrUtils::GetInt(op_desc_ptr, ATTR_NAME_N, n_))) {
-    GELOGW("Attr %s is not exist.", ATTR_NAME_N.c_str());
+    GELOGW("Attr %s does not exist.", ATTR_NAME_N.c_str());
     return NOT_CHANGED;
   }
   // validate attr N and input.size

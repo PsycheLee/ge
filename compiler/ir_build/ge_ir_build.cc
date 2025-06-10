@@ -1855,7 +1855,7 @@ graphStatus aclgrphSetOpAttr(Graph &graph, aclgrphAttrType attr_type, const char
   auto iter = kAttrTypeFuncMap.find(attr_type);
   if (iter == kAttrTypeFuncMap.end()) {
     GELOGE(GRAPH_FAILED,
-           "[Check][AclgrphAttrType]%s is not support. Valid attr_type is: "
+           "[Check][AclgrphAttrType]%s is not supported. Valid attr_type is: "
            "[0:ATTR_TYPE_KEEP_DTYPE][1:ATTR_TYPE_WEIGHT_COMPRESS]",
            AttrTypeToSerialString(attr_type).c_str());
     return GRAPH_FAILED;

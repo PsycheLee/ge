@@ -553,9 +553,9 @@ Status ProtoFileParser::CombineProtoFile(const char *caffe_proto_file, const cha
   GE_CHECK_NOTNULL(custom_proto_file);
 
   if (!CheckRealPath(caffe_proto_file) || !CheckRealPath(custom_proto_file)) {
-    REPORT_CALL_ERROR("E19999", "caffe proto[%s] or custom proto[%s] is not existed.",
+    REPORT_CALL_ERROR("E19999", "caffe proto[%s] or custom proto[%s] does not exist.",
                       caffe_proto_file, custom_proto_file);
-    GELOGE(FAILED, "[Check][Param] caffe proto[%s] or custom proto[%s] is not existed.",
+    GELOGE(FAILED, "[Check][Param] caffe proto[%s] or custom proto[%s] does not exist.",
            caffe_proto_file, custom_proto_file);
     return FAILED;
   }
@@ -595,8 +595,8 @@ Status ProtoFileParser::CombineProtoFileMultiCustomProto(const char *caffe_proto
   GE_CHECK_NOTNULL(custom_proto_paths);
 
   if (!CheckRealPath(caffe_proto_file)) {
-    REPORT_CALL_ERROR("E19999", "caffe proto[%s] is not existed.", caffe_proto_file);
-    GELOGE(FAILED, "[Check][Param] caffe proto[%s] is not existed.", caffe_proto_file);
+    REPORT_CALL_ERROR("E19999", "caffe proto[%s] does not exist.", caffe_proto_file);
+    GELOGE(FAILED, "[Check][Param] caffe proto[%s] does not exist.", caffe_proto_file);
     return FAILED;
   }
 
@@ -628,7 +628,7 @@ Status ProtoFileParser::CombineProtoFileMultiCustomProto(const char *caffe_proto
   }
   if (custom_proto_invalid_count == custom_paths.size()) {
     dest_proto_file.assign(caffe_proto_file);
-    GELOGW("All paths in custom_proto_paths: '%s' is not existed", custom_proto_paths);
+    GELOGW("All paths in custom_proto_paths: '%s' does not exist", custom_proto_paths);
     return SUCCESS;
   }
   dest_proto_file.assign(fusion_proto_path);

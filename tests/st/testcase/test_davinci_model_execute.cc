@@ -4862,9 +4862,9 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::TE));
   aicore_context.set_op_id(ifa_node->GetOpDescBarePtr()->GetId());
   aicore_context.set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
-  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{ws*}{tiling_context.tiling_data}");
-  aicore_context.set_args_count(9);
-  aicore_kernel->set_args_size(256);
+  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{ws*}{tiling_context.tiling_data}{event_addr123*}");
+  aicore_context.set_args_count(10);
+  aicore_kernel->set_args_size(264);
   string args(256, '1');
   aicore_kernel->set_args(args.data(), args.size());
   uint16_t args_offset[9] = {0};

@@ -143,14 +143,14 @@ Status MemoryAllocator::FreeMemory(const std::string &memory_key, const uint32_t
   const auto it_map = deviceid_2_memory_bases_map_.find(device_id);
   if (it_map == deviceid_2_memory_bases_map_.end()) {
     if (mem_malloced_) {
-      GELOGW("MemoryAllocator::FreeMemory failed, device_id not exist, device_id = %u.", device_id);
+      GELOGW("MemoryAllocator::FreeMemory failed, device_id does not exist, device_id = %u.", device_id);
     }
     return ge::INTERNAL_ERROR;
   }
   const auto it = it_map->second.find(memory_key);
   if (it == it_map->second.end()) {
     if (mem_malloced_) {
-      GELOGW("MemoryAllocator::FreeMemory failed,memory_key[%s] was not exist, device_id = %u.", memory_key.c_str(),
+      GELOGW("MemoryAllocator::FreeMemory failed,memory_key[%s] was does not exist, device_id = %u.", memory_key.c_str(),
              device_id);
     }
     return ge::INTERNAL_ERROR;
@@ -183,12 +183,12 @@ uint8_t *MemoryAllocator::GetMemoryAddr(const std::string &memory_key, const uin
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto it_map = deviceid_2_memory_bases_map_.find(device_id);
   if (it_map == deviceid_2_memory_bases_map_.cend()) {
-    GELOGW("MemoryAllocator::GetMemoryAddr failed, device_id not exist, device_id = %u.", device_id);
+    GELOGW("MemoryAllocator::GetMemoryAddr failed, device_id does not exist, device_id = %u.", device_id);
     return nullptr;
   }
   const auto it = it_map->second.find(memory_key);
   if (it == it_map->second.end()) {
-    GELOGW("MemoryAllocator::GetMemoryAddr failed, memory_key[%s] was not exist, device_id = %u.", memory_key.c_str(),
+    GELOGW("MemoryAllocator::GetMemoryAddr failed, memory_key[%s] was does not exist, device_id = %u.", memory_key.c_str(),
            device_id);
     return nullptr;
   }

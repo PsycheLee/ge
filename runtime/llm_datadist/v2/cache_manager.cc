@@ -288,7 +288,7 @@ ge::Status CacheManager::Deallocate(int64_t cache_id) {
   std::lock_guard<std::mutex> lk(mu_);
   auto it = cache_id_to_entry_.find(cache_id);
   if (it == cache_id_to_entry_.cend()) {
-    GELOGI("[cache_id:%ld][Deallocate] cache_id not exist", cache_id);
+    GELOGI("[cache_id:%ld][Deallocate] cache_id does not exist", cache_id);
     return ge::SUCCESS;
   }
 
@@ -335,7 +335,7 @@ ge::Status CacheManager::RemoveCacheKey(const DataCacheKey &data_cache_key, bool
   std::lock_guard<std::mutex> lk(mu_);
   auto it = key_to_id.find(data_cache_key);
   if (it == key_to_id.cend()) {
-    GELOGI("[RemoveCacheKey] cache_key (%lu, %lu) not exist, is_prefix = %d",
+    GELOGI("[RemoveCacheKey] cache_key (%lu, %lu) does not exist, is_prefix = %d",
            data_cache_key.first, data_cache_key.second, static_cast<int32_t>(is_prefix));
     return ge::SUCCESS;
   }

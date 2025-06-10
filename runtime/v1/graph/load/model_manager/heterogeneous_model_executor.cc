@@ -2331,7 +2331,7 @@ Status HeterogeneousModelExecutor::ValidateInputOfMultiBatch(const vector<GeTens
       return SUCCESS;
     }
   }
-  GELOGE(FAILED, "[Check][Param] Cur dynamic dims is %s, not exist in options.", ToString(cur_dynamic_dims).c_str());
+  GELOGE(FAILED, "[Check][Param] Cur dynamic dims is %s, does not exist in options.", ToString(cur_dynamic_dims).c_str());
   return FAILED;
 }
 

@@ -368,14 +368,16 @@ class CacheManager(object):
         Args:
             mem_infos: Union[MemInfo, list[MemInfo]]
         """
-        if not isinstance(mem_infos, list):
-            check_isinstance("mem_infos", mem_infos, MemInfo, allow_none=False)
+        raise_if_false(isinstance(mem_infos, list) or isinstance(mem_infos, MemInfo),
+                       f"mem_infos type only support list of MemInfo or MemInfo, but got {format(type(mem_infos))}.")
+        if not isinstance(mem_infos, list) :
             mem_info_list = [mem_infos]
         else:
-            check_isinstance("mem_infos", mem_infos, list, MemInfo, allow_none=False)
             mem_info_list = mem_infos
 
         for i, mem_info in enumerate(mem_info_list):
+            raise_if_false(isinstance(mem_info, MemInfo),
+                           f"mem_infos[{i}] type only support MemInfo, but got {format(type(mem_info))}.")
             raise_if_false(mem_info.mem_type == Memtype.MEM_TYPE_DEVICE,
                            f'check mem_info.mem_type failed, only support Memtype.MEM_TYPE_DEVICE, index={i}.')
             raise_if_false(mem_info.addr != 0,

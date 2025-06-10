@@ -573,7 +573,7 @@ Status ModelManager::DestroyAicpuSessionForInfer(const uint32_t model_id) {
   const auto it = model_map_.find(model_id);
   if (it == model_map_.end()) {
     REPORT_INNER_ERROR("E19999", "Param model_id:%u can't find in model_map, check invalid", model_id);
-    GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "[Check][Param] model id %u does not exists.", model_id);
+    GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "[Check][Param] model id %u does not exist.", model_id);
     return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
   }
 
@@ -850,8 +850,8 @@ Status ModelManager::DeleteModel(const uint32_t id) {
       hybrid_davinci_model_delay_destruction = hybrid_model_it->second;
       (void)hybrid_model_map_.erase(hybrid_model_it);
     } else {
-      REPORT_INNER_ERROR("E19999", "model_id:%u not exist in model_map, check invalid", id);
-      GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "model id %u does not exists.", id);
+      REPORT_INNER_ERROR("E19999", "model_id:%u does not exist in model_map, check invalid", id);
+      GELOGE(ACL_ERROR_GE_EXEC_MODEL_ID_INVALID, "model id %u does not exist.", id);
       return ACL_ERROR_GE_EXEC_MODEL_ID_INVALID;
     }
   }

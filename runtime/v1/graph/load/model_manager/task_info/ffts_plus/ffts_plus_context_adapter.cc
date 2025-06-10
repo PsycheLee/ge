@@ -588,11 +588,11 @@ Status FftsPlusContextAdapter::ParseCaseDefaultCtx(const domi::FftsPlusCtxDef &t
 Status FftsPlusContextAdapter::ParseCaseCtx(const domi::FftsPlusCtxDef &task_def, rtFftsPlusComCtx_t *const com_ctx) {
   if (static_cast<int32_t>(task_def.has_case_switch_ctx()) == static_cast<int32_t>(task_def.has_case_default_ctx())) {
     REPORT_INNER_ERROR("E19999", "case_switch_ctx %s and case_default_ctx %s when software ctx type is case",
-                       task_def.has_case_switch_ctx() ? "exist" : "not exist",
-                       task_def.has_case_default_ctx() ? "exist" : "not exist");
+                       task_def.has_case_switch_ctx() ? "exist" : "does not exist",
+                       task_def.has_case_default_ctx() ? "exist" : "does not exist");
     GELOGE(FAILED, "[Check][Ctx] case_switch_ctx %s and case_default_ctx %s when software ctx type is case",
-           task_def.has_case_switch_ctx() ? "exist" : "not exist",
-           task_def.has_case_default_ctx() ? "exist" : "not exist");
+           task_def.has_case_switch_ctx() ? "exist" : "does not exist",
+           task_def.has_case_default_ctx() ? "exist" : "does not exist");
     return FAILED;
   }
 

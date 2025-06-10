@@ -184,6 +184,11 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
     if (ge_tensor_desc.IsOriginShapeInitialized()) {
       input_origin_shape = tensor.GetTensorDesc().GetOriginShape();
     }
+
+    if (shape.IsUnknownShape() && input_origin_shape.GetDimNum() == 0) {
+      continue;
+    }
+
     GE_ASSERT_TRUE(shape.GetDimNum() == input_origin_shape.GetDimNum(),
                    "The index %d shape dim num between Data node(%s)(%zu) and input tensor(%zu) are different",
                    data_index, op_desc->GetName().c_str(), shape.GetDimNum(), input_origin_shape.GetDimNum());

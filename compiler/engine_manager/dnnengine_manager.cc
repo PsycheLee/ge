@@ -635,7 +635,7 @@ Status DNNEngineManager::ParserJsonFile() {
     return FAILED;
   }
   if (scheduler_json_file.is_null()) {
-    // when engine_conf.json is not exist, just return success
+    // when engine_conf.json does not exist, just return success
     GELOGW("Json file is null");
     return SUCCESS;
   }
@@ -781,9 +781,9 @@ Status DNNEngineManager::ReadJsonFile(const std::string &file_path, JsonHandle h
   const char *file = file_path.data();
   if ((mmAccess2(file, M_F_OK)) != EN_OK) {
     if (engines_map_.size() != 0) {
-      GELOGE(FAILED, "[Check][Param]The json file %s not exists, err %s",
+      GELOGE(FAILED, "[Check][Param]The json file %s does not exist, err %s",
              file_path.c_str(), strerror(errno));
-      REPORT_CALL_ERROR("E19999", "Json file %s not exists, err %s",
+      REPORT_CALL_ERROR("E19999", "Json file %s does not exist, err %s",
                         file_path.c_str(), strerror(errno));
       return FAILED;
     } else {

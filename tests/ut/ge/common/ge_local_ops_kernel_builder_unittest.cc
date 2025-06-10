@@ -155,6 +155,38 @@ TEST_F(UtestGeLocalOpsKernelBuilder, GenerateTask) {
   OpDescPtr test_opdesc3 = std::make_shared<OpDesc>("test", "Reshape");
   NodePtr test_node3 = std::make_shared<Node>(test_opdesc3, test_graph);
   EXPECT_EQ(p->GenerateTask(*test_node3, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc4 = std::make_shared<OpDesc>("test", "ExpandDims");
+  NodePtr test_node4 = std::make_shared<Node>(test_opdesc4, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node4, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc5 = std::make_shared<OpDesc>("test", "ReFormat");
+  NodePtr test_node5 = std::make_shared<Node>(test_opdesc5, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node5, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc6 = std::make_shared<OpDesc>("test", "Squeeze");
+  NodePtr test_node6 = std::make_shared<Node>(test_opdesc6, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node6, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc7 = std::make_shared<OpDesc>("test", "Unsqueeze");
+  NodePtr test_node7 = std::make_shared<Node>(test_opdesc7, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node7, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc8 = std::make_shared<OpDesc>("test", "SqueezeV2");
+  NodePtr test_node8 = std::make_shared<Node>(test_opdesc8, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node8, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc9 = std::make_shared<OpDesc>("test", "UnsqueezeV2");
+  NodePtr test_node9 = std::make_shared<Node>(test_opdesc9, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node9, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc10 = std::make_shared<OpDesc>("test", "SqueezeV3");
+  NodePtr test_node10 = std::make_shared<Node>(test_opdesc10, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node10, runContext, tasks), SUCCESS);
+
+  OpDescPtr test_opdesc11 = std::make_shared<OpDesc>("test", "UnsqueezeV3");
+  NodePtr test_node11 = std::make_shared<Node>(test_opdesc11, test_graph);
+  EXPECT_EQ(p->GenerateTask(*test_node11, runContext, tasks), SUCCESS);
 }
 
 TEST_F(UtestGeLocalOpsKernelBuilder, SetSizeForStringInput) {

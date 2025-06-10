@@ -349,7 +349,7 @@ Status HostcpuEngineUpdatePass::FindAndMarkHostCpuNode(std::deque<NodePtr> &q, N
 Status HostcpuEngineUpdatePass::UpdateHostcpuEngine(const ComputeGraphPtr &graph, NodeEngineMap &node_atomic_engine_map,
                                                     NodeEngineMap &node_composite_engine_map, bool is_partition_call) {
   if (ge::GraphUtils::IsSingleOpScene(graph)) {
-    GELOGI("[HostcpuEngineUpdatePass]: is not support single op scene");
+    GELOGI("[HostcpuEngineUpdatePass]: does not support single op scene");
     return SUCCESS;
   }
   if (!IsDynamicGraph(graph)) {

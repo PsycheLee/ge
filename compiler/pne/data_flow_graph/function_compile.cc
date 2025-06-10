@@ -172,7 +172,7 @@ Status FunctionCompile::GetToolchainByResourceType(const std::string &resource_t
       toolchain = GetAscendToolchainPath();
       INT32 mm_ret = mmAccess(toolchain.c_str());
       if (mm_ret != EN_OK) {
-        GELOGW("Default ascend toolchain file[%s] is not exist.", toolchain.c_str());
+        GELOGW("Default ascend toolchain file[%s] does not exist.", toolchain.c_str());
         return FAILED;
       }
     } else {
@@ -219,7 +219,7 @@ Status FunctionCompile::CompileAllResourceType() {
   for (const auto &resource_type : resource_types) {
     std::string toolchain;
     if (GetToolchainByResourceType(resource_type, toolchain) != SUCCESS) {
-      GELOGI("Toolchain file[%s] for resource type[%s] is not exist.", toolchain.c_str(), resource_type.c_str());
+      GELOGI("Toolchain file[%s] for resource type[%s] does not exist.", toolchain.c_str(), resource_type.c_str());
       continue;
     }
     auto compile_ret = CompileSingleResourceType(toolchain, resource_type, target_bin);

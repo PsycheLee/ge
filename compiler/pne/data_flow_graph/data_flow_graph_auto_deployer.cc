@@ -581,7 +581,7 @@ Status DataFlowGraphAutoDeployer::GetConfigDeployInfo(
   // deploy_info_str: 1. kDeployInfoFile;file.json 2. logic_device_list;redundant_device_list
   const auto pos = deploy_info_str.find_first_of(';');
   if (deploy_info_str.empty() || (pos == std::string::npos)) {
-    GELOGD("Data flow deploy info path is not exist.");
+    GELOGD("Data flow deploy info path does not exist.");
     return SUCCESS;
   }
   std::string deploy_info_file;

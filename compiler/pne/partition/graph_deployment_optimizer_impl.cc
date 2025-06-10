@@ -459,7 +459,7 @@ void InitGraphCropHelper::AssignVarDeploymentAttrs() {
     const std::map<std::string, HeterogeneousVarManager::DeploymentInfo>::const_iterator
         &it = var_deployments_.find(var_name);
     if (it == var_deployments_.cend()) {
-      GELOGD("variable [%s] not exist in current graph, remove it", var_name.c_str());
+      GELOGD("variable [%s] does not exist in current graph, remove it", var_name.c_str());
       var_names_to_keep_.emplace(var_name);
     } else {
       const auto &var_deployment = it->second;
@@ -525,7 +525,7 @@ Status InitGraphCropHelper::DoCropGraph(const ComputeGraphPtr &compute_graph,
     }
     const auto &var_name = node->GetName();
     if (var_names_to_keep.count(var_name) == 0U) {
-      GELOGD("variable [%s] not exist in current graph, remove it", var_name.c_str());
+      GELOGD("variable [%s] does not exist in current graph, remove it", var_name.c_str());
       for (const auto &peer_node : node->GetOutDataNodes()) {
         NodeUtils::UnlinkAll(*peer_node);
       }

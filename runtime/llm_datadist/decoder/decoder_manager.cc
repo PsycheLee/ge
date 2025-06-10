@@ -557,7 +557,7 @@ ge::Status DecoderManager::Initialize(
     }
     model_desc.enable_inputs_fusion = flow_graph_manager_.GetNnModelIoInfos()[i].EnableInputFusion();
     GE_CHK_BOOL_RET_STATUS(!(all_paged_attention_options_[i]->enable && model_desc.enable_inputs_fusion),
-                           ge::LLM_PARAM_INVALID, "Enable input fusion is not support in PA");
+                           ge::LLM_PARAM_INVALID, "Enable input fusion is not supported in PA");
   }
   if (auto_batching_) {
     // auto batching just support one model now.

@@ -152,16 +152,16 @@ Status DeployerServiceImpl::Process(DeployContext &context,
     REPORT_INNER_ERROR("E19999", "Find api type[%d]  failed.", type);
     GELOGE(FAILED, "[Find][Api] Find api type[%d] failed.", type);
     response.set_error_code(FAILED);
-    response.set_error_message("Api dose not exist");
+    response.set_error_message("Api does not exist");
     return SUCCESS;
   }
 
   auto process_fn = it->second;
   if (process_fn == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Function pointer dose not exist.");
-    GELOGE(FAILED, "[Find][Function] Find pointer dose not exist.");
+    REPORT_INNER_ERROR("E19999", "Function pointer does not exist.");
+    GELOGE(FAILED, "[Find][Function] Find pointer does not exist.");
     response.set_error_code(FAILED);
-    response.set_error_message("Find pointer dose not exist.");
+    response.set_error_message("Find pointer does not exist.");
     return SUCCESS;
   }
 

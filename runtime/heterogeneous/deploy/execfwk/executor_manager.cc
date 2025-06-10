@@ -68,7 +68,7 @@ Status ExecutorManager::GetOrCreateExecutorClient(const ExecutorManager::Executo
       *client = it->second.get();
       return SUCCESS;
     }
-    GELOGI("Executor process not exist, start to create context_id = %ld, "
+    GELOGI("Executor process does not exist, start to create context_id = %ld, "
            "device id = %d, device_type = %d, engine_name = %s, rank_id = %s, process_id = %d",
            context_id, device_id, executor_key.device_type, engine_name.c_str(), rank_id.c_str(), process_id);
     std::unique_ptr<PneExecutorClient>
@@ -98,7 +98,7 @@ Status ExecutorManager::GetExecutorClient(const ExecutorManager::ExecutorKey &ex
     return SUCCESS;
   }
 
-  GELOGW("Executor process not exist, context_id = %ld, device id = %d, "
+  GELOGW("Executor process does not exist, context_id = %ld, device id = %d, "
          "engine name = %s, rank id = %s, process_id = %d",
          executor_key.context_id,
          executor_key.device_id,

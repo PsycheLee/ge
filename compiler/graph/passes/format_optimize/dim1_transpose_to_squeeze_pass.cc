@@ -22,6 +22,7 @@
 #include "graph/passes/pass_utils.h"
 #include "platform/platform_info.h"
 #include "platform/platform_info_def.h"
+#include "graph/utils/type_utils.h"
 
 namespace ge {
 namespace {
@@ -36,9 +37,7 @@ const int64_t nanoBlockSize = 16; // nona芯片的ubblock_size为16, 用于隔�
 
 Status Dim1TransposeToSqueezePass::Run(NodePtr &node) {
   GE_CHECK_NOTNULL(node);
-  int64_t block_size = GetBlockSize();
-  // nano芯片上会拦截消除transpose后输入直接送给输出（无task）的场景，因此对于nano芯片暂时不做该PASS
-  if (((node->GetType() != TRANSPOSE) && (node->GetType() != TRANSPOSED)) || (block_size == nanoBlockSize)) {
+  if (ShouldIgnoreOp(node)) {
     return SUCCESS;
   }
 
@@ -240,6 +239,32 @@ Status Dim1TransposeToSqueezePass::SetShapeForSymbolic(const GeTensorDescPtr &in
   }
   tensor->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(squeeze_output_shape_symbolic);
   return SUCCESS;
+}
+
+bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
+  // 非transpose/transposeD算子，不作处理 或
+  // nano芯片上会拦截消除transpose后输入直接送给输出（无task）的场景，因此对于nano芯片暂时不做该PASS
+  int64_t block_size = GetBlockSize();
+  if (((node->GetType() != TRANSPOSE) && (node->GetType() != TRANSPOSED)) || ((block_size == nanoBlockSize))) {
+    return true;
+  }
+
+  // FE插入的transpose会存在output format和output origin format不一致情况，如NHWC和NCHW
+  // 该情况下transpose不直接依赖perm进行转置，而是将输入origin shape透传至输出origin shape，在运行时根据format推导出预期的shape
+  // 此时若将此类transpose替换为squeeze/unsqueeze并对shape为1的维度进行增删修改会破坏此类tranpose的运行逻辑导致最终shape不符预期，
+  // 故不作处理
+  const auto op_desc = node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  auto output_tensor_desc = op_desc->GetOutputDescPtr(kTransposeOutputY);
+  GE_CHECK_NOTNULL(output_tensor_desc);
+  GELOGD("Node %s[%s] has output origin format %s and output format %s",
+        node->GetNamePtr(), node->GetTypePtr(), ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetOriginFormat()).c_str(),
+        ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetFormat()).c_str());
+  if (output_tensor_desc->GetFormat() != output_tensor_desc->GetOriginFormat()) {
+    return true;
+  }
+
+  return false;
 }
 
 int64_t Dim1TransposeToSqueezePass::GetBlockSize() {

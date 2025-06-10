@@ -153,7 +153,7 @@ Status SwapSpacePass::GetAllSwapCandidates(const ComputeGraphPtr &graph,
         }
       }
     }
-    REQUIRE_NOT_NULL(node, "[SWAP][Get] invalid swap_space_nodes option %s, which %s is not exist in graph %s",
+    REQUIRE_NOT_NULL(node, "[SWAP][Get] invalid swap_space_nodes option %s, which %s does not exist in graph %s",
                      swap_space_nodes.c_str(), node_name.c_str(), graph->GetName().c_str());
     REQUIRE_SUCCESS(CheckNodeCouldSwap(node), "[SWAP][Check]Node %s need assign special memory, which can not swap out",
                     node_name.c_str());

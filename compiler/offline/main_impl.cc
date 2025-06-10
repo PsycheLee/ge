@@ -1141,7 +1141,7 @@ void LoadModelParserLib(std::string caffe_parser_path) {
     }
     GELOGI("plugin load libfmk_onnx_parser.so success.");
   } else {
-    GELOGW("Framework:%s is not support.",
+    GELOGW("Framework:%s is not supported.",
            TypeUtilsInner::FmkTypeToSerialString(static_cast<domi::FrameworkType>(FLAGS_framework)).c_str());
     return;
   }
@@ -1759,6 +1759,8 @@ static Status AppendOptimizationOptions(std::map<std::string, std::string> &opti
     options.insert(std::pair<std::string, std::string>(iter->second.name, opt.second));
     GELOGD("Insert optimization option:%s with value:%s success", iter->second.name.c_str(), opt.second.c_str());
   }
+  // atc流程保持不变，atc有tf/caffe/onnx，O1下不可关闭的pass还是保持打开状态
+  options["ge.optimizationSwitch"].append("forbidden_close_pass:on");
   return SUCCESS;
 }
 

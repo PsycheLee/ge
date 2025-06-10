@@ -1317,7 +1317,7 @@ ge::Status ExecutorDumper::OnUpdateDumpUnit(ExecutorEvent event, const Node &nod
   }
   const auto dump_properties = ge::DumpManager::GetInstance().GetDumpProperties(session_id_);
   if (dump_properties.IsDumpWatcherModelEnable()) {
-    GELOGW("[Dumper] Dynamic shape op %s do not support watcher mode.", kernel_extend_info->GetKernelName());
+    GELOGW("[Dumper] Dynamic shape op %s does not support watcher mode.", kernel_extend_info->GetKernelName());
     return ge::SUCCESS;
   }
   for (auto &dump_unit : dump_nodes) {

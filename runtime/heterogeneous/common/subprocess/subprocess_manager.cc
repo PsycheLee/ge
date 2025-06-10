@@ -211,7 +211,7 @@ Status SubprocessManager::Execute(const std::string &path,
   }
 
   constexpr int32_t kEnvNoOverwrite = 0;
-  // only when AUTO_USE_UC_MEMORY not exist, set it to 0(close).
+  // only when AUTO_USE_UC_MEMORY does not exist, set it to 0(close).
   // it can be deleted when mbuf support double page table (all supported drivers).
   int32_t mmRet = 0;
   MM_SYS_SET_ENV(MM_ENV_AUTO_USE_UC_MEMORY, "0", kEnvNoOverwrite, mmRet);

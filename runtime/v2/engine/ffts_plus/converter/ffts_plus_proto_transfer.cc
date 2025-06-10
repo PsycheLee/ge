@@ -1150,11 +1150,11 @@ ge::Status FftsPlusProtoTransfer::InitCaseCtx(const domi::FftsPlusCtxDef &task_d
     rtFftsPlusComCtx_t *const com_ctx) const {
   if (static_cast<int32_t>(task_def.has_case_switch_ctx()) == static_cast<int32_t>(task_def.has_case_default_ctx())) {
     REPORT_INNER_ERROR("E19999", "case_switch_ctx %s and case_default_ctx %s when software ctx type is case",
-                       task_def.has_case_switch_ctx() ? "exist" : "not exist",
-                       task_def.has_case_default_ctx() ? "exist" : "not exist");
+                       task_def.has_case_switch_ctx() ? "exist" : "does not exist",
+                       task_def.has_case_default_ctx() ? "exist" : "does not exist");
     GELOGE(ge::FAILED, "[Check][Ctx] case_switch_ctx %s and case_default_ctx %s when software ctx type is case",
-           task_def.has_case_switch_ctx() ? "exist" : "not exist",
-           task_def.has_case_default_ctx() ? "exist" : "not exist");
+           task_def.has_case_switch_ctx() ? "exist" : "does not exist",
+           task_def.has_case_default_ctx() ? "exist" : "does not exist");
     return ge::FAILED;
   }
 

@@ -174,7 +174,7 @@ ge::Status CacheEngine::GetCacheTensors(int64_t cache_id,
     std::lock_guard<std::mutex> lk(mu_);
     auto it = cache_id_to_desc_.find(cache_id);
     GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(),
-                           ge::LLM_KV_CACHE_NOT_EXIST, "cache not exist, cache_id = %ld", cache_id);
+                           ge::LLM_KV_CACHE_NOT_EXIST, "cache does not exist, cache_id = %ld", cache_id);
     const auto &cache_desc = it->second;
     GE_CHK_BOOL_RET_STATUS(tensor_index < static_cast<int32_t>(cache_desc.num_tensors),
                            ge::LLM_PARAM_INVALID,

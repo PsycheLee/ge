@@ -20,14 +20,14 @@ namespace ge {
 namespace {
 const size_t kSelectInputNum = 3U;
 const size_t kSelectOutputNum = 1U;
-const std::vector<ge::Expression> *GetInputSymbolicValue(gert::InferSymbolComputeContext *context, size_t index)  {
+const std::vector<ge::Expression> *GetInputSymbolicValue(const gert::InferSymbolComputeContext *context, size_t index) {
   auto symbol_tensor = context->GetInputSymbolTensor(index);
   return symbol_tensor == nullptr ? nullptr : symbol_tensor->GetSymbolicValue();
 }
 
 bool GetShapeValue(const std::vector<Expression> &symbol_shape, std::vector<int64_t> &shape_value) {
   shape_value.reserve(symbol_shape.size());
-  for (const auto& expr : symbol_shape) {
+  for (const auto &expr : symbol_shape) {
     int64_t value = 0;
     GE_ASSERT_TRUE(expr.GetConstValue(value));
     shape_value.emplace_back(value);
@@ -35,15 +35,13 @@ bool GetShapeValue(const std::vector<Expression> &symbol_shape, std::vector<int6
   return true;
 }
 
-bool CalOutputValue(const std::vector<Expression> &condition,
-                    const std::vector<Expression> &x1,
-                    const std::vector<Expression> &x2,
-                    std::vector<Expression> &output) {
+bool CalOutputValue(const std::vector<Expression> &condition, const std::vector<Expression> &x1,
+                    const std::vector<Expression> &x2, std::vector<Expression> &output) {
   output.reserve(condition.size());
   for (size_t i = 0U; i < condition.size(); ++i) {
     int32_t cond = 0;
     GE_ASSERT_TRUE(condition[i].GetConstValue(cond));
-    if (cond) {
+    if (cond > 0) {
       output.emplace_back(x1[i]);
     } else {
       output.emplace_back(x2[i]);
@@ -52,14 +50,13 @@ bool CalOutputValue(const std::vector<Expression> &condition,
   return true;
 }
 
-bool CheckInputsValue(const std::vector<ge::Expression> *condition_value,
-                      const std::vector<ge::Expression> *x1_value,
+bool CheckInputsValue(const std::vector<ge::Expression> *condition_value, const std::vector<ge::Expression> *x1_value,
                       const std::vector<ge::Expression> *x2_value) {
   return condition_value != nullptr && !condition_value->empty() && x1_value != nullptr && !x1_value->empty() &&
          x2_value != nullptr && !x2_value->empty();
 }
 
-vector<int64_t> AlignShape(const vector<int64_t>& src, const vector<int64_t>& dst) {
+vector<int64_t> AlignShape(const vector<int64_t> &src, const vector<int64_t> &dst) {
   vector<int64_t> aligned = src;
   while (aligned.size() < dst.size()) {
     aligned.insert(aligned.begin(), 1);
@@ -67,7 +64,7 @@ vector<int64_t> AlignShape(const vector<int64_t>& src, const vector<int64_t>& ds
   return aligned;
 }
 
-vector<int64_t> ComputeStrides(const vector<int64_t>& shape) {
+vector<int64_t> ComputeStrides(const vector<int64_t> &shape) {
   vector<int64_t> strides(shape.size(), 1);
   for (int64_t i = shape.size() - 2; i >= 0; --i) {
     strides[i] = strides[i + 1] * shape[i + 1];
@@ -75,9 +72,7 @@ vector<int64_t> ComputeStrides(const vector<int64_t>& shape) {
   return strides;
 }
 
-bool Broadcast(const vector<Expression> &src_data,
-               const vector<int64_t> &src_shape,
-               const vector<int64_t> &dst_shape,
+bool Broadcast(const vector<Expression> &src_data, const vector<int64_t> &src_shape, const vector<int64_t> &dst_shape,
                vector<Expression> &dst_data) {
   vector<int64_t> aligned_src = AlignShape(src_shape, dst_shape);
   if (aligned_src.size() != dst_shape.size()) {

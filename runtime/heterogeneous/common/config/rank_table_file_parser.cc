@@ -98,7 +98,7 @@ static void from_json(const nlohmann::json &j, DevConfig &device_config) {
 static void from_json(const nlohmann::json &j, ServerInfo &node_config) {
   std::string rank_id;
   if (GetContext().GetOption(OPTION_EXEC_RANK_ID, rank_id) != GRAPH_SUCCESS) {
-    GELOGW("Option: %s is not exist.", OPTION_EXEC_RANK_ID);
+    GELOGW("Option: %s does not exist.", OPTION_EXEC_RANK_ID);
   }
 
   if (j.contains(kConfigNodeAddr)) {
