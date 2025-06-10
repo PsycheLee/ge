@@ -240,6 +240,30 @@
  inline bool HasSymbol(const Expr &expr) {
    return !expr.FreeSymbols().empty();
  }
+
+ void GetRelatedInfo(const ArgsManager &args_manager, const Expr &expr, ExprExprMap &param_map, bool &related, std::set<std::string> &related_vars) {
+   related = false;
+   param_map.clear();
+   ExprExprMap container_map = args_manager.GetContainerMap();
+   for (const auto &arg : expr.FreeSymbols()) {
+     auto iter = container_map.find(arg);
+     if (iter != container_map.end()) {
+       param_map[arg] = iter->second;
+     } 
+   }
+   for (const auto &arg : args_manager.GetSearchableVars()) {
+     if (expr.ContainVar(arg)) {
+       related_vars.insert(Str(arg));
+       related = true;
+     }
+     for (const auto &pair : param_map) {
+       if (expr.ContainVar(pair.first) && pair.second.ContainVar(arg)) {
+         related_vars.insert(Str(arg));
+         related = true;
+       }
+     }
+   }
+ }
  }  // namespace
  inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
                                  std::set<std::string> &tiling_data_vars,
@@ -1216,40 +1240,25 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
  ge::Status TilingCodeGenImpl::GenHardwareJudge(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-   bool related;
    std::string name;
    std::string judge_code;
    std::set<std::string> related_vars;
    ExprExprMap param_map;
-   ExprExprMap container_map = args_manager.GetContainerMap();
    for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
-     related = false;
+     bool related = false;
      name = BaseTypeUtils::DumpHardware(hardware.first);
-     for (const auto &arg : hardware.second.FreeSymbols()) {
-       auto iter = container_map.find(arg);
-       if (iter != container_map.end()) {
-         param_map[arg] = iter->second;
-       } 
-     }
-     for (const auto &arg : args_manager.GetSearchableVars()) {
-       if (hardware.second.ContainVar(arg)) {
-         related_vars.insert(Str(arg));
-         related = true;
-       }
-       for (const auto &pair : param_map) {
-         if (pair.second.ContainVar(arg)) {
-           related_vars.insert(Str(arg));
-           related = true;
-         }
-       }
-     }
+     param_map.clear();
+     GetRelatedInfo(args_manager, hardware.second, param_map, related, related_vars);
      if (!related) {
        for (const auto &arg : hardware.second.FreeSymbols()) {
-         if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+         if (arg.GetExprType() == ge::ExprType::kExprVariable && param_map.find(arg) == param_map.end()) {
            related_vars.insert(Str(arg));
          }
        }
        GELOGI("%s occupy is const, generating if codes.", name.c_str());
+       for (const auto &pair : param_map) {
+         judge_code += "    uint32_t " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
+       }
        judge_code += "    if (" + Str(hardware.second) + " > tiling_data.get_" + name + "()) {\n";
        judge_code += "      OP_LOGW(OP_NAME, \"[PROF]" + name + " cons unsatisfied!\");\n";
        judge_code += "      return false;\n";

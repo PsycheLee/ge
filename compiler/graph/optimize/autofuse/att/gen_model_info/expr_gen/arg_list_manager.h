@@ -118,6 +118,7 @@ public:
     Expr tensor_expr = CreateExpr(tensor_name.c_str());
     TensorInfo tensor_info(name, tensor_expr, expr);
     replace_container_.emplace_back(tensor_info);
+    GELOGD("Rename tensor [%s] to [%s], value is [%s]", name.c_str(), tensor_name.c_str(), Str(expr).c_str());
     return tensor_expr;
   }
 
