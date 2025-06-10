@@ -189,6 +189,8 @@ class LlmConfig(object):
         self._host_mem_pool_cfg = ""
         self._enable_cache_manager = False
         self._enable_remote_cache_accessible = False
+        self._rdma_traffic_class = None
+        self._rdma_service_level = None
 
     def generate_options(self):
         """
@@ -240,6 +242,10 @@ class LlmConfig(object):
             self._options["llm.EnableSwitchRole"] = "1"
         if self._mem_utilization is not None:
             self._options["llm.MemoryUtilization"] = str(self.mem_utilization)
+        if self.rdma_traffic_class is not None:
+            self._options["llm.RdmaTrafficClass"] = str(self.rdma_traffic_class)
+        if self.rdma_service_level is not None:
+            self._options["llm.RdmaServiceLevel"] = str(self.rdma_service_level)
         return self.options
 
     @property
@@ -417,6 +423,24 @@ class LlmConfig(object):
     def host_mem_pool_cfg(self, host_mem_pool_cfg: str):
         check_isinstance("host_mem_pool_cfg", host_mem_pool_cfg, str)
         self._host_mem_pool_cfg = host_mem_pool_cfg
+
+    @property
+    def rdma_traffic_class(self) -> str:
+        return self._rdma_traffic_class
+
+    @rdma_traffic_class.setter
+    def rdma_traffic_class(self, rdma_traffic_class: int):
+        check_uint32("rdma_traffic_class", rdma_traffic_class)
+        self._rdma_traffic_class = rdma_traffic_class
+
+    @property
+    def rdma_service_level(self) -> str:
+        return self._rdma_service_level
+
+    @rdma_service_level.setter
+    def rdma_service_level(self, rdma_service_level: int):
+        check_uint32("rdma_service_level", rdma_service_level)
+        self._rdma_service_level = rdma_service_level
 
 
 class ModelConfig(object):
