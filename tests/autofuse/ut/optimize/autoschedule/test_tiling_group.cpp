@@ -733,6 +733,26 @@ TEST(TilingGroupUT, t_merge_tr) {
   EXPECT_TRUE(!axes_group.ToString().empty());
 }
 
+TEST(TilingGroupUT, y_merge_xy) {
+  AxisGroup axes_group;
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
+  AxisGroup y_case2;
+  y_case2.x_group = {0};
+  y_case2.y_group = {1};
+  y_case2.axes_order = {0, 1};
+  EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case2, true));
+
+  AxisGroup xy_1;
+  xy_1.x_group = {0};
+  xy_1.y_group = {1};
+  xy_1.axes_order = {1, 0};
+  AxisGroup y_1;
+  y_1.y_group = {0, 1};
+  y_1.axes_order = {0, 1};
+  EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2, true));
+}
+
 TEST(TilingGroupUT, gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);

@@ -922,7 +922,7 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
 }
 
 Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
-                                       std::vector<ascir::ScheduledResult> &scheduled_results) {
+                                       std::vector<ascir::ScheduledResult> &scheduled_results) const {
   ScheduleUtils::NormalizeAxisIds(hint_graph);
   ScheduleUtils::SetAscGraphType(hint_graph, ge::AscGraphType::kImplGraph);
   ascir::utils::DumpPyCode(hint_graph);

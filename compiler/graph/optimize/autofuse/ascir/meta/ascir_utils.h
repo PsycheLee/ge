@@ -25,7 +25,7 @@ std::string DebugStr(const ascir::Graph &graph, bool verbose = false);
 std::string DebugHintGraphStr(const ascir::HintGraph &graph);
 std::string DebugImplGraphStr(const ascir::ImplGraph &graph);
 
-void DumpScheduleResult(const ascir::FusedScheduledResult &schedule_result, const std::string &suffix,
+void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_result, const std::string &suffix,
                         uint32_t graph_id = 0U, bool verbose = true);
 
 std::string IdentifierToStr(ascir::Identifier id);

@@ -33,16 +33,17 @@ class Optimizer {
   /***
    *对fused_graph做前处理、auto schedule、内存分配
    */
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ascir::FusedScheduledResult &fused_scheduled_results);
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ascir::FusedScheduledResult &fused_scheduled_result);
   /***
    *对hint_graph做前处理、auto schedule、内存分配
    */
-  Status Optimize(ge::AscGraph &hint_graph, ascir::FusedScheduledResult &fused_scheduled_results);
+  Status Optimize(ge::AscGraph &hint_graph, ascir::FusedScheduledResult &fused_scheduled_result);
 
   /***
    *废弃接口，待各组件代码合入后删除
    */
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph, std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph,
+                  std::vector<::ascir::ScheduleResult> &fused_scheduled_results);
   /***
    *废弃接口，待各组件代码合入后删除
    */
@@ -67,7 +68,7 @@ class Optimizer {
    * @param scheduled_results 单张ascgraph的schedule返回值
    * @return
    */
-  Status OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduledResult> &scheduled_results);
+  Status OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduledResult> &scheduled_results) const;
   /**
    * 对单张图做优化以及schedule
    * @param fused_graph 带ascgraph或者ascbackend节点的计算图

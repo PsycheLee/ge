@@ -396,7 +396,7 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
                                             ge::AscGraph &unfolded_asc_graph) {
   // step1 verify and choose loop
   std::vector<ge::AxisPtr> new_loop_axes;
-  GE_CHK_STATUS_RET(SelectCommonLoopAxis(asc_backend_to_asc_graph, new_loop_axes),
+  GE_CHK_STATUS_RET(SelectCommonLoopAxis(fused_graph, asc_backend_to_asc_graph, new_loop_axes),
                     "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
                     fused_graph->GetName().c_str());
   // set loop and convert to ascgraph
@@ -450,7 +450,8 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+Status FusedGraphUnfolder::SelectCommonLoopAxis(const ge::ComputeGraphPtr &fused_graph,
+                                                std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                                 std::vector<ge::AxisPtr> &new_loop_axes) {
   GE_ASSERT_TRUE(!asc_backend_to_asc_graph.empty(),
                  "The map is empty after deserialization, which means the fused graph is valid.");
@@ -460,6 +461,8 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
   bool has_concat = false;
   std::vector<ge::AxisId> loop_axis_ids;
   ge::AscGraph *concat_graph = nullptr;
+  std::map<const ge::AscGraph *, ge::AxisId> seen_graph_to_changed_axis_id;
+  std::set<ge::Node *> seen_nodes;
   for (auto &iter : asc_backend_to_asc_graph) {
     for (const auto &node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
@@ -474,20 +477,28 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
       }
       GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
       repeat_to_axis_id[node->outputs[0].attr.repeats[concat_dim]] = node->outputs[0].attr.axis[concat_dim];
-      size_t new_axis_id{0UL};
-      for (auto &in_node : node->GetInDataNodes()) {
-        auto load_node = std::dynamic_pointer_cast<ge::AscNode>(in_node);
+      GE_ASSERT_SUCCESS(MarkAllOutputAxisId(iter.first, asc_backend_to_asc_graph,
+                                            node->outputs[0].attr.axis[concat_dim], seen_graph_to_changed_axis_id,
+                                            seen_nodes));
+      for (size_t i = 0UL; i < node->GetAllInDataAnchorsSize(); ++i) {
+        auto load_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(i));
         GE_CHECK_NOTNULL(load_node);
         auto cur_repeat = load_node->outputs[0].attr.repeats[concat_dim];
         if (repeat_to_axis_id.find(cur_repeat) == repeat_to_axis_id.end()) {
-          auto new_axis =
-              iter.second.CreateAxis(loop_axis[concat_dim]->name + "_" + std::to_string(new_axis_id++), cur_repeat);
+          auto new_axis = iter.second.CreateAxis(loop_axis[concat_dim]->name + "_" + std::to_string(i), cur_repeat);
           repeat_to_axis_id[cur_repeat] = new_axis.id;
-          GELOGD("Create axis [%s] for input repeat=[%s].", new_axis.name.c_str(),
+          GELOGD("Create axis [%s, %ld] for input repeat=[%s].", new_axis.name.c_str(), new_axis.id,
                  ge::SymbolicUtils::ToString(cur_repeat).c_str());
         }
         load_node->attr.sched.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
         load_node->outputs[0].attr.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
+        auto in_anchor = iter.first->GetInDataAnchor(i);
+        if ((in_anchor != nullptr) && (in_anchor->GetPeerOutAnchor() != nullptr)) {
+          GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr());
+          GE_ASSERT_SUCCESS(MarkAllInputAxisId(in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr(),
+                                               asc_backend_to_asc_graph, repeat_to_axis_id[cur_repeat],
+                                               seen_graph_to_changed_axis_id, seen_nodes));
+        }
       }
       new_loop_axes = iter.second.GetAllAxis();
       break;
@@ -500,35 +511,89 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
     if (&iter.second != concat_graph) {
-      GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, repeat_to_axis_id, concat_dim));
+      GE_ASSERT_SUCCESS(
+          ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, seen_graph_to_changed_axis_id, concat_dim));
     }
   }
 
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
-                                               const std::vector<ge::AxisId> &loop_axis_ids,
-                                               const ConcatDimAxisMap &repeat_to_axis_id, const size_t concat_dim) {
+Status FusedGraphUnfolder::MarkAllOutputAxisId(ge::Node *concat_ascbc_node,
+                                             std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                             const ge::AxisId &axis_id,
+                                             std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+                                             std::set<ge::Node *> &seen_node) {
+  std::queue<ge::Node *> que;
+  que.emplace(concat_ascbc_node);
+  while (!que.empty()) {
+    auto top = que.front();
+    auto iter = asc_backend_to_asc_graph.find(top);
+    GE_ASSERT_TRUE(iter != asc_backend_to_asc_graph.end(), "Cannot find ascgraph for node [%s].", top->GetNamePtr());
+    seen_graph_to_changed_axis_id[&iter->second] = axis_id;
+    GELOGD("Mark graph [%s] with id [%ld].", iter->second.GetName().c_str(), axis_id);
+    seen_node.emplace(top);
+    que.pop();
+    for (auto &output_node : top->GetOutDataNodes()) {
+      if (output_node->GetType() == kAscGraphNodeType && seen_node.count(output_node.get()) == 0UL) {
+        que.emplace(output_node.get());
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::MarkAllInputAxisId(ge::Node *concat_input_node,
+                                              std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                              const ge::AxisId &axis_id,
+                                              std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+                                              std::set<ge::Node *> &seen_node) {
+  std::queue<ge::Node *> que;
+  que.emplace(concat_input_node);
+  while (!que.empty()) {
+    auto top = que.front();
+    if (top->GetType() == kAscGraphNodeType && seen_node.count(top) == 0U) {
+      auto iter = asc_backend_to_asc_graph.find(top);
+      GE_ASSERT_TRUE(iter != asc_backend_to_asc_graph.end(), "Cannot find ascgraph for node [%s].", top->GetNamePtr());
+      seen_graph_to_changed_axis_id[&iter->second] = axis_id;
+      GELOGD("Mark graph [%s] with id [%ld].", iter->second.GetName().c_str(), axis_id);
+    }
+    seen_node.emplace(top);
+    que.pop();
+    for (auto &in_node : top->GetInDataNodes()) {
+      if (in_node->GetType() == kAscGraphNodeType && seen_node.count(in_node.get()) == 0UL) {
+        que.emplace(in_node.get());
+      }
+    }
+    for (auto &output_node : top->GetOutDataNodes()) {
+      if (output_node->GetType() == kAscGraphNodeType && seen_node.count(output_node.get()) == 0UL) {
+        que.emplace(output_node.get());
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::ApplyMergedLoopAxis(
+    const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
+    const std::vector<ge::AxisId> &loop_axis_ids,
+    const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id, const size_t concat_dim) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   const auto graph_attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   bool need_expand = false;
+  const auto it = seen_graph_to_changed_axis_id.find(&graph);
+  GE_ASSERT_TRUE(it != seen_graph_to_changed_axis_id.end(), "Graph [%s] has not been set with new axis id.",
+                 graph.GetName().c_str());
+
   std::vector<int64_t> graph_loop_axis_ids = loop_axis_ids;
-  auto old_axis = graph_attr->axis;
-  if (old_axis.size() == loop_axis_ids.size()) {
-    const auto iter = repeat_to_axis_id.find(old_axis[concat_dim]->size);
-    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Graph [%s] has invalid size:[%s].", graph.GetName().c_str(),
-                   ge::SymbolicUtils::ToString(old_axis[concat_dim]->size).c_str());
-    graph_loop_axis_ids[concat_dim] = iter->second;
-  } else {
-    GE_ASSERT_TRUE(old_axis.size() + 1UL == loop_axis_ids.size(), "Only Expand 1 dim and pack is supported");
+  graph_loop_axis_ids[concat_dim] = it->second;
+  auto old_axis_size = graph_attr->axis.size();
+  if (old_axis_size != loop_axis_ids.size()) {
+    GE_ASSERT_TRUE(old_axis_size + 1UL == loop_axis_ids.size(), "Only Expand 1 dim and pack is supported");
     // expand dim scene
     need_expand = true;
-    auto iter = repeat_to_axis_id.find(ge::sym::kSymbolOne);
-    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Not find size 1 axis from concat dim.");
-    graph_loop_axis_ids[concat_dim] = iter->second;
   }
   graph_attr->axis = new_loop_axes;
 

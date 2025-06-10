@@ -32,11 +32,25 @@ class FusedGraphUnfolder {
                                  ge::AscGraph &unfolded_asc_graph);
 
  private:
-  static Status SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+  static Status SelectCommonLoopAxis(const ge::ComputeGraphPtr &fused_graph,
+                                     std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                      std::vector<ge::AxisPtr> &new_loop_axes);
+  static Status MarkAllOutputAxisId(ge::Node *concat_ascbc_node,
+                                    std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                    const ge::AxisId &axis_id,
+                                    std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+                                    std::set<ge::Node *> &seen_node);
+  // 需要考虑向前以及向后的场景
+  static Status MarkAllInputAxisId(ge::Node *concat_input_node,
+                                   std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                   const ge::AxisId &axis_id,
+                                   std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+                                   std::set<ge::Node *> &seen_node);
+
   static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
                                     const std::vector<ge::AxisId> &loop_axis_ids,
-                                    const ConcatDimAxisMap &repeat_to_axis_id, const size_t concat_dim);
+                                    const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+                                    const size_t concat_dim);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
                                 const ge::ComputeGraphPtr &target_computer_graph);
   static Status ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,

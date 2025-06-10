@@ -27,7 +27,7 @@ class BufQueAllocator {
   Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
 
  private:
-  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph);
+  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) const;
   Status AllocateForIoNodes(::ascir::FusedScheduledResult &fused_scheduled_result);
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;

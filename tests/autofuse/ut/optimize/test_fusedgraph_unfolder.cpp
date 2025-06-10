@@ -757,22 +757,12 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *concat_load2.y.repeats = {s0, s2};
   *concat_load2.y.strides = {s2, ONE};
 
-  ge::ascir_op::Scalar scalar("concat_scalar", graph);
-  concat_data2.attr.sched.axis = {z0.id, z1.id};
-
-  ge::ascir_op::Broadcast broadcast("concat_brc");
-  broadcast.x = scalar.y;
-  broadcast.attr.sched.axis = {z0.id, z1.id};
-  *broadcast.y.axis = {z0.id, z1.id};
-  *broadcast.y.repeats = {s0, s2};
-  *broadcast.y.strides = {s2, ONE};
-
   ge::ascir_op::Concat concat("concat");
-  concat.x = {x1Local.y, x2Local.y, concat_load2.y, broadcast.y};
+  concat.x = {x1Local.y, x2Local.y, concat_load2.y};
   concat.attr.sched.axis = {z0.id, z1.id};
   *concat.y.axis = {z0.id, z1.id};
-  *concat.y.repeats = {s0, s1 + s2 + s2 + s2};
-  *concat.y.strides = {s1 + s2 + s2 + s2, ONE};
+  *concat.y.repeats = {s0, s1 + s2 + s2};
+  *concat.y.strides = {s1 + s2 + s2, ONE};
 
   ge::ascir_op::Store x_out("concat_store");
   x_out.x = concat.y;
@@ -832,7 +822,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 15UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
 }
 
 /**
@@ -878,7 +868,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Repeats) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 12UL);
 }
 
 /**
@@ -924,7 +914,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 12UL);
 }
 
 /**
@@ -970,7 +960,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
 }
 
 /**
@@ -1099,7 +1089,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(axis[2]->size, concat_sub_graph.GetAllAxis()[2]->size);
   EXPECT_EQ(axis[3]->size, concat_sub_graph.GetAllAxis()[3]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 16UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
   auto data0 = unfolded_asc_graph.FindNode("data0");
   ASSERT_NE(data0, nullptr);
   EXPECT_EQ(data0->outputs[0].attr.dtype, ge::DT_INT8);

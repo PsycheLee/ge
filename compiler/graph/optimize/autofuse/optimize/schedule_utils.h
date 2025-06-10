@@ -10,7 +10,6 @@
 #ifndef OPTIMIZE_SCHEDULE_UTILS_H_
 #define OPTIMIZE_SCHEDULE_UTILS_H_
 
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 #include "asc_graph_utils.h"
 #include "ascir_ops_utils.h"

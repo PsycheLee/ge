@@ -155,8 +155,9 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   auto store_node = owner_graph.AddNode(store_op);
   GE_CHECK_NOTNULL(store_node, "Failed to create Store node");
   // no member, safe to cast
-  auto &ir_attr = reinterpret_cast<ge::ascir_op::Store::AscStoreIrAttrDef &>(*store_node->attr.ir_attr);
-  GE_CHK_STATUS_RET(ir_attr.SetOffset(offsets_[in_index]), "Failed to set offset");
+  auto ir_attr = store_node->attr.ir_attr->DownCastTo<ge::ascir_op::Store::AscStoreIrAttrDef>();
+  GE_ASSERT_NOTNULL(ir_attr);
+  GE_CHK_STATUS_RET(ir_attr->SetOffset(offsets_[in_index]), "Failed to set offset");
   GELOGI("Store node: %s added, peer_node = %s:%d, offset = %s", store_node->GetName().c_str(),
          peer_out_anchor->GetOwnerNode()->GetName().c_str(), peer_out_anchor->GetIdx(),
          offsets_[in_index].Serialize().get());

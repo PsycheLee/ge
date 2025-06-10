@@ -240,7 +240,7 @@ static void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
   }
 }
 
-Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) {
+Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) const {
   size_t total_vecin_nums{0UL};
   size_t total_vecout_nums{0UL};
   AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums);
