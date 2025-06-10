@@ -35,7 +35,6 @@ namespace {
   const std::string kPriorityMain = "Main";
   const std::string kPriorityDown = "Down";
   const std::string kSwitchType = "Switch";
-  const std::string kExceptionalPass = "ExceptionalPassOfO1Level";
   const std::string kSwitchOn = "on";
   const std::string kSwitchOff = "off";
   const std::string kPassSwitchAll = "ALL";
@@ -88,17 +87,6 @@ bool FusionConfigParser::IsPassAllowedByLicense(const std::string &pass_name) co
   }
 }
 
-bool FusionConfigParser::GetPassSwitchByExceptionalCfg(const std::string &pass_name) const {
-  // 1. check fusion switch map by pass type
-  const auto iter = exceptional_pass_.find(pass_name);
-  if (iter != exceptional_pass_.cend()) {
-    FE_LOGD("The pass[%s] on the exceptional list.", pass_name.c_str());
-    return true;
-  }
-
-  return false;
-}
-
 bool FusionConfigParser::GetPassSwitchByPassName(const std::string &pass_name, const std::string &pass_type,
                                                  bool &pass_switch) const {
   // 1. check fusion switch map by pass type
@@ -142,26 +130,25 @@ bool FusionConfigParser::IsForbiddenClosedPass(const std::string &pass_name, con
 }
 
 bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_name) {
-  // 1. ge.option check if is open
-  bool enable_flag = true;
-  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
-    FE_LOGI("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
-    return enable_flag;
-  }
   // o3 do not need check again
   std::string o3_opt_val = kStrTrue;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO3Opt, o3_opt_val);
   if (o3_opt_val == kStrTrue) {
-    FE_LOGI("The fusion_pass[%s] is allowed in current level.", pass_name.c_str());
     return true;
   }
-  // 2. if configure open, just return
+  // 1. if configure open, just return
   const std::lock_guard<std::mutex> lock(default_open_mutex_);
   if (default_open_pass_set_.count(pass_name) == 0) {
     FE_LOGI("The fusion_pass[%s] is config on.", pass_name.c_str());
     return true;
   }
 
+  // 2. ge.option check if is open
+  bool enable_flag = true;
+  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
+    FE_LOGI("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
+    return enable_flag;
+  }
   // 3. check global level
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
@@ -195,41 +182,8 @@ bool FusionConfigParser::CheckPassIsWhiteListControl(const std::string &pass_nam
   }
 }
 
-Status FusionConfigParser::GetFusionSwitchByOptimizationOption(const std::string &pass_name, bool &enable_flag,
-                                                              const std::string &pass_type,
-                                                              const uint64_t pass_attr) {
-  // white list (temporary plan)
-  if (GetPassSwitchByExceptionalCfg(pass_name)) {
-    FE_LOGI("This pass[%s] is configured Exceptional of O1 level pass.", pass_name.c_str());
-    enable_flag = true;
-    return SUCCESS;
-  }
-
-  if (ge::PassOptionUtils::CheckIsPassEnabled(kForbiddenPass, enable_flag) == ge::GRAPH_SUCCESS) {
-    if(IsForbiddenClosedPass(pass_name, pass_type, pass_attr)) {
-        FE_LOGI("Pass:[%s] is forbidden closed pass, pass switch is [%d] in current level.",
-               pass_name.c_str(), enable_flag);
-        return SUCCESS;
-    }
-  }
-  // O1 close all pass
-  std::string opt_val;
-  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
-  if (opt_val == kStrFalse) {
-    FE_LOGI("The fusion_pass[%s] is not allowed in current level.", pass_name.c_str());
-    enable_flag = false;
-    return SUCCESS;
-  }
-  return FAILED;
-}
-
 bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
                                                const uint64_t pass_attr, const bool can_close_fusion) {
-  bool enable_flag = true;
-  if (GetFusionSwitchByOptimizationOption(pass_name, enable_flag, pass_type, pass_attr) == SUCCESS) {
-    FE_LOGD("This pass[%s] switch %d is configured by optimization_switch option.", pass_name.c_str(), enable_flag);
-    return enable_flag;
-  }
   // 1. check whether this pass is forbidden close
   if (IsForbiddenClosedPass(pass_name, pass_type, pass_attr)) {
     FE_LOGD("Pass:[%s] is forbidden closed, will be on by default.", pass_name.c_str());
@@ -463,7 +417,6 @@ Status FusionConfigParser::ParseFusionConfigFile() {
 
   fusion_switch_map_.clear();
   fusion_priority_map_.clear();
-  exceptional_pass_.clear();
 
   nlohmann::json custom_fusion_config_json;
   nlohmann::json build_in_fusion_config_json;
@@ -546,27 +499,6 @@ void FusionConfigParser::ConstructFusionSwitchMap(const nlohmann::json &custom_p
     ModifyFusionSwitchMap(fusion_type, builtin_pass_config_json, fusion_switch_map);
     fusion_switch_map_.emplace(fusion_type, fusion_switch_map);
   }
-
-  ConstructExceptionalPassMap(custom_pass_config_json, exceptional_pass_);
-  ConstructExceptionalPassMap(builtin_pass_config_json, exceptional_pass_);
-}
-
-void FusionConfigParser::ConstructExceptionalPassMap(const nlohmann::json &fusion_pass_config_json,
-                                                    std::unordered_set<std::string> &exceptional_pass) const {
-  if (fusion_pass_config_json == nullptr ||
-    fusion_pass_config_json.find(kExceptionalPass) == fusion_pass_config_json.end()) {
-    return;
-  }
-  // after file check, exceptional pass must be array
-  if (fusion_pass_config_json[kExceptionalPass].is_array()) {
-    for (auto &array_json : fusion_pass_config_json[kExceptionalPass]) {
-      std::string json_value = array_json.get<std::string>();
-      if (json_value != "") {
-        exceptional_pass.emplace(json_value);
-      }
-    }
-  }
-  return;
 }
 
 void FusionConfigParser::ModifyFusionSwitchMap(const std::string &fusion_type,
@@ -778,22 +710,17 @@ Status FusionConfigParser::CheckFusionConfigJsonFormat(nlohmann::json pass_switc
   for (auto &elem : pass_switch_file_json.items()) {
     string type_elem = elem.key();
     string type_elem_string = StringUtils::Trim(type_elem);
-    if (type_elem_string == kExceptionalPass) {
-      if (!pass_switch_file_json[type_elem].is_array()) {
-        REPORT_FE_ERROR("The second level of [%s] json file is [%s], which should be json form.",
-            owner_type.c_str(), GetJsonType(pass_switch_file_json[type_elem]).c_str());
-        return ILLEGAL_JSON;
-      }
-      continue;
-    }
     if (type_elem_string != kSwitchType && type_elem_string != kPriorityType) {
-      REPORT_FE_ERROR("[%s] The first level key [%s] of [%s] json file is error, which should be Switch or Priority.",
+      REPORT_FE_ERROR(
+          "[%s] The first level key [%s] of [%s] json file is error, which should be Switch or Priority.",
           kStatgeChkFusCfgJsLyrFmt.c_str(), type_elem.c_str(), owner_type.c_str());
       return FAILED;
     }
     if (!pass_switch_file_json[type_elem].is_object()) {
-      REPORT_FE_ERROR("[%s] The second level of [%s] json file is [%s], which should be json form.",
-          kStatgeChkFusCfgJsLyrFmt.c_str(), owner_type.c_str(), GetJsonType(pass_switch_file_json[type_elem]).c_str());
+      REPORT_FE_ERROR(
+          "[%s] The second level of [%s] json file is [%s], which should be json form.",
+          kStatgeChkFusCfgJsLyrFmt.c_str(),
+          owner_type.c_str(), GetJsonType(pass_switch_file_json[type_elem]).c_str());
       return ILLEGAL_JSON;
     }
 
@@ -808,7 +735,8 @@ Status FusionConfigParser::CheckFusionConfigJsonFormat(nlohmann::json pass_switc
         return FAILED;
       }
       if (!pass_switch_file_json[type_elem][fusion_elem].is_object()) {
-        REPORT_FE_ERROR("[%s] The third level of [%s] json file is [%s], which should be json form.",
+        REPORT_FE_ERROR(
+            "[%s] The third level of [%s] json file is [%s], which should be json form.",
             kStatgeChkFusCfgJsLyrFmt.c_str(), owner_type.c_str(),
             GetJsonType(pass_switch_file_json[type_elem][fusion_elem]).c_str());
         return ILLEGAL_JSON;
