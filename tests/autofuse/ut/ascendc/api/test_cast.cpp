@@ -290,3 +290,47 @@ INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastUint2Int,
                            /* mix block, repeat, max repeat*/
                            ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                              (ONE_BLK_SIZE - sizeof(int32_t))) / sizeof(int32_t)));
+
+constexpr int64_t CastGenS642U64(const int index) {
+  if (index % gen_index_two == 0) {
+    return (int64_t)0xFFFFFF85;
+  }
+  if (index % gen_index_three == 0) {
+    return int64_t((index / gen_index_div) * 100 -1);
+  }
+  return int64_t(index / gen_index_div);
+}
+
+constexpr bool CastCompareS642U64(const int32_t a, const int32_t b) {
+  return (a == b);
+}
+
+constexpr uint64_t ExpectGenS642U64(const int index, const int64_t x) {
+  if (index % gen_index_two == 0) {
+    return uint64_t(0xFFFFFF85);
+  }
+  if (index % gen_index_three == 0) {
+    return uint64_t((index / gen_index_div) * 100 -1);
+  }
+  return uint64_t(index / gen_index_div);
+}
+
+class TestApiCastS642U64 : public ::testing::Test, public testing::WithParamInterface<size_t> {
+};
+
+TEST_P(TestApiCastS642U64, Calc) {
+  const int size = this->GetParam();
+  CastExtendTest<int64_t, uint64_t>(size, ExpectGenS642U64, CastGenS642U64, CastCompareS642U64);
+}
+
+INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastS642U64,
+                         ::testing::Values(
+                           /* 1 block */ ONE_BLK_SIZE / sizeof(int64_t),
+                           /* 1 repeat */ ONE_REPEAT_BYTE_SIZE / sizeof(int64_t),
+                           /* max repeat */ MAX_REPEAT_NUM *ONE_REPEAT_BYTE_SIZE / sizeof(int64_t),
+                           /* less than 1 block */ (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t),
+                           /* less than 1 repeat */ (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t),
+                           /* less than max repeat */ (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t),
+                           /* mix block, repeat, max repeat*/
+                           ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                             (ONE_BLK_SIZE - sizeof(int64_t))) / sizeof(int64_t)));

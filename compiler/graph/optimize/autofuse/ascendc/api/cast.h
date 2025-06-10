@@ -97,7 +97,13 @@ inline __aicore__ void CastWithOr(const AscendC::LocalTensor<OutT> &dst, const A
 template <typename InT, typename OutT>
 inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
                                   const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (AscendC::IsSameType<InT, uint8_t>::value && !AscendC::IsSameType<OutT, half>::value) {
+  if constexpr (
+    (AscendC::SupportType<InT, uint32_t, int32_t>() && AscendC::SupportType<OutT, uint32_t, int32_t>()) ||
+    (AscendC::SupportType<InT, uint16_t, int16_t>() && AscendC::SupportType<OutT, uint16_t, int16_t>()) ||
+    (AscendC::SupportType<InT, uint8_t, int8_t>() && AscendC::SupportType<OutT, uint8_t, int8_t>()) ||
+    (AscendC::SupportType<InT, uint64_t, int64_t>() && AscendC::SupportType<OutT, uint64_t, int64_t>())) {
+    CastWithOr(dst, src, size, tmp_buf);
+  } else if constexpr (AscendC::IsSameType<InT, uint8_t>::value && !AscendC::IsSameType<OutT, half>::value) {
     // if input type is uint8_t, first cast it to half, then cast from half to dst type
     CastWithOneTransfer<InT, OutT, half>(dst, src, size, tmp_buf);
   } else if constexpr (AscendC::IsSameType<InT, int64_t>::value && !AscendC::SupportType<OutT, float, int32_t>()) {
@@ -109,12 +115,6 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
   } else if constexpr (AscendC::IsSameType<InT, half>::value && AscendC::IsSameType<OutT, int64_t>::value) {
     // if input type is half, and output type is int64, first cast it to float, then cast from float to int64
     CastWithOneTransfer<InT, OutT, float>(dst, src, size, tmp_buf);
-  } else if constexpr (
-    (AscendC::SupportType<InT, uint32_t, int32_t>() && AscendC::SupportType<OutT, uint32_t, int32_t>()) ||
-    (AscendC::SupportType<InT, uint16_t, int16_t>() && AscendC::SupportType<OutT, uint16_t, int16_t>()) ||
-    (AscendC::SupportType<InT, uint8_t, int8_t>() && AscendC::SupportType<OutT, uint8_t, int8_t>()) ||
-    (AscendC::SupportType<InT, uint64_t, int64_t>() && AscendC::SupportType<OutT, uint64_t, int64_t>())) {
-    CastWithOr(dst, src, size, tmp_buf);
   } else {
     AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), size);
   }
