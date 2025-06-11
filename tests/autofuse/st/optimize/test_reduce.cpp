@@ -170,7 +170,7 @@ void Construct_Reduce_RR(ge::AscGraph &graph) {
   load.x = data.y;
   *load.y.axis = {z0.id, z1.id};
   load.y.dtype = ge::DT_FLOAT;
-  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.strides = {s1, ge::ops::One};
   *load.y.repeats = {s1, s0};
 
   Sum sum("sum");
@@ -186,7 +186,7 @@ void Construct_Reduce_RR(ge::AscGraph &graph) {
   store_op1.x = sum.y;
   *store_op1.y.axis = {z0.id, z1.id};
   store_op1.y.dtype = ge::DT_FLOAT;
-  *store_op1.y.axis = {z0.id,z1.id};
+  *store_op1.y.axis = {z0.id, z1.id};
   *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
   *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
 
@@ -212,7 +212,7 @@ void Construct_Mul_Consumer_Struct(ge::AscGraph &graph) {
   arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
   arg4_1.y.dtype = ge::DT_FLOAT16;
   arg4_1.ir_attr.SetIndex(0);
-  
+
   Load b0_load("b0_load");
   b0_load.x = arg4_1.y;
   b0_load.attr.sched.axis = axis;
@@ -355,43 +355,43 @@ class OptimizerReduceSt : public ::testing::Test {
 TEST_F(OptimizerReduceSt, TestReduce_RARA) {
   ge::AscGraph graph("REDUCE_RARA");
   Construct_Reduce_RARA(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 4UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_MUL_CONSUMER) {
   ge::AscGraph graph("REDUCE_MUL_CONSUMER");
   Construct_Mul_Consumer_Struct(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_ARAR) {
   ge::AscGraph graph("REDUCE_ARAR");
   Construct_Reduce_ARAR(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 4UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_RR) {
   ge::AscGraph graph("REDUCE_RR");
   Construct_Reduce_RR(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
 }
 
 }  // namespace optimize

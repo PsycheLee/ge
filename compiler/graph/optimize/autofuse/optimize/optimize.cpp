@@ -504,85 +504,6 @@ Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
 
-Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                           std::vector<::ascir::ScheduleResult> &schedule_results) {
-  GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
-  ascir::utils::DumpComputeGraph(fused_graph, "BaseFusedGraph");
-  // deserialize ascgraph on ascgraph node
-  std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
-  SizeVarSet original_var_set;
-  for (auto &node : fused_graph->GetDirectNodePtr()) {
-    if (node->GetType() == kAscGraphNodeType) {
-      std::string serialized_ascgraph;
-      (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph, serialized_ascgraph);
-      std::string graph_name = node->GetName() + "_ascgraph";
-      ge::AscGraph ascgraph(graph_name.c_str());
-      GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
-                        "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
-      ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
-      GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
-      AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
-      ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
-      asc_backend_to_ascgraph.emplace(node, ascgraph);
-    }
-  }
-  GE_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(), "The fused graph [%s] is invalid, which has none AscBackend node.",
-                 fused_graph->GetName().c_str());
-
-  // If there is more than one Ascend backend on the fused graph, it is necessary to determine whether partial sub -
-  // graphs can be merged based on the supported scenarios. If there are still more than one Ascend nodes after the
-  // merging, it should be converted into multiple schedule groups.
-  if (asc_backend_to_ascgraph.size() > 1UL) {
-    GE_CHK_STATUS_RET(FusedGraphUnfolder::UnfoldFusedGraph(fused_graph, asc_backend_to_ascgraph, hint_graph),
-                      "Failed to unfold graph[%s].", fused_graph->GetName().c_str());
-  } else {
-    hint_graph = asc_backend_to_ascgraph.begin()->second;
-  }
-
-  auto owner_graph = ge::AscGraphUtils::GetComputeGraph(hint_graph);
-  GE_ASSERT_NOTNULL(owner_graph);
-  owner_graph->SetName(ascgen_utils::GenValidName(fused_graph->GetName()));
-  // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
-  for (const auto &exp : original_var_set) {
-    GE_ASSERT_GRAPH_SUCCESS(hint_graph.CreateSizeVar(exp));
-  }
-
-  GE_ASSERT_SUCCESS(Optimize(hint_graph, schedule_results), "optimize failed, graph:[%s].",
-                    hint_graph.GetName().c_str());
-  // modify origin var and fused_graph
-  for (auto &result : schedule_results) {
-    result.fused_graph_name = fused_graph->GetName().c_str();
-    result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
-  }
-
-  return ge::SUCCESS;
-}
-
-Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
-                           std::vector<::ascir::ScheduleResult> &fused_scheduled_results) {
-  FusedScheduledResult fused_scheduled_result;
-  GE_ASSERT_SUCCESS(Optimize(fused_graph, fused_scheduled_result));
-  fused_scheduled_results.resize(1UL);
-  fused_scheduled_results[0UL].fused_graph_name = fused_scheduled_result.fused_graph_name;
-  fused_scheduled_results[0UL].input_nodes.assign(fused_scheduled_result.input_nodes.begin(),
-                                                  fused_scheduled_result.input_nodes.end());
-  fused_scheduled_results[0UL].output_nodes.assign(fused_scheduled_result.output_nodes.begin(),
-                                                   fused_scheduled_result.output_nodes.end());
-  fused_scheduled_results[0UL].origin_vars.assign(fused_scheduled_result.origin_vars.begin(),
-                                                  fused_scheduled_result.origin_vars.end());
-  fused_scheduled_results[0UL].workspace_nodes.assign(fused_scheduled_result.workspace_nodes.begin(),
-                                                      fused_scheduled_result.workspace_nodes.end());
-
-  for (const auto &results : fused_scheduled_result.node_idx_to_scheduled_results) {
-    GE_ASSERT_TRUE(results.size() == 1UL, "Currently only support one schedule result.");
-    fused_scheduled_results[0UL].score_func = results[0UL].score_func;
-    fused_scheduled_results[0UL].schedule_groups.insert(fused_scheduled_results[0UL].schedule_groups.end(),
-                                                        results[0UL].schedule_groups.begin(),
-                                                        results[0UL].schedule_groups.end());
-  }
-  return ge::SUCCESS;
-}
-
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                            ascir::FusedScheduledResult &fused_scheduled_result) {
   GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
@@ -950,30 +871,6 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
                       i);
     GELOGI("AutoScheduler task[%zu] end", i);
     scheduled_results.emplace_back(scheduled_result);
-  }
-  return ge::SUCCESS;
-}
-
-Status Optimizer::Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
-  FusedScheduledResult fused_scheduled_result;
-  GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_scheduled_result));
-  schedule_results.reserve(fused_scheduled_result.node_idx_to_scheduled_results.size());
-  for (const auto &results : fused_scheduled_result.node_idx_to_scheduled_results) {
-    for (const auto &result : results) {
-      ::ascir::ScheduleResult old_result;
-      old_result.fused_graph_name = fused_scheduled_result.fused_graph_name;
-      old_result.score_func = result.score_func;
-      old_result.schedule_groups.assign(result.schedule_groups.begin(), result.schedule_groups.end());
-      old_result.input_nodes.assign(fused_scheduled_result.input_nodes.begin(),
-                                    fused_scheduled_result.input_nodes.end());
-      old_result.output_nodes.assign(fused_scheduled_result.output_nodes.begin(),
-                                     fused_scheduled_result.output_nodes.end());
-      old_result.origin_vars.assign(fused_scheduled_result.origin_vars.begin(),
-                                    fused_scheduled_result.origin_vars.end());
-      old_result.workspace_nodes.assign(fused_scheduled_result.workspace_nodes.begin(),
-                                        fused_scheduled_result.workspace_nodes.end());
-      schedule_results.push_back(old_result);
-    }
   }
   return ge::SUCCESS;
 }

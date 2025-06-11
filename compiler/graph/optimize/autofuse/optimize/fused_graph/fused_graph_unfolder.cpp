@@ -396,7 +396,7 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
                                             ge::AscGraph &unfolded_asc_graph) {
   // step1 verify and choose loop
   std::vector<ge::AxisPtr> new_loop_axes;
-  GE_CHK_STATUS_RET(SelectCommonLoopAxis(fused_graph, asc_backend_to_asc_graph, new_loop_axes),
+  GE_CHK_STATUS_RET(SelectCommonLoopAxis(asc_backend_to_asc_graph, new_loop_axes),
                     "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
                     fused_graph->GetName().c_str());
   // set loop and convert to ascgraph
@@ -450,8 +450,7 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::SelectCommonLoopAxis(const ge::ComputeGraphPtr &fused_graph,
-                                                std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                                 std::vector<ge::AxisPtr> &new_loop_axes) {
   GE_ASSERT_TRUE(!asc_backend_to_asc_graph.empty(),
                  "The map is empty after deserialization, which means the fused graph is valid.");

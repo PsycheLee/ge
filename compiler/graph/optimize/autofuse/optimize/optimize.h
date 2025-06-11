@@ -39,24 +39,6 @@ class Optimizer {
    */
   Status Optimize(ge::AscGraph &hint_graph, ascir::FusedScheduledResult &fused_scheduled_result);
 
-  /***
-   *废弃接口，待各组件代码合入后删除
-   */
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph,
-                  std::vector<::ascir::ScheduleResult> &fused_scheduled_results);
-  /***
-   *废弃接口，待各组件代码合入后删除
-   */
-  Status Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::ScheduleResult> &schedule_results);
-
-  /***
-   *废弃接口，待各组件代码合入后删除
-   */
-  ATTRIBUTED_DEPRECATED(Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                                        std::vector<::ascir::ScheduleResult> &fused_schedule_results))
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                  std::vector<::ascir::ScheduleResult> &schedule_results);
-
   void SetOptimizerOptions(const OptimizerOptions &options) {
     options_ = options;
   };

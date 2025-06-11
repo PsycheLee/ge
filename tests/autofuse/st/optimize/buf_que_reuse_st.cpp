@@ -411,14 +411,15 @@ protected:
 TEST_F(BufQueReuseSt, TestTQueShareInConcatMultiInputsScene) {
   ge::AscGraph graph("Concat4InputsGraph");
   CreatSomeInputFusedConcatGraph(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  ::ascir::FusedScheduledResult fused_scheduled_result;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  ASSERT_EQ(schedule_results[1].schedule_groups.size(), 4UL);
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 4UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
 
   auto load0 = impl_graph.FindNode("load0");
   ASSERT_NE(load0, nullptr);
@@ -443,15 +444,14 @@ TEST_F(BufQueReuseSt, TestTQueShareInConcatMultiInputsScene) {
 TEST_F(BufQueReuseSt, TestShortenLoadLifeTime) {
   ge::AscGraph graph("NestingLoadGraph");
   CreatNestingLoadGraph(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
+  ::ascir::FusedScheduledResult fused_scheduled_result;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
-
-  ::ascir::utils::DumpGraph(impl_graph, "XXXXXXX", 1, true);
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
 
   auto load0 = impl_graph.FindNode("load0");
   ASSERT_NE(load0, nullptr);

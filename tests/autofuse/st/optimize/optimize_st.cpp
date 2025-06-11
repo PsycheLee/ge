@@ -1300,13 +1300,13 @@ namespace optimize {
 TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ge::AscGraph graph("SoftmaxGraph");
   ConstructSoftmaxGraph(graph);
-  std::vector<::ascir::ScheduleResult> schedule_results;
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimizer.Optimize(graph, schedule_results);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   EXPECT_TRUE(ScheduleUtils::IsReduceArFullLoad(impl_graph));
   EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graph));
 
@@ -1434,8 +1434,8 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeFailedWithReduce) {
   ge::AscGraphUtils::SerializeToReadable(subgraph3, add_graph_str3);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_NE(optimizer.Optimize(compute_graph, schedule_results), 0);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_NE(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
 }
 
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
@@ -1530,17 +1530,17 @@ TEST_F(OptimizerSt, TestFusedAscBackend_ReduceLike_OptimizeSuccess) {
   ASSERT_EQ(fused_scheduled_result.workspace_nodes.size(), 2UL);
 
   // check workspace's tensor id
-  auto ws0_0 =
-      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws0_0 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace0");
   ASSERT_NE(ws0_0, nullptr);
-  auto ws1_0 =
-      fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws1_0 = fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace0");
   ASSERT_NE(ws1_0, nullptr);
-  auto ws1_1 =
-      fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws1_1 = fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace1");
   ASSERT_NE(ws1_1, nullptr);
-  auto ws2_1 =
-      fused_scheduled_result.node_idx_to_scheduled_results[2][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws2_1 = fused_scheduled_result.node_idx_to_scheduled_results[2][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace1");
   ASSERT_NE(ws2_1, nullptr);
   EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
   EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
@@ -1583,10 +1583,12 @@ TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
   EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
   EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
   EXPECT_EQ(ws1_1->inputs[0].attr.mem.tensor_id, ws2_1->outputs[0].attr.mem.tensor_id);
-  auto out1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("g0_out1");
+  auto out1 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("g0_out1");
   ASSERT_NE(out1, nullptr);
   EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, out1->outputs[0].attr.mem.tensor_id);
-  auto store1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("g0_store1");
+  auto store1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "g0_store1");
   ASSERT_NE(store1, nullptr);
   EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, store1->outputs[0].attr.mem.tensor_id);
 }
@@ -1919,14 +1921,14 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Multi_Out_Success) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
@@ -2029,28 +2031,28 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 5UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 5UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
 
-  auto impl_graph_1 = schedule_results[0].schedule_groups[0].impl_graphs[1];
+  auto impl_graph_1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
   auto compute_graph_1 = ge::AscGraphUtils::GetComputeGraph(impl_graph_1);
   EXPECT_EQ(compute_graph_1->GetAllNodesSize(), 8);
   EXPECT_EQ(compute_graph_1->FindNode("brc1"), nullptr);
   EXPECT_NE(compute_graph_1->FindNode("brc2"), nullptr);
   EXPECT_EQ(compute_graph_1->FindNode("brc3"), nullptr);
 
-  auto impl_graph_2 = schedule_results[0].schedule_groups[0].impl_graphs[2];
+  auto impl_graph_2 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2];
   auto compute_graph_2 = ge::AscGraphUtils::GetComputeGraph(impl_graph_2);
   EXPECT_EQ(compute_graph_2->GetAllNodesSize(), 8);
   EXPECT_NE(compute_graph_2->FindNode("brc1"), nullptr);
@@ -2148,14 +2150,15 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Ne_Common_Scalar_Success) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
@@ -2353,14 +2356,15 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Select_2S_3S_Success) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 12);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
@@ -2478,14 +2482,15 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed) {
   output_op.x = store_op.y;
   output_op.y.dtype = ge::DT_FLOAT;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 5UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 5UL);
 
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[0]);
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
@@ -2631,13 +2636,13 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_All_One) {
   *y.y.repeats = {s0, s1, s2, s3, s4};
   *y.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, One};
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
 
-  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs.size(), 9);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
@@ -2706,12 +2711,12 @@ TEST_F(OptimizerSt, RemoveRedundantBroadcast) {
   ge::AscGraph graph("RemoveRedundantBroadcast");
   CreateRedundantBroadcastGraph(graph);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs.size(), 3);
   // check don't remove brc
   auto impl_grp_0_exp1 = impl_graphs[0].FindNode("exp1");
@@ -2885,12 +2890,12 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   *y.y.repeats = {s0, s1, s2, s3, s4};
   *y.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, One};
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs.size(), 7);
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3051,12 +3056,12 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   *y1.y.repeats = {s0, s1, s2};
   *y1.y.strides = {s1 * s2, s2, One};
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs.size(), 3);
 
   EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
@@ -3165,12 +3170,12 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast_BAB) {
   *y.y.repeats = {s0, s1, s2};
   *y.y.strides = {s1 * s2, s2, One};
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs.size(), 5);
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
@@ -3182,7 +3187,7 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast_BAB) {
 TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   ge::AscGraph graph("BufQueAllocator_RemovePad_MemUnique");
 
- const Expression s0 = graph.CreateSizeVar(320);
+  const Expression s0 = graph.CreateSizeVar(320);
   const Expression s1 = graph.CreateSizeVar(2889);
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -3302,14 +3307,15 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   y.y.dtype = ge::DataType::DT_FLOAT;
   y.ir_attr.SetIndex(0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 3UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 3UL);
 
-  auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[2]);
+  auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 13);
   EXPECT_NE(impl_graph2->FindNode("broadcast1"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad"), nullptr);
@@ -3427,14 +3433,14 @@ TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y.ir_attr.SetIndex(0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  const auto &impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  const auto &impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto load_result = impl_graph.FindNode("load0");  // vec in
   EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
@@ -3569,14 +3575,15 @@ TEST_F(OptimizerSt, concat_last1dim) {
   const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   graph_attr->axis = axis;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto res_axis = impl_graph.GetAllAxis();
   for (size_t i = 0; i < res_axis.size(); i++) {
     EXPECT_EQ(res_axis[i]->id, i);
@@ -3678,14 +3685,14 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   graph_attr->axis = axis;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto res_axis = impl_graph.GetAllAxis();
   for (size_t i = 0; i < res_axis.size(); i++) {
     EXPECT_EQ(res_axis[i]->id, i);
@@ -3754,11 +3761,11 @@ TEST_F(OptimizerSt, transpose_axis_group) {
   y.ir_attr.SetIndex(0);
   auto transpose_node = graph.FindNode("transpose");
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(),1);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(),1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_2) {
@@ -3818,11 +3825,11 @@ TEST_F(OptimizerSt, transpose_axis_group_2) {
   y.ir_attr.SetIndex(0);
   auto transpose_node = graph.FindNode("transpose");
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(), 1);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(),1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_3) {
@@ -3848,7 +3855,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   load_i.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load_i.y.axis = {z1.id, z0.id, z2.id};
   *load_i.y.repeats = {s1, s0, s2};
-  *load_i.y.strides = {s0*s2, s2, ge::ops::One};
+  *load_i.y.strides = {s0 * s2, s2, ge::ops::One};
 
   Transpose transpose("transpose");
   transpose.x = {load_i.y};
@@ -3856,7 +3863,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   transpose.y.dtype = ge::DT_FLOAT16;
   *transpose.y.axis = {z0.id, z1.id, z2.id};
   *transpose.y.repeats = {s0, s1, s2};
-  *transpose.y.strides = {s1*s2, s2, ge::ops::One};
+  *transpose.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Abs abs("abs");
   abs.x = {transpose.y};
@@ -3864,7 +3871,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   abs.y.dtype = ge::DT_FLOAT16;
   *abs.y.axis = {z0.id, z1.id, z2.id};
   *abs.y.repeats = {s0, s1, s2};
-  *abs.y.strides = {s1*s2, s2, ge::ops::One};
+  *abs.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Store store("store");
   store.x = abs.y;
@@ -3872,7 +3879,7 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z0.id, z1.id, z2.id};
   *store.y.repeats = {s0, s1, s2};
-  *store.y.strides = {s1*s2, s2, ge::ops::One};
+  *store.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Output y("y");
   y.x = store.y;
@@ -3883,11 +3890,11 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   y.ir_attr.SetIndex(0);
   auto transpose_node = graph.FindNode("transpose");
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(),1);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(),1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_4) {
@@ -3912,7 +3919,7 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   load_0.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load_0.y.axis = {z0.id, z1.id, z2.id};
   *load_0.y.repeats = {s0, s1, s2};
-  *load_0.y.strides = {s1*s2, s2, ge::ops::One};
+  *load_0.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Data data_1("data_1", graph);
   data_1.ir_attr.SetIndex(1);
@@ -3925,7 +3932,7 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   load_1.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load_1.y.axis = {z1.id, z0.id, z2.id};
   *load_1.y.repeats = {s1, s0, s2};
-  *load_1.y.strides = {s0*s2, s2, ge::ops::One};
+  *load_1.y.strides = {s0 * s2, s2, ge::ops::One};
 
   Transpose transpose("transpose");
   transpose.x = {load_1.y};
@@ -3933,7 +3940,7 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   transpose.y.dtype = ge::DT_FLOAT16;
   *transpose.y.axis = {z0.id, z1.id, z2.id};
   *transpose.y.repeats = {s0, s1, s2};
-  *transpose.y.strides = {s1*s2, s2, ge::ops::One};
+  *transpose.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Mul mul("mul");
   mul.x1 = {load_0.y};
@@ -3942,7 +3949,7 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   mul.y.dtype = ge::DT_FLOAT16;
   *mul.y.axis = {z0.id, z1.id, z2.id};
   *mul.y.repeats = {s0, s1, s2};
-  *mul.y.strides = {s1*s2, s2, ge::ops::One};
+  *mul.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Store store("store");
   store.x = mul.y;
@@ -3950,7 +3957,7 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z0.id, z1.id, z2.id};
   *store.y.repeats = {s0, s1, s2};
-  *store.y.strides = {s1*s2, s2, ge::ops::One};
+  *store.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Output y("y");
   y.x = store.y;
@@ -3961,11 +3968,11 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   y.ir_attr.SetIndex(0);
   auto transpose_node = graph.FindNode("transpose");
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(),1);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(),1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, TestVecoutNotReusable) {
@@ -4211,11 +4218,11 @@ TEST_F(OptimizerSt, ConcatFirstDim) {
   y_op.ir_attr.SetIndex(0);
   auto store_node = graph.FindNode("store");
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  int res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(), 1);
-  auto &schedule_result = schedule_results[0];
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][0];
 
   std::vector<Expression> offsets;
   std::vector<Expression> expect = {Symbol(0), (s0 * s2), Symbol(0), (s0 * s2)};
@@ -4234,13 +4241,13 @@ TEST_F(OptimizerSt, ConcatFirstDim) {
   for (size_t i = 0; i < offsets.size(); ++i) {
     EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
   }
-  EXPECT_EQ(schedule_result.input_nodes.size(), 3);
-  EXPECT_EQ(schedule_result.output_nodes.size(), 1);
-  EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
-  EXPECT_EQ(schedule_result.input_nodes[0]->GetName(), "x1");
-  EXPECT_EQ(schedule_result.input_nodes[1]->GetName(), "x2");
-  EXPECT_EQ(schedule_result.input_nodes[2]->GetName(), "x3");
-  EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
+  EXPECT_EQ(fused_scheduled_result.input_nodes.size(), 3);
+  EXPECT_EQ(fused_scheduled_result.output_nodes.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.workspace_nodes.size(), 0);
+  EXPECT_EQ(fused_scheduled_result.input_nodes[0]->GetName(), "x1");
+  EXPECT_EQ(fused_scheduled_result.input_nodes[1]->GetName(), "x2");
+  EXPECT_EQ(fused_scheduled_result.input_nodes[2]->GetName(), "x3");
+  EXPECT_EQ(fused_scheduled_result.output_nodes[0]->GetName(), "y");
 
   std::set<std::string> axis_names_0;
   std::set<std::string> axis_names_1;
@@ -4332,14 +4339,14 @@ TEST_F(OptimizerSt, gather_last1dim) {
   const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   graph_attr->axis = axis;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto res_axis = impl_graph.GetAllAxis();
   EXPECT_EQ(res_axis[5]->size, s0 * s1);
   EXPECT_EQ(res_axis[6]->size, s3 * s4);
@@ -4350,7 +4357,8 @@ TEST_F(OptimizerSt, gather_last1dim) {
   ASSERT_NE(nullptr, gather_node);
 
   std::set<std::string> axis_names_0;
-  for (const auto &axis : schedule_results[0].schedule_groups[0].impl_graphs[0].GetAllAxis()) {
+  for (const auto &axis :
+       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].GetAllAxis()) {
     axis_names_0.emplace(axis->name);
   }
 
@@ -4442,10 +4450,8 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   y_op.x = store_op.y;
   y_op.ir_attr.SetIndex(0);
 
-  // std::vector<::ascir::ScheduleResult> schedule_results;
   std::vector<optimize::ScheduleTask> schedule_tasks;
   int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
-  // int res = optimizer.Optimize(graph, schedule_results);
   ASSERT_EQ(res, 0);
   ASSERT_EQ(schedule_tasks.size(), 1);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
@@ -4456,7 +4462,6 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
     EXPECT_EQ((*load_op1.y.repeats)[i], (*store_op.y.repeats)[i]);
   }
 }
-
 
 TEST_F(OptimizerSt, ConcatTail_SplitConcat) {
   ge::AscGraph graph("concat_last_dim_graph");
@@ -4519,11 +4524,11 @@ TEST_F(OptimizerSt, ConcatTail_SplitConcat) {
   y_op.x = store_op.y;
   y_op.ir_attr.SetIndex(0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  auto res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   ASSERT_EQ(res, 0);
-  ASSERT_EQ(schedule_results.size(), 2);
-  auto &schedule_result = schedule_results[1];
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
+  auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][1];
 
   std::vector<Expression> offsets;
   std::vector<Expression> expect = {Symbol(0), s1};
@@ -4540,14 +4545,11 @@ TEST_F(OptimizerSt, ConcatTail_SplitConcat) {
   for (size_t i = 0; i < offsets.size(); ++i) {
     EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
   }
-  EXPECT_EQ(schedule_result.input_nodes.size(), 3);
-  EXPECT_EQ(schedule_result.output_nodes.size(), 1);
-  EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
-  EXPECT_EQ(schedule_result.input_nodes[0]->GetName(), "x1");
-  EXPECT_EQ(schedule_result.input_nodes[1]->GetName(), "x2");
-  EXPECT_EQ(schedule_result.input_nodes[2]->GetName(), "x3");
-  EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
-  for (const auto &sr : schedule_results) {
-    EXPECT_EQ(sr.output_nodes[0]->GetName(), "y");
-  }
+  EXPECT_EQ(fused_scheduled_result.input_nodes.size(), 3);
+  EXPECT_EQ(fused_scheduled_result.output_nodes.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.workspace_nodes.size(), 0);
+  EXPECT_EQ(fused_scheduled_result.input_nodes[0]->GetName(), "x1");
+  EXPECT_EQ(fused_scheduled_result.input_nodes[1]->GetName(), "x2");
+  EXPECT_EQ(fused_scheduled_result.input_nodes[2]->GetName(), "x3");
+  EXPECT_EQ(fused_scheduled_result.output_nodes[0]->GetName(), "y");
 }

@@ -32,8 +32,7 @@ class FusedGraphUnfolder {
                                  ge::AscGraph &unfolded_asc_graph);
 
  private:
-  static Status SelectCommonLoopAxis(const ge::ComputeGraphPtr &fused_graph,
-                                     std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+  static Status SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                      std::vector<ge::AxisPtr> &new_loop_axes);
   static Status MarkAllOutputAxisId(ge::Node *concat_ascbc_node,
                                     std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
