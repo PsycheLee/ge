@@ -300,6 +300,12 @@ Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_su
         GELOGD("Next node %s[%s] is not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
         return ge::SUCCESS;
       }
+      // 2025-06-11 针对Gt+Int32场景，拦截Scalar支持，因为在B4上性能劣化，待后续通用优化后再放开。
+      // 后续优化逻辑点：codegen支持广义broadcast inline，将scalar广播成1个block的动作提到api外部，可以减少计算，优化流水。
+      if (IsOps<Gt>(next_node) && next_node->inputs[0].attr.dtype == ge::DT_INT32) {
+        GELOGD("Next node is Gt[%s]+int32, not support scalar input.", next_node->GetNamePtr());
+        return ge::SUCCESS;
+      }
       // step2: 判断在IR定义中，该node当前输入是否支持scalar
       const auto &suppt_info = it->second;
       const auto idx = next_in_anchor->GetIdx();
