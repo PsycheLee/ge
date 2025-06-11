@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "common/scope_tracing_recorder.h"
 
 namespace optimize::autoschedule {
   std::string optimize::autoschedule::AxisGroup::ToString() const {
@@ -31,6 +32,13 @@ namespace optimize::autoschedule {
     return oss.str();
   }
 }  // namespace optimize::autoschedule
+namespace ge {
+  ScopeTracingRecorder::ScopeTracingRecorder([[maybe_unused]] const TracingModule stage,
+                                             [[maybe_unused]] std::string msg) {}
+  ScopeTracingRecorder::ScopeTracingRecorder([[maybe_unused]] const TracingModule stage,
+                                             [[maybe_unused]] const std::vector<std::string> &msgs) {}
+  ScopeTracingRecorder::~ScopeTracingRecorder() {}
+}
 
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, optimize::autoschedule::AxisGroup &axes_group) {
@@ -51,5 +59,8 @@ bool CanMergeAxisGroup(const optimize::autoschedule::AxisGroup &lhs, const optim
   merged_group = lhs;
   return true;
 }
+
+void TracingRecordDuration(const ge::TracingModule stage, const std::vector<std::string> &msgs,
+                           const uint64_t start, const uint64_t duration) {}
 }
 
