@@ -37,37 +37,46 @@ constexpr uint32_t kFuncIdBegin = 20000000;
 constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
 
-std::string GetConcatInputLayout(const std::vector<std::reference_wrapper<const Tensor>> &inputs, size_t concat_dim) {
-  std::string input_layout_default = "ConcatInputLayoutDefault, ";
-  std::string input_layout_unpaded = "ConcatInputLayoutUnpaded, ";
+std::string GetConcatContextType(const std::vector<std::reference_wrapper<const Tensor>> &inputs, size_t concat_dim) {
   size_t index = 0;
+  std::set<int64_t> concat_axis_sizes;
+  bool any_padded = false;
   for (auto &input : inputs) {
     const auto &x = input.get();
-    GE_WARN_ASSERT(concat_dim > 0);
-    GE_WARN_ASSERT(concat_dim > 0 && concat_dim < x.vectorized_axis.size());
+    GE_ASSERT_TRUE(concat_dim > 0 && concat_dim < x.vectorized_axis.size());
     auto pos = x.vectorized_axis_pos[concat_dim];
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(!x.axis_size[pos].IsConstExpr(),
-                                   input_layout_default,
-                                   "Input[%zu] concat dim axis is not all const expr",
-                                   index);
-    uint32_t axis_size = 0;
-    GE_WARN_ASSERT(x.axis_size[pos].GetConstValue(axis_size));
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(!x.vectorized_strides[concat_dim - 1].IsConstExpr(),
-                                   input_layout_default,
-                                   "Input[%zu] stride is not const expr, strides = %s",
-                                   index, VectorToStr(x.vectorized_strides).c_str());
-    uint32_t stride = 0;
-    GE_WARN_ASSERT(x.vectorized_strides[concat_dim - 1].GetConstValue(stride));
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(axis_size != stride,
-                                   input_layout_default,
-                                   "Input[%zu] tensor is not continuous, axes = %s, strides = %s",
-                                   index,
-                                   VectorToStr(x.vectorized_axis).c_str(),
-                                   VectorToStr(x.vectorized_strides).c_str());
+    int64_t axis_size = 0;
+    const auto &axis_size_expr = x.axis_size[pos];
+    // 小尾轴场景才会调用, 此时必然是const expr
+    GE_ASSERT_TRUE(axis_size_expr.IsConstExpr(), "Input[%zu] concat dim axis is not all const expr", index);
+    GE_ASSERT_TRUE(axis_size_expr.GetConstValue(axis_size));
+    concat_axis_sizes.emplace(axis_size);
+
+    int64_t stride = 0;
+    const auto &stride_expr = x.vectorized_strides[concat_dim - 1];
+    GE_ASSERT_TRUE(stride_expr.IsConstExpr(),
+                   "Input[%zu] stride is not const expr, strides = %s",
+                   index, VectorToStr(x.vectorized_strides).c_str());
+    GE_ASSERT_TRUE(stride_expr.GetConstValue(stride));
+
+    auto input_is_padded = axis_size != stride;
+    GE_CHK_BOOL_ONLY_LOG(axis_size == stride,
+                         "Input[%zu] tensor is not continuous, axes = %s, strides = %s",
+                         index,
+                         VectorToStr(x.vectorized_axis).c_str(),
+                         VectorToStr(x.vectorized_strides).c_str());
+    any_padded = any_padded || input_is_padded;
     index += 1;
   }
-  GELOGI("all input is continuous");
-  return input_layout_unpaded;
+
+  // 先只处理全1
+  bool concat_same_dim = ((concat_axis_sizes.size() == 1) && (*concat_axis_sizes.cbegin() == 1));
+  const auto &sub_type = (concat_same_dim ? "SameDim" : "DiffDim");
+  const auto &padding_type = (any_padded ? "Padded" : "");
+  std::stringstream ss;
+  ss << "ConcatContext" << sub_type << padding_type;
+  GELOGI("Concat type = %s", ss.str().c_str());
+  return ss.str();
 }
 }  // namespace
 
@@ -3043,10 +3052,16 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
   ss << "};" << std::endl;
 
   // 调用api
-  const auto &func_name = api_attr.use_concat_small_tail_api ?
-                          "ConcatExtendSmallTail<" + GetConcatInputLayout(inputs, concat_dim) : "ConcatExtend<";
-  ss << func_name
-     << dtype_name
+  std::string concat_context_type;
+  if (api_attr.use_concat_small_tail_api) {
+    concat_context_type = GetConcatContextType(inputs, concat_dim);
+    ss << "ConcatExtendSmallTail<";
+    ss << concat_context_type;
+    ss << "<" << dtype_name << ", " << y.vectorized_axis.size() << ", " << std::to_string(inputs.size()) << ">, ";
+  } else {
+    ss << "ConcatExtend<";
+  }
+  ss << dtype_name
      << ", " << y.vectorized_axis.size() << ", "
      << std::to_string(inputs.size())
      << ">(dst_params, srcs_params, concat_dim, "

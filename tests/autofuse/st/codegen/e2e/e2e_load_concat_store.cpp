@@ -222,11 +222,9 @@ void LoadConcatStore_AfterInferOutput(ge::AscGraph &graph) {
     x2->attr.api.compute_type = ComputeType::kComputeInvalid;
 
     auto load1 = graph.FindNode("load1");
-    load1->outputs[0].attr.dtype = ge::DT_FLOAT;
     load1->attr.api.compute_type = ComputeType::kComputeLoad;
 
     auto load2 = graph.FindNode("load2");
-    load2->outputs[0].attr.dtype = ge::DT_FLOAT;
     load2->attr.api.compute_type = ComputeType::kComputeLoad;
 
     auto concat = graph.FindNode("concat");
@@ -1146,10 +1144,12 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }
 
-void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph) {
+void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph,
+                                             ge::DataType data_type,
+                                             const std::vector<int64_t> &concat_dim_sizes) {
   auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar(1);
-  auto s2 = graph.CreateSizeVar(2);
+  auto s1 = graph.CreateSizeVar(concat_dim_sizes[0]);
+  auto s2 = graph.CreateSizeVar(concat_dim_sizes[1]);
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto zo = graph.CreateAxis("zo", s1 + s2);
@@ -1165,34 +1165,34 @@ void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph) {
   Output y("y");
 
   x1.attr.sched.axis = {z0.id, zo_s_0.id};
-  x1.y.dtype = ge::DT_FLOAT;
+  x1.y.dtype = data_type;
   *x1.y.axis = {z0.id, zo_s_0.id};
   *x1.y.repeats = {s0, s1};
   *x1.y.strides = {s1, One};
 
   x2.attr.sched.axis = {z0.id, zo_s_1.id};
-  x2.y.dtype = ge::DT_FLOAT;
+  x2.y.dtype = data_type;
   *x2.y.axis = {z0.id, zo_s_1.id};
   *x2.y.repeats = {s0, s2};
   *x2.y.strides = {s2, One};
 
   load1.x = x1.y;
   load1.attr.sched.axis = {z0.id, zo_s_0.id};
-  load1.y.dtype = ge::DT_FLOAT;
+  load1.y.dtype = data_type;
   *load1.y.axis = {z0.id, zo_s_0.id};
   *load1.y.repeats = {s0, s1};
   *load1.y.strides = {s1, One};
 
   load2.x = x2.y;
   load2.attr.sched.axis = {z0.id, zo_s_1.id};
-  load2.y.dtype = ge::DT_FLOAT;
+  load2.y.dtype = data_type;
   *load2.y.axis = {z0.id, zo_s_1.id};
   *load2.y.repeats = {s0, s2};
   *load2.y.strides = {s2, One};
 
   concat.x = {load1.y, load2.y};
   concat.attr.sched.axis = {z0.id, zo.id};
-  concat.y.dtype = ge::DT_FLOAT;
+  concat.y.dtype = data_type;
   *concat.y.axis = {z0.id, zo.id};
   *concat.y.repeats = {s0, s1 + s2};
   *concat.y.strides = {s1+s2, One};
@@ -1200,14 +1200,14 @@ void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph) {
 
   store.x = concat.y;
   store.attr.sched.axis = {z0.id, zo.id};
-  store.y.dtype = ge::DT_FLOAT;
+  store.y.dtype = data_type;
   *store.y.axis = {z0.id, zo.id};
   *store.y.repeats = {s0, s1 + s2};
   *store.y.strides = {s1+s2, One};
 
   y.x = store.y;
   y.attr.sched.axis = {z0.id, zo.id};
-  y.y.dtype = ge::DT_FLOAT;
+  y.y.dtype = data_type;
   *y.y.axis = {z0.id, zo.id};
   *y.y.repeats = {s0, s1 + s2};
   *y.y.strides = {s1 + s2, One};
