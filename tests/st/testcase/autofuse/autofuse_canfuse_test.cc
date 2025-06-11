@@ -463,6 +463,7 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_red_horizontal_fusion_1) {
     std::map<std::string, size_t> node_types_to_count0;
     node_types_to_count0.emplace("Data", 2);
     node_types_to_count0.emplace("Const", 1);
+    node_types_to_count0.emplace("ReduceSum", 1);
     node_types_to_count0.emplace("AscBackend", 1);
     node_types_to_count0.emplace("NetOutput", 1);
     std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
@@ -476,11 +477,10 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_red_horizontal_fusion_1) {
   ASSERT_NE(attr->GetAscGraph(), nullptr);
   const auto &fused_graph = AscGraphUtils::GetComputeGraph(*attr->GetAscGraph());
   std::map<std::string, size_t> node_types_to_count;
-  node_types_to_count.emplace("Data", 2);
+  node_types_to_count.emplace("Data", 3);
   node_types_to_count.emplace("Load", 3);
   node_types_to_count.emplace("Broadcast", 2);
   node_types_to_count.emplace("Add", 2);
-  node_types_to_count.emplace("Sum", 1);
   node_types_to_count.emplace("Store", 1);
   node_types_to_count.emplace("Output", 1);
   EXPECT_EQ(gert::SummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count), "success");
@@ -578,10 +578,9 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_1) {
   // lifting AscBackend中单节点还原为原节点
   CHECK_GRAPH(After_AutoFusePass) {
     std::map<std::string, size_t> node_types_to_count0;
+    node_types_to_count0.emplace("AscBackend", 1);
     node_types_to_count0.emplace("Data", 1);
     node_types_to_count0.emplace("Const", 2);
-    node_types_to_count0.emplace("ReduceMax", 1);
-    node_types_to_count0.emplace("ReduceSum", 1);
     node_types_to_count0.emplace("NetOutput", 1);
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0), "success");
   };
@@ -624,6 +623,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_bro_vertical_fusion) {
     node_types_to_count0.emplace("Data", 2);
     node_types_to_count0.emplace("AscBackend", 1);
     node_types_to_count0.emplace("Const", 1);
+    node_types_to_count0.emplace("ReduceMax", 1);
     node_types_to_count0.emplace("NetOutput", 1);
     std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
     EXPECT_EQ(str, "success");
@@ -637,9 +637,8 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_bro_vertical_fusion) {
   const auto &fused_graph = AscGraphUtils::GetComputeGraph(*attr->GetAscGraph());
   std::map<std::string, size_t> node_types_to_count;
   node_types_to_count.emplace("Data", 2);
-  node_types_to_count.emplace("Load", 3);
+  node_types_to_count.emplace("Load", 2);
   node_types_to_count.emplace("Broadcast", 1);
-  node_types_to_count.emplace("Max", 1);
   node_types_to_count.emplace("Add", 1);
   node_types_to_count.emplace("Relu", 1);
   node_types_to_count.emplace("Store", 1);
@@ -1070,7 +1069,7 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_bro_vertical_fusion) {
   node_types_to_count.emplace("Data", 3);
   node_types_to_count.emplace("Load", 3);
   node_types_to_count.emplace("Relu", 1);
-  node_types_to_count.emplace("Broadcast", 2);
+  node_types_to_count.emplace("Broadcast", 4);
   node_types_to_count.emplace("Add", 2);
   node_types_to_count.emplace("Store", 1);
   node_types_to_count.emplace("Output", 1);

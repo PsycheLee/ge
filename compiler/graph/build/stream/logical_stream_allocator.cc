@@ -13,7 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "init/gelib.h"
 
@@ -779,9 +779,9 @@ Status LogicalStreamAllocator::DoAssign(const ComputeGraphPtr &graph, const Grap
   }
 
   std::vector<SubgraphPtr> subgraphs;
-  GE_TIMESTAMP_START(ConvertSubgraphs);
+  GE_TRACE_START(ConvertSubgraphs);
   Status status = StreamUtils::ConvertSubgraphs(graph, subgraph_map, engine_confs, max_parallel_num_, subgraphs);
-  GE_TIMESTAMP_END(ConvertSubgraphs, "GraphBuilder::AssignStreamConvertSubgraphs");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ConvertSubgraphs, "GraphBuilder::AssignStreamConvertSubgraphs");
   if (status != SUCCESS) {
     GELOGE(status, "[Convert][SubGraphs] failed.");
     return status;

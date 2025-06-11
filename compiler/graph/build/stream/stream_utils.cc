@@ -12,7 +12,7 @@
 #include "graph/utils/node_adapter.h"
 #include "register/custom_pass_helper.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"
@@ -510,11 +510,11 @@ Status StreamUtils::RunCustomStreamPass(const ComputeGraphPtr &root_graph, int64
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph);
   const int64_t orgin_max_stream_id = next_stream_id - 1;
   StreamPassContext context(orgin_max_stream_id);
-  GE_TIMESTAMP_START(RunCustomStreamPass);
+  GE_TRACE_START(RunCustomStreamPass);
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterAssignLogicStream),
                     "Run allocate stream pass for graph [%s] failed, reason: %s.", root_graph->GetName().c_str(),
                     context.GetErrorMessage().GetString());
-  GE_TIMESTAMP_END(RunCustomStreamPass, "RunCustomPass_AfterAssignLogicStream");
+  GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomStreamPass, "RunCustomPass_AfterAssignLogicStream");
   const int64_t new_stream_num = context.GetCurrMaxStreamId() - orgin_max_stream_id;
   GE_ASSERT_TRUE(new_stream_num >= 0);
   next_stream_id += new_stream_num;

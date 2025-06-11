@@ -13,7 +13,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/debug/log.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "pne/partition/parallel_partition/parallel_pipeline_partitioner.h"
 #include "pne/partition/pipeline_partition/pipeline_partitioner.h"
@@ -140,11 +140,11 @@ Status ParallelPartitioner::DoParallelPartition() {
 }
 
 Status ParallelPartitioner::DoPipelinePartition(const ComputeGraphPtr &root_graph, bool &partitioned) {
-  GE_TIMESTAMP_START(GraphPartitionPipeline);
+  GE_TRACE_START(GraphPartitionPipeline);
   TraceOwnerGuard guard1("GE", "PipelinePartitioner", root_graph->GetName());
   GE_CHK_STATUS_RET(PipelinePartitioner(root_graph).Partition(), "[Call][Partition] for Graph:%s by pipeline Failed",
                     root_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(GraphPartitionPipeline, "OptimizeSubgraph::PipelinePartition");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartitionPipeline, "OptimizeSubgraph::PipelinePartition");
   GE_DUMP(root_graph, "AfterPipelinePartition");
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetBool(root_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned), PARAM_INVALID,
                          "[Get][Attr] parallel partitioned flag on root graph:%s failed.",
@@ -153,11 +153,11 @@ Status ParallelPartitioner::DoPipelinePartition(const ComputeGraphPtr &root_grap
 }
 
 Status ParallelPartitioner::DoFlowGraphPartition(const ComputeGraphPtr &root_graph, bool &partitioned) {
-  GE_TIMESTAMP_START(FlowGraphPartition);
+  GE_TRACE_START(FlowGraphPartition);
   TraceOwnerGuard guard1("GE", "FlowGraphPartitioner", root_graph->GetName());
   GE_CHK_STATUS_RET(FlowGraphPartitioner(root_graph).Partition(), "[Call][Partition] for Graph:%s by flow graph Failed",
                     root_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(FlowGraphPartition, "OptimizeSubgraph::FlowGraphPartition");
+  GE_COMPILE_TRACE_TIMESTAMP_END(FlowGraphPartition, "OptimizeSubgraph::FlowGraphPartition");
   GE_DUMP(root_graph, "AfterFlowGraphPartition");
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetBool(root_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned), PARAM_INVALID,
                          "[Get][Attr] parallel partitioned flag on root graph:%s failed.",

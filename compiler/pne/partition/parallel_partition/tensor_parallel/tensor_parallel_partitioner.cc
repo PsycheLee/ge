@@ -26,7 +26,7 @@
 #include "pne/partition/parallel_partition/tensor_parallel/node_deployer.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "pne/partition/parallel_partition/parallel_option_parser.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 
 namespace ge {
 namespace tp {
@@ -120,7 +120,7 @@ Status TensorParallelPartitioner::InitForDeployMode(
 }
 
 Status TensorParallelPartitioner::BuildShardedGraph(ComputeGraphPtr &sharded_root_graph) {
-  GE_TIMESTAMP_START(BuildShardedGraph);
+  GE_TRACE_START(BuildShardedGraph);
   if (root_graph_->GetDirectNodesSize() == 0U) {
     GELOGW("Graph is empty, name = %s", root_graph_->GetName().c_str());
     sharded_root_graph = root_graph_;
@@ -145,7 +145,7 @@ Status TensorParallelPartitioner::BuildShardedGraph(ComputeGraphPtr &sharded_roo
   sharded_root_graph = sharded_root_graph_;
   GE_ASSERT_SUCCESS(tp::TensorParallelUtils::SerializeExtAttrsToShardGraph(sharded_root_graph_),
                     "[Serialize][ExtAttrsToShardGraph] failed, graph = %s", sharded_root_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(BuildShardedGraph, "BuildShardedGraph");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildShardedGraph, "BuildShardedGraph");
   GE_DUMP(sharded_root_graph_, "AfterTpPartitionGraph");
   return SUCCESS;
 }

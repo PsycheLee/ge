@@ -9,7 +9,7 @@
 
 #include "pne/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
@@ -226,7 +226,7 @@ Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
   GE_CHECK_NOTNULL(graph);
   bool exception_catch = false;
   (void)AttrUtils::GetBool(graph, dflow::ATTR_NAME_DATA_FLOW_ENABLE_EXCEPTION_CATCH, exception_catch);
-  GE_TIMESTAMP_START(ConvertBatchAttrToUdfPass);
+  GE_TRACE_START(ConvertBatchAttrToUdfPass);
   BatchType batch_type = BatchType::kInvalidBatch;
   bool insert_batch_node = false;
   for (const auto &node : graph->GetDirectNode()) {
@@ -270,7 +270,7 @@ Status ConvertBatchAttrToUdfPass::Run(ge::ComputeGraphPtr graph) {
   }
   GE_DUMP(graph, "AfterConvertBatchAttrToUdfPass");
   std::string trace_log = "Run batch pass for graph[" + graph->GetName() + "] during building";
-  GE_TIMESTAMP_EVENT_END(ConvertBatchAttrToUdfPass, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(ConvertBatchAttrToUdfPass, trace_log.c_str());
   return SUCCESS;
 }
 

@@ -19,7 +19,7 @@
 #include "common/math/math_util.h"
 #include "common/file_constant_utils.h"
 #include "ir_build/option_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/context/local_context.h"
 #include "common/op/transop_util.h"
 #include "graph/common/trans_op_creator.h"
@@ -1379,10 +1379,10 @@ Status GraphPrepare::Init(const ge::Graph &graph, uint64_t session_id, GraphRebu
     return ret;
   }
 
-  GE_TIMESTAMP_START(ConvertFileConstToConst);
+  GE_TRACE_START(ConvertFileConstToConst);
   GE_CHK_STATUS_RET(FileConstantUtils::ConvertFileConstToConst(compute_graph_),
                     "Failed to convert fileconstant to const.");
-  GE_TIMESTAMP_EVENT_END(ConvertFileConstToConst, "FileConstantUtils::ConvertFileConstToConst");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ConvertFileConstToConst, "FileConstantUtils::ConvertFileConstToConst");
 
   (void)compute_graph_->TopologicalSorting();
   ret = CheckRefOp();
@@ -1776,43 +1776,43 @@ Status GraphPrepare::TryDoAipp() {
 }
 
 Status GraphPrepare::RunCustomPass() const {
-  GE_TIMESTAMP_START(RunCustomPass);
+  GE_TRACE_START(RunCustomPass);
   CustomPassContext context;
   auto graph = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_);
   GE_ASSERT_SUCCESS(CustomPassHelper::Instance().Run(graph, context, CustomPassStage::kAfterInferShape),
                     "Run custom pass for graph [%s] failed.", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_END(RunCustomPass, "RunCustomPass_AfterInferShape");
+  GE_COMPILE_TRACE_TIMESTAMP_END(RunCustomPass, "RunCustomPass_AfterInferShape");
   GE_DUMP(compute_graph_, "RunCustomPass_AfterInferShape");
   return SUCCESS;
 }
 
 Status GraphPrepare::InferFormatStage2() const {
-  GE_TIMESTAMP_START(InferOriginFormat2);
+  GE_TRACE_START(InferOriginFormat2);
   GE_ASSERT_GRAPH_SUCCESS(GraphUtilsEx::InferOriginFormat(compute_graph_),
                           "[Call][InferOriginFormat] Prepare Graph inferformat failed.");
-  GE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
+  GE_COMPILE_TRACE_TIMESTAMP_END(InferOriginFormat2, "GraphPrepare::InferOriginFormat2");
   GE_DUMP(compute_graph_, "after_second_inferformat");
   return SUCCESS;
 }
 
 Status GraphPrepare::FormatAndShapeProcess() {
-  GE_TIMESTAMP_START(InferOriginFormat1);
+  GE_TRACE_START(InferOriginFormat1);
   Status ret = GraphUtilsEx::InferOriginFormat(compute_graph_);
-  GE_TIMESTAMP_END(InferOriginFormat1, "GraphPrepare::InferOriginFormat1");
+  GE_COMPILE_TRACE_TIMESTAMP_END(InferOriginFormat1, "GraphPrepare::InferOriginFormat1");
   GE_DUMP(compute_graph_, "after_first_inferformat");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Call][InferOriginFormat] Prepare Graph first inferformat failed");
     return ret;
   }
 
-  GE_TIMESTAMP_START(InferShapeForPreprocess);
+  GE_TRACE_START(InferShapeForPreprocess);
   ret = InferShapeForPreprocess(compute_graph_, graph_rebuild_state_ctrl_, resource_context_mgr_);
   GE_DUMP(compute_graph_, "after_infershape");
   if (ret != SUCCESS) {
     GELOGE(GE_GRAPH_INFERSHAPE_FAILED, "[Call][InferShapeForPreprocess] Prepare Graph infershape failed");
     return GE_GRAPH_INFERSHAPE_FAILED;
   }
-  GE_TIMESTAMP_END(InferShapeForPreprocess, "GraphPrepare::InferShapeForPreprocess");
+  GE_COMPILE_TRACE_TIMESTAMP_END(InferShapeForPreprocess, "GraphPrepare::InferShapeForPreprocess");
   return ret;
 }
 
@@ -2120,9 +2120,9 @@ Status GraphPrepare::PrepareRunningFormatRefiner() {
   PassManager pass_manager;
   GE_CHK_STATUS_RET(pass_manager.AddPass("PrepareRunningFormatRefiner::VariablePrepareOpPass",
                                          new (std::nothrow) VariablePrepareOpPass));
-  GE_TIMESTAMP_START(pass_manager);
+  GE_TRACE_START(pass_manager);
   ret = pass_manager.Run(compute_graph);
-  GE_TIMESTAMP_END(pass_manager, "GraphPrepare::PrepareRunningFormatRefiner");
+  GE_COMPILE_TRACE_TIMESTAMP_END(pass_manager, "GraphPrepare::PrepareRunningFormatRefiner");
   if (ret != SUCCESS && ret != NOT_CHANGED) {
     GELOGE(ret, "[Run][Passes] for running format refiner failed, ret:%u.", ret);
     return ret;
@@ -2423,9 +2423,9 @@ Status GraphPrepare::PrepareOptimize() {
     return INTERNAL_ERROR;
   }
 
-  GE_TIMESTAMP_START(original_graph_passes);
+  GE_TRACE_START(original_graph_passes);
   Status ret = original_graph_passes.Run(compute_graph_);
-  GE_TIMESTAMP_END(original_graph_passes, "GraphPrepare::OriginalGraphPasses");
+  GE_COMPILE_TRACE_TIMESTAMP_END(original_graph_passes, "GraphPrepare::OriginalGraphPasses");
   if (ret != SUCCESS && ret != NOT_CHANGED) {
     GELOGE(ret, "[Run][GraphPasses] optimize for preprocess failed, ret:%u.", ret);
     return ret;
@@ -2472,9 +2472,9 @@ Status GraphPrepare::PrepareOptimize() {
   names_to_passes.emplace_back("VarIsInitializedOpPass", &var_is_initialized_pass);
   names_to_passes.emplace_back("ParallelConcatStartOpPass", &parallel_concat_start_op_pass);
   names_to_passes.emplace_back("IdentityPass", &identity_pass);
-  GE_TIMESTAMP_START(names_to_passes);
+  GE_TRACE_START(names_to_passes);
   ret = ge_passes.Run(names_to_passes);
-  GE_TIMESTAMP_END(names_to_passes, "GraphPrepare::NamesToPasses");
+  GE_COMPILE_TRACE_TIMESTAMP_END(names_to_passes, "GraphPrepare::NamesToPasses");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GePasses] optimize for preprocess failed, ret:%u.", ret);
     return ret;
@@ -2499,9 +2499,9 @@ Status GraphPrepare::PrepareOptimize() {
     return INTERNAL_ERROR;
   }
 
-  GE_TIMESTAMP_START(graph_passes);
+  GE_TRACE_START(graph_passes);
   ret = graph_pass.Run(compute_graph_);
-  GE_TIMESTAMP_END(graph_passes, "GraphPrepare::GraphPasses");
+  GE_COMPILE_TRACE_TIMESTAMP_END(graph_passes, "GraphPrepare::GraphPasses");
   if (ret != SUCCESS && ret != NOT_CHANGED) {
     GELOGE(ret, "[Run][GraphPasses] optimize for preprocess failed, ret:%u.", ret);
     return ret;
@@ -2578,9 +2578,9 @@ Status GraphPrepare::ProcessBeforeInfershape() {
   NamesToPass names_to_passes;
   CondRemovePass condition_remove_pass;
   names_to_passes.emplace_back("CondRemovePass", &condition_remove_pass);
-  GE_TIMESTAMP_START(ProcessCondRemove);
+  GE_TRACE_START(ProcessCondRemove);
   auto ret = GEPass(compute_graph_).Run(names_to_passes);
-  GE_TIMESTAMP_END(ProcessCondRemove, "GraphManager::ProcessCondRemove");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ProcessCondRemove, "GraphManager::ProcessCondRemove");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Run][GEPass] optimize for OptimizeAfterMergeSubGraph failed, ret:%d.", ret);
     return ret;

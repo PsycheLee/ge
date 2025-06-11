@@ -18,7 +18,7 @@
 #include "graph/build/stream/dynamic_stream_allocator.h"
 #include "graph/build/stream_graph_optimizer.h"
 #include "common/omg_util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "graph/optimize/params.h"
 #include "graph/unfold/graph_unfolder.h"
@@ -1088,63 +1088,63 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
   }
   // Assign logical streams.
   StreamAllocator stream_allocator(compute_graph_, subgraphs_);
-  GE_TIMESTAMP_START(AssignLogicalStreams);
+  GE_TRACE_START(AssignLogicalStreams);
   GE_CHK_STATUS_RET(stream_allocator.AssignLogicalStreams(stream_max_parallel_num_, hcom_parallel_),
                     "[Assign][LogicalStreams] failed. graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(AssignLogicalStreams, "GraphBuilder::AssignLogicalStreams");
+  GE_COMPILE_TRACE_TIMESTAMP_END(AssignLogicalStreams, "GraphBuilder::AssignLogicalStreams");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMemoryAlloc);
   // Assign functional op labels.
   auto root_graph = GraphUtils::FindRootGraph(compute_graph_);
   (void)AttrUtils::GetInt(*root_graph, ATTR_MODEL_LABEL_NUM, label_num_);
 
-  GE_TIMESTAMP_START(AssignMemory);
+  GE_TRACE_START(AssignMemory);
   MemoryAssigner mem_assigner(compute_graph_);
   GE_CHK_STATUS_RET(mem_assigner.AssignMemory(mem_type_to_mem_offset_, zero_copy_mem_size_, GetHasAssignedVarMemFlag()),
                     "[Assign][Memory] Failed! graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(AssignMemory, "GraphBuilder::AssignMemory");
+  GE_COMPILE_TRACE_TIMESTAMP_END(AssignMemory, "GraphBuilder::AssignMemory");
   sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GE_TIMESTAMP_START(SetInputOutputOffset);
+  GE_TRACE_START(SetInputOutputOffset);
   PassManager io_offset_pass_manager;
   GE_CHK_STATUS_RET(
       io_offset_pass_manager.AddPass("SetInputOutputOffsetPass", new (std::nothrow) SetInputOutputOffsetPass));
   GE_CHK_STATUS_RET(io_offset_pass_manager.Run(compute_graph_), "[Set][InputOutputOffset] failed. graph:%s",
                     compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(SetInputOutputOffset, "SetInputOutputOffsetPass::Run");
+  GE_COMPILE_TRACE_TIMESTAMP_END(SetInputOutputOffset, "SetInputOutputOffsetPass::Run");
 
   // Compile single op in graph build stage
-  GE_TIMESTAMP_START(CompileSingleOp);
+  GE_TRACE_START(CompileSingleOp);
   GE_CHK_STATUS_RET(CompileSingleOp(), "[Compile][SingleOp] fail. graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(CompileSingleOp, "GraphBuilder::CompileSingleOp");
+  GE_COMPILE_TRACE_TIMESTAMP_END(CompileSingleOp, "GraphBuilder::CompileSingleOp");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kStreamAlloc);
   // Refresh real streams and insert event nodes.
-  GE_TIMESTAMP_START(RefreshRealStream);
+  GE_TRACE_START(RefreshRealStream);
   GE_CHK_STATUS_RET(stream_allocator.RefreshRealStream(stream_num_, event_num_, notify_num_),
                     "[Refresh][RealStream] failed. graph:%s", compute_graph_->GetName().c_str());
   notify_types_ = stream_allocator.GetNotifyTypes();
   GE_ASSERT_EQ(static_cast<int64_t>(notify_types_.size()), notify_num_);
   huge_streams_ = stream_allocator.GetHugeStreams();
-  GE_TIMESTAMP_EVENT_END(RefreshRealStream, "GraphBuilder::RefreshRealStream");
+  GE_COMPILE_TRACE_TIMESTAMP_END(RefreshRealStream, "GraphBuilder::RefreshRealStream");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
-  GE_TIMESTAMP_START(OptimizeStreamedWholeGraph);
+  GE_TRACE_START(OptimizeStreamedWholeGraph);
   StreamGraphOptimizer stream_graph_optimizer;
   GE_CHK_STATUS_RET(stream_graph_optimizer.OptimizeStreamedWholeGraph(compute_graph_),
                     "[Optimize][StreamedWholeGraph] fail. graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(OptimizeStreamedWholeGraph, "GraphBuilder::OptimizeStreamedWholeGraph");
+  GE_COMPILE_TRACE_TIMESTAMP_END(OptimizeStreamedWholeGraph, "GraphBuilder::OptimizeStreamedWholeGraph");
 
   GE_CHK_STATUS_RET(SaveSoftSyncOpWeight(), "[Save][Weights] Failed! graph:%s", compute_graph_->GetName().c_str());
 
-  GE_TIMESTAMP_START(MergeWeights);
+  GE_TRACE_START(MergeWeights);
   GE_CHK_STATUS_RET(MergeWeights(), "[Merge][Weights] Failed! graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(MergeWeights, "GraphBuilder::MergeWeights");
+  GE_COMPILE_TRACE_TIMESTAMP_END(MergeWeights, "GraphBuilder::MergeWeights");
 
-  GE_TIMESTAMP_START(BuildModelDef);
+  GE_TRACE_START(BuildModelDef);
   GE_CHK_STATUS_RET(BuildModelDef(model), "[Build][ModelDef] failed! graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(BuildModelDef, "GraphBuilder::BuildModelDef");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelDef, "GraphBuilder::BuildModelDef");
 
   SetModelVersion(model);
 
@@ -1171,9 +1171,9 @@ Status ModelBuilder::SaveSoftSyncOpWeight() const {
 }
 
 Status ModelBuilder::BuildModelForGetDynShapeTask(ge::Model &model_def) {
-  GE_TIMESTAMP_START(BuildModelDef);
+  GE_TRACE_START(BuildModelDef);
   GE_CHK_STATUS_RET(BuildModelDef(model_def), "[Build][ModelDef] failed!");
-  GE_TIMESTAMP_END(BuildModelDef, "GraphBuilder::BuildModelDef");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelDef, "GraphBuilder::BuildModelDef");
   SetModelVersion(model_def);
   return SUCCESS;
 }
@@ -1294,19 +1294,19 @@ void ModelBuilder::SetModelCheckAicpuAttr(ge::Model &model, std::set<std::string
 Status ModelBuilder::BuildModelForEvaluate(ModelDataInfo &model) const {
   // Assign logical streams.
   StreamAllocator stream_allocator(compute_graph_, subgraphs_);
-  GE_TIMESTAMP_START(AssignLogicalStreams);
+  GE_TRACE_START(AssignLogicalStreams);
   GE_CHK_STATUS_RET(stream_allocator.AssignLogicalStreams(stream_max_parallel_num_, hcom_parallel_),
                     "[Assign][LogicalStreams] failed. graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_END(AssignLogicalStreams, "GraphBuilder::AssignLogicalStreams");
+  GE_COMPILE_TRACE_TIMESTAMP_END(AssignLogicalStreams, "GraphBuilder::AssignLogicalStreams");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMemoryAlloc);
-  GE_TIMESTAMP_START(AssignMemory);
+  GE_TRACE_START(AssignMemory);
   MemoryAssigner mem_assigner(compute_graph_);
   std::map<uint64_t, size_t> mem_type_to_mem_offset;
   size_t zero_copy_mem_size;
   GE_CHK_STATUS_RET(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size),
                     "[Assign][Memory] Failed! graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_END(AssignMemory, "GraphBuilder::AssignMemory");
+  GE_COMPILE_TRACE_TIMESTAMP_END(AssignMemory, "GraphBuilder::AssignMemory");
   size_t graph_memory_size = 0;
   for (const auto &memory_size : mem_type_to_mem_offset) {
     graph_memory_size += memory_size.second;

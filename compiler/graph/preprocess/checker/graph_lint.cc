@@ -10,7 +10,7 @@
 #include "graph_lint.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/omg_util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/optimize/graph_optimize.h"
 #include "graph/debug/ge_attr_define.h"
@@ -148,30 +148,30 @@ graphStatus CollectReadWriteNodesByInAnchors(const std::vector<GraphLint::NodeIn
 }  // namespace
 
 graphStatus GraphLint::Initialize(const ComputeGraphPtr &root_graph) {
-  GE_TIMESTAMP_START(GraphLintInit);
+  GE_TRACE_START(GraphLintInit);
   if (root_graph->GetParentNodeBarePtr() != nullptr) {
     GELOGW("Only support verify on root graph. Current graph %s is subgraph.", root_graph->GetName().c_str());
     return GRAPH_FAILED;
   }
-  GE_TIMESTAMP_START(GraphLintInitTopoSorting);
+  GE_TRACE_START(GraphLintInitTopoSorting);
   GE_ASSERT_GRAPH_SUCCESS(root_graph->TopologicalSorting());
-  GE_TIMESTAMP_END(GraphLintInitTopoSorting, "GraphLintInitTopoSorting");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphLintInitTopoSorting, "GraphLintInitTopoSorting");
 
   // mark all rw type
-  GE_TIMESTAMP_START(GraphLintMark);
+  GE_TRACE_START(GraphLintMark);
   auto all_nodes = root_graph->GetAllNodes();
   nodes_2_rw_descs_.resize(all_nodes.size());
   GE_ASSERT_GRAPH_SUCCESS(MarkAllNodesInputRwType(all_nodes, nodes_2_rw_descs_));
-  GE_TIMESTAMP_END(GraphLintMark, "GraphLintMark");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphLintMark, "GraphLintMark");
 
   // init matrix
-  GE_TIMESTAMP_START(GraphLintGenMatrix);
+  GE_TRACE_START(GraphLintGenMatrix);
   const auto &all_subgraphs = root_graph->GetAllSubgraphs();
   graph_2_connection_matrixes_.reserve(all_subgraphs.size() + 1u);
   GE_ASSERT_GRAPH_SUCCESS(InitializeConnectionMatrix(root_graph, all_subgraphs, graph_2_connection_matrixes_));
-  GE_TIMESTAMP_END(GraphLintGenMatrix, "GraphLintGenMatrix");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphLintGenMatrix, "GraphLintGenMatrix");
 
-  GE_TIMESTAMP_END(GraphLintInit, "GraphLintInit");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphLintInit, "GraphLintInit");
   return GRAPH_SUCCESS;
 }
 
@@ -179,14 +179,14 @@ graphStatus GraphLint::Verify(const ComputeGraphPtr &root_graph) {
   GE_ASSERT_NOTNULL(root_graph);
   GE_ASSERT_GRAPH_SUCCESS(Initialize(root_graph));
 
-  GE_TIMESTAMP_START(GraphLintVerify);
+  GE_TRACE_START(GraphLintVerify);
   GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(root_graph), "There is read&write conflict among graph[%s].",
                                root_graph->GetName().c_str());
   for (const auto &subgraph : root_graph->GetAllSubgraphs()) {
     GE_WARN_ASSERT_GRAPH_SUCCESS(VerifyRwConflictPerGraph(subgraph), "There is read&write conflict among graph[%s].",
                                  subgraph->GetName().c_str());
   }
-  GE_TIMESTAMP_END(GraphLintVerify, "GraphLintVerify");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphLintVerify, "GraphLintVerify");
   return GRAPH_SUCCESS;
 }
 

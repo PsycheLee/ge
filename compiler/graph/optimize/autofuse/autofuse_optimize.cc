@@ -22,7 +22,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "mmpa/mmpa_api.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {
@@ -185,10 +185,11 @@ Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std
   }
   GE_ASSERT_SUCCESS(PreProcess(compute_graph));
   PassManager graph_pass_for_autofuse;
-  GE_TIMESTAMP_START(Symbolize);
+  GE_TRACE_START(Symbolize);
   GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
                           compute_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") +
+                                 compute_graph->GetName()).c_str());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
 

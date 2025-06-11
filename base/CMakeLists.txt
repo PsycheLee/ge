@@ -196,6 +196,7 @@ target_include_directories(ge_common PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}
     ${METADEF_DIR}/inc
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_common PRIVATE
@@ -256,6 +257,7 @@ target_include_directories(ge_common_base PRIVATE
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${METADEF_DIR}
     ${METADEF_DIR}/inc
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_common_base PRIVATE
@@ -326,6 +328,7 @@ target_include_directories(ge_common_static PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_libraries(ge_common_static PRIVATE
@@ -374,6 +377,7 @@ target_include_directories(ge_common PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_common PRIVATE
@@ -434,6 +438,7 @@ target_include_directories(ge_common_base PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_common_base PRIVATE
@@ -541,6 +546,7 @@ target_include_directories(ge_common_stub PRIVATE
     ${AIR_CODE_DIR}/inc/framework
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
+    ${ASCGEN_DIR}/inc
 )
 
 target_link_options(ge_common_stub PRIVATE

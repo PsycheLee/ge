@@ -11,7 +11,7 @@
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "framework/common/types.h"
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "graph/utils/type_utils.h"
 #include "graph/operator_factory_impl.h"
@@ -127,7 +127,7 @@ Status FileConstantSliceUtils::GetSliceInfo(const OpDescPtr &tp_op_desc, const s
 }
 
 Status FileConstantSliceUtils::ConvertSlicedConstToFileConst(const NodePtr &node, const std::string &shard_info) {
-  GE_TIMESTAMP_START(ConvertSlicedConstToFileConst);
+  GE_TRACE_START(ConvertSlicedConstToFileConst);
   GE_ASSERT_SUCCESS(FileConstantUtils::ConvertConstToFileConst(node),
                     "Failed to convert sliced const to fileconstant, node:%s", node->GetName().c_str());
   if (!shard_info.empty()) {
@@ -136,7 +136,7 @@ Status FileConstantSliceUtils::ConvertSlicedConstToFileConst(const NodePtr &node
     GE_CHECK_NOTNULL(external_weight_manager);
     external_weight_manager->SaveSlicedFileConstantInfo(shard_info, fileconstant_info);
   }
-  GE_TIMESTAMP_EVENT_END(ConvertSlicedConstToFileConst, "FileConstantSliceUtils::ConvertSlicedConstToFileConst");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ConvertSlicedConstToFileConst, "FileConstantSliceUtils::ConvertSlicedConstToFileConst");
   return SUCCESS;
 }
 }  // namespace tp
