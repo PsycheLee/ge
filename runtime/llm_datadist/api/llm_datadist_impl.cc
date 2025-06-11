@@ -226,8 +226,7 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
   }
   init_options[llm::LLM_OPTION_ROLE] = role_str.c_str();
   ge::AscendString local_rank_info;
-  constexpr const char kRankInfo[] = "llm.LocalRankInfo"; // under review
-  const auto &rank_it = init_options.find(kRankInfo);
+  const auto &rank_it = init_options.find(llm_datadist::OPTION_LOCAL_COMM_RES);
   if (rank_it != init_options.cend()) {
     local_rank_info = rank_it->second;
   }
@@ -484,6 +483,7 @@ Status LlmDataDist::LlmDataDistImpl::PullKvBlocks(const CacheIndex &src_cache_in
                                                   const vector<uint64_t> &src_blocks,
                                                   const vector<uint64_t> &dst_blocks,
                                                   const KvCacheExtParam &dst_param) {
+  (void) dst_param;
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
                          llm::PullCacheParam pull_cache_param{};
@@ -503,6 +503,7 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
                                                  uint32_t batch_index,
                                                  int64_t size,
                                                  const KvCacheExtParam &ext_param) {
+  (void) ext_param;
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
   GE_CHK_BOOL_RET_STATUS((size == -1) || (size > 0),

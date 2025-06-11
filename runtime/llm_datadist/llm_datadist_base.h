@@ -29,81 +29,126 @@ class LLMDataDistBase {
 
   virtual ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                                   const int32_t timeout = -1) {
+	(void) clusters;
+	(void) rets;
+	(void) timeout;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                                     const int32_t timeout = -1, bool force_flag = false) {
+	(void) clusters;
+	(void) rets;
+	(void) timeout;
+	(void) force_flag;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status AllocateCache(const CacheDesc &cache_desc,
                                    Cache &cache,
                                    const std::vector<CacheKey> &cache_keys = {}) {
-     return ge::UNSUPPORTED;
+	(void) cache_desc;
+	(void) cache;
+	(void) cache_keys;
+    return ge::UNSUPPORTED;
   }
 
   virtual ge::Status DeallocateCache(int64_t cache_id) {
+	(void) cache_id;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) {
+	(void) cache_id;
+	(void) cache_key;
+	(void) pull_cache_param;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status PullBlocks(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) {
+	(void) cache_id;
+	(void) cache_key;
+	(void) pull_cache_param;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status CopyCache(const CacheEntry &src_cache_entry, const CacheEntry &dst_cache_entry,
                                const CopyCacheParam &copy_cache_param, const std::vector<int32_t> &device_ids) {
+	(void) src_cache_entry;
+	(void) dst_cache_entry;
+	(void) copy_cache_param;
+	(void) device_ids;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options) {
+	(void) role;
+	(void) options;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                                 const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
+	(void) src;
+	(void) dst;
+	(void) block_size;
+	(void) type;
+	(void) block_mapping;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status Link(std::string &cluster_name,
                           const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id) {
+	(void) cluster_name;
+	(void) cluster2rank;
+	(void) rank_table;
+	(void) comm_id;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status Unlink(uint64_t comm_id) {
+	(void) comm_id;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) {
+	(void) comm_id;
+	(void) status;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status RegisterCache(const CacheDesc &cache_desc, Cache &cache, const std::vector<CacheKey> &cache_keys = {}) {
+	(void) cache_desc;
+	(void) cache;
+	(void) cache_keys;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status RemoveCacheKey(const CacheKey &cache_key) {
+	(void) cache_key;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status CopyCache(const CopyCacheParam &copy_cache_param) {
+	(void) copy_cache_param;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status CheckCapacity(const size_t seq_len) {
+	(void) seq_len;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                                    const TransferBlockConfig &transfer_block_config) {
+	(void) task_id;
+	(void) transfer_cache_config;
+	(void) transfer_block_config;
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status UnregisterCache(int64_t cache_id) {
+	(void) cache_id;
     return ge::UNSUPPORTED;
   }
 };

@@ -15,6 +15,7 @@
 
 namespace llm {
 ge::Status LLMDataDistV3::LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  (void) options;
   return ge::SUCCESS;
 }
 
@@ -23,11 +24,15 @@ void LLMDataDistV3::LLMDataDistFinalize() {
 }
 
 ge::Status LLMDataDistV3::UnregisterCache(int64_t cache_id) {
+  (void) cache_id;
   return ge::SUCCESS;
 }
 
 ge::Status LLMDataDistV3::RegisterCache(const CacheDesc &cache_desc, Cache &cache,
                                         const std::vector<CacheKey> &cache_keys) {
+  (void) cache_desc;
+  (void) cache;
+  (void) cache_keys;
   return ge::SUCCESS;
 }
 }  // namespace llm

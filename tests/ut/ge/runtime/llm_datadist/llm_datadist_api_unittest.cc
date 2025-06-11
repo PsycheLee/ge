@@ -552,7 +552,7 @@ TEST_F(LlmDataDistUTest, RegisterKvCache) {
   LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
   std::map<AscendString, AscendString> options;
   options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.LocalRankInfo"] = "mock";
+  options["llm.LocalCommRes"] = "mock";
 
   EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
 
@@ -579,7 +579,7 @@ TEST_F(LlmDataDistUTest, UnregisterKvCache) {
   LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
   std::map<AscendString, AscendString> options;
   options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.LocalRankInfo"] = "mock";
+  options["llm.LocalCommRes"] = "mock";
 
   EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
 
