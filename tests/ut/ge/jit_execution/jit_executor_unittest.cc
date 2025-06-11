@@ -116,7 +116,7 @@ TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
  *        |
  *    netoutput
  */
-TEST_F(JitExecutorUT, Run_Success) {
+TEST_F(JitExecutorUT, Run_DynamicShape_NoSlice_Success) {
   // 1 准备构造jit executor的入参
   uint64_t session_id = 0;
   InnerSession inner_session(session_id, {});
@@ -162,7 +162,62 @@ TEST_F(JitExecutorUT, Run_Success) {
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+/*
+ * 构造一个最简单的图，该图无切分机会
+ *       data
+ *        |
+ *       relu
+ *        |
+ *       relu1
+ *        |
+ *    netoutput
+ */
+TEST_F(JitExecutorUT, Run_StaticShape_NoSlice_Success) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodesStaticShape();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
 
+  // 3 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 4 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{tensor};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+
+  // 5 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
 /**
  *      data0
  *        |

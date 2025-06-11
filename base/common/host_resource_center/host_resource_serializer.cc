@@ -287,8 +287,10 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(const HostResourceCent
   shared_ptr<optiling::utils::OpRunInfo> op_run_info;
   while (pos < tiling_header->data_len) {
     GE_ASSERT_TRUE(pos + kTLLen <= tiling_header->data_len, "Tiling data bin is incomplete.");
-    const TilingSerializeType serialize_type = static_cast<TilingSerializeType>(head[pos]);
-    pos++;
+    const uint8_t type_val = head[pos++];
+    GE_ASSERT_TRUE(type_val <= static_cast<uint8_t>(TilingSerializeType::kTilingIds), "Type val [%u] is invalid.",
+                   type_val);
+    const auto serialize_type = static_cast<TilingSerializeType>(type_val);
     const uint32_t len = *PtrToPtr<uint8_t, uint32_t>(&head[pos]);
     pos += sizeof(uint32_t);
     GE_ASSERT_TRUE(pos + len <= tiling_header->data_len);
@@ -310,7 +312,8 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(const HostResourceCent
         GE_ASSERT_NOTNULL(op_run_info);
         const uint32_t cnt = static_cast<uint32_t>(len / sizeof(TilingId));
         const TilingId *tiling_id = PtrToPtr<uint8_t, TilingId>(&head[pos]);
-        for (uint32_t i = 0U; i < cnt; ++i) {
+        uint32_t i = 0U;
+        while (i++ < cnt) {
           std::shared_ptr<HostResource> host_resource = MakeShared<TilingResource>(op_run_info);
           GE_ASSERT_NOTNULL(host_resource);
           GE_ASSERT_SUCCESS(tiling_resource_manager->RecoverResource(*tiling_id, host_resource),

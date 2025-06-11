@@ -218,8 +218,8 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   GE_ASSERT_NOTNULL(get_tiling_cache_key);
   *get_tiling_cache_key_handle = get_tiling_cache_key;
 
-  // todo 兼容上库先不校验是否为空
   auto tiling_parse = mmDlsym(handle, "TilingParse");
+  GE_ASSERT_NOTNULL(tiling_parse);
   *tiling_parse_handle = tiling_parse;
 
   return ge::GRAPH_SUCCESS;

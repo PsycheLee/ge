@@ -65,6 +65,31 @@ UniqueGraphPtr JitShareGraph::AllNormalNodes() {
                    "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
   return es_graph.Build();
 }
+
+/**
+ *      data
+ *        |
+ *       relu
+ *        |
+ *       relu1
+ *        |
+ *    netoutput
+ **/
+UniqueGraphPtr JitShareGraph::AllNormalNodesStaticShape() {
+  es::Graph es_graph("test_graph");
+  auto data = es_graph.CreateInput(0, "data", DATA);
+  data.SetShape({2, 3, 3, 2});
+  auto relu = es::Relu(data);
+  auto relu1 = es::Relu(relu);
+  es_graph.SetOutput(relu1, 0);
+  AddCompileResult(relu.GetEsbTensor()->GetProducer(), true,
+                   "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
+                   "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
+  AddCompileResult(relu1.GetEsbTensor()->GetProducer(), true,
+                   "{\"vars\": {\"srcFormat\": \"NCHW\", \"dstFormat\": \"NC1HWC0\", \"dType\": \"float16\", "
+                   "\"ub_size\": 126464, \"block_dim\": 32, \"input_size\": 0, \"hidden_size\": 0, \"group\": 1}}");
+  return es_graph.Build();
+}
 /**
  *      data
  *        |

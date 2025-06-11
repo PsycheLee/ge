@@ -15,6 +15,7 @@ using UniqueGraphPtr = std::unique_ptr<Graph>;
 struct JitShareGraph {
   static void AddCompileResult(const ge::NodePtr &node, bool atomic, const char *compile_info_json);
   static UniqueGraphPtr AllNormalNodes();
+  static UniqueGraphPtr AllNormalNodesStaticShape();
   static UniqueGraphPtr OneUniqueNode();
   static UniqueGraphPtr OneReshapeNode();
   static UniqueGraphPtr OneReshapeNodeTwoRelu();

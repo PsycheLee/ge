@@ -132,8 +132,14 @@ class OpTask {
   virtual size_t GetHostMemInputDataOffsetInIoAddr() const { return 0U; }
   virtual size_t GetInputAddrAlignBytes() const { return kAlignBytes4; }
   bool IsArgsExtendedForHostMemInput() const { return extend_args_for_host_input_; }
-  virtual void SetPlatform(fe::PlatFormInfos &platform_infos) {
-    (void)platform_infos;
+  void SetPlatform(fe::PlatFormInfos platform_infos) {
+    platform_infos_ = std::move(platform_infos);
+  }
+  fe::PlatFormInfos &MutablePlatform() {
+    return platform_infos_;
+  }
+  const fe::PlatFormInfos &GetPlatform() const {
+    return platform_infos_;
   }
   virtual void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) {
     (void)space_registries;
@@ -174,6 +180,7 @@ class OpTask {
   std::unique_ptr<AtomicAddrCleanOpTask> atomic_task_;
   uint32_t task_id_;
   uint32_t stream_id_;
+  fe::PlatFormInfos platform_infos_ = {};
 };
 
 struct ArgItemOffset {
@@ -223,10 +230,6 @@ class TbeOpTask : public OpTask {
   bool IsSupportHostMemInputOptimize() const override { return true; }
   size_t GetHostMemInputDataOffsetInIoAddr() const override { return args_item_offsets_.host_input_data_offset; }
   void UpdateArgsItemOffset(const size_t io_size, const size_t workspace_addr_size, size_t &arg_size);
-  // for soft sync op
-  void SetPlatform(fe::PlatFormInfos &platform_infos) override {
-    platform_infos_ = platform_infos;
-  }
   void SetSpaceRegistries(const std::shared_ptr<gert::OpImplSpaceRegistryArray> &space_registries) override {
     space_registries_ = space_registries;
   }
@@ -289,7 +292,6 @@ class TbeOpTask : public OpTask {
   StreamResource *stream_resource_ = nullptr;
 
   std::vector<void *> workspaces_;
-  fe::PlatFormInfos platform_infos_ = {};
   std::shared_ptr<gert::OpImplSpaceRegistryArray> space_registries_;
 
   uint64_t tiling_key_ = 0U;
