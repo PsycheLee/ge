@@ -265,6 +265,7 @@ const std::map<int64_t, std::string> kOpImplIntToStr{
 
 constexpr const char* kComLevelO1Opt = "fe_compile_o1_opt";
 constexpr const char* kComLevelO3Opt = "fe_compile_o3_opt";
+constexpr const char* kForbiddenPass = "forbidden_close_pass";
 
 constexpr const char* kDyInputsIndexes = "_dynamic_inputs_indexes";
 constexpr const char* kDyOutputsIndexes = "_dynamic_outputs_indexes";
