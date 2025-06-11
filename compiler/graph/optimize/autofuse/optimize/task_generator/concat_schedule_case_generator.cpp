@@ -133,7 +133,7 @@ Status ConcatFusionCaseGenerator::SplitConcats(ascir::HintGraph &owner_graph,
   std::vector<ConcatGroupPartitioner::ConcatGroup> groups;
   ConcatGroupPartitioner partitioner(concat_node, concat_dim);
   GE_ASSERT_SUCCESS(partitioner.PartitionGroups(groups));
-  if (groups.size() == 1U) {
+  if (groups.size() <= 1U) {
     return ge::SUCCESS;
   }
   const auto &all_in_data_anchors = concat_node->GetAllInDataAnchors();
