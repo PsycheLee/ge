@@ -766,7 +766,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
  }
  
  bool TilingCodeGenImpl::HitSmallShapePattern(ArgsManager &args_manager) const {
-   auto hardware_cons = args_manager.GetTotalHardwareCons(config_.do_variable_replace);
+   auto hardware_cons = args_manager.GetTotalHardwareCons(false);
    // 仅对vv融合做优化，涉及cube类不做此优化，另外ub或者多核约束缺失的不做优化
    if ((hardware_cons.find(HardwareDef::UB) == hardware_cons.end()) ||
        (hardware_cons.find(HardwareDef::CORENUM) == hardware_cons.end()) ||
