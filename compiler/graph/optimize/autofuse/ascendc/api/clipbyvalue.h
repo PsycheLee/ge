@@ -219,14 +219,17 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
 
 // 场景4， x，min，max都是scalar
 template <typename T>
-inline __aicore__ void ClipByValue(T &dst, const T &src_x, const T &src_min, const T &src_max)
+inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const T &src_x, const T &src_min, const T &src_max)
 {
-    if (src_x < src_min) {
-        dst = src_min;
-    } else if (src_x > src_max) {
-        dst = src_max;
-    } else {
-        dst = src_x;
-    }
+  T val;
+  uint32_t count = dst.GetSize();
+  if (src_x < src_min) {
+    val = src_min;
+  } else if (src_x > src_max) {
+    val = src_max;
+  } else {
+    val = src_x;
+  }
+  AscendC::Duplicate(dst, val, count);
 }
 #endif // __ASCEND_API_CLIP_BY_VALUE_H__

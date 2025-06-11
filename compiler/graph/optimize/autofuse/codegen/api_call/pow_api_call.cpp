@@ -67,7 +67,13 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
     } else {
       ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
     }
-    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    if (x1_is_scalar_scene) {
+      // x1为scalar, cnt为x2.actual_size
+      ss << x2.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      // x2为scalar或都为tensor的场景, cnt以x1.actual_size为准
+      ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    }
     result = ss.str();
     return ge::SUCCESS;
 }

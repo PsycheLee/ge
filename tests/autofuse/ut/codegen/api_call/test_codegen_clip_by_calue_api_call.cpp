@@ -525,7 +525,7 @@ TEST(CodegenKernel, ClipByValueWithAllInputAreScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "ClipByValue(local_3[0], scalar_0, scalar_1, scalar_2, scalar_0_actual_size, tmp_buf);\n"
+      "ClipByValue(local_3[0], scalar_0, scalar_1, scalar_2);\n"
   });
 }
 
@@ -686,6 +686,6 @@ TEST(WhereApiCallTest, ClipByValueWithAllInputAreUbScalar) {
   call.Generate(tpipe, current_axis, result);
   std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
-      "ClipByValue(local_3[0], (float)local_0_ub_scalar, (float)local_1_ub_scalar, (float)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
+      "ClipByValue(local_3[0], (float)local_0_ub_scalar, (float)local_1_ub_scalar, (float)local_2_ub_scalar);\n"
   });
 }

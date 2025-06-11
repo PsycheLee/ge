@@ -18,7 +18,7 @@
 namespace ge {
 namespace {
 static const std::unordered_map<std::string, std::string> kTypeToGroup = {
-    {kCastType, kCastType}, {kLoadType, kLoadType}, {kScalarType, kScalarType}, {kStoreType, kStoreType}};
+    {kCastType, kCastType}, {kLoadType, kLoadType}, {kGatherType, kGatherType}, {kScalarType, kScalarType}, {kStoreType, kStoreType}};
 
 static const std::unordered_map<std::string, std::string> kBlackList1 = {
     {kDataType, kDataType},           {kLoadType, kLoadType},     {kScalarType, kScalarType},
@@ -480,6 +480,11 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     GE_ASSERT_SUCCESS(CastNodeProc(asc_graph, node));
   }
   for (const auto &node : type_to_nodes[kLoadType]) {
+    bool is_need_insert_cast = false;
+    GE_ASSERT_SUCCESS(IsNeedInsertCastAfterLoad(node, is_need_insert_cast));
+    GE_ASSERT_SUCCESS(InsertCastToIncreasePrecision(asc_graph, node, is_need_insert_cast));
+  }
+  for (const auto &node : type_to_nodes[kGatherType]) {
     bool is_need_insert_cast = false;
     GE_ASSERT_SUCCESS(IsNeedInsertCastAfterLoad(node, is_need_insert_cast));
     GE_ASSERT_SUCCESS(InsertCastToIncreasePrecision(asc_graph, node, is_need_insert_cast));

@@ -74,54 +74,81 @@ struct ClipByValueCase4InputParam {
 
 template <typename T>
 struct ClipByValueCase5InputParam {
-  T y;
-  T exp;
+  T *y{};
+  T *exp{};
   T src0;
   T src1;
   T src2;
+  uint32_t size{0};
   BinaryRepeatParams a;
 };
 
 class TestApiClipByValueUT : public testing::Test {
  protected:
   // =======================================Case5========================================
- 
+
+  template <typename T>
+  static uint32_t ValidCase5(ClipByValueCase5InputParam<T> &param) {
+    uint32_t diff_count = 0;
+    for (uint32_t i = 0; i < param.size; i++) {
+      if (param.y[i] != param.exp[i]) {
+        diff_count++;
+      }
+    }
+    return diff_count;
+  }
+
   template <typename T>
   static void CreateCase5Input(ClipByValueCase5InputParam<T> &param) {
+    // 构造测试输入和预期结果
+    param.y = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
+    param.exp = static_cast<T *>(AscendC::GmAlloc(sizeof(T) * param.size));
+
     int input_range = 10;
     std::mt19937 eng(1);                                         // Seed the generator
     std::uniform_int_distribution distr(0, input_range);  // Define the range
 
-    auto input = distr(eng);  // Use the secure random number generator
-    param.src0 = input;
+    auto src0 = distr(eng);  // Use the secure random number generator
     auto src1 = distr(eng);  // Use the secure random number generator
     auto src2 = distr(eng);  // Use the secure random number generator
-    if (src1 < src2) {
-      param.src1 = src1; // Min
-      param.src2 = src2; // Max
+
+    param.src0 = src0;
+    param.src1 = src1;
+    param.src2 = src2;
+
+    if (src0 < src1) {
+      for (int i = 0; i < param.size; i++) {
+        param.exp[i] = param.src1;
+      }
+    } else if (src0 > src2){
+      for (int i = 0; i < param.size; i++) {
+        param.exp[i] = param.src2;
+      }
     } else {
-      param.src1 = src2; // Min
-      param.src2 = src1; // Max
+      for (int i = 0; i < param.size; i++) {
+        param.exp[i] = param.src0;
+      }
     }
-      
-    if ((T)input < param.src1) {
-      param.exp = param.src1;
-    } else if ((T)input > param.src2){
-      param.exp = param.src2;
-    } else {
-      param.exp = input;
-    }
-    
   }
 
   template <typename T>
   static void InvoClipByValueCase5Kernel(ClipByValueCase5InputParam<T> &param) {
-    ClipByValue(param.y, param.src0, param.src1, param.src2);
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, ybuf, tmp;
+    tpipe.InitBuffer(ybuf, sizeof(T) * param.size);
+    tpipe.InitBuffer(tmp, TMP_UB_SIZE);
+
+    LocalTensor<T> l_y = ybuf.Get<T>();
+    LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
+
+    ClipByValue(l_y, param.src0, param.src1, param.src2);
+    UbToGm(param.y, l_y, param.size);
   }
 
   template <typename T>
-  static void ClipByValueCase5Test() {
+  static void ClipByValueCase5Test(uint32_t size) {
     ClipByValueCase5InputParam<T> param{};
+    param.size = size;
 
     CreateCase5Input(param);
 
@@ -132,16 +159,9 @@ class TestApiClipByValueUT : public testing::Test {
     AscendC::SetKernelMode(KernelMode::AIV_MODE);
     ICPU_RUN_KF(kernel, 1);
 
-    if (param.src0 < param.src1) {
-        param.y = param.src1;
-    } else if (param.src0 > param.src2) {
-        param.y = param.src2;
-    } else {
-        param.y = param.src0;
-    }
-
     // 验证结果
-    EXPECT_EQ(param.y, param.exp);
+    uint32_t diff_count = ValidCase5(param);
+    EXPECT_EQ(diff_count, 0);
   }
   // =======================================Case4========================================
   template <typename T>
@@ -544,9 +564,10 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case4) {
   ClipByValueCase4Test<half>(528);
   ClipByValueCase4Test<half>(4112);
 }
+
 TEST_F(TestApiClipByValueUT, ClipByValue_case5) {
-  ClipByValueCase5Test<float>();
-  ClipByValueCase5Test<half>();
+  ClipByValueCase5Test<half>(256);
+  ClipByValueCase5Test<float>(256);
 }
 
 // TEST_F(TestApiClipByValueUT, ClipByValue_case3) {
@@ -555,8 +576,4 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case5) {
 // TEST_F(TestApiClipByValueUT, ClipByValue_case4) {
 //   ClipByValueCase4Test<half>(256);
 // }
-// TEST_F(TestApiClipByValueUT, ClipByValue_case5) {
-//   ClipByValueCase5Test<half>(256);
-// }
-
 }  // namespace ge

@@ -79,11 +79,15 @@ Status ClipByValueApiCall::Generate(const TPipe &tpipe,
       ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
     }
     if (x3_is_scalar_scene) {
-      ss << x3_scalar << ", ";  // 输入3
+      ss << x3_scalar;  // 输入3
     } else {
-      ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], ";  // 输入3
+      ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "]";  // 输入3
     }
-    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    if (!(x1_is_scalar_scene && x2_is_scalar_scene && x3_is_scalar_scene)) {
+      ss << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      ss << ");" << std::endl;
+    }
     result = ss.str();
     return ge::SUCCESS;
 }
