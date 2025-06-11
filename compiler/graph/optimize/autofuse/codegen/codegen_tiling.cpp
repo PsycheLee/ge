@@ -379,21 +379,26 @@ std::string TilingLib::GenSavePGOSearchTilingDataFunc(const ascir::FusedSchedule
   ss << "    out_file << sizeof(it->block_dim) << \" \" << it->block_dim << \";\";" << std::endl;
   ss << "    out_file << sizeof(it->corenum) << \" \" << it->corenum << \";\";" << std::endl;
   ss << "    out_file << sizeof(it->ub_size) << \" \" << it->ub_size << \";\";" << std::endl;
-  ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
   ss << "    out_file << sizeof(it->hbm_size) << \" \" << it->hbm_size << \";\";" << std::endl;
 
-  for (auto schedule_results : fused_schedule_result.node_idx_to_scheduled_results){
-    auto results_size = schedule_results.size();
-    for (auto i = 0; i < results_size; i++) {
-      auto group_size = schedule_results[i].schedule_groups.size();
-      if (results_size == 1 && group_size == 1) {
-        GenSavePGOSingleGroup(schedule_results[i].schedule_groups[0], ss);
-      } else {
-        GenSavePGOProcessMultiGroup(i, schedule_results[i].schedule_groups, ss);
+  if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1)) {
+    ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
+    GenSavePGOSingleGroup(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss);
+  } else {
+    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
+      std::string tiling_key_name = "graph" + std::to_string(i) + "_tiling_key";
+      ss << "    out_file << sizeof(it->" << tiling_key_name << ") << \" \" << it->" << tiling_key_name << " << \";\";" << std::endl;
+    }
+    for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
+      auto schedule_results = fused_schedule_result.node_idx_to_scheduled_results[i];
+      auto results_size = schedule_results.size();
+      for (auto j = 0; j < results_size; j++) {
+        GenSavePGOProcessMultiGroup(i, j, schedule_results[j].schedule_groups, ss);
       }
     }
   }
-
   ss << "    out_file << std::endl;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  out_file.close();" << std::endl;
@@ -421,13 +426,13 @@ void TilingLib::GenSavePGOSingleGroup(const ascir::ScheduleGroup& schedule_group
   }
 }
 
-void TilingLib::GenSavePGOProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+void TilingLib::GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_id,
+                                            const std::vector<ascir::ScheduleGroup> &schedule_groups,
                                             std::stringstream &ss) const {
   const std::string &class_name = "TilingData";
   for (uint64_t i = 0; i < schedule_groups.size(); i++) {
-    std::stringstream struct_name;
-    struct_name << "ScheduleResult" << std::to_string(pos) << "G" << std::to_string(i);
-    std::string filed_name = CamelToLowerSneak(struct_name.str() + class_name);
+    std::string filed_name = "graph" + std::to_string(graph_id) + "_result" + std::to_string(result_id)
+                              + "_g" + std::to_string(i) + "_tiling_data";
     std::unordered_set<std::string> size_var_names;
     ss << "    out_file << sizeof(it->" + filed_name + ".block_dim) << \" \" << it->" + filed_name +
               ".block_dim << \";\";"

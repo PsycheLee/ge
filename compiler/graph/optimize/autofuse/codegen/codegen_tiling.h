@@ -49,7 +49,7 @@ namespace codegen {
     std::string GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;
     void GenSavePGOSingleGroup(const ascir::ScheduleGroup& schedule_group, std::stringstream& ss) const;
-    void GenSavePGOProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups,
+    void GenSavePGOProcessMultiGroup(uint64_t graph_id, uint64_t result_id, const std::vector<ascir::ScheduleGroup> &schedule_groups,
                                      std::stringstream &ss) const;
     std::string GenExternTilingFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                     const std::map<std::string, std::string> &shape_info,

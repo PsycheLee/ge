@@ -362,7 +362,7 @@ TEST_F(TestCodegenTiling, GenSavePGOProcess_MultiGroup) {
     ss << "    out_file << sizeof(it->tiling_key) << \" \" << it->tiling_key << \";\";" << std::endl;
     ss << "    out_file << sizeof(it->hbm_size) << \" \" << it->hbm_size << \";\";" << std::endl;
     std::vector<ascir::ScheduleGroup> schedule_groups = {sch_groups0, sch_groups1};
-    this->GenSavePGOProcessMultiGroup(0, schedule_groups, ss);
+    this->GenSavePGOProcessMultiGroup(0, 0, schedule_groups, ss);
   }
   catch (...) {
       gen_success = false;

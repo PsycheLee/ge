@@ -101,13 +101,18 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
     }
     for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
       ss << "  TILING_DATA_FIELD_DEF(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
+      if (i < (fused_schedule_result.node_idx_to_scheduled_results.size() - 1U)) {
+        ss << std::endl;
+      }
     }
     return ss.str();
   }
 
   // const模式
   std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "hbm_size"};
-  if (is_group) {
+  if (is_group || ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
+        (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
+        (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
     common_tiling_fileds.push_back("tiling_key");
   } else {
     for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
@@ -145,20 +150,24 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
   ss1 << GetCommonTilingField(false, fused_schedule_result) << std::endl;
-  for (size_t i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
-    auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
-    uint64_t results_size = scheduled_results.size();
-    for (uint64_t j = 0; j < results_size; j++) {
-      uint64_t group_size = scheduled_results[j].schedule_groups.size();
-      if (results_size == 1 && group_size == 1) {
-        this->ProcessSingleGroup(scheduled_results[j].schedule_groups[0], ss1);
-        GELOGI("TilingCaseId:ProcessSingleGroup\n");
-      } else {
+
+  if ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
+      (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1)) {
+    this->ProcessSingleGroup(fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups[0], ss1);
+    GELOGI("TilingCaseId:ProcessSingleGroup\n");
+  } else {
+    for (size_t i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++) {
+      auto scheduled_results = fused_schedule_result.node_idx_to_scheduled_results[i];
+      uint64_t results_size = scheduled_results.size();
+      for (uint64_t j = 0; j < results_size; j++) {
+        uint64_t group_size = scheduled_results[j].schedule_groups.size();
         this->ProcessMultiGroup(j, i, scheduled_results[j].schedule_groups, ss1, ss2);
         GELOGI("TilingCaseId:ProcessMultiGroup\n");
       }
     }
   }
+
   ss1 << this->ClassEnd() << std::endl;
   ss1 << std::endl;
 
