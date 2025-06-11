@@ -26,6 +26,7 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "ascend_graph_code_dumper.h"
 #include "graph/ge_context.h"
+#include "post_process/post_process_util.h"
 
 namespace ge {
 namespace {
@@ -231,14 +232,12 @@ NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr
   return new_node;
 }
 
-Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output) {
-  std::function<void(ge::Node*)> deleter = [](ge::Node*) {
-  };
-  NodePtr node(node_ptr, deleter);
+Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output, bool isHash,
+                                         const CounterPtr &counter) {
+  NodePtr node(node_ptr, [](ge::Node *) {});
   ComputeGraphPtr compute_graph;
   // 给ascbackend node创建子图
-  compute_graph =
-      ComGraphMakeShared<ComputeGraph>(node->GetName());
+  compute_graph = ComGraphMakeShared<ComputeGraph>(node->GetName());
   GE_ASSERT_NOTNULL(compute_graph);
 
   if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
@@ -247,11 +246,13 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     std::vector<std::pair<ge::NodePtr, int32_t>> pre_nodes;
     GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(compute_graph, new_node, node->GetAllInDataAnchorsSize(),
                                                         pre_nodes, false));
-
     std::vector<uint32_t> node_output_index;
     GE_ASSERT_SUCCESS(GetNodeOutputIndex(node, node_output_index));
     GE_ASSERT_SUCCESS(
         BackendUtils::CreateSubGraphOutput(compute_graph, new_node, node->GetOutDataNodesSize(), node_output_index));
+    if (isHash) {
+      GE_ASSERT_SUCCESS(RenameInputAndOutputForGraph(compute_graph, new_node, counter));
+    }
   } else if (node->GetType() == kFusedAscBackendType) {
     auto fused_compute_graph = BackendUtils::GetNodeFusedComputeGraph(node);
     GE_ASSERT_NOTNULL(fused_compute_graph);
@@ -271,7 +272,6 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
       GE_ASSERT_NOTNULL(new_node);
       all_new_nodes[new_node->GetName()] = new_node;
     }
-
     for (const auto &src_node : fused_compute_graph->GetDirectNode()) {
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RelinkGraphEdges(src_node, "", all_new_nodes));
     }
@@ -279,8 +279,10 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     GELOGD("node %s(%s) no need serialize.", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
   }
-  AutofuseUtils::DumpGraphToOnnx(*compute_graph, kPostProcessDir, compute_graph->GetName() + "_serialize");
-  compute_graph->Dump();
+  if (!isHash) {
+    AutofuseUtils::DumpGraphToOnnx(*compute_graph, kPostProcessDir, compute_graph->GetName() + "_serialize");
+    compute_graph->Dump();
+  }
   // 序列化并打包compute graph, output symbol shape and symbol source info
   GE_ASSERT_SUCCESS(SerializeAndPackComputeGraph(compute_graph, node, output));
   return SUCCESS;
@@ -347,4 +349,135 @@ Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32
   return SUCCESS;
 }
 
+Status ReplaceNodeNameWithType(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter) {
+  auto name = node->GetName();
+  std::string new_name;
+  std::string delimiter = "/";
+  new_name += node->GetOwnerComputeGraph()->GetName() + delimiter;
+  // 分别用节点类型替换节点名
+  auto findNode = graph->FindNode(name);
+  GE_ASSERT_NOTNULL(findNode, "node:%s(%s), origin_graph name:%s, copy_graph name:%s", node->GetName().c_str(),
+                    node->GetType().c_str(), graph->GetName().c_str(), node->GetOwnerComputeGraph()->GetName().c_str());
+  new_name += findNode->GetType();
+  // 保证名字唯一
+  if (counter) {
+    new_name += "_" + std::to_string(counter->NextId());
+  }
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  op_desc->SetName(new_name);
+  auto asc_node = std::dynamic_pointer_cast<AscNode>(node);
+  if (asc_node) {
+    // 如果是AscNode，同时修改属性名
+    asc_node->attr.name = new_name;
+  }
+  return SUCCESS;
+}
+
+Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &graph) {
+  // 当前先手动补充符号化属性
+  const auto node_op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(node_op_desc);
+  for (size_t index = 0U; index < node_op_desc->GetAllOutputsDescPtr().size(); ++index) {
+    auto output_desc = node_op_desc->MutableOutputDesc(index);
+    auto node_attr = output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    if (node_attr != nullptr) {
+      continue;
+    }
+    auto origin_node = graph->FindNode(node->GetName());
+    GE_ASSERT_NOTNULL(origin_node);
+    const auto origin_op_desc = origin_node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(origin_op_desc);
+    GE_ASSERT_TRUE(index < origin_op_desc->GetAllOutputsDescSize(), "index %d is over origin node output desc size %zu",
+                   index, origin_op_desc->GetAllOutputsDescSize());
+    auto &origin_output_desc = origin_op_desc->GetOutputDesc(index);
+    const auto origin_attr = origin_output_desc.GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto dst_attr = output_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(dst_attr);
+    dst_attr->symbolic_tensor.MutableOriginSymbolShape() = origin_attr->symbolic_tensor.GetOriginSymbolShape();
+    if (origin_attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
+      auto symbolic_value = std::make_unique<std::vector<Expression>>(*origin_attr->symbolic_tensor.GetSymbolicValue());
+      if (symbolic_value != nullptr) {
+        dst_attr->symbolic_tensor.SetSymbolicValue(std::move(symbolic_value));
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status ReplaceNodeNameWithTypeForAscGraph(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter) {
+  auto origin_node = graph->FindNode(node->GetName());
+  GE_ASSERT_NOTNULL(origin_node);
+  auto asc_graph = BackendUtils::GetNodeFusedAscGraph(origin_node);
+  GE_ASSERT_NOTNULL(asc_graph);
+  // 保证名字唯一
+  std::string temp_graph_shared_name = "HashCopyAscGraph";
+  if (counter) {
+    temp_graph_shared_name += "_" + std::to_string(counter->NextId());
+  }
+  auto temp_graph_shared = ComGraphMakeShared<AscGraph>(temp_graph_shared_name.c_str());
+  GE_ASSERT_NOTNULL(temp_graph_shared);
+  temp_graph_shared->CopyFrom(*asc_graph);
+  GE_ASSERT_NOTNULL(origin_node->GetOpDesc());
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  node->GetOpDesc()->CopyAttrsFrom(*(origin_node->GetOpDesc()));
+  auto fuse_attrs = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(fuse_attrs);
+  fuse_attrs->SetAscGraph(temp_graph_shared, fuse_attrs->GetFuseType());
+  for (NodePtr node_in_ascgraph : temp_graph_shared->GetAllNodes()) {
+    // 修改子图上节点名字
+    GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(node_in_ascgraph, AscGraphUtils::GetComputeGraph(*asc_graph), counter));
+  }
+  return SUCCESS;
+}
+
+Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, ComputeGraphPtr &copy_graph,
+                                             const CounterPtr &counter) {
+  // 拷贝原图
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyComputeGraph(graph, copy_graph));
+  copy_graph->CopyAttrsFrom(*graph);
+  for (auto &node : copy_graph->GetDirectNode()) {
+    if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
+      GE_ASSERT_SUCCESS(ReplaceNodeNameWithTypeForAscGraph(node, graph, counter));
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node,graph));
+    } else if (node->GetType() == kFusedAscBackendType) {
+      auto origin_node = graph->FindNode(node->GetName());
+      GE_ASSERT_NOTNULL(origin_node);
+      auto fused_compute_graph = BackendUtils::GetNodeFusedComputeGraph(origin_node);
+      GE_ASSERT_NOTNULL(fused_compute_graph);
+      GE_ASSERT_NOTNULL(node->GetOpDesc());
+      GE_ASSERT_NOTNULL(origin_node->GetOpDesc());
+      node->GetOpDesc()->CopyAttrsFrom(*(origin_node->GetOpDesc()));
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node,graph));
+      std::string copy_fused_graph_name = "HashCopyFusedGraph";
+      if (counter) {
+        copy_fused_graph_name += "_" + std::to_string(counter->NextId());
+      }
+      ComputeGraphPtr copy_fused_graph = ComGraphMakeShared<ComputeGraph>(copy_fused_graph_name.c_str());
+      GE_ASSERT_NOTNULL(copy_fused_graph);
+      GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(fused_compute_graph, copy_fused_graph, counter));
+      auto fuse_attrs = BackendUtils::GetNodeAutoFuseAttr(node);
+      GE_ASSERT_NOTNULL(fuse_attrs);
+      fuse_attrs->SetFuseComputeGraph(copy_fused_graph);
+    }
+    GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(node, graph, counter));
+  }
+  return SUCCESS;
+}
+
+Status AutofuseUtils::RenameInputAndOutputForGraph(ComputeGraphPtr &graph, const NodePtr &node,
+                                                   const CounterPtr &counter) {
+  /**
+   * 找到图中输入节点和NetOutput节点，分别进行改名
+   */
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(node, peer_out_nodes));
+  for (auto &data_node : peer_out_nodes) {
+    GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(data_node, graph, counter));
+  }
+  auto netoutput_node = graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netoutput_node);
+  GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(netoutput_node, graph, counter));
+  return SUCCESS;
+}
 }  // namespace ge

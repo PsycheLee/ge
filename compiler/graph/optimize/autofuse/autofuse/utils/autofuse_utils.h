@@ -15,6 +15,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
 #include "graph/operator_reg.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 const std::string kCanFuseDir = "canfuse";
@@ -77,7 +78,11 @@ class AutofuseUtils {
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
 
-  static Status SerilizeAscBackend(Node *node_ptr, std::string &output);
+  static Status SerilizeAscBackend(Node *node_ptr, std::string &output, bool isHash = false,
+                                   const CounterPtr &counter = nullptr);
+
+  static Status CopyGraphAndRenameNode(const ComputeGraphPtr &graph, ComputeGraphPtr &copy_graph,
+                                       const CounterPtr &counter);
 
   static Status AddOperatorPrototypeAttrs(const OpDescPtr &op_desc);
 
@@ -93,6 +98,9 @@ class AutofuseUtils {
                                              std::string &output);
 
   static Status GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index);
+
+  static Status RenameInputAndOutputForGraph(ComputeGraphPtr &compute_graph, const NodePtr &node,
+                                             const CounterPtr &counter);
 };
 }  // namespace ge
 

@@ -13,11 +13,11 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
-#include "utils/auto_fuse_config.h"
 #include "autofuser.h"
 #include "operator_factory.h"
 #include "utils/autofuse_utils.h"
 #include "autofuse_frame/autofuse_frames.h"
+#include "graph_utils.h"
 
 namespace ge {
 class AutofuserTest : public testing::Test {
@@ -64,6 +64,112 @@ class AutofuserTest : public testing::Test {
     return GraphUtilsEx::GetComputeGraph(*graph);
   }
 };
+
+class GraphBuilder {
+ public:
+  GraphBuilder(const std::string &name) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+  }
+
+  GraphBuilder(const std::string &name, const std::string &node_type) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+    node_type_ = node_type;
+  }
+
+  NodePtr AddNode(const std::string &name, const std::string &type, int in_cnt, int out_cnt,
+                  Format format = FORMAT_NCHW, DataType data_type = DT_FLOAT,
+                  std::vector<int64_t> shape = {1, 1, 1, 1}) {
+    auto tensor_desc = std::make_shared<GeTensorDesc>();
+    tensor_desc->SetShape(GeShape(std::move(shape)));
+    tensor_desc->SetFormat(format);
+    tensor_desc->SetDataType(data_type);
+    tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+
+    auto op_desc = std::make_shared<OpDesc>(name, (node_type_ == "") ? type : "AscBackend");
+    for (int i = 0; i < in_cnt; ++i) {
+      op_desc->AddInputDesc(tensor_desc->Clone());
+    }
+    for (int i = 0; i < out_cnt; ++i) {
+      op_desc->AddOutputDesc(tensor_desc->Clone());
+    }
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddDataEdge(const NodePtr &src_node, int src_idx, const NodePtr &dst_node, int dst_idx) {
+    GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+  }
+
+  NodePtr AddNodeByIr(const std::string &op_name, const std::string &op_type) {
+    auto op = ge::OperatorFactory::CreateOperator(op_name.c_str(), op_type.c_str());
+    if (op.IsEmpty()) {
+      return nullptr;
+    }
+    OpDescPtr op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddControlEdge(const NodePtr &src_node, const NodePtr &dst_node) {
+    GraphUtils::AddEdge(src_node->GetOutControlAnchor(), dst_node->GetInControlAnchor());
+  }
+
+  ComputeGraphPtr GetGraph() {
+    graph_->TopologicalSorting();
+    return graph_;
+  }
+
+  static void AddSubgraph(const ComputeGraphPtr &graph, const string &call_name, const ComputeGraphPtr &subgraph) {
+    const auto &call_node = graph->FindNode(call_name);
+    if (call_node == nullptr) {
+      return;
+    }
+    call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
+    size_t index = call_node->GetOpDesc()->GetSubgraphInstanceNames().size();
+    call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+    call_node->GetOpDesc()->SetSubgraphInstanceName(index, subgraph->GetName());
+    subgraph->SetParentNode(call_node);
+    subgraph->SetParentGraph(graph);
+    GraphUtils::FindRootGraph(graph)->AddSubgraph(subgraph);
+  }
+
+ private:
+  ComputeGraphPtr graph_;
+  std::string node_type_;
+};
+
+ComputeGraphPtr BuildGraphWithSubGraph() {
+  auto root_builder = GraphBuilder("root");
+  const auto &data0 = root_builder.AddNode("data0", "Data", 1, 1);
+  const auto &case0 = root_builder.AddNode("case0", "Case", 1, 1);
+  const auto &relu0 = root_builder.AddNode("relu0", "Relu", 1, 1);
+  const auto &relu1 = root_builder.AddNode("relu1", "Relu", 1, 1);
+  const auto &netoutput = root_builder.AddNode("netoutput", "NetOutput", 1, 1);
+  const auto &root_graph = root_builder.GetGraph();
+  root_builder.AddDataEdge(data0, 0, case0, 0);
+  root_builder.AddDataEdge(case0, 0, relu0, 0);
+  root_builder.AddDataEdge(relu0, 0, relu1, 0);
+  root_builder.AddDataEdge(relu1, 0, netoutput, 0);
+
+  auto sub_builder1 = GraphBuilder("sub1");
+  const auto &data1 = sub_builder1.AddNode("data1", "Data", 0, 1);
+  const auto &sub_graph1 = sub_builder1.GetGraph();
+  root_graph->AddSubGraph(sub_graph1);
+  sub_graph1->SetParentNode(case0);
+  sub_graph1->SetParentGraph(root_graph);
+  case0->GetOpDesc()->AddSubgraphName("branch1");
+  case0->GetOpDesc()->SetSubgraphInstanceName(0, "sub1");
+
+  auto sub_builder2 = GraphBuilder("sub2");
+  const auto &data2 = sub_builder2.AddNode("data2", "Data", 0, 1);
+  const auto &sub_graph2 = sub_builder2.GetGraph();
+  root_graph->AddSubGraph(sub_graph2);
+  sub_graph2->SetParentNode(case0);
+  sub_graph2->SetParentGraph(root_graph);
+  case0->GetOpDesc()->AddSubgraphName("branch2");
+  case0->GetOpDesc()->SetSubgraphInstanceName(1, "sub2");
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
 
 TEST_F(AutofuserTest, CreateOperatorOk) {
   auto cg = CreateGraphEleAndEle();
@@ -142,11 +248,7 @@ TEST_F(AutofuserTest, EleAndReduceAutofuse2) {
 }
 
 TEST_F(AutofuserTest, SubGraphOk) {
-  auto cg = CreateGraphEleAndEle();
-  auto sub_cg = CreateGraphEleAndRed();
-  cg->SetAllSubgraphs({sub_cg});
-  sub_cg->SetParentGraph(cg);
-  ASSERT_EQ(cg->GetAllSubgraphs().size(), 1);
+  auto cg = BuildGraphWithSubGraph();
   AutofuserOptions options;
   Autofuser autofuser(options);
   ASSERT_EQ(autofuser.Fuse(cg), SUCCESS);

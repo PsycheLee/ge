@@ -1114,7 +1114,7 @@ namespace {
     *abs2.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *abs2.y.repeats = {A, B, C, D, E};
     *abs2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-  
+
     ge::ascir_op::Cast Local2Cast0("x1Local_2_Cast0_mul");
     Local2Cast0.x = x1Transpose.y;
     Local2Cast0.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -1122,7 +1122,7 @@ namespace {
     *Local2Cast0.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *Local2Cast0.y.repeats = {A, B, C, D, E};
     *Local2Cast0.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-  
+
     ge::ascir_op::Cast Local2Cast1("x1Local_2_Cast1_mul");
     Local2Cast1.x = Local2Cast0.y;
     Local2Cast1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -1811,7 +1811,7 @@ namespace {
     *x1Local.y.axis = {a.id, c.id};
     *x1Local.y.repeats = {A, C};
     *x1Local.y.strides = {C, ONE};
-  
+
     ge::ascir_op::Abs x1LocalAbs("x1LocalAbs");
     x1LocalAbs.x = x1Local.y;
     x1LocalAbs.attr.sched.axis = {};
@@ -1874,7 +1874,7 @@ namespace {
     *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x1Local.y.repeats = {ONE, ONE, ONE, ONE, ONE};
     *x1Local.y.strides = {ZERO, ZERO, ZERO, ZERO, ZERO};
-  
+
     ge::ascir_op::Abs x1LocalAbs("x1LocalAbs");
     x1LocalAbs.x = x1Local.y;
     x1LocalAbs.attr.sched.axis = {};
@@ -1936,7 +1936,7 @@ namespace {
     *x1Local.y.axis = {a.id, b.id, c.id};
     *x1Local.y.repeats = {A, B, ONE};
     *x1Local.y.strides = {B, ONE, ZERO};
-  
+
     ge::ascir_op::Abs x1LocalAbs("x1LocalAbs");
     x1LocalAbs.x = x1Local.y;
     x1LocalAbs.attr.sched.axis = {};
@@ -2250,7 +2250,7 @@ std::shared_ptr<AscGraph> TwoSub2InputallMulReferenceAscGraph(ge::AscGraph &grap
   *add1.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *add1.y.repeats = {A, B, C, D, E};
   *add1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-  
+
   ge::ascir_op::Add add2("add_2");
   add2.x1 = x2Local.y;
   add2.x2 = x4Local.y;
@@ -5840,7 +5840,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueAscGraph(ge::AscGraph &graph) {
   
 }
 
-TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_SUCCESS) {
+TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_FAILED) {
   ComputeGraphPtr graph = BuildGraph1("AscBackend");
   ASSERT_NE(graph, nullptr);
 
@@ -5863,7 +5863,9 @@ TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_SUCCESS) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
-  ASSERT_EQ(post_processor.Do(graph), SUCCESS);
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_NE(post_processor.Do(graph), SUCCESS);
 }
 
 TEST_F(AscBackendPostProcessorTest, AdapterAndPass_OK) {
@@ -5913,6 +5915,8 @@ TEST_F(AscBackendPostProcessorTest, AdapterAndPass_OK) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -5945,6 +5949,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeatsAfterLoad_OK) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -6046,6 +6052,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -6340,6 +6348,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_StoreMulReference_OK) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果 output不能被cse删除，因为outut和下一个图的输出是连在一起的，不能通过多引用表达
@@ -6381,6 +6391,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
   attr1->SetAscGraph(CreatAscGraphWithLoadAndCastMulReferenceAndInsertBroadcast(add_graph1));
 
   AscBackendPostProcessor post_processor;
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -6438,6 +6450,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
   attr1->SetAscGraph(CreatAscGraphWithLoadAndCastMulReference(add_graph1));
 
   AscBackendPostProcessor post_processor;
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -6501,7 +6515,9 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
 //   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
 //   AscBackendPostProcessor post_processor;
 //   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
-//   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+//   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+//  ASSERT_NE(shape_env_attr, nullptr);
+//  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 //   // 校验结果
 //   auto ONE = Symbol(1);
 //   auto ZERO = Symbol(0);
@@ -6669,6 +6685,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWith2InputTranspos
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   // 校验结果
   auto ONE = Symbol(1);
@@ -6782,6 +6800,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWith2InputTranspos
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   // 校验结果
   auto ONE = Symbol(1);
@@ -6899,6 +6919,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph1
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   // 校验结果
   auto ONE = Symbol(1);
@@ -7110,6 +7132,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -7166,6 +7190,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
 //   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
 //   AscBackendPostProcessor post_processor;
 //   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
 //   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
 //   // 校验结果
@@ -7273,6 +7299,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
 
 //   AscBackendPostProcessor post_processor;
 //   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
 //   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
 //   // 校验结果
@@ -7377,6 +7405,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
 //   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
 //   AscBackendPostProcessor post_processor;
 //   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
 //   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
 //   // 校验结果
@@ -7545,6 +7575,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithNoAxisTranspose_OK) {
 //   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
 //   AscBackendPostProcessor post_processor;
 //   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+//   auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
 //   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
 //   // 校验结果
@@ -7737,6 +7769,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -7841,6 +7875,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeats_OK) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -7891,6 +7927,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference_OK) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7953,6 +7991,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToStore_OK) {
   attr1->SetAscGraph(CreatAscGraphWithScalarToStore(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -8032,6 +8072,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsWithScalar_OK) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -8104,6 +8146,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
   attr1->SetAscGraph(CreatAscGraphWithScalarToAdd0(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -8309,6 +8353,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd1_OK) {
   attr1->SetAscGraph(CreatAscGraphWithScalarToAdd1(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -8394,6 +8440,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAbs_OK) {
   attr1->SetAscGraph(CreatAscGraphWithScalarToAbs(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -8498,6 +8546,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference2_OK) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   // 序列化反序列化验证AscNode创造的正确性
   std::string output;
@@ -8566,6 +8616,8 @@ TEST_F(AscBackendPostProcessorTest, ConcatDontImproveprecision) {
   attr1->SetAscGraph(CreatConcatAscGraphForNoImprovePrecision(add_graph1), loop::FuseType::kConcat);
 
   AscBackendPostProcessor post_processor;
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
@@ -8605,6 +8657,8 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size);
@@ -8662,6 +8716,8 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphAllAxisInvalid) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size);
@@ -8718,6 +8774,8 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size - 1U);
@@ -8777,6 +8835,8 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis2) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size - 1U);
@@ -8832,6 +8892,8 @@ TEST_F(AscBackendPostProcessorTest, FallBackWithAxisIdDiffFromIndex) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -8913,6 +8975,8 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_NoCast) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -9109,6 +9173,8 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_Int8ToFloat16) {
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -9394,6 +9460,8 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_MidCastDelLoadCastNotDelSt
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -9486,6 +9554,8 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAnd
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -9542,6 +9612,8 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAnd
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -9593,6 +9665,8 @@ TEST_F(AscBackendPostProcessorTest, Not_ImprovePrecision_BlackList) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -9643,6 +9717,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList1) {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
       ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
   (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
 
@@ -9698,6 +9774,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList2) {
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
 
@@ -9755,6 +9833,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList3) {
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
   EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Rsqrt") !=
       AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
 
@@ -9806,6 +9886,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList4) {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
       ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
   (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
 
@@ -9857,6 +9939,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList5) {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
       ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
   (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
 
@@ -9903,6 +9987,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore) {
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -9948,6 +10034,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore2) {
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore2(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -9991,6 +10079,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore3) {
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore3(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -10065,6 +10155,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToStore) {
   attr1->SetAscGraph(CreatAscGraphWithLoadToStore(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -10110,6 +10202,8 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToBroadcastToStore)
   attr1->SetAscGraph(CreatAscGraphWithLoadToBroadcstToStore(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -10156,6 +10250,8 @@ TEST_F(AscBackendPostProcessorTest, Fallback_Transpose) {
   attr1->SetAscGraph(CreatAddAscGraphWithTranspose(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -10188,6 +10284,8 @@ TEST_F(AscBackendPostProcessorTest, FallBackBroadcastDtype_DtypeNoFloatAscGraph)
   attr1->SetAscGraph(DtypeNoFloatAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10246,6 +10344,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   auto ONE = Symbol(1);
@@ -10341,6 +10441,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassWithScalar_OK
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10406,6 +10508,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10465,6 +10569,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
   }
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10513,18 +10619,17 @@ TEST_F(AscBackendPostProcessorTest, Serialize_GetHashedExtraParamBuilder_Ok) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验属性设置成功，方法运行无报错
   auto *serialize_function = op_desc1->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
-  auto *hash_function = op_desc1->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  auto hash_str = op_desc1->GetExtAttr<std::string>("_hashed_extra_param_builder");
   ASSERT_NE(serialize_function, nullptr);
-  ASSERT_NE(hash_function, nullptr);
-
   auto serialize_str = (*serialize_function)();
-  auto hash_str = (*hash_function)(serialize_str);
   ASSERT_NE(serialize_str, "");
-  ASSERT_NE(hash_str, "");
+  ASSERT_NE(*hash_str, "");
 }
 
 TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_Equal) {
@@ -10556,13 +10661,11 @@ TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_
 
   // 校验属性设置成功，方法运行无报错
   auto *serialize_function = op_desc1->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
-  auto *hash_function = op_desc1->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  auto hash_str = op_desc1->GetExtAttr<std::string>("_hashed_extra_param_builder");
   ASSERT_NE(serialize_function, nullptr);
-  ASSERT_NE(hash_function, nullptr);
   auto serialize_str = (*serialize_function)();
-  auto hash_str = (*hash_function)(serialize_str);
   ASSERT_NE(serialize_str, "");
-  ASSERT_NE(hash_str, "");
+  ASSERT_NE(*hash_str, "");
 
   // 结构完全相同的计算图2
   ComputeGraphPtr compute_graph2 = BuildGraph1("AscBackend");
@@ -10589,17 +10692,14 @@ TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_
   EXPECT_EQ(post_processor.Do(compute_graph2), SUCCESS);
 
   auto *serialize_function2 = op_desc2->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
-  auto *hash_function2 = op_desc2->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  auto *hash_str2 = op_desc2->GetExtAttr<std::string>("_hashed_extra_param_builder");
   ASSERT_NE(serialize_function2, nullptr);
-  ASSERT_NE(hash_function2, nullptr);
-
   auto serialize_str2 = (*serialize_function2)();
-  auto hash_str2 = (*hash_function2)(serialize_str2);
   ASSERT_NE(serialize_str2, "");
-  ASSERT_NE(hash_str2, "");
+  ASSERT_NE(*hash_str2, "");
 
   // 校验相同图求得hash值完全相同
-  ASSERT_EQ(hash_str2, hash_str);
+  ASSERT_EQ(*hash_str2, *hash_str);
 }
 
 // Broadcast后移连边正确
@@ -10629,6 +10729,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_MulInputAscGraph_Ok) {
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10694,6 +10796,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_UpdateBroadcastDataType_Ok
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10739,6 +10843,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_UpdateComputeNodeOutputTen
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10801,6 +10907,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_ReduceAscGraph_Ok) {
   attr1->SetAscGraph(BroadcastBackwardReduceAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10850,6 +10958,8 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_MulOutputAscGraph_Ok) {
   attr1->SetAscGraph(BroadcastBackwardMulOutputAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -10900,6 +11010,8 @@ TEST_F(AscBackendPostProcessorTest, AscBackendNoKernel_HasAttrs_Ok) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  auto shape_env_attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {

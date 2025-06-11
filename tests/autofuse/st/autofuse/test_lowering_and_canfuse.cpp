@@ -218,6 +218,8 @@ TEST_F(LoweringAndCanfuseST, EleAndTransposeLoweringCanfuse) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 
   AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");
@@ -259,6 +261,8 @@ TEST_F(LoweringAndCanfuseST, TransposeAndMulLoweringCanfuse) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   AscBackendPostProcessor post_processor;
+  auto shape_env_attr = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   EXPECT_EQ(post_processor.Do(cg), SUCCESS);
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");

@@ -19,6 +19,7 @@
 #include "utils/autofuse_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 class AscBackendFusionDeciderTest : public testing::Test {
@@ -563,14 +564,14 @@ static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_
   *x1.y.repeats = {A, B, C, D, E};
   *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Load x1Local("load1");
+  ge::ascir_op::Load x1Local((graph.GetName() + "_load1").c_str());
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x1Local.y.repeats = {A, B, C, D, E};
   *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Add add(graph.GetName().c_str());
+  ge::ascir_op::Add add((graph.GetName() + "_add").c_str());
   if (in_num == 2) {
     ge::ascir_op::Data x2((data_name + "2").c_str(), graph);
     x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -579,7 +580,7 @@ static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_
     *x2.y.repeats = {A, B, C, D, E};
     *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-    ge::ascir_op::Load x2Local("load2");
+    ge::ascir_op::Load x2Local((graph.GetName() + "_load2").c_str());
     x2Local.x = x2.y;
     x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -600,7 +601,7 @@ static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_
     *add.y.repeats = {A, B, C, D, E};
     *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
   }
-  ge::ascir_op::Store x_store("store");
+  ge::ascir_op::Store x_store((graph.GetName() + "_store").c_str());
   x_store.x = add.y;
   x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x_store.attr.sched.loop_axis = c.id;
@@ -608,17 +609,17 @@ static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_
   *x_store.y.repeats = {A, B, C, D, E};
   *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Output x_out("out");
+  ge::ascir_op::Output x_out((graph.GetName() + "_out").c_str());
   x_out.x = x_store.y;
   x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x_out.attr.sched.loop_axis = c.id;
   *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x_out.y.repeats = {A, B, C, D, E};
   *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-  auto x_out_node = graph.FindNode("out");
+  auto x_out_node = graph.FindNode((graph.GetName() + "_out").c_str());
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   if (out_num == 2) {
-    ge::ascir_op::Store x_store1("store1");
+    ge::ascir_op::Store x_store1((graph.GetName() + "_store1").c_str());
     x_store1.x = add.y;
     x_store1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x_store1.attr.sched.loop_axis = c.id;
@@ -626,14 +627,14 @@ static std::shared_ptr<ge::AscGraph> CreatAddAscGraph(ge::AscGraph &graph, size_
     *x_store1.y.repeats = {A, B, C, D, E};
     *x_store1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-    ge::ascir_op::Output x_out1("out1");
+    ge::ascir_op::Output x_out1((graph.GetName() + "_out1").c_str());
     x_out1.x = x_store1.y;
     x_out1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x_out1.attr.sched.loop_axis = c.id;
     *x_out1.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x_out1.y.repeats = {A, B, C, D, E};
     *x_out1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-    auto x_out_node1 = graph.FindNode("out1");
+    auto x_out_node1 = graph.FindNode((graph.GetName() + "_out1").c_str());
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 1}};
     compute_graph->SetOutputSize(2U);
     compute_graph->SetGraphOutNodesInfo(output_nodes);
@@ -912,7 +913,7 @@ static Status SetAttrsGroup(const NodePtr &node) {
   ge::AscGraph add_graph(node->GetName().c_str());
   if (node->GetName() == "D") {
     attr->SetAscGraph(CreatAddAscGraph(add_graph, 2U));
-  } else if ((node->GetName() == "AddN1") || (node->GetName() == "Assign1") || (node->GetName() == "AddN0")) {
+  } else if ((node->GetName() == "AddN1") || (node->GetName() == "AddN0")) {
     attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U));
   } else if (node->GetName().find("Concat") != std::string::npos) {
     attr->SetAscGraph(CreatConcatAscGraph(add_graph), loop::FuseType::kConcat);
@@ -922,15 +923,15 @@ static Status SetAttrsGroup(const NodePtr &node) {
     attr->SetAscGraph(CreatAddAscGraph(add_graph, 2, 2));
   } else if (node->GetName() == "HuberLoss1") {
     attr->SetAscGraph(CreatCalcRstdAscGraph(add_graph));
-  } else if (node->GetName() == "AddN2") {
+  } else if (node->GetName() == "AddN2" || node->GetName() == "Assign1") {
     attr->SetAscGraph(CreatBroadcastAddAscGraph(add_graph));
-  } else if (node->GetName().find("BroadCastAbs") != std::string::npos) {
+  } else if (node->GetName().find("BroadCastAbs1") != std::string::npos) {
     attr->SetAscGraph(CreatBroadcastAbsAscGraph(add_graph));
   } else if (node->GetName() == "AbsAfterReduce") {
     attr->SetAscGraph(CreatAbsAfterReduceAscGraph(add_graph));
   } else if (node->GetName() == "AbsBroadCastAfterReduce") {
     attr->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(add_graph));
-  } else if (node->GetName() == "BroadcastAbsAfterBroadcast") {
+  } else if (node->GetName() == "BroadcastAbsAfterBroadcast" || node->GetName() == "BroadCastAbs2") {
     attr->SetAscGraph(CreatBroadcastAbsAfterBroadcastAscGraph(add_graph));
   } else if (node->GetName() == "HuberLoss2") {
     attr->SetAscGraph(CreatCalcRstdAscGraph(add_graph), loop::FuseType::kConcat);
@@ -1119,6 +1120,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse1_Ok) {
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1152,6 +1155,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse2_Ok) {
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1182,6 +1187,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse3_Ok) {
 
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1236,6 +1243,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge1_Ok)
   auto fused_node = decider.Fuse(node1, node2, nullptr);
   ASSERT_NE(fused_node, nullptr);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1327,6 +1336,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1396,7 +1407,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
   ASSERT_NE(fused_attr, nullptr);
   ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
 
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 15);
   EXPECT_EQ(graph->GetAllNodesSize(), 6);
 
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 3);
@@ -1421,6 +1432,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 
@@ -1535,6 +1548,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_Ok) {
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1645,6 +1660,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_Ok) {
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1755,6 +1772,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_2_Ok)
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1802,6 +1821,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_Ok) {
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1838,6 +1859,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge5_Ok) {
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1876,6 +1899,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge6_Ok) {
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -1915,6 +1940,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -2020,6 +2047,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -2135,6 +2164,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   group2.y_group = {1, 2, 3, 5};
   EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group)); // ST打桩不会返回false
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -2287,6 +2318,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 
@@ -2363,6 +2396,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
   ASSERT_EQ(decider.CanFuseVertical(node0, node1), true);
   ASSERT_EQ(decider.CanFuseVertical(node0, node2), true);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 
@@ -2456,6 +2491,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
   auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attr, nullptr);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
   BackendUtils::UpdateFusedAscBackendNetOutput(fused_node);
@@ -2762,6 +2799,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   ASSERT_NE(netoutput, nullptr);
   ASSERT_EQ(netoutput->GetInDataNodesSize(), fused_node->GetOutNodesSize());
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -2808,6 +2847,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNoKernel_N
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), false);
 
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
@@ -2862,7 +2903,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_HorizontalFuse_Same_
   ASSERT_NE(fused_attr, nullptr);
   ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
 
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 11);
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
   auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_broadcast_abs");
   ASSERT_NE(output, nullptr);
 
@@ -2890,6 +2931,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_HorizontalFuse_Same_
       ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
 }
