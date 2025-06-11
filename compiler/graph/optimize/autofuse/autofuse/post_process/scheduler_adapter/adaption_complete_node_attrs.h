@@ -342,12 +342,11 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
       GELOGD("node %s %s output(%u), axis/repeats/strides on axis id %ld is del.", node->GetName().c_str(),
              node->GetType().c_str(), i, axis_id);
       tensor_attr->axis.erase(tensor_attr->axis.begin() + axis_idx);
-      // kScalarType补轴只补了axis，没补repeats和strides，因此scalar没有repeats和strides
-      if (node->GetType() == kScalarType) {
-        continue;
+      // kScalarType补轴只补了axis，没补repeats和strides，因此scalar没有repeats和strides，不需要删除，后续考虑给scalar的repeat和stride补1和0
+      if ((!tensor_attr->repeats.empty()) && (!tensor_attr->strides.empty())) {
+        tensor_attr->repeats.erase(tensor_attr->repeats.begin() + axis_idx);
+        tensor_attr->strides.erase(tensor_attr->strides.begin() + axis_idx);
       }
-      tensor_attr->repeats.erase(tensor_attr->repeats.begin() + axis_idx);
-      tensor_attr->strides.erase(tensor_attr->strides.begin() + axis_idx);
     }
   }
   // 后端有连续轴约束，需要把删除后的剩余的轴从0开始重新变连续（但是轴的相对位置不变）

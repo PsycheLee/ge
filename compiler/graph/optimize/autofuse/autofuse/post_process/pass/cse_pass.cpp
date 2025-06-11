@@ -153,6 +153,27 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
   return GRAPH_SUCCESS;
 }
 
+Status NodeElimination(const AscGraph &graph, const NodePtr &node_to_replace, const NodePtr &node_to_elimination) {
+  std::vector<int32_t> output_map(node_to_elimination->GetAllOutDataAnchorsSize());
+  for (size_t i = 0U; i < node_to_elimination->GetAllOutDataAnchorsSize(); ++i) {
+    output_map[i] = i;
+  }
+
+  GE_ASSERT_TRUE(GraphUtils::ReplaceNodeAnchors(node_to_replace, node_to_elimination, {}, output_map) == GRAPH_SUCCESS,
+                 "Replace node:%s(%s)'s anchor by node:%s(%s) failed", node_to_elimination->GetName().c_str(),
+                 node_to_elimination->GetType().c_str(), node_to_replace->GetName().c_str(),
+                 node_to_replace->GetType().c_str());
+
+  NodeUtils::UnlinkAll(*node_to_elimination);
+  GE_ASSERT_TRUE(
+      GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph), node_to_elimination) == GRAPH_SUCCESS,
+      "Remove node:%s(%s) without relink in graph:%s failed", node_to_elimination->GetName().c_str(),
+      node_to_elimination->GetType().c_str(), graph.GetName().c_str());
+  GELOGI("Remove node %s by the CSE process, replace it with node %s", node_to_elimination->GetName().c_str(),
+         node_to_replace->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
 Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodePtr, size_t> nodes_2_topo_idx,
                                  CandidateNodes &candidate_nodes,
                                  std::unordered_set<NodePtr> &removed_output_nodes) {
@@ -178,23 +199,9 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
       continue;
     }
 
-    std::vector<int32_t> output_map(node->GetAllOutDataAnchorsSize());
-    for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
-      output_map[i] = i;
-    }
-
-    GE_ASSERT_TRUE(GraphUtils::ReplaceNodeAnchors(iter->second, node, {}, output_map) == GRAPH_SUCCESS,
-                   "Replace node:%s(%s)'s anchor by node:%s(%s) failed", node->GetName().c_str(),
-                   node->GetType().c_str(), iter->second->GetName().c_str(), iter->second->GetType().c_str());
-
-    NodeUtils::UnlinkAll(*node);
-    GE_ASSERT_TRUE(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph), node) == GRAPH_SUCCESS,
-                   "Remove node:%s(%s) without relink in graph:%s failed", node->GetName().c_str(),
-                   node->GetType().c_str(), graph.GetName().c_str());
+    GE_ASSERT_SUCCESS(NodeElimination(graph, iter->second, node));
 
     has_removed_node = true;
-    GELOGI("Remove node %s by the CSE process, replace it with node %s", node->GetName().c_str(),
-           iter->second->GetName().c_str());
     if (node->GetType() == kOutputType) {
       removed_output_nodes.insert(node);
     }
@@ -206,14 +213,53 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
   return SUCCESS;
 }
 
+Status AddToCandidateListIfScalar(const NodePtr &node,
+                                  std::unordered_map<std::string, std::vector<ge::NodePtr>> &value_2_scalar_nodes) {
+  if (node->GetType() != kScalarType) {
+    return SUCCESS;
+  }
+
+  std::string value;
+  const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  const auto scalar_attr = dynamic_cast<ascir_op::Scalar::AscScalarIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(scalar_attr);
+  if (scalar_attr->GetValue(value) != SUCCESS) {
+    value = "";
+  }
+  auto &node_list = value_2_scalar_nodes.try_emplace(value).first->second;
+  node_list.push_back(node);
+  return SUCCESS;
+}
+
+Status ScalarElimination(AscGraph &graph,
+                         std::unordered_map<std::string, std::vector<ge::NodePtr>> &value_2_scalar_nodes) {
+  for (const auto &[value, nodes] : value_2_scalar_nodes) {
+    GELOGI("value(%s) to scalar cse candidate list: %s.", value.c_str(), AutofuseUtils::VectorToStr(nodes).c_str());
+    if (nodes.size() < 2U) {
+      continue;
+    }
+    auto first_scalar = *(nodes.begin());
+    for (auto it = nodes.begin() + 1; it != nodes.end(); ++it) {
+      GE_ASSERT_SUCCESS(NodeElimination(graph, first_scalar, (*it)));
+    }
+  }
+  return SUCCESS;
+}
+
 Status SubgraphCommonSubexpressionElimination(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
   // here mark nodes to its topo idx, to make sure CSE optimize follow origin node seq
   std::unordered_map<NodePtr, size_t> nodes_2_topo_idx;
+  std::unordered_map<std::string, std::vector<ge::NodePtr>> value_2_scalar_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
     const auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     nodes_2_topo_idx.emplace(node, op_desc->GetId());
+    AddToCandidateListIfScalar(node, value_2_scalar_nodes);
   }
+
+  //  做 CSE 优化前先把相同value的scalar都合并成一个，便于scalar后继节点拥有共同输入做cse
+  GE_ASSERT_SUCCESS(ScalarElimination(graph, value_2_scalar_nodes));
 
   // collect node may match CSE
   CandidateNodes candidate_nodes;
