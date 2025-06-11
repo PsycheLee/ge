@@ -14,6 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "pyascir_common_utils.h"
 #include <google/protobuf/text_format.h>
 #include "proto/ge_ir.pb.h"
 #include "nlohmann/json.hpp"
@@ -24,10 +25,7 @@
 
 #include "pyascir_types.h"
 #include "ascgen_log.h"
-#include "pyascir_common_utils.h"
-/*
- * include tracing head
- */
+#include "common/scope_tracing_recorder.h"
 
 namespace pyascir {
 bool ShapeInfoDeserialize(const std::string to_be_deserialized, PyObject *py_obj) {
@@ -177,21 +175,20 @@ PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject 
   (void)self_pyobject;
   (void)kwds;
   PyObject* target_list_obj = nullptr;
-  int int_val;
-  if (PyArg_ParseTuple(args, "Oi", &target_list_obj, &int_val) == kPythonFail) {
+  long long start;
+  long long duration;
+  if (PyArg_ParseTuple(args, "OLL", &target_list_obj, &start, &duration) == kPythonFail) {
     return PyErr_Format(PyExc_TypeError, "UtilsDurationRecord param parse failed");
   }
   std::vector<std::string> va_args;
   PY_ASSERT(PyListToVector(target_list_obj, va_args), "target param is invalid");
 
-  if (int_val < 0) {
+  if ((start < 0L) || (duration < 0L)) {
     return PyErr_Format(PyExc_TypeError, "duration param is invalid");
   }
-  uint64_t duration = static_cast<uint64_t>(int_val);
-  /*
-   * ge::TracingModule::kModelCompile  va_args  duration
-   * call RecordDuration
-   */
+  const auto start_u = static_cast<uint64_t>(start);
+  const auto duration_u = static_cast<uint64_t>(duration);
+  TracingRecordDuration(ge::TracingModule::kModelCompile, va_args, start, duration);
   Py_RETURN_NONE;
 }
 }  // namespace pyascir

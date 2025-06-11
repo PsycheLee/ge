@@ -25,7 +25,6 @@ from .pyautofuse import Schedule, CodeGen, ascir
 from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
-perf_trace = os.getenv('EXPERIMENTAL_AUTOFUSE_PERFTRACE', '0')
 timestamp_list = []
 
 
@@ -179,16 +178,14 @@ def timestamp_set(is_start_stamp, graph_name, stage):
     """
     设置时间戳列表
     """
-    if perf_trace == '0':
-        return
-    timestamp = time.perf_counter()
+    timestamp = time.time_ns()
     if is_start_stamp:
         timestamp_list.append(timestamp)
     else:
         start = timestamp_list[-1]
-        cost_time = (timestamp - start) * 1e6
+        cost_time = (timestamp - start)
         timestamp_list[-1] = cost_time
-        ascir.utils.duration_record([stage, graph_name], int(cost_time))
+        ascir.utils.duration_record([stage, graph_name], int(start), int(cost_time))
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -277,10 +274,6 @@ def compute_graph_compile(*args, temp_dir, params):
     asc_param['symbol_source_info'] = symbol_source_info
     asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
     asc_graph_compile(*args, temp_dir=temp_dir, params=asc_param)
-    if perf_trace != '0' and len(timestamp_list) == 5:
-        logger.event("[AUTOFUSE_PERFTRACE] The time cost of [Schedule;GenDevice;CompileDevice;GenHost;CompileHost]"
-                     " of {%s} is [%lu;%lu;%lu;%lu;%lu] micro seconds.", compute_graph.get_name(), timestamp_list[0],
-                     timestamp_list[1], timestamp_list[2], timestamp_list[3], timestamp_list[4],)
 
 
 def asc_codegen_compile(*args, **kwargs):

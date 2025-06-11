@@ -211,7 +211,7 @@ TEST_F(TestPyModule, HintComputeGraph_GetName) {
 }
 
 TEST_F(TestPyModule, UtilsDurationRecord) {
-  PyObject *args = PyTuple_New(2);
+  PyObject *args = PyTuple_New(3);
   PyObject *kwds = PyDict_New();
 
   // target list type error
@@ -222,6 +222,7 @@ TEST_F(TestPyModule, UtilsDurationRecord) {
 
     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
     EXPECT_EQ(res, nullptr);
@@ -231,6 +232,7 @@ TEST_F(TestPyModule, UtilsDurationRecord) {
   {
     PyTuple_SetItem(args, 0, PyLong_FromLong(1234)); // 添加到索引 0
     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
     EXPECT_EQ(res, nullptr);
@@ -251,6 +253,7 @@ TEST_F(TestPyModule, UtilsDurationRecord) {
 
     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
     PyTuple_SetItem(args, 1, PyLong_FromLong(-1)); // 添加到索引 1
+    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
     EXPECT_EQ(res, nullptr);
@@ -263,6 +266,7 @@ TEST_F(TestPyModule, UtilsDurationRecord) {
 
     PyTuple_SetItem(args, 0, target_list); // 添加到索引 0
     PyTuple_SetItem(args, 1, PyLong_FromLong(1234)); // 添加到索引 1
+    PyTuple_SetItem(args, 2, PyLong_FromLong(1234)); // 添加到索引 2
 
     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
     EXPECT_EQ(res, Py_None);

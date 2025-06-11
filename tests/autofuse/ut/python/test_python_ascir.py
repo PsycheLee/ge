@@ -322,22 +322,22 @@ class TestAscir():
 
     @staticmethod
     def test_duration_record():
-        start = time.perf_counter()
+        start = time.time()
         time.sleep(0.1)
-        end = time.perf_counter()
-        ascir.utils.duration_record(["device", "fused_graph"], int((end - start) * 1e6))
+        end = time.time()
+        ascir.utils.duration_record(["device", "fused_graph"], int(start * 1e9), int((end - start) * 1e9))
         try:
             ascir.utils.duration_record(["device", "fused_graph"], "time")
         except TypeError as e:
             assert e.args[0] == 'UtilsDurationRecord param parse failed'
 
         try:
-            ascir.utils.duration_record(["device", "fused_graph"], int(-1))
+            ascir.utils.duration_record(["device", "fused_graph"], int(-1), int(-1))
         except TypeError as e:
             assert e.args[0] == 'duration param is invalid'
 
         try:
-            ascir.utils.duration_record([0, 1], int(-1))
+            ascir.utils.duration_record([0, 1], int(-1), int(-1))
         except TypeError as e:
             assert e.args[0] == 'target param is invalid'
 
