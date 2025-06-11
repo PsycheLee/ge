@@ -4967,12 +4967,8 @@ TEST_F(FEOpsKernelInfoStoreTest, test_set_hashed_extram_params)
     return output;
   }));
 
-  op_desc_ptr_t->SetExtAttr("_hashed_extra_param_builder",
-    std::function<std::string(std::string)>([](std::string output) -> std::string {
-    std::string extra_str = "{type:Data}";
-    output = output + extra_str;
-    return output;
-  }));
+  std::string hashed_extra_param = "{name:Relu_1_out0_asc}{type:Data}";
+  op_desc_ptr_t->SetExtAttr("_hashed_extra_param_builder", hashed_extra_param);
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
   auto node = graph->AddNode(op_desc_ptr_t);
