@@ -2548,9 +2548,11 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Scalar) {
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y.y.dtype = ge::DT_FLOAT16;
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_TRUE(!fused_scheduled_result.node_idx_to_scheduled_results.empty());
+  auto &schedule_results = fused_scheduled_result.node_idx_to_scheduled_results[0];
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 3UL);
