@@ -66,16 +66,6 @@ class LLMDataDistV3 : public LLMDataDistV2 {
     return ge::UNSUPPORTED;
   }
 
-  ge::Status LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                 std::vector<ge::Status> &rets,
-                                 const LinkCfg &cfg,
-                                 const int32_t timeout = -1) override;
-
-  ge::Status UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                   std::vector<ge::Status> &rets,
-                                   const LinkCfg &cfg,
-                                   const int32_t timeout = -1) override;
-
   ge::Status UnregisterCache(int64_t cache_id) override;
 
   ge::Status RegisterCache(const CacheDesc &cache_desc, Cache &cache,

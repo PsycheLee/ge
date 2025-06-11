@@ -78,11 +78,6 @@ struct LLMMemInfo {
   uint64_t size = 0UL;
 };
 
-struct LinkCfg {
-  bool force_unlink = false;
-  uint8_t reserved[128];
-};
-
 struct CacheKey {
   uint64_t prompt_cluster_id;
   int64_t prompt_cache_id = -1;

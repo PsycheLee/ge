@@ -153,11 +153,6 @@ struct KvCacheExtParam {
   uint8_t reserved[127];
 };
 
-struct LinkCfg {
-  bool force_unlink = false;
-  uint8_t reserved[128];
-};
-
 struct RegisterCfg {
   bool remote_access_flag = true;
   uint8_t reserved[128];
@@ -344,31 +339,6 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
    */
   Status UnregisterKvCache(const Cache &cache);
 
-  /**
-   *  @brief 进行host间建链
-   *  @param [in] clusters 需要建链的cluster信息
-   *  @param [in] cfg 需要建链的配置信息
-   *  @param [out] rets 每个cluster建链结果
-   *  @param [in] timeout 超时时间，单位ms
-   *  @return 成功:LLM_SUCCESS, 失败:其它
-   */
-  Status LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                             std::vector<ge::Status> &rets,
-                             const LinkCfg &cfg,
-                             const int32_t timeout = -1);
-
-  /**
-   *  @brief 进行host间断链
-   *  @param [in] clusters 需要断链的cluster信息
-   *  @param [out] rets 每个cluster断链结果
-   *  @param [in] cfg 需要断链的配置信息
-   *  @param [in] timeout 超时时间，单位ms
-   *  @return 成功:LLM_SUCCESS, 失败:其它
-   */
-  Status UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                               std::vector<ge::Status> &rets,
-                               const LinkCfg &cfg,
-                               const int32_t timeout = -1);
  private:
   class LlmDataDistImpl;
   std::unique_ptr<LlmDataDistImpl> impl_;

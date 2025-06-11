@@ -103,20 +103,6 @@ class LLMDataDistBase {
     return ge::UNSUPPORTED;
   }
 
-  virtual ge::Status LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                         std::vector<ge::Status> &rets,
-                                         const LinkCfg &cfg,
-                                         const int32_t timeout = -1) {
-    return ge::UNSUPPORTED;
-  }
-
-  virtual ge::Status UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                           std::vector<ge::Status> &rets,
-                                           const LinkCfg &cfg,
-                                           const int32_t timeout = -1) {
-    return ge::UNSUPPORTED;
-  }
-
   virtual ge::Status UnregisterCache(int64_t cache_id) {
     return ge::UNSUPPORTED;
   }

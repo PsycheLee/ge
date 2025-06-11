@@ -22,20 +22,6 @@ void LLMDataDistV3::LLMDataDistFinalize() {
   return;
 }
 
-ge::Status LLMDataDistV3::LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                              std::vector<ge::Status> &rets,
-                                              const LinkCfg &cfg,
-                                              const int32_t timeout) {
-  return ge::SUCCESS;
-}
-
-ge::Status LLMDataDistV3::UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                                std::vector<ge::Status> &rets,
-                                                const LinkCfg &cfg,
-                                                const int32_t timeout) {
-  return ge::SUCCESS;
-}
-
 ge::Status LLMDataDistV3::UnregisterCache(int64_t cache_id) {
   return ge::SUCCESS;
 }

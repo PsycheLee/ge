@@ -547,36 +547,6 @@ TEST_F(LlmDataDistUTest, UnregisterKvCacheUnsupport) {
   llm_datadist.Finalize();
 }
 
-TEST_F(LlmDataDistUTest, LinkClustersWithCfgUnsupport) {
-  uint64_t prompt_cluster_id = 0U;
-  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
-  std::map<AscendString, AscendString> options;
-  options[llm_datadist::OPTION_DEVICE_ID] = "1";
-
-  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
-
-  std::vector<ClusterInfo> clusters;
-  std::vector<ge::Status> rets;
-  LinkCfg cfg{};
-  EXPECT_EQ(llm_datadist.LinkClustersWithCfg(clusters, rets, cfg, 10), ge::UNSUPPORTED);
-  llm_datadist.Finalize();
-}
-
-TEST_F(LlmDataDistUTest, UnlinkClustersWithCfgUnsupport) {
-  uint64_t prompt_cluster_id = 0U;
-  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
-  std::map<AscendString, AscendString> options;
-  options[llm_datadist::OPTION_DEVICE_ID] = "1";
-
-  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
-
-  std::vector<ClusterInfo> clusters;
-  std::vector<ge::Status> rets;
-  LinkCfg cfg{};
-  EXPECT_EQ(llm_datadist.UnlinkClustersWithCfg(clusters, rets, cfg, 10), ge::UNSUPPORTED);
-  llm_datadist.Finalize();
-}
-
 TEST_F(LlmDataDistUTest, RegisterKvCache) {
   uint64_t prompt_cluster_id = 0U;
   LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
@@ -615,38 +585,6 @@ TEST_F(LlmDataDistUTest, UnregisterKvCache) {
 
   Cache cache;
   EXPECT_EQ(llm_datadist.UnregisterKvCache(cache), ge::SUCCESS);
-  llm_datadist.Finalize();
-}
-
-TEST_F(LlmDataDistUTest, LinkClustersWithCfg) {
-  uint64_t prompt_cluster_id = 0U;
-  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
-  std::map<AscendString, AscendString> options;
-  options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.LocalRankInfo"] = "mock";
-
-  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
-
-  std::vector<ClusterInfo> clusters;
-  std::vector<ge::Status> rets;
-  LinkCfg cfg{};
-  EXPECT_EQ(llm_datadist.LinkClustersWithCfg(clusters, rets, cfg, 10), ge::SUCCESS);
-  llm_datadist.Finalize();
-}
-
-TEST_F(LlmDataDistUTest, UnlinkClustersWithCfg) {
-  uint64_t prompt_cluster_id = 0U;
-  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
-  std::map<AscendString, AscendString> options;
-  options[llm_datadist::OPTION_DEVICE_ID] = "1";
-  options["llm.LocalRankInfo"] = "mock";
-
-  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
-
-  std::vector<ClusterInfo> clusters;
-  std::vector<ge::Status> rets;
-  LinkCfg cfg{};
-  EXPECT_EQ(llm_datadist.UnlinkClustersWithCfg(clusters, rets, cfg, 10), ge::SUCCESS);
   llm_datadist.Finalize();
 }
 

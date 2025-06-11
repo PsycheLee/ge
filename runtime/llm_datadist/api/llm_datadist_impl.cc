@@ -62,11 +62,6 @@ Status ConvertClusterInfos(const std::vector<ClusterInfo> &cluster_infos, std::v
   return LLM_SUCCESS;
 }
 
-Status ConvertLinkCfg(const LinkCfg &link_cfg, llm::LinkCfg &ret) {
-  ret.force_unlink = link_cfg.force_unlink;
-  return LLM_SUCCESS;
-}
-
 llm::CacheKey ToCacheKey(const CacheIndex &src_cache_index, bool dst_is_cache) {
   llm::CacheKey cache_key{};
   cache_key.prompt_cluster_id = src_cache_index.cluster_id;
@@ -190,15 +185,6 @@ class LlmDataDist::LlmDataDistImpl {
 
   Status UnregisterKvCache(const Cache &cache);
 
-  Status LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                             std::vector<ge::Status> &rets,
-                             const LinkCfg &cfg,
-                             const int32_t timeout = -1);
-
-  Status UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                               std::vector<ge::Status> &rets,
-                               const LinkCfg &cfg,
-                               const int32_t timeout = -1);
  private:
   Status InitNumaConfig(std::map<AscendString, AscendString> &options);
   static Status ParseBufConfig(std::map<AscendString, AscendString> &options);
@@ -687,40 +673,6 @@ Status LlmDataDist::LlmDataDistImpl::UnregisterKvCache(const Cache &cache) {
   return LLM_SUCCESS;
 }
 
-Status LlmDataDist::LlmDataDistImpl::LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                                         std::vector<ge::Status> &rets,
-                                                         const LinkCfg &cfg,
-                                                         const int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
-                         ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(timeout == -1 || timeout >= 0, LLM_PARAM_INVALID,
-                         "Check timeout (%d) value failed, must == -1 or >= 0", timeout);
-  std::vector<llm::ClusterInfo> cluster_infos;
-  GE_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to parse cluster info");
-  llm::LinkCfg inner_link_cfg = {};
-  GE_CHK_STATUS_RET(ConvertLinkCfg(cfg, inner_link_cfg), "Failed to parse link cfg");
-  GE_CHK_STATUS_RET(llm_data_dist_->LinkClustersWithCfg(cluster_infos, rets, inner_link_cfg, timeout),
-                    "Failed to link clusters with cfg");
-  return LLM_SUCCESS;
-}
-
-Status LlmDataDist::LlmDataDistImpl::UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                                           std::vector<ge::Status> &rets,
-                                                           const LinkCfg &cfg,
-                                                           const int32_t timeout) {
-  GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
-                         ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(timeout == -1 || timeout >= 0, LLM_PARAM_INVALID,
-                         "Check timeout (%d) value failed, must == -1 or >= 0", timeout);
-  std::vector<llm::ClusterInfo> cluster_infos;
-  GE_CHK_STATUS_RET(ConvertClusterInfos(clusters, cluster_infos), "Failed to parse cluster info");
-  llm::LinkCfg inner_link_cfg = {};
-  GE_CHK_STATUS_RET(ConvertLinkCfg(cfg, inner_link_cfg), "Failed to parse link cfg");
-  GE_CHK_STATUS_RET(llm_data_dist_->UnlinkClustersWithCfg(cluster_infos, rets, inner_link_cfg, timeout),
-                    "Failed to unlink clusters with cfg");
-  return LLM_SUCCESS;
-}
-
 LlmDataDist::LlmDataDist(uint64_t cluster_id, LlmRole role) {
   GELOGD("Enter LlmDataDist construction.");
   impl_ = ge::MakeUnique<LlmDataDistImpl>(cluster_id, role);
@@ -944,31 +896,6 @@ Status LlmDataDist::UnregisterKvCache(const Cache &cache) {
   const auto ret = impl_->UnregisterKvCache(cache);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[UnregisterKvCache] failed");
   GELOGI("[UnregisterKvCache] success, cache_id = %ld", cache.cache_id);
-  return LLM_SUCCESS;
-}
-
-Status LlmDataDist::LinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                        std::vector<ge::Status> &rets,
-                                        const LinkCfg &cfg,
-                                        const int32_t timeout) {
-  GELOGI("[LinkClustersWithCfg] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->LinkClustersWithCfg(clusters, rets, cfg, timeout);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[LinkClustersWithCfg] failed, cluster size = %zu", clusters.size());
-  GELOGI("[LinkClustersWithCfg] success, cluster size = %zu", clusters.size());
-  return LLM_SUCCESS;
-}
-
-
-Status LlmDataDist::UnlinkClustersWithCfg(const std::vector<ClusterInfo> &clusters,
-                                          std::vector<ge::Status> &rets,
-                                          const LinkCfg &cfg,
-                                          const int32_t timeout) {
-  GELOGI("[UnlinkClustersWithCfg] start");
-  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->UnlinkClustersWithCfg(clusters, rets, cfg, timeout);
-  GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[UnlinkClustersWithCfg] failed, cluster size = %zu", clusters.size());
-  GELOGI("[UnlinkClustersWithCfg] success, cluster size = %zu", clusters.size());
   return LLM_SUCCESS;
 }
 }  // namespace llm_datadist
