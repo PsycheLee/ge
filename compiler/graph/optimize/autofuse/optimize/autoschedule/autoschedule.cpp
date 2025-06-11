@@ -62,6 +62,11 @@ bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
       pre_node->GetInNodesSize() != 1UL) {
     return false;
   }
+  const auto &in_nodes = pre_node->GetInDataNodes();
+  if (ge::ops::IsOps<ge::ascir_op::Scalar>(in_nodes.at(0UL))) {
+    GELOGD("Input of Broadcast[%s] is Scalar[%s], support.", brc_node->GetNamePtr(), in_nodes.at(0UL)->GetNamePtr());
+    return true;
+  }
   auto &in_vec_axis = pre_node->inputs[0].attr.vectorized_axis;
   auto &out_vec_axis = brc_node->outputs[0].attr.vectorized_axis;
   if (in_vec_axis.size() != out_vec_axis.size() || in_vec_axis.size() <= 1UL) {

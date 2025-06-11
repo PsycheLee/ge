@@ -4669,6 +4669,70 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
   EXPECT_EQ(select2_repeats.str(), expected1_repeats.str());
 }
 
+TEST_F(TestOptimizer, ScalarBroadcastOptimization_Scalar) {
+  ge::AscGraph graph("ScalarBroadcastOptimization_Scalar");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Scalar scalar0("data0", graph);
+  scalar0.ir_attr.SetValue("0");
+  scalar0.attr.sched.axis = {z0.id, z1.id};
+  scalar0.y.dtype = ge::DT_FLOAT16;
+  *scalar0.y.axis = {z0.id, z1.id};
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = scalar0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id};
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.y.dtype = ge::DT_FLOAT16;
+  *brc0.y.axis = {z0.id, z1.id};
+  *brc0.y.repeats = {One, s1};
+  *brc0.y.strides = {Zero, One};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  brc1.x = brc0.y;
+  brc1.attr.sched.axis = {z0.id, z1.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.y.dtype = ge::DT_FLOAT16;
+  *brc1.y.axis = {z0.id, z1.id};
+  *brc1.y.repeats = {s0, s1};
+  *brc1.y.strides = {s1, One};
+
+  ge::ascir_op::Store store("store");
+  graph.AddNode(store);
+  store.x = brc1.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  Status res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, ge::SUCCESS);
+  EXPECT_EQ(schedule_results.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 3UL);
+
+  auto const &impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
+  EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
+
+  EXPECT_NE(impl_graphs[1].FindNode("brc0"), nullptr);
+  EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
+}
+
 void Construct_Enable_Cache_Max_Struct(ge::AscGraph &graph) {
   static ge::Expression Zero = ge::Symbol(0);
   static ge::Expression One = ge::Symbol(1);
