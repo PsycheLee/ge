@@ -7,6 +7,7 @@
 #include "graph_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "ascend_graph_code_dumper.h"
 #include "file_utils.h"
 
@@ -191,7 +192,7 @@ static std::stringstream &SizeExprListStr(std::stringstream &ss, const ascir::Gr
                                           const std::vector<ascir::SizeExpr> &size_expr_list) {
   (void)graph;
   for (auto &size_expr : size_expr_list) {
-    ss << std::string(size_expr.Str().get()) << ", ";
+    ss << ge::SymbolicUtils::ToString(size_expr) << ", ";
   }
   return ss;
 }
@@ -230,7 +231,7 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
   auto all_axis = graph.GetAllAxis();
   std::map<ge::AxisId, std::string> axis_id_to_name = GetAxisIdToName(all_axis);
   for (auto &axis : all_axis) {
-    ss << "  " << axis->name << "(" << axis->id << ") : " << std::string(axis->size.Str().get()) << ", ";
+    ss << "  " << axis->name << "(" << axis->id << ") : " << ge::SymbolicUtils::ToString(axis->size) << ", ";
     auto iter = kTypeToStr.find(axis->type);
     if (iter != kTypeToStr.end()) {
       ss << iter->second;
