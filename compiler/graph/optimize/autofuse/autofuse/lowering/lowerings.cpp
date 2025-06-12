@@ -1228,18 +1228,13 @@ graphStatus LowerSlice(const NodePtr &node) {
     stride.push_back(Symbol(1));
   }
 
-  bool flag = false;
   bool not_lowering = false;
-  auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, flag, not_lowering);
+  auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, not_lowering);
   if (not_lowering) {
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
   loop::Store(node->GetOutDataAnchor(0), slice);
-  if (flag) {
-    GELOGI("output end dim is 1, realize");
-    loop::GetKernelBox(node->GetOutDataAnchor(0)).Realize();
-  }
   return GRAPH_SUCCESS;
 }
 
@@ -1276,19 +1271,14 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
     index_input.strides_indexes.push_back(Symbol(stride_list[i]));
   }
   GE_WARN_ASSERT_GRAPH_SUCCESS(InferShapeStridedSlice(x_dims, mask_attr, index_input));
-  bool flag = false;
   bool not_lowering = false;
   auto stride_slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
-    index_input.strides_indexes, x_dims, flag, not_lowering);
+                                              index_input.strides_indexes, x_dims, not_lowering);
   if (not_lowering) {
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
   loop::Store(node->GetOutDataAnchor(0), stride_slice);
-  if (flag) {
-    GELOGI("output end dim is 1, realize");
-    loop::GetKernelBox(node->GetOutDataAnchor(0)).Realize();
-  }
   return GRAPH_SUCCESS;
 }
 
@@ -1358,18 +1348,13 @@ graphStatus LowerSplit(const NodePtr &node) {
   int32_t index = 0;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = offset;
-    bool flag = false;
     bool not_lowering = false;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, flag, not_lowering);
+    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering);
     if (not_lowering) {
       loop::StoreExtern(out_anchor);
       continue;
     }
     loop::Store(out_anchor, split_lowering);
-    if (flag) {
-      GELOGI("output end dim is 1, realize");
-      loop::GetKernelBox(out_anchor).Realize();
-    }
     offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;

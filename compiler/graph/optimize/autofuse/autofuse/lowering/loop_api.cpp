@@ -374,7 +374,7 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
 }
 
 LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
-                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims, bool &flag, bool &not_lowering) {
+                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims, bool &not_lowering) {
   if (src->GetPeerOutAnchor() != nullptr) {
     const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNode();
     const auto &cur_node = src->GetOwnerNode();
@@ -400,7 +400,9 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
   if (!output_dims.empty()) {
     auto index = output_dims.size() - 1;
     if (output_dims[index] == Symbol(1)) {
-      flag = true;
+      not_lowering = true;
+      GELOGI("output end dim is 1, not lowering");
+      return LoopVar(nullptr);
     }
   }
 

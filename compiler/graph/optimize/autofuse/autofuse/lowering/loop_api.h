@@ -126,7 +126,7 @@ LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src
 LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope);
 LoopVar StoreStridedSlice(const ge::OutDataAnchorPtr &dst, const InDataAnchorPtr &src,
                             const std::vector<Expression> &start, const std::vector<Expression> &stride,
-                            const std::vector<Expression> &input_dims, bool &flag, bool &not_lowering);
+                            const std::vector<Expression> &input_dims, bool &not_lowering);
 
 MAKE_POINTWISE_INST1(Abs);
 MAKE_POINTWISE_INST1(Acos);

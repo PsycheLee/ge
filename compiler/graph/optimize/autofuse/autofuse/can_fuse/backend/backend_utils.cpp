@@ -583,7 +583,7 @@ bool IsSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr, Vie
 
 Status BackendUtils::BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                              const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool is_fuse,
-                                             bool is_merge_check) {
+                                             const bool is_merge_check) {
   bool pre_node_slice_op_flag = false;
   Expression pre_load_offset;
   attr_info.slice_info.two_slice_node_flag = false;

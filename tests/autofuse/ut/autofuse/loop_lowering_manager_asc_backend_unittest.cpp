@@ -2030,17 +2030,7 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringOutputEndDimIsOne) {
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  ASSERT_NE(asc_graph, nullptr);
-  const auto res = ReadableAscGraph(asc_graph->Graph());
-  EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:1])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [30, 60, 1], strides = [4224, 33, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 1], strides = [60, 1, 0]}
-tmp2 = ascir.Store(Store_0, [tmp1])
-tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 1], strides = [60, 1, 0]}
-tmp3 = ascir.Output(Output_0, [tmp2])
-)");
+  ASSERT_EQ(asc_graph, nullptr);
 }
 
 TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDEndStrideIsNotOne) {
