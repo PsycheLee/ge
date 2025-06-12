@@ -40,7 +40,7 @@ class TestApiDuplicateUT : public testing::Test {
     // 构造测试输入和预期结果
     param.y = (T *)AscendC::GmAlloc(sizeof(T) * param.size);
     param.src = (T *)AscendC::GmAlloc(sizeof(T));
-    if (std::is_same<T, int64_t>::value) {
+    if (std::is_same<T, int64_t>::value || std::is_same<T, uint64_t>::value) {
       param.src[0] = 0xDEADBEEF12345678;
     } else {
       param.src[0] = 0xDE;
@@ -120,6 +120,36 @@ TEST_F(TestApiDuplicateUT, Duplicate_int64_LT_MAX) {
   DuplicateTest<int64_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                           (ONE_BLK_SIZE - sizeof(int64_t))) /
                          sizeof(int64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_1BLK) {
+  DuplicateTest<uint64_t>(ONE_BLK_SIZE / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_1PRT) {
+  DuplicateTest<uint64_t>(ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_MAX_RPT) {
+  DuplicateTest<uint64_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_LT_BLK) {
+  DuplicateTest<uint64_t>((ONE_BLK_SIZE - sizeof(uint64_t)) / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_LT_MAX_RPT) {
+  DuplicateTest<uint64_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_LT_RPT) {
+  DuplicateTest<uint64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(uint64_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_uint64_LT_MAX) {
+  DuplicateTest<uint64_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                          (ONE_BLK_SIZE - sizeof(uint64_t))) /
+                         sizeof(uint64_t));
 }
 
 TEST_F(TestApiDuplicateUT, Duplicate_u8_LT_1BLK) {

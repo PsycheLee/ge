@@ -2628,7 +2628,7 @@ static void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId>
                             const Tensor &in, const Tensor &out, std::string &result) {
   std::stringstream ss;
   std::string int64_tmp_buf;
-  if (in.dtype == ge::DT_INT64) {
+  if (in.dtype == ge::DT_INT64 || in.dtype == ge::DT_UINT64) {
     int64_tmp_buf = ", " + tpipe.tmp_buf.name;
   }
   if (in.is_constant) {

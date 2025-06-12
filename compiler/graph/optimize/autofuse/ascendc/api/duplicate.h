@@ -1,13 +1,14 @@
 
 #include "kernel_operator.h"
 
-inline __aicore__ void Duplicate(const AscendC::LocalTensor<int64_t> &dst, int64_t src, const uint32_t size,
+template <typename T>
+inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src, const uint32_t size,
                                  AscendC::LocalTensor<uint8_t> &tmp_buf) {
   uint16_t bit_00 = src & 0xFFFF;                                  // 最低16位
   uint16_t bit_16 = src >> 16 & 0xFFFF;                            // 次低16位
   uint16_t bit_32 = src >> 32 & 0xFFFF;                            // 次高16位
   uint16_t bit_48 = src >> 48 & 0xFFFF;                            // 最高16位
-  uint32_t cal_cnt = size * (sizeof(int64_t) / sizeof(uint16_t));  // int64 -> int16
+  uint32_t cal_cnt = size * (sizeof(T) / sizeof(uint16_t));  // int64 -> int16
 
   constexpr uint32_t TRANSPOSE_MIN_NUM = 16;
   constexpr uint32_t TRANSPOSE_MIN_CUBE_BYTE_SIZE = TRANSPOSE_MIN_NUM * TRANSPOSE_MIN_NUM * sizeof(uint16_t);
@@ -32,7 +33,7 @@ inline __aicore__ void Duplicate(const AscendC::LocalTensor<int64_t> &dst, int64
   pipe_barrier(PIPE_V);
   Transpose(init_buf, init_buf);
   pipe_barrier(PIPE_V);
-  AscendC::LocalTensor<uint16_t> new_dst = dst.ReinterpretCast<uint16_t>();
+  AscendC::LocalTensor<uint16_t> new_dst = dst.template ReinterpretCast<uint16_t>();
   CopyRepeatParams params;
   params.srcStride = 0;
   params.dstStride = DEFAULT_BLK_STRIDE;
@@ -64,6 +65,16 @@ inline __aicore__ void Duplicate(const AscendC::LocalTensor<int64_t> &dst, int64
     Copy(new_dst[calc_size], init_buf, mask, 1, params);
     pipe_barrier(PIPE_V);
   }
+}
+
+inline __aicore__ void Duplicate(const AscendC::LocalTensor<int64_t> &dst, int64_t src, const uint32_t size,
+                                 AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  DuplicateInt64(dst, src, size, tmp_buf);
+}
+
+inline __aicore__ void Duplicate(const AscendC::LocalTensor<uint64_t> &dst, uint64_t src, const uint32_t size,
+                                 AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  DuplicateInt64(dst, src, size, tmp_buf);
 }
 
 inline __aicore__ void Duplicate(const AscendC::LocalTensor<uint8_t> &dst, uint8_t src, const uint32_t size) {
