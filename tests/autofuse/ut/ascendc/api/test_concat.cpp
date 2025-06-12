@@ -601,21 +601,18 @@ void TestConcatSmallTailExtend(std::vector<uint32_t> &input1_shape,
   T *y = (T *) AscendC::GmAlloc(sizeof(T) * output_size);
   T *expect = (T *) AscendC::GmAlloc(sizeof(T) * output_size);
 
+  int32_t value = 0;
   for (int i = 0; i < input1_shape[0]; i++) {
     for (int j = 0; j < input1_shape[1]; j++) {
-      x1[i * input1_shape[1] + j] = j;
+      x1[i * input1_shape[1] + j] = value++;
+      expect[i * output_shape[1] + j] = x1[i * input1_shape[1] + j];
     }
   }
 
   for (int i = 0; i < input2_shape[0]; i++) {
     for (int j = 0; j < input2_shape[1]; j++) {
-      x2[i * input2_shape[1] + j] = j + input1_shape[1];
-    }
-  }
-
-  for (int i = 0; i < output_shape[0]; i++) {
-    for (int j = 0; j < output_shape[1]; j++) {
-      expect[i * output_shape[1] + j] = j;
+      x2[i * input2_shape[1] + j] = value++;
+      expect[i * output_shape[1] + input1_shape[1] + j] = x2[i * input2_shape[1] + j] ;
     }
   }
 
@@ -696,9 +693,9 @@ TEST(TestApiConcat, Test_concat_small_tail_not_padded) {
 }
 
 TEST(TestApiConcat, Test_concat_small_tail_padded) {
-  std::vector<std::vector<uint32_t>> input1_shape = {{128, 4}, {380, 2}};
-  std::vector<std::vector<uint32_t>> input2_shape = {{128, 3}, {380, 5}};
-  std::vector<std::vector<uint32_t>> output_shape = {{128, 7}, {380, 7}};
+  std::vector<std::vector<uint32_t>> input1_shape = {{128, 4}, {380, 2}, {192, 4}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{128, 3}, {380, 5}, {192, 8}};
+  std::vector<std::vector<uint32_t>> output_shape = {{128, 7}, {380, 7}, {192, 12}};
   for (size_t idx = 0; idx < input1_shape.size(); ++idx) {
     TestConcatSmallTailExtend<ConcatContextDiffDimPadded<float, 2, 2>>(input1_shape[idx],
                                                                        input2_shape[idx],

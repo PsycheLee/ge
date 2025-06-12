@@ -935,7 +935,7 @@ inline __aicore__ typename ConcatContextType::DataType *ConcatPrepareInputPadded
                                                                                  uint32_t loop_index) {
   const auto &src = context.srcs[index];
   if (src.stride[ConcatContextType::kDimSize - 2] == src.shape[ConcatContextType::kDimSize - 1]) {
-    return context.src_tensor_base_addrs[index];
+    return context.src_tensor_base_addrs[index] + loop_index * ConcatSrcStride(context, index);
   }
   GatherMaskParams gather_mask_params
       {
