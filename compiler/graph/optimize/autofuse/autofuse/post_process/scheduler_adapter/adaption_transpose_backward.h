@@ -25,7 +25,7 @@ inline Status GetTransposeInfos(
   GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, temp_graph_attr));
   int64_t swap_count_tal = 0;
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() != kLoadType && node->GetType() != kStoreType) {
+    if ((node->GetType() != kLoadType) && (node->GetType() != kStoreType)) {
       continue;
     }
     const auto cur_op_desc = node->GetOpDesc();
@@ -83,7 +83,7 @@ inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Ex
   int64_t axis2 = swap.second;
   auto it1 = std::find(axis.begin(), axis.end(), axis1);
   auto it2 = std::find(axis.begin(), axis.end(), axis2);
-  if (it1 != axis.end() && it2 != axis.end()) {
+  if ((it1 != axis.end()) && (it2 != axis.end())) {
     std::swap(*it1, *it2);
     if (!need_update_repeats) {
       return SUCCESS;
@@ -91,9 +91,9 @@ inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Ex
 
     size_t index1 = std::distance(axis.begin(), it1);
     size_t index2 = std::distance(axis.begin(), it2);
-    std::swap(repeats[index1], repeats[index2]);
     GE_ASSERT_TRUE(axis.size() == repeats.size());
     GE_ASSERT_TRUE(axis.size() == strides.size());
+    std::swap(repeats[index1], repeats[index2]);
     strides.clear();
     ge::Expression tmpe_stride = kSymbolOne;
     for (size_t i = axis.size(); i > 0U; --i) {
@@ -144,7 +144,7 @@ inline Status UpdateTensorInfoAfterInsertTranspose(const NodePtr &node,
     return SUCCESS;
   }
   // 递归到头返回
-  if (node->GetType() == kLoadType || node->GetType() == kDataType) {
+  if ((node->GetType() == kLoadType) || (node->GetType() == kDataType)) {
     return SUCCESS;
   }
   // 前面是load的cast的轴信息跟load是一样的，所以也作为端点,返回
@@ -209,7 +209,7 @@ inline Status UpdatePreOutNodeTensorInfo(const NodePtr &node, std::vector<std::p
 
 // 检查节点是否终端节点
 inline bool IsTerminalNode(const NodePtr &node) {
-  return node->GetType() == kDataType || node->GetType() == kLoadType || node->GetType() == kScalarType;
+  return (node->GetType() == kDataType) || (node->GetType() == kLoadType) || (node->GetType() == kScalarType);
 }
 
 // 检查输入节点是否都有transpose
@@ -227,6 +227,12 @@ inline Status CheckAllInputsHaveTranspose(
     const auto peer_out_node = peer_out_anchor->GetOwnerNode();
 
     GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(peer_out_anchor, load_nodes));
+    if (load_nodes.empty()) {
+      is_all_transpose_load = false;
+      GELOGI("peer out node %s %s has no peer out loads: graph %s node %s %s .",
+             peer_out_node->GetName().c_str(), peer_out_node->GetType().c_str(), asc_graph.GetName().c_str(),
+             node->GetName().c_str(), node->GetType().c_str());
+    }
     for (auto &load_node : load_nodes) {
       auto it = fallback_node_to_transpose_info.find(load_node);
       if (it == fallback_node_to_transpose_info.end()) {
@@ -248,7 +254,7 @@ inline Status FindAndInsertTranspose(
     std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> &fallback_node_to_transpose_info,
     std::unordered_set<NodePtr> &updated_tensor_info_nodes, std::unordered_set<NodePtr> &found_nodes) {
   // 第一步：检查节点是否已处理或是终端节点
-  if (found_nodes.find(node) != found_nodes.end() || IsTerminalNode(node)) {
+  if ((found_nodes.find(node) != found_nodes.end()) || IsTerminalNode(node)) {
     return SUCCESS;
   }
   found_nodes.insert(node);

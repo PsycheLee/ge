@@ -47,6 +47,7 @@ inline Status FallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &a
   return SUCCESS;
 }
 
+// torch流程和tf流程后处理的反推统一入口，统一调用FallbackPro，原本的反推改为GeFallbackPro，在tf流程在canfuse前调用
 inline Status Fallback(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackPro, "post_fallback"));
   return SUCCESS;

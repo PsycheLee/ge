@@ -146,6 +146,12 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
     // Scalar的tensor轴信息为空，只处理axis，因为codegen不需要repeats和strides
     if (node->GetType() == kScalarType) {
       tensor_attr->axis = axis;
+      tensor_attr->repeats.clear();
+      tensor_attr->strides.clear();
+      for (size_t j = 0U; j < axis.size(); ++j) {
+        tensor_attr->repeats.push_back(kSymbolOne);
+        tensor_attr->strides.push_back(kSymbolZero);
+      }
       continue;
     }
     if ((tensor_attr->axis.size() == 0U) && (node->GetType() != kDataType)) {

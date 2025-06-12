@@ -709,7 +709,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
                                                                          const ComputeGraphPtr &subgraph2,
                                                                          const NodePtr &node1, const NodePtr &node2,
                                                                          const NodePtr &fused_node,
-                                                                         const NodeFuseInfo &node_fuse_info) {
+                                                                         const NodeFuseInfo &node_fuse_info) const {
   auto merged_subgraph = subgraph1;
   auto to_be_merged_subgraph = subgraph2;
 

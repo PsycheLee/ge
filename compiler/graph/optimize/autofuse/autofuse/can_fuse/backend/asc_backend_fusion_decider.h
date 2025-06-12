@@ -157,7 +157,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   ComputeGraphPtr MergeGraphToFusedAscBackendNode(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
                                                   const NodePtr &node1, const NodePtr &node2, const NodePtr &fused_node,
-                                                  const NodeFuseInfo &node_fuse_info);
+                                                  const NodeFuseInfo &node_fuse_info) const;
 
   Status UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map) const;
 

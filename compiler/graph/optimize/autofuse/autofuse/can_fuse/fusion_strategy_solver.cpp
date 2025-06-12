@@ -544,6 +544,7 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
 
 NodePairList FusionStrategySolver::GetPossibleFusionsWithPrioritySort(const uint32_t round,
     const ComputeGraphPtr &graph, const NodePairList &possible_fusions) const {
+  (void) round;
   NodePairList sorted_possible_fusions;
 
   // 根据backend返回的优先级进行分组，返回最高优先级对应的节点对，Priority值越小优先级越高.

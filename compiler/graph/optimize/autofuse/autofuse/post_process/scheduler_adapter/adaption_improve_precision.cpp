@@ -470,7 +470,7 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     return SUCCESS;
   }
   if(IsAllNodesInBlacklist1(asc_graph)) {
-    GELOGI("graph %s has no compute elewise node, don't improve precision.", asc_graph.GetName().c_str());
+    GELOGI("graph %s all nodes are in blacklist, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
 

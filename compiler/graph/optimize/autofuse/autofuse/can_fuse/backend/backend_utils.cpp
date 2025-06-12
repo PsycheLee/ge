@@ -220,7 +220,7 @@ Status BackendUtils::FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph
 
   GE_ASSERT_TRUE(temp_graph_attr.axis.size() <= load_repeats.size());
   for (auto index = 0U; index < load_repeats.size(); index++) {
-    if ((load_repeats[index] != kSymbolOne) || (load_strides[index] != kSymbolZero)) {
+    if (load_repeats[index] != kSymbolOne) { // slice的load可能出现repeat是1，stride是512，同时跟graph非1的size相比是需要broadcast的
       continue;
     }
     const auto axis_id = load_axis[index];
