@@ -441,8 +441,12 @@ Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
   // step2: 从Store节点倒序遍历，output节点本身不需要取消对齐
   GE_CHECK_GE(store_nodes.size(), 1UL);
   size_t continues_store_cnt = 0UL;
+  // 此处如果有Concat，则必为小尾轴case，需要进行连续处理
+  // 只判断Store会因为Concat改变了shape导致误判，所以加此判断
   for (const auto &node : store_nodes) {
-    if (ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
+    const auto &src_nodes = node->GetInDataNodes();
+    const auto connect_to_concat = (!src_nodes.empty()) && (src_nodes.at(0U)->GetType() == ge::ascir_op::Concat::Type);
+    if ((!connect_to_concat) && ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
       GELOGD("Graph[%s] Node[%s] is continues.", impl_graph.GetName().c_str(), node->GetNamePtr());
       continues_store_cnt++;
       continue;
@@ -982,12 +986,29 @@ Status AutoSchedule::DoAutoSchedule() {
     this->sch_graphs_.emplace_back(optimize_graph);
     // 为不需要vector stride 32B对齐的场景，单独生成TilingCase
     if (not_need_align) {
+      auto num_unaligned_graphs = unaligned_graphs.size();
       GE_CHK_STATUS_RET(GenUnalignedTilingCase(optimize_graph, tiling_case, unaligned_graphs));
+      if ((unaligned_graphs.size() != num_unaligned_graphs) && IsUnalignedCaseAlwaysBetter(unaligned_graphs.back())) {
+        GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
+               unaligned_graphs.back().GetName().c_str(), sch_graphs_.back().GetName().c_str());
+        this->sch_graphs_.pop_back();
+      }
     }
   }
   // 把非对齐TilingCase放到原TilingCase之后，便于定位分析问题
   this->sch_graphs_.insert(this->sch_graphs_.end(), unaligned_graphs.begin(), unaligned_graphs.end());
   unaligned_graphs.clear();
   return ge::SUCCESS;
+}
+
+bool AutoSchedule::IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case) {
+  auto has_concat_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(unaligned_case) != nullptr;
+  bool has_remove_pad_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::RemovePad>(unaligned_case) != nullptr;
+  bool always_better = false;
+  if (has_concat_node && (!has_remove_pad_node)) {
+    GELOGI("[%s] has concat node, and unaligned graph does not have RemovePad", unaligned_case.GetName().c_str());
+    always_better = true;
+  }
+  return always_better;
 }
 }  // namespace optimize::autoschedule

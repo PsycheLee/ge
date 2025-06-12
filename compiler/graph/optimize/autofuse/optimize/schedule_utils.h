@@ -304,6 +304,15 @@ class ScheduleUtils {
   static bool IsScalarBroadcastNode(const ascir::NodeView &node);
   static Status SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2);
   static Status GetInputForTranspose(ge::AscNode &node, std::vector<ascir::AxisId> &input_axis);
+  template<typename T>
+  static ge::AscNodePtr FindFirstNodeOfType(const ge::AscGraph &graph) {
+    for (const auto &node : graph.GetAllNodes()) {
+      if (ge::ops::IsOps<T>(node)) {
+        return node;
+      }
+    }
+    return nullptr;
+  }
 };
 }  // namespace optimize
 

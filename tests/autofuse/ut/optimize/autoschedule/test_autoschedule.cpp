@@ -3730,4 +3730,100 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_ind
   EXPECT_EQ(remove_pad->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "abs0");
 }
 
+TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat) {
+  ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_concat");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = ge::Symbol(2);
+
+  auto tmp = graph.CreateAxis("tmp", s0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.sched.axis = {z0.id, z1.id};
+  x.y.dtype = ge::DT_FLOAT16;
+  x.ir_attr.SetIndex(0);
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT16;
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, One};
+  *load.y.strides = {One, One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  x1.y.dtype = ge::DT_FLOAT16;
+  x1.ir_attr.SetIndex(1);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, One};
+  *load1.y.strides = {One, One};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load.y, load1.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, One};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store store("store");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, One};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store.y;
+  output0.attr.sched.axis = {z0.id, z1.id};
+  output0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output0.y.dtype = ge::DT_FLOAT16;
+  output0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load3("load3");
+  load3.x = output0.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  load3.y.dtype = ge::DT_FLOAT16;
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s1};
+  *load3.y.strides = {s1, One};
+  load3.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = load3.y;
+  store1.attr.sched.axis = {z0.id, z1.id};
+  store1.y.dtype = ge::DT_FLOAT16;
+  *store1.y.axis = {z0.id, z1.id};
+  *store1.y.repeats = {s0, s1};
+  *store1.y.strides = {s1, One};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store1.y;
+  y.attr.sched.axis = {z0.id, z1.id};
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 1);
+}
 }  // namespace optimize

@@ -3756,7 +3756,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto res_axis = impl_graph.GetAllAxis();
@@ -3766,7 +3766,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
 
   auto load_node = impl_graph.FindNode("load");
   ASSERT_NE(nullptr, load_node);
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "16");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
   auto concat_node = impl_graph.FindNode("concat");
   ASSERT_NE(nullptr, concat_node);
