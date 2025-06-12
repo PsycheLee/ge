@@ -144,7 +144,9 @@ inline __aicore__ void OtherTypeLogicalCommon(const LocalTensor<uint8_t> &dst, c
    * 1）存储src1转成half后的结果
    * 2）存储src2转成half后的结果
    */
-  uint32_t cast_buf_size = tmp_buf.GetSize() / 2 / sizeof(half);
+  constexpr uint32_t tmp_buf_splits = 2;
+  constexpr uint32_t cast_dst_align = 32; // 地址32字节对齐
+  uint32_t cast_buf_size = tmp_buf.GetSize() / tmp_buf_splits / cast_dst_align * cast_dst_align / sizeof(half);
 
   LocalTensor<half> cast_src1 = tmp_buf[0].template ReinterpretCast<half>();
   cast_src1.SetSize(cast_buf_size);
