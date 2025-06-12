@@ -321,7 +321,7 @@ class KvCacheManager(object):
 
         src_block_num = src.cache_desc.batch_size
         dst_block_num = dst.cache_desc.batch_size
-        log.info("src num block:%d, dst num block:%d", src_num_tensors, dst_block_num)
+        log.info("src num block:%d, dst num block:%d", src_block_num, dst_block_num)
         for src_block_index, dst_block_index in src_to_dst.items():
             raise_if_false(0 <= src_block_index < src_block_num,
                            f"src_block_index:{src_block_index} must be in [0, {src_block_num})")
