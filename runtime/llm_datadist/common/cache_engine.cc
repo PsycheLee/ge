@@ -79,6 +79,9 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
     GE_CHK_BOOL_RET_STATUS(it != cache_id_to_desc_.cend(),
                            ge::LLM_KV_CACHE_NOT_EXIST,
                            "[cache_id:%ld][Pull] failed, cache_id not found", cache_id);
+    GE_CHK_BOOL_RET_STATUS(it->second.placement == static_cast<uint32_t>(CachePlacement::DEVICE),
+                           ge::LLM_PARAM_INVALID,
+                           "[cache_id:%ld][Pull] failed, only support device cache", cache_id);
     const auto batch_size = static_cast<uint32_t>(it->second.shape.front());
     GE_CHK_BOOL_RET_STATUS(pull_cache_param.batch_index < batch_size,
                            ge::LLM_PARAM_INVALID,

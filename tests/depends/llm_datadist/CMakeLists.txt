@@ -40,6 +40,8 @@ set(LLM_ENGINE_BASE_SRCS
 
 file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v3.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_base.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/api/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"

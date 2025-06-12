@@ -51,6 +51,8 @@ class LLMDataDist::Impl {
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
 
+  ge::Status PullBlocks(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param);
+
   ge::Status TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config);
 
@@ -200,6 +202,40 @@ ge::Status LLMDataDist::Impl::PullCache(int64_t cache_id,
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+    GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "[PullKvBlocks] is only supported by Decoder, current_role is %s, ",
+                         role_.c_str());
+  GE_CHK_BOOL_RET_STATUS((pull_cache_param.src_tensor_indices.empty()) &&
+                         (pull_cache_param.dst_tensor_indices.empty()),
+                         ge::LLM_PARAM_INVALID,
+                         "layer range is not supported yet, only default value is supported for now");
+  return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
+}
+
+ge::Status LLMDataDist::Impl::PullBlocks(int64_t cache_id,
+                                         const CacheKey &cache_key,
+                                         const PullCacheParam &pull_cache_param) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
+                         ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+                         "[PullKvBlocks] is only supported by Decoder, current_role is %s, ",
+                         role_.c_str());
+  GE_CHK_BOOL_RET_STATUS((pull_cache_param.src_tensor_indices.empty()) &&
+                         (pull_cache_param.dst_tensor_indices.empty()),
+                         ge::LLM_PARAM_INVALID,
+                         "layer range is not supported yet, only default value is supported for now");
+  GE_CHK_BOOL_RET_STATUS((!pull_cache_param.prompt_blocks.empty()),
+                         ge::LLM_PARAM_INVALID,
+                         "src_blocks is empty, pull from non-block cache is not supported yet");
+  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() == pull_cache_param.decoder_blocks.size(),
+                         ge::LLM_PARAM_INVALID,
+                         "number of src_blocks (%zu) mismatches that of dst_blocks (%zu)",
+                         pull_cache_param.prompt_blocks.size(), pull_cache_param.decoder_blocks.size());
+  GE_CHK_BOOL_RET_STATUS(cache_key.prompt_batch_index == 0U,
+                         ge::LLM_PARAM_INVALID,
+                         "invalid cache_key.prompt_batch_index (%lu), only 0 is supported in pull block",
+                         cache_key.prompt_batch_index);
   return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
 }
 
@@ -210,6 +246,8 @@ ge::Status LLMDataDist::Impl::TransferCache(uint64_t task_id, const TransferCach
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   GE_CHK_BOOL_RET_STATUS(device_ids_.size() <= 1U, ge::LLM_FEATURE_NOT_ENABLED,
                         "Transfer cache is not supported when device num bigger than one.");
+  GE_CHK_BOOL_RET_STATUS(role_ == kPrompt, ge::LLM_PARAM_INVALID,
+                         "Transfer cache is not supported by %s", role_.c_str());
   return cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config);
 }
 
@@ -390,6 +428,11 @@ ge::Status LLMDataDist::DeallocateCache(int64_t cache_id) {
 ge::Status LLMDataDist::PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param) {
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
   return TransRetToLlmCodes(impl_->PullCache(cache_id, cache_key, pull_cache_param));
+}
+
+ge::Status LLMDataDist::PullBlocks(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param) {
+  GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, ge::LLM_PARAM_INVALID, "impl is nullptr, check LLMDataDist construct");
+  return TransRetToLlmCodes(impl_->PullBlocks(cache_id, cache_key, pull_cache_param));
 }
 
 ge::Status LLMDataDist::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,

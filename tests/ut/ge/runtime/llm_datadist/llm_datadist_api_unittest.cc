@@ -508,6 +508,148 @@ TEST_F(LlmDataDistUTest, CopyKvBlocks) {
   llm_datadist.Finalize();
 }
 
+TEST_F(LlmDataDistUTest, RegisterKvCacheUnsupport) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  std::vector<uint64_t> tensor_addrs;
+
+  auto buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buffers[i].data())));
+  }
+
+  std::iota(buffers[0].begin(), buffers[0].end(), 0);
+  RegisterCfg cfg{};
+  Cache cache;
+  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache), ge::UNSUPPORTED);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, UnregisterKvCacheUnsupport) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  Cache cache;
+  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache), ge::UNSUPPORTED);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, LinkClustersWithCfgUnsupport) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ClusterInfo> clusters;
+  std::vector<ge::Status> rets;
+  LinkCfg cfg{};
+  EXPECT_EQ(llm_datadist.LinkClustersWithCfg(clusters, rets, cfg, 10), ge::UNSUPPORTED);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, UnlinkClustersWithCfgUnsupport) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ClusterInfo> clusters;
+  std::vector<ge::Status> rets;
+  LinkCfg cfg{};
+  EXPECT_EQ(llm_datadist.UnlinkClustersWithCfg(clusters, rets, cfg, 10), ge::UNSUPPORTED);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, RegisterKvCache) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options["llm.LocalRankInfo"] = "mock";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  std::vector<uint64_t> tensor_addrs;
+
+  auto buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buffers[i].data())));
+  }
+
+  std::iota(buffers[0].begin(), buffers[0].end(), 0);
+  RegisterCfg cfg{};
+  Cache cache;
+  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, UnregisterKvCache) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options["llm.LocalRankInfo"] = "mock";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  Cache cache;
+  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, LinkClustersWithCfg) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options["llm.LocalRankInfo"] = "mock";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ClusterInfo> clusters;
+  std::vector<ge::Status> rets;
+  LinkCfg cfg{};
+  EXPECT_EQ(llm_datadist.LinkClustersWithCfg(clusters, rets, cfg, 10), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, UnlinkClustersWithCfg) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options["llm.LocalRankInfo"] = "mock";
+
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ClusterInfo> clusters;
+  std::vector<ge::Status> rets;
+  LinkCfg cfg{};
+  EXPECT_EQ(llm_datadist.UnlinkClustersWithCfg(clusters, rets, cfg, 10), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
 TEST_F(LlmDataDistUTest, SwitchRoleFailed_OptionNotEnabled) {
   std::map<AscendString, AscendString> options;
   options[llm_datadist::OPTION_DEVICE_ID] = "1";
