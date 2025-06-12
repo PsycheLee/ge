@@ -35,8 +35,13 @@ std::string AtracingReporter::ToAtracingProfilingData() const {
       .append(",d=")
       .append(std::to_string(tracing_record_->duration))
       .append(",msg=");
+  int32_t id = 0;
   for (const auto &msg : tracing_record_->tracing_msgs) {
-    merged_msg.append(",").append(msg);
+    if (id != 0) {
+      merged_msg.append(",");
+    }
+    merged_msg.append(msg);
+    id++;
   }
   return merged_msg;
 }

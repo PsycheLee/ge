@@ -328,9 +328,6 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
   TRACING_DURATION_START(FusedAscBackendGraphLoopMergeCanFuse);
   auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(FuseGraph(graph, config.max_fuse_rounds, ""));
-  auto end = std::chrono::high_resolution_clock::now();
-  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [OriginGraphFuse] in [CanFuse] is [%lu] micro seconds.",
-          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
 
   // 融合后的fusedAscBc graph再次尝试loop融合
   start = std::chrono::high_resolution_clock::now();
@@ -352,9 +349,6 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
     GE_ASSERT_SUCCESS(FuseGraph(attr->GetFuseComputeGraph(), 1U, "_" + fused_ascbc_node->GetName()));
   }
-  end = std::chrono::high_resolution_clock::now();
-  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [FusedAscBackendGraphLoopMerge] in [CanFuse] is [%lu] micro seconds.",
-          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   TRACING_COMPILE_DURATION_END(FusedAscBackendGraphLoopMergeCanFuse, "FusedAscBackendGraphLoopMerge", "CanFuse");
 
   const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
