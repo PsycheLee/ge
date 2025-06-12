@@ -20,10 +20,11 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
   GE_ASSERT_NOTNULL(attr2);
 
   // transpose只能和elementwise融合
-  if (attr1->HasFuseType(loop::FuseType::kTranspose) && attr2->HasFuseType(loop::FuseType::kPointwise)) {
+  uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
+  if (attr1->HasFuseType(loop::FuseType::kTranspose) && (attr2->GetAllFuseType() == supported_type)) {
     return true;
   }
-  if (attr1->HasFuseType(loop::FuseType::kPointwise) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
+  if ((attr1->GetAllFuseType() == supported_type) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
     return true;
   }
   GELOGD("node1 %s and node2 %s can not fuse, one node is Transpose but another node is not Pointwise ", node1->GetName().c_str(),

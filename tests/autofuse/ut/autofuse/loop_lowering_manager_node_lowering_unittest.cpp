@@ -2853,6 +2853,56 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
+TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm10) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {2}, std::vector<int32_t>{1, 0});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s1", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Permute(tmp0, \"[d0, d1]->[d1, d0]\")\n"
+            "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {4}, std::vector<int32_t>{0, 1, 3, 2});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s0", "s1", "s3", "s2"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2, d3]->[d0, d1, d3, d2]\")\n"
+            "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
 TEST_F(LoopNodeLoweringUT, GeluLowering) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

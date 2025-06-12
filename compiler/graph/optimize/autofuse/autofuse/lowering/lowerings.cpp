@@ -31,6 +31,37 @@ constexpr int gather_mode_two = 2;
 constexpr int gather_data_num_two = 2;
 constexpr int gather_data_num_three = 3;
 
+constexpr int transpose_two_perms = 2;
+constexpr int transpose_three_perms = 3;
+constexpr int transpose_four_perms = 4;
+using Permutation = std::vector<int64_t>;
+const std::set<Permutation> SUPPORTED_TWO_PERMS = {
+    {1,0}
+};
+const std::set<Permutation> SUPPORTED_THREE_PERMS = {
+    {0,2,1},
+    {1,0,2},
+    {1,2,0},
+    {2,0,1},
+    {2,1,0}
+};
+const std::set<Permutation> SUPPORTED_FOUR_PERMS = {
+    {0,1,3,2},
+    {0,2,1,3},
+    {0,2,3,1},
+    {0,3,1,2},
+    {0,3,2,1},
+    {1,0,2,3},
+    {1,2,0,3},
+    {1,2,3,0},
+    {2,0,1,3},
+    {2,1,0,3},
+    {2,3,0,1},
+    {2,3,1,0},
+    {3,0,1,2},
+    {3,1,2,0},
+    {3,2,0,1}
+};
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
@@ -1410,20 +1441,16 @@ graphStatus LowerGather(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
-graphStatus LowerTranspose(const NodePtr &node) {
-  //暂时添加环境变量控制是否启用
-  if (!std::getenv("ENABLE_LOWER_TRANSPOSE")) {
-    return GRAPH_FAILED;
+bool IsPermSupported(const Permutation& perm) {
+  switch(perm.size()) {
+    case transpose_two_perms: return SUPPORTED_TWO_PERMS.find(perm) != SUPPORTED_TWO_PERMS.end();
+    case transpose_three_perms: return SUPPORTED_THREE_PERMS.find(perm) != SUPPORTED_THREE_PERMS.end();
+    case transpose_four_perms: return SUPPORTED_FOUR_PERMS.find(perm) != SUPPORTED_FOUR_PERMS.end();
+    default: return false;
   }
+}
 
-  const auto x_anchor = node->GetInDataAnchor(0);
-  GE_ASSERT_NOTNULL(x_anchor);
-  if (x_anchor->GetPeerOutAnchor() != nullptr) {
-    loop::GetKernelBox(x_anchor->GetPeerOutAnchor()).Realize();
-  }
-
-  auto x = loop::Load(node->GetInDataAnchor(0));
-  std::vector<int64_t> perm;
+graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
   if (!AttrUtils::GetListInt(node->GetOpDesc(), "perm", perm)) {
     const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
     ge::Tensor perm_tensor;
@@ -1446,6 +1473,37 @@ graphStatus LowerTranspose(const NodePtr &node) {
         GE_WARN_ASSERT(false, "%s multiples must be int32 or int64", node->GetNamePtr());
       }
     }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerTranspose(const NodePtr &node) {
+  //暂时添加环境变量控制是否启用
+  if (!std::getenv("ENABLE_LOWER_TRANSPOSE")) {
+    return GRAPH_FAILED;
+  }
+
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  auto src = x_anchor->GetPeerOutAnchor();
+  if (src != nullptr) {
+    loop::GetKernelBox(src).Realize();
+  }
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  const ge::DataType input_dtype = desc->GetDataType();
+  if (input_dtype != DT_FLOAT16 && input_dtype != DT_FLOAT) {
+    return GRAPH_FAILED;
+  }
+
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  std::vector<int64_t> perm;
+  auto ret = GetTransposePerms(node, perm);
+  if (ret != GRAPH_SUCCESS) {
+    return ret;
+  }
+  auto transpose_can_lower = IsPermSupported(perm);
+  if (transpose_can_lower != true) {
+    return GRAPH_FAILED;
   }
   std::vector<size_t> perm_tmp;
   for (int64_t i : perm) {

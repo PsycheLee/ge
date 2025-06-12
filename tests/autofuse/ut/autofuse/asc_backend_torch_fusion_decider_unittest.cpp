@@ -1910,7 +1910,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge5_
   fused_node = decider.Fuse(fused_node, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
-
+#if 0
 TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose_Ok) {
   AscBackendTorchFusionDecider decider;
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
@@ -1968,6 +1968,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose1_Ok) 
   auto fused_node = decider.Fuse(add1, assign1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
+#endif
 
 TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_AxisMerge_Ok) {
   AscBackendTorchFusionDecider decider;
