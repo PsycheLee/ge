@@ -361,8 +361,6 @@ target_include_directories(pyautofuse PRIVATE
 target_compile_definitions(pyautofuse PRIVATE
         google=ascend_private
 )
-message("set(CMAKE_VERBOSE_MAKEFILE ON  ) for pyautofuse")
-set(CMAKE_VERBOSE_MAKEFILE ON)
 if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
             -Wl,--no-as-needed

@@ -48,7 +48,6 @@ void TracingRecorder::SubmitTraceMsgs(const TracingRecord *tracing_record) {
   if (reporter.Report() != SUCCESS) {
     GELOGW("Report failed of module[%d] for record[%s].", static_cast<int32_t>(module_),
            tracing_record->Debug().c_str());
-    return;
   }
 }
 

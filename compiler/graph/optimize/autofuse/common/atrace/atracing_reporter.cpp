@@ -33,9 +33,10 @@ std::string AtracingReporter::ToAtracingProfilingData() const {
       .append(",s=")
       .append(std::to_string(tracing_record_->start))
       .append(",d=")
-      .append(std::to_string(tracing_record_->duration));
+      .append(std::to_string(tracing_record_->duration))
+      .append(",msg=");
   for (const auto &msg : tracing_record_->tracing_msgs) {
-    merged_msg.append(",msg=").append(msg);
+    merged_msg.append(",").append(msg);
   }
   return merged_msg;
 }
