@@ -1324,7 +1324,11 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      name = BaseTypeUtils::DumpHardware(hardware.first);
      set_code += " " + name + " = %u.";
-     param += ", tiling_data.get_" + name + "()";
+     if (hardware.first == HardwareDef::CORENUM) {
+       param += ", corenum_";
+     } else {
+       param += ", tiling_data.get_" + name + "()";
+     }
    }
    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set hardware params." + set_code + "\"" + param + ");");
    return ge::SUCCESS;
