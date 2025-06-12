@@ -1144,16 +1144,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b0_max.y.repeats = {s0 * s1 * s2, One};
   *b0_max.y.strides = {One, Zero};
 
-  Output buf1("buf1");
-  buf1.ir_attr.SetIndex(0);
-  Load b1_load("b1_load");
-  b1_load.x = arg4_1.y;
-  b1_load.attr.sched.axis = axis;
-  b1_load.y.dtype = ge::DT_FLOAT16;
-  *b1_load.y.axis = axis;
-  *b1_load.y.repeats = {s0 * s1 * s2, s3};
-  *b1_load.y.strides = {s3, One};
-
   Broadcast b1_broadcast("b1_broadcast");
   b1_broadcast.x = b0_max.y;
   b1_broadcast.attr.sched.axis = axis;
@@ -1163,7 +1153,7 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b1_broadcast.y.strides = {s3, One};
 
   ge::ascir_op::Sub b1_sub("b1_sub");
-  b1_sub.x1 = b1_load.y;
+  b1_sub.x1 = b0_load.y;
   b1_sub.x2 = b1_broadcast.y;
   b1_sub.attr.sched.axis = axis;
   b1_sub.y.dtype = ge::DT_FLOAT16;
@@ -1179,27 +1169,8 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b1_exp.y.repeats = {s0 * s1 * s2, s3};
   *b1_exp.y.strides = {s3, One};
 
-  Store b1_store("b1_store");
-  b1_store.x = b1_exp.y;
-  b1_store.attr.sched.axis = axis;
-  b1_store.y.dtype = ge::DT_FLOAT16;
-  *b1_store.y.axis = axis;
-  *b1_store.y.repeats = {s0 * s1 * s2, s3};
-  *b1_store.y.strides = {s3, One};
-
-  buf1.x = b1_store.y;
-  buf1.y.dtype = ge::DT_FLOAT16;
-
-  Load b2_load("b2_load");
-  b2_load.x = buf1.y;
-  b2_load.attr.sched.axis = axis;
-  b2_load.y.dtype = ge::DT_FLOAT16;
-  *b2_load.y.axis = axis;
-  *b2_load.y.repeats = {s0 * s1 * s2, s3};
-  *b2_load.y.strides = {s3, One};
-
   Sum b2_sum("b2_sum");
-  b2_sum.x = b2_load.y;
+  b2_sum.x = b1_exp.y;
   b2_sum.attr.sched.axis = axis;
   b2_sum.y.dtype = ge::DT_FLOAT16;
   *b2_sum.y.axis = axis;
@@ -1208,13 +1179,6 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
 
   Output buf3("buf3");
   buf3.ir_attr.SetIndex(2);
-  Load b3_load("b3_load");
-  b3_load.x = buf1.y;
-  b3_load.attr.sched.axis = axis;
-  b3_load.y.dtype = ge::DT_FLOAT16;
-  *b3_load.y.axis = axis;
-  *b3_load.y.repeats = {s0 * s1 * s2, s3};
-  *b3_load.y.strides = {s3, One};
 
   Broadcast b3_broadcast("b3_broadcast");
   b3_broadcast.x = b2_sum.y;
@@ -1225,7 +1189,7 @@ static void ConstructSoftmaxGraph(ge::AscGraph &graph) {
   *b3_broadcast.y.strides = {s3, One};
 
   ge::ascir_op::Div b3_div("b3_div");
-  b3_div.x1 = b3_load.y;
+  b3_div.x1 = b1_exp.y;
   b3_div.x2 = b3_broadcast.y;
   b3_div.attr.sched.axis = axis;
   b3_div.y.dtype = ge::DT_FLOAT16;
@@ -1304,46 +1268,41 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
-  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
-  EXPECT_TRUE(ScheduleUtils::IsReduceArFullLoad(impl_graph));
-  EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graph));
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[2].impl_graphs.size(), 2UL);
+  auto impl_graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph2 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0];
 
-  auto load0 = impl_graph.FindNode("b0_load");
+  auto load0 = impl_graph1.FindNode("b0_load");
   ASSERT_NE(load0, nullptr);
-  auto load1 = impl_graph.FindNode("b1_load");
-  ASSERT_NE(load1, nullptr);
-  auto load2 = impl_graph.FindNode("b2_load");
-  ASSERT_NE(load2, nullptr);
-  auto load3 = impl_graph.FindNode("b3_load");
-  ASSERT_NE(load3, nullptr);
-  auto max0 = impl_graph.FindNode("b0_max");
+  auto max0 = impl_graph1.FindNode("b0_max");
   ASSERT_NE(max0, nullptr);
-  auto broadcast1 = impl_graph.FindNode("b1_broadcast");
+  auto broadcast1 = impl_graph2.FindNode("b1_broadcast");
   ASSERT_NE(broadcast1, nullptr);
 
   // load 0
-  std::string load0_repeats = RepeatsToStr(impl_graph, "b0_load");
-  std::string load0_strides = StridesToStr(impl_graph, "b0_load");
-  std::string load0_axes = AxisToStr(impl_graph, "b0_load");
+  std::string load0_repeats = RepeatsToStr(impl_graph1, "b0_load");
+  std::string load0_strides = StridesToStr(impl_graph1, "b0_load");
+  std::string load0_axes = AxisToStr(impl_graph1, "b0_load");
   EXPECT_EQ(load0_repeats,
             "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, (s3 / (z1t_size)), z1t_size, ");
   EXPECT_EQ(load0_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, z1t_size, 1, ");
   EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1T, z1t, ");
 
   // reduce
-  std::string max0_repeats = RepeatsToStr(impl_graph, "b0_max");
-  std::string max0_strides = StridesToStr(impl_graph, "b0_max");
-  std::string max0_axes = AxisToStr(impl_graph, "b0_max");
+  std::string max0_repeats = RepeatsToStr(impl_graph1, "b0_max");
+  std::string max0_strides = StridesToStr(impl_graph1, "b0_max");
+  std::string max0_axes = AxisToStr(impl_graph1, "b0_max");
   EXPECT_EQ(max0_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, 1, ");
   EXPECT_EQ(max0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 0, 0, ");
   EXPECT_EQ(max0_axes, "z0TB, z0Tb, z0t, z1T, z1t, ");
 
   // broadcast
-  std::string broadcast1_repeats = RepeatsToStr(impl_graph, "b1_broadcast");
-  std::string broadcast1_strides = StridesToStr(impl_graph, "b1_broadcast");
-  std::string broadcast1_axes = AxisToStr(impl_graph, "b1_broadcast");
+  std::string broadcast1_repeats = RepeatsToStr(impl_graph2, "b1_broadcast");
+  std::string broadcast1_strides = StridesToStr(impl_graph2, "b1_broadcast");
+  std::string broadcast1_axes = AxisToStr(impl_graph2, "b1_broadcast");
   EXPECT_EQ(broadcast1_repeats,
             "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, (s3 / (z1t_size)), z1t_size, ");
   EXPECT_EQ(broadcast1_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, z1t_size, 1, ");
@@ -1352,12 +1311,6 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   // used 2vecin
   EXPECT_EQ(load0->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 0);
-  EXPECT_EQ(load1->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 1);
-  EXPECT_NE(load2->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 3);
-  EXPECT_NE(load3->outputs[0].attr.que.id, 1);
-  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 4);
 }
 
 TEST_F(OptimizerSt, TestPackGraph_OptimizeSuccess) {

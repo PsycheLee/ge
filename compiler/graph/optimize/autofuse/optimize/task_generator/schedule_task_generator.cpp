@@ -11,6 +11,7 @@
 #include "task_generator/concat_schedule_case_generator.h"
 #include "task_generator/transpose_schedule_case_generator.h"
 #include "task_generator/schedule_group_partitioner.h"
+#include "task_generator/reduce_schedule_case_generator.h"
 
 namespace optimize {
 Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks) {
@@ -36,6 +37,8 @@ Status ScheduleTaskGenerator::GenerateScheduleCases(ascir::ImplGraph &owner_grap
                     "Failed to generate fusion cases for concat");
   GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
                     "Failed to generate fusion cases for Transpose");
+  GE_CHK_STATUS_RET(ReducePartitionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
+                    "Failed to generate fusion cases for Reduce");
   if (graphs.empty()) {
     graphs.emplace_back(owner_graph);
   }

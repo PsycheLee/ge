@@ -301,6 +301,71 @@ void Construct_Mul_Consumer_Struct(ge::AscGraph &graph) {
   buf1.ir_attr.SetIndex(2);
 }
 
+void ConstructNormStruct(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s0);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Exp exp("exp");
+  exp.x = load.y;
+  exp.attr.sched.axis = {z0.id, z1.id};
+  *exp.y.axis = {z0.id, z1.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.strides = {s1 ,ge::ops::One};
+  *exp.y.repeats = {s0, s1};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = exp.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Broadcast broadcast("broadcast");
+  broadcast.x = sum.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id};
+  *broadcast.y.axis = {z0.id, z1.id};
+  broadcast.y.dtype = ge::DT_FLOAT;
+  *broadcast.y.strides = {s1 ,ge::ops::One};
+  *broadcast.y.repeats = {s0, s1};
+
+  Sub sub("sub");
+  sub.x1 = broadcast.y;
+  sub.x2 = exp.y;
+  sub.attr.sched.axis = {z0.id, z1.id};
+  *sub.y.axis = {z0.id, z1.id};
+  sub.y.dtype = ge::DT_FLOAT;
+  *sub.y.strides = {s1 ,ge::ops::One};
+  *sub.y.repeats = {s0, s1};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = sub.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {s1 ,ge::ops::One};
+  *store_op1.y.repeats = {s0, s1};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+}
+
 namespace optimize {
 class OptimizerReduceSt : public ::testing::Test {
  protected:
@@ -370,7 +435,7 @@ TEST_F(OptimizerReduceSt, TestReduce_MUL_CONSUMER) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
 }
 
@@ -393,5 +458,16 @@ TEST_F(OptimizerReduceSt, TestReduce_RR) {
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
 }
+
+TEST_F(OptimizerReduceSt, TestReduce_PatitionNorm) {
+  ge::AscGraph graph("reduce_patition_norm");
+  ConstructNormStruct(graph);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, fused_scheduled_result);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0UL][0UL].schedule_groups.size(), 2UL);
+}
+
 
 }  // namespace optimize
