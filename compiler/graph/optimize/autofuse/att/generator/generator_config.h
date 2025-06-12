@@ -45,6 +45,7 @@ struct TilingCodeGenConfig {
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
     bool enable_score_func{false};
+    bool is_autofuse{false};
     // ub多核权衡策略里ub和多核的阈值
     bool do_variable_replace{true};
     // 临时配置，用于控制变量替换是否开关

@@ -66,6 +66,7 @@ target_include_directories(att_ut PRIVATE
         ${ATT_DIR}/gen_model_info
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
+        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
         )
 
 target_compile_options(att_ut PRIVATE
@@ -93,6 +94,7 @@ target_link_libraries(att_ut PRIVATE
         aihac_symbolizer
         aihac_ir_register
         ascir_custom_ops_headers
+        ascir_ops_headers
         symengine
         Boost::boost
         register
@@ -105,3 +107,4 @@ target_link_libraries(att_ut PRIVATE
         json
         ascend_protobuf
         )
+add_dependencies(att_ut ascir_custom_ops)

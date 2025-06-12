@@ -45,7 +45,8 @@ std::string codegen::TilingData::macros_and_includes = { // 不却分是否const
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
     "  type name; \\\n"
     "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; }\n"
+    "  inline type get_##name() { return name; } \\\n"
+    "  inline type* get_addr_##name() {return &name;}\n"
     "#define END_TILING_DATA_DEF };\n"
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"};
@@ -137,6 +138,12 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
   return ss.str();
 }
 
+std::string codegen::TilingData::pgo_perf_struct = {
+    "struct AutofuseTilingDataPerf {\n"
+    "  AutofuseTilingData tiling_data;\n"
+    "  double best_perf;\n"
+    "};\n"};
+
 std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fused_schedule_result) {
   std::stringstream ss;
   std::stringstream ss1;    // ss1 是最外层的tilingData结构体定义
@@ -173,6 +180,12 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
 
   ss << ss2.str();
   ss << ss1.str();
+
+  std::string input_type = this->kernel_name + this->class_name;
+  if(input_type != "AutofuseTilingData") {
+    ss << "using AutofuseTilingData = " << input_type << ";" << std::endl;
+  }
+  ss << pgo_perf_struct;
 
   ss << "#endif" << std::endl;
 
@@ -399,10 +412,10 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   global_pre_def_ss << "AutofuseTilingData " << tiling_data_struct_name << ";" << std::endl << std::endl;;
   global_pre_def_ss << GenStringReplaceFunc() << std::endl;  // 生成一个字符串替换接口
 
-  const_gen_ss << "extern \"C\" const char* GenConstTilingData() {" << std::endl;
+  const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file) {" << std::endl;
   const_gen_ss << "  uint32_t workspace_size;" << std::endl;
   const_gen_ss << "  uint32_t block_dim;" << std::endl;
-  const_gen_ss << "  (void)AutofuseTiling(&" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+  const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
 
   std::string g_str = Generate(fused_schedule_result);
   global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,

@@ -9,6 +9,8 @@ from typing import List
 from tbe.common.platform.platform_info import get_soc_spec
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
+if not os.path.exists(ASCEND_PATH):
+    ASCEND_PATH = os.getenv("ASCEND_HOME_PATH", ASCEND_PATH)
 
 class ExtractError(Exception):
     """Extract host stub base exception."""
@@ -124,6 +126,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
     parser.add_argument('--output_path', default='', type=str, help='Output directory.')
     parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
+    parser.add_argument('--config_file', default='', type=str, help='PGO tiling config file after turning.')
 
     return parser.parse_args(argv)
 
@@ -207,9 +210,11 @@ def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
             print("static shape recompile")
             ascendc_clean(temp_dir)
             static_shape_kernel_proc(args, temp_dir)
-            lib.GenConstTilingData.argtypes = []
+            lib.GenConstTilingData.argtypes = [ctypes.c_char_p]
             lib.GenConstTilingData.restype = ctypes.c_char_p
-            result = lib.GenConstTilingData()
+            # 传入PGO Tiling调优结果文件
+            config_file = ctypes.c_char_p(args.config_file.encode('utf-8'))
+            result = lib.GenConstTilingData(config_file)
             const_tiling_data = result.decode('utf-8')
             tiling_data = os.path.join(temp_dir, "build", "device", "autofuse_tiling_data.h")
             tiling_data_bak = os.path.join(temp_dir, "build", "device", "autofuse_tiling_data_bak.h")

@@ -114,6 +114,18 @@ namespace att {
     void SetSearchArgs(const std::vector<Expr> &search_args) {
       search_args_ = search_args;
     }
+    void SetInputOutputDef(std::string input_output_def) {
+      input_output_def_ = input_output_def;
+    }
+    void SetInputOutputCall(std::string input_output_call) {
+      input_output_call_ = input_output_call;
+    }
+    void SetTilingDataSubGroupItemName(std::string item_name) {
+      tiling_data_sub_group_item_name_ = item_name;
+    }
+    void SetIsUniGroup(bool is_uniq_group) {
+      is_uniq_group_ = is_uniq_group;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -128,6 +140,9 @@ namespace att {
     std::string GenUBThresholdFunc();
     std::string GenPgoSolverGenerateAllTilingDataInner();
     std::string GenPgoSolverGenerateAllTilingData();
+    std::string GenPgoSolverGenerateAllTilingDataHead();
+    std::string GenPgoSolverGenerateAllTilingDataBody();
+    std::string GenPgoSolverGenerateAllTilingDataTail();
     std::string GenPgoSolverClassImpl(const std::string& className);
     std::string GenRunImpl(const std::string& className);
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -175,6 +190,10 @@ namespace att {
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
     bool enable_high_perf_{false};
+    std::string input_output_def_;
+    std::string input_output_call_;
+    std::string tiling_data_sub_group_item_name_;
+    bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

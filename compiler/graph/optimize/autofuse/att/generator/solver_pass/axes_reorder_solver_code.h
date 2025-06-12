@@ -147,7 +147,9 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool NaiveLocalBufTiling();\n";
   codes += "  bool BinaryLocalBufTiling();\n";
   codes += "  bool LocalBufTiling(const bool is_tuning);\n";
-  codes += "  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans);\n";
+  codes +=
+      "  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, "
+      "std::vector<std::vector<uint32_t>> &ans,  int32_t step_max = 16);\n";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -452,19 +454,32 @@ inline std::string GenLocalBufTiling() {
   return codes;
 }
 
-inline std::string GenPgoSolverGenerateAllTilingData() {
+inline std::string GenPgoSolverGenerateAllTilingDataHead() {
   std::string codes = R"(bool AxesReorderSolver::PgoSolverGenerateAllTilingData() {
   uint32_t index = 0;
   std::vector<uint32_t> ans_item(input_.tiling_vars_size);
   std::vector<std::vector<uint32_t>> ans;
   OP_LOGI(OP_NAME, "Start PgoSolverGenerate AllTilingData");
-  PgoSolverGenerateAllTilingDataInner(index, ans_item, ans);
+  int32_t step_max = 16;
+  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_STEP_MAX");
+  if (var != nullptr) {
+      auto step_value = std::stoi(var);
+      if ((step_value % 2) == 0) {
+        step_max = step_value;
+      }
+  };
+  PgoSolverGenerateAllTilingDataInner(index, ans_item, ans, step_max);
   availiable_tiling_data_list_ = ans;
   OP_LOGI(OP_NAME, "Gen PgoSolverGenerate AllTilingData %d.", ans.size());
   return true;
 }
 
-void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans) {
+)";
+  return codes;
+}
+
+inline std::string GenPgoSolverGenerateAllTilingDataBody() {
+  std::string codes = R"(void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, std::vector<std::vector<uint32_t>> &ans, int32_t step_max) {
   if (index >= input_.tiling_vars_size) {
     if (!SatisfyMCCons()) {
       return;
@@ -484,10 +499,41 @@ void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index
   auto min_ = tilingDataVar->align;
   auto max_ = CeilDiv(tilingDataVar->upper_bound(tilingDataVar->upper_bound_vars), tilingDataVar->align) * tilingDataVar->align;
   auto var_value = min_;
+  auto step = tilingDataVar->align;
+  tilingDataVar->value = 0;
   OP_LOGI(OP_NAME, "PgoSolverGenerateAllTilingDataInner %zu.", ans.size());
-  while (var_value <= max_) {
-    var_value += tilingDataVar->align;
-    tilingDataVar->value = var_value;
+)";
+  return codes;
+}
+
+inline std::string GenPgoSolverGenerateAllTilingDataTail() {
+  std::string codes = R"(  while (var_value < max_) {
+    if (from_local_buffer_vars) {
+      if (step <= step_max && tilingDataVar->value < step_max) {
+        tilingDataVar->value = step;
+      } else {
+        tilingDataVar->value += step;
+      }
+      step = std::min(step_max, step * 2);
+    } else {
+      tilingDataVar->value += step;
+      step = 1;
+    }
+    tilingDataVar->value = std::min(max_, tilingDataVar->value);
+    var_value = tilingDataVar->value;
+    // init 后面的变量
+    auto tmp = index + 1;
+    while (tmp < input_.local_buffer_vars_size + input_.pure_mc_vars_size) {
+      if (tmp >= input_.local_buffer_vars_size) {
+        auto tilingDataVarTmp = input_.pure_mc_vars[tmp - input_.local_buffer_vars_size];
+        tilingDataVarTmp->value = tilingDataVarTmp->align;
+      } else {
+        auto tilingDataVarTmp = input_.local_buffer_vars[tmp];
+        tilingDataVarTmp->value = tilingDataVarTmp->align;
+      }
+      tmp += 1;
+    }
+
     if (!from_local_buffer_vars) {
       if (!SatisfyCons(tilingDataVar, ConstraintType::MC_MIXED)) {
         continue;
@@ -498,11 +544,18 @@ void AxesReorderSolver::PgoSolverGenerateAllTilingDataInner(const uint32_t index
       }
     }
     ans_item[index] = var_value;
-    PgoSolverGenerateAllTilingDataInner(index + 1, ans_item, ans);
+    PgoSolverGenerateAllTilingDataInner(index + 1, ans_item, ans, step_max);
   }
 }
 )";
   return codes;
+}
+
+inline std::string GenPgoSolverGenerateAllTilingData() {
+  std::string TilingDataHead = GenPgoSolverGenerateAllTilingDataHead();
+  std::string TilingDataBody = GenPgoSolverGenerateAllTilingDataBody();
+  std::string TilingDataTail = GenPgoSolverGenerateAllTilingDataTail();
+  return TilingDataHead + TilingDataBody + TilingDataTail;
 }
 
 inline std::string GenAxesReorderRun() {

@@ -37,6 +37,9 @@ inline std::string GenFieldDef() {
   strs += "  type get_##field_name() const {                  \\\n";
   strs += "    return this->field_name##_;                    \\\n";
   strs += "  }                                                \\\n";
+  strs += "  type* get_addr_##field_name() {                  \\\n";
+  strs += "    return &this->field_name##_;                   \\\n";
+  strs += "  }                                                \\\n";
   strs += "  type field_name##_ = 0;\n";
   strs += "\n";
   return strs;

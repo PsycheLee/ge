@@ -102,6 +102,7 @@ file(GLOB SOURCES
     ${CODEGEN_COMMON_SRCS}
     )
 
+
 add_library(att SHARED
         ${ATT_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
         ${ATT_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
@@ -110,6 +111,9 @@ add_library(att SHARED
         ${ATT_DIR}/generator/tiling_code_generator.cpp
         ${SOURCES}
 )
+
+add_dependencies(att ascir_custom_ops_header)
+
 target_include_directories(att PRIVATE
         ${ATT_DIR}
         ${ATT_DIR}/../common

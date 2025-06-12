@@ -60,6 +60,18 @@ namespace att
     void SetHighPerfTiling(bool enable_high_perf) {
       enable_high_perf_ = enable_high_perf;
     }
+    void SetInputOutputDef(std::string input_output_def) {
+      input_output_def_ = input_output_def;
+    }
+    void SetInputOutputCall(std::string input_output_call) {
+      input_output_call_ = input_output_call;
+    }
+    void SetTilingDataSubGroupItemName(std::string item_name) {
+      tiling_data_sub_group_item_name_ = item_name;
+    }
+    void SetIsUniGroup(bool is_uniq_group) {
+      is_uniq_group_ = is_uniq_group;
+    }
   private:
     // solver pass
     static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
@@ -106,6 +118,10 @@ namespace att
     bool enable_high_perf_{false};
     double ub_threshold_{0.5};
     double corenum_threshold_{0.4};
+    std::string input_output_def_;
+    std::string input_output_call_;
+    std::string tiling_data_sub_group_item_name_;
+    bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
   };
 } // namespace att
 #endif

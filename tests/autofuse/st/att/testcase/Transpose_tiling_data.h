@@ -91,6 +91,16 @@ TILING_DATA_FIELD_DEF_STRUCT(optiling::ConfusionTransposeTiling, transpose_tilin
 
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(Transpose, graph_normalTilingData)
+using AutofuseTilingData =  graph_normalTilingData;
+
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+
+typedef long int (*ProfilingCallback)(
+void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
+static ProfilingCallback g_prof_callback = nullptr;
 bool GetTiling(graph_normalTilingData &tiling_data, int32_t tilingCaseId = -1);
 }  // namespace optiling
 #endif

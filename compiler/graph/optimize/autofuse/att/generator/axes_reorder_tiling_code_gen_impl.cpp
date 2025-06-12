@@ -47,6 +47,10 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
   solver_pass_manager.SetHighPerfTiling(config_.high_precision);
   GenGetSetTilingImpl(model_info);
+  solver_pass_manager.SetInputOutputDef(GenLaunchLikeInputOutputDef());
+  solver_pass_manager.SetInputOutputCall(GenLaunchLikeInputOutputDef(false));
+  solver_pass_manager.SetIsUniGroup(is_uniq_group_);
+  solver_pass_manager.SetTilingDataSubGroupItemName(model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data");
   const auto codes = solver_pass_manager.GenAxesReorderFunc();
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");

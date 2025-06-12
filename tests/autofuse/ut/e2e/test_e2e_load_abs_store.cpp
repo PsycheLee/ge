@@ -124,7 +124,8 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
     "  type name; \\\n"
     "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; }\n"
+    "  inline type get_##name() { return name; } \\\n"
+    "  inline type* get_addr_##name() {return &name;}\n"
     "#define END_TILING_DATA_DEF };\n"
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"
@@ -160,6 +161,10 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
     "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
     "\n"
     "END_TILING_DATA_DEF;\n\n"
+    "struct AutofuseTilingDataPerf {\n"
+    "  AutofuseTilingData tiling_data;\n"
+    "  double best_perf;\n"
+    "};\n"
     "#endif\n"
     });
 }

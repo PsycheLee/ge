@@ -16,6 +16,9 @@
 #include "axes_reorder_solver_gen.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "common_utils.h"
+
+using namespace ascgen_utils;
 
 namespace att {
 ExprUintMap AxesReorderSolverGen::priority_map_;
@@ -787,23 +790,57 @@ std::string AxesReorderSolverGen::GenSetTiling() {
   }
   return strs;
 }
-  std::string AxesReorderSolverGen::GenPgoSetTiling() {
-    std::string code;
-    code += "    auto tiling_data_tmp = solver.GetTilingDataList();\n";
-    code += "    for (const auto &item : tiling_data_tmp) {\n";
-    code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
-    for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
-      code += "      new_auto_tiling.set_" + Str(local_buffer_tiling_vars_[i]) + "(item[" + std::to_string(i) + "]);\n";
-    }
-    for (size_t i = 0u; i < mc_args_.size(); ++i) {
-      code += "      new_auto_tiling.set_" + Str(mc_args_[i]) + "(item[" + std::to_string(i+local_buffer_tiling_vars_.size()) + "]);\n";
-    }
-    code += "      GeneralTiling(new_auto_tiling);\n";
-    code += "      tiling_data_list.push_back(new_auto_tiling);\n";
-    code += "    }\n";
-    code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());";
-    return code;
+
+std::string AxesReorderSolverGen::GenPgoSetTiling() {
+  std::string code;
+  std::string filed_name = tiling_data_sub_group_item_name_;
+  code += "    auto tiling_data_tmp = solver.GetTilingDataList();\n";
+  code += "    double costValue = DBL_MAX;\n";
+  code += "    AutofuseTilingData bestTilingData{};\n";
+  code += "    std::cerr << \" solver num: \" << tiling_data_tmp.size() << std::endl;\n";
+  code += "    for (const auto &item : tiling_data_tmp) {\n";
+  code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
+  for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
+    code += "      new_auto_tiling.set_" + Str(local_buffer_tiling_vars_[i]) + "(item[" + std::to_string(i) + "]);\n";
   }
+  for (size_t i = 0u; i < mc_args_.size(); ++i) {
+    code += "      new_auto_tiling.set_" + Str(mc_args_[i]) + "(item[" +
+            std::to_string(i + local_buffer_tiling_vars_.size()) + "]);\n";
+  }
+  code += "      GeneralTiling(new_auto_tiling);\n";
+  code += "      if (!block_dim_vec.empty()) {\n";
+  code += "        uint32_t temp_block_dim = 0;\n";
+  code += "        for (auto block_dim : block_dim_vec) {\n";
+  code += "          if (block_dim != nullptr) {\n";
+  code += "            if (*block_dim > temp_block_dim) {\n";
+  code += "              temp_block_dim = *block_dim;\n";
+  code += "            }\n";
+  code += "          }\n";
+  code += "        }\n";
+  code += "        autofuse_tiling_data->set_block_dim(temp_block_dim);\n";
+  code += "      }\n";
+  code += "      double costValueTmp = DBL_MAX;\n";
+  if (!is_uniq_group_) {
+    code += "      autofuse_tiling_data->" + filed_name + " = new_auto_tiling;\n";
+  } else {
+    code += "      *autofuse_tiling_data = new_auto_tiling;\n";
+  }
+  code +=
+      "      g_prof_callback(" + input_output_call_ + "stream, workspaceSize, autofuse_tiling_data, &costValueTmp);\n";
+  code += "      AutofuseTilingDataPerf tiling_perf;\n";
+  code += "      tiling_perf.tiling_data = *autofuse_tiling_data;\n";
+  code += "      tiling_perf.best_perf = costValueTmp;\n";
+  code += "      tiling_data_list.push_back(tiling_perf);\n";
+  code += "      if (costValue >= costValueTmp) {\n";
+  code += "        bestTilingData = *autofuse_tiling_data;\n";
+  code += "        costValue = costValueTmp;\n";
+  code += "      }\n";
+  code += "    }\n";
+  code += "    *autofuse_tiling_data = bestTilingData;\n";
+  code += "    OP_LOGI(OP_NAME, \"Get best tiling data, cost time: %f\", costValue);\n";
+  code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());\n";
+  return code;
+}
 
 std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   std::string codes;
@@ -844,8 +881,10 @@ std::string AxesReorderSolverGen::GenPGOSolverFuncImpl() {
   std::vector<Expr> local_buffer_cons;
   std::vector<Expr> mc_mixed_cons;
   std::string class_name = "PGOSolver" + tiling_case_id_;
-  codes +=
-      "  bool ExecutePGOSolver(" + type_name_ + "& tiling_data, std::vector<" + type_name_ + ">& tiling_data_list) {\n";
+  codes += "  bool ExecutePGOSolver(" + type_name_ +
+           "& tiling_data, std::vector<AutofuseTilingDataPerf>& tiling_data_list, AutofuseTilingData* "
+           "autofuse_tiling_data, " +
+           input_output_def_ + "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec={}) {\n";
   codes += InitiateArgs();
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   codes += GenInput(all_cons);

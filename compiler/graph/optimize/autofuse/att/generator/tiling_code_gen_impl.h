@@ -63,15 +63,17 @@ class TilingCodeGenImpl {
   ge::Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map,
                                FusedGraphNamespaceMap &namespace_map);
   // 生成sche group的tiling函数初始化部分
-  ge::Status GenGetTilingForAllInitLines();
+  ge::Status GenGetTilingForAllInitLines(bool pgo = false);
   ge::Status GenGetResultSummary(
       const size_t asc_graph_id,
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数，不支持工具场景
   ge::Status GenGetTilingForScheduleResult();
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   void GenGetScoreFuncs(const size_t asc_graph_id,
                         const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status GenPGOGetTilingForAll();
   void GenGetScoreFuncsCalling(
       const size_t asc_graph_id,
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
@@ -81,8 +83,20 @@ class TilingCodeGenImpl {
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenGetMaxScoreIndex(const AscGraphNamepspaceMap &namespace_map);
+
+  void ProcessGroupInfo(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                            const std::map<std::string, std::set<std::string>> &hardware_map,
+                            std::string &check_cond, std::string &cal_perf, std::vector<std::string> &block_num);
+  void GenPGOGetScheduleResult(const size_t impl_graph_id,
+                            const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                            const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map);
+  void GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
+                            const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                            const std::map<std::string, std::set<std::string>> &hardware_map);
+  void GenPGOGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
+  std::string GenLaunchLikeInputOutputDef(bool is_define = true);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
   bool HitSmallShapePattern(ArgsManager &args_manager) const;
@@ -131,7 +145,6 @@ class TilingCodeGenImpl {
   virtual ge::Status GenSearchAllTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual ge::Status GenGetTilingKey();
-  virtual ge::Status GenPGOGetTilingKey();
   virtual ge::Status GenPGOSearchTilingKey();
   virtual ge::Status validateSingleResultAndGroup();
   // 保存模板数
@@ -140,6 +153,10 @@ class TilingCodeGenImpl {
   virtual ge::Status GenInitAndQueryCacheCode();
   // 根据caseid生成选择逻辑
   virtual ge::Status GenGetTilingbyCaseId();
+  virtual ge::Status GenPGODefaultTiling();
+  virtual ge::Status GenPGOTilingCase(const ModelInfo& model_info);
+  virtual ge::Status GenPGOEvaluatePerf(const std::string& tiling_id_str);
+  virtual ge::Status GenPGOFinalize();
   virtual ge::Status GenPGOGetTilingbyCaseId();
   virtual ge::Status GenerateInputParamsAndTiling();
   //该函数用于构造tiling data的set与get内容

@@ -497,6 +497,10 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
   solver_gen.SetHighPerfTiling(enable_high_perf_);
   solver_gen.Arrange();
+  solver_gen.SetInputOutputDef(input_output_def_);
+  solver_gen.SetInputOutputCall(input_output_call_);
+  solver_gen.SetTilingDataSubGroupItemName(tiling_data_sub_group_item_name_);
+  solver_gen.SetIsUniGroup(is_uniq_group_);
   return solver_gen;
 }
 

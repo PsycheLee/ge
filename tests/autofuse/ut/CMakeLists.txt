@@ -36,5 +36,5 @@ target_link_libraries(test_main PRIVATE
     test_e2e
     GTest::gtest
 )
-
+add_dependencies(test_main ascir_ops_headers)
 gtest_discover_tests(test_main)

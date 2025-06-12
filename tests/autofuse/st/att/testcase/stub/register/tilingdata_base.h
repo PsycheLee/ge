@@ -15,6 +15,9 @@ class struct_name : public TilingDef {
   type get_##field_name() const {                  \
     return this->field_name##_;                    \
   }                                                \
+  type* get_addr_##field_name()  {                 \
+    return &this->field_name##_;                   \
+  }                                                \
   type field_name##_ = 0;
 
 #define TILING_DATA_FIELD_DEF_STRUCT(struct_type, field_name)  \

@@ -552,6 +552,48 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
   EXPECT_TRUE(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos) == ge::SUCCESS);
 }
 
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1_with_AutofusePGOenv) {
+  setenv("EXPERIMENTAL_AUTOFUSE_PGO", "1", 1);
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph1_equal");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_Equal(graph2), ge::SUCCESS);
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("ND");
+  group_info1.reuse_search_axes.emplace_back("ndb_size");
+  group_info1.reuse_search_axes.emplace_back("ndbt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+  // init all_graphs_lists
+  std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> all_graphs_lists; // schedule result->group->tiling cases
+  all_graphs_lists.resize(1);
+  std::vector<std::vector<ge::AscGraph>> groups1_graph;
+  groups1_graph.emplace_back(group_graphs1);
+  groups1_graph.emplace_back(group_graphs2);
+  all_graphs_lists[0].emplace_back(groups1_graph);
+  // init parsed_model_info
+  FusedParsedScheduleResult all_model_infos;
+  ParsedScheduleResult parsed_schedule_result;
+  TilingModelInfo tiling_model_info1;
+  tiling_model_info1.resize(1);
+  TilingModelInfo tiling_model_info2;
+  tiling_model_info2.resize(1);
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, tiling_model_info1) == ge::SUCCESS);
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 1UL}, tiling_model_info2) == ge::SUCCESS);
+  all_model_infos[0][0].groups_tiling_model_info[0] = tiling_model_info1;
+  all_model_infos[0][0].groups_tiling_model_info[1] = tiling_model_info2;
+  all_model_infos[0][0].impl_graph_id = 0;
+  EXPECT_TRUE(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos) == ge::SUCCESS);
+  unsetenv("EXPERIMENTAL_AUTOFUSE_PGO");
+}
+
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual2) {
   std::vector<ge::AscGraph> group_graphs1;
   ge::AscGraph graph1("graph");

@@ -1,11 +1,12 @@
 #include <fstream>
-
+#include <cstdio>
 #include "ascir_utils.h"
 #include "codegen.h"
 #include "e2e_common.h"
 #include "e2e_broadcast.h"
 
 using namespace ascir;
+
 int main(int argc, char *argv[]) {
   ge::AscGraph graph("load_broadcast_store");
   std::string tilig_stub = R"(

@@ -19,6 +19,7 @@
 #include <memory>
 #include <map>
 #include "base/base_types.h"
+#include "schedule_result.h"
 
 namespace att {
 // NO_TAIL用于modelifno等式约束表达父轴大小要整除子轴，no_tail对应的表达式应为div
@@ -211,6 +212,8 @@ struct ModelInfo {
   std::map<Expr, TenaryOp, ExprCmp> tenary_op_map; //用于记录三目运算符的名称
   uint32_t output_size;
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
+  std::vector<ge::AscNodePtr> input_nodes; // 获取输入schedule_results[0].input_nodes
+  std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

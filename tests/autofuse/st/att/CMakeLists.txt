@@ -74,6 +74,7 @@ target_include_directories(att_st PRIVATE
         ${ATT_DIR}/sample/depends/fake
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
+        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
 )
 
 target_compile_options(att_st PRIVATE
@@ -103,6 +104,7 @@ target_link_libraries(att_st
         aihac_ir
         aihac_symbolizer
         ascir_custom_ops_headers
+        ascir_ops_headers
         aihac_ir_register
         register
         graph_base
@@ -115,3 +117,4 @@ target_link_libraries(att_st
         json
         ascend_protobuf
         )
+add_dependencies(att_st ascir_custom_ops)

@@ -227,6 +227,7 @@ bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedSched
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;
+  generator_config.is_autofuse = true;
   InitializeConfigByEnvOrIni(generator_config);
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;

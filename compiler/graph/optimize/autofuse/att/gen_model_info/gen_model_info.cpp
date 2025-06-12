@@ -356,6 +356,8 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
           model_info.schedule_group_ident.asc_graph_id = asc_graph_id;
           model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
           model_info.schedule_group_ident.group_id = schedule_group_id;
+          model_info.input_nodes = schedule_results.input_nodes;
+          model_info.output_nodes = schedule_results.output_nodes;
         }
         const auto &ident = model_info_list[0].schedule_group_ident;
         GELOGD("Get result_id[%zu], group_ident[%s].", ident.GetItemPrefix().c_str());
