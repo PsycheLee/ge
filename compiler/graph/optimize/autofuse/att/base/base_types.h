@@ -31,6 +31,7 @@
 #include "graph/def_types.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 using Expr = ge::Expression;

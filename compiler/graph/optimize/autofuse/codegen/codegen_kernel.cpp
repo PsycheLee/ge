@@ -10,6 +10,7 @@
 #include "common/checker.h"
 #include "api_call/api_call_factory.h"
 #include "ascir_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 using namespace std;
 using namespace ge::ops;

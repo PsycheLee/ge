@@ -13,6 +13,8 @@
 #include "ascendc_ir.h"
 #include "ascgen_log.h"
 #include "node.h"
+#include "graph/symbolizer/symbolic_utils.h"
+
 namespace optimize {
 const char *const kAscGraphNodeType = "AscGraph";
 const char *const kAscBackendType = "AscBackend";

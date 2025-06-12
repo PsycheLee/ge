@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <numeric>
 #include "common/checker.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ge::sym;
 namespace att {

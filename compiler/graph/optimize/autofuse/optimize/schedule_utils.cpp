@@ -16,6 +16,7 @@
 #include "util/mem_utils.h"
 #include "graph_utils.h"
 #include "ascir_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
 using NodePtr = std::shared_ptr<ge::Node>;

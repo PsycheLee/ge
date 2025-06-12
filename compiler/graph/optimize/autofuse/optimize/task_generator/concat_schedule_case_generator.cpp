@@ -15,6 +15,7 @@
 #include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 #include "schedule_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
 namespace {
