@@ -155,8 +155,7 @@ struct KvCacheExtParam {
 };
 
 struct RegisterCfg {
-  bool remote_access_flag = true;
-  uint8_t reserved[128];
+  uint8_t reserved[128] = {0};
 };
 class ASCEND_FUNC_VISIBILITY LlmDataDist {
  public:
@@ -325,20 +324,20 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
    * @param [in] cache_desc 内存描述信息
    * @param [in] addrs 内存地址列表
    * @param [in] cfg 注册配置信息
-   * @param [out] cache 内存cache
+   * @param [out] cache_id 内存cache
    * @return 成功:LLM_SUCCESS, 失败:其它
    */
   Status RegisterKvCache(const CacheDesc &cache_desc,
                          const std::vector<uint64_t> &addrs,
                          const RegisterCfg &cfg,
-                         Cache &cache);
+                         int64_t &cache_id);
 
   /**
    * @brief 解注册KV内存
-   * @param [in] cache 内存cache
+   * @param [in] cache_id 内存cache
    * @return 成功:LLM_SUCCESS, 失败:其它
    */
-  Status UnregisterKvCache(const Cache &cache);
+  Status UnregisterKvCache(int64_t cache_id);
 
  private:
   class LlmDataDistImpl;

@@ -181,9 +181,9 @@ class LlmDataDist::LlmDataDistImpl {
   Status RegisterKvCache(const CacheDesc &cache_desc,
                          const std::vector<uint64_t> &addrs,
                          const RegisterCfg &cfg,
-                         Cache &cache);
+                         int64_t &cache_id);
 
-  Status UnregisterKvCache(const Cache &cache);
+  Status UnregisterKvCache(int64_t cache_id);
 
  private:
   Status InitNumaConfig(std::map<AscendString, AscendString> &options);
@@ -632,7 +632,8 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
 Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc,
                                                      const std::vector<uint64_t> &addrs,
                                                      const RegisterCfg &cfg,
-                                                     Cache &cache) {
+                                                     int64_t &cache_id) {
+  (void) cfg;
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
   GE_CHK_BOOL_RET_STATUS(!addrs.empty(), LLM_PARAM_INVALID,  "addrs cann not be empty");
@@ -649,7 +650,6 @@ Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc
   internal_cache_desc.shape = cache_desc.shape;
   internal_cache_desc.placement = static_cast<uint32_t>(cache_desc.placement);
   internal_cache_desc.seq_len_dim_index = 0;
-  internal_cache_desc.remote_accessible = cfg.remote_access_flag;
 
   llm::Cache internal_cache{};
   std::vector<uintptr_t> per_device_tensor_addrs;
@@ -658,19 +658,15 @@ Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc
   }
   internal_cache.per_device_tensor_addrs = {per_device_tensor_addrs};
   GE_CHK_STATUS_RET(llm_data_dist_->RegisterCache(internal_cache_desc, internal_cache), "Failed to register cache");
-  cache.cache_id = internal_cache.cache_id;
-  for (const auto &device_addrs : internal_cache.per_device_tensor_addrs) {
-    cache.tensor_addrs.insert(cache.tensor_addrs.end(), device_addrs.begin(), device_addrs.end());
-  }
-  cache.cache_desc = cache_desc;
+  cache_id = internal_cache.cache_id;
   return LLM_SUCCESS;
 }
 
-Status LlmDataDist::LlmDataDistImpl::UnregisterKvCache(const Cache &cache) {
+Status LlmDataDist::LlmDataDistImpl::UnregisterKvCache(int64_t cache_id) {
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_STATUS_RET(llm_data_dist_->UnregisterCache(cache.cache_id),
-                    "Failed to unregister cache, cache_id = %ld", cache.cache_id);
+  GE_CHK_STATUS_RET(llm_data_dist_->UnregisterCache(cache_id),
+                    "Failed to unregister cache, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 
@@ -882,21 +878,21 @@ Status LlmDataDist::PushKvBlocks(const Cache &src_cache,
 Status LlmDataDist::RegisterKvCache(const CacheDesc &cache_desc,
                                     const std::vector<uint64_t> &addrs,
                                     const RegisterCfg &cfg,
-                                    Cache &cache) {
+                                    int64_t &cache_id) {
   GELOGI("[RegisterKvCache] start");
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->RegisterKvCache(cache_desc, addrs, cfg, cache);
+  const auto ret = impl_->RegisterKvCache(cache_desc, addrs, cfg, cache_id);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[RegisterKvCache] failed, addr size = %zu", addrs.size());
-  GELOGI("[RegisterKvCache] success, cache_id = %ld", cache.cache_id);
+  GELOGI("[RegisterKvCache] success, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 
-Status LlmDataDist::UnregisterKvCache(const Cache &cache) {
+Status LlmDataDist::UnregisterKvCache(int64_t cache_id) {
   GELOGI("[UnregisterKvCache] start");
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->UnregisterKvCache(cache);
+  const auto ret = impl_->UnregisterKvCache(cache_id);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,  "[UnregisterKvCache] failed");
-  GELOGI("[UnregisterKvCache] success, cache_id = %ld", cache.cache_id);
+  GELOGI("[UnregisterKvCache] success, cache_id = %ld", cache_id);
   return LLM_SUCCESS;
 }
 }  // namespace llm_datadist

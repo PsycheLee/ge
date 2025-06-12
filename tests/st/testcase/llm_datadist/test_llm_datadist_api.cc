@@ -291,8 +291,8 @@ TEST_F(LlmDataDistSTest, RegisterKvCacheUnsupport) {
 
   std::iota(buffers[0].begin(), buffers[0].end(), 0);
   RegisterCfg cfg{};
-  Cache cache;
-  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache), ge::UNSUPPORTED);
+  int64_t cache_id = 0;
+  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache_id), ge::UNSUPPORTED);
   llm_datadist.Finalize();
 }
 
@@ -304,8 +304,8 @@ TEST_F(LlmDataDistSTest, UnregisterKvCacheUnsupport) {
 
   EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
 
-  Cache cache;
-  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache), ge::UNSUPPORTED);
+  int64_t cache_id = 0;
+  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache_id), ge::UNSUPPORTED);
   llm_datadist.Finalize();
 }
 
@@ -331,8 +331,8 @@ TEST_F(LlmDataDistSTest, RegisterKvCache) {
 
   std::iota(buffers[0].begin(), buffers[0].end(), 0);
   RegisterCfg cfg{};
-  Cache cache;
-  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache), ge::SUCCESS);
+  int64_t cache_id = 0;
+  EXPECT_EQ(llm_datadist.RegisterKvCache(kv_desc, tensor_addrs, cfg, cache_id), ge::SUCCESS);
   llm_datadist.Finalize();
 }
 
@@ -345,8 +345,8 @@ TEST_F(LlmDataDistSTest, UnregisterKvCache) {
 
   EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
 
-  Cache cache;
-  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache), ge::SUCCESS);
+  int64_t cache_id = 0;
+  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache_id), ge::SUCCESS);
   llm_datadist.Finalize();
 }
 
