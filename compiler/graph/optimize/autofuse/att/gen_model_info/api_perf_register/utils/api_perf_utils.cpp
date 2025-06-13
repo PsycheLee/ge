@@ -61,9 +61,34 @@ ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
     res = ge::sym::Add(cycles, h);
     return ge::SUCCESS;
 }
+ge::Status StoreFunc(const std::map<std::string, float> &param_map,
+                    const std::vector<Expr> &dims, Expr &res) {
+    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+    GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("ak") != param_map.end(), "Param ak not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("ab") != param_map.end(), "Param ab not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("bk") != param_map.end(), "Param bk not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("bb") != param_map.end(), "Param bb not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+    Expr h = CreateExpr(param_map.at("h"));
+    Expr ak = CreateExpr(param_map.at("ak"));
+    Expr ab = CreateExpr(param_map.at("ab"));
+    Expr bk = CreateExpr(param_map.at("bk"));
+    Expr bb = CreateExpr(param_map.at("bb"));
+    Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
+    Expr blocklen = ge::sym::Ceiling(ge::sym::Div(dims[dims.size() - 1UL], data_type_size));
+    Expr blockcount = ge::sym::Ceiling(ge::sym::Div(accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; }), data_type_size));
+    GELOGD("Special case for store. Blocklen = [%s], Blockcount = [%s].", Str(blocklen).c_str(), Str(blockcount).c_str());
+    Expr blockdim = CreateExpr("block_dim");
+    Expr a = ak * blockdim + ab;
+    Expr b = bk * blockdim + bb;
+    res = (a * blocklen + b) * blockcount + h;
+    return ge::SUCCESS;
+}
 const std::map<std::string, Func> kModelMap = {
     {"SimpleLinear", LinearFunc},
     {"LoadStoreFunc", LoadStoreFunc},
+    {"StoreFunc", StoreFunc},
 };
 void InitTensorDefaultStride(const std::vector<Expr> &data_size, std::vector<Expr> &strides) {
   // 比如repeats = {1, 2, 3, 4}，strides = {2*3*4, 3*4, 4, 1}

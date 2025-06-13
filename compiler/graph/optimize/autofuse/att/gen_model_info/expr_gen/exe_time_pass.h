@@ -18,6 +18,7 @@
 #define EXPR_GEN_EXE_TIME_PASS_MANAGER_H_
 
 #include <set>
+#include "util/tenary_op.h"
 #include "parser/tuning_space.h"
 
 namespace att {

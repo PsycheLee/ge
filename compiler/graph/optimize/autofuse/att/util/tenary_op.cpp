@@ -1,0 +1,165 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "tenary_op.h"
+
+namespace att {
+namespace {
+void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
+  for (const auto &arg : expr.FreeSymbols()) {
+    used_args.emplace_back(arg);
+  }
+}
+}  // namespace
+
+std::string IfCase::GetStr() const {
+  if (choice_b == nullptr) {
+    return Str(expr);
+  } else {
+    std::string cond_str;
+    if (cond_type == CondType::K_EQ) {
+      cond_str = "IsEqual(" + Str(cond_left) + ", " + Str(cond_right) + ")";
+    } else if (cond_type == CondType::K_LT) {
+      cond_str = Str(cond_left) + " < " + Str(cond_right);
+    } else if (cond_type == CondType::K_GT) {
+      cond_str = Str(cond_left) + " > " + Str(cond_right);
+    } else if (cond_type == CondType::K_GE) {
+      cond_str = Str(cond_left) + " <= " + Str(cond_right);
+    } else if (cond_type == CondType::K_LE) {
+      cond_str = Str(cond_left) + " >= " + Str(cond_right);
+    }
+    return "TenaryOp(" + cond_str + ", " + choice_a->GetStr() + ", " + choice_b->GetStr() + ")";
+  }
+}
+
+void IfCase::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  if (choice_b != nullptr) {
+    cond_left = cond_left.Replace(replace_vars);
+    cond_right = cond_right.Replace(replace_vars);
+    choice_a->Replace(replace_vars);
+    choice_b->Replace(replace_vars);
+  } else {
+    expr = expr.Replace(replace_vars);
+  }
+}
+
+std::shared_ptr<IfCase> IfCase::DeepCopy() const {
+  if (choice_b == nullptr) {
+    return std::make_shared<IfCase>(expr);
+  }
+  return std::make_shared<IfCase>(cond_type, cond_left, cond_right, choice_a->DeepCopy(), choice_b->DeepCopy());
+}
+
+void IfCase::GetUsedArgs(std::vector<Expr> &used_args) {
+  if (choice_b != nullptr) {
+    AddUsedArgs(cond_left, used_args);
+    AddUsedArgs(cond_right, used_args);
+    choice_a->GetUsedArgs(used_args);
+    choice_b->GetUsedArgs(used_args);
+  } else {
+    AddUsedArgs(expr, used_args);
+  }
+}
+
+TenaryOp::TenaryOp(const Expr &expr) {
+  tenary_op_ = std::make_shared<IfCase>(expr);
+  AddUsedArgs(expr, related_vars_);
+}
+
+TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, const Expr &choice_a,
+                   const Expr &choice_b) {
+  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::make_shared<IfCase>(choice_a), std::make_shared<IfCase>(choice_b));
+  AddUsedArgs(cond_left, related_vars_);
+  AddUsedArgs(cond_right, related_vars_);
+  AddUsedArgs(choice_a, related_vars_);
+  AddUsedArgs(choice_b, related_vars_);
+}
+
+TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+                   std::shared_ptr<IfCase> &&if_case_a, std::shared_ptr<IfCase> &&if_case_b) {
+  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, std::move(if_case_a), std::move(if_case_b));
+  tenary_op_->GetUsedArgs(related_vars_);
+}
+
+TenaryOp::TenaryOp(const Expr &var, std::shared_ptr<IfCase> &&op, const std::vector<Expr> &related) {
+  variable_ = var;
+  tenary_op_ = std::move(op);
+  for (const auto &arg : related) {
+    related_vars_.emplace_back(arg);
+  }
+}
+
+TenaryOp::TenaryOp(const CondType &cond_type, const Expr &cond_left, const Expr &cond_right, 
+                   const TenaryOp &tenary_op_a, const TenaryOp &tenary_op_b) {
+  tenary_op_ = std::make_shared<IfCase>(cond_type, cond_left, cond_right, 
+                                       tenary_op_a.DeepCopyIfCase(), tenary_op_b.DeepCopyIfCase());
+  for (const auto &var : tenary_op_a.GetRelatedVars()) {
+    related_vars_.emplace_back(var);
+  }
+  for (const auto &var : tenary_op_b.GetRelatedVars()) {
+    related_vars_.emplace_back(var);
+  }
+  AddUsedArgs(cond_left, related_vars_);
+  AddUsedArgs(cond_right, related_vars_);
+}
+
+void TenaryOp::SetVariable(const Expr &expr) {
+  variable_ = expr;
+}
+
+Expr TenaryOp::GetVariable() const {
+  return variable_;
+}
+
+std::string TenaryOp::GetTenaryOpStr() const {
+  return tenary_op_->GetStr();
+}
+
+void TenaryOp::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  tenary_op_->Replace(replace_vars);
+  std::map<Expr, Expr, ExprCmp> vars_map;
+  std::vector<Expr> new_related_vars;
+  for (const auto &pair : replace_vars) {
+    vars_map[pair.first] = pair.second;
+  }
+  for (const auto &var : related_vars_) {
+    auto iter = vars_map.find(var);
+    if (iter != vars_map.end()) {
+      for (const auto &arg : iter->second.FreeSymbols()) {
+        new_related_vars.emplace_back(arg);
+      }
+    } else {
+      new_related_vars.emplace_back(var);
+    }
+  }
+  related_vars_ = new_related_vars;
+}
+
+std::vector<Expr> TenaryOp::GetRelatedVars() const {
+  std::vector<Expr> res;
+  for (const auto &var : related_vars_) {
+    res.emplace_back(var);
+  }
+  return res;
+}
+
+TenaryOp TenaryOp::DeepCopy() const {
+  return TenaryOp(variable_, tenary_op_->DeepCopy(), related_vars_);
+}
+
+std::shared_ptr<IfCase> TenaryOp::DeepCopyIfCase() const {
+  return tenary_op_->DeepCopy();
+}
+}  // namespace att

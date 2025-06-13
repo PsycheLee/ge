@@ -20,6 +20,7 @@
 #include <map>
 #include "base/base_types.h"
 #include "schedule_result.h"
+#include "util/tenary_op.h"
 
 namespace att {
 // NO_TAIL用于modelifno等式约束表达父轴大小要整除子轴，no_tail对应的表达式应为div
@@ -30,14 +31,6 @@ enum class kModelInfoLevel : int32_t {
   K_SCHEDULE_RESULT_LEVEL = 0,
   K_SCHEDULE_GROUP_LEVEL,
   K_INVALID_SCHEDULE_LEVEL,
-};
-
-enum class CondType : int32_t {
-  K_EQ = 0,
-  K_LT,
-  K_GT,
-  K_LE,
-  K_GE,
 };
 
 struct SymInfo {
@@ -97,40 +90,6 @@ struct Optional {
 struct InputTensor {
   int32_t data_type;
   int32_t format;
-};
-
-struct IfCase {
-  CondType cond_type;
-  Expr cond_left;
-  Expr cond_right;
-  Expr choice_a;
-  Expr choice_b;
-  std::string GetStr() const {
-    if (!IsValid(cond_left) || !IsValid(cond_right) || !IsValid(choice_b)) {
-      return Str(choice_a);
-    } else {
-      std::string cond_str;
-      if (cond_type == CondType::K_EQ) {
-        cond_str = "IsEqual(" + Str(cond_left) + ", " + Str(cond_right) + ")";
-      } else if (cond_type == CondType::K_LT) {
-        cond_str = Str(cond_left) + " < " + Str(cond_right);
-      } else if (cond_type == CondType::K_GT) {
-        cond_str = Str(cond_left) + " > " + Str(cond_right);
-      } else if (cond_type == CondType::K_GE) {
-        cond_str = Str(cond_left) + " <= " + Str(cond_right);
-      } else if (cond_type == CondType::K_LE) {
-        cond_str = Str(cond_left) + " >= " + Str(cond_right);
-      }
-      return "TenaryOp(" + cond_str + ", " + Str(choice_a) + ", " + Str(choice_b) + ")";
-    }
-  }
-};
-
-class TenaryOp {
-public:
-  Expr variable;
-  IfCase tenary_op;
-  std::vector<Expr> related_vars;
 };
 
 struct GraphInputInfo {

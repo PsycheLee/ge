@@ -24,26 +24,6 @@ void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
   }
 }
 
-TenaryOp SetExeTime(const Expr &expr) {
-  TenaryOp res;
-  res.tenary_op.choice_a = expr;
-  AddUsedArgs(expr, res.related_vars);
-  return res;
-}
-
-TenaryOp SetExeTime(const Expr &cond, const Expr &choice_a, const Expr &choice_b) {
-  TenaryOp res;
-  res.tenary_op.cond_type = CondType::K_EQ;
-  res.tenary_op.cond_left = cond;
-  res.tenary_op.cond_right = CreateExpr(1.0f);
-  res.tenary_op.choice_a = choice_a;
-  res.tenary_op.choice_b = choice_b;
-  AddUsedArgs(cond, res.related_vars);
-  AddUsedArgs(choice_a, res.related_vars);
-  AddUsedArgs(choice_b, res.related_vars);
-  return res;
-}
-
 void CheckSplit(const std::map<std::string, std::set<std::string>> &axis_list, 
                                     const std::string &node_name, const std::string &orig_name, bool &is_split) {
   const auto iter = axis_list.find(node_name);
@@ -186,7 +166,7 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
   bool r_split = false;
   Expr cur_exe_time;
   if (brc_buf_node_.find(node.name) == brc_buf_node_.end()) {
-    return SetExeTime(exe_time);
+    return TenaryOp(exe_time);
   }
   for (const auto &axis : node.loop_axes) {
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
@@ -215,16 +195,16 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
     if (r_split || !a_split) {
       GELOGD("Axis [%s] r_split and not asplit.", axis->name.c_str());
       GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s]", node.name.c_str(), Str(exe_time).c_str(), Str(cur_exe_time).c_str());
-      return SetExeTime(cur_exe_time);
+      return TenaryOp(cur_exe_time);
     } else if (a_split) {
       GELOGD("Axis [%s] a_split.", axis->name.c_str());
       Expr r_loop;
       if (GetRLoop(node, r_loop)) {
         GELOGD("Brc buf module updates [%s] exe time : [%s] -> [%s == 1 ? %s : %s]", node.name.c_str(), Str(exe_time).c_str(), Str(r_loop).c_str(), Str(cur_exe_time).c_str(), Str(exe_time).c_str());
-        return SetExeTime(r_loop, ge::sym::Div(cur_exe_time, r_loop), exe_time);
+        return TenaryOp(CondType::K_EQ, r_loop, CreateExpr(1.0f), ge::sym::Div(cur_exe_time, r_loop), exe_time);
       }
     }
   }
-  return SetExeTime(exe_time);
+  return TenaryOp(exe_time);
 }
 }  // namespace att

@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <sstream>
 #include "base/model_info.h"
+#include "util/tenary_op.h"
 #include "utils/api_perf_utils.h"
 
 namespace att {

@@ -12,6 +12,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and limitations under the License.
  */
+#include <string>
 #include <iostream>
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
@@ -111,8 +112,13 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
   std::vector<std::pair<Expr, Expr>> replace_vars;
+  std::string var_name;
+  std::string exe_time = "exe_time";
   for (const auto &pair : exe_times) {
-    EXPECT_EQ(pair.second.tenary_op.GetStr(), "Ceiling((S0 / (z0t_size)))");
+    var_name = Str(pair.first);
+    if (var_name.rfind(exe_time) == (var_name.length() - exe_time.length())) {
+      EXPECT_EQ(pair.second.GetTenaryOpStr(), "Ceiling((S0 / (z0t_size)))");
+    }
   }
   const auto &pipe_vec_cost = std::string(pipe_costs[PipeType::AIV_VEC].Serialize().get());
   // 外抛for循环

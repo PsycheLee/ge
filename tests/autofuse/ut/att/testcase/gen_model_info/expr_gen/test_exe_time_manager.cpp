@@ -66,8 +66,8 @@ TEST_F(TestExeTimePass, case1)
   TenaryOp exe_time_cast0;
   TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "z0z2Tb_size");
-  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case2)
@@ -82,8 +82,8 @@ TEST_F(TestExeTimePass, case2)
   TenaryOp exe_time_cast0;
   TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "TenaryOp(IsEqual(z0z2Tb_size, 1.0), 1, (Ceiling((Z1 / (z1t_size))) * z0z2Tb_size))");
-  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "TenaryOp(IsEqual(z0z2Tb_size, 1.0), 1, (Ceiling((Z1 / (z1t_size))) * z0z2Tb_size))");
+  EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case3)
@@ -98,8 +98,8 @@ TEST_F(TestExeTimePass, case3)
   TenaryOp exe_time_cast0;
   TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "z0z2Tb_size");
-  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 
 TEST_F(TestExeTimePass, case4)
@@ -114,7 +114,7 @@ TEST_F(TestExeTimePass, case4)
   TenaryOp exe_time_cast0;
   TenaryOp exe_time_store;
   GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
-  EXPECT_EQ(exe_time_cast0.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
-  EXPECT_EQ(exe_time_store.tenary_op.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_cast0.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_store.GetTenaryOpStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
 }
 }

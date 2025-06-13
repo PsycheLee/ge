@@ -144,8 +144,8 @@ ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, const ExeTimePassM
   GE_ASSERT_TRUE(IsValid(exe_time), "Get node exe times expr failed.");
   cur_exe_time = exe_time_mgr.UpdateNodeExeTime(node, exe_time);
   std::string exe_time_name = node.name + "_exe_time";
-  cur_exe_time.variable = CreateExpr(exe_time_name.c_str());
-  ArgListManager::GetInstance().SetArgExpr(exe_time_name, cur_exe_time.variable);
+  cur_exe_time.SetVariable(CreateExpr(exe_time_name.c_str()));
+  ArgListManager::GetInstance().SetArgExpr(exe_time_name, cur_exe_time.GetVariable());
   return ge::SUCCESS;
 }
 
@@ -195,12 +195,13 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::
       TenaryOp node_exe_times;
       GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
-      tenary_ops[node_exe_times.variable] = node_exe_times;
-      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.tenary_op.GetStr().c_str());
+      Expr exe_var = node_exe_times.GetVariable();
+      tenary_ops[exe_var] = node_exe_times;
+      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.GetTenaryOpStr().c_str());
       std::map<PipeType, Expr> node_perf;
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
                          "Get node [%s] perf failed.", node.name.c_str());
-      GE_ASSERT_SUCCESS(AddPerf(node_exe_times.variable, node_perf, pipe_costs));
+      GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
     }
   }
   auto iter = pipe_costs.find(PipeType::AIV_MTE2);

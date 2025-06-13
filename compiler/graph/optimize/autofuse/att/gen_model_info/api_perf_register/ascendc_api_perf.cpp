@@ -139,6 +139,7 @@ static const std::map<std::string, Expr> kBlkEleMap = {
   {"int8", CreateExpr(32)},
   {"uint8", CreateExpr(32)},
   {"float16", CreateExpr(16)},
+  {"bfloat16", CreateExpr(16)},
   {"uint16", CreateExpr(16)},
   {"int16", CreateExpr(16)},
   {"float32", CreateExpr(8)},
@@ -174,6 +175,10 @@ const std::map<std::string, Expr> kBrcbRepeatMap = {
   {"int64", CreateExpr(255U)},
 };
 
+const int32_t kCaseDefault = 0;
+const int32_t kCaseOne = 1;
+const int32_t kCaseTwo = 2;
+const int32_t kCaseThree = 3;
 const uint64_t kDimZero = 0U;
 const uint64_t kDimOne = 1U;
 const uint64_t kDimTwo = 2U;
@@ -275,6 +280,7 @@ void UpdateTensorDim(const std::string &op_type, const std::vector<bool> is_cont
 ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::string &tensor_name, TensorShapeInfo &tensor) {
   Expr axis_size;
   std::vector<Expr> org_dims; // 原始的dim
+  GE_ASSERT_TRUE(!tensor.repeats.empty());
   GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size());
   // 使用repeat和stride重新初始化dims
   tensor.dims.clear();
@@ -333,29 +339,6 @@ std::string GetPerfFuncKey(const std::string &op_type, [[maybe_unused]]const std
 
 Perf GetPerfFunc(const std::string &op_type) {
   return EvalCosts::Instance().GetFunc(op_type);
-}
-
-namespace{
-void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
-  for (const auto &arg : expr.FreeSymbols()) {
-    used_args.emplace_back(arg);
-  }
-}
-}
-
-TenaryOp GetTenaryOp(const CondType &cond_type, const Expr &cond_left, 
-               const Expr &cond_right, const Expr &choice_a, const Expr &choice_b) {
-  TenaryOp res;
-  res.tenary_op.cond_type = cond_type;
-  res.tenary_op.cond_left = cond_left;
-  res.tenary_op.cond_right = cond_right;
-  res.tenary_op.choice_a = choice_a;
-  res.tenary_op.choice_b = choice_b;
-  AddUsedArgs(cond_left, res.related_vars);
-  AddUsedArgs(cond_right, res.related_vars);
-  AddUsedArgs(choice_a, res.related_vars);
-  AddUsedArgs(choice_b, res.related_vars);
-  return res;
 }
 
 ge::Status CopyPerf(const std::string &op_type, uint32_t data_type_size, const std::vector<Expr> &dims, const Expr &dim_product, Expr &res) {
@@ -673,44 +656,118 @@ ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<Tensor
   return ge::SUCCESS;
 }
 
+ge::Status GetStoreCase(const NodePerfInfo &dma_info, Expr &case1, Expr &case2, int32_t &use_case) {
+  size_t dim_size = dma_info.dims.size();
+  auto iter1 = kBlkEleMap.find(dma_info.input_dtype);
+  GE_ASSERT_TRUE(iter1 != kBlkEleMap.end());
+  Expr blocklen = dma_info.dims[dim_size - 1UL];
+  Expr blkelem = iter1->second;
+  if (blocklen.IsConstExpr()) {
+    int32_t blklen;
+    int32_t elelen;
+    blocklen.GetConstValue(blklen);
+    blkelem.GetConstValue(elelen);
+    // 下面两个分支待精度问题解决后分别改为kCaseTwo和kCaseThree
+    if (blklen % elelen == 0) {
+      use_case = kCaseOne;
+    } else if (blklen > elelen) {
+      use_case = kCaseOne;
+    } else {
+      use_case = kCaseOne;
+    }
+  } else {
+    use_case = kCaseDefault;
+    // 暂时不适配，场景不适用(case1 = ge::sym::Mod(blocklen, blkelem);)
+    case1 = ge::sym::kSymbolZero;
+    case2 = blocklen - blkelem;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status GetPerfVar(const std::string &node_name, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  uint32_t idx = 0;
+  std::string perf_name = node_name + "_perf" + std::to_string(idx);
+  res = CreateExpr(perf_name.c_str());
+  while (tenary_ops.find(res) != tenary_ops.end()) {
+    perf_name = node_name + "_perf" + std::to_string(++idx);
+    res = CreateExpr(perf_name.c_str());
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status GetDMAActualPerf(const NodePerfInfo &dma_info, const Expr &repeat, const std::vector<Expr> &dims, TenaryOp &tenary_op) {
+  Expr res_normal;
+  Expr res_large_blk;
+  Expr res_small_blk;
+  Expr case1;
+  Expr case2;
+  int32_t use_case;
+  GE_ASSERT_SUCCESS(GetPerf(dma_info.optype, dma_info.input_dtype, dma_info.output_dtype, dims, res_normal));
+  if (dma_info.optype == kMoveUbToGm) {
+    GELOGD("Dma with store, input_dtype:[%s], output_dtype:[%s], dim_info:{%s}.", dma_info.input_dtype.c_str(),
+          dma_info.output_dtype.c_str(), GetVecString(dma_info.dims).c_str());
+    GE_ASSERT_SUCCESS(GetStoreCase(dma_info, case1, case2, use_case));
+    GE_ASSERT_SUCCESS(GetPerf(dma_info.optype + "LargeBlk", dma_info.input_dtype, dma_info.output_dtype, dma_info.dims, res_large_blk));
+    GE_ASSERT_SUCCESS(GetPerf(dma_info.optype + "SmallBlk", dma_info.input_dtype, dma_info.output_dtype, dma_info.dims, res_small_blk));
+    if (use_case == kCaseOne) {
+      tenary_op = TenaryOp(repeat * res_normal);
+    } else if (use_case == kCaseTwo) {
+      tenary_op = TenaryOp(repeat * res_large_blk);
+    } else if (use_case == kCaseThree) {
+      tenary_op = TenaryOp(repeat * res_small_blk);
+    } else {
+      std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(repeat * res_normal);
+      GE_ASSERT_NOTNULL(branch_a);
+      std::shared_ptr<IfCase> branch_b_1 = std::make_shared<IfCase>(repeat * res_small_blk);
+      std::shared_ptr<IfCase> branch_b_2 = std::make_shared<IfCase>(repeat * res_large_blk);
+      GE_ASSERT_NOTNULL(branch_b_1);
+      GE_ASSERT_NOTNULL(branch_b_2);
+      std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(CondType::K_LT, case2, CreateExpr(0), std::move(branch_b_1), std::move(branch_b_2));
+      GE_ASSERT_NOTNULL(branch_b);
+      tenary_op = TenaryOp(CondType::K_EQ, case1, CreateExpr(0), std::move(branch_a), std::move(branch_b));
+    }
+  } else {
+    GELOGD("Dma with Load, input_dtype:[%s], output_dtype:[%s], dim_info:{%s}.", dma_info.input_dtype.c_str(),
+            dma_info.output_dtype.c_str(), GetVecString(dma_info.dims).c_str());
+    tenary_op = TenaryOp(repeat * res_normal);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status GetDmaPerf(const std::string node_name, const NodePerfInfo &dma_info, Expr &res, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   vector<Expr> used_dims;
-  Expr non_swap_res;
+  TenaryOp non_swap_tenary_ops;
+  TenaryOp swap_tenary_ops;
   Expr non_swap_outer_repeat;
-  Expr swap_res;
   Expr swap_outer_repeat;
   size_t dim_size = dma_info.dims.size();
+  GE_ASSERT_SUCCESS(GetPerfVar(node_name, res, tenary_ops));
   if (dim_size <= kDimTwo) {
-    GE_ASSERT_SUCCESS(GetPerf(dma_info.optype, dma_info.input_dtype, dma_info.output_dtype, dma_info.dims, res));
+    GELOGD("Dim size [%zu] without dma optimize, node name[%s].", dim_size, node_name.c_str());
+    GE_ASSERT_SUCCESS(GetDMAActualPerf(dma_info, CreateExpr(1), dma_info.dims, non_swap_tenary_ops));
+    tenary_ops[res] = non_swap_tenary_ops;
   } else {
-    uint32_t idx = 0;
-    std::string perf_name = node_name + "_perf" + std::to_string(idx);
+    GELOGD("Dim size [%zu] with dma optimize, node name[%s].", dim_size, node_name.c_str());
     GE_ASSERT_SUCCESS(GetDmaParams(dma_info.dims, non_swap_outer_repeat, used_dims));
-    GE_ASSERT_SUCCESS(GetPerf(dma_info.optype, dma_info.input_dtype, dma_info.output_dtype, used_dims, non_swap_res));
+    GE_ASSERT_SUCCESS(GetDMAActualPerf(dma_info, non_swap_outer_repeat, used_dims, non_swap_tenary_ops));
     GE_ASSERT_SUCCESS(GetDmaParams(dma_info.dims, swap_outer_repeat, used_dims, true));
-    GE_ASSERT_SUCCESS(GetPerf(dma_info.optype, dma_info.input_dtype, dma_info.output_dtype, used_dims, swap_res));
+    GE_ASSERT_SUCCESS(GetDMAActualPerf(dma_info, swap_outer_repeat, used_dims, swap_tenary_ops));
     GELOGD("The last two dim is [%s], the last three dim is [%s]", Str(dma_info.dims[dim_size - kDimTwo]).c_str(), Str(dma_info.dims[dim_size - kDimThree]).c_str());
-    GELOGD("Perf with swap is [%s], repeat with swap is [%s]", Str(swap_res).c_str(), Str(swap_outer_repeat).c_str());
-    GELOGD("Perf without swap is [%s], repeat without swap is [%s]", Str(non_swap_res).c_str(), Str(non_swap_outer_repeat).c_str());
+    GELOGD("Perf with swap is [%s]", swap_tenary_ops.GetTenaryOpStr().c_str());
+    GELOGD("Perf without swap is [%s]", non_swap_tenary_ops.GetTenaryOpStr().c_str());
     if (dma_info.dims[dim_size - kDimTwo].IsConstExpr() && 
         dma_info.dims[dim_size - kDimThree].IsConstExpr()) {
       if (ge::SymbolicUtils::StaticCheckLt(dma_info.dims[dim_size - kDimTwo], dma_info.dims[dim_size - kDimThree])) {
-        res = swap_res * swap_outer_repeat;
+        tenary_ops[res] = swap_tenary_ops;
       } else {
-        res = non_swap_res * non_swap_outer_repeat;
+        tenary_ops[res] = non_swap_tenary_ops;
       }
     } else {
-      TenaryOp tenary_op = GetTenaryOp(CondType::K_LT, dma_info.dims[dim_size - kDimTwo], dma_info.dims[dim_size - kDimThree],
-                    swap_res * swap_outer_repeat, non_swap_res * non_swap_outer_repeat);
-      res = CreateExpr(perf_name.c_str());
-      while (tenary_ops.find(res) != tenary_ops.end()) {
-        perf_name = node_name + "_perf" + std::to_string(++idx);
-        res = CreateExpr(perf_name.c_str());
-      }
-      tenary_op.variable = res;
-      tenary_ops[res] = tenary_op;
+      tenary_ops[res] = TenaryOp(CondType::K_LT, dma_info.dims[dim_size - kDimTwo], dma_info.dims[dim_size - kDimThree],
+                    swap_tenary_ops, non_swap_tenary_ops);
     }
   }
+  tenary_ops[res].SetVariable(res);
   return ge::SUCCESS;
 }
 
@@ -2073,8 +2130,8 @@ ge::Status GatherApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_s
   GE_ASSERT_SUCCESS(GetDatasize(input_shapes[1], data_size1));
   GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kMoveGmToUb, input_shapes[0].data_type, input_shapes[0].data_type, {data_size0}), LoadApi, load_perf0, tenary_ops), "Gen LoadApi perf Failed.");
   GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kMoveGmToUb, input_shapes[1].data_type, input_shapes[1].data_type, {data_size1}), LoadApi, load_perf1, tenary_ops), "Gen LoadApi perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kCast, input_shapes[1].data_type, "int32_t", {data_size0}), CastApi, cast_perf, tenary_ops), "Gen Cast perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kMuls, "int32_t", "int32_t", {data_size1}), MulsApi, muls_perf, tenary_ops), "Gen Muls perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kCast, input_shapes[1].data_type, "int32", {data_size0}), CastApi, cast_perf, tenary_ops), "Gen Cast perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kMuls, "int32", "int32", {data_size1}), MulsApi, muls_perf, tenary_ops), "Gen Muls perf Failed.");
   GE_ASSERT_SUCCESS(UtilSinPerf(NodePerfInfo(kGather, input_shapes[0].data_type, input_shapes[0].data_type, {data_size1}), GatherPerf, gather_perf, tenary_ops), "Gen Gather perf Failed.");
   pipe_res[PipeType::AIV_MTE2] = GetPipeCost(load_perf0, PipeType::AIV_MTE2) + GetPipeCost(load_perf0, PipeType::AIV_MTE2);
   pipe_res[PipeType::AIV_VEC] = GetPipeCost(cast_perf, PipeType::AIV_VEC) + GetPipeCost(muls_perf, PipeType::AIV_VEC) + GetPipeCost(gather_perf, PipeType::AIV_VEC);
