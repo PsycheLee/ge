@@ -363,6 +363,17 @@ bool NeedSymbolicShapeInfer(const ge::NodePtr &node) {
   }
   return true;
 }
+Status ClearOutputSymbol(const ge::NodePtr &node) {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
+    auto output_desc = op_desc->MutableOutputDesc(index);
+    GE_ASSERT_NOTNULL(output_desc);
+    (void)output_desc->DeleteAttrsGroup<SymbolicDescAttr>();
+  }
+  return ge::GRAPH_SUCCESS;
+}
 }  // namespace
 
 Status SymbolicShapeInference::SimplifyTensorSymbol(const GeTensorDescPtr &ge_tensor_desc) const {
@@ -407,26 +418,14 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   // 设置context
   ShapeEnvGuarder guarder(root_graph->GetAttrsGroup<ShapeEnvAttr>());
   for (auto &node : graph->GetAllNodes()) {
-    if (!NeedSymbolicShapeInfer(node)) {
-      GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
-      continue;
-    }
-
-    if (!IsSupportInfer(node->GetOpDesc())) {
-      REPORT_INNER_ERROR("W18888", "op %s[%s] Check support infer symbol shape failed.",
-                         node->GetNamePtr(), node->GetTypePtr());
-      GELOGW("op %s[%s] Check support infer symbol shape failed.", node->GetNamePtr(), node->GetTypePtr());
-      continue;
-    }
-
+    GE_ASSERT_NOTNULL(node);
+    // 每个算子不管能不能推导都需要更新对端的符号shape，这里不允许添加continue语句
     const auto ret = InferOneNode(node);
     GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());
     if (ret == UNSUPPORTED) {
       GELOGW("InferOneNode unsupport, node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
     }
-    if (ret == SUCCESS) {
-      GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
-    }
+    GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
   }
   GE_ASSERT_SUCCESS(Simplify(graph));
   return SUCCESS;
@@ -527,6 +526,21 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
     GELOGD("Netoutput %s no need to infer symbol shape.", op_desc->GetName().c_str());
     return ge::SUCCESS;
   }
+
+  // 推导前清理残留shape
+  GE_ASSERT_SUCCESS(ClearOutputSymbol(node));
+  if (!NeedSymbolicShapeInfer(node)) {
+    GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
+    return ge::UNSUPPORTED;
+  }
+
+  if (!IsSupportInfer(node->GetOpDesc())) {
+    REPORT_INNER_ERROR("W18888", "op %s[%s] Check support infer symbol shape failed.",
+                       node->GetNamePtr(), node->GetTypePtr());
+    GELOGW("op %s[%s] Check support infer symbol shape failed.", node->GetNamePtr(), node->GetTypePtr());
+    return ge::UNSUPPORTED;
+  }
+
   GE_ASSERT_SUCCESS(ge::RecoverOpDescIrDefinition(op_desc, op_desc->GetType()));
   auto kernel_func = SymbolicKernelFactory::GetInstance().Create(op_desc->GetType());
   if (kernel_func != nullptr) {
@@ -624,6 +638,8 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
             peer_anchor_opdesc->GetName().c_str(),
             SymbolicInfoUtils::VectorExpressionToStr(dst_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str());
       } else {
+        // 如果是nullptr，则清理对端
+        (void)peer_input_desc->DeleteAttrsGroup<SymbolicDescAttr>();
         GELOGW("Cannot update symbol shape of peer input of node: %s due to infer failed",
             op_desc->GetName().c_str());
       }
