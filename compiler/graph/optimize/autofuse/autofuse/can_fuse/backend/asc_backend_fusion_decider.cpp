@@ -6,6 +6,9 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+
+#include <regex>
+
 #include "asc_backend_fusion_decider.h"
 #include "common/checker.h"
 #include "fusion_decider_registry.h"
@@ -330,24 +333,17 @@ Status AscBackendFusionDecider::UpdateNewNodeAttr(const OpDescPtr op, const Node
 std::string ExtractNameFromAscBackend(const std::string &input) {
   /**
    * lowering命名规则：autofuse_<pattern_name>_<unique_number>_[<ordered_node_type>...]
+   * can_fuse命名规则：autofuse_<unique_number>_[<ordered_node_type>...]/autofuse_fused_<unique_number>_[<ordered_node_type>...]
    */
-  size_t count = 0U;
-  size_t pos = 0U;
-  size_t match_num = 3U;
+  std::regex pattern(R"(autofuse(_fused)?(?:_[^_]+)?_([0-9]+)_(.*))");
+  std::smatch match;
+  const size_t pos = 3U;  // ordered_node_type匹配捕获组的位置
 
-  while (count < match_num && pos < input.length()) {
-    pos = input.find('_', pos);
-    if (pos != std::string::npos) {
-      count++;
-      if (count == match_num) {
-        break;
-      }
-      pos++;
-    } else {
-      break;  // 如果没有找到三次，返回npos
-    }
+  if (std::regex_search(input, match, pattern)) {
+    // 提取 ordered_node_type
+    return match.size() > pos ? match[pos].str() : "";
   }
-  return (pos != std::string::npos) && (pos != input.size()) ? input.substr(pos + 1) : "";
+  return "";
 }
 
 std::string CreateFuseNodeName(const NodePtr &node1, const NodePtr &node2, const std::string &node_type,

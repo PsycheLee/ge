@@ -2704,6 +2704,128 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNodeName_O
   delete counter;
 }
 
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNodeName_Ok2) {
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data2");
+  auto addn1 = OP_CFG(kAscBackendType)
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(2)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("Reduce");
+  auto shape = OP_CFG(kAscBackendType)
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("AbsAfterReduce");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape));
+    CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("Reduce");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("AbsAfterReduce");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+
+  auto op_desc1 = node1->GetOpDescBarePtr();
+  auto op_desc2 = node2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  op_desc1->SetName("autofuse_0_Exp_ReduceSumD");
+  op_desc2->SetName("autofuse_1_Add_Abs");
+
+  CounterPtr counter = new TestCounter();
+  auto fused_node = decider.Fuse(node1, node2, counter);
+  ASSERT_NE(fused_node, nullptr);
+  ASSERT_EQ(fused_node->GetName(), "autofuse_0_Add_Abs_Exp_ReduceSumD");
+  delete counter;
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNodeName_Ok3) {
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data2");
+  auto addn1 = OP_CFG(kAscBackendType)
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(2)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("Reduce");
+  auto shape = OP_CFG(kAscBackendType)
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4})
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("AbsAfterReduce");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape));
+    CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("Reduce");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("AbsAfterReduce");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+
+  auto op_desc1 = node1->GetOpDescBarePtr();
+  auto op_desc2 = node2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  op_desc1->SetName("autofuse_0_");
+  op_desc2->SetName("aaa_bbb_ccc");
+
+  CounterPtr counter = new TestCounter();
+  auto fused_node = decider.Fuse(node1, node2, counter);
+  ASSERT_NE(fused_node, nullptr);
+  ASSERT_EQ(fused_node->GetName(), "autofuse_0_");
+  delete counter;
+}
+
 /**
  *           netoutput1
  *          /       /  \
