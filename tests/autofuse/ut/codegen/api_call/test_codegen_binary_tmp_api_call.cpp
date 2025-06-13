@@ -27,20 +27,29 @@ TEST(CodegenKernel, BinaryTmpApicall) {
   auto z1 = graph.CreateAxis("z1", s1);
 
   Data x_op("x", graph);
+  Data x_op2("x2", graph);
   Load load_op("load");
-  ge::ascir_op::LogicalOr logical_or_op("logical_or");
-  graph.AddNode(logical_or_op);
+  Load load_op2("load2");
+  ge::ascir_op::LogicalOr logical_and_op("logical_and");
+  graph.AddNode(logical_and_op);
 
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0.id, z1.id};
   *load_op.y.axis = {z0.id, z1.id};
   *load_op.y.repeats = {s0, s1};
   *load_op.y.strides = {s1, One};
-  logical_or_op.x1 = load_op.y;
-  logical_or_op.x2 = load_op.y;
-  *logical_or_op.y.axis = {z0.id, z1.id};
-  *logical_or_op.y.repeats = {s0, s1};
-  *logical_or_op.y.strides = {s1, One};
+
+  load_op2.x = x_op2.y;
+  load_op2.attr.sched.axis = {z0.id, z1.id};
+  *load_op2.y.axis = {z0.id, z1.id};
+  *load_op2.y.repeats = {s0, s1};
+  *load_op2.y.strides = {s1, One};
+
+  logical_and_op.x1 = load_op.y;
+  logical_and_op.x2 = load_op2.y;
+  *logical_and_op.y.axis = {z0.id, z1.id};
+  *logical_and_op.y.repeats = {s0, s1};
+  *logical_and_op.y.strides = {s1, One};
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -57,34 +66,63 @@ TEST(CodegenKernel, BinaryTmpApicall) {
   load->outputs[0].attr.que.id = 1;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  auto logical_or = graph.FindNode("logical_or");
-  logical_or->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  logical_or->attr.api.type = ge::ApiType::kAPITypeCompute;
-  logical_or->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  logical_or->attr.sched.loop_axis = z0.id;
-  logical_or->outputs[0].attr.vectorized_axis = {z1.id};
-  logical_or->outputs[0].attr.vectorized_strides = {One};
-  logical_or->outputs[0].attr.dtype = ge::DT_INT16;
-  logical_or->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  logical_or->outputs[0].attr.mem.tensor_id = 1;
-  logical_or->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  logical_or->outputs[0].attr.que.id = 2;
-  logical_or->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  auto load2 = graph.FindNode("load2");
+  load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load2->attr.sched.loop_axis = z0.id;
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.tensor_id = 1;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto logical_and = graph.FindNode("logical_and");
+  logical_and->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  logical_and->attr.api.type = ge::ApiType::kAPITypeCompute;
+  logical_and->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  logical_and->attr.sched.loop_axis = z0.id;
+  logical_and->outputs[0].attr.vectorized_axis = {z1.id};
+  logical_and->outputs[0].attr.vectorized_strides = {One};
+  logical_and->outputs[0].attr.dtype = ge::DT_INT16;
+  logical_and->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  logical_and->outputs[0].attr.mem.tensor_id = 3;
+  logical_and->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  logical_and->outputs[0].attr.que.id = 2;
+  logical_and->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
-  tpipe.AddTensor(logical_or->outputs[0]);
+  tpipe.AddTensor(load2->outputs[0]);
+  tpipe.AddTensor(logical_and->outputs[0]);
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
+  std::vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  auto call = ApiCallFactory::Instance().Create(logical_or->GetType());
+  codegen::BinaryTmpApiCall call("LogicalAnd");
+  EXPECT_EQ(call.Init(logical_and), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  call.Generate(tpipe, current_axis, result);
+  EXPECT_EQ(result, std::string{
+    "LogicalAnd(local_3[0], local_0[0], local_1[0], local_0_actual_size, tmp_buf);\n"
+  });
 }
 
 TEST(CodegenKernel, BinaryTmpApicallLogicalOrWithFloatUbScalar) {
