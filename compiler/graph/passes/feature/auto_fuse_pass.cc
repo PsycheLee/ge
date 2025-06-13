@@ -60,7 +60,7 @@ Status AutoFusePass::Run(ComputeGraphPtr graph) {
   SymbolicShapeInference symbolic_shape_inference;
   GE_TRACE_START(Infer);
   GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
-  GE_COMPILE_TRACE_TIMESTAMP_END(Infer, (std::string("SymbolicShapeInference::Infer::") + graph->GetName()).c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(Infer, "SymbolicShapeInference::Infer::" + graph->GetName());
 
   auto root_graph = ge::GraphUtils::FindRootGraph(graph);
   GE_ASSERT_NOTNULL(root_graph);
