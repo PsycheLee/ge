@@ -194,6 +194,10 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   size_t pos = dst_offset.rfind('+');
   std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
   x2_offset.erase(0, x2_offset.find_first_not_of(" "));
+  if (this->axis + 1 > x1.axis_size.size()) {
+    GELOGE(ge::FAILED, "gather axis(%d) is larger than x1 axis size(%d)", this->axis, x1.axis_size.size());
+    return ge::FAILED;
+  }
   if (this->axis + 1 != x1.axis_size.size()) {
     ss << GenerateNonLastAxisGather(current_axis, inputs, outputs, this->axis, tpipe);
   } else {
@@ -202,9 +206,18 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else {
-      auto first_merge_axis = tpipe.tiler.GetAxis(x1.axis_size.size() + x2.axis_size.size() - 1); // 获取首轴合轴之后的拼接字符串
+      string first_merge_axis = "0";
+      string block_inner_axis;
+      for (size_t i = 0; i < current_axis.size(); i++) {
+        if (tpipe.tiler.GetAxis(current_axis[i]).type == Axis::Type::kAxisTypeBlockInner) {
+          block_inner_axis = tpipe.tiler.GetAxis(current_axis[i]).Str();
+        }
+      }
+      if (block_inner_axis.length() > 1) {
+        first_merge_axis  = block_inner_axis.substr(0, block_inner_axis.length() - 1); // 获取合轴之后的首轴未切分的轴
+      }
       std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
-      x1_offset = first_merge_axis.Str() + " * " + param_last_axis_size;
+      x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
          << param_last_axis_size << ", " << y.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;

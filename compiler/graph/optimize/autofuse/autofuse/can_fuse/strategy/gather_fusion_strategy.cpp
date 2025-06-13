@@ -52,8 +52,10 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       GE_ASSERT_NOTNULL(graph_attr1);
       const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
       GE_ASSERT_NOTNULL(graph_attr2);
-      if ((attr1->HasFuseType(loop::FuseType::kGather) && graph_attr1->axis.size() < graph_attr2->axis.size()) || 
-            (attr2->HasFuseType(loop::FuseType::kGather) && graph_attr2->axis.size() < graph_attr1->axis.size())) {
+      if ((attr1->HasFuseType(loop::FuseType::kGather) && graph_attr1->axis.size() != graph_attr2->axis.size())) {
+        GELOGI("node1 %s(Gather) --> node2 %s(Pointwise) can not fuse cause node1 axis size(%d) != "
+               "node2 axis size(%d).", node1->GetNamePtr(), node2->GetNamePtr(), graph_attr1->axis.size(),
+               graph_attr2->axis.size());
         return false;
       }
       return true;

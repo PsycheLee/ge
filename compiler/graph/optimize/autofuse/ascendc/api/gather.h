@@ -98,6 +98,7 @@ inline __aicore__ void GatherExtend(const LocalTensor<T1>& dst,
                                     uint32_t param_last_axis_size,
                                     uint32_t vectorized_axis_size,
                                     LocalTensor<uint8_t>& tmp_buf) {
+  int32_t event_id_mte3_to_mte2 = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE3_MTE2));
   if (tmp_buf.GetSize() < vectorized_axis_size * sizeof(T2)) { // tmpbuffer小于向量化轴空间，param和indices都从GM取数据
     for (uint32_t i = 0; i < vectorized_axis_size; i++) {
       T2 index = src1.GetValue(i);
@@ -120,5 +121,7 @@ inline __aicore__ void GatherExtend(const LocalTensor<T1>& dst,
                        vectorized_axis_bytes, tmp_buf);
     }
   }
+  AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(event_id_mte3_to_mte2);
+  AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(event_id_mte3_to_mte2);
 }
 #endif // __ASCEND_API_GATHER_H__
