@@ -430,7 +430,8 @@ ValueHolderPtr GetOrCreateTilingFunc(const std::string &type_str, ge::OppImplVer
           return {ValueHolder::CreateSingleDataOutput("FindTilingFunc", {node_type, space_registry})};
         });
   };
-  auto tiling_func = global_data.GetOrCreateUniqueValueHolder(type_str + "_FindTilingFunc_", builder)[0];
+  auto tiling_func = global_data.GetOrCreateUniqueValueHolder(
+      type_str + "_FindTilingFunc_" + std::to_string(static_cast<int64_t>(opp_impl_version)), builder)[0];
   return tiling_func;
 }
 
