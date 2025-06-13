@@ -1597,6 +1597,9 @@ TEST_F(UtestKernelTaskInfo, cust_aicpu_workspace) {
 
   const auto op_desc = CreateOpDesc("deque", "Deque");
   op_desc->SetId(0);
+  op_desc->SetWorkspace({0x55});
+  op_desc->SetWorkspaceBytes({0x10});
+
   std::vector<int64_t> tvm_workspace_memory_type = {ge::AicpuWorkSpaceType::CUST_LOG};
   ge::AttrUtils::SetListInt(op_desc, ATTR_NAME_AICPU_WORKSPACE_TYPE, tvm_workspace_memory_type);
   DavinciModel davinci_mdl(0, nullptr);
@@ -1604,6 +1607,7 @@ TEST_F(UtestKernelTaskInfo, cust_aicpu_workspace) {
 
   KernelTaskInfo kernel_task;
   kernel_task.op_desc_ = op_desc;
+  kernel_task.workspace_addrs_.push_back(0x55);
   kernel_task.davinci_model_ = &davinci_mdl;
   EXPECT_EQ(kernel_task.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
   kernel_task.Release();

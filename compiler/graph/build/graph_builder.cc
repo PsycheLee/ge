@@ -878,15 +878,12 @@ Status GraphBuilder::UpdateMemAfterAppendWs(const ModelPtr &model_ptr,
   return SUCCESS;
 }
 
-Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
-                                                const int64_t origin_memory_size, const int64_t zero_copy_size,
-                                                const int64_t last_append_ws_size) const {
+Status GraphBuilder::RefreshNodeOffsetAfterAppendWs(const Node *node, const int64_t origin_memory_size,
+    const int64_t zero_copy_size, const int64_t last_append_ws_size) const {
   const int64_t left = origin_memory_size - zero_copy_size;
   const int64_t right = origin_memory_size;
-  for (auto &node : comp_graph->GetAllNodes()) {
-    if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType())) {
-      continue;
-    }
+  bool need_ignore_type = OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType());
+  if (!need_ignore_type) {
     auto origin_ws_vec = node->GetOpDesc()->GetWorkspace();
     auto cur_ws_vec = node->GetOpDesc()->GetWorkspace();
     std::vector<int64_t> cur_append_ws_vec;
@@ -935,6 +932,29 @@ Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_grap
       node->GetOpDesc()->SetOutputOffset(cur_output_offsets);
       GELOGI("[IMAS]after append ws, node %s refresh output offset from %s to %s", node->GetNamePtr(),
              ToString(origin_output_offsets).c_str(), ToString(cur_output_offsets).c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
+                                                const int64_t origin_memory_size, const int64_t zero_copy_size,
+                                                const int64_t last_append_ws_size) const {
+  for (auto &node : comp_graph->GetAllNodesPtr()) {
+    if (node->GetType() != "SuperKernel") {
+      GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(node, origin_memory_size, zero_copy_size, last_append_ws_size));
+    } else {
+      auto op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      ComputeGraphPtr sub_graph = nullptr;
+      sub_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sub_graph);
+      if (sub_graph != nullptr) {
+        for (auto &sub_node : sub_graph->GetAllNodesPtr()) {
+          GE_ASSERT_NOTNULL(sub_node);
+          GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(sub_node, origin_memory_size,
+              zero_copy_size, last_append_ws_size));
+        }
+      }
     }
   }
   return SUCCESS;

@@ -559,7 +559,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
   GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
                          "Src layer:%d should be equal to dst layer:%d.", src_layer_index, dst_layer_index);
   GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
-                         "Layer index:%d should be bigger than 0.", src_layer_index);
+                         "Layer index:%d should be >= 0.", src_layer_index);
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
   GE_CHK_BOOL_RET_STATUS((size == -1), LLM_PARAM_INVALID,
@@ -585,7 +585,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                                                   const KvCacheExtParam &ext_param) {
   GE_CHK_BOOL_RET_STATUS(llm_data_dist_.IsInitialized(), ge::FAILED, "LlmDataDist is not initialized");
   GE_CHK_BOOL_RET_STATUS(role_ == LlmRole::kPrompt, LLM_PARAM_INVALID,
-                         "[PushKvCache] is not supported by %s", RoleToString(role_).c_str());
+                         "[PushKvBlocks] is not supported by %s", RoleToString(role_).c_str());
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
   GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first == ext_param.src_layer_range.second) &&
@@ -594,10 +594,10 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
   auto src_layer_index = ext_param.src_layer_range.first;
   auto dst_layer_index = ext_param.src_layer_range.first;
   GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
-                         "Layer index:%d should be bigger than 0.", src_layer_index);
+                         "Layer index:%d should be >= 0.", src_layer_index);
   GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
                          "Src layer:%d should be equal to dst layer:%d.", src_layer_index, dst_layer_index);
-  GE_CHK_BOOL_RET_STATUS((!src_blocks.empty()),
+  GE_CHK_BOOL_RET_STATUS(!src_blocks.empty(),
                          LLM_PARAM_INVALID,
                          "src_blocks is empty, push from non-block cache is not supported yet");
   GE_CHK_BOOL_RET_STATUS(src_blocks.size() == dst_blocks.size(),
@@ -816,7 +816,7 @@ Status LlmDataDist::PushKvBlocks(const Cache &src_cache,
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
   const auto ret = impl_->PushKvBlocks(src_cache, dst_cache_index, src_blocks, dst_blocks, ext_param);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
-                         "[PullKvCache] failed, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
+                         "[PushKvBlocks] failed, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",
                          dst_cache_index.cluster_id, dst_cache_index.cache_id, src_cache.cache_id,
                          ge::ToString(src_blocks).c_str(), ge::ToString(dst_blocks).c_str());

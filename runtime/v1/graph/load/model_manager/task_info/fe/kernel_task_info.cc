@@ -2525,9 +2525,14 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
   if (has_memory_log_) {
     const std::vector<int64_t> v_workspace_size = op_desc_->GetWorkspaceBytes();
     if ((!workspace_addrs_.empty()) && (!v_workspace_size.empty())) {
-      GELOGI("workspace_info size&addr%lu %lu", static_cast<uint64_t>(v_workspace_size[0]), workspace_addrs_[0]);
+      // workspace地址不支持刷新，io复用或者fm可刷新场景下无法获取到执行时实际地址，使用固定内存
+      rtMemType_t mem_type = ex_handle->GetMemType();
+      size_t workspace_size = static_cast<size_t>(v_workspace_size[0]);
+      void *workspace_addr = davinci_model_->MallocDynamicMemory(workspace_size, mem_type);
+      GE_ASSERT_NOTNULL(workspace_addr);
+      GELOGI("workspace_info addr:%p, size:%zu, mem type:%u.", workspace_addr, workspace_size, mem_type);
       GE_CHK_STATUS_RET(
-          ex_handle->UpdateWorkSpaceInfo(static_cast<uint64_t>(v_workspace_size[0]), workspace_addrs_[0]),
+          ex_handle->UpdateWorkSpaceInfo(static_cast<uint64_t>(workspace_size), PtrToValue(workspace_addr)),
           "[Call][UpdateWorkSpaceInfo] failed, op:%s.", op_desc_->GetName().c_str());
     }
   }
