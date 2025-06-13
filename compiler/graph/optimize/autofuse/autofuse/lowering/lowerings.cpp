@@ -2157,16 +2157,23 @@ REGISTER_LOWERING(Log1p) {
 }
 
 REGISTER_LOWERING(Pack) {
+  constexpr uint32_t kMaxInputForPackTailDim = 16;
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   int64_t axis = 0;
   GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
-  GE_WARN_ASSERT(axis != -1L, "pack axis = -1 is not supported yet");
   vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(node->GetInDataAnchor(0), dims) == GRAPH_SUCCESS);
   const auto dim_num = static_cast<int64_t>(dims.size());
-  GE_WARN_ASSERT((dim_num == 0) || (axis < dim_num), "%s pack on the last dim is not supported yet, input_shape = %s, axis = %ld",
-                 node->GetNamePtr(), op_desc->GetInputDesc(0U).GetShape().ToString().c_str(), axis);
+  // 1. dim_num = 0, 实际为首轴concat，支持
+  // 2. 非尾轴concat，支持
+  // 3. 尾轴concat，输入个数<=kMaxInputForPackTailDim可以走优化后的kernel，支持，大于则不支持
+  GE_WARN_ASSERT((dim_num == 0) ||
+      ((axis != -1) && (axis < dim_num)) ||
+      (node->GetAllInDataAnchorsSize() <= kMaxInputForPackTailDim),
+                 "%s pack on the last axis and num_inputs(%u) > %u is not supported yet, input_shape = %s, axis = %ld",
+                 node->GetNamePtr(), node->GetAllInDataAnchorsSize(), kMaxInputForPackTailDim,
+                 op_desc->GetInputDesc(0U).GetShape().ToString().c_str(), axis);
   std::vector<InDataAnchorPtr> inputs;
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     GE_ASSERT_NOTNULL(in_anchor);

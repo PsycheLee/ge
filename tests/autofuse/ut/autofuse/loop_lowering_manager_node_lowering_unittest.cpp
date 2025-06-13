@@ -1737,11 +1737,37 @@ TEST_F(LoopNodeLoweringUT, Log1pLowering) {
             "tmp5 = ops.Store(\"Log1p_0:0\", tmp4)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringPackLastDim) {
+TEST_F(LoopNodeLoweringUT, LoweringPackLastDim_Fuse) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "2"});
     auto pack = es::Pack({data0, data0}, 2, 2);
+    pack.SetSymbolShape({"s0", "2", "2"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  for (const auto &node : cg->GetAllNodes()) {
+    std::cout << node->GetNamePtr() << std::endl;
+  }
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(pack->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringPackLastDim_NoFuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto pack =
+        es::Pack({data0, data0, data0, data0, data0, data0, data0, data0,
+                  data0, data0, data0, data0, data0, data0, data0, data0,
+                  data0}, 2, 17);
+    data0.SetSymbolShape({"s0", "2"});
     pack.SetSymbolShape({"s0", "2", "2"});
     es_graph_->SetOutput(pack, 0);
   }();
