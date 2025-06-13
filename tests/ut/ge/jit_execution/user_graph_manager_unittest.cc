@@ -270,7 +270,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_null_execute_succe
                     gert::kOnDeviceHbm,                          // placement
                     ge::DT_INT32,                                // data type
                     (void *) input_data_1.data()};
-  std::vector<int64_t> input_data_2{1, 2, 3, 4};
+  std::vector<int64_t> input_data_2{1, 2, 3, 4, 0, 0, 0, 0};
   gert_inputs[1] = {{{4}, {4}},                                  // shape
                     {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
                     gert::kOnDeviceHbm,                          // placement
@@ -377,7 +377,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_null_execute_success_wh
                     gert::kOnDeviceHbm,                          // placement
                     ge::DT_INT32,                                // data type
                     (void *) input_data_1.data()};
-  std::vector<int64_t> input_data_2{1, 2, 3, 4};
+  std::vector<int64_t> input_data_2{1, 2, 3, 4, 0, 0, 0, 0};
   gert_inputs[1] = {{{4}, {4}},                                  // shape
                     {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
                     gert::kOnDeviceHbm,                          // placement
@@ -466,7 +466,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_null_execute_success_wh
                     gert::kOnDeviceHbm,                          // placement
                     ge::DT_INT32,                                // data type
                     (void *) input_data_1.data()};
-  std::vector<int64_t> input_data_2{1, 2, 3, 4};
+  std::vector<int64_t> input_data_2{1, 2, 3, 4, 0, 0, 0, 0};
   gert_inputs[1] = {{{4}, {4}},                                  // shape
                     {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
                     gert::kOnDeviceHbm,                          // placement

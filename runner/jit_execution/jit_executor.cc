@@ -133,10 +133,10 @@ Status JitExecutor::CompileGraph(UserGraphExecution &&task) {
 AllocatorPtr JitExecutor::RegExternalAllocator(const void *const stream) const {
   auto device_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
   GE_ASSERT_NOTNULL(device_allocator);
-  AllocatorPtr retPtr = std::move(device_allocator);
-  GE_ASSERT_SUCCESS(inner_session_.RegisterExternalAllocator(stream, retPtr));  
-  GELOGD("RegisterExternalAllocator Success stream:%p, allocator:%p", stream, retPtr.get());
-  return retPtr;
+  AllocatorPtr ret_ptr = std::move(device_allocator);
+  GE_ASSERT_SUCCESS(inner_session_.RegisterExternalAllocator(stream, ret_ptr));  
+  GELOGD("RegisterExternalAllocator Success stream:%p, allocator:%p", stream, ret_ptr.get());
+  return ret_ptr;
 }
 
 Status JitExecutor::UnRegExternalAllocator(const void *const stream) const {
@@ -172,7 +172,7 @@ Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
   auto inputs = &tensors0;
   auto gep = ep->FindGuarded(*inputs);
   if (gep == nullptr || !gep->Compiled()) {
-    GELOGD("Guarde is not exist or Compiled");
+    GELOGE(ge::FAILED, "Guarde is not exist or Compiled EP[%ld], USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
     return FAILED;
   }
   GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
@@ -184,42 +184,10 @@ Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
   return SUCCESS;
 }
 
-Status JitExecutor::Run(UserGraphExecution &&task) {
+Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
+  ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()), task);
-
-  std::vector<Tensor> final_outputs;
-  JIT_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream_, final_outputs), task);
-  GELOGD("Run USER_GRAPH[%u], out put size:%zu", task.user_graph_id, final_outputs.size());
-
-  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_), task);
-  GE_CHECK_NOTNULL(task.callback);
-  task.callback(SUCCESS, final_outputs);
-  GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
-  return SUCCESS;
-}
-
-Status JitExecutor::Execute(UserGraphExecution &&task) {
-  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-  const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
-  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (allocator == nullptr) {
-    allocator = RegExternalAllocator(stream);
-    GE_ASSERT_SUCCESS(SetExternalStream(stream));
-  }
-  GE_ASSERT_SUCCESS(CopyHostInputsToDevice(task, allocator.get()));
-
-  std::vector<Tensor> final_outputs;
-  GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, final_outputs));
-  GELOGD("Execute USER_GRAPH[%u], out put size:%zu", task.user_graph_id, final_outputs.size());
-
-  GE_ASSERT_RT_OK(rtStreamSynchronize(stream));
-  GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
-  return SUCCESS;
-}
-
-Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream, std::vector<Tensor> &final_outputs) {
-  ExecutionPoint *ep;
   std::vector<GeTensor> ge_tensors;
   for (auto &input_tensor : task.external_inputs) {
     ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
@@ -233,22 +201,8 @@ Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const 
   auto outputs = &tensors1;
 
   while (ep != nullptr) {
-    auto gep = ep->FindOrCreateGuarded(*inputs);
-    JIT_ASSERT_NOTNULL(gep, task);
-    GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
-           gep->Compiled(), ep->GetId(), task.user_graph_id);
-
-    uint32_t guarded_ep_instance_id;
-    JIT_ASSERT_SUCCESS(CompileAndLoad(*inputs, gep, guarded_ep_instance_id, stream, task.load_options), task);
     PrepareOutputs(*ep, *outputs, ge_tensors);
-    GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
-           gep->GetOwnerEp()->GetId(), task.user_graph_id);
-    GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-    if (ep->IsLast()) {
-      outputs = (task.rt_outputs == nullptr) ? outputs : task.rt_outputs;
-    }
-    JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream, *inputs, *outputs), task);
-
+    JIT_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream_, *inputs, *outputs, ep), task);
     for (size_t i = 0U; i < ge_tensors.size(); ++i) {
       JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]), task);
     }
@@ -257,8 +211,112 @@ Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const 
       std::swap(inputs, outputs);
     }
   }
+  std::vector<Tensor> final_outputs;
+  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_), task);
   JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*outputs, final_outputs, true), task);
+  GE_CHECK_NOTNULL(task.callback);
+  task.callback(SUCCESS, final_outputs);
+  GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
   return SUCCESS;
+}
+
+Status JitExecutor::Execute(UserGraphExecution &&task) {
+  if (TryExecuteWithoutProcess(task)) {
+    return SUCCESS;
+  }
+  ExecutionPoint *ep;
+  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
+  const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  if (allocator == nullptr) {
+    allocator = RegExternalAllocator(stream);
+    GE_ASSERT_SUCCESS(SetExternalStream(stream));
+  }
+
+  std::vector<GeTensor> ge_tensors;
+  GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*task.external_rt_inputs, task.external_inputs, true));
+  for (auto &input_tensor : task.external_inputs) {
+    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
+  }
+  GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
+  GELOGD("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
+
+  std::vector<gert::Tensor> tensors0;
+  auto outputs = &tensors0;
+  PrepareOutputs(*ep, *outputs, ge_tensors);
+  outputs = (ep->IsLast()) ? task.rt_outputs : outputs;
+  GE_ASSERT_SUCCESS(ExecuteFirstPoint(task, stream, *outputs, ge_tensors, ep));
+  task.load_options.clear(); // 当前load option只对第一张图有效
+  if (ep == nullptr) {
+    return SUCCESS;
+  }
+  auto inputs = outputs;
+  std::vector<gert::Tensor> tensors1;
+  outputs = &tensors1;
+
+  while (ep != nullptr) {
+    PrepareOutputs(*ep, *outputs, ge_tensors);
+    outputs = (ep->IsLast()) ? task.rt_outputs : outputs;
+    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *inputs, *outputs, ep));
+    for (size_t i = 0U; i < ge_tensors.size(); ++i) {
+      GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]));
+    }
+    GE_ASSERT_SUCCESS(order_.NextPoint(*ep, ge_tensors, ep));
+    if (ep != nullptr) {
+      std::swap(inputs, outputs);
+    }
+  }
+  return SUCCESS;
+}
+
+Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t stream,
+                                      std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
+                                      ExecutionPoint *&ep) {
+  auto external_inputs = task.external_rt_inputs;
+  GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *external_inputs, outputs, ep));
+  for (size_t i = 0U; i < ge_tensors.size(); ++i) {
+    GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((outputs)[i], ge_tensors[i]));
+  }
+  GE_ASSERT_SUCCESS(order_.NextPoint(*ep, ge_tensors, ep));
+  return SUCCESS;
+}
+
+Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
+                                                const std::vector<gert::Tensor> &inputs,
+                                                std::vector<gert::Tensor> &outputs, ExecutionPoint *ep) {
+  auto gep = ep->FindOrCreateGuarded(inputs);
+  JIT_ASSERT_NOTNULL(gep, task);
+  GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+         gep->Compiled(), ep->GetId(), task.user_graph_id);
+
+  uint32_t guarded_ep_instance_id;
+  JIT_ASSERT_SUCCESS(CompileAndLoad(inputs, gep, guarded_ep_instance_id, stream, task.load_options), task);
+  GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
+         gep->GetOwnerEp()->GetId(), task.user_graph_id);
+  GE_ASSERT_RT_OK(rtSetDevice(device_id_));
+
+  JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream, inputs, outputs), task);
+  return SUCCESS;
+}
+
+bool JitExecutor::TryExecuteWithoutProcess(UserGraphExecution &task) {
+  auto first_ep = order_.GetFirstPoint();
+  if (first_ep != nullptr && first_ep->IsLast()) {
+    GELOGD("Get EP[%ld] of USER_GRAPH[%u] for LoadGraph", first_ep->GetId(), task.user_graph_id);
+    auto gep = first_ep->FindGuarded(*(task.external_rt_inputs));
+    if (gep == nullptr || !gep->Compiled()) {
+      return false;
+    }
+    GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+         gep->Compiled(), first_ep->GetId(), task.user_graph_id);
+    auto iter = geps_to_inner_ge_graph_id_.find(gep);
+    if (iter != geps_to_inner_ge_graph_id_.end()) {
+      GELOGD("Graph id:%u No need Execute with Jit process.", iter->second);
+      GE_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(iter->second, task.stream, *(task.external_rt_inputs), *(task.rt_outputs)));
+      return true;
+    }
+  }
+  return false;
 }
 
 Status JitExecutor::Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep) {

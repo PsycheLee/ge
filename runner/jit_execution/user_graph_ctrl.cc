@@ -130,48 +130,10 @@ void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> &task) 
   executions_.push(std::move(task));
 }
 
-Status UserGraphControl::ConstructInputTensors(const ComputeGraphPtr &compute_graph) {
-  std::vector<GeTensor> inputs_temp;
-  is_unknown_input_shape_ = false;
-  user_graph_inputs_.clear();
-  for (const auto &node : compute_graph->GetInputNodes()) {
-    JIT_CTRL_ASSERT_NOTNULL(node);
-    JIT_CTRL_ASSERT_NOTNULL(node->GetOpDesc());
-    const auto &tensor_desc = node->GetOpDesc()->GetOutputDesc(0U);
-    JIT_CTRL_ASSERT_TRUE(!tensor_desc.IsValid(), "The tensor desc of input node %s:%s is invalid", node->GetName().c_str(),
-                         node->GetType().c_str());
-    GELOGD("Set input node[%s] tensor desc original shape[%s], shape[%s]", node->GetNamePtr(),
-           tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
-    if (tensor_desc.GetShape().IsUnknownShape()) {
-      is_unknown_input_shape_ = true;
-    }
-    GeTensor tensor_tmp(tensor_desc);
-    inputs_temp.emplace_back(TensorAdapter::NormalizeGeTensor(tensor_tmp));
-    GELOGD("Normalize graph %s input %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
-            ge::TypeUtils::FormatToSerialString(tensor_tmp.GetTensorDesc().GetFormat()).c_str(),
-            tensor_tmp.GetTensorDesc().GetShape().ToString().c_str(),
-            ge::TypeUtils::FormatToSerialString(inputs_temp.back().MutableTensorDesc().GetFormat()).c_str(),
-            inputs_temp.back().MutableTensorDesc().GetShape().ToString().c_str(),
-            PtrToValue(inputs_temp.back().GetData().GetData()),
-            inputs_temp.back().GetData().GetSize());
-  }
-  user_graph_inputs_.reserve(inputs_temp.size());
-  for (const auto &input : inputs_temp) {
-    user_graph_inputs_.emplace_back(TensorAdapter::AsTensor(input));
-  }
-  return SUCCESS;
-}
-
-std::vector<Tensor> UserGraphControl::GetInputTensors(bool &is_unknown_input_shape) const {
-  is_unknown_input_shape = is_unknown_input_shape_;
-  return user_graph_inputs_;
-}
-
 void UserGraphControl::SetLoadOptions(const std::map<AscendString, AscendString> &load_options) {
   std::unique_lock<std::mutex> lock(options_mutex_);
   load_options_ = load_options;
 }
-
 
 std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
   std::unique_lock<std::mutex> lock(options_mutex_);
@@ -179,8 +141,8 @@ std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
 }
 
 Status UserGraphControl::CompileGraph() {
-  bool is_unknown_input_shape;
-  auto inputs = GetInputTensors(is_unknown_input_shape);
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
     return SUCCESS;
@@ -198,8 +160,8 @@ Status UserGraphControl::CompileGraph() {
 }
 
 CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
-  bool is_unknown_input_shape;
-  auto inputs = GetInputTensors(is_unknown_input_shape);
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("dynamic graph %u skip.", user_graph_id_);
     return nullptr;
@@ -234,8 +196,8 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
 }
 
 Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &options, void *stream) {
-  bool is_unknown_input_shape;
-  auto inputs = GetInputTensors(is_unknown_input_shape);
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
     GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
     SetLoadOptions(options);
@@ -293,7 +255,7 @@ void UserGraphControl::ExecuteUserGraph() {
         [pool = &jit_executor_pool_, executor = jit_executor, task = std::move(exe_task)]() -> Status {
           GELOGI("Start to commit user graph execution task in thread");
           GE_MAKE_GUARD(jit_executor_to_idle, ([&pool, &executor]() { pool->BackToIdle(executor); }));
-          GE_ASSERT_SUCCESS(executor->Run(std::move(*task)));
+          GE_ASSERT_SUCCESS(executor->RunWithCallback(std::move(*task)));
           return SUCCESS;
         });
     std::lock_guard<std::mutex> futs_lock(jit_futures_mutex_);

@@ -66,13 +66,11 @@ class UserGraphControl {
   Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
-  Status ConstructInputTensors(const ComputeGraphPtr &compute_graph);
   std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
   void StopQueue();
   void ExecuteUserGraph();
-  std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape) const;
   void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
 
   uint32_t user_graph_id_;
@@ -91,8 +89,6 @@ class UserGraphControl {
   ThreadPool jit_exe_thread_pool_;
   std::mutex jit_futures_mutex_;
   std::queue<std::future<Status>> jit_futures_;
-  std::vector<Tensor> user_graph_inputs_;
-  bool is_unknown_input_shape_{false};
   mutable std::mutex options_mutex_;
   std::map<AscendString, AscendString> load_options_;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
