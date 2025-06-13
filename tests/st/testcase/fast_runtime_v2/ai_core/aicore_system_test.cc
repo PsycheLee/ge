@@ -716,6 +716,9 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
   auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
   ASSERT_NE(exe_graph, nullptr);
   ge::DumpGraph(exe_graph.get(), "AutofuseSTGraph");
+  ASSERT_EQ(GetNodeCountWithGraphStage(exe_graph, "PrepareCacheableTilingFwkData", "Init"), 2);
+  ASSERT_EQ(GetNodeCountWithGraphStage(exe_graph, "GetSymbolTilingCacheKey", "Main"), 2);
+
   auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
   ASSERT_NE(model_executor, nullptr);
   // 图执行
@@ -741,7 +744,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
   // 打开Tiling缓存不在构造SymbolTiling节点，改为构造CacheableSymbolTiling
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "SymbolTiling"), 0);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "CacheableSymbolTiling"), 4);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "PrepareSymbolTilingCache"), 4);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "GetSymbolTilingCacheKey"), 4);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "InferShape"), 2);
   rtStreamDestroy(stream);
   unsetenv("ENABLE_TILING_CACHE");
