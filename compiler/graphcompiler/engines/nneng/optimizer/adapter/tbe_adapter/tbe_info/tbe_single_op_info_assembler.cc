@@ -165,7 +165,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         op_output_tensor_info.op_param_type = OPTIONAL;
       }
     }
-    FE_LOGD("Node[Name:%s,Type:%s]'s outut index is %u, param type is %d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node[Name:%s,Type:%s]'s output index is %u, param type is %d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), op_output_tensor_info.index, op_output_tensor_info.op_param_type);
     op_output_tensor_struct.push_back(op_output_tensor_info);
   }

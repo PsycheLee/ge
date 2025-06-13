@@ -295,7 +295,7 @@ Status TbeOpStoreAdapter::ProcessFailPreCompTask(CompileTaskPara &task_para) con
     }
 
     ge::Node *node = task_para.task_node_map[task_id];
-    REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp][Node %s] Failed to pre-compile. Tid is [%lu], TaskId is [%lu] ",
+    REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp][Node %s] Failed to pre-compile. Tid is [%lu], TaskId is [%lu].",
                     node->GetName().c_str(), GetCurThreadId(), task_id);
   }
 

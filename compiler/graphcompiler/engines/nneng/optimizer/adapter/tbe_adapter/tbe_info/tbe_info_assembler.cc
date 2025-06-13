@@ -700,7 +700,7 @@ Status TbeInfoAssembler::FeedAutoFuseInoutputsToTbeOpInfo(const ge::Node *node, 
     FE_CHECK(TransDtypeToString(dtype, dtype_str) != SUCCESS,
              FE_LOGW("Current data type[%u] of op (name [%s], type [%s]) is not found.", dtype,
               op->GetName().c_str(), op->GetType().c_str()), return FAILED);
-    FE_LOGD("AssembleAutoFuseTbeInfo Op[name=%s,type=%s]:  format is [%s], dtype is [%s], shape is [%s].",
+    FE_LOGD("AssembleAutoFuseTbeInfo Op[name=%s,type=%s]: format is [%s], dtype is [%s], shape is [%s].",
             op->GetName().c_str(), op->GetType().c_str(), ge::TypeUtils::FormatToSerialString(format).c_str(),
             dtype_str.c_str(), GetShapeDims(inoutput->GetShape().GetDims()).c_str());
     string primary_format_str = ge::TypeUtils::FormatToSerialString(primary_format);
@@ -1180,7 +1180,7 @@ Status TbeInfoAssembler::FeedOutputsToTbeOpInfo(const ge::Node *node, IndexNameM
         if (ret != SUCCESS) {
           return ret;
         }
-        FE_LOGD("get attr l1 userinfo, l1 info size %zu, output size %zu.", memery_type_vec_size, output_size);
+        FE_LOGD("Get attr l1 userinfo, l1 info size %zu, output size %zu.", memery_type_vec_size, output_size);
 
         if (memery_type_vec_size == output_size) {
           output_tensor.SetAddrType(memery_type_vec[index_in_opdesc]);
@@ -1398,7 +1398,7 @@ Status TbeInfoAssembler::JudgeShapeToSetFlag(const ge::OpDescPtr &op_desc, const
         break;
       }
     }
-    FE_LOGD("Shape multiplication of %d-%zu is %ld", is_input, i, sum);
+    FE_LOGD("Shape multiplication of %d-%zu is %ld.", is_input, i, sum);
 
     if (flag) {
       break;
@@ -1492,9 +1492,9 @@ void TbeInfoAssembler::SetHashedExtraParams(const ge::OpDesc &op_desc, te::TbeOp
   std::string hashed_extra_params = "";
   hashed_extra_params = op_desc.TryGetExtAttr("_hashed_extra_param_builder", hashed_extra_params);
   if (!hashed_extra_params.empty()) {
-    FE_LOGD("Node[%s] has hased_extra_params[%s].", op_desc.GetName().c_str(), hashed_extra_params.c_str());
+    FE_LOGD("Node[%s] has hashed_extra_params[%s].", op_desc.GetName().c_str(), hashed_extra_params.c_str());
   } else {
-    FE_LOGW("Node[%s] hased_extra_params is null.", op_desc.GetName().c_str());
+    FE_LOGW("Node[%s] hashed_extra_params is null.", op_desc.GetName().c_str());
   }
   op_info.SetHashedExtraParams(hashed_extra_params);
 }
@@ -1586,7 +1586,7 @@ void TbeInfoAssembler::SetOpStorePattern(const OpKernelInfoPtr &op_kernel_info_p
 void TbeInfoAssembler::SetOpImplSwitch(const ge::OpDescPtr &op_desc_ptr, te::TbeOpInfo &tbe_op_info) const {
   std::string op_impl_switch;
   if (ge::AttrUtils::GetStr(op_desc_ptr, kAttrOpImplSwitchValue, op_impl_switch)) {
-    FE_LOGD("Attr op impl swith of op[%s, %s] is [%s].",
+    FE_LOGD("Attr op impl switch of op[%s, %s] is [%s].",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), op_impl_switch.c_str());
     tbe_op_info.SetOpImplSwitch(op_impl_switch);
   }
@@ -1906,7 +1906,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   auto op = node->GetOpDesc();
   if (fe::Configuration::Instance(AI_CORE_NAME).IsConfigDebugListOp(op) &&
       !ge::AttrUtils::HasAttr(op, kOpDebugCompile)) {
-      FE_LOGD("op[%s, %s] set op_debug_compile in assember tbeinfo",
+      FE_LOGD("op[%s, %s] set op_debug_compile in assemble tbeinfo",
               op->GetName().c_str(), op->GetType().c_str());
       ge::AttrUtils::SetBool(op, kOpDebugCompile, true);
   }
@@ -2014,7 +2014,7 @@ Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &
   auto op = node->GetOpDesc();
   if (fe::Configuration::Instance(AI_CORE_NAME).IsConfigDebugListOp(op) &&
       !ge::AttrUtils::HasAttr(op, kOpDebugCompile)) {
-      FE_LOGD("op[%s, %s] set op_debug_compile in assember tbeinfo",
+      FE_LOGD("Op[%s, %s] set op_debug_compile in assemble tbeinfo.",
               op->GetName().c_str(), op->GetType().c_str());
       ge::AttrUtils::SetBool(op, kOpDebugCompile, true);
   }

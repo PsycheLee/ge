@@ -161,7 +161,7 @@ Status FEOpsKernelInfoStore::Initialize(const map<string, string> &options) {
 }
 
 Status FEOpsKernelInfoStore::Finalize() {
-  FE_LOGD("Finalizing the FEOpsKernelStore...");
+  FE_LOGD("Finalizing the FEOpsKernelStore.");
   if (!init_flag_) {
     FE_LOGD("FEOpsKernelInfoStore has not been initialized, Finalize is not allowed.");
     return SUCCESS;
@@ -232,7 +232,7 @@ Status FEOpsKernelInfoStore::GetOpKernel(const std::string &op_type, const FEOps
 }
 
 void FEOpsKernelInfoStore::GetOpKernelInfoPtr(const ge::NodePtr &node_ptr, OpKernelInfoPtr &op_kernel_ptr) const {
-  FE_LOGD("node[%s, %s] begin to get kernel info by op store.",
+  FE_LOGD("Node[%s, %s] begin to get kernel info by op store.",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
   const std::vector<FEOpsStoreInfo> &fe_ops_store_info_vec = Configuration::Instance(engine_name_).GetOpsStoreInfo();
   std::ostringstream reason_oss;
@@ -475,7 +475,7 @@ bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &
 
 bool FEOpsKernelInfoStore::CheckSupported(const ge::NodePtr &node, std::string &un_supported_reason) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  FE_LOGD("Node %s begin CheckSupported.", op_desc_ptr->GetNamePtr());
+  FE_LOGD("Node[%s, %s] begin CheckSupported.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
   /* Op Cast need to be checked accurately, because the input and output should
    * be matched correspondingly */
   bool ret = false;
@@ -492,7 +492,7 @@ bool FEOpsKernelInfoStore::CheckAccuracySupported(const ge::NodePtr &node, std::
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   FE_CHECK(op_desc_ptr == nullptr,
            REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] op_desc_ptr is null."), return false);
-  FE_LOGD("Node %s begin CheckAccuracySupported.", op_desc_ptr->GetNamePtr());
+  FE_LOGD("Node[%s, %s] begin CheckAccuracySupported.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
   bool ret = CheckSupportedBase(node, un_supported_reason, CheckSupportMode::ACCURACY_MODE, real_query);
   if (!SubOpsStore::VerifyCastC0Format(op_desc_ptr)) {
     un_supported_reason = "Cast op not support current c0 format.";
@@ -505,7 +505,7 @@ bool FEOpsKernelInfoStore::CheckAccuracySupportByCache(const ge::OpDescPtr &op_d
   uint64_t hash_key = GenerateHashKey(op_desc_ptr);
   auto iter = checksupport_cache_.find(hash_key);
   if (iter != checksupport_cache_.end()) {
-    FE_LOGD("op %s's hash key %lx is found in cache.", op_desc_ptr->GetName().c_str(), hash_key);
+    FE_LOGD("Op %s's hash key %lx is found in cache.", op_desc_ptr->GetName().c_str(), hash_key);
     if (iter->second.result) {
       (void)ge::AttrUtils::SetInt(op_desc_ptr, FE_IMPLY_TYPE, iter->second.fe_impl_type);
       (void)ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_IMPLY_TYPE, iter->second.ge_impl_type);
@@ -672,11 +672,11 @@ Status FEOpsKernelInfoStore::CompileOpGetImplType(const ge::NodePtr &node, OpImp
 
 Status FEOpsKernelInfoStore::CompileOpTiling(const ge::NodePtr &node) const {
   if (!IsAtomicStaticReuseBinaryOp(node)) {
-    FE_LOGD("Memset Node[%s]: it is not reuse op.", node->GetNamePtr());
+    FE_LOGD("Memset Node[%s, %s]: it is not reuse op.", node->GetNamePtr(), node->GetTypePtr());
     return SUCCESS;
   }
   if (!IsStaticOrAutoFuseReuseBinaryOp(node)) {
-    FE_LOGD("Node[%s]: it is not reuse op.", node->GetNamePtr());
+    FE_LOGD("Node[%s, %s]: it is not reuse op.", node->GetNamePtr(), node->GetTypePtr());
     return SUCCESS;
   }
   if (TilingForOneNode(node) != SUCCESS) {
@@ -826,7 +826,7 @@ Status FEOpsKernelInfoStore::SetWorkSpaceForAtomicMemSet(const MemsetWorkspaceIn
     FE_CHECK_NOTNULL(memset_op_desc_ptr);
     auto op_desc_ptr = node->GetOpDesc();
     bool is_unknown_shape_op = UnknownShapeUtils::IsUnknownShapeOp(*op_desc_ptr);
-    FE_LOGD("Name[%s, %s]: unknown shape flag is %d.", op_desc_ptr->GetNamePtr(),
+    FE_LOGD("Node[%s, %s]: unknown shape flag is %d.", op_desc_ptr->GetNamePtr(),
             op_desc_ptr->GetTypePtr(), is_unknown_shape_op);
     if (is_unknown_shape_op) {
       (void)ge::AttrUtils::SetBool(memset_op_desc_ptr, ATTR_NAME_SUPPORT_DYNAMIC_SHAPE, true);
@@ -935,7 +935,7 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
       if (ge::AttrUtils::GetStr(memset_node->GetOpDesc(), kKernelName, AttrValKernelName)) {
         (void)ge::AttrUtils::SetStr(op_desc_ptr, AttrKeyAtomicKernelName, AttrValKernelName);
         (void)ge::AttrUtils::SetStr(op_desc_ptr, ATOMIC_ATTR_MAP.at(kKernelName), AttrValKernelName);
-        FE_LOGD("set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetNamePtr(),
+        FE_LOGD("Set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetNamePtr(),
                 op_desc_ptr->GetTypePtr());
       } else {
         FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname unsuccess.", memset_node->GetName().c_str(),
@@ -1199,7 +1199,7 @@ Status FEOpsKernelInfoStore::CompileMultipleOp(vector<ge::NodePtr> &node_vec, co
   std::unordered_map<OpStoreAdapterPtr, vector<PreCompileNodePara>> node_map;
   vector<ge::NodePtr> atomic_node_vec;
   if (node_vec.empty()) {
-    FE_LOGW("node vector param is empty.");
+    FE_LOGW("Node vector param is empty.");
     return SUCCESS;
   }
 
@@ -1369,7 +1369,7 @@ Status FEOpsKernelInfoStore::GetOpImplyRealPath(std::string op_imply_relative_pa
   if (op_impl_type == EN_IMPL_NON_PERSISTENT_CUSTOM_TBE) {
     int32_t pos = op_store_real_path.rfind('/');
     if (pos < 0) {
-      REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] The path of node %s dose not contain /.",
+      REPORT_FE_ERROR("[GraphOpt][SetDynmCustomOpStoreInfo] The path of node %s does not contain /.",
                       node_ptr->GetName().c_str());
       return FAILED;
     }
@@ -1739,7 +1739,7 @@ void FEOpsKernelInfoStore::UpdateTensorShapeAndRange(const ge::OpDescPtr &op_des
     int64_t main_type = GetMainImplType<int64_t>(impl_type);
     ge::GeShape new_shape;
     std::vector<std::pair<int64_t, int64_t>> new_shape_range;
-    FE_LOGD("node name[%s] before shape:%s, shape range:%s.", op_desc->GetName().c_str(),
+    FE_LOGD("Node name[%s] before shape:%s, shape range:%s.", op_desc->GetName().c_str(),
             ShapeToString(tensor_desc->GetShape().GetDims()).c_str(), RangeToString(shape_range).c_str());
     ShapeAndFormat input_shape_and_format_info = {tensor_desc->GetOriginShape(),
                                                   new_shape,
@@ -1760,7 +1760,7 @@ void FEOpsKernelInfoStore::UpdateTensorShapeAndRange(const ge::OpDescPtr &op_des
     (void)RangeTransferAccordingToFormat::GetRangeAccordingToFormat(input_range_and_format_info);
     tensor_desc->SetShape(input_shape_and_format_info.new_shape);
     tensor_desc->SetShapeRange(input_range_and_format_info.new_range);
-    FE_LOGD("node name[%s] after shape:%s, shape range:%s.", op_desc->GetName().c_str(),
+    FE_LOGD("Node name[%s] after shape:%s, shape range:%s.", op_desc->GetName().c_str(),
             ShapeToString(tensor_desc->GetShape().GetDims()).c_str(),
             RangeToString(input_range_and_format_info.new_range).c_str());
   }
@@ -2054,7 +2054,7 @@ out:
 
 Status FEOpsKernelInfoStore::GetOpStoreAdapter(const OpImplType &impl_type, OpStoreAdapterPtr &op_store_adapter) {
   if (OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(impl_type, op_store_adapter) != SUCCESS) {
-    REPORT_FE_ERROR("Fail to get op_store_adapter by op iml type [%ld].", impl_type);
+    REPORT_FE_ERROR("Fail to get op_store_adapter by op impl type [%ld].", impl_type);
     return FAILED;
   }
   return SUCCESS;

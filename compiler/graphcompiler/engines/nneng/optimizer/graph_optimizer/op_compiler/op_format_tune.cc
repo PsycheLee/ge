@@ -87,7 +87,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (input_infos.at(input_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("node[%s] input[%zu] need tuneformat.", node->GetName().c_str(), input_info_index);
+      FE_LOGD("Node[%s] input[%zu] need tuneformat.", node->GetName().c_str(), input_info_index);
       input_tuneformat_index_vec.emplace_back(input_info_index);
     }
   }
@@ -97,7 +97,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (output_infos.at(output_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("node[%s] output[%zu] need tuneformat.", node->GetName().c_str(), output_info_index);
+      FE_LOGD("Node[%s] output[%zu] need tuneformat.", node->GetName().c_str(), output_info_index);
               output_tuneformat_index_vec.emplace_back(output_info_index);
     }
   }
@@ -416,7 +416,7 @@ Status OpCompilerFormatTune::UpdataGraphByFormatTune(ge::ComputeGraph &graph, ge
   (void)ge::AttrUtils::SetBool(graph, NEED_RE_PRECOMPILE, true);
   map<std::string, std::string> options = ge::GetThreadLocalContext().GetAllOptions();
   if (ops_kernel_info_store_ptr->Initialize(options) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][FormatTune][Init] OpInfoKernelStores init failed!.");
+    REPORT_FE_ERROR("[SubGraphOpt][FormatTune][Init] OpInfoKernelStores init failed!");
     return FAILED;
   }
 

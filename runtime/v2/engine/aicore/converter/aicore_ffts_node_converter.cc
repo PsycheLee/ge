@@ -559,7 +559,7 @@ ge::graphStatus AddOutputAddrWithCmoInvalidCtx(const std::vector<uint32_t> &mem_
   for (size_t out_index = 0; out_index < mem_pool_types.size(); out_index++) {
     // Alloc first memory pool
     if (mem_pool_types[out_index] == 0) {
-      GELOGD("Output index [%zu] no ffts memroy pool", out_index);
+      GELOGD("Output index [%zu] no ffts memory pool", out_index);
       continue;
     }
     auto iter = find(ctx_id_vec.begin(), ctx_id_vec.end(), out_index);

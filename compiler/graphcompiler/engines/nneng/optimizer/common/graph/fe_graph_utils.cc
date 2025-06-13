@@ -290,14 +290,14 @@ void FeGraphUtils::GetGraphIdFromAttr(const ge::ComputeGraph &graph, string &gra
       graph_id = session_graph_id.substr(pos + 1);
     }
   }
-  FE_LOGD("Get session_graph_id=%s graph_id=%s", session_graph_id.c_str(), graph_id.c_str());
+  FE_LOGD("Get session_graph_id=%s graph_id=%s.", session_graph_id.c_str(), graph_id.c_str());
 }
 
 bool FeGraphUtils::CheckTypeOnRootGraph(const std::unordered_set<string> &types, ge::NodePtr &parent_node) {
   ge::NodePtr really_parent_node = nullptr;
   if (ge::NodeUtils::GetInNodeCrossPartionedCallNode(parent_node, 0, really_parent_node) != SUCCESS) {
     FE_LOGW(
-        "[SubGraphOpt][PreCompileOp][SetTensorConstVal] Node[%s, %s]: failed to getInNodeCrossPartionCallNode.",
+        "[SubGraphOpt][PreCompileOp][SetTensorConstVal] Node[%s, %s]: failed to getInNodeCrossPartionedCallNode.",
         parent_node->GetName().c_str(), parent_node->GetType().c_str());
     return false;
   }
@@ -338,7 +338,7 @@ void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &
         return;
       }
       auto in_node = ge::NodeUtils::GetInDataNodeByIndex(*net_output_node, parent_node_anchor_index);
-      if (in_node == nullptr) { FE_LOGE("in_node is nullptr."); return; }
+      if (in_node == nullptr) { FE_LOGE("in_node is nullptr!"); return; }
       FE_LOGD("[SubGraphOpt][IsNodeSpecType][in_node %s, type %s]", in_node->GetName().c_str(),
               in_node->GetType().c_str());
       type = in_node->GetType();
@@ -371,7 +371,7 @@ void FeGraphUtils::IsNodeSpecificType(const std::unordered_set<string> &types,
                                   ge::NodeUtils::GetInNodeCrossPartionedCallNode(parent_node, 0,
                                                                                  really_parent_node) != SUCCESS);
       if (parent_node_invalid) {
-        FE_LOGW("[SubGraphOpt][IsNodeSpecType][Op %s, type %s]: failed to getInNodeCrossPartionCallNode.",
+        FE_LOGW("[SubGraphOpt][IsNodeSpecType][Op %s, type %s]: failed to getInNodeCrossPartionedCallNode.",
                 name.c_str(), type.c_str());
         return;
       }
@@ -415,7 +415,7 @@ bool FeGraphUtils::IsPeerOutWeight(ge::Node *node, const int &anchor_index,
   auto op_desc = node->GetOpDesc();
   bool has_other_node = HasPeerOutNode(node, anchor_index, peer_out_node);
   if (has_other_node) {
-    FE_LOGD("[IsPeerOutWeight]peer out node is %s.", peer_out_node->GetName().c_str());
+    FE_LOGD("[IsPeerOutWeight] Peer out node is %s.", peer_out_node->GetName().c_str());
     bool is_const_node = false;
     IsNodeSpecificType(kWeightTypes, peer_out_node, is_const_node);
     return is_const_node;
@@ -428,14 +428,14 @@ Status FeGraphUtils::GetAoeTypeFromRootGraph(ge::ComputeGraph& graph, std::strin
   auto nodes = graph.GetDirectNode();
   ge::ComputeGraphPtr root_graph;
   const auto &func_graph = nodes.at(0)->GetOwnerComputeGraph();
-  FE_CHECK(func_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed"), return FAILED);
+  FE_CHECK(func_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed!"), return FAILED);
   const auto &src_graph = func_graph->TryGetExtAttr(kPartSrcGraph, ge::ComputeGraphPtr());
   if (src_graph == nullptr) {
     root_graph = ge::GraphUtils::FindRootGraph(graph.shared_from_this());
   } else {
     root_graph = ge::GraphUtils::FindRootGraph(src_graph);
   }
-  FE_CHECK(root_graph == nullptr, FE_LOGW("FindRootGraph Failed"), return FAILED);
+  FE_CHECK(root_graph == nullptr, FE_LOGW("FindRootGraph Failed!"), return FAILED);
   if (!ge::AttrUtils::GetStr(*root_graph, AOE_TYPE, aoe_type)) {
     return FAILED;
   }

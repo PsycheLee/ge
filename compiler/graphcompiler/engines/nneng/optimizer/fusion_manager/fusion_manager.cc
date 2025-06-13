@@ -88,10 +88,10 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
   // add func lock
   std::lock_guard<std::mutex> lock_guard(kFmLock);
 
-  FE_LOGD("Initialize start, engine_name:[%s]", engine_name.c_str());
+  FE_LOGD("Initialize start, engine_name:[%s].", engine_name.c_str());
   FE_TIMECOST_START(FusionMgrInit);
   if (inited_) {
-    FE_LOGW("FusionManager has been inited, directly return!");
+    FE_LOGW("FusionManager has been inited, directly return.");
     return SUCCESS;
   }
 
@@ -108,7 +108,7 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
   }
 
   int64_t scope_id = ScopeAllocator::Instance().GetCurrentScopeId();
-  FE_LOGD("Current scope id is [%ld]", scope_id);
+  FE_LOGD("Current scope id is [%ld].", scope_id);
 
   Status ret = OpStoreAdapterManager::Instance(engine_name).Initialize(options);
   if (ret != fe::SUCCESS) {
@@ -129,7 +129,7 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
         return FAILED);
     ret = dsa_graph_opt_->Initialize(options, nullptr);
     if (ret != fe::SUCCESS) {
-      REPORT_FE_ERROR("[FusionMngr][Init] DSAGraphOptimizer init failed ");
+      REPORT_FE_ERROR("[FusionMngr][Init] DSAGraphOptimizer init failed.");
       return GRAPH_OPTIMIZER_INIT_FAILED;
     }
   } else {
@@ -160,7 +160,7 @@ Status FusionManager::Finalize() {
     Status ret1 = SUCCESS;
     if (graph_opt_ != nullptr) {
       ret1 = graph_opt_->Finalize();
-      FE_LOGE_IF(ret1 != SUCCESS, "Finalize GraphOptimizer failed!");
+      FE_LOGE_IF(ret1 != SUCCESS, "Finalize GraphOptimizer failed.");
     }
 
     Status ret2 = SUCCESS;
@@ -168,21 +168,21 @@ Status FusionManager::Finalize() {
     if (ops_kernel_info_store_ != nullptr) {
       eng_type = ops_kernel_info_store_->GetFEOpsKernelInfoStoreName();
       ret2 = ops_kernel_info_store_->Finalize();
-      FE_LOGE_IF(ret2 != SUCCESS, "Finalize Ops Kernel Info Store failed!");
+      FE_LOGE_IF(ret2 != SUCCESS, "Finalize Ops Kernel Info Store failed.");
     }
 
     Status ret3 = OpStoreAdapterManager::Instance(eng_type).Finalize();
-    FE_LOGE_IF(ret3 != SUCCESS, "Finalize Ops Store Adapter Manager failed!");
+    FE_LOGE_IF(ret3 != SUCCESS, "Finalize Ops Store Adapter Manager failed.");
 
     Configuration &config_inst = Configuration::Instance(eng_type);
     Status ret4 = config_inst.Finalize();
-    FE_LOGE_IF(ret4 != SUCCESS, "Finalize configuration failed!");
+    FE_LOGE_IF(ret4 != SUCCESS, "Finalize configuration failed.");
 
     BinaryKernelInfo &bin_kernel = BinaryKernelInfo::Instance();
     bin_kernel.Finalize();
 
     Status ret5 = CMOIdGenStrategy::Instance().Finalize();
-    FE_LOGE_IF(ret5 != SUCCESS, "Finalize CMOIdGenStrategy failed!");
+    FE_LOGE_IF(ret5 != SUCCESS, "Finalize CMOIdGenStrategy failed.");
 
     bool ret_status = ((ret1 != SUCCESS) || (ret2 != SUCCESS) || (ret3 != SUCCESS) || (ret4 != SUCCESS) ||
                        (ret5 != SUCCESS));
@@ -231,7 +231,7 @@ void FusionManager::GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graph_
     return;
   }
   if (engine_name == kDsaCoreName && dsa_graph_opt_ == nullptr) {
-    FE_LOGD("Engine named %s is not initialzed.", engine_name.c_str());
+    FE_LOGD("Engine named %s is not initialized.", engine_name.c_str());
     return;
   }
   if (engine_name == kDsaCoreName) {

@@ -71,7 +71,7 @@ Status FFTSGraphPartition::StaticSplit(ge::ComputeGraphPtr &graph) {
       continue;
     }
     if (ConstructNodeMap(graph, nodes) != SUCCESS) {
-      FFTS_LOGW("Construct node mape failed");
+      FFTS_LOGW("Construct node map failed");
       return FAILED;
     }
   }
@@ -93,7 +93,7 @@ Status FFTSGraphPartition::ConstructNodeMap(const ge::ComputeGraphPtr &graph, co
   for (const auto &node : nodes) {
     auto oriNode = graph->FindNode(node->GetName());
     if (oriNode == nullptr) {
-      FFTS_LOGW("Node [%s] has't founded in graph [%s]", node->GetName().c_str(), graph->GetName().c_str());
+      FFTS_LOGW("Node [%s] hasn't founded in graph [%s]", node->GetName().c_str(), graph->GetName().c_str());
       return FAILED;
     }
     FFTS_CHECK(oriNode->GetOpDesc() == nullptr, FFTS_LOGW("Node desc is nullptr"), return FAILED);

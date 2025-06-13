@@ -486,7 +486,7 @@ Status FFTSPlusOpsKernelBuilder::GenLabelForPreList(domi::FftsPlusTaskDef *ffts_
 void FFTSPlusOpsKernelBuilder::PrintTaskDefContent(domi::FftsPlusTaskDef *ffts_plus_task_def) const {
   uint64_t gen_ctx_size = ffts_plus_task_def->ffts_plus_ctx_size();
   for (size_t i = 0; i < gen_ctx_size; i++) {
-    FFTS_LOGD("TaskDefContent before optimize dependcies, context_id: %zu, context: %s.", i,
+    FFTS_LOGD("TaskDefContent before optimize dependencies, context_id: %zu, context: %s.", i,
               ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(i))->DebugString().c_str());
   }
 }
@@ -761,7 +761,7 @@ Status FFTSPlusOpsKernelBuilder::RemoveDuplicateDependencies(
   map<uint32_t, vector<uint32_t>> real_ctx_succ_list;  // ctxid --- finally succlist
   TransitiveReductionContextPath(sort_context_paths, real_ctx_succ_list);
 
-  FFTS_LOGD("Real_ctx_suc_list size: %zu, context_paths size: %zu.", real_ctx_succ_list.size(), context_paths.size());
+  FFTS_LOGD("Real_ctx_succ_list size: %zu, context_paths size: %zu.", real_ctx_succ_list.size(), context_paths.size());
 
   // update context's succ_list and succ_num, update succ_list's pre_cnt;
   return UpdateContexts(ffts_plus_task_def, real_ctx_succ_list, timeCtx);

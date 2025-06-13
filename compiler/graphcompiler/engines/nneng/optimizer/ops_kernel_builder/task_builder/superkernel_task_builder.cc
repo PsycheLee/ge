@@ -321,7 +321,7 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
     }
     int64_t imply_type = -1;
     if (!ge::AttrUtils::GetInt(sub_op_desc, FE_IMPLY_TYPE, imply_type)) {
-      FE_LOGD("[Node %s type %s] is not aicore op, imply_type[%ld], will be skipped.",
+      FE_LOGD("Node[%s, %s] is not aicore op, imply_type[%ld], will be skipped.",
               sub_node->GetNamePtr(), sub_node->GetTypePtr(), imply_type);
       continue;
     }
@@ -511,7 +511,7 @@ Status SuperkernelTaskBuilder::GenerateSubKernelTask(const ge::ComputeGraphPtr &
       }
       GEEVENT("[FE] End to gentask for aicore node[%s, %s].", sub_node->GetNamePtr(), sub_node->GetTypePtr());
     } else if (!IsHcclOp(sub_node)) {
-      FE_LOGD("Node[%s, %s] is not aicore op or hccl op, skip aicore gentask",
+      FE_LOGD("Node[%s, %s] is not aicore op or hccl op, skip aicore gentask.",
               sub_node->GetNamePtr(), sub_node->GetTypePtr());
       continue;
     }
@@ -542,14 +542,14 @@ Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
           node.GetNamePtr(), node.GetTypePtr(), soc_version.c_str());
   ge::ComputeGraphPtr sub_graph = nullptr;
   if (!GetSubGraphByNode(node, sub_graph)) {
-    FE_LOGE("Superkernel node[%s, %s] has no invalid subgragh.",
+    FE_LOGE("Superkernel node[%s, %s] has no invalid subgraph.",
             node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   std::vector<ge::Node *> super_kernel_nodes;
   int64_t spk_id = 0;
   for (auto &sub_node : sub_graph->GetAllNodes()) {
-    FE_LOGD("start to set attr _ascendc_superkernel_scope for node");
+    FE_LOGD("Start to set attr _ascendc_superkernel_scope for node");
     int64_t imply_type = -1;
     auto op_desc = sub_node->GetOpDesc();
     if (!ge::AttrUtils::GetInt(op_desc, FE_IMPLY_TYPE, imply_type) && !IsHcclOp(sub_node)) {
