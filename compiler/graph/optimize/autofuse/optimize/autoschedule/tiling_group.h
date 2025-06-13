@@ -29,7 +29,7 @@ enum GroupType : int32_t {
 class TilingGroup {
   using AxisGroupGenFunc = std::function<int32_t(ge::AscNode &node, AxisGroup &axes_group)>;
   using AxisGroupMergeFunc =
-      std::function<bool(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call)>;
+      std::function<bool(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call)>;
 
  public:
   TilingGroup() = default;
@@ -47,7 +47,7 @@ class TilingGroup {
    * 因此和前端约定，canfuse时先不考虑轴序，canfuse之后由前端保证轴序
    * @return
    */
-  static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call = false);
+  static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call = false, const bool is_ge_call = false);
   static void NormGroup(AxisGroup &group);
 
  private:

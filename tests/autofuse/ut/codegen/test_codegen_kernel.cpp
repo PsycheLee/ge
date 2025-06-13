@@ -5201,7 +5201,7 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   fused_schedule_result.output_nodes.push_back(y);
   codegen::Kernel kernel(graph.GetName());
   kernel.SetUseListTensor(true);
-  std::string include_and_defines = codegen::Kernel::IncludeAndDefines(true);
+  std::string include_and_defines = codegen::Kernel::IncludeAndDefines("KERNEL_TYPE_AIV_ONLY" , true);
   EXPECT_TRUE(include_and_defines.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
 
   auto declare = codegen::Kernel::KernelFuncDeclare("fused_graph", fused_schedule_result, true);

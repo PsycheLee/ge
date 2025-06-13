@@ -4702,6 +4702,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensor(output, fused_schedule_result, output_indices,
                                                       output_tensorid_to_index, output_index_to_name),
                           "Codegen parse workspace tensor failed");
+        kernel.has_workspace_node = true;
       } else if (IsOps<Store>(node)) {
         // 1. 多个Store节点写同一个Output的不同offset场景
         // 2. 多个schedule group之间通过workspace承接输出
@@ -4739,7 +4740,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
 
-Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph) {
+Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, 
+                        const ascir::ImplGraph &graph, bool need_sync_all) {
   stringstream ss;
 
   ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) <<  " {" << std::endl;
@@ -4768,13 +4770,17 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp), "Codegen root loop Generate failed");
   ss << tmp;
 
+  if (need_sync_all) {
+    ss << "SyncAll();" << std::endl;
+  }
+
   ss << "}" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;
 }
 
-std::string Kernel::IncludeAndDefines(bool use_list_tensor) {
+std::string Kernel::IncludeAndDefines(const std::string &kernel_task_type, bool use_list_tensor) {
   std::stringstream ss;
 
   ss << "#include \"kernel_operator.h\"" << std::endl;
@@ -4785,7 +4791,7 @@ std::string Kernel::IncludeAndDefines(bool use_list_tensor) {
   ss << std::endl;
   ss << "using namespace AscendC;" << std::endl;
   ss << std::endl;
-  ss << "KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);" << std::endl;
+  ss << "KERNEL_TASK_TYPE_DEFAULT(" << kernel_task_type << ");" << std::endl;
   ss << std::endl;
 
   const static string kAscendcUtilsExtend = {
@@ -4917,7 +4923,8 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused
               "Codegen parse graph failed");
             GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
             std::string tmp;
-            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
+            bool need_sync_all = kernel.has_workspace_node && j != schedule_groups.size() - 1;
+            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph, need_sync_all),
               "Codegen generate kernel for %s failed",
               schedule_graphs[k].GetName().c_str());
             ss << tmp;

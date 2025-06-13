@@ -17,6 +17,14 @@ namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;
 constexpr size_t kMaxUnfoldedIoNum = 64U;
 constexpr size_t kKernelMaxIoNum = 190U;
+
+const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
+const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
+
+std::string GetKernelTaskType(const ascir::FusedScheduledResult& schedule_results) {
+  return schedule_results.workspace_nodes.size() != 0 ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly;
+}
+
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
@@ -88,7 +96,8 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult& fused_schedule
          fused_schedule_result.output_nodes.size(),
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
-  ss << Kernel::IncludeAndDefines(use_list_tensor);
+  std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
+  ss << Kernel::IncludeAndDefines(kernel_task_type, use_list_tensor);
   return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, is_inductor);
 }
 

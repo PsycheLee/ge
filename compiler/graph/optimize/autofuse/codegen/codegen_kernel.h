@@ -480,6 +480,7 @@ class Kernel {
   std::map<ascir::TensorId, ge::Expression> workspace_tensors;
 
   std::string name;
+  bool has_workspace_node{false};
 
   Tiler tiler;
   TPipe tpipe;
@@ -489,9 +490,10 @@ class Kernel {
   ~Kernel();
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
-  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph);
+  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, 
+                  const ascir::ImplGraph &graph, bool need_sync_all = false);
 
-  static std::string IncludeAndDefines(bool use_list_tensor = false);
+  static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index) const;

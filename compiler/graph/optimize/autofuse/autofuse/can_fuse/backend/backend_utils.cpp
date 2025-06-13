@@ -1657,6 +1657,14 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
 
   bool is_group1_subset = (group2_all_elements.size() == merged_set.size());
   bool is_group2_subset = (group1_all_elements.size() == merged_set.size());
+
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  auto fwk_type = config.fwk_type;
+  bool is_ge_call = false;
+  if (fwk_type == AutoFuseFwkType::kGe) {
+    is_ge_call = true;
+  }
+
   if (is_group1_subset && is_group2_subset) {
     // 如果两者互为子集，说明它们完全相同，无需合并
     // no op
@@ -1676,7 +1684,7 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     GELOGD("complete group1 info:%s, group2 info:%s.", group1.ToString().c_str(), group2.ToString().c_str());
   } else {
     // 如果两者都不是对方的子集，无需合并
-    auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
+    auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group, is_ge_call);
     if (ret != SUCCESS) {
       GELOGD("axis group not map, can merge failed.");
     }
@@ -1685,7 +1693,7 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
 
   // 补齐axes_order
   MergeAxesOrder(group1, group2);
-  auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
+  auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group, is_ge_call);
   GELOGD("merged group info:%s.", merged_axes_group.ToString().c_str());
   return ret;
 }

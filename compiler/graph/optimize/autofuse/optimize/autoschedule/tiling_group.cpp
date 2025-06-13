@@ -61,10 +61,10 @@ int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
   return ge::SUCCESS;
 }
 
-bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
+bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group, bool  is_ge_call) {
   merged_group = lhs;
   AxisGroup new_rhs = rhs;
-  auto ret = TilingGroup::MergeAxesGroup(merged_group, new_rhs, true);
+  auto ret = TilingGroup::MergeAxesGroup(merged_group, new_rhs, true, is_ge_call);
   GELOGI("Merged axis group: %s to target: %s, res:[%d].", rhs.ToString().c_str(), lhs.ToString().c_str(), ret);
   return ret;
 }
@@ -108,7 +108,7 @@ static bool CheckYAndR(const std::vector<ascir::AxisId> &cur_y_group, const std:
   return cur_y_group == new_r_group;
 }
 
-static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   if (lhs_group.y_group.size() != rhs_group.y_group.size()) {
     return false;
   }
@@ -126,7 +126,7 @@ static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
   return true;
 }
 
-static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   if (!CheckYAndR(lhs_group.y_group, rhs_group.r_group, is_canfuse_call)) {
     return false;
   }
@@ -134,14 +134,14 @@ static bool MergeYAndR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
   return true;
 }
 
-static bool MergeRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
-  if (is_canfuse_call) {
+static bool MergeRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
+  if (is_ge_call && is_canfuse_call) {
     return false;
   }
   return CheckYAndR(rhs_group.y_group, lhs_group.r_group, is_canfuse_call);
 }
 
-static bool MergeYAndXY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYAndXY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
   std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
   rhs.insert(rhs_group.x_group.begin(), rhs_group.x_group.end());
@@ -152,7 +152,7 @@ static bool MergeYAndXY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
   return true;
 }
 
-static bool MergeXYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeXYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
   lhs.insert(lhs_group.x_group.begin(), lhs_group.x_group.end());
   std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
@@ -162,7 +162,7 @@ static bool MergeXYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
   return true;
 }
 
-static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   if (!CheckYAndYR(lhs_group.y_group, rhs_group.y_group, rhs_group.r_group, rhs_group.axes_order, is_canfuse_call)) {
     return false;
   }
@@ -170,14 +170,14 @@ static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
   return true;
 }
 
-static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   if (is_canfuse_call) {
     return false;
   }
   return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_canfuse_call);
 }
 
-static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
   if (is_canfuse_call) {
     return false;
   }
@@ -271,7 +271,7 @@ static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
 // 14. (x0, y0, r0) merge (1, y1, r1) ==> (x0, y0, r0)
 // 15. (x0, y0, r0) merge (x1, y1, 1) ==> (x0, y0, r0)
 // 16. (x0, y0, r0) merge (x1, y1, r1) ==> (x0, y0, r0)
-bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call) {
+bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call, const bool is_ge_call) {
   // 先单独处理Ngroup 再做其他group的合并, 否则当前多套轴下无法做merge
   MergeNGroup(target, src);
   if (target.IsEmpty()) {
@@ -295,7 +295,7 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
   if (iter == type_to_merge_func.end()) {
     return false;
   }
-  return iter->second(target, src, is_canfuse_call);
+  return iter->second(target, src, is_canfuse_call, is_ge_call);
 }
 
 Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
