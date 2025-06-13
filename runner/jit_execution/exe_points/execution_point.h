@@ -38,9 +38,8 @@ class ExecutionPoint {
   ComputeGraphPtr GetRemainingGraph() const {
     return remaining_graph_;
   }
-  GuardedExecutionPoint *FindGuarded(const std::vector<gert::Tensor> &inputs) const {
-    (void)inputs;
-    return nullptr;
+  GuardedExecutionPoint *FindGuarded(const std::vector<gert::Tensor> &inputs) {
+    return models_.FindGuardedExecutionPoint(inputs);
   }
 
   GuardedExecutionPoint *FindOrCreateGuarded(const std::vector<gert::Tensor> &inputs) {

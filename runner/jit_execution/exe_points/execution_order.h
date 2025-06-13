@@ -39,15 +39,20 @@ class ExecutionOrder {
   // Thread-safe implementation, lock-free when next point exists.
   Status NextPoint(const ExecutionPoint &ep, const std::vector<GeTensor> &inputs, ExecutionPoint *&next_ep);
 
+  ExecutionPoint* GetFirstPoint();
+  std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape);
  private:
   bool HasNext(const ExecutionPoint &ep) const;
   Status AddNewSlice(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs, ExecutionPoint *&new_ep);
+  Status ConstructInputTensors(const ComputeGraphPtr &compute_graph);
   UserGraph user_graph_;
   // 临时实现
   // 若不同输入shape产生不同的切图结果，需要切换为树实现
   std::mutex mutex_;
   std::vector<std::unique_ptr<ExecutionPoint>> slice_graphs_;
   // todo add io relation between slicing graph later
+  std::vector<Tensor> graph_inputs_;
+  bool is_unknown_input_shape_{false};
 };
 }  // namespace ge
 

@@ -23,9 +23,13 @@ public:
     return inner_ge_graph_id_generator_++;
   }
   Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs);
+  Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<ge::Tensor> &inputs);
   Status Fork(uint32_t origin_graph_id, uint32_t forked_graph_id);
-  Status Load(uint32_t graph_id, rtStream_t stream);
+  Status Load(uint32_t graph_id,  rtStream_t stream);
+  Status Load(uint32_t graph_id, const std::map<AscendString, AscendString> &options,
+              rtStream_t stream);
   bool IsGraphNeedRebuild(uint32_t graph_id);
+  Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary) const;
 
  private:
   InnerSession &inner_session_;

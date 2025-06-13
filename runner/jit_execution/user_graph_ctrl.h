@@ -60,12 +60,18 @@ class UserGraphControl {
 
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
+  Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task);
+  Status CompileGraph();
+  CompiledGraphSummaryPtr GetCompiledGraphSummary();
+  Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
+  std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
   void StopQueue();
   void ExecuteUserGraph();
+  void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
 
   uint32_t user_graph_id_;
   ExecutionOrder order_;
@@ -83,6 +89,8 @@ class UserGraphControl {
   ThreadPool jit_exe_thread_pool_;
   std::mutex jit_futures_mutex_;
   std::queue<std::future<Status>> jit_futures_;
+  mutable std::mutex options_mutex_;
+  std::map<AscendString, AscendString> load_options_;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
 };
 }  // namespace ge
