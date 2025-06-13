@@ -1,0 +1,74 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef __AUTOFUSE_CONCAT_API_CALL_H__
+#define __AUTOFUSE_CONCAT_API_CALL_H__
+
+#include "../codegen_kernel.h"
+
+namespace codegen {
+class ConcatApiCall final : public ApiCall {
+ public:
+  explicit ConcatApiCall(const std::string &api_name) : ApiCall(api_name) {}
+  ~ConcatApiCall() final = default;
+  Status Generate(const TPipe &tpipe, const vector<ascir::AxisId> &current_axis, string &result) const override;
+ protected:
+  Status ParseAttr(const ascir::NodeView &node) override;
+
+ private:
+  struct ConcatTiling {
+    uint32_t gcd = 1U;
+    uint32_t tmp_buf_size = 0U;
+    uint32_t dst_dim_size = 0U;
+    uint32_t dst_row_num_unit = 0U;
+    uint32_t max_repeat_times = 0U;
+    uint32_t max_element_num = 0U;
+    uint32_t max_orig_row_num = 0U;
+    std::vector<uint32_t> src_dim_sizes;
+    std::vector<uint32_t> src_strides;
+    std::vector<uint32_t> src_buffer_offsets;
+    std::vector<uint32_t> is_padded;
+    std::vector<uint32_t> pre_concat_dim_strides;
+    ge::Expression total_rows_expr;
+  };
+
+  static Status ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &concat_dim);
+  Status GenConcatApiCall(const TPipe &tpipe,
+                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                          const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                          std::string &result) const;
+
+  static void GenConcatParams(const vector<std::reference_wrapper<const Tensor>> &inputs,
+                              const Tensor &y,
+                              const Tiler &tiler,
+                              const std::string &dtype_name,
+                              std::stringstream &ss);
+  Status CalcTiling(size_t concat_dim,
+                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                    const Tensor &y,
+                    ConcatTiling &concat_tiling) const;
+  static Status CalcTilingForInputs(size_t concat_dim,
+                                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                    size_t block_size,
+                                    ConcatTiling &concat_tiling);
+  static void DefineConcatTiling(const ConcatTiling &tiling, std::stringstream &ss);
+  static void DefineConcatContext(ConcatTiling &tiling,
+                                  const std::string &dtype_name,
+                                  const Tiler &tiler,
+                                  std::stringstream &ss);
+  static void DefineInputList(const std::string &dtype_name,
+                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                              std::stringstream &ss);
+
+  bool use_concat_small_tail_api_ = false;
+  ascir::NodeView node_ = nullptr;
+};
+}  // namespace codegen
+
+#endif  // __AUTOFUSE_CONCAT_API_CALL_H__

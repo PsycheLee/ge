@@ -37,48 +37,6 @@ constexpr int64_t kMaxGroupPerCompileUnit = 5;
 constexpr uint32_t kFuncIdBegin = 20000000;
 constexpr const char kInputTensorDescName[] = "input_tensor_desc";
 constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
-
-std::string GetConcatContextType(const std::vector<std::reference_wrapper<const Tensor>> &inputs, size_t concat_dim) {
-  size_t index = 0;
-  std::set<int64_t> concat_axis_sizes;
-  bool any_padded = false;
-  for (auto &input : inputs) {
-    const auto &x = input.get();
-    GE_ASSERT_TRUE(concat_dim > 0 && concat_dim < x.vectorized_axis.size());
-    auto pos = x.vectorized_axis_pos[concat_dim];
-    int64_t axis_size = 0;
-    const auto &axis_size_expr = x.axis_size[pos];
-    // 小尾轴场景才会调用, 此时必然是const expr
-    GE_ASSERT_TRUE(axis_size_expr.IsConstExpr(), "Input[%zu] concat dim axis is not all const expr", index);
-    GE_ASSERT_TRUE(axis_size_expr.GetConstValue(axis_size));
-    concat_axis_sizes.emplace(axis_size);
-
-    int64_t stride = 0;
-    const auto &stride_expr = x.vectorized_strides[concat_dim - 1];
-    GE_ASSERT_TRUE(stride_expr.IsConstExpr(),
-                   "Input[%zu] stride is not const expr, strides = %s",
-                   index, VectorToStr(x.vectorized_strides).c_str());
-    GE_ASSERT_TRUE(stride_expr.GetConstValue(stride));
-
-    auto input_is_padded = axis_size != stride;
-    GE_CHK_BOOL_ONLY_LOG(axis_size == stride,
-                         "Input[%zu] tensor is not continuous, axes = %s, strides = %s",
-                         index,
-                         VectorToStr(x.vectorized_axis).c_str(),
-                         VectorToStr(x.vectorized_strides).c_str());
-    any_padded = any_padded || input_is_padded;
-    index += 1;
-  }
-
-  // 先只处理全1
-  bool concat_same_dim = ((concat_axis_sizes.size() == 1) && (*concat_axis_sizes.cbegin() == 1));
-  const auto &sub_type = (concat_same_dim ? "SameDim" : "DiffDim");
-  const auto &padding_type = (any_padded ? "Padded" : "");
-  std::stringstream ss;
-  ss << "ConcatContext" << sub_type << padding_type;
-  GELOGI("Concat type = %s", ss.str().c_str());
-  return ss.str();
-}
 }  // namespace
 
 
@@ -1577,11 +1535,6 @@ Status ApiCall::Init(const ascir::NodeView& node) {
 }
 
 Status ApiCall::ParseAttr(const ascir::NodeView& node) {
-  if (IsOps<Concat>(node)) {
-    // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
-    ge::AttrUtils::GetBool(node->GetOpDesc(), "_concat_small_tail", api_attr.use_concat_small_tail_api);
-  }
-
   return ge::SUCCESS;
 }
 
@@ -2857,129 +2810,6 @@ Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const s
   return ge::SUCCESS;
 }
 
-Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  (void)api_name;
-  (void)api_attr;
-  (void)current_axis;
-  if (inputs.empty() || outputs.empty()) {
-    GELOGE(ge::FAILED, "Codegen input or output tensor is empty");
-    return ge::FAILED;
-  }
-
-  // 生成concat dim
-  stringstream ss;
-  auto x0 = inputs[0].get();
-  auto y = outputs[0].get();
-  if (x0.vectorized_axis.size() != y.vectorized_axis.size()) {
-    GELOGE(ge::FAILED, "Codegen concat input output vectorized axis not equal");
-    return ge::FAILED;
-  }
-
-  // 遍历向量化轴, 确定concat轴
-  size_t concat_dim = 0;
-  bool find_concat_dim = false;
-  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    auto pos = y.vectorized_axis_pos[i];
-    if (ge::SymbolicUtils::StaticCheckEq(x0.axis_size[pos], y.axis_size[pos]) != ge::TriBool::kTrue) {
-      concat_dim = i;
-      find_concat_dim = true;
-      ss << "uint32_t concat_dim = " << i <<";" << std::endl;
-      GELOGI("find concat_dim:%zu, ", concat_dim);
-      break;
-    }
-  }
-  GELOGD("x0_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", 
-    x0.name.c_str(),
-    VectorToStr(x0.axis).c_str(), VectorToStr(x0.axis_size).c_str(), VectorToStr(x0.axis_strides).c_str(),
-    VectorToStr(x0.vectorized_axis).c_str(), VectorToStr(x0.vectorized_axis_pos).c_str(), 
-    VectorToStr(x0.vectorized_strides).c_str());
-  GELOGD("y_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", 
-    y.name.c_str(),
-    VectorToStr(y.axis).c_str(), VectorToStr(y.axis_size).c_str(), VectorToStr(y.axis_strides).c_str(),
-    VectorToStr(y.vectorized_axis).c_str(), VectorToStr(y.vectorized_axis_pos).c_str(), 
-    VectorToStr(y.vectorized_strides).c_str());
-  GE_ASSERT_TRUE((find_concat_dim == true), "not find concat dim in vectorized_axis");
- 
-  ge::Expression y_first_shape_expr = One;
-  ge::Expression y_first_stride_expr = One;
-  ge::Expression y_last_shape_expr = One;
-  ge::Expression y_last_stride_expr = One;
-  auto& tiler = tpipe.tiler;
-
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-    static_cast<int32_t>(y.dtype));
-  ss << "const ConcatParams<" + dtype_name + ", " << y.vectorized_axis.size() << ">"
-     << " dst_params = {" << std::endl << ".shape  = {";
-  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    auto pos = y.vectorized_axis_pos[i];
-    ss  << tiler.Size(y.axis_size[pos], true);
-    if (i != y.vectorized_axis.size() - 1) {
-      ss << ", ";
-    }
-  }
-  ss << "}," << std::endl << ".stride = {";
-  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    ss  << tiler.Size(y.vectorized_strides[i], true);
-    if (i != y.vectorized_axis.size() - 1) {
-      ss << ", ";
-    }
-  }
-
-  ss << "}," << std::endl << ".tensor = &" << y << "," << std::endl
-     << "};" << std::endl;
-
-  // 生成concat输入参数
-  ss << "const ConcatParams<" + dtype_name + ", " <<  y.vectorized_axis.size() << "> srcs_params["
-     << std::to_string(inputs.size())
-     << "] = {"
-     << std::endl;
-
-  for (auto &input : inputs) {
-    auto x = input.get();
-    ss << "{" << std::endl << ".shape  = {";
-    for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
-      auto pos = x.vectorized_axis_pos[i];
-      ss << tiler.Size(x.axis_size[pos], true);
-      if (i != x.vectorized_axis.size()) {
-        ss << ", ";
-      }
-    }
-    ss << "}," << std::endl << ".stride = {";
-    for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
-      ss << tiler.Size(x.vectorized_strides[i], true);
-      if (i != x.vectorized_axis.size() - 1) {
-        ss << ", ";
-      }
-    }
-    ss << "}," << std::endl << ".tensor = &" << x << "," << std::endl
-       << "}," << std::endl;
-  }
-  ss << "};" << std::endl;
-
-  // 调用api
-  std::string concat_context_type;
-  if (api_attr.use_concat_small_tail_api) {
-    concat_context_type = GetConcatContextType(inputs, concat_dim);
-    ss << "ConcatExtendSmallTail<";
-    ss << concat_context_type;
-    ss << "<" << dtype_name << ", " << y.vectorized_axis.size() << ", " << std::to_string(inputs.size()) << ">, ";
-  } else {
-    ss << "ConcatExtend<";
-  }
-  ss << dtype_name
-     << ", " << y.vectorized_axis.size() << ", "
-     << std::to_string(inputs.size())
-     << ">(dst_params, srcs_params, concat_dim, "
-     << tpipe.tmp_buf
-     << ");" << std::endl;
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -3098,7 +2928,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Gt::Type, {"GT", CompareApicall}},
       {Le::Type, {"LE", CompareApicall}},
       {Lt::Type, {"LT", CompareApicall}},
-      {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
   };
@@ -4991,6 +4820,5 @@ REGISTER_API_CALL_INFO(Ne, ApiCall, NE);
 REGISTER_API_CALL_INFO(Gt, ApiCall, GT);
 REGISTER_API_CALL_INFO(Le, ApiCall, LE);
 REGISTER_API_CALL_INFO(Lt, ApiCall, LT);
-REGISTER_API_CALL_INFO(Concat, ApiCall, Concat);
 REGISTER_API_CALL_INFO(Sigmoid, ApiCall, SigmoidExtend);
 REGISTER_API_CALL_INFO(Ub2ub, ApiCall, DataCopy);

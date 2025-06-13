@@ -122,7 +122,7 @@ class ConcatGroupPartitioner {
   static constexpr int32_t kGroupTypeNone = 3;
   static constexpr int64_t kGroupEltSizeThreshold = 1024 * 4;  // 单个足够大, 不要重复搬运
   static constexpr int64_t kMaxBlockSize = 8192;
-  static constexpr int64_t kMaxBlockSizeForSmallTail = 16;
+  static constexpr int64_t kMaxBlockSizeForSmallTail = 32;
   static constexpr int32_t kSmallTailLimit = 4;
 
   ge::AscNodePtr concat_node_;

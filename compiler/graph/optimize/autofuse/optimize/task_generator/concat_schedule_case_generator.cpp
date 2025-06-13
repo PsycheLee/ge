@@ -19,7 +19,7 @@
 
 namespace optimize {
 namespace {
-constexpr uint32_t kMaxInputNum = 63U;
+constexpr uint32_t kMaxInputNum = 48U;
 constexpr int32_t kAlignment = 32;
 }  // namespace
 
@@ -43,6 +43,13 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
     graphs.emplace_back(graph);
     GELOGI("concat_first_dim = %d, num_inputs = %u, 1 template was generated",
            static_cast<int32_t>(is_first_dim), concat_node->inputs.Size());
+    return ge::SUCCESS;
+  }
+
+  // 如果匹配小尾轴, UB能全载，则不需要生成case3模板
+  if (ascir::utils::UseSmallTailConcatApi(*concat_node)) {
+    graphs.emplace_back(graph);
+    GELOGI("match small tail pattern, 1 template was generated");
     return ge::SUCCESS;
   }
 
@@ -668,15 +675,18 @@ ge::Status ConcatGroupPartitioner::IndexIo() {
 }
 
 std::vector<const ge::Node *> ConcatGroupPartitioner::FindRootNodes(const ge::Node *node) {
-  std::vector<const ge::Node *> load_nodes;
+  std::vector<const ge::Node *> root_nodes;
   std::set<const ge::Node *> visited;
   std::vector<const ge::Node *> nodes{node};
   while (!nodes.empty()) {
     auto cur_node = nodes.back();
     nodes.pop_back();
     // 向上，到Load为止
-    if (ge::ops::IsOps<ge::ascir_op::Load>(cur_node)) {
-      load_nodes.emplace_back(cur_node);
+    const auto &in_data_nodes = cur_node->GetInDataNodes();
+    if ((!in_data_nodes.empty()) &&
+        (ge::ops::IsOps<ge::ascir_op::Data>(in_data_nodes.at(0)) ||
+            ge::ops::IsOps<ge::ascir_op::Scalar>(in_data_nodes.at(0)))) {
+      root_nodes.emplace_back(cur_node);
       continue;
     }
     (void)visited.emplace(cur_node).second;
@@ -686,7 +696,7 @@ std::vector<const ge::Node *> ConcatGroupPartitioner::FindRootNodes(const ge::No
       }
     }
   }
-  return load_nodes;
+  return root_nodes;
 }
 
 int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(int32_t group_type) {

@@ -10,6 +10,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
 #include "api_call_factory.h"
+#include "api_call/concat_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -2163,13 +2164,14 @@ TEST(CodegenKernel, ConcatApicallWithConcatDimIsInerAxis) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call("Concat");
+  codegen::ConcatApiCall call("Concat");
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
+  std::cout << result << std::endl;
   EXPECT_EQ(result, std::string{
 "uint32_t concat_dim = 1;\n"
 "const ConcatParams<half, 3> dst_params = {\n"
@@ -2190,6 +2192,7 @@ TEST(CodegenKernel, ConcatApicallWithConcatDimIsInerAxis) {
 "},\n"
 "};\n"
 "ConcatExtend<half, 3, 2>(dst_params, srcs_params, concat_dim, tmp_buf);\n"});
+
 }
 
 TEST(CodegenKernel, ConcatApicallWithSmallTail) {
@@ -2292,8 +2295,8 @@ TEST(CodegenKernel, ConcatApicallWithSmallTail) {
   codegen::ApiTensor x1, x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-
-  codegen::ApiCall call("Concat");
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  codegen::ConcatApiCall call("Concat");
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2301,7 +2304,7 @@ TEST(CodegenKernel, ConcatApicallWithSmallTail) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   std::cout << result << std::endl;
-  EXPECT_TRUE(result.find("ConcatExtendSmallTail<ConcatContextDiffDimPadded<") != std::string::npos);
+  EXPECT_TRUE(result.find("ConcatContextDiffDimPadded<") != std::string::npos);
 }
 
 TEST(CodegenKernel, ConcatApicallWithSameTail) {
@@ -2405,7 +2408,8 @@ TEST(CodegenKernel, ConcatApicallWithSameTail) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call("Concat");
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
+  codegen::ConcatApiCall call("Concat");
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2413,7 +2417,7 @@ TEST(CodegenKernel, ConcatApicallWithSameTail) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   std::cout << result << std::endl;
-  EXPECT_TRUE(result.find("ConcatExtendSmallTail<ConcatContextSameDimPadded<") != std::string::npos);
+  EXPECT_TRUE(result.find("ConcatContextSameDimPadded<") != std::string::npos);
 }
 
 TEST(CodegenKernel, ConcatApicallWithSmallTailUnpaded) {
@@ -2515,7 +2519,8 @@ TEST(CodegenKernel, ConcatApicallWithSmallTailUnpaded) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call("Concat");
+  codegen::ConcatApiCall call("Concat");
+  concat->attr.tmp_buffers.emplace_back(TmpBuffer{TmpBufDesc{ge::Symbol(16 * 1024), -1}, {}});
   EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2523,7 +2528,7 @@ TEST(CodegenKernel, ConcatApicallWithSmallTailUnpaded) {
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   std::cout << result << std::endl;
-  EXPECT_TRUE(result.find("ConcatExtendSmallTail<ConcatContextDiffDim<") != std::string::npos);
+  EXPECT_TRUE(result.find("ConcatContextDiffDim<") != std::string::npos);
 }
 
 TEST(CodegenKernel, CastApiCall) {

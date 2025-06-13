@@ -19,6 +19,7 @@
 #include "ascend_graph_code_dumper.h"
 #include "asc_graph_dumper_context.h"
 #include "file_utils.h"
+#include "common_utils.h"
 
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
@@ -538,13 +539,9 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
                                  "[%s] output concat dim = %s, not a static dim",
                                  node.GetNamePtr(),
                                  output_dim_size_expr.Str().get());
-  const uint32_t kMaxDimSize = 16; // TTODO 最小16K的tmp buffer, 只支持16
-  int64_t output_dim_size = -1;
-  (void) output_dim_size_expr.GetConstValue(output_dim_size);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(output_dim_size > kMaxDimSize, false,
-                                 "[%s] output concat dim = %ld, not a small dim",
-                                 node.GetNamePtr(), output_dim_size);
+  std::set<int64_t> dim_sizes;
   size_t aligned_cnt = 0;
+  int64_t gcd = 16;
   for (uint32_t i = 0U; i < node_inputs.Size(); ++i) {
     const auto &dim_size_expr = node_inputs[i].attr.repeats[concat_dim];
     GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size_expr.IsConstExpr()), false,
@@ -555,10 +552,17 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
     int64_t dim_size = -1;
     (void) dim_size_expr.GetConstValue(dim_size);
     aligned_cnt += ((dim_size * dtype_size) % kAlignSize == 0) ? 1 : 0;
+    dim_sizes.insert(dim_size);
+    gcd = ascgen_utils::Gcd(gcd, dim_size);
   }
   GE_CHK_BOOL_RET_SPECIAL_STATUS(aligned_cnt == node_inputs.Size(), false,
                                  "[%s] inputs is all aligned", node.GetNamePtr());
-
+  const uint32_t kMaxDimSize = 64; // 最大64K的tmp buffer, 只支持64
+  int64_t output_dim_size = -1;
+  (void) output_dim_size_expr.GetConstValue(output_dim_size);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (output_dim_size / gcd) > kMaxDimSize, false,
+                                 "[%s] output concat dim = %ld, gcd = %ld, not a small dim",
+                                 node.GetNamePtr(), gcd, output_dim_size);
   if ((output_dim_size * dtype_size) % kAlignSize != 0) {
     // 如果concat输出没有对齐到32byte, 则需要多次repeat, 此时store不能跳写
     GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsStoreWithoutStride(node)), false,

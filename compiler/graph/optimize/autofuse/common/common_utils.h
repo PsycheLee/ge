@@ -59,6 +59,16 @@ namespace ascgen_utils {
                                  const std::string& dtype,
                                  std::string& after_pre_pro_value);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
-};
+
+  template<typename T>
+  T Gcd(T a, T b) {
+    while (b != 0) {
+      T tmp = b;
+      b = a % b;
+      a = tmp;
+    }
+    return a;
+  }
+}  // ascgen_utils
 
 #endif
