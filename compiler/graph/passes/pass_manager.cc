@@ -14,7 +14,7 @@
 #include "graph/ge_context.h"
 #include "graph/passes/pass_utils.h"
 #include "graph/utils/node_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "framework/omg/omg_inner_types.h"
 #include "common/util/trace_manager/trace_manager.h"
 
@@ -47,7 +47,7 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
     const auto &pass = pass_pair.second;
     GE_CHECK_NOTNULL(pass);
     TraceOwnerGuard guard("GE", pass_name, graph->GetName());
-    GE_TIMESTAMP_START(PassRun);
+    GE_TRACE_START(PassRun);
     Status status = pass->Run(graph);
     if ((status != SUCCESS) && (status != NOT_CHANGED)) {
       GELOGE(status, "[Pass][Run] failed on graph %s", graph->GetName().c_str());
@@ -57,16 +57,16 @@ Status PassManager::Run(const ComputeGraphPtr &graph,
       GE_CHECK_NOTNULL(subgraph);
       GE_CHK_STATUS_RET(pass->ClearStatus(), "[Pass][ClearStatus] failed for subgraph %s", subgraph->GetName().c_str());
       std::string subgraph_pass_name = pass_name + "::" + graph->GetName();
-      GE_TIMESTAMP_START(PassRunSubgraph);
+      GE_TRACE_START(PassRunSubgraph);
       TraceOwnerGuard sub_guard("GE_SUB", subgraph_pass_name, graph->GetName());
       status = pass->Run(subgraph);
-      GE_TIMESTAMP_END(PassRunSubgraph, subgraph_pass_name.c_str());
+      GE_COMPILE_TRACE_TIMESTAMP_END(PassRunSubgraph, subgraph_pass_name.c_str());
       if ((status != SUCCESS) && (status != NOT_CHANGED)) {
         GELOGE(status, "[Pass][Run] failed on subgraph %s", subgraph->GetName().c_str());
         return status;
       }
     }
-    GE_TIMESTAMP_EVENT_END(PassRun, pass_name.c_str());
+    GE_COMPILE_TRACE_TIMESTAMP_END(PassRun, pass_name.c_str());
   }
 
   return SUCCESS;

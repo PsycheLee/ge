@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "pne/partition/graph_deployment_optimizer_impl.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "debug/ge_attr_define.h"
 #include "exec_runtime/execution_runtime.h"
 #include "external/ge/ge_api_error_codes.h"
@@ -259,7 +259,7 @@ Status GraphDeploymentOptimizerImpl::InferGraphDeployment(ComputeGraphPtr &compu
 
 Status GraphDeploymentOptimizerImpl::PartitionByGraphDeployment(const ComputeGraphPtr &compute_graph,
                                                                 ComputeGraphPtr &optimized_graph) {
-  GE_TIMESTAMP_START(PartitionByGraphDeployment);
+  GE_TRACE_START(PartitionByGraphDeployment);
   GELOGI("To invoke tp partition, graph = %s", compute_graph->GetName().c_str());
   GE_ASSERT_SUCCESS(compute_graph->TopologicalSorting());
   GE_ASSERT_SUCCESS(tp::TensorParallelUtils::NormalizeDeviceMapping(compute_graph));
@@ -278,7 +278,7 @@ Status GraphDeploymentOptimizerImpl::PartitionByGraphDeployment(const ComputeGra
                       compute_graph->GetName().c_str());
     optimized_graph = std::move(sharded_graph);
   }
-  GE_TIMESTAMP_EVENT_END(PartitionByGraphDeployment, "GraphDeploymentOptimizerImpl::PartitionByGraphDeployment");
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionByGraphDeployment, "GraphDeploymentOptimizerImpl::PartitionByGraphDeployment");
   GELOGI("[Partition][ByGraphDeployment] success, graph:%s", compute_graph->GetName().c_str());
   return SUCCESS;
 }

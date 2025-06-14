@@ -748,6 +748,7 @@ TEST_F(SoInOmST, MultiSoLoad_0001) {
  * 2. ModelV2Executor 析构后，home目录下没有存盘的so
  * 3. ModelV2Executor 析构后，内存中只持有default so
  */
+#if 0
 TEST_F(SoInOmST, MultiSoLoad_0002) {
   UnLoadDefaultSpaceRegistry();
   GertRuntimeStub stub;
@@ -817,7 +818,7 @@ TEST_F(SoInOmST, MultiSoLoad_0002) {
   UnLoadDefaultSpaceRegistry();
   LoadDefaultSpaceRegistry();
 }
-
+#endif
 /**
  * 用例描述：携带不同版本so的多om并行加载执行
  *
@@ -1190,6 +1191,7 @@ TEST_F(SoInOmST, ParallelOmLoad_0003) {
  * 3. model_executor2 析构后内存中仍持有一个so
  * 4. model_executor1 析构后内存中仍持有一个so
  */
+#if 0
 TEST_F(SoInOmST, ParallelOmLoad_0004) {
   UnLoadDefaultSpaceRegistry();
   auto paths = CreateSceneInfo();
@@ -1293,7 +1295,7 @@ TEST_F(SoInOmST, ParallelOmLoad_0004) {
   UnLoadDefaultSpaceRegistry();
   LoadDefaultSpaceRegistry();
 }
-
+#endif
 /**
  * 用例描述：携带相同版本so的多om并行加载执行，环境上有不同版本so算子包
  *

@@ -2326,5 +2326,61 @@ TEST_F(GeExecutorTest, run_with_task_0_iterator) {
   graph_options[AICORE_NUM] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
+
+TEST_F(GeExecutorTest, testConstructActiveMemBaseAddrs) {
+  const char *const kVectorcoreNum = "ge.vectorcoreNum";
+  std::map<std::string, std::string> graph_options;
+  graph_options[STATIC_MEMORY_POLICY] = "4";
+  graph_options[AICORE_NUM] = "2";
+  graph_options[kVectorcoreNum] = "2";
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  {
+    ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+    GeModelPtr ge_model = MakeShared<GeModel>();
+    ge_model->SetGraph(graph);
+
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 5120));
+    EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 1024));
+    std::vector<std::vector<int64_t>> sub_memory_infos;
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 0, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 1024, 1024, 1});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 2048, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 3072, 1024});
+    sub_memory_infos.push_back({RT_MEMORY_HBM, 4096, 1024});
+    (void) AttrUtils::SetListListInt(ge_model, ATTR_MODEL_SUB_MEMORY_INFO, sub_memory_infos);
+    const auto model_def = MakeShared<domi::ModelTaskDef>();
+    ge_model->SetModelTaskDef(model_def);
+    DavinciModel model(0, nullptr);
+    model.SetId(1);
+    model.Assign(ge_model);
+    model.isGraphLevelSat_ = true;
+
+    domi::ModelTaskDef model_task_def;
+    domi::TaskDef *task = model_task_def.add_task();
+    task->set_type(RT_MODEL_TASK_PROFILER_TRACE);
+    rtStream_t stream = nullptr;
+    model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+    model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+    model.stream_list_ = { stream };
+    TaskInfoPtr task_info = MakeShared<ProfilerTraceTaskInfo>();
+    model.task_list_.push_back(task_info);
+
+    MemAllocation mem_allocation0 = {};
+    mem_allocation0.data_size = 25600U + 32U; // random value for test
+    mem_allocation0.tensor_size = 25600U; // random value for test
+    mem_allocation0.logical_addr = 30902000U; // random value for test
+    mem_allocation0.type = MemAllocation::Type::INPUT;
+    model.logical_mem_allocations_.emplace_back(mem_allocation0);
+
+    EXPECT_EQ(model.Init(), SUCCESS);
+  }
+  graph_options[STATIC_MEMORY_POLICY] = "";
+  graph_options[AICORE_NUM] = "";
+  graph_options[kVectorcoreNum] = "";
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 } // namespace ge
 

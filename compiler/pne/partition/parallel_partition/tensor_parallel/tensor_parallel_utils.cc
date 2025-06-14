@@ -11,7 +11,7 @@
 #include <algorithm>
 #include "common/ge_inner_error_codes.h"
 #include "common/debug/log.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/checker.h"
 #include "common/plugin/ge_util.h"
 #include "common/string_util.h"
@@ -1057,7 +1057,7 @@ Status TensorParallelUtils::AddSubGraphPartitionedCallToRootGraph(const ComputeG
 
 Status TensorParallelUtils::SubgraphsToGraphByDeviceMesh(const std::vector<ComputeGraphPtr> &subgraphs,
                                                          ComputeGraphPtr &hete_root_graph) {
-  GE_TIMESTAMP_START(SubgraphsToGraphByDeviceMesh);
+  GE_TRACE_START(SubgraphsToGraphByDeviceMesh);
   GE_ASSERT_TRUE(!subgraphs.empty());
   ComputeGraphPtr root_graph = MakeShared<ComputeGraph>(subgraphs[0]->GetName());
   GE_CHECK_NOTNULL(root_graph);
@@ -1093,7 +1093,7 @@ Status TensorParallelUtils::SubgraphsToGraphByDeviceMesh(const std::vector<Compu
   GE_ASSERT_SUCCESS(root_graph->TopologicalSorting());
   GE_DUMP(root_graph, "MergedTpPartitionGraph");
   hete_root_graph = std::move(root_graph);
-  GE_TIMESTAMP_EVENT_END(SubgraphsToGraphByDeviceMesh, "SubgraphsToGraphByDeviceMesh");
+  GE_COMPILE_TRACE_TIMESTAMP_END(SubgraphsToGraphByDeviceMesh, "SubgraphsToGraphByDeviceMesh");
   return SUCCESS;
 }
 

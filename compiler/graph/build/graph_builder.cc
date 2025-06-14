@@ -34,6 +34,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
 #include "graph/passes/feature/super_kernel_pass.h"
+#include "common/ge_trace_wrapper.h"
 
 using domi::BuildMode;
 
@@ -325,18 +326,18 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
   GE_CHK_STATUS_RET(ret, "[Call][SecondPartition] for Graph[%s] failed.", comp_graph->GetName().c_str());
   auto subgraph_map = graph_partitioner_.GetSubGraphMap();
 
-  GE_TIMESTAMP_START(BuildSubgraph);
+  GE_TRACE_START(BuildSubgraph);
   ge::ModelBuilder builder(session_id, comp_graph, subgraph_map, stream_max_parallel_num_, hcom_parallel_, build_mode_);
   GE_DUMP(comp_graph, "BeforePreBuildModel");
-  GE_TIMESTAMP_START(PreBuildModel);
+  GE_TRACE_START(PreBuildModel);
   GE_CHK_STATUS_RET(builder.PreBuildModel(), "[PreBuild][Model] failed, Graph[%s].",
                     comp_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(PreBuildModel, "GraphBuilder::PreBuildModel");
+  GE_COMPILE_TRACE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
 
   GE_DUMP(comp_graph, "AfterPreBuildModel");
-  GE_TIMESTAMP_START(CalcOpParam);
+  GE_TRACE_START(CalcOpParam);
   GE_CHK_STATUS_RET(CalcOpParam(comp_graph), "[Calc][OpParam] fail, Graph[%s].", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(CalcOpParam, "GraphBuilder::CalcOpParam");
+  GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
   GE_DUMP(comp_graph, "AfterCalcOpParam");
 
   ModelPtr model_ptr = MakeShared<ge::Model>();
@@ -344,16 +345,16 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
     return MEMALLOC_FAILED;
   }
   builder.SetHasAssignedVarMemFlag(has_assigned_var_mem);
-  GE_TIMESTAMP_START(BuildModelForGetTask);
+  GE_TRACE_START(BuildModelForGetTask);
   GE_CHK_STATUS_RET(builder.BuildModelForGetTask(*model_ptr), "[Build][Model] ForGetTask fail, Graph[%s].",
                     comp_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(BuildModelForGetTask, "GraphBuilder::BuildModelForGetTask");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelForGetTask, "GraphBuilder::BuildModelForGetTask");
   GE_DUMP(comp_graph, "AfterBuildModel");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kTaskGenerate);
-  GE_TIMESTAMP_START(GetTaskInfo);
+  GE_TRACE_START(GetTaskInfo);
   ret = GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id);
-  GE_TIMESTAMP_EVENT_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
   GE_DUMP(comp_graph, "AfterGetTask");
   if (ret != SUCCESS) {
     GELOGE(ret, "[Get][TaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
@@ -368,7 +369,7 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
   GE_CHK_STATUS_RET(builder.SaveDataToModel(*model_ptr, *ge_model_ptr),
                     "[Save][Data] ToModel fail, Graph[%s].", comp_graph->GetName().c_str());
   GELOGD("Success to build graph[%s] model.", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(BuildSubgraph, "GraphBuilder::Build");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildSubgraph, "GraphBuilder::Build");
   return SUCCESS;
 }
 
@@ -438,35 +439,35 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
   subgraph_map.clear();
 
   GE_DUMP(comp_graph, "BeforePreBuildModel");
-  GE_TIMESTAMP_START(PreBuildModel);
+  GE_TRACE_START(PreBuildModel);
   GE_CHK_STATUS_RET(builder.PreBuildModel(), "[PreBuild][Model] fail, Graph[%s].", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
+  GE_COMPILE_TRACE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
   GE_DUMP(comp_graph, "AfterPreBuildModel");
 
-  GE_TIMESTAMP_START(CalcOpParam);
+  GE_TRACE_START(CalcOpParam);
   GE_CHK_STATUS_RET(CalcOpParam(comp_graph), "[Calc][OpParam] fail, Graph[%s].", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
+  GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
   GE_DUMP(comp_graph, "AfterCalcOpParam");
 
-  GE_TIMESTAMP_START(SetConstantInputOffset);
+  GE_TRACE_START(SetConstantInputOffset);
   GE_CHK_STATUS_RET(SetConstantInputOffset(comp_graph),
                     "[Set][Offset] Graph[%s] failed to set constant input offset.", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(SetConstantInputOffset, "GraphBuilder::SetConstantInputOffset");
-  GE_TIMESTAMP_START(MergeWeights);
+  GE_COMPILE_TRACE_TIMESTAMP_END(SetConstantInputOffset, "GraphBuilder::SetConstantInputOffset");
+  GE_TRACE_START(MergeWeights);
   GE_CHK_STATUS_RET(builder.MergeWeights(), "[Merge][Weights] failed for Graph[%s].", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(MergeWeights, "GraphBuilder::MergeWeights");
+  GE_COMPILE_TRACE_TIMESTAMP_END(MergeWeights, "GraphBuilder::MergeWeights");
 
   ModelPtr model_ptr = MakeShared<ge::Model>();
   GE_CHK_BOOL_RET_STATUS(model_ptr != nullptr, MEMALLOC_FAILED, "[Make][Model] nullptr failed.");
 
-  GE_TIMESTAMP_START(BuildModelForGetDynShapeTask);
+  GE_TRACE_START(BuildModelForGetDynShapeTask);
   GE_CHK_STATUS_RET(builder.BuildModelForGetDynShapeTask(*model_ptr),
                     "[Build][Model] ForGetDynShapeTask fail, Graph[%s].", comp_graph->GetName().c_str());
-  GE_TIMESTAMP_END(BuildModelForGetDynShapeTask, "GraphBuilder::BuildModelForGetDynShapeTask");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModelForGetDynShapeTask, "GraphBuilder::BuildModelForGetDynShapeTask");
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kTaskGenerate);
-  GE_TIMESTAMP_START(GetTaskInfo);
+  GE_TRACE_START(GetTaskInfo);
   Status ret = GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id);
-  GE_TIMESTAMP_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
 
   GraphUtils::DumpGEGraph(comp_graph, "AfterGetTask");
@@ -876,15 +877,12 @@ Status GraphBuilder::UpdateMemAfterAppendWs(const ModelPtr &model_ptr,
   return SUCCESS;
 }
 
-Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
-                                                const int64_t origin_memory_size, const int64_t zero_copy_size,
-                                                const int64_t last_append_ws_size) const {
+Status GraphBuilder::RefreshNodeOffsetAfterAppendWs(const Node *node, const int64_t origin_memory_size,
+    const int64_t zero_copy_size, const int64_t last_append_ws_size) const {
   const int64_t left = origin_memory_size - zero_copy_size;
   const int64_t right = origin_memory_size;
-  for (auto &node : comp_graph->GetAllNodes()) {
-    if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType())) {
-      continue;
-    }
+  bool need_ignore_type = OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType());
+  if (!need_ignore_type) {
     auto origin_ws_vec = node->GetOpDesc()->GetWorkspace();
     auto cur_ws_vec = node->GetOpDesc()->GetWorkspace();
     std::vector<int64_t> cur_append_ws_vec;
@@ -933,6 +931,29 @@ Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_grap
       node->GetOpDesc()->SetOutputOffset(cur_output_offsets);
       GELOGI("[IMAS]after append ws, node %s refresh output offset from %s to %s", node->GetNamePtr(),
              ToString(origin_output_offsets).c_str(), ToString(cur_output_offsets).c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
+                                                const int64_t origin_memory_size, const int64_t zero_copy_size,
+                                                const int64_t last_append_ws_size) const {
+  for (auto &node : comp_graph->GetAllNodesPtr()) {
+    if (node->GetType() != "SuperKernel") {
+      GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(node, origin_memory_size, zero_copy_size, last_append_ws_size));
+    } else {
+      auto op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      ComputeGraphPtr sub_graph = nullptr;
+      sub_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sub_graph);
+      if (sub_graph != nullptr) {
+        for (auto &sub_node : sub_graph->GetAllNodesPtr()) {
+          GE_ASSERT_NOTNULL(sub_node);
+          GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(sub_node, origin_memory_size,
+              zero_copy_size, last_append_ws_size));
+        }
+      }
     }
   }
   return SUCCESS;
@@ -1116,7 +1137,7 @@ Status GraphBuilder::CalcDynShapeRootGraphDataSize(const ge::OpDescPtr &op_desc)
 }
 
 Status GraphBuilder::SecondPartition(const ge::ComputeGraphPtr &comp_graph) {
-  GE_TIMESTAMP_START(GraphPartition2);
+  GE_TRACE_START(GraphPartition2);
   // 二拆是流分配的入口，需要在此之前，将user stream label转储
   GE_ASSERT_SUCCESS(StreamUtils::TransUserStreamLabel(comp_graph));
   auto ret = graph_partitioner_.Partition(comp_graph, EnginePartitioner::kSecondPartitioning);
@@ -1130,7 +1151,7 @@ Status GraphBuilder::SecondPartition(const ge::ComputeGraphPtr &comp_graph) {
     GELOGE(FAILED, "[Check][Param] Find subgraph graph:%s failed.", comp_graph->GetName().c_str());
     return FAILED;
   }
-  GE_TIMESTAMP_EVENT_END(GraphPartition2, "EnginePartitioner::Partition2");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartition2, "EnginePartitioner::Partition2");
   return ret;
 }
 
@@ -1261,7 +1282,7 @@ Status GraphBuilder::DivideSubgraphFromRootGraph(const ComputeGraphPtr &root_gra
 Status GraphBuilder::BuildForEvaluate(ComputeGraphPtr &compute_graph, ModelDataInfo &model) {
   GELOGI("Begin to build for evaluate graph:%s.", compute_graph->GetName().c_str());
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPreBuild);
-  GE_TIMESTAMP_START(GraphPartition);
+  GE_TRACE_START(GraphPartition);
   Status ret = graph_partitioner_.Partition(compute_graph, EnginePartitioner::kAtomicEnginePartitioning);
   GE_CHK_STATUS_RET(ret, "[Call][Partition] for Graph[%s] Failed", compute_graph->GetName().c_str());
 
@@ -1273,7 +1294,7 @@ Status GraphBuilder::BuildForEvaluate(ComputeGraphPtr &compute_graph, ModelDataI
 
   merged_compute_graph->SetSessionID(compute_graph->GetSessionID());
   merged_compute_graph->SetGraphID(compute_graph->GetGraphID());
-  GE_TIMESTAMP_END(GraphPartition, "EnginePartitioner::Partition");
+  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartition, "EnginePartitioner::Partition");
 
   ret = SecondPartition(merged_compute_graph);
   GE_CHK_STATUS_RET(ret, "[Call][SecondPartition] for Graph[%s] failed.", merged_compute_graph->GetName().c_str());
@@ -1283,25 +1304,25 @@ Status GraphBuilder::BuildForEvaluate(ComputeGraphPtr &compute_graph, ModelDataI
   // because Const's memory can be released when model is unload
   ConvertConstOrConstantByLifecycle(merged_compute_graph);
 
-  GE_TIMESTAMP_START(BuildSubgraph);
+  GE_TRACE_START(BuildSubgraph);
   ge::ModelBuilder builder(merged_compute_graph->GetSessionID(), merged_compute_graph, subgraph_map,
                            stream_max_parallel_num_, hcom_parallel_);
   GE_DUMP(merged_compute_graph, "BeforePreBuildModel");
-  GE_TIMESTAMP_START(PreBuildModel);
+  GE_TRACE_START(PreBuildModel);
   GE_CHK_STATUS_RET(builder.PreBuildModel(), "[PreBuild][Model] failed, Graph[%s].",
                     merged_compute_graph->GetName().c_str());
-  GE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
+  GE_COMPILE_TRACE_TIMESTAMP_END(PreBuildModel, "GraphBuilder::PreBuildModel");
 
   GE_DUMP(merged_compute_graph, "AfterPreBuildModel");
-  GE_TIMESTAMP_START(CalcOpParam);
+  GE_TRACE_START(CalcOpParam);
   GE_CHK_STATUS_RET(CalcOpParam(merged_compute_graph), "[Calc][OpParam] fail, Graph[%s].",
                     merged_compute_graph->GetName().c_str());
-  GE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
+  GE_COMPILE_TRACE_TIMESTAMP_END(CalcOpParam, "GraphBuilder::CalcOpParam");
   GE_DUMP(merged_compute_graph, "AfterCalcOpParam");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kStreamAlloc);
   ret = builder.BuildModelForEvaluate(model);
-  GE_TIMESTAMP_END(BuildSubgraph, "GraphBuilder::BuildForEvaluate");
+  GE_COMPILE_TRACE_TIMESTAMP_END(BuildSubgraph, "GraphBuilder::BuildForEvaluate");
   return ret;
 }
 }  // namespace ge

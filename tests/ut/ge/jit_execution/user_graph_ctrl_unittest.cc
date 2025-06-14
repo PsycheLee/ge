@@ -184,4 +184,101 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+
+TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_Success) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodesStaticShape();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  CompileContext compile_context(inner_session);
+
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  EXPECT_NE(ctrl, nullptr);
+  EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
+
+  // prepare run task
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{std::move(tensor)};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+
+  ctrl->RunGraphAsync(task);
+
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  EXPECT_EQ(ctrl->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UserGraphControlUT, RunGraphAsync_StaticShape_MultiThread_Success) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodesStaticShape();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  CompileContext compile_context(inner_session);
+
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  EXPECT_NE(ctrl, nullptr);
+  ThreadPool thread_pool("tset", 8);
+  std::vector<std::future<Status>> futs;
+  for (size_t i = 0u; i< 10; ++i) {
+    auto fut = thread_pool.commit([&ctrl, this]() -> Status {
+      EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
+      return SUCCESS;
+    });
+    EXPECT_TRUE(fut.valid());
+    futs.emplace_back(std::move(fut));
+  }
+  for (auto &fut : futs) {
+    EXPECT_EQ(fut.get(), SUCCESS);
+  }
+
+  // prepare run task
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  futs.clear();
+  for (size_t i = 0u; i < 10; ++i) {
+    auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &shape_dim]() -> Status {
+      const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+        EXPECT_EQ(status, SUCCESS);
+        EXPECT_EQ(outputs.size(), 1);
+        if (outputs.empty()) {
+          return FAILED;
+        }
+        EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+        return SUCCESS;
+      };
+      TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+      td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+      Tensor tensor(td);
+      std::vector<Tensor> inputs{tensor};
+      std::vector<Tensor> outputs;
+      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+      ctrl->RunGraphAsync(task);
+      return SUCCESS;
+    });
+    EXPECT_TRUE(fut.valid());
+    futs.emplace_back(std::move(fut));
+  }
+  for (auto &fut : futs) {
+    EXPECT_EQ(fut.get(), SUCCESS);
+  }
+
+  EXPECT_EQ(ctrl->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
 }  // namespace ge

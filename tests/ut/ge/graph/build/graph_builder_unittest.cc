@@ -32,6 +32,7 @@ namespace ge {
 namespace {
 const char *const kKernelLibName = "ops_kernel_lib";
 const char *kSessionId = "123456";
+bool need_sk_append_ws = false;
 }  // namespace
 
 class GraphBuilderTest : public testing::Test {
@@ -96,6 +97,11 @@ class GraphBuilderTest : public testing::Test {
     Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override {
       domi::TaskDef task_def;
       tasks.push_back(task_def);
+      if ((node.GetType() == "SuperKernel") && (need_sk_append_ws)) {
+        std::vector<int64_t> append_ws_vec;
+        append_ws_vec.emplace_back(100);
+        AttrUtils::SetListInt(node.GetOpDesc(), "_append_ws", append_ws_vec);
+      }
       return SUCCESS;
     };
   };
@@ -218,7 +224,7 @@ class GraphBuilderTest : public testing::Test {
     std::vector<OpInfo> op_infos;
     OpInfo op_info = {kKernelLibName, kKernelLibName, 1, false, false, false, "", ""};
     op_infos.emplace_back(op_info);
-    std::vector<std::string> stub_optyes{SEND, RECV};
+    std::vector<std::string> stub_optyes{SEND, RECV, "SuperKernel"};
     for (const auto &op_type : stub_optyes) {
       OpsKernelManager::GetInstance().ops_kernel_info_.emplace(op_type, op_infos);
     }
@@ -227,6 +233,7 @@ class GraphBuilderTest : public testing::Test {
     OpsKernelBuilderPtr fake_builder = std::make_shared<FakeOpsKernelBuilder>();
     OpsKernelBuilderRegistry::GetInstance().kernel_builders_[kKernelLibName] = fake_builder;
     OpsKernelBuilderRegistry::GetInstance().kernel_builders_["ops_kernel_info_hccl"] = fake_builder;
+    OpsKernelBuilderRegistry::GetInstance().kernel_builders_["AIcoreEngine"] = fake_builder;
   }
 
   void FinalizeGeLib() {
@@ -815,6 +822,74 @@ TEST_F(GraphBuilderTest, TestSpecialInputAndOutputSize) {
   };
   check_size(root_graph->FindNode("data1"));
   check_size(root_graph->FindNode("netoutput"));
+}
+
+TEST_F(GraphBuilderTest, TestSkAppendWs) {
+  InitGeLib();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_1 = ToComputeGraph(g1);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_1->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  AttrUtils::SetStr(root_graph_1, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  auto relu_g1_node = root_graph_1->FindNode("relu1");
+  EXPECT_NE(relu_g1_node, nullptr);
+  AttrUtils::SetStr(relu_g1_node->GetOpDesc(), "_super_kernel_scope", "scope_1");
+  AttrUtils::SetInt(relu_g1_node->GetOpDesc(), "supportSuperKernel", 1);
+
+  GeRootModelPtr root_model_1;
+  GraphBuilder graph_builder;
+  auto ret = graph_builder.Build(root_graph_1, root_model_1);
+  EXPECT_EQ(ret, SUCCESS);
+  auto sk_1 = root_graph_1->FindFirstNodeMatchType("SuperKernel");
+  EXPECT_NE(sk_1, nullptr);
+  ComputeGraphPtr sub_graph_1 = nullptr;
+  auto sk_1_opdesc = sk_1->GetOpDesc();
+  sub_graph_1 = sk_1_opdesc->TryGetExtAttr("_sk_sub_graph", sub_graph_1);
+  EXPECT_NE(sub_graph_1, nullptr);
+  relu_g1_node = sub_graph_1->FindNode("relu1");
+  EXPECT_NE(relu_g1_node, nullptr);
+  
+  need_sk_append_ws = true;
+  DEF_GRAPH(g2) {
+    CHAIN(NODE("data1", DATA)->NODE("relu1", RELU)->NODE("relu2", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto root_graph_2 = ToComputeGraph(g2);
+  // somehow, GeRunningEnvFaker does not work well
+  for (const auto &node : root_graph_2->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+  auto relu_g2_node = root_graph_2->FindNode("relu1");
+  EXPECT_NE(relu_g2_node, nullptr);
+  AttrUtils::SetStr(relu_g2_node->GetOpDesc(), "_super_kernel_scope", "scope_1");
+  AttrUtils::SetInt(relu_g2_node->GetOpDesc(), "supportSuperKernel", 1);
+
+  AttrUtils::SetStr(root_graph_2, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+
+  GeRootModelPtr root_model_2;
+  ret = graph_builder.Build(root_graph_2, root_model_2);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(root_model_2, nullptr);
+  auto sk_2 = root_graph_2->FindFirstNodeMatchType("SuperKernel");
+  EXPECT_NE(sk_2, nullptr);
+  ComputeGraphPtr sub_graph_2 = nullptr;
+  auto sk_2_opdesc = sk_2->GetOpDesc();
+  sub_graph_2 = sk_2_opdesc->TryGetExtAttr("_sk_sub_graph", sub_graph_2);
+  EXPECT_NE(sub_graph_2, nullptr);
+  relu_g2_node = sub_graph_2->FindNode("relu1");
+  EXPECT_NE(relu_g2_node, nullptr);
+
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g1_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
+  EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset()[0] - 512, relu_g1_node->GetOpDesc()->GetInputOffset()[0]);
+  need_sk_append_ws = false;
 }
 
 TEST_F(GraphBuilderTest, TestAppendWs_fail) {

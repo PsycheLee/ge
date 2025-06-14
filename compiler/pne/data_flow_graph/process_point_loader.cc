@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <openssl/sha.h>
 #include <sstream>
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "common/util/mem_utils.h"
 #include "common/checker.h"
 #include "framework/pne/pne_model.h"
@@ -365,7 +365,7 @@ void ProcessPointLoader::LoadCompileResultFromCache(const CacheCompileResult &ca
 Status ProcessPointLoader::CompileFunctionProcessPoint(const std::string &pp_name,
                                                        const CompileConfigJson::FunctionPpConfig &func_pp_cfg,
                                                        const NodePtr &node) {
-  GE_TIMESTAMP_START(CompileFunctionProcessPoint);
+  GE_TRACE_START(CompileFunctionProcessPoint);
   FunctionCompile compile(pp_name, func_pp_cfg);
   GE_CHK_STATUS_RET(compile.CompileAllResourceType(), "Failed to compile function pp[%s]'s all resource type.",
                     pp_name.c_str());
@@ -374,7 +374,7 @@ Status ProcessPointLoader::CompileFunctionProcessPoint(const std::string &pp_nam
                     "Failed to set pp[%s]'s compile result to node[%s]",
                     pp_name.c_str(), node->GetName().c_str());
   const std::string trace_log = "loading func point [" + pp_name + "] in compiling stage";
-  GE_TIMESTAMP_EVENT_END(CompileFunctionProcessPoint, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(CompileFunctionProcessPoint, trace_log.c_str());
   return SUCCESS;
 }
 
@@ -710,7 +710,7 @@ Status ProcessPointLoader::LoadBuiltInFunctionProcessPoint(const dataflow::Proce
 
 Status ProcessPointLoader::LoadFunctionProcessPoint(const dataflow::ProcessPoint &process_point,
                                                     DataFlowGraph &data_flow_graph, const NodePtr &node) {
-  GE_TIMESTAMP_START(LoadFunctionProcessPoint);
+  GE_TRACE_START(LoadFunctionProcessPoint);
   if (data_flow_graph.subgraphs_.find(process_point.name()) != data_flow_graph.subgraphs_.cend()) {
     GELOGE(FAILED, "The process point [%s] is map more than one node.", process_point.name().c_str());
     return FAILED;
@@ -724,7 +724,7 @@ Status ProcessPointLoader::LoadFunctionProcessPoint(const dataflow::ProcessPoint
   }
 
   std::string trace_log = "loading func point async [" + process_point.name() + "] on node[" + node->GetName() + "]";
-  GE_TIMESTAMP_EVENT_END(LoadFunctionProcessPoint, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(LoadFunctionProcessPoint, trace_log.c_str());
   return SUCCESS;
 }
 
@@ -857,7 +857,7 @@ Status ProcessPointLoader::FixGraphOutputNode(const ComputeGraphPtr &graph) {
 
 Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &process_point,
                                                  DataFlowGraph &data_flow_graph, const NodePtr &node) {
-  GE_TIMESTAMP_START(LoadGraphProcessPoint);
+  GE_TRACE_START(LoadGraphProcessPoint);
   if (data_flow_graph.subgraphs_.find(process_point.name()) != data_flow_graph.subgraphs_.cend()) {
     GELOGE(FAILED, "The process point [%s] is map more than one node.", process_point.name().c_str());
     return FAILED;
@@ -905,7 +905,7 @@ Status ProcessPointLoader::LoadGraphProcessPoint(const dataflow::ProcessPoint &p
   data_flow_graph.graphs_build_options_[process_point.name()] = graph_pp_cfg.build_options;
   GE_DUMP(temp_graph, "LoadGraphProcessPoint");
   std::string trace_log = "loading graph point [" + process_point.name() + "] on node[" + node->GetName() + "]";
-  GE_TIMESTAMP_EVENT_END(LoadGraphProcessPoint, trace_log.c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(LoadGraphProcessPoint, trace_log.c_str());
   return SUCCESS;
 }
 

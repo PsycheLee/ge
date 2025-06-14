@@ -142,6 +142,17 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   fork_flow_model->AddSubModel(forked_root_model);
   graph_node->flow_model_ = fork_flow_model;
   graph_node->is_feature_base_refreshable_ = this->is_feature_base_refreshable_;
+  // 如下三个数据结构跨越了编译与加载， first是地址属于加载阶段数据，second是size属于编译阶段数据（虽然是在loadgraph接口中生成的）
+  // 在当前的实现中， loadgraph接口生成compile summary，并将如下三个数据结构中的size字段设置好。在加载时分配内存的时候，直接读数据结构中的size字段
+  // 并且loadgraph接口判断若已存在compile summary，便不再生成summary，也不再设置size
+  // 这样意味着，如下三个数据结构中的size字段和compile summary数据存在冗余，且数据是不同步的。坏味道：编译、加载阶段数据没有解耦
+  // 对于fork接口，需要全盘接收编译时信息。如下三个size字段也算。
+  // 临时方案：fork这里先复制
+  // 正式方案：将如上的数据解耦
+  graph_node->const_mem_ = std::make_pair(nullptr, this->const_mem_.second);
+  graph_node->feature_mem_ = std::make_pair(nullptr, this->feature_mem_.second);
+  graph_node->refreshable_feature_mem_ = std::make_pair(nullptr, this->refreshable_feature_mem_.second);
+
   graph_node->compiled_summary_ = this->compiled_summary_;
   graph_node->net_output_node_ = this->net_output_node_;
   graph_node->tensor_sizes_ = this->tensor_sizes_;

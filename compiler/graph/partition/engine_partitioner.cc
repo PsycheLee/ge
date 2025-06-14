@@ -17,7 +17,7 @@
 #include "analyzer/analyzer.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/op/ge_op_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
@@ -315,19 +315,19 @@ Status ge::EnginePartitioner::MergeSubGraph(ge::ComputeGraphPtr &output_merged_c
     }
   }
   output_merged_compute_graph = new_sub_graph;
-  GE_TIMESTAMP_START(MergeSubGraphRemoveNode);
+  GE_TRACE_START(MergeSubGraphRemoveNode);
   GE_ASSERT_GRAPH_SUCCESS(RemoveNodeAndEdgeBetweenEndPld(output_merged_compute_graph, sub_graph_list, graph_info),
                           "[Call][RemoveNodeAndEdgeBetweenEndPld] failed, graph:%s",
                           output_merged_compute_graph->GetName().c_str());
-  GE_TIMESTAMP_END(MergeSubGraphRemoveNode, "EnginePartitioner::MergeGraphRemoveNodeAndEdge");
+  GE_COMPILE_TRACE_TIMESTAMP_END(MergeSubGraphRemoveNode, "EnginePartitioner::MergeGraphRemoveNodeAndEdge");
   // flush all nodes' engine of merged graph
-  GE_TIMESTAMP_START(MergeSubGraphEnginePlacerRun);
+  GE_TRACE_START(MergeSubGraphEnginePlacerRun);
   engine_placer_.SetComputeGraph(output_merged_compute_graph);
   GE_CHK_STATUS_RET(engine_placer_.Run(), "[Call][Run] engine_placer run failed, graph:%s",
                     output_merged_compute_graph->GetName().c_str());
   GE_CHK_STATUS_RET(InheritOriginalAttr(original_compute_graph, output_merged_compute_graph),
                     "[Inherit][OriginalAttr] failed, graph:%s", output_merged_compute_graph->GetName().c_str());
-  GE_TIMESTAMP_END(MergeSubGraphEnginePlacerRun, "EnginePartitioner::MergeGraphEnginePlacerRun");
+  GE_COMPILE_TRACE_TIMESTAMP_END(MergeSubGraphEnginePlacerRun, "EnginePartitioner::MergeGraphEnginePlacerRun");
   return UpdateCorrespondNodeInPartitions(output_merged_compute_graph, graph_info);
 }
 
@@ -1150,37 +1150,37 @@ Status ge::EnginePartitioner::PartitionSubGraph(const ge::ComputeGraphPtr &compu
   graph_info_.output_size_ = compute_graph->GetOutputSize();
   graph_info_.input_size_ = compute_graph->GetInputSize();
   GELOGI("Graph Partition starts, graph nodes size is %zu", compute_graph->GetDirectNodesSize());
-  GE_TIMESTAMP_START(PartitionSubGraphInitialize);
+  GE_TRACE_START(PartitionSubGraphInitialize);
   GE_CHK_STATUS_RET(Initialize(compute_graph), "[Initialize] for graph:%s failed", compute_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(PartitionSubGraphInitialize, "EnginePartitioner::PartitionInitialize");
-  GE_TIMESTAMP_START(PartitionSubGraphMarkClusters);
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphInitialize, "EnginePartitioner::PartitionInitialize");
+  GE_TRACE_START(PartitionSubGraphMarkClusters);
   if (topo_sorting_mode_ == kStableRdfsSort) {
     GE_ASSERT_SUCCESS(MarkClustersWithConsistantId());
   } else {
     MarkClusters();
   }
-  GE_TIMESTAMP_EVENT_END(PartitionSubGraphMarkClusters, "EnginePartitioner::PartitionMarkClusters");
-  GE_TIMESTAMP_START(PartitionSubGraphSplitSubGraphs);
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphMarkClusters, "EnginePartitioner::PartitionMarkClusters");
+  GE_TRACE_START(PartitionSubGraphSplitSubGraphs);
   if (SplitSubGraphs(compute_graph) != SUCCESS) {
     GELOGE(FAILED, "[Split][SubGraphs] for graph:%s failed", compute_graph->GetName().c_str());
     return FAILED;
   }
-  GE_TIMESTAMP_EVENT_END(PartitionSubGraphSplitSubGraphs, "EnginePartitioner::PartitionSplitSubGraphs");
-  GE_TIMESTAMP_START(PartitionSubGraphSortSubGraphs);
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphSplitSubGraphs, "EnginePartitioner::PartitionSplitSubGraphs");
+  GE_TRACE_START(PartitionSubGraphSortSubGraphs);
   if (SortSubGraphs(compute_graph) != ge::SUCCESS) {
     GELOGE(GE_GRAPH_TOPO_SORT_FAILED, "[Sort][SubGraphs] for graph:%s failed.",
            compute_graph->GetName().c_str());
     return ge::FAILED;
   }
-  GE_TIMESTAMP_EVENT_END(PartitionSubGraphSortSubGraphs, "EnginePartitioner::PartitionSortSubGraphs");
-  GE_TIMESTAMP_START(PartitionSubGraphAddPartitionsToGraphNode);
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphSortSubGraphs, "EnginePartitioner::PartitionSortSubGraphs");
+  GE_TRACE_START(PartitionSubGraphAddPartitionsToGraphNode);
   std::vector<ge::SubGraphInfoPtr> output_subgraphs;
   if (AddPartitionsToGraphNode(output_subgraphs, compute_graph) != ge::SUCCESS) {
     GELOGE(GE_GRAPH_EMPTY_PARTITION, "[Add][Partitions] To GraphNode failed, graph:%s.",
            compute_graph->GetName().c_str());
     return ge::FAILED;
   }
-  GE_TIMESTAMP_EVENT_END(PartitionSubGraphAddPartitionsToGraphNode,
+  GE_COMPILE_TRACE_TIMESTAMP_END(PartitionSubGraphAddPartitionsToGraphNode,
                          "EnginePartitioner::PartitionAddPartitionsToGraphNode");
   GELOGI("Graph Partition ends. Adding partitions to SubGraphInfo, got %zu sub graphs", output_subgraphs.size());
   partition_times_++;  // do not care over flow

@@ -13,7 +13,7 @@
 #include "inc/graph/ge_context.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {
@@ -62,7 +62,7 @@ ge::Status InitExternalWeightPath(const char_t *file_path) {
 
 Status ShardGraphGenerator::DoShardGraphs(const uint64_t session_id, std::vector<GraphId> &graph_ids,
                                           std::set<uint32_t> &unique_ids) {
-  GE_TIMESTAMP_START(DoShardGraphs);
+  GE_TRACE_START(DoShardGraphs);
   GE_ASSERT_NOTNULL(graph_manager_, "graph_manager can not be null.");
   const auto &ordered_graph_ids = graph_manager_->GetOrderedGraphIds();
   unique_ids.insert(ordered_graph_ids.cbegin(), ordered_graph_ids.cend());
@@ -84,14 +84,14 @@ Status ShardGraphGenerator::DoShardGraphs(const uint64_t session_id, std::vector
     GELOGI("Graph = %s, graph id = %u has partitioned", compute_graph->GetName().c_str(), graph_id);
     graph_ids.emplace_back(graph_id);
   }
-  GE_TIMESTAMP_EVENT_END(DoShardGraphs, "ShardGraphGenerator::DoShardGraphs");
+  GE_COMPILE_TRACE_TIMESTAMP_END(DoShardGraphs, "ShardGraphGenerator::DoShardGraphs");
   return SUCCESS;
 }
 
 Status ShardGraphGenerator::ReplaceGraphsWithShardGraphs(const uint64_t session_id,
                                                          const std::vector<GraphId> &graph_ids,
                                                          std::set<uint32_t> &unique_ids) {
-  GE_TIMESTAMP_START(ReplaceGraphsWithShardGraphs);
+  GE_TRACE_START(ReplaceGraphsWithShardGraphs);
   for (const auto graph_id : graph_ids) {
     ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(session_id, static_cast<uint64_t>(graph_id));
     GraphNodePtr graph_node = nullptr;
@@ -117,12 +117,12 @@ Status ShardGraphGenerator::ReplaceGraphsWithShardGraphs(const uint64_t session_
                         init_graph_node->GetComputeGraph()->GetName().c_str(), init_graph_node->GetGraphId());
     }
   }
-  GE_TIMESTAMP_EVENT_END(ReplaceGraphsWithShardGraphs, "ShardGraphGenerator::ReplaceGraphsWithShardGraphs");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ReplaceGraphsWithShardGraphs, "ShardGraphGenerator::ReplaceGraphsWithShardGraphs");
   return SUCCESS;
 }
 
 Status ShardGraphGenerator::ShardGraphsToFile(const uint64_t session_id, const char_t *file_path) {
-  GE_TIMESTAMP_START(ShardGraphsToFile);
+  GE_TRACE_START(ShardGraphsToFile);
   std::vector<GraphId> graph_ids;
   std::set<uint32_t> unique_ids;
   GE_ASSERT_SUCCESS(InitExternalWeightPath(file_path));
@@ -133,17 +133,17 @@ Status ShardGraphGenerator::ShardGraphsToFile(const uint64_t session_id, const c
     GE_ASSERT_SUCCESS(SaveGraphsToFile(real_path), "[Save][Graph] to file failed, path:%s", real_path.c_str());
     GE_ASSERT_SUCCESS(DumpShardGraphs());
   }
-  GE_TIMESTAMP_EVENT_END(ShardGraphsToFile, "ShardGraphGenerator::ShardGraphsToFile");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ShardGraphsToFile, "ShardGraphGenerator::ShardGraphsToFile");
   return SUCCESS;
 }
 
 Status ShardGraphGenerator::ShardGraphs(const uint64_t session_id) {
-  GE_TIMESTAMP_START(ShardGraphs);
+  GE_TRACE_START(ShardGraphs);
   std::vector<GraphId> graph_ids;
   std::set<uint32_t> unique_ids;
   GE_ASSERT_SUCCESS(DoShardGraphs(session_id, graph_ids, unique_ids));
   GE_ASSERT_SUCCESS(ReplaceGraphsWithShardGraphs(session_id, graph_ids, unique_ids));
-  GE_TIMESTAMP_EVENT_END(ShardGraphs, "ShardGraphGenerator::ShardGraphs");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ShardGraphs, "ShardGraphGenerator::ShardGraphs");
   return SUCCESS;
 }
 
@@ -203,7 +203,7 @@ Status ShardGraphGenerator::CollectConstantNodes(
 }
 
 Status ShardGraphGenerator::SaveGraphsToPb(const char_t *file_path) const {
-  GE_TIMESTAMP_START(SaveGraphsToPb);
+  GE_TRACE_START(SaveGraphsToPb);
   std::string real_path;
   GE_ASSERT_SUCCESS(CreateAndGetRealPath(file_path, real_path));
   // 1.collect all constant node and graph
@@ -214,7 +214,7 @@ Status ShardGraphGenerator::SaveGraphsToPb(const char_t *file_path) const {
   std::map<NodePtr, NodePtr> node_to_exist_node;
   // hash value map to constant node list, if hash value and value check same, should record node_to_exist_node
   std::set<std::string> reuse_weight_paths;
-  GE_TIMESTAMP_START(ReuseWeightByGraphsConstantNodes);
+  GE_TRACE_START(ReuseWeightByGraphsConstantNodes);
   GE_ASSERT_SUCCESS(
       tp::TensorParallelUtils::ReuseWeightByGraphsConstantNodes(graphs_to_constant_nodes, reuse_weight_paths));
   if (!reuse_weight_paths.empty()) {
@@ -223,16 +223,16 @@ Status ShardGraphGenerator::SaveGraphsToPb(const char_t *file_path) const {
       GE_ASSERT_TRUE(ge::CreateDirectory(weight_path) == 0, "Failed to weight directory:%s.", weight_path.c_str());
     }
   }
-  GE_TIMESTAMP_EVENT_END(ReuseWeightByGraphsConstantNodes, "ShardGraphGenerator::ReuseWeightByGraphsConstantNodes");
+  GE_COMPILE_TRACE_TIMESTAMP_END(ReuseWeightByGraphsConstantNodes, "ShardGraphGenerator::ReuseWeightByGraphsConstantNodes");
   // 3.Model::SaveToFile serialize graphs and weight
   GE_ASSERT_SUCCESS(SaveGraphsToFile(real_path), "[Save][Graph] to file failed, path:%s", real_path.c_str());
   GE_ASSERT_SUCCESS(DumpShardGraphs());
-  GE_TIMESTAMP_EVENT_END(SaveGraphsToPb, "ShardGraphGenerator::SaveGraphsToPb");
+  GE_COMPILE_TRACE_TIMESTAMP_END(SaveGraphsToPb, "ShardGraphGenerator::SaveGraphsToPb");
   return SUCCESS;
 }
 
 Status ShardGraphGenerator::SaveGraphsToFile(const std::string &real_path) const {
-  GE_TIMESTAMP_START(SaveGraphsToFile);
+  GE_TRACE_START(SaveGraphsToFile);
   std::vector<std::future<Status>> fut_rets;
   auto ordered_graph_ids = graph_manager_->GetOrderedGraphIds();
   ThreadPool thread_pool("ge_tp_saveg", kDefaultThreadNum, false);
@@ -258,7 +258,7 @@ Status ShardGraphGenerator::SaveGraphsToFile(const std::string &real_path) const
   for (size_t i = 0; i < fut_rets.size(); ++i) {
     GE_ASSERT_SUCCESS(fut_rets[i].get(), "Get result failed, i:%zu", i);
   }
-  GE_TIMESTAMP_EVENT_END(SaveGraphsToFile, "ShardGraphGenerator::SaveGraphsToFile");
+  GE_COMPILE_TRACE_TIMESTAMP_END(SaveGraphsToFile, "ShardGraphGenerator::SaveGraphsToFile");
   return SUCCESS;
 }
 

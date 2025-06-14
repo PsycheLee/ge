@@ -91,10 +91,8 @@ std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, Us
 
 Status JitExecutor::Finalize() {
   for (const auto &gep_2_id : geps_to_inner_ge_graph_id_) {
-    if (gep_2_id.first->GetCompiledGraphId() == gep_2_id.second) {
-      GELOGI("[Jit]RemoveGraph %u from session %u", gep_2_id.second, inner_session_.GetSessionId());
-      GE_ASSERT_SUCCESS(inner_session_.RemoveGraph(gep_2_id.second));
-    }
+    GELOGI("[Jit]RemoveGraph %u from session %u", gep_2_id.second, inner_session_.GetSessionId());
+    GE_ASSERT_SUCCESS(inner_session_.RemoveGraph(gep_2_id.second));
   }
   geps_to_inner_ge_graph_id_.clear();
   compiled_ge_graph_id_.clear();
@@ -103,6 +101,7 @@ Status JitExecutor::Finalize() {
   device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
+
   return SUCCESS;
 }
 Status JitExecutor::Run(UserGraphExecution &&task) {

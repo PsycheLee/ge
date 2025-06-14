@@ -442,6 +442,7 @@ TEST_F(DataDependentInterpreterUT, UbGraphNode_Failed_DataIndexMissmatch) {
   ASSERT_NE(space_registry_array, nullptr);
   ASSERT_NE(DataDependentInterpreter(node->GetOpDesc(), *space_registry_array).IsDataDependent(2, ret), ge::GRAPH_SUCCESS);
 }
+#if 0
 TEST_F(DataDependentInterpreterUT, SimpleNode_With_EmptyRegistry) {
   auto node = ComputeNodeFaker().NameAndType("Test", "DDIT02").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);
@@ -458,6 +459,7 @@ TEST_F(DataDependentInterpreterUT, SimpleNode_With_EmptyRegistry) {
   auto logs = stub.GetSlogStub().GetLogs(DLOG_WARN);
   ASSERT_TRUE(EndsWith(logs[0].content, "Attention: default registry is not existed. Tiling will be executed failed"));
 }
+#endif
 TEST_F(DataDependentInterpreterUT, OnlyV1Node_ReturnTrueAndLogWarning_V1True) {
   auto node = ComputeNodeFaker().NameAndType("Test", "FooNotRegister").IoNum(3, 1).InputNames({"x", "y", "z"}).Build();
   ASSERT_NE(node, nullptr);

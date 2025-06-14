@@ -1901,7 +1901,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_with_symbols_value) {
   tile_op_desc->MutableInputDesc(1)->SetShape(GeShape({4}));
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3, 6}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
-  unpack_op_desc->AddRequiredAttr("num");
+  unpack_op_desc->AppendIrAttrName("num");
   AttrUtils::SetInt(unpack_op_desc, "num", 3);
   unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", 2);
@@ -1945,7 +1945,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_get_const_value_failed) {
   ASSERT_NE(cg, nullptr);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
-  unpack_op_desc->AddRequiredAttr("num");
+  unpack_op_desc->AppendIrAttrName("num");
   AttrUtils::SetInt(unpack_op_desc, "num", 3);
   unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", -1);
@@ -2005,7 +2005,7 @@ TEST_F(SymbolicShapeComputeST, test_unpack_with_const) {
   ASSERT_NE(cg, nullptr);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
-  unpack_op_desc->AddRequiredAttr("num");
+  unpack_op_desc->AppendIrAttrName("num");
   AttrUtils::SetInt(unpack_op_desc, "num", 3);
   unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", -1);

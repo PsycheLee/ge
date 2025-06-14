@@ -386,7 +386,7 @@ Status TbeOpTask::LaunchKernel(rtStream_t const stream) {
   bool is_soft_sync = false;
   if (AttrUtils::GetBool(op_desc_, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync) && is_soft_sync) {
     GE_CHECK_NOTNULL(op_);
-    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*op_, platform_infos_, *run_info_, *space_registries_),
+    GE_CHK_STATUS_RET(optiling::SoftSyncOpRtParseAndTiling(*op_, MutablePlatform(), *run_info_, *space_registries_),
                       "Recall tiling for soft sync op: %s failed.", op_desc_->GetName().c_str());
     GE_CHK_STATUS_RET(ExecutorUtils::AssembleReuseBinaryArgs(op_desc_, *run_info_, args_ex_), "Refresh Args failed.");
     GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(), "[Update][RunInfo] by tiling result failed.");
@@ -425,13 +425,12 @@ void TbeOpTask::SaveForL0ExceptionDump() {
 
 Status TbeOpTask::CalcTilingInfo() {
   GE_CHECK_NOTNULL(op_);
-  const auto ret = optiling::OpParaCalculateV2(*op_, *run_info_);
-  if (ret != GRAPH_SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Invoke][OpParaCalculate] failed, ret = %u.", ret);
-    REPORT_INNER_ERROR("E19999", "invoke OpParaCalculate failed, ret = %u.", ret);
-    return ACL_ERROR_GE_INTERNAL_ERROR;
+  if (optiling::EnableRt2Tiling(op_desc_)) {
+    GELOGI("EnableRt2Tiling for op: %s[%s]", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return optiling::AicoreRtParseAndTiling(*op_, GetPlatform(), *run_info_);
   }
-  return SUCCESS;
+  GELOGI("EnableOpParaCalculate(Rt1) for op: %s[%s]", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  return optiling::OpParaCalculateV2(*op_, *run_info_);
 }
 
 Status TbeOpTask::UpdateRunInfo() {

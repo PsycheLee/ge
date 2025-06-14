@@ -26,7 +26,7 @@ class MultiStreamL1Allocator : public DeviceMemAllocator {
         l2_stream_(l2_stream),
         all_l2_mem_pool_(all_l2_mem_pool),
         is_rt2_multi_thread_(false) {
-    if (IsEnableMultiThreadExecute()) {
+    if (IsEnableRmLaunchFreeEdge()) {
       is_rt2_multi_thread_ = true;
     }
   }

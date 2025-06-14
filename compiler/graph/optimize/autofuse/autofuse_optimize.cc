@@ -22,7 +22,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "mmpa/mmpa_api.h"
-#include "common/ge_call_wrapper.h"
+#include "common/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {
@@ -151,7 +151,7 @@ Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
 }
 }
 
-Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) {
+Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) const {
   // 临时方案：由于当前fe做了精度选择和格式选择分离后，当type不连续时，fe在精度选择接口中插入Cast调整type的逻辑改动工作量较大，
   // 此处GE先在自动融合前帮忙插入Cast算子，并在自动融合后，删除剩余的在自动融合前阶段插入的Cast算子，
   // fe重构时需要在fe实现此逻辑
@@ -163,14 +163,14 @@ Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) {
   return GRAPH_SUCCESS;
 }
 
-Status AutofuseOptimize::PostProcess(const ge::ComputeGraphPtr &compute_graph) {
+Status AutofuseOptimize::PostProcess(const ge::ComputeGraphPtr &compute_graph) const {
   GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   // 做完自动融合之后，需要删除剩余的在InsertCastForDataTypeUnconsistantNode接口插入的Cast算子
   GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(compute_graph));
   return GRAPH_SUCCESS;
 }
 
-Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
+Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) const {
   const char_t *enable_auto_fuse = nullptr;
   MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
   if (enable_auto_fuse == nullptr) {
@@ -185,10 +185,10 @@ Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std
   }
   GE_ASSERT_SUCCESS(PreProcess(compute_graph));
   PassManager graph_pass_for_autofuse;
-  GE_TIMESTAMP_START(Symbolize);
+  GE_TRACE_START(Symbolize);
   GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
                           compute_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
+  GE_COMPILE_TRACE_TIMESTAMP_END(Symbolize, "SymbolicShapeInference::Symbolize::" + compute_graph->GetName());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
 

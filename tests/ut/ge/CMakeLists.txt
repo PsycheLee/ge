@@ -75,6 +75,7 @@ include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/)
 include_directories(${AIR_CODE_DIR}/tests/framework/macro_utils)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR})
+include_directories(${ASCGEN_DIR}/inc)
 set(PARSER_SRC_FILES
     "${PARSER_DIR}/parser/common/op_map.cc"
     "${PARSER_DIR}/parser/common/pre_checker.cc"
@@ -1595,7 +1596,9 @@ add_library(ge_ut_common STATIC ${COMMON_SRC_FILES} ${COMPILER_COMMON_SRC_FILES}
 
 target_include_directories(ge_ut_common PRIVATE
     ${AIR_CODE_DIR}
-    ${ASCEND_INSTALL_PATH}/include)
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
 
 target_compile_definitions(ge_ut_common PRIVATE
     google=ascend_private
@@ -1742,7 +1745,9 @@ target_link_libraries(ge_build_common PRIVATE
 
 target_include_directories(ge_build_common PRIVATE
     ${AIR_CODE_DIR}
-    ${ASCEND_INSTALL_PATH}/include)
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
 
 # build graph pass common
 add_library(ge_pass_common STATIC
@@ -1788,7 +1793,9 @@ target_link_libraries(ge_pass_common PRIVATE
 add_library(ge_single_op STATIC ${SINGLE_OP_SRC_FILES} ${PROTO_HDRS})
 target_include_directories(ge_single_op PRIVATE
     ${AIR_CODE_DIR}/runtime/v2
-    ${ASCEND_INSTALL_PATH}/include)
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
 add_dependencies(ge_single_op ge)
 target_compile_definitions(ge_single_op PRIVATE
     intf_pub
@@ -1867,6 +1874,7 @@ target_include_directories(helper_ut_runtime PRIVATE
     ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
     ${AIR_CODE_DIR}/tests/ut/ge/runtime/stub
     ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
 )
 
 # ut binary
@@ -1891,7 +1899,9 @@ target_compile_definitions(ut_libge_multiparts_utest PRIVATE
 
 target_include_directories(ut_libge_multiparts_utest PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
-    ${ASCEND_INSTALL_PATH}/include)
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
 
 target_link_libraries(ut_libge_multiparts_utest
     intf_pub
@@ -1960,7 +1970,9 @@ target_compile_options(ut_libge_others_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION
 
 target_include_directories(ut_libge_others_utest PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
-    ${ASCEND_INSTALL_PATH}/include)
+    ${ASCEND_INSTALL_PATH}/include
+    ${ASCGEN_DIR}/inc
+)
 
 target_compile_definitions(ut_libge_others_utest PRIVATE
     $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
@@ -2063,6 +2075,7 @@ target_compile_definitions(ut_libge_distinct_load_utest PRIVATE
 
 target_include_directories(ut_libge_distinct_load_utest PRIVATE
     ${AIR_CODE_DIR}/base
+    ${ASCGEN_DIR}/inc
     ${AIR_CODE_DIR}/runtime
     ${AIR_CODE_DIR}/runtime/device/remote
     ${AIR_CODE_DIR}/runtime/communication/cluster
@@ -2104,6 +2117,7 @@ target_include_directories(ut_libge_helper_utest PRIVATE
         ${AIR_CODE_DIR}/tests/depends/runtime/src
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
         )
 
 target_compile_options(ut_libge_helper_utest PRIVATE -g ${AIR_COMMON_COMPILE_OPTION}
@@ -2154,7 +2168,9 @@ target_compile_definitions(ge_manual_test PRIVATE
 target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/base/ascgen-dev/autofuse
         ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta
-        ${ASCEND_INSTALL_PATH}/include)
+        ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
+)
 
 target_link_libraries(ge_manual_test
         intf_pub
@@ -2271,6 +2287,7 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${AIR_CODE_DIR}/tests/ut/ge/runtime/heterogeneous/
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
         )
 
 target_link_libraries(ut_llm_engine_utest
@@ -2315,6 +2332,7 @@ target_include_directories(ut_jit_execution PRIVATE
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
         ${AIR_CODE_DIR}/tests/st/stubs/utils
         ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
 )
 
 target_link_libraries(ut_jit_execution

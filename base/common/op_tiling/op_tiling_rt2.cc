@@ -496,13 +496,13 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
 
 
 void UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
-                     const std::string& key_op, ge::OpDesc::OpDescPtr op_desc) {
+                     const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc) {
   auto it = res.find(key_ini);
   if (it == res.end()) {
     return;
   }
   int64_t core_num = -1;
-  string core_num_str = "";
+  string core_num_str;
   int64_t core_num_ini = std::stoi(it->second);
   if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
     GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
@@ -547,7 +547,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   GE_ASSERT_NOTNULL(tiling_data);
   const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
   GE_ASSERT_NOTNULL(workspace_size);
-  std::string deterministic_str = "";
+  std::string deterministic_str;
   (void)ge::GetThreadLocalContext().GetOption(ge::DETERMINISTIC, deterministic_str);
   int32_t deterministic = deterministic_str == "1" ? 1 : 0;
   auto context_builder = gert::TilingContextBuilder();
@@ -625,11 +625,7 @@ static gert::KernelContextHolder DoTilingParse(
   const std::string tiling_parse_func_name("TilingParse");
   const auto tiling_parse_func =
       reinterpret_cast<TilingParse>(mmDlsym(handle, tiling_parse_func_name.c_str()));
-  if (tiling_parse_func == nullptr) {
-    gert::KernelContextHolder context_holder;
-    context_holder.context_ = nullptr;
-    return context_holder;
-  }
+  GE_ASSERT_NOTNULL(tiling_parse_func);
   auto autofuse_tiling_parse_context_holder = gert::KernelRunContextBuilder()
       .Inputs({reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos))})
       .Outputs({nullptr})
@@ -638,6 +634,23 @@ static gert::KernelContextHolder DoTilingParse(
   GE_ASSERT_NOTNULL(autofuse_tiling_parse_context);
   GE_ASSERT_SUCCESS(tiling_parse_func(reinterpret_cast<SymbolTilingParseContext *>(autofuse_tiling_parse_context)));
   return autofuse_tiling_parse_context_holder;
+}
+
+static void *DlopenAutofuseSo(const ge::OpDescPtr &op_desc) {
+  std::string tiling_so_path;
+  (void)ge::AttrUtils::GetStr(op_desc, "bin_file_path", tiling_so_path);
+  char_t real_path[MMPA_MAX_PATH] = {};
+  GELOGI("Get autofuse tiling so path: %s", tiling_so_path.c_str());
+  GE_ASSERT_TRUE(mmRealPath(tiling_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
+  return mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+}
+
+static void *GetTilingData(gert::KernelContextHolder &tiling_parse_holder) {
+  auto tiling_parse_context = tiling_parse_holder.GetKernelContext();
+  GE_ASSERT_NOTNULL(tiling_parse_context);
+  auto tiling_parse_data_av = tiling_parse_context->GetOutput(0U);
+  GE_ASSERT_NOTNULL(tiling_parse_data_av);
+  return tiling_parse_data_av->GetValue<void *>();
 }
 
 static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
@@ -662,23 +675,13 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   // 打开Autofuse so
   const auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  std::string tiling_so_path;
-  (void)ge::AttrUtils::GetStr(op_desc, "bin_file_path", tiling_so_path);
-  char real_path[MMPA_MAX_PATH] = {};
-  GELOGI("Get autofuse tiling so path: %s", tiling_so_path.c_str());
-  GE_ASSERT_TRUE(mmRealPath(tiling_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
-  auto handle = mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
+  auto handle = DlopenAutofuseSo(op_desc);
   GE_ASSERT_NOTNULL(handle);
 
-  // TilingParser todo 兼容上库，后续删除
   auto tiling_parse_context_holder = DoTilingParse(platform_infos, op_desc, handle);
-  if (tiling_parse_context_holder.context_ != nullptr) {
-    auto tiling_parse_data = tiling_parse_context_holder.context_->GetOutput(0U)->GetValue<void *>();
-    GE_ASSERT_NOTNULL(tiling_parse_data);
-    inputs_holder.emplace_back(tiling_parse_data);
-  } else {
-    inputs_holder.emplace_back(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)));
-  }
+  auto tiling_parse_data = GetTilingData(tiling_parse_context_holder);
+  GE_ASSERT_NOTNULL(tiling_parse_data);
+  inputs_holder.emplace_back(tiling_parse_data);
 
   // 构造输出
   std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
