@@ -2115,84 +2115,6 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
     return ge::SUCCESS;
 }
 
-Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-    (void)api_attr;
-    std::map<std::string, pair<std::string, std::string>> api_names = {
-        {"Max", {"WholeReduceMaxAdapt", "Max"}},
-        {"Min", {"WholeReduceMinAdapt", "Min"}},
-        {"Sum", {"WholeReduceSumAdapt", "Add"}},
-        {"Mean", {"WholeReduceMeanAdapt", "Add"}},
-    };
-    auto iter = api_names.find(api_name);
-    if (iter == api_names.end()) {
-        GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
-        return ge::FAILED;
-    }
-
-    auto& [reduce_func, binary_func] = iter->second;
-
-    auto x = inputs[0].get();
-    auto y = outputs[0].get();
-
-    auto m_pos = x.vectorized_axis_pos[0];
-    auto k_pos = x.vectorized_axis_pos[1];
-
-    stringstream ss;
-    std::string dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-      static_cast<int32_t>(y.dtype));
-    GELOGI("Tensor::DtypeName(y.dtype) == %s", dtype_name.c_str());
-    ss << "ReduceLast<"
-            << dtype_name << ", "
-            << reduce_func << ", "
-            << binary_func
-        << ">" << "("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-        << tpipe.tiler.Size(x.axis_size[m_pos]) << ", "
-        << tpipe.tiler.Size(x.axis_size[k_pos]) << ", "
-        << KernelUtils::SizeAlign() << "(" << tpipe.tiler.Size(x.axis_size[k_pos])
-        << ", 32 / sizeof(" << dtype_name << "))" << ", "
-        << tpipe.tmp_buf
-        << ");" << std::endl;
-    result = ss.str();
-    return ge::SUCCESS;
-}
-
-Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-    (void)api_attr;
-    (void)api_name;
-    auto x = inputs[0].get();
-    auto y = outputs[0].get();
-
-    auto m_pos = x.vectorized_axis_pos[0];
-    auto k_pos = x.vectorized_axis_pos[1];
-
-    stringstream ss;
-    std::string dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-      static_cast<int32_t>(y.dtype));
-    GELOGI("Tensor::DtypeName(y.dtype) ==  == %s", dtype_name.c_str());
-    ss << "uint32_t tmp_reduce_shape[] = {"
-    << tpipe.tiler.Size(x.axis_size[m_pos]) << ", "
-    << tpipe.tiler.Size(x.axis_size[k_pos]) << "};"
-    << std::endl;
-    ss << "ReduceProdExtend<"
-    << dtype_name << ", true>" << "("
-    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-    << tpipe.tmp_buf << ", "
-    << "tmp_reduce_shape, "
-    << "true"
-    << ");" << std::endl;
-    result = ss.str();
-    return ge::SUCCESS;
-}
-
 static void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst, bool is_tail = false) {
   std::stringstream first, first_actual, last, last_actual;
   first << "uint32_t " << (is_tail ? "first_tail" : "first") << " = ";
@@ -2262,11 +2184,40 @@ static bool isTilerLastReduceAxis(const Tensor &tensor) {
   return count == 1;
 }
 
+static bool IsNeedMultiReduce(const Tiler &tiler, const Tensor &tensor, ascir::AxisId axis_id) {
+  int64_t total_count = 0;
+  int64_t valid_count = 0;
+  std::function<void(ascir::AxisId)> recursive_functor = [&](ascir::AxisId id) {
+    Axis axis = tiler.GetAxis(id);
+    auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), id);
+    if (pos != tensor.axis.end()) {
+      size_t diff = pos - tensor.axis.begin();
+      total_count++;
+      valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+      return;
+    }
+    for (size_t i = 0; i < axis.from.size(); i++) {
+      auto from_axis = tiler.GetAxis(axis.from[i]);
+      bool need_recursive = from_axis.type != Axis::Type::kAxisTypeOriginal;
+      auto pos = std::find(tensor.axis.begin(), tensor.axis.end(), axis.from[i]);
+      if (pos != tensor.axis.end()) {
+        size_t diff = pos - tensor.axis.begin();
+        total_count++;
+        valid_count = tensor.axis_strides[diff] == Zero ? valid_count + 1 : valid_count;
+        return;
+      }
+      if (need_recursive) { for (size_t j = 0; j < from_axis.from.size(); j++) { recursive_functor(from_axis.from[j]); }}
+    }
+  };
+  recursive_functor(axis_id);
+  return total_count == valid_count;
+}
+
 Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   (void)api_attr;
-  std::map<std::string, std::pair<int, std::string>> reduce_not_sum_mapping = {
+  std::map<std::string, std::pair<int, std::string>> reduce_mapping = {
     {"Min", {ReduceOpType::kMin, "Min"}},
     {"Max", {ReduceOpType::kMax, "Max"}},
     {"Any", {ReduceOpType::kAny, "Max"}},
@@ -2275,8 +2226,8 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
     {"Prod", {ReduceOpType::kProd, "Mul"}},
     {"Mean", {ReduceOpType::kMean, "Add"}}
   };
-  auto iter = reduce_not_sum_mapping.find(api_name);
-  if (iter == reduce_not_sum_mapping.end()) {
+  auto iter = reduce_mapping.find(api_name);
+  if (iter == reduce_mapping.end()) {
       GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
       return ge::FAILED;
   }
@@ -2295,7 +2246,7 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(y.dtype));
-  GELOGI("Tensor::DtypeName(y.dtype) ==  == %s", dtype_name.c_str());
+  GELOGI("Tensor::DtypeName(y.dtype) == %s", dtype_name.c_str());
   std::string reduce_dim_a = "reduce_dim_a";
   if (x.isAr) {
     if (api_name == "Mean") {
@@ -2313,8 +2264,8 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
     }
   }
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
-  if (tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeTileOuter &&
-      tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeMerged) {
+  bool need_multi_reduce = IsNeedMultiReduce(tpipe.tiler, y, current_axis.back());
+  if (!need_multi_reduce) {
     if (api_name == "Sum" && dtype_name == "int32_t") {
       ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
           << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
@@ -2356,63 +2307,6 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
   return ge::SUCCESS;
 }
 
-Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                        std::string &result) {
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-
-  x.isAr = (y.vectorized_strides.back() == 0);
-  stringstream ss;
-
-  std::map<std::string, uint32_t> reduce_sum_mapping = {{"Sum", ReduceOpType::kSum}, {"Prod", ReduceOpType::kProd},
-                                                        {"Mean", ReduceOpType::kMean}};
-  auto iter = reduce_sum_mapping.find(api_name);
-  if (iter == reduce_sum_mapping.end()) {
-      GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
-      return ge::FAILED;
-  }
-  auto &type_value = iter->second;
-
-  std::unordered_map<bool, std::string> reduce_patten_map = {
-    {true, "AscendC::Pattern::Reduce::AR"},
-    {false, "AscendC::Pattern::Reduce::RA"}
-  };
-  std::string reduce_patten = reduce_patten_map[x.isAr];
-  std::string dtype_name;
-  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-                           static_cast<int32_t>(y.dtype));
-
-  if (!api_attr.isNumericReduce) {
-    bool is_tail_last = isTilerLastReduceAxis(y);
-    GetReduceMergedSize(tpipe, ss, x, y);
-    if (x.isAr) {
-      std::string is_tail_last_str = is_tail_last ? "true" : "false";
-      ss << "ReduceInit<" << dtype_name << ", " << type_value << ", " << is_tail_last_str << ">(" << x << "," << "first"
-         << "," << "last" << "," << "last_actual" << "," << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
-         << ");" << std::endl;
-      ss << "uint32_t reduce_shape[] = {" << "first_actual" << ", " << "last" << "};" << std::endl;
-    }
-  }
-
-  api_name = api_name == "Mean" ? "Sum" : api_name;
-  stringstream src_string;
-  if (api_attr.isTailBlock) {
-    src_string << "tempTensor, ";
-  } else {
-    src_string << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
-  }
-  ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_patten << ", " << "false" << ">"
-    << "(" << y << "[0], " << src_string.str()
-    << "tmp_buf[0], "
-    << "reduce_shape, "
-    << "true"
-    << ");" << std::endl;
-  ss << "pipe_barrier(PIPE_V);" << std::endl;
-  result = ss.str();
-  return ASCCOMMON_SUC;
-}
 
 static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
                        const std::vector<ascir::SizeExpr> &merge_gm_strides,
