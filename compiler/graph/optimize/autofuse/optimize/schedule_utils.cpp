@@ -199,6 +199,20 @@ bool ScheduleUtils::IsIntervalBroadcast(const std::vector<ge::Expression> &in_re
   return brc_cnt == api_support_brc_axes_cnt && in_repeats.size() <= api_support_vec_axes_cnt;
 }
 
+bool ScheduleUtils::IsTailAxisLessThan(const ascir::NodeView &node, const uint32_t value) {
+  GE_WARN_ASSERT(node != nullptr);
+  GE_WARN_ASSERT(!node->outputs().empty());
+  GE_WARN_ASSERT(!node->outputs[0].attr.repeats.empty());
+  const auto &tail_axis_size = node->outputs[0].attr.repeats.back();
+  if (!tail_axis_size.IsConstExpr()) {
+    return false;
+  }
+  uint32_t last_dim = 0;
+  GE_WARN_ASSERT(tail_axis_size.GetConstValue(last_dim));
+  uint32_t dsize = static_cast<uint32_t>(ge::GetSizeByDataType(node->outputs[0].attr.dtype));
+  return last_dim * dsize < value;
+}
+
 std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {
   std::vector<NodePtr> sequence;
   if (start_node == nullptr) {

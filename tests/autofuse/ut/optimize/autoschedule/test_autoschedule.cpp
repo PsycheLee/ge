@@ -3281,9 +3281,9 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_param_is_1_axis) {
 
 TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_broadcast");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto s0 = graph.CreateSizeVar(2);
+  auto s1 = graph.CreateSizeVar(3);
+  auto s2 = graph.CreateSizeVar(3);
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -3427,33 +3427,27 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs.size(), 2);
 
-  EXPECT_NE(impl_graphs[0].FindNode("brc0"), nullptr);
-  EXPECT_NE(impl_graphs[0].FindNode("brc2"), nullptr);
-  EXPECT_EQ(impl_graphs[0].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_EQ(impl_graphs[0].FindNode("brc2_remove_pad"), nullptr);
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[0])->GetAllNodesSize(), 14);
-
-  EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_NE(impl_graphs[2].FindNode("brc2_remove_pad"), nullptr);
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[2])->GetAllNodesSize(), 16);
-  const auto &impl1_remove_pad0 = impl_graphs[2].FindNode("brc0_remove_pad");
+  EXPECT_NE(impl_graphs[1].FindNode("brc0"), nullptr);
+  EXPECT_NE(impl_graphs[1].FindNode("brc2"), nullptr);
+  EXPECT_NE(impl_graphs[1].FindNode("brc0_remove_pad"), nullptr);
+  EXPECT_NE(impl_graphs[1].FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[1])->GetAllNodesSize(), 16);
+  const auto &impl1_remove_pad0 = impl_graphs[1].FindNode("brc0_remove_pad");
   EXPECT_EQ(impl1_remove_pad0->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc0");
   EXPECT_EQ(impl1_remove_pad0->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "add0");
-  const auto &impl1_remove_pad2 = impl_graphs[2].FindNode("brc2_remove_pad");
+  const auto &impl1_remove_pad2 = impl_graphs[1].FindNode("brc2_remove_pad");
   EXPECT_EQ(impl1_remove_pad2->GetAllInDataAnchorsSize(), 1);
   EXPECT_EQ(impl1_remove_pad2->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc2");
   EXPECT_EQ(impl1_remove_pad2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "mul0");
 
-  EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
-  EXPECT_EQ(impl_graphs[1].FindNode("brc2"), nullptr);
-  EXPECT_EQ(impl_graphs[1].FindNode("brc0_remove_pad"), nullptr);
-  EXPECT_EQ(impl_graphs[1].FindNode("brc2_remove_pad"), nullptr);
-  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[1])->GetAllNodesSize(), 12);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc2"), nullptr);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc0_remove_pad"), nullptr);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc2_remove_pad"), nullptr);
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[0])->GetAllNodesSize(), 12);
 }
 
 TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_reduce) {

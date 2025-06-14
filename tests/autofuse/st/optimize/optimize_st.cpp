@@ -2034,9 +2034,9 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Multi_Out_Success) {
 TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   ge::AscGraph graph("ScalarBroadcastOptimization_Api_Not_Support_Scalar");
 
-  auto s0 = graph.CreateSizeVar(4);
-  auto s1 = graph.CreateSizeVar(5);
-  auto s2 = graph.CreateSizeVar(6);
+  auto s0 = graph.CreateSizeVar("4");
+  auto s1 = graph.CreateSizeVar("5");
+  auto s2 = graph.CreateSizeVar("6");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
@@ -2146,7 +2146,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Gt_Int32_Not_Support_Scalar) {
 
   auto s0 = graph.CreateSizeVar(4);
   auto s1 = graph.CreateSizeVar(5);
-  auto s2 = graph.CreateSizeVar(6);
+  auto s2 = graph.CreateSizeVar(12);
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
@@ -2680,14 +2680,14 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed) {
   EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 5UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 3UL);
 
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(
       fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0]);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
-  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_NE(compute_graph->FindNode("add"), nullptr);
   EXPECT_NE(compute_graph->FindNode("le"), nullptr);
 }

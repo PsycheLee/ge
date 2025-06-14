@@ -941,18 +941,18 @@ bool LastAxisIsReduce(AxisGroup &axes_group) {
 /**
  * 为不需要vector stride 32B对齐的场景，单独生成TilingCase
  */
-Status AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                                            std::vector<ascir::ImplGraph> &unaligned_graphs) const {
+bool AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+                                          std::vector<ascir::ImplGraph> &unaligned_graphs) const {
   const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_unaligned";
   ascir::Graph optimized_tiling_case_graph(name.c_str());
   GE_ASSERT_TRUE(optimized_tiling_case_graph.CopyFrom(optimized_graph));
   if (Scheduler::UnAlignTilingCase(optimized_tiling_case_graph) == ge::SUCCESS) {
     unaligned_graphs.emplace_back(optimized_tiling_case_graph);
     GELOGI("Gen unaligned tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
-  } else {
-    GELOGI("Gen unaligned tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+    return true;
   }
-  return ge::SUCCESS;
+  GELOGI("Gen unaligned tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+  return false;
 }
 
 Status AutoSchedule::DoAutoSchedule() {
@@ -976,23 +976,23 @@ Status AutoSchedule::DoAutoSchedule() {
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
 
-  bool not_need_align = ScheduleUtils::NotNeedAlignVectorStride(graph_);
+  bool need_unalign = ScheduleUtils::NotNeedAlignVectorStride(graph_);
   std::vector<ascir::ImplGraph> unaligned_graphs;
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     GE_ASSERT_TRUE(optimize_graph.CopyFrom(graph_));
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
-    this->sch_graphs_.emplace_back(optimize_graph);
+
     // 为不需要vector stride 32B对齐的场景，单独生成TilingCase
-    if (not_need_align) {
-      auto num_unaligned_graphs = unaligned_graphs.size();
-      GE_CHK_STATUS_RET(GenUnalignedTilingCase(optimize_graph, tiling_case, unaligned_graphs));
-      if ((unaligned_graphs.size() != num_unaligned_graphs) && IsUnalignedCaseAlwaysBetter(unaligned_graphs.back())) {
-        GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
-               unaligned_graphs.back().GetName().c_str(), sch_graphs_.back().GetName().c_str());
-        this->sch_graphs_.pop_back();
-      }
+    if (need_unalign && GenUnalignedTilingCase(optimize_graph, tiling_case, unaligned_graphs) &&
+        IsUnalignedCaseAlwaysBetter(unaligned_graphs.back())) {
+      // 如果成功生成非对齐模板并且非对齐模板性能一定比原模板好，则不生成原模板
+      GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
+               unaligned_graphs.back().GetName().c_str(), optimize_graph.GetName().c_str());
+    } else {
+      // 否则需要生成原模板
+      this->sch_graphs_.emplace_back(optimize_graph);
     }
   }
   // 把非对齐TilingCase放到原TilingCase之后，便于定位分析问题
@@ -1002,13 +1002,21 @@ Status AutoSchedule::DoAutoSchedule() {
 }
 
 bool AutoSchedule::IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case) {
+  // 场景1：有Concat节点并且没有RemovePad节点，此时一定是Concat小尾轴场景，所以一定走非对齐模板
   auto has_concat_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(unaligned_case) != nullptr;
   bool has_remove_pad_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::RemovePad>(unaligned_case) != nullptr;
-  bool always_better = false;
   if (has_concat_node && (!has_remove_pad_node)) {
     GELOGI("[%s] has concat node, and unaligned graph does not have RemovePad", unaligned_case.GetName().c_str());
-    always_better = true;
+    return true;
   }
-  return always_better;
+
+  // 场景2：静态shape，尾轴小于32B，一定走非对齐模板
+  auto store_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Store>(unaligned_case);
+  if (ScheduleUtils::IsTailAxisLessThan(store_node, kAlignWidth)) {
+    GELOGI("Graph[%s] Store[%s] tail axis size < 32Bytes.", unaligned_case.GetName().c_str(), store_node->GetNamePtr());
+    return true;
+  }
+
+  return false;
 }
 }  // namespace optimize::autoschedule

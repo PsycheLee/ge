@@ -114,7 +114,7 @@ class AutoSchedule {
   Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
-  Status GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+  bool GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
                                 std::vector<ascir::ImplGraph> &unaligned_graphs) const;
   static bool IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case);
 
