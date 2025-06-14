@@ -72,6 +72,7 @@ class Optimizer {
 
   Status GraphPass(ascir::ImplGraph &impl_graph) const;
   Status MergeContinuousAxis(ascir::ImplGraph &impl_graph) const;
+  Status AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) const;
   // 一些算子再内存是连续的，但是合轴时需要当成非连续去处理
   static Status GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);

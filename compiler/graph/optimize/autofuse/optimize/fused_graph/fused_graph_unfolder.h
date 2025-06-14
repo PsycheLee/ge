@@ -50,6 +50,7 @@ class FusedGraphUnfolder {
 
   static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
                                     const std::vector<ge::AxisId> &loop_axis_ids,
+                                    const ConcatDimAxisMap &repeat_to_axis_id,
                                     const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
                                     const size_t concat_dim);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,

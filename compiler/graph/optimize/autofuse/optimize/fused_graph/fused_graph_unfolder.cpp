@@ -510,8 +510,8 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
     if (&iter.second != concat_graph) {
-      GE_ASSERT_SUCCESS(
-          ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, seen_graph_to_changed_axis_id, concat_dim));
+      GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, loop_axis_ids, repeat_to_axis_id,
+                                            seen_graph_to_changed_axis_id, concat_dim));
     }
   }
 
@@ -575,24 +575,28 @@ Status FusedGraphUnfolder::MarkAllInputAxisId(ge::Node *concat_input_node,
 
 Status FusedGraphUnfolder::ApplyMergedLoopAxis(
     const ge::AscGraph &graph, const std::vector<ge::AxisPtr> &new_loop_axes,
-    const std::vector<ge::AxisId> &loop_axis_ids,
+    const std::vector<ge::AxisId> &loop_axis_ids, const ConcatDimAxisMap &repeat_to_axis_id,
     const std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id, const size_t concat_dim) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   const auto graph_attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   bool need_expand = false;
-  const auto it = seen_graph_to_changed_axis_id.find(&graph);
-  GE_ASSERT_TRUE(it != seen_graph_to_changed_axis_id.end(), "Graph [%s] has not been set with new axis id.",
-                 graph.GetName().c_str());
-
   std::vector<int64_t> graph_loop_axis_ids = loop_axis_ids;
-  graph_loop_axis_ids[concat_dim] = it->second;
-  auto old_axis_size = graph_attr->axis.size();
-  if (old_axis_size != loop_axis_ids.size()) {
-    GE_ASSERT_TRUE(old_axis_size + 1UL == loop_axis_ids.size(), "Only Expand 1 dim and pack is supported");
-    // expand dim scene
+  auto old_axis = graph_attr->axis;
+  if (old_axis.size() == loop_axis_ids.size()) {
+    const auto iter = repeat_to_axis_id.find(old_axis[concat_dim]->size);
+    GE_ASSERT_TRUE(iter != repeat_to_axis_id.end(), "Graph [%s] has invalid size:[%s].", graph.GetName().c_str(),
+                   ge::SymbolicUtils::ToString(old_axis[concat_dim]->size).c_str());
+    graph_loop_axis_ids[concat_dim] = iter->second;
+  } else {
+    // 补轴场景只支持补concat_dim轴
     need_expand = true;
+    GE_ASSERT_TRUE(old_axis.size() + 1UL == loop_axis_ids.size(), "Only expand concat_dim axis is supported.");
+    const auto it = seen_graph_to_changed_axis_id.find(&graph);
+    GE_ASSERT_TRUE(it != seen_graph_to_changed_axis_id.end(), "Graph [%s] has not been set with new axis id.",
+                   graph.GetName().c_str());
+    graph_loop_axis_ids[concat_dim] = it->second;
   }
   graph_attr->axis = new_loop_axes;
 

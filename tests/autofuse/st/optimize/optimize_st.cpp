@@ -122,7 +122,6 @@ ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
 
   return builder.GetGraph();
 }
-
 /**
  *         NetOutput
  *            |
@@ -971,6 +970,75 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   y.ir_attr.SetIndex(0);
 }
 
+void CreatSingleConcatAscGraph(ge::AscGraph &graph) {
+  auto s0 = Symbol(32);
+  auto s1 = Symbol(3);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data0("concat_data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id};
+  *data0.y.axis = {z0.id, z1.id};
+  *data0.y.repeats = {s0, ge::sym::kSymbolOne};
+  *data0.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Load load0("concat_load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, ge::sym::kSymbolOne};
+  *load0.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Data data1("concat_data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.attr.sched.axis = {z0.id, z1.id};
+  *data1.y.axis = {z0.id, z1.id};
+  *data1.y.repeats = {s0, ge::sym::kSymbolOne};
+  *data1.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Load load1("concat_load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, ge::sym::kSymbolOne};
+  *load1.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Data data2("concat_data2", graph);
+  data2.ir_attr.SetIndex(2);
+  data2.attr.sched.axis = {z0.id, z1.id};
+  *data2.y.axis = {z0.id, z1.id};
+  *data2.y.repeats = {s0, ge::sym::kSymbolOne};
+  *data2.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Load load2("concat_load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id};
+  *load2.y.axis = {z0.id, z1.id};
+  *load2.y.repeats = {s0, ge::sym::kSymbolOne};
+  *load2.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load0.y, load1.y, load2.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1};
+  *concat.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Store store("concat_store");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Output y("concat_out");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+}
+
 /**
  *                   store
  *                     |
@@ -1463,6 +1531,66 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   EXPECT_EQ(broadcast1_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, ((2 * s2) + s1), ");
   EXPECT_EQ(broadcast1_strides,
             "(((2 * s2) + s1) * z0Tb_size * z0t_size), (((2 * s2) + s1) * z0t_size), ((2 * s2) + s1), 1, ");
+  EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
+}
+
+TEST_F(OptimizerSt, TestSingleConcatGraph_OptimizeSuccess) {
+  auto builder = GraphBuilder("test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+  auto ascg1 = builder.AddNode("ascbc1", "AscGraph", 3, 1);
+  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
+  builder.AddDataEdge(data0, 0, ascg1, 0);
+  builder.AddDataEdge(data1, 0, ascg1, 1);
+  builder.AddDataEdge(data2, 0, ascg1, 2);
+  builder.AddDataEdge(ascg1, 0, netoutput1, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  ASSERT_NE(compute_graph, nullptr);
+
+  auto ascbc1 = compute_graph->FindNode("ascbc1");
+  ge::AscGraph concat_sub_graph("concat");
+
+  CreatSingleConcatAscGraph(concat_sub_graph);
+  std::string add_graph_str1;
+  ge::AscGraphUtils::SerializeToReadable(concat_sub_graph, add_graph_str1);
+  ge::AttrUtils::SetStr(ascbc1->GetOpDescBarePtr(), "ascgraph", add_graph_str1);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.input_nodes.size(), 3UL);
+  EXPECT_EQ(fused_scheduled_result.output_nodes.size(), 1UL);
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto ascbc_1 = impl_graph.FindNode("ascbc1");
+  EXPECT_EQ(ascbc_1, nullptr);
+  // load0
+  std::string load0_repeats = RepeatsToStr(impl_graph, "concat_load0");
+  std::string load0_strides = StridesToStr(impl_graph, "concat_load0");
+  std::string load0_axes = AxisToStr(impl_graph, "concat_load0");
+  EXPECT_EQ(load0_repeats, "(32 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, ");
+  EXPECT_EQ(load0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 1, ");
+  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1_0, ");
+
+  // concat
+  std::string max0_repeats = RepeatsToStr(impl_graph, "concat");
+  std::string max0_strides = StridesToStr(impl_graph, "concat");
+  std::string max0_axes = AxisToStr(impl_graph, "concat");
+  EXPECT_EQ(max0_repeats, "(32 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 3, ");
+  EXPECT_EQ(max0_strides, "(3 * z0Tb_size * z0t_size), (3 * z0t_size), 3, 1, ");
+  EXPECT_EQ(max0_axes, "z0TB, z0Tb, z0t, z1, ");
+
+  // store
+  std::string broadcast1_repeats = RepeatsToStr(impl_graph, "concat_store");
+  std::string broadcast1_strides = StridesToStr(impl_graph, "concat_store");
+  std::string broadcast1_axes = AxisToStr(impl_graph, "concat_store");
+  EXPECT_EQ(broadcast1_repeats, "(32 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 3, ");
+  EXPECT_EQ(broadcast1_strides, "(3 * z0Tb_size * z0t_size), (3 * z0t_size), 3, 1, ");
   EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
 }
 
