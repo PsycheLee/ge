@@ -542,16 +542,15 @@ Status TransVarDataUtils::CopyVarData(const ComputeGraphPtr &compute_graph, cons
     return FAILED;
   }
 
-  std::string cp_from_node;
   bool copy_value = false;
   for (const auto &node : variable_nodes) {
     GE_IF_BOOL_EXEC(((node->GetOpDesc() == nullptr) || (node->GetOpDesc()->GetType() != VARIABLE)), continue);
-    GE_IF_BOOL_EXEC(ge::AttrUtils::GetStr(node->GetOpDesc(), "_copy_from_var_node", cp_from_node),
-                    GELOGI("Get original type of cp_from_node"));
-    if (cp_from_node.length() != 0U) {
+    auto cp_from_node = ge::AttrUtils::GetStr(node->GetOpDesc(), "_copy_from_var_node");
+    if ((cp_from_node != nullptr) && (cp_from_node->length() != 0U)) {
+      GELOGI("Get original type of cp_from_node");
       (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_copy_value", copy_value);  // no need to check value
       if (!copy_value) {
-        const auto src_node = compute_graph->FindNode(cp_from_node);
+        const auto src_node = compute_graph->FindNode(*cp_from_node);
         GE_CHECK_NOTNULL(src_node);
         GELOGI("current_var_node__: [%s] copy_from_var_node__: [%s].", node->GetName().c_str(),
                src_node->GetName().c_str());
