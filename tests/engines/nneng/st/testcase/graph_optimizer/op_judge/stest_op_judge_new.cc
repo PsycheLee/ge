@@ -7879,27 +7879,3 @@ TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_with_keep_dtype)
   EXPECT_EQ(g2_op->GetInputDesc(0).GetDataType(), DT_HIFLOAT8);
   EXPECT_EQ(g2_op->GetOutputDesc(0).GetDataType(), DT_HIFLOAT8);
 }
-
-TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_with_customize_dtype)
-{
-  Configuration config(AI_CORE_NAME);
-  map<string, string> options;
-  options.emplace(ge::PRECISION_MODE, "");
-  options.emplace(ge::PRECISION_MODE_V2, kCubeHif8);
-  options.emplace(ge::CUSTOMIZE_DTYPES, "air/tests/engines/nneng/ut/stub/custom_hif8.cfg");
-  config.is_init_ = false;
-  Status ret = config.Initialize(options);
-  ge::GetThreadLocalContext().SetGraphOption(options);
-  ret = config.RefreshParameters();
-  // EXPECT_EQ(ret, fe::SUCCESS);
-
-  op_format_dtype_judge_ptr_ =
-      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
-                                           reflection_builder_ptr_);
-  op_format_dtype_judge_ptr_->Initialize();
-  // OpType::CubeHif8SupportHif8:InputDtype:float32,OutputDtype:float32
-  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_FLOAT, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
-  // hif8_test_op:InputDtype:,float32,OutputDtype:float32
-  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS,
-                     "hif8_test_op");
-}

@@ -1219,13 +1219,12 @@ Status GraphFusion::RunBuiltInFusionByType(ge::ComputeGraph &graph, GraphFusionP
 
   // 1. get all create_fns
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
-    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
-      continue;
-    }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
     Status ret = SUCCESS;
     if (pass_or_rule.method == PASS_METHOD && pass_type_curr == pass_type) {
+      if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
+        continue;
+      }
       // 2. run each pass
       int32_t priority = FusionPriorityManager::GetRealPriority(pass_or_rule.priority);
       if (priority < CUSTOM_PASS_PRIORITY_MIN) {
