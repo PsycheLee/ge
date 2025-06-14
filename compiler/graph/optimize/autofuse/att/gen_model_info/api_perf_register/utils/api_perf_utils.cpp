@@ -130,9 +130,7 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
   return ge::SUCCESS;
 }
 
-ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, 
-                       std::map<PipeType, Expr> &res,
-                       std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
     input.data_type = node_info.input_dtype;
@@ -153,11 +151,10 @@ ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op,
     InitTensorDefaultStride(node_info.dims, output.strides);
     std::vector<TensorShapeInfo> input_shapes = {input};
     std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res, tenary_ops);
+    return op(input_shapes, output_shapes, node, res);
 }
 
-ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, std::map<PipeType, Expr> &res,
-                      std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
     input.data_type = node_info.input_dtype;
@@ -167,12 +164,12 @@ ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, std::map<Pi
     output.dims = node_info.dims;
     std::vector<TensorShapeInfo> input_shapes = {input, input};
     std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res, tenary_ops);
+    return op(input_shapes, output_shapes, node, res);
 }
 
-Expr GetPipeCost(const std::map<PipeType, Expr> &pipe_cost, const PipeType &pipe_type) {
-    auto iter = pipe_cost.find(pipe_type);
-    if (iter != pipe_cost.end()) {
+Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type) {
+    auto iter = perf_res.pipe_res.find(pipe_type);
+    if (iter != perf_res.pipe_res.end()) {
         return iter->second;
     } else {
         return ge::sym::kSymbolZero;

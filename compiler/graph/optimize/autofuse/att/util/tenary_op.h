@@ -27,25 +27,25 @@ enum class CondType : int32_t {
 
 class IfCase {
  public:
-  explicit IfCase(const Expr &exp) : expr(exp) {}
+  explicit IfCase(const Expr &exp) : expr_(exp) {}
   IfCase(const CondType &type_cond, const Expr &left_cond,
         const Expr &right_cond, std::shared_ptr<IfCase> &&if_case_a,
-        std::shared_ptr<IfCase> &&if_case_b) : cond_type(type_cond), cond_left(left_cond),
-        cond_right(right_cond) {
-    choice_a = std::move(if_case_a);
-    choice_b = std::move(if_case_b);
+        std::shared_ptr<IfCase> &&if_case_b) : cond_type_(type_cond), cond_left_(left_cond),
+        cond_right_(right_cond) {
+    choice_a_ = std::move(if_case_a);
+    choice_b_ = std::move(if_case_b);
   }
   std::string GetStr() const;
   std::shared_ptr<IfCase> DeepCopy() const;
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void GetUsedArgs(std::vector<Expr> &used_args);
  private:
-  CondType cond_type;
-  Expr cond_left;
-  Expr cond_right;
-  Expr expr;
-  std::shared_ptr<IfCase> choice_a;
-  std::shared_ptr<IfCase> choice_b;
+  CondType cond_type_;
+  Expr cond_left_;
+  Expr cond_right_;
+  Expr expr_;
+  std::shared_ptr<IfCase> choice_a_;
+  std::shared_ptr<IfCase> choice_b_;
 };
 
 class TenaryOp {

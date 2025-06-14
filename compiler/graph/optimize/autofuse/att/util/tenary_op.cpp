@@ -25,51 +25,51 @@ void AddUsedArgs(const Expr &expr, std::vector<Expr> &used_args) {
 }  // namespace
 
 std::string IfCase::GetStr() const {
-  if (choice_b == nullptr) {
-    return Str(expr);
+  if (choice_b_ == nullptr) {
+    return Str(expr_);
   } else {
     std::string cond_str;
-    if (cond_type == CondType::K_EQ) {
-      cond_str = "IsEqual(" + Str(cond_left) + ", " + Str(cond_right) + ")";
-    } else if (cond_type == CondType::K_LT) {
-      cond_str = Str(cond_left) + " < " + Str(cond_right);
-    } else if (cond_type == CondType::K_GT) {
-      cond_str = Str(cond_left) + " > " + Str(cond_right);
-    } else if (cond_type == CondType::K_GE) {
-      cond_str = Str(cond_left) + " <= " + Str(cond_right);
-    } else if (cond_type == CondType::K_LE) {
-      cond_str = Str(cond_left) + " >= " + Str(cond_right);
+    if (cond_type_ == CondType::K_EQ) {
+      cond_str = "IsEqual(" + Str(cond_left_) + ", " + Str(cond_right_) + ")";
+    } else if (cond_type_ == CondType::K_LT) {
+      cond_str = Str(cond_left_) + " < " + Str(cond_right_);
+    } else if (cond_type_ == CondType::K_GT) {
+      cond_str = Str(cond_left_) + " > " + Str(cond_right_);
+    } else if (cond_type_ == CondType::K_GE) {
+      cond_str = Str(cond_left_) + " <= " + Str(cond_right_);
+    } else if (cond_type_ == CondType::K_LE) {
+      cond_str = Str(cond_left_) + " >= " + Str(cond_right_);
     }
-    return "TenaryOp(" + cond_str + ", " + choice_a->GetStr() + ", " + choice_b->GetStr() + ")";
+    return "TenaryOp(" + cond_str + ", " + choice_a_->GetStr() + ", " + choice_b_->GetStr() + ")";
   }
 }
 
 void IfCase::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
-  if (choice_b != nullptr) {
-    cond_left = cond_left.Replace(replace_vars);
-    cond_right = cond_right.Replace(replace_vars);
-    choice_a->Replace(replace_vars);
-    choice_b->Replace(replace_vars);
+  if (choice_b_ != nullptr) {
+    cond_left_ = cond_left_.Replace(replace_vars);
+    cond_right_ = cond_right_.Replace(replace_vars);
+    choice_a_->Replace(replace_vars);
+    choice_b_->Replace(replace_vars);
   } else {
-    expr = expr.Replace(replace_vars);
+    expr_ = expr_.Replace(replace_vars);
   }
 }
 
 std::shared_ptr<IfCase> IfCase::DeepCopy() const {
-  if (choice_b == nullptr) {
-    return std::make_shared<IfCase>(expr);
+  if (choice_b_ == nullptr) {
+    return std::make_shared<IfCase>(expr_);
   }
-  return std::make_shared<IfCase>(cond_type, cond_left, cond_right, choice_a->DeepCopy(), choice_b->DeepCopy());
+  return std::make_shared<IfCase>(cond_type_, cond_left_, cond_right_, choice_a_->DeepCopy(), choice_b_->DeepCopy());
 }
 
 void IfCase::GetUsedArgs(std::vector<Expr> &used_args) {
-  if (choice_b != nullptr) {
-    AddUsedArgs(cond_left, used_args);
-    AddUsedArgs(cond_right, used_args);
-    choice_a->GetUsedArgs(used_args);
-    choice_b->GetUsedArgs(used_args);
+  if (choice_b_ != nullptr) {
+    AddUsedArgs(cond_left_, used_args);
+    AddUsedArgs(cond_right_, used_args);
+    choice_a_->GetUsedArgs(used_args);
+    choice_b_->GetUsedArgs(used_args);
   } else {
-    AddUsedArgs(expr, used_args);
+    AddUsedArgs(expr_, used_args);
   }
 }
 

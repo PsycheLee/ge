@@ -41,6 +41,25 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
     break;
   }
 }
+
+ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  for (const auto &pair : perf_res.tenary_ops) {
+    tenary_ops[pair.first] = pair.second;
+  }
+  for (const auto &pair : perf_res.pipe_res) {
+    node_perf[pair.first] = pair.second;
+    std::string perf_name = node.node_ptr->GetName() + "_" + PipeType2Str.at(pair.first) + "_perf";
+    Expr perf_expr = CreateExpr(perf_name.c_str());
+    auto iter = perf_res.tenary_ops.find(pair.second);
+    if (iter != perf_res.tenary_ops.end()) {
+      tenary_ops[perf_expr] = iter->second;
+    } else {
+      tenary_ops[perf_expr] = TenaryOp(pair.second);
+    }
+    tenary_ops[perf_expr].SetVariable(perf_expr);
+  }
+  return ge::SUCCESS;
+}
 }
 
 ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
@@ -101,9 +120,11 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
     perf_func = EvalCosts::Instance().GetFunc(node_unit);
   }
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
-  if (perf_func(inputs, outputs, node.node_ptr, node_perf, tenary_ops) != ge::SUCCESS) {
+  PerfOutputInfo perf_res;
+  if (perf_func(inputs, outputs, node.node_ptr, perf_res) != ge::SUCCESS) {
     node_perf.clear();
   }
+  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops));
   return ge::SUCCESS;
 }
 
@@ -124,7 +145,10 @@ ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeTy
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
-  return perf_func(inputs, outputs, node.node_ptr, node_perf, tenary_ops);
+  PerfOutputInfo perf_res;
+  GE_ASSERT_SUCCESS(perf_func(inputs, outputs, node.node_ptr, perf_res));
+  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops));
+  return ge::SUCCESS;
 }
 
 // 如果node类型是data且输入tensor是gm，此时如果tensor有stride==0情况就认为数据来源是L2, broadcast场景

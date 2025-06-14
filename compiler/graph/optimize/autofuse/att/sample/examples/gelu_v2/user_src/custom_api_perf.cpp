@@ -23,8 +23,7 @@ constexpr char kVfCall2[] = "VfCall2";
 ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
               const std::vector<TensorShapeInfo> &output_shapes,
               const ge::AscNodePtr &node,
-              std::map<PipeType, Expr> &pipe_res,
-              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+              PerfOutputInfo &perf_res) {
  (void)output_shapes;
  (void)node;
  Expr t = CreateExpr(4232.45f);
@@ -38,15 +37,14 @@ ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
  auto cycles = ge::sym::Div(dim_product, t);
  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
  cycles = ge::sym::Mul(cycles, weight);
- pipe_res[PipeType::AICORE_VEC] = ge::sym::Add(cycles, h);
+ perf_res.pipe_res[PipeType::AICORE_VEC] = ge::sym::Add(cycles, h);
  return ge::SUCCESS;
 }
 
 ge::Status VfCall2Compute(const std::vector<TensorShapeInfo> &input_shapes,
               const std::vector<TensorShapeInfo> &output_shapes,
               const ge::AscNodePtr &node,
-              std::map<PipeType, Expr> &pipe_res,
-              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+              PerfOutputInfo &perf_res) {
  (void)output_shapes;
  (void)node;
  Expr t = CreateExpr(4232.45f);
@@ -54,7 +52,7 @@ ge::Status VfCall2Compute(const std::vector<TensorShapeInfo> &input_shapes,
  auto dims = input_shapes[0].dims;
  Expr dim_product = std::accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr &a, Expr &b) { return ge::sym::Mul(a, b);});
  auto cycles = ge::sym::Mul(dim_product, t);
- pipe_res[PipeType::AICORE_VEC] = ge::sym::Add(cycles, h);
+ perf_res.pipe_res[PipeType::AICORE_VEC] = ge::sym::Add(cycles, h);
  return ge::SUCCESS;
 }
 

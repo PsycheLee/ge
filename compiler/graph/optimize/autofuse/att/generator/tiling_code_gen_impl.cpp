@@ -295,6 +295,13 @@
      }
    }
  }
+
+ bool CheckPerf(const std::string suffix, const std::string &var_name) {
+   if (var_name.length() < suffix.length()) {
+     return false;
+   }
+   return var_name.substr(var_name.length() - suffix.length()) == suffix;
+ }
  }  // namespace
  inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
                                  std::set<std::string> &tiling_data_vars,
@@ -1774,7 +1781,10 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    if (!variable_tenary_op.empty()) {
     annotations += " Exe time & Perf time used for tiling case " + tiling_id + " is:\n";
     for (const auto &pair : variable_tenary_op) {
-      annotations += "  " + Str(pair.first) + ":" + Str(pair.second) + "\n";
+      std::string variable_name = Str(pair.first);
+      if (CheckPerf("_perf", variable_name) || CheckPerf("_exe_time", variable_name)) {
+        annotations += "  " + variable_name + ":" + Str(pair.second) + "\n";
+      }
     }
    }
    if (!annotations.empty()) {

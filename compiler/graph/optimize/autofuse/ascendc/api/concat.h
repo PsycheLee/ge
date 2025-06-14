@@ -688,19 +688,9 @@ inline __aicore__ void ConcatExtendProcess(const ConcatParams<T, dimSize> &dst,
       }
 
       // 当输入的列比较小时，走多输入合并转置流程
-      if (sizeof(T) == kOneByte) {
-        MultipleInputsMergeConcat<T, kMergedDimNum, inputNum>(dst, srcs,
-          currColumnCnt, tmp_buf1, max_column, i, sub_input_cnt, sub_column_cnt);
-          currColumnCnt += sub_column_cnt;
-      } else {
-        MultipleInputsCopyThenTrans<T, kMergedDimNum, inputNum>(dst, srcs,
-          currColumnCnt, tmp_buf1, max_column, i, sub_input_cnt, sub_column_cnt);
-          currColumnCnt += sub_column_cnt;
-      }
-
-      if (sub_input_cnt == 0) {
-        break;
-      }
+      MultipleInputsMergeConcat<T, kMergedDimNum, inputNum>(dst, srcs,
+        currColumnCnt, tmp_buf1, max_column, i, sub_input_cnt, sub_column_cnt);
+      currColumnCnt += sub_column_cnt;
     }
   }
 }

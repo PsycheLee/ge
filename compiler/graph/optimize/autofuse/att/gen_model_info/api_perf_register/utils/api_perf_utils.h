@@ -62,21 +62,23 @@ namespace att {
   }
  };
 
+ struct PerfOutputInfo {
+  std::map<PipeType, Expr> pipe_res;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+ };
+
  using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
   const std::vector<TensorShapeInfo> &output_shapes,
   const ge::AscNodePtr &node,
-  std::map<PipeType, Expr> &res,
-  std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+  PerfOutputInfo &res);
 
  using Func = ge::Status (*)(const std::map<std::string, float> &param_map,
   const std::vector<Expr> &dims, Expr &res);
 
  ge::Status GetPerf(const std::string &optype, const std::string &input, const std::string &output, const std::vector<Expr> &dims, Expr &res);
- ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, std::map<PipeType, Expr> &res,
-    std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
- ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, std::map<PipeType, Expr> &res,
-    std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
- Expr GetPipeCost(const std::map<PipeType, Expr> &pipe_cost, const PipeType &pipe_type);
+ ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res);
+ ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res);
+ Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
  
