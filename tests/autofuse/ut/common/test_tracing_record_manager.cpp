@@ -27,7 +27,7 @@ class TracingRecordManagerUTest: public testing::Test {
   }
   void TearDown() override {
     for (int32_t i = 0; i < (static_cast<int32_t>(TracingModule::kTracingModuleEnd) - 1); ++i) {
-      TracingRecorderManager::Instance().Report(static_cast<TracingModule>(i));
+      ReportTracingRecordDuration(static_cast<TracingModule>(i));
     }
   }
 };
@@ -58,6 +58,11 @@ TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDuration) {
 }
 
 TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDurationInvalid) {
+  TracingRecorder invalid_recorder(ge::TracingModule::kTracingModuleEnd);
+  // 非法模块可以正常初始化
+  EXPECT_EQ(invalid_recorder.is_init_, false);
+  EXPECT_EQ(invalid_recorder.handle_, kInvalidHandle);
+  EXPECT_EQ(invalid_recorder.finalize_event_handle_, kInvalidHandle);
   TRACING_DURATION_START(Invalid);
   TRACING_DURATION_END(ge::TracingModule::kTracingModuleEnd, Invalid, "Invalid");
   auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
@@ -67,7 +72,7 @@ TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDurationInvalid) {
 
 TEST_F(TracingRecordManagerUTest, ScopeTracingRecorderRecordSuccess) {
   {
-    TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "Compile1");
+    TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "Compile1", "Test");
     auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
     ASSERT_NE(compile_recorder, nullptr);
     EXPECT_EQ(compile_recorder->records_.size(), 0);

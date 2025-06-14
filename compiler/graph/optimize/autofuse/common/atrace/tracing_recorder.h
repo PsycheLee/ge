@@ -31,6 +31,7 @@ class TracingRecorder {
   void Report(const TracingRecord *tracing_record, int64_t record_num);
   std::vector<TracingRecord> records_;
   TraHandle handle_{kInvalidHandle};
+  TraEventHandle finalize_event_handle_{kInvalidHandle};
   TracingModule module_{TracingModule::kModelCompile};
   bool is_init_{false};
   std::mutex mu_;

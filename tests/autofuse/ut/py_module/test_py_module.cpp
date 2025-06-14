@@ -226,6 +226,7 @@ TEST_F(TestPyModule, UtilsDurationRecord) {
 
     auto res = pyascir::UtilsDurationRecord(nullptr, args, kwds);
     EXPECT_EQ(res, nullptr);
+    pyascir::UtilsReportDurations(nullptr, args, kwds);
   }
 
   // target type error

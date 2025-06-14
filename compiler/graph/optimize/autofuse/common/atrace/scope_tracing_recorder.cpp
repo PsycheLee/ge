@@ -15,8 +15,13 @@ namespace ge {
 namespace {
 std::string ToString(const std::vector<std::string> &msgs) {
   std::string out;
+  int32_t id = 0;
   for (const auto &msg : msgs) {
-    out.append(msg).append(",");
+    if (id != 0) {
+      out.append(",");
+    }
+    out.append(msg);
+    id++;
   }
   return out;
 }
@@ -44,5 +49,8 @@ extern "C" {
 void TracingRecordDuration(const ge::TracingModule stage, const std::vector<std::string> &msgs,
                            const uint64_t start, const uint64_t duration) {
   ge::TracingRecorderManager::Instance().RecordDuration(stage, msgs, start, duration);
+}
+void ReportTracingRecordDuration(const ge::TracingModule stage) {
+  ge::TracingRecorderManager::Instance().Report(stage);
 }
 }

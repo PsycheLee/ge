@@ -14,6 +14,7 @@ namespace ge {
 enum class TracingModule : uint8_t {
   kCANNInitialize,
   kModelCompile,
+  kAutoFuseBackend,
   kModelLoad,
   kTracingModuleEnd,
 };
@@ -30,13 +31,12 @@ struct TracingRecord {
   uint8_t event;
   [[nodiscard]] std::string Debug() const {
     std::stringstream ss;
-    ss << "TracingRecord:" << std::endl;
-    ss << "msg:";
+    ss << "TracingRecord[msg:";
     for (const auto &msg : tracing_msgs) {
       ss << msg << ",";
     }
     ss << "start:" << start << ", duration:" << duration << ", pid=" << pid << ", tid=" << thread
-       << ", event=" << std::to_string(event) << std::endl;
+       << ", event=" << std::to_string(event) << "]";
     return ss.str();
   }
 };

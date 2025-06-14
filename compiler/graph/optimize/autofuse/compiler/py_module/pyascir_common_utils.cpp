@@ -171,6 +171,14 @@ bool PyListToVector(PyObject *list, std::vector<std::string> &vec) {
   return true;
 }
 
+PyObject *UtilsReportDurations(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
+  (void)self_pyobject;
+  (void)args;
+  (void)kwds;
+  ReportTracingRecordDuration(ge::TracingModule::kAutoFuseBackend);
+  Py_RETURN_NONE;
+}
+
 PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)self_pyobject;
   (void)kwds;
@@ -186,9 +194,8 @@ PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject 
   if ((start < 0L) || (duration < 0L)) {
     return PyErr_Format(PyExc_TypeError, "duration param is invalid");
   }
-  const auto start_u = static_cast<uint64_t>(start);
-  const auto duration_u = static_cast<uint64_t>(duration);
-  TracingRecordDuration(ge::TracingModule::kModelCompile, va_args, start, duration);
+  TracingRecordDuration(ge::TracingModule::kAutoFuseBackend, va_args, static_cast<uint64_t>(start),
+                        static_cast<uint64_t>(duration));
   Py_RETURN_NONE;
 }
 }  // namespace pyascir

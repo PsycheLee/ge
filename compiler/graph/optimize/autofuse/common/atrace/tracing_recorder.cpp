@@ -14,12 +14,24 @@ namespace ge {
 namespace {
 constexpr char_t const *kGEInitTraceHandleName = "GE_Init_Trace";
 constexpr char_t const *kGECompileTraceHandleName = "GE_Compile_Trace";
+constexpr char_t const *kAutoFuseBackendTraceHandleName = "AutoFuse_Backend_Trace";
 constexpr char_t const *kGELoadTraceHandleName = "GE_Load_Trace";
+constexpr char_t const *kGeFinalizeEventName = "GE_Finalize_Event";
+constexpr char_t const *kInvalidHandleName = "Invalid_Trace";
 std::map<TracingModule, std::string> kModuleToHandleName = {
     {TracingModule::kCANNInitialize, kGEInitTraceHandleName},
     {TracingModule::kModelCompile, kGECompileTraceHandleName},
+    {TracingModule::kAutoFuseBackend, kAutoFuseBackendTraceHandleName},
     {TracingModule::kModelLoad, kGELoadTraceHandleName},
 };
+const std::string &GetModuleHandleName(const TracingModule module) {
+  const auto &iter = kModuleToHandleName.find(module);
+  if (iter != kModuleToHandleName.end()) {
+    return iter->second;
+  }
+  static std::string invalid_name(kInvalidHandleName);
+  return invalid_name;
+}
 }
 
 TracingRecorder::TracingRecorder(const TracingModule module) {
@@ -29,24 +41,34 @@ TracingRecorder::TracingRecorder(const TracingModule module) {
 
 void TracingRecorder::Initialize() {
   TraceAttr attr{};
-  attr.exitSave = true; // 退出进程时落盘
+  attr.exitSave = false;  // 退出进程时不落盘,仅在report event的时候落盘
   attr.msgSize = kMaxAtracingProfilingMsgSize;
   attr.msgNum = kMaxAtracingProfilingRecordNum;
-  const auto &iter = kModuleToHandleName.find(module_);
-  if (iter != kModuleToHandleName.end()) {
-    handle_ = AtraceCreateWithAttr(TracerType::TRACER_TYPE_SCHEDULE, iter->second.c_str(), &attr);
-    if (handle_ < 0) {
-      GELOGW("Create trace handle failed for module[%d].", static_cast<int32_t>(module_));
-      return;
-    }
+  const auto &handle_name = GetModuleHandleName(module_);
+  if (handle_name == kInvalidHandleName) {
+    GELOGW("Tracing recorder init failed, invalid module[%u].", module_);
+    return;
   }
-  is_init_ = true;
+  handle_ = AtraceCreateWithAttr(TracerType::TRACER_TYPE_SCHEDULE, handle_name.c_str(), &attr);
+  std::string event_name =
+      std::string(kGeFinalizeEventName)
+          .append("_")
+          .append(std::to_string(mmGetPid()).append("_").append(std::to_string(static_cast<int32_t>(module_))));
+  finalize_event_handle_ = AtraceEventCreate(event_name.c_str());
+  if ((handle_ < 0) || (finalize_event_handle_ < 0)) {
+    GELOGW("Create trace handle or event handle failed for module[%s].", GetModuleHandleName(module_).c_str());
+  } else {
+    (void)AtraceEventBindTrace(finalize_event_handle_, handle_);
+    GELOGI("Create trace handle and event handle %s for module[%s] successfully.", event_name.c_str(),
+           GetModuleHandleName(module_).c_str());
+    is_init_ = true;
+  }
 }
 
 void TracingRecorder::SubmitTraceMsgs(const TracingRecord *tracing_record) {
   AtracingReporter reporter(handle_, tracing_record);
   if (reporter.Report() != SUCCESS) {
-    GELOGW("Report failed of module[%d] for record[%s].", static_cast<int32_t>(module_),
+    GELOGW("Report failed of module[%s] for record[%s].", GetModuleHandleName(module_).c_str(),
            tracing_record->Debug().c_str());
   }
 }
@@ -58,10 +80,13 @@ void TracingRecorder::Report(const TracingRecord *tracing_record, int64_t record
 }
 
 void TracingRecorder::Finalize() {
-  GELOGI("Event handle of [%u] has been reported and destroyed.", module_);
+  (void)AtraceEventReport(finalize_event_handle_);
+  AtraceEventDestroy(finalize_event_handle_);
+  finalize_event_handle_ = kInvalidHandle;
   AtraceDestroy(handle_);
-  handle_ = -1;
+  handle_ = kInvalidHandle;
   is_init_ = false;
+  GELOGI("Event handle and handle of [%s] has been destroyed.", GetModuleHandleName(module_).c_str());
 }
 
 void TracingRecorder::Report() {
@@ -76,7 +101,8 @@ void TracingRecorder::Report() {
     Report(&records_[offset], loop_record_num);
     records_num -= loop_record_num;
     offset += loop_record_num;
-    GELOGI("%d msgs have been recorded, and the next step is to persist them to disk.", loop_record_num);
+    GELOGI("%d msgs have been recorded, and the next step is to persist them to disk of of module[%s].",
+           loop_record_num, GetModuleHandleName(module_).c_str());
     Finalize();
   }
   records_.clear();

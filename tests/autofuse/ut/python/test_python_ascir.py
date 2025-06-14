@@ -326,6 +326,7 @@ class TestAscir():
         time.sleep(0.1)
         end = time.time()
         ascir.utils.duration_record(["device", "fused_graph"], int(start * 1e9), int((end - start) * 1e9))
+        ascir.utils.report_durations()
         try:
             ascir.utils.duration_record(["device", "fused_graph"], "time")
         except TypeError as e:

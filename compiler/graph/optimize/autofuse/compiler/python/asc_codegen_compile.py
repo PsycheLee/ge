@@ -174,7 +174,7 @@ def modify_json_file(json_file, host_so):
         json.dump(data, f, indent=4)
 
 
-def timestamp_set(is_start_stamp, graph_name, stage):
+def timestamp_set(is_start_stamp, graph_name, stage, need_report=False):
     """
     设置时间戳列表
     """
@@ -186,6 +186,8 @@ def timestamp_set(is_start_stamp, graph_name, stage):
         cost_time = (timestamp - start)
         timestamp_list[-1] = cost_time
         ascir.utils.duration_record([stage, graph_name], int(start), int(cost_time))
+    if need_report:
+        ascir.utils.report_durations()
 
 
 def asc_graph_compile(*args, temp_dir, params):
@@ -238,7 +240,7 @@ def asc_graph_compile(*args, temp_dir, params):
     timestamp_set(False, graph_name, "GenHost")
     timestamp_set(True, graph_name, "CompileHost")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir)
-    timestamp_set(False, graph_name, "CompileHost")
+    timestamp_set(False, graph_name, "CompileHost", True)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

@@ -33,6 +33,7 @@ inline uint64_t CurrentTimeNanos() {
 extern "C" {
 void TracingRecordDuration(const ge::TracingModule stage, const std::vector<std::string> &msgs,
                            const uint64_t start, const uint64_t duration);
+void ReportTracingRecordDuration(const ge::TracingModule stage);
 }
 #define CONCAT_(x, y) x##y
 // 记录函数级打点

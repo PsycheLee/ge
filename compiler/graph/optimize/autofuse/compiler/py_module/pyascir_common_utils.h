@@ -27,6 +27,7 @@ bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_
 bool PyListToVector(PyObject *list, std::vector<std::string> &vec);
 PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 PyObject *UtilsDurationRecord(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
+PyObject *UtilsReportDurations(PyObject *self_pyobject, PyObject *args, PyObject *kwds);
 }
 
 #endif
