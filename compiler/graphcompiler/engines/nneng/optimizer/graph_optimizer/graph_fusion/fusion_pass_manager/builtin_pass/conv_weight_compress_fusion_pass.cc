@@ -519,7 +519,7 @@ uint32_t ConvWeightCompressFusionPass::IsCompressWeight(ge::NodePtr node_ptr) co
     bool is_compress = false;
     // if the node does not contain is_compress_weight, return false
     if (!ge::AttrUtils::GetBool(node_ptr->GetOpDesc(), ge::ATTR_NAME_COMPRESS_WEIGHT, is_compress)) {
-      FE_LOGD("The node[%s] dose not have is_compress_weight attr.", node_ptr->GetName().c_str());
+      FE_LOGD("The node[%s] does not have is_compress_weight attr.", node_ptr->GetName().c_str());
       return static_cast<uint32_t>(WEIGHCOMPRESSINNERFLAG::DISABLE_COMPRESS_FLAG);
     }
     if (is_compress) {

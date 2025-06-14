@@ -144,9 +144,9 @@ Status SubGraphUnion::InitClusters()
         return FAILED;
       }
       FFTS_CHECK(clusters_[parent_index] == nullptr,
-                 FFTS_LOGW("clusters_ %zu is nullptr!.", parent_index), return FAILED);
+                 FFTS_LOGW("clusters_ %zu is nullptr!", parent_index), return FAILED);
       FFTS_CHECK(clusters_[out_idx] == nullptr,
-                 FFTS_LOGW("clusters_ %zu is nullptr!.", out_idx), return FAILED);
+                 FFTS_LOGW("clusters_ %zu is nullptr!", out_idx), return FAILED);
 
       (void)clusters_[parent_index]->out_cluster.insert(out_idx);
       (void)clusters_[out_idx]->in_cluster.insert(parent_index);

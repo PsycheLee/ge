@@ -49,7 +49,7 @@ Status OutDynamicTaskBuilder::FillDynamicDataCtx(const size_t &out_anchor_index,
                                                  domi::FftsPlusTaskDef *ffts_plus_task_def,
                                                  const rtFftsPlusContextType_t &context_type,
                                                  const vector<uint32_t> &context_id_list) {
-  FFTS_LOGD("node[%s] start to fill unknow shape write_back and invalid data context.", node->GetName().c_str());
+  FFTS_LOGD("node[%s] start to fill unknown shape write_back and invalid data context.", node->GetName().c_str());
   if (operation_ == CACHE_OPERATION::WRITE_BACK) {
     vector<vector<int64_t>> write_back_ctx_id_list(kDynamicWindowSize, vector<int64_t>(0, 0));
     (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_write_back_ctx_id_list", write_back_ctx_id_list);

@@ -1193,7 +1193,7 @@ ge::NodePtr ManualTheadTaskBuilder::FindFinalParentNode(ge::NodePtr &node, uint3
   if (node->GetType() != "Data") {
     return node;
   }
-  FFTS_LOGD("Enter find data:%s final parrent node.", node->GetName().c_str());
+  FFTS_LOGD("Enter find data:%s final parent node.", node->GetName().c_str());
   PrintNode(node);
   uint32_t parent_index = 0;
   if (!ge::AttrUtils::GetInt(node->GetOpDesc(), "_parent_node_index", parent_index)) {
@@ -1255,7 +1255,7 @@ Status ManualTheadTaskBuilder::RepalceDataWithReal(ge::NodePtr &control_node, ge
   }
   for (auto parent_node : parent_nodes) {
     if (!parent_node->GetOpDesc()->SetExtAttr(ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE, node)) {
-      FFTS_LOGD("Set preout parent succelist unsuccess.");
+      FFTS_LOGD("Set preout parent attr unsuccess.");
       return FAILED;
     }
     PrintNodeAttrExtNode(parent_node, ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE);
@@ -1443,7 +1443,7 @@ void ManualTheadTaskBuilder::GenContextIdOhter(ge::NodePtr &node,
       node_type == "StreamActive" ||
       NO_NEED_GEN_TASK_OP_TYPE.count(node_type) != 0 ||
       CONTROL_OP_V2_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("Node don't gennerate context id.");
+    FFTS_LOGD("Node don't generate context id.");
     return;
   }
   no_pre_sub_graph_nodes.push_back(node);

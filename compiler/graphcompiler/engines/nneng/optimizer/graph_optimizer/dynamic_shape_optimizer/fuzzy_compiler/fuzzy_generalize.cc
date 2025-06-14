@@ -844,7 +844,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
     FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Graph[%s]: all nodes is range_unlimited.", graph_bak_name.c_str());
     if (UpdateDynamicShapeToOriginalGraph(graph) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s]: fail to update dynamic shape to originial shape.",
+          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s]: fail to update dynamic shape to original shape.",
           graph_name.c_str());
       return FAILED;
     }

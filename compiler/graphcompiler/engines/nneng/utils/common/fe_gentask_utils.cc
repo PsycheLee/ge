@@ -41,7 +41,7 @@ Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
   } else {
     exe_mode = gert::ExecuteMode::kStaticOffloadExecute;
   }
-  FE_LOGD("Node[%s, %s]GetExecuteMode success, exe_mode=%d", node.GetNamePtr(), node.GetTypePtr(), exe_mode);
+  FE_LOGD("Node[%s, %s] GetExecuteMode success, exe_mode=%d", node.GetNamePtr(), node.GetTypePtr(), exe_mode);
   return SUCCESS;
 }
 
@@ -55,7 +55,7 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
     std::vector<std::string> vendors;
     ge::PluginManager::GetOppPluginVendors(vendors_config, vendors);
     if (vendors.size() <= 0) {
-      FE_LOGE("Node[%s, %s]Failed to get vendors from config.ini", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+      FE_LOGE("Node[%s, %s] Failed to get vendors from config.ini", op_desc->GetNamePtr(), op_desc->GetTypePtr());
       return FAILED;
     }
     so_path = opp_path + "/vendors/" + vendors.at(0) + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
@@ -70,7 +70,7 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
   }
   std::ifstream fin(so_path);
   if (!fin) {
-    FE_LOGE("Node[%s, %s]So path:%s is not exists", op_desc->GetNamePtr(), op_desc->GetTypePtr(), so_path.c_str());
+    FE_LOGE("Node[%s, %s] So path:%s is not exists", op_desc->GetNamePtr(), op_desc->GetTypePtr(), so_path.c_str());
     return FAILED;
   } else {
     if (fin.is_open()) {
@@ -139,7 +139,7 @@ Status CreateTilingTask(const gert::ExeResGenerationContext* context, const Para
 
 Status CreateRefreshTask(const gert::ExeResGenerationContext* context, domi::TaskDef &task) {
   const vector<gert::StreamInfo> stream_v = context->GetAttachedStreamInfos();
-  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s]stream_v size not 1", context->GetNodeName(),
+  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size not 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   const int64_t stream_id = stream_v[0].stream_id;
   task.set_type(RT_MODEL_TASK_UPDATE);
@@ -162,11 +162,11 @@ Status CreateRecordTask(const gert::ExeResGenerationContext* context, domi::Task
   int32_t event_id = sync_res_info_v[0].sync_res_id;
   task.mutable_event_ex()->set_op_index(context->GetOpId());
   task.set_event_id(event_id);
-  FE_LOGI("Node[%s, %s]event_id is %d", context->GetNodeName(), context->GetNodeType(), event_id);
+  FE_LOGI("Node[%s, %s] event_id is %d", context->GetNodeName(), context->GetNodeType(), event_id);
   task.set_type(RT_MODEL_TASK_EVENT_RECORD);
 
   const vector<gert::StreamInfo> stream_v = context->GetAttachedStreamInfos();
-  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s]stream_v size not 1", context->GetNodeName(),
+  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size not 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   const int64_t stream_id = stream_v[0].stream_id;
   task.set_stream_id(stream_id);
@@ -175,12 +175,12 @@ Status CreateRecordTask(const gert::ExeResGenerationContext* context, domi::Task
 
 Status CreateWaitTask(const gert::ExeResGenerationContext* context, domi::TaskDef &task) {
   std::vector<gert::SyncResInfo> sync_res_info_v = context->GetSyncResInfos();
-  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s]sync_res_info_v size not 1", context->GetNodeName(),
+  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s] sync_res_info_v size not 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   int32_t event_id = sync_res_info_v[0].sync_res_id;
   task.mutable_event_ex()->set_op_index(context->GetOpId());
   task.set_event_id(event_id);
-  FE_LOGI("Node[%s, %s]event_id is %d", context->GetNodeName(), context->GetNodeType(), event_id);
+  FE_LOGI("Node[%s, %s] event_id is %d", context->GetNodeName(), context->GetNodeType(), event_id);
   task.set_type(RT_MODEL_TASK_EVENT_WAIT);
 
   const int64_t stream_id = context->GetStreamId();
@@ -246,11 +246,11 @@ Status ProcessFftsPlusTask(const gert::ExeResGenerationContext* context, domi::T
       break;
     }
     if (insert_idx == 0) {
-      FE_LOGE("Node[%s, %s]Orgin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
+      FE_LOGE("Node[%s, %s]Origin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
       return FAILED;
     }
   }
-  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(),
+  FE_LOGD("Node[%s, %s]Origin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(),
           insert_idx);
   const std::string new_args_format = ge::ArgsFormatDescUtils::Serialize(arg_descs);
   mixl2_task_ctx->set_args_format(new_args_format);
@@ -284,11 +284,11 @@ Status ProcessMixAicoreTask(const gert::ExeResGenerationContext* context, domi::
       break;
     }
     if (insert_idx == 0) {
-      FE_LOGE("Node[%s, %s]Orgin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
+      FE_LOGE("Node[%s, %s]Origin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
       return FAILED;
     }
   }
-  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(), insert_idx);
+  FE_LOGD("Node[%s, %s] Origin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(), insert_idx);
   // set args into task
   const std::string new_args_format = ge::ArgsFormatDescUtils::Serialize(arg_descs);
   task_ctx->set_args_format(new_args_format);
@@ -455,7 +455,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   bool is_spk_scene = false;
   int64_t spk_cnt = -1;
   is_spk_scene = context->GetIntAttrVal("_ascendc_sp_cnt", spk_cnt);
-  FE_LOGI("Node[%s, %s]Start to generate task for tiling sink, sk_flag[%d].", op_name, op_type, is_spk_scene);
+  FE_LOGI("Node[%s, %s] Start to generate task for tiling sink, sk_flag[%d].", op_name, op_type, is_spk_scene);
   if (is_spk_scene) {
     GenerateTaskSuperKernel(context, tasks, param);
     return SUCCESS;
@@ -492,7 +492,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   platform_infos.GetPlatformResWithLock("SoCInfo", "prefetch_num", nop_num_str);
   uint32_t nop_num = atoi(nop_num_str.c_str());
   // 910b应该为8，310p应该为5
-  FE_LOGD("Node[%s, %s]End to generate task for tiling sink, prefetch_num=%u", op_name, op_type, nop_num);
+  FE_LOGD("Node[%s, %s] End to generate task for tiling sink, prefetch_num=%u", op_name, op_type, nop_num);
 
   // 硬件预取指令与notify有时间差，根据GE经验插入空task
   for(uint32_t j = 0; j < nop_num; ++j) {
@@ -523,7 +523,7 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
   FE_CHECK_NOTNULL(res_ptr_holder);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
   if (is_tiling_sink) {
-    FE_LOGI("Node[%s, %s]Start GenerateTaskForTilingSink", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGI("Node[%s, %s] Start GenerateTaskForTilingSink", node.GetNamePtr(), node.GetTypePtr());
     return GenerateTaskForTilingSink(node, op_exe_res_ctx, task_defs);
   }
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()

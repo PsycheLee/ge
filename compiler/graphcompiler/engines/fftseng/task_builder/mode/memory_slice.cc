@@ -254,7 +254,7 @@ Status MemorySlice::GenerateManualDataCtxParam(const ge::NodePtr &node, int32_t 
   FFTS_LOGD("Range is: {");
   for (const auto &eles : slice_list) {
     for (const auto &ele : eles) {
-      FFTS_LOGD("[%ld, %ld] ", ele.lower, ele.higher);
+      FFTS_LOGD("[%ld, %ld]", ele.lower, ele.higher);
     }
   }
   FFTS_LOGD("}");
@@ -283,7 +283,7 @@ Status MemorySlice::GenerateAutoDataCtxParam(const ge::NodePtr &node, int32_t in
   FFTS_LOGD("Range is: {");
   for (const auto &eles : slice_list) {
     for (const auto &ele : eles) {
-      FFTS_LOGD("[%ld, %ld] ", ele.lower, ele.higher);
+      FFTS_LOGD("[%ld, %ld]", ele.lower, ele.higher);
     }
   }
   FFTS_LOGD("}");

@@ -337,6 +337,7 @@ TEST_F(GRAPH_FUSION_ST, converage_05) {
   ge::GraphUtils::AddEdge(node2->GetOutDataAnchor(0), node3->GetInDataAnchor(0));
   EXPECT_EQ(FAILED, graph_fusion_->FusionEachGraph(*graph));
   string stage = "a";
+  EXPECT_EQ(FAILED, graph_fusion_->RunGraphFusionPassByType(stage, *graph, CUSTOM_AI_CORE_GRAPH_PASS));
   EXPECT_EQ(FAILED, graph_fusion_->RunGraphFusionPassByType(stage, *graph, SECOND_ROUND_BUILT_IN_GRAPH_PASS));
   EXPECT_EQ(FAILED, graph_fusion_->RunGraphFusionPassByType(stage, *graph, BUILT_IN_BEFORE_TRANSNODE_INSERTION_GRAPH_PASS));
   EXPECT_EQ(FAILED, graph_fusion_->RunGraphFusionPassByType(stage, *graph, BUILT_IN_PREPARE_GRAPH_PASS));

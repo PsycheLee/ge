@@ -46,7 +46,7 @@ ge::graphStatus UpdateManualCmoCtxProc(const rtFftsPlusTaskInfo_t *task_info, co
       return ge::GRAPH_FAILED;
     }
     uint64_t para_base = addr_base_vv[io_index][0U];
-    GELOGD("Update data context[%u] of io index:%d addr:%lx,.", ctx_id, io_index, para_base);
+    GELOGD("Update data context[%u] of io index:%d addr:%lx.", ctx_id, io_index, para_base);
     FE_ASSERT_TRUE(para_base != 0U);
     auto data_ctx = reinterpret_cast<rtFftsPlusDataCtx_t*>(context_head + ctx_id);
     SetLow32FromSrc(data_ctx->addressBaseL, para_base);

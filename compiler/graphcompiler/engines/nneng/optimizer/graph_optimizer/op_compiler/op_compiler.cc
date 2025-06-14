@@ -55,7 +55,7 @@ bool IsNodeQualified(const ge::NodePtr &node, ffts::ThreadSliceMapPtr &slice_inf
   }
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
-    FE_LOGD("node %s does not have sgt slice info.", node->GetName().c_str());
+    FE_LOGD("Node %s does not have sgt slice info.", node->GetName().c_str());
     return false;
   }
 
@@ -102,7 +102,7 @@ Status CountThread1Node(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_node
     ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
     bool ret = IsNodeQualified(node, slice_info_ptr);
     if (!ret) {
-      FE_LOGD("node %s is not qualified ffts node.", node->GetName().c_str());
+      FE_LOGD("Node %s is not qualified ffts node.", node->GetName().c_str());
       continue;
     }
 
@@ -151,7 +151,7 @@ void CountOtherThreadsNode(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_n
       continue;
     }
     FullOriginalNode(node, slice_info_ptr);
-    FE_LOGD("node %s thread_id:%u, slice instance num %u, original node [%s].", node->GetName().c_str(),
+    FE_LOGD("Node %s thread_id:%u, slice instance num %u, original node [%s].", node->GetName().c_str(),
             slice_info_ptr->thread_id, slice_info_ptr->slice_instance_num,
             slice_info_ptr->original_node.c_str());
     if (slice_info_ptr->original_node.empty()) {
@@ -454,7 +454,7 @@ bool OpCompiler::CheckCompileCondition(const ge::NodePtr &node) const {
   }
 
   if (ge::AttrUtils::HasAttr(op_desc_ptr, kOpShapeOrRangeUnsupport)) {
-    FE_LOGD("Op[name:%s] is unkwown rank shape, no need compile.", node->GetName().c_str());
+    FE_LOGD("Op[name:%s] is unknown rank shape, no need compile.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -562,7 +562,7 @@ Status OpCompiler::SetPreCompParameter(
                                            GetOpKernelInfoByOpType(imply_type_str, node->GetType());
     if (op_kernel_info_ptr == nullptr) {
       REPORT_FE_ERROR(
-          "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: fail to get op kernel info. The imply_type is %s. ",
+          "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: fail to get op kernel info. The imply_type is %s.",
           node->GetType().c_str(), imply_type_str.c_str());
       return FAILED;
     }
@@ -611,7 +611,7 @@ bool OpCompiler::UpdateOpAttrByCannKbResult(const std::string &kb_result_str, co
         StringUtils::ToLowerString(dynamic_compile_static_str);
         bool dynamic_compile_static_flag = dynamic_compile_static_str == kStrTrue;
         (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_IS_OP_DYNAMIC_IMPL, dynamic_compile_static_flag);
-        FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%d] due to respository.", ATTR_NAME_IS_OP_DYNAMIC_IMPL.c_str(),
+        FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%d] due to repository.", ATTR_NAME_IS_OP_DYNAMIC_IMPL.c_str(),
                 op_desc->GetName().c_str(), op_desc->GetType().c_str(), dynamic_compile_static_flag);
       }
     }
@@ -621,7 +621,7 @@ bool OpCompiler::UpdateOpAttrByCannKbResult(const std::string &kb_result_str, co
       FE_LOGD("Op impl switch param from cann kb repository is [%s].", op_impl_str.c_str());
       if (!op_impl_str.empty()) {
         (void)ge::AttrUtils::SetStr(op_desc, kAttrOpImplSwitchValue, op_impl_str);
-        FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%s] due to respository.", kAttrOpImplSwitchValue.c_str(),
+        FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%s] due to repository.", kAttrOpImplSwitchValue.c_str(),
                 op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_impl_str.c_str());
       }
     }
@@ -1396,7 +1396,7 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
       return FAILED;
     }
     if (TensorComputeUtil::GetElementCountByMultiply(weight_origin_shape, element_cnt) != SUCCESS) {
-      FE_LOGW("Node[%s] get elem count failed.", node->GetName().c_str());
+      FE_LOGW("Node[%s] get element count failed.", node->GetName().c_str());
       return FAILED;
     }
     int64_t matmul_weight_size = -1;

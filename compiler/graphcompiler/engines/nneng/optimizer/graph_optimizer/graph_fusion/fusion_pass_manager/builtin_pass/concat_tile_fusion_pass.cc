@@ -75,11 +75,11 @@ vector<FusionPattern *> ConcatTileFusionPass::DefinePatterns() {
   FusionPattern *pattern = new (std::nothrow) FusionPattern(CONCAT_ILEFUSION_PASS);
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphFusion][ConcatElemwise] Fail to new an object."),
            return patterns);
-  FE_LOGD("Start to define %s pattern", CONCAT_ILEFUSION_PASS.c_str());
+  FE_LOGD("Start to define %s pattern.", CONCAT_ILEFUSION_PASS.c_str());
 	pattern->AddOpDesc(kPatternConcat, {CONCAT, CONCATD, CONCATV2D, CONCATV2})
     .SetOutput(kPatternConcat);
   patterns.emplace_back(pattern);
-  FE_LOGD("Finish define %s pattern", CONCAT_ILEFUSION_PASS.c_str());
+  FE_LOGD("Finish define %s pattern.", CONCAT_ILEFUSION_PASS.c_str());
   return patterns;
 }
 
@@ -398,7 +398,7 @@ Status ConcatTileFusionPass::InsertConcatOp(ge::OpDescPtr &new_concat_op_desc, c
   FE_CHECK(GetConcatValueByConcatdim(inputs, concat_shape_dim, concat_ori_shape_dim, new_concat_op_desc) != SUCCESS,
            FE_LOGE("New concat node couldn't get concat value"), return FAILED);
   
-  FE_LOGD("New concat_tile op[%s, %s] with inputs is [%zu]",
+  FE_LOGD("New concat_tile op[%s, %s] with inputs is [%zu].",
           new_concat_op_desc->GetNamePtr(), new_concat_op_desc->GetTypePtr(), inputs.size());
   ge::AttrUtils::SetInt(new_concat_op_desc, "N", static_cast<int64_t>(inputs.size()));
   // add concat dim for new concat_node
@@ -437,7 +437,7 @@ Status ConcatTileFusionPass::ConcatAddConcatDimsInfo(const ge::NodePtr &new_conc
 
 Status ConcatTileFusionPass::AddContrEdge(ge::NodePtr &tile_node, ge::NodePtr &new_concat_node) {
   for (auto contrl_node : tile_node->GetInControlNodes()) {
-    FE_LOGD("Begin add egde between node[%s, %s] with contrl contrl node[%s, %s].",
+    FE_LOGD("Begin add edge between node[%s, %s] with contrl contrl node[%s, %s].",
             tile_node->GetNamePtr(), tile_node->GetTypePtr(), contrl_node->GetNamePtr(), contrl_node->GetTypePtr());
     FE_CHECK(ge::GraphUtils::RemoveEdge(contrl_node->GetOutControlAnchor(), tile_node->GetInControlAnchor()), 
             REPORT_FE_ERROR("Remove contrl edges inputs[%s] to new_concat_node[%s] failed",
@@ -709,7 +709,7 @@ Status ConcatTileFusionPass::ParseConcatNode(const ge::NodePtr &concat_node) {
     FE_LOGD("Node[%s, %s] without concat_dim attr.", concat_node->GetNamePtr(), concat_node->GetTypePtr());
     FE_CHECK(!GetConcatConstantNode(concat_node, indx), FE_LOGW("Can't find const node"), return NOT_CHANGED);
     FE_CHECK(CheckControlEdge(concat_dim_input_node_),
-            FE_LOGW("Concat node's concat_dim with conctrl edges, Coundn't be supported."), return NOT_CHANGED);
+            FE_LOGW("Concat node's concat_dim with conctrl edges, Couldn't be supported."), return NOT_CHANGED);
     if (!GetConcatDim(concat_node, indx)) {
       return NOT_CHANGED;
     }

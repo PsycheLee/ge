@@ -45,7 +45,7 @@ bool CheckNodeSupported(const vector<string> &types) {
 } // namespace
 
 Status FusionRuleJsonPattern::ParseToJsonPattern(const nlohmann::json &json_object) {
-  FE_LOGD("Start parsing fusion rule...");
+  FE_LOGD("Start parsing fusion rule.");
   FusionRuleJsonStruct fusion_rule_json_struct;
 
   Status ret = LoadJson(json_object, fusion_rule_json_struct);

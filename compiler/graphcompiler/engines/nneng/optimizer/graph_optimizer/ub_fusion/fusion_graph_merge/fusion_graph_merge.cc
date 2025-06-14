@@ -65,7 +65,7 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
           obj.thread_mode, obj.ori_input_tensor_shape.size(), obj.ori_output_tensor_shape.size(),
           obj.input_tensor_slice.size(), obj.output_tensor_slice.size(), obj.ori_input_tensor_slice.size(),
           obj.ori_output_tensor_slice.size(), obj.input_tensor_indexes.size(), obj.output_tensor_indexes.size());
-  FE_LOGD("ori_input_tensor_shape: ");
+  FE_LOGD("ori_input_tensor_shape:");
   for (size_t i = 0; i < obj.ori_input_tensor_shape.size(); i++) {
     FE_LOGD("Thread %zu:", i);
     for (size_t j = 0; j < obj.ori_input_tensor_shape[i].size(); j++) {
@@ -75,7 +75,7 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
   }
   FE_LOGD("END ori_input_tensor_shape.");
 
-  FE_LOGD("ori_output_tensor_shape: ");
+  FE_LOGD("ori_output_tensor_shape:");
   for (size_t i = 0; i < obj.ori_output_tensor_shape.size(); i++) {
     FE_LOGD("Thread %zu:", i);
     for (size_t j = 0; j < obj.ori_output_tensor_shape[i].size(); j++) {
@@ -85,25 +85,25 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
   }
   FE_LOGD("END  ori_output_tensor_shape");
 
-  FE_LOGD("input_tensor_slice: ");
+  FE_LOGD("input_tensor_slice:");
   PrintTensorSliceInfo(obj.input_tensor_slice);
   FE_LOGD("END input_tensor_slice.");
 
-  FE_LOGD("output_tensor_slice: ");
+  FE_LOGD("output_tensor_slice:");
   PrintTensorSliceInfo(obj.output_tensor_slice);
   FE_LOGD("END output_tensor_slice.");
 
-  FE_LOGD("ori_input_tensor_slice: ");
+  FE_LOGD("ori_input_tensor_slice:");
   PrintTensorSliceInfo(obj.ori_input_tensor_slice);
   FE_LOGD("END ori_input_tensor_slice.");
 
-  FE_LOGD("ori_output_tensor_slice: ");
+  FE_LOGD("ori_output_tensor_slice:");
   PrintTensorSliceInfo(obj.ori_output_tensor_slice);
   FE_LOGD("END ori_output_tensor_slice.");
-  FE_LOGD("input_tensor_indexes: ");
+  FE_LOGD("input_tensor_indexes:");
   FE_LOGD("slice input index: %s", fe::StringUtils::IntegerVecToString(obj.input_tensor_indexes).c_str());
   FE_LOGD("End input_tensor_indexes.");
-  FE_LOGD("output_tensor_indexes: ");
+  FE_LOGD("output_tensor_indexes:");
   FE_LOGD("slice output index: %s.", fe::StringUtils::IntegerVecToString(obj.output_tensor_indexes).c_str());
   FE_LOGD("End output_tensor_indexes.");
 }

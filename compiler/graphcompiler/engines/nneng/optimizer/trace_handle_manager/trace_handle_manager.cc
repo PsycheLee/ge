@@ -51,7 +51,7 @@ Status TraceHandleManager::Initialize() {
   }
   statistics_handle_ = AtraceCreate(TracerType::TRACER_TYPE_SCHEDULE, kStatisticsTraceHandleName);
   if (statistics_handle_ < 0) {
-    FE_LOGW("Trace handle [%s] does not been created..", kStatisticsTraceHandleName);
+    FE_LOGW("Trace handle [%s] does not been created.", kStatisticsTraceHandleName);
   }
 
   finalize_event_handle_ = AtraceEventCreate(kFinalizeEventName);

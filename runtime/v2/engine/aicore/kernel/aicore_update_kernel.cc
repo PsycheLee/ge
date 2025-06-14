@@ -879,7 +879,7 @@ ge::Status FFTSCalculateFftsMemoryReuse(KernelContext *context) {
   calc_ffts_mem_reuse.old_output_index = input_index;
 
   calc_ffts_mem_reuse.workspace_addrs_size = workspace_addrs->GetSize();
-  GELOGD("Reuse info utput_addrs_size:%zu output_addrs_index:%zu old_output_size:%zu old_output_index:%zu",
+  GELOGD("Reuse info output_addrs_size:%zu output_addrs_index:%zu old_output_size:%zu old_output_index:%zu",
          calc_ffts_mem_reuse.output_addrs_size, calc_ffts_mem_reuse.output_addrs_index,
          calc_ffts_mem_reuse.old_output_size, calc_ffts_mem_reuse.old_output_index);
   FFTSCalcFftsMemoryReuseWithHistoryOutput(context, calc_ffts_mem_reuse, workspace_addrs, out_ctxs);

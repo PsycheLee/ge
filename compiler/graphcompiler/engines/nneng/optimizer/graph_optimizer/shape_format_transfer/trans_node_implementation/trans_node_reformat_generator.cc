@@ -62,7 +62,7 @@ Status TransNodeReformatGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, c
                                                 const ge::Format &primary_format, const int32_t &sub_format,
                                                 const ge::DataType &dtype) {
   ge::OpDescPtr op_desc_ptr = CreateBasicOpDescForTransNode(REFORMAT);
-  FE_CHECK(op_desc_ptr == nullptr, FE_LOGW("AddOpAndNode : op_desc_ptr is mull."), return PARAM_INVALID);
+  FE_CHECK(op_desc_ptr == nullptr, FE_LOGW("AddOpAndNode : op_desc_ptr is null."), return PARAM_INVALID);
 
   FE_LOGD("Create [%s] node between [%s] and [%s] successfully!", REFORMAT.c_str(),
           trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str());

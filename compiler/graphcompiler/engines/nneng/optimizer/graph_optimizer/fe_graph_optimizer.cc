@@ -576,7 +576,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
 
 Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph& graph) {
   ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageJudgeInsert, graph.GetName());
-  FE_LOGD("Begin to judge format of graph[%s], in engine[%s].", graph.GetName().c_str(),
+  FE_LOGD("[GraphOptJdgFmtInst] Begin to judge format of graph[%s], in engine[%s].", graph.GetName().c_str(),
          graph_optimizer_attr_.engineName.c_str());
   FE_TIMECOST_START(OriginalGraphJudgeFormatInsert);
   FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeOpFormatJudge", op_format_dtype_judge_ptr->SetFormat, graph);
@@ -628,7 +628,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
     // for new op insert between SECOND_ROUND_BUILT_IN_GRAPH_PASS
     ret = op_impl_type_judge_ptr_->MultiThreadJudge(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgFmtInst][JudgeAfterSecondRoundPass] Judge Op Implenmantation failed, graph[%s].",
+      REPORT_FE_ERROR("[GraphOptJdgFmtInst][JudgeAfterSecondRoundPass] Judge Op implementation failed, graph[%s].",
                       graph.GetName().c_str());
       return ret;
     }
@@ -651,7 +651,8 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph
   }
 
   ConvertExtAttr2Json(graph, false);
-  FE_LOGI("Optimizing original graph[%s] set op information successfully.", graph.GetName().c_str());
+  FE_LOGI("[GraphOptJdgFmtInst] Optimizing original graph[%s] set op information successfully.",
+          graph.GetName().c_str());
 
   (void)InsertClipByValue(graph);
   for (const auto &sub_graph : graph.GetAllSubgraphs()) {
@@ -1116,7 +1117,7 @@ Status FEGraphOptimizer::CompileMemSetOp(ge::ComputeGraph& graph) const {
   string memset_policy_str;
   (void)ge::GetThreadLocalContext().GetOption(ge::ATOMIC_CLEAN_POLICY, memset_policy_str);
   if (memset_policy_str.empty()) {
-    FE_LOGW("[SubGraphOpt][PostProcess][CompileMemSetOp] Graph[%s], get MEMSET_POLICY from ge is Null.",
+    FE_LOGW("[SubGraphOpt][PostProcess][CompileMemSetOp] Graph[%s], get MEMSET_POLICY from ge is null.",
             graph.GetName().c_str());
     memset_policy_str = "0";
   }
@@ -1336,8 +1337,8 @@ void FEGraphOptimizer::SetSkpScopeAttr(const std::vector<ge::NodePtr> &match_nod
 Status FEGraphOptimizer::GetOpCompiler(OpCompilerPtr& op_compiler) const {
   std::string build_mode_value = FEContextUtils::GetBuildMode();
   std::string step_mode_value = FEContextUtils::GetBuildStep();
-  FE_LOGD("Get build status from option: build_mode [%s], step [%s].", build_mode_value.c_str(),
-          step_mode_value.c_str());
+  FE_LOGD("[SubGraphOpt][Compile][GetCompiler] Get build status from option: build_mode [%s], step [%s].",
+          build_mode_value.c_str(), step_mode_value.c_str());
   auto size = op_compiler_ptr_.size();
   if (size != static_cast<size_t>(OpCompilerIndex::OP_COMPILER_BOTTOM)) {
     FE_LOGE("[SubGraphOpt][Compile][GetCompiler] Op compiler's size(%zu) is less than %u.",

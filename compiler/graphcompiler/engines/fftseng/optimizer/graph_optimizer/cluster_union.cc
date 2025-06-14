@@ -29,7 +29,7 @@ void ClusterUnion::InsertEdge(const size_t parent_cluster, const size_t child_cl
   FFTS_CHECK(parent_cluster == child_cluster, FFTS_LOGW("Parent cluster is equal to child cluster: %zu!",
                                                         parent_cluster), return);
   FFTS_CHECK(!clusters_[parent_cluster]->out_cluster.insert(child_cluster).second,
-             FFTS_LOGW("Child cluster %zu has already in out cluster of parent cluster %zu!.",
+             FFTS_LOGW("Child cluster %zu has already in out cluster of parent cluster %zu!",
                        child_cluster, parent_cluster), return);
   FFTS_CHECK(!clusters_[child_cluster]->in_cluster.insert(parent_cluster).second,
              FFTS_LOGW("Child cluster %zu has already in out cluster of parent cluster %zu!",
@@ -41,11 +41,11 @@ void ClusterUnion::RemoveEdge(const size_t parent_cluster, const size_t child_cl
                                                       parent_cluster), return);
   FFTS_CHECK(clusters_[parent_cluster]->out_cluster.find(child_cluster) ==
                  clusters_[parent_cluster]->out_cluster.cend(),
-             FFTS_LOGW("Can not find %zu in out cluster of parent cluster %zu!.",
+             FFTS_LOGW("Can not find %zu in out cluster of parent cluster %zu!",
                        child_cluster, parent_cluster), return);
   FFTS_CHECK(clusters_[child_cluster]->out_cluster.find(parent_cluster) ==
                  clusters_[parent_cluster]->in_cluster.cend(),
-             FFTS_LOGW("Can not find %zu in in cluster of child cluster %zu!.",
+             FFTS_LOGW("Can not find %zu in in cluster of child cluster %zu!",
                        parent_cluster, child_cluster), return);
 
   (void)clusters_[parent_cluster]->out_cluster.erase(child_cluster);
@@ -56,7 +56,7 @@ void ClusterUnion::MergeClusters(size_t parent_cluster, size_t child_cluster) {
   size_t child_cluster_ori = child_cluster;
   size_t big_cluster = std::max(parent_cluster, child_cluster);
   size_t small_cluster = std::min(parent_cluster, child_cluster);
-	FFTS_LOGD("MergeClusters parent_cluster:%zu, child_cluster:%zu, small_cluster:%zu, big_cluster:%zu!.",
+	FFTS_LOGD("MergeClusters parent_cluster:%zu, child_cluster:%zu, small_cluster:%zu, big_cluster:%zu!",
             parent_cluster, child_cluster, small_cluster, big_cluster);
 
   // merge nodes
