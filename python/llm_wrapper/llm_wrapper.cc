@@ -317,7 +317,6 @@ void BindStatusCodes(py::module &m) {
   m.attr("kLLMOutOfMemory") = py::int_(ge::LLM_OUT_OF_MEMORY);
   m.attr("kLLMDeviceMemError") = py::int_(ACL_ERROR_RT_DEVICE_MEM_ERROR);
   m.attr("kLLMSuspectDeviceMemError") = py::int_(ACL_ERROR_RT_SUSPECT_DEVICE_MEM_ERROR);
-  m.attr("kLLMTransferLinkError") = py::int_(ACL_ERROR_RT_LINK_ERROR);
 }
 
 void BindTensorFuncs(py::module &m) {
