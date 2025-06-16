@@ -122,10 +122,10 @@ void EngineDaemon::Finalize() {
   event_handler_.Finalize();
   CpuSchedEventDispatcher::GetInstance().Finalize();
   if (rt_context_ != nullptr) {
-    is_finish_ = false;
+    is_finish_.store(false);
     std::thread th(&EngineDaemon::FinalizeThread, this);
     (void)rtCtxDestroy(rt_context_);
-    is_finish_ = true;
+    is_finish_.store(true);
     cond_var_.notify_one();
     th.join();
   }
@@ -138,8 +138,8 @@ void EngineDaemon::FinalizeThread() {
   SET_THREAD_NAME(pthread_self(), "ge_dpl_edfin");
   std::unique_lock<std::mutex> lk(single_mutex_);
   constexpr int32_t defaultTimeout = 1;
-  cond_var_.wait_for(lk, std::chrono::minutes(defaultTimeout), [this] { return is_finish_; });
-  if (!is_finish_) {
+  cond_var_.wait_for(lk, std::chrono::minutes(defaultTimeout), [this] { return is_finish_.load(); });
+  if (!is_finish_.load()) {
     GELOGE(FAILED, "EngineDaemon finalize timeout.");
     _exit(-1);
   }

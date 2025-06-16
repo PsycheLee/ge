@@ -11,6 +11,7 @@
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_ENGINE_DAEMON_H_
 
 #include <string>
+#include <atomic>
 #include "runtime/rt.h"
 #include "runtime/rt_mem_queue.h"
 #include "framework/common/debug/ge_log.h"
@@ -81,7 +82,7 @@ class EngineDaemon {
   std::map<std::string, std::string> args_option_;
   std::condition_variable cond_var_;
   std::mutex single_mutex_;
-  bool is_finish_ = false;
+  std::atomic<bool> is_finish_{false};
   std::string base_dir_;
   std::shared_ptr<MessageServer> executor_message_server_;
 };
