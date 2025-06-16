@@ -112,8 +112,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
   return SUCCESS;
 }
 
-inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64_t topo_id_increment) {
-  auto topo_id = node->GetOpDesc()->GetId();
+inline Status UpdateTopoId(const AscGraph &asc_graph, const int64_t topo_id, int64_t topo_id_increment) {
   auto compute_graph = AscGraphUtils::GetComputeGraph(asc_graph);
   GE_ASSERT_NOTNULL(compute_graph);
   for (const auto &node : compute_graph->GetDirectNodePtr()) {
@@ -123,6 +122,14 @@ inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64
       op_desc->SetId(op_desc->GetId() + topo_id_increment);
     }
   }
+  return SUCCESS;
+}
+
+inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64_t topo_id_increment) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto topo_id = op_desc->GetId();
+  GE_ASSERT_SUCCESS(UpdateTopoId(asc_graph, topo_id, topo_id_increment));
   return SUCCESS;
 }
 
@@ -170,8 +177,8 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
 
 // 获取所有前驱节点
 inline Status GetPeerOutNodes(const NodePtr &node, std::vector<NodePtr> &peer_out_nodes) {
-  auto size_t = node->GetAllInDataAnchorsSize();
-  for (auto i = 0U; i < size_t; i++) {
+  auto size = static_cast<int32_t>(node->GetAllInDataAnchorsSize());
+  for (auto i = 0; i < size; i++) {
     const auto in_anchor = node->GetInDataAnchor(i);
     GE_ASSERT_NOTNULL(in_anchor);
     const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();

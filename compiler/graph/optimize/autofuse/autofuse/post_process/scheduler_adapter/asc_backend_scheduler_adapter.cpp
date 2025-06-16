@@ -19,23 +19,24 @@
 #include "serialize_asc_backend.h"
 #include "adaption_fallback_scalar.h"
 #include "adaption_transpose_backward.h"
+#include "adaption_optimized_fallback.h"
 
 namespace ge {
 Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
   // 优化反推出的transpose数量能力
   GE_ASSERT_SUCCESS(asc_adapt::OptimizeTransposeCount(graph));
 
-  // 由于后端schedule的限制，需要还原transpose view, slice和broadcast不需要处理
-  GE_ASSERT_SUCCESS(asc_adapt::Fallback(graph));
-
   // 由于后端schedule的限制，需要把ascgraph的node的输入输出tensor上loop轴补齐成和graph loop轴一样
   GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(graph));
+
+  // 由于后端schedule的限制，需要还原transpose view, slice和broadcast不需要处理
+  GE_ASSERT_SUCCESS(asc_adapt::OptimizedFallback(graph));
 
   // 把fp16和bf16的node改为fp32，以提高精度
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
 
   // 为scalar增加broadcast
-  GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(graph));
+  // GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(graph)); 统一在OptimizedFallback中插入broadcast
 
   // 为codegen做transpose后移，把transpose数量变为1，codegen暂时只支持一个ascgraph只有一个transpose,反推暂时不插transpose
   GE_ASSERT_SUCCESS(asc_adapt::TransposeBackwardForCodegen(graph));

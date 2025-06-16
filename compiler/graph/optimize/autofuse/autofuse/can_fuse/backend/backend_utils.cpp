@@ -230,8 +230,10 @@ Status BackendUtils::FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph
       }
     }
   }
-  GELOGD("fused back stepping view op broadcast axis id:%s.",
-         AutofuseUtils::VectorToStr(attr_info.broadcast_info).c_str());
+  if (!broadcast_info.empty()) {
+    GELOGD("fused back stepping view op broadcast axis id:%s.",
+           AutofuseUtils::VectorToStr(attr_info.broadcast_info).c_str());
+  }
   return SUCCESS;
 }
 
@@ -2265,14 +2267,26 @@ Status BackendUtils::UpdateBroadcastBeforeMerge(const NodePtr &node1, const Node
   return SUCCESS;
 }
 
+Status CompleteNodeAttrsBeforeMerge(const NodePtr &node1, const NodePtr &node2) {
+  auto asc_graph1 = BackendUtils::GetNodeFusedAscGraph(node1);
+  GE_ASSERT_NOTNULL(asc_graph1);
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph1, node1));
+  auto asc_graph2 = BackendUtils::GetNodeFusedAscGraph(node2);
+  GE_ASSERT_NOTNULL(asc_graph2);
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph2, node2));
+  return SUCCESS;
+}
+
 // 根据graph的链接关系变换ascgraph循环轴，如果有垂直融合通过变换前序graph的循环轴，load不变，其他都变换；
 // 水平融合变换两个graph
 Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodePtr &node2,
                                                const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
                                                const NodeFuseInfo &fuse_info) {
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
-  NodePtr load_node;
-  NodePtr store_node;
+  NodePtr load_node, store_node;
+
+  // 为了给未参与过融合的graph的load后的空轴计算结点，能正确按照graph补轴，参与过融合的graph缺的轴repeat和stride就补1和0
+  GE_ASSERT_SUCCESS(CompleteNodeAttrsBeforeMerge(node1, node2));
 
   // 为了broadcast水平和垂直合并，融合前把broadcast消除
   GE_ASSERT_SUCCESS(UpdateBroadcastBeforeMerge(node1, node2));
@@ -2338,6 +2352,23 @@ Status BackendUtils::ProcessAscgraphAfterMerge(const NodePtr &new_node) {
   GELOGD("dump attr after merged node:%s(%s) asc subgraph info:", new_node->GetNamePtr(),
          new_node->GetType().c_str());
   BackendUtils::DumpAscGraph(new_node);
+  return SUCCESS;
+}
+
+Status BackendUtils::GetNodeTensorAttrInfo(const NodePtr &node, TensorAttrInfo &tensor_attr) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto &node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  const auto &output_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_desc);
+  const auto &output_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(output_attr);
+  tensor_attr.topo_id = op_desc->GetId();
+  tensor_attr.sched_axis = node_attr->sched.axis;
+  tensor_attr.axis = output_attr->axis;
+  tensor_attr.repeats = output_attr->repeats;
+  tensor_attr.strides = output_attr->strides;
+  tensor_attr.dtype = output_attr->dtype;
   return SUCCESS;
 }
 

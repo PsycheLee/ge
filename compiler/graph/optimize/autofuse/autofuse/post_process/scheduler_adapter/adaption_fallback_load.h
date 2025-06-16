@@ -105,6 +105,12 @@ inline Status ConnectNodeAfterLoad(const NodePtr &load_node, const NodePtr &new_
   return SUCCESS;
 }
 
+inline Status ConnectNodeBeforeNode(const NodePtr &old_node, const NodePtr &new_node, int32_t input_index) {
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, old_node, {input_index}, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(new_node->GetOutDataAnchor(0), old_node->GetInDataAnchor(input_index)));
+  return SUCCESS;
+}
+
 inline Status ConnectNodeBeforeStore(const NodePtr &store_node, const NodePtr &new_node) {
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, store_node, {0}, {}));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(new_node->GetOutDataAnchor(0), store_node->GetInDataAnchor(0)));

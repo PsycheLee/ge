@@ -99,6 +99,8 @@ struct TensorAttrInfo {
   std::vector<int64_t> axis;
   std::vector<ge::Expression> repeats;
   std::vector<ge::Expression> strides;
+  int64_t topo_id;
+  AscTensorDataType dtype;
 };
 
 class BackendUtils {
@@ -653,6 +655,7 @@ class BackendUtils {
   static Status GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
                                        uint32_t &anchor_index, uint32_t &node_index);
   static Status ProcessAscgraphAfterMerge(const NodePtr &new_node);
+  static Status GetNodeTensorAttrInfo(const NodePtr &node, TensorAttrInfo &tensor_attr);
   static Status GetGraphAttrInfo(const AscGraph &asc_graph, TensorAttrInfo &current_node_attr);
   static Status SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                               std::vector<AxisPtr> &axis);
