@@ -1081,6 +1081,221 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForMatmulGraphWithGuard) {
 }
 
 /**
+ *      Data0     Data1
+ *         \     /
+ *           Add
+ *            |
+ *            |
+ *       NetOutput
+ */
+
+TEST_F(SymbolicShapeInferenceUT, TestMultiInfer) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  std::vector<int64_t> dims{1, 16};
+  int64_t dims_size = 2;
+  auto const_0 = EsCreateConstInt64(graph_, dims.data(), &dims_size, 1);
+  ASSERT_NE(const_0, nullptr);
+
+  auto matmul = EsMatMulV2(data0, data1, nullptr, nullptr, 0, 0, 0);
+  ASSERT_EQ(EsSetGraphOutput(matmul, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({128, 16}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({128, 16}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({16, 1}));
+  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({16, 1}));
+  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({16, 1}));
+  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({16, 1}));
+  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto matmul_node = cg->FindFirstNodeMatchType("MatMulV2");
+  ASSERT_NE(matmul_node, nullptr);
+  auto matmul_op_desc = matmul_node->GetOpDesc();
+  ASSERT_NE(matmul_op_desc, nullptr);
+  matmul_op_desc->MutableInputDesc(0)->SetShape(GeShape({128, 16}));
+  matmul_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  matmul_op_desc->MutableInputDesc(0)->SetDataType(DT_INT64);
+  matmul_op_desc->MutableInputDesc(1)->SetShape(GeShape({16, 1}));
+  matmul_op_desc->MutableInputDesc(1)->SetOriginShape(GeShape({16, 1}));
+  matmul_op_desc->MutableInputDesc(1)->SetDataType(DT_INT64);
+  matmul_op_desc->MutableOutputDesc(0)->SetShape(GeShape({128, 1}));
+  matmul_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({128, 1}));
+  matmul_op_desc->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {128, 16};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {16, 1};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto matmul_attr = matmul_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(matmul_attr, nullptr);
+  auto matmul_symbol_shape = matmul_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(matmul_symbol_shape.GetDimNum(), 2);
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(0).Serialize().get()), "128");
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(1).Serialize().get()), "1");
+
+  auto reshape_desc = std::make_shared<ge::OpDesc>("Reshape_" + matmul_node->GetName(), "Reshape");
+  reshape_desc->AddInputDesc("x", matmul_op_desc->GetInputDesc(1));
+  reshape_desc->AddInputDesc("shape", ge::GeTensorDesc(ge::GeShape({2}), FORMAT_ND, DT_INT64));
+  ge::GeTensorDesc reshape_output_desc = matmul_op_desc->GetInputDesc(1).Clone();
+  auto matmul_x2_dims = matmul_op_desc->GetInputDesc(1).GetShape().GetDims();
+  std::vector<int64_t> shape = {matmul_x2_dims[1], matmul_x2_dims[0]};
+  reshape_output_desc.SetShape(ge::GeShape(shape));
+  reshape_output_desc.SetOriginShape(ge::GeShape(shape));
+  reshape_desc->AddOutputDesc("y", reshape_output_desc);
+  (void)ge::AttrUtils::SetListInt(reshape_desc, "shape", shape);
+  ge::NodePtr reshape_node = cg->InsertNodeBefore(matmul_node, reshape_desc);
+  auto matmul_in_anchor = matmul_node->GetInDataAnchor(1);
+  auto out_anchor = matmul_in_anchor->GetPeerOutAnchor();
+  EXPECT_EQ(ge::GraphUtils::InsertNodeBetweenDataAnchors(out_anchor, matmul_in_anchor, reshape_node), ge::GRAPH_SUCCESS);
+
+  auto const_node = cg->FindNode("Const0");
+  ASSERT_NE(const_node, nullptr);
+  EXPECT_EQ(ge::GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), reshape_node->GetInDataAnchor(1)), ge::GRAPH_SUCCESS);
+
+  AttrUtils::SetBool(matmul_op_desc, "transpose_x2", true);
+  matmul_op_desc->MutableInputDesc(1)->SetShape(ge::GeShape(shape));
+  matmul_op_desc->MutableInputDesc(1)->SetOriginShape(ge::GeShape(shape));
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  matmul_attr = matmul_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(matmul_attr, nullptr);
+  matmul_symbol_shape = matmul_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(matmul_symbol_shape.GetDimNum(), 2);
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(0).Serialize().get()), "128");
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(1).Serialize().get()), "1");
+}
+
+TEST_F(SymbolicShapeInferenceUT, TestMultiInfer2) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  auto matmul = EsMatMulV2(data0, data1, nullptr, nullptr, 0, 0, 0);
+  ASSERT_EQ(EsSetGraphOutput(matmul, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({128, 16}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({128, 16}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({16, 1}));
+  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({16, 1}));
+  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({16, 1}));
+  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({16, 1}));
+  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto matmul_node = cg->FindFirstNodeMatchType("MatMulV2");
+  ASSERT_NE(matmul_node, nullptr);
+  auto matmul_op_desc = matmul_node->GetOpDesc();
+  ASSERT_NE(matmul_op_desc, nullptr);
+  matmul_op_desc->MutableInputDesc(0)->SetShape(GeShape({128, 16}));
+  matmul_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({128, 16}));
+  matmul_op_desc->MutableInputDesc(0)->SetDataType(DT_INT64);
+  matmul_op_desc->MutableInputDesc(1)->SetShape(GeShape({16, 1}));
+  matmul_op_desc->MutableInputDesc(1)->SetOriginShape(GeShape({16, 1}));
+  matmul_op_desc->MutableInputDesc(1)->SetDataType(DT_INT64);
+  matmul_op_desc->MutableOutputDesc(0)->SetShape(GeShape({128, 1}));
+  matmul_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({128, 1}));
+  matmul_op_desc->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {128, 16};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {16, 1};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto matmul_attr = matmul_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(matmul_attr, nullptr);
+  auto matmul_symbol_shape = matmul_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(matmul_symbol_shape.GetDimNum(), 2);
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(0).Serialize().get()), "128");
+  EXPECT_EQ(std::string(matmul_symbol_shape.GetDim(1).Serialize().get()), "1");
+
+  auto reshape_desc = std::make_shared<ge::OpDesc>("Reshape_" + matmul_node->GetName(), "Reshape");
+  reshape_desc->AddInputDesc("x", matmul_op_desc->GetInputDesc(1));
+  reshape_desc->AddInputDesc("shape", ge::GeTensorDesc(ge::GeShape({2}), FORMAT_ND, DT_INT64));
+  ge::GeTensorDesc reshape_output_desc = matmul_op_desc->GetInputDesc(1).Clone();
+  auto matmul_x2_dims = matmul_op_desc->GetInputDesc(1).GetShape().GetDims();
+  std::vector<int64_t> shape = {matmul_x2_dims[1], matmul_x2_dims[0]};
+  reshape_output_desc.SetShape(ge::GeShape(shape));
+  reshape_output_desc.SetOriginShape(ge::GeShape(shape));
+  reshape_desc->AddOutputDesc("y", reshape_output_desc);
+  (void)ge::AttrUtils::SetListInt(reshape_desc, "shape", shape);
+  ge::NodePtr reshape_node = cg->InsertNodeBefore(matmul_node, reshape_desc);
+  auto matmul_in_anchor = matmul_node->GetInDataAnchor(1);
+  auto out_anchor = matmul_in_anchor->GetPeerOutAnchor();
+  EXPECT_EQ(ge::GraphUtils::InsertNodeBetweenDataAnchors(out_anchor, matmul_in_anchor, reshape_node), ge::GRAPH_SUCCESS);
+  AttrUtils::SetBool(matmul_op_desc, "transpose_x2", true);
+  matmul_op_desc->MutableInputDesc(1)->SetShape(ge::GeShape(shape));
+  matmul_op_desc->MutableInputDesc(1)->SetOriginShape(ge::GeShape(shape));
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  matmul_attr = matmul_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(matmul_attr, nullptr);
+}
+
+/**
  *      Data0     Data1    Data2
  *        |        /        /
  *        \       /        /

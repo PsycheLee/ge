@@ -18,8 +18,8 @@ namespace gert {
 namespace kernel {
 ge::graphStatus DlcloseSoHandles(KernelContext *context);
 ge::graphStatus SymbolTilingKernel(KernelContext *context);
-ge::graphStatus PrepareSymbolTilingCache(KernelContext *context);
-ge::graphStatus BuildPrepareSymbolTilingCacheOutput(const ge::FastNode *node, KernelContext *context);
+ge::graphStatus GetSymbolTilingCacheKeyKernel(KernelContext *context);
+ge::graphStatus BuildSymbolTilingCacheKeyOutputs(const ge::FastNode *node, KernelContext *context);
 ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context);
 ge::graphStatus SymbolTilingParseKernel(KernelContext *context);
 ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context);

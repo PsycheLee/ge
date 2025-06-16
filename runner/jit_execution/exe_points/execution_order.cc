@@ -12,6 +12,8 @@
 #include "common/checker.h"
 #include "runner/jit_execution/utils/jit_infer_utils.h"
 #include "runner/jit_execution/utils/partitioner/binary_partitioner.h"
+#include "graph/utils/tensor_adapter.h"
+#include "graph/utils/type_utils.h"
 
 namespace ge {
 namespace {
@@ -37,6 +39,14 @@ Status ExecutionOrder::FirstPoint(const std::vector<GeTensor> &inputs, Execution
   GE_ASSERT_TRUE(!slice_graphs_.empty());
   first_ep = slice_graphs_[0].get();
   return SUCCESS;
+}
+
+ExecutionPoint* ExecutionOrder::GetFirstPoint() {
+  std::lock_guard<std::mutex> locker(mutex_);
+  if (!slice_graphs_.empty()) {
+    return slice_graphs_[0].get();;
+  }
+  return nullptr;
 }
 
 Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<GeTensor> &inputs,
@@ -81,5 +91,45 @@ Status ExecutionOrder::AddNewSlice(const ComputeGraphPtr &graph, const std::vect
 
 bool ExecutionOrder::HasNext(const ExecutionPoint &ep) const {
   return (ep.GetId() < static_cast<int64_t>(slice_graphs_.size()) - 1);
+}
+
+Status ExecutionOrder::ConstructInputTensors(const ComputeGraphPtr &compute_graph) {
+  std::vector<GeTensor> inputs_temp;
+  is_unknown_input_shape_ = false;
+  graph_inputs_.clear();
+  for (const auto &node : compute_graph->GetInputNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    GE_ASSERT_NOTNULL(node->GetOpDesc());
+    const auto &tensor_desc = node->GetOpDesc()->GetOutputDesc(0U);
+    GE_ASSERT_TRUE(!tensor_desc.IsValid(), "The tensor desc of input node %s:%s is invalid", node->GetName().c_str(),
+                         node->GetType().c_str());
+    GELOGD("Set input node[%s] tensor desc original shape[%s], shape[%s]", node->GetNamePtr(),
+           tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
+    if (tensor_desc.GetShape().IsUnknownShape()) {
+      is_unknown_input_shape_ = true;
+    }
+    GeTensor tensor_tmp(tensor_desc);
+    inputs_temp.emplace_back(TensorAdapter::NormalizeGeTensor(tensor_tmp));
+    GELOGD("Normalize graph %s input %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+            ge::TypeUtils::FormatToSerialString(tensor_tmp.GetTensorDesc().GetFormat()).c_str(),
+            tensor_tmp.GetTensorDesc().GetShape().ToString().c_str(),
+            ge::TypeUtils::FormatToSerialString(inputs_temp.back().MutableTensorDesc().GetFormat()).c_str(),
+            inputs_temp.back().MutableTensorDesc().GetShape().ToString().c_str(),
+            PtrToValue(inputs_temp.back().GetData().GetData()),
+            inputs_temp.back().GetData().GetSize());
+  }
+  graph_inputs_.reserve(inputs_temp.size());
+  for (const auto &input : inputs_temp) {
+    graph_inputs_.emplace_back(TensorAdapter::AsTensor(input));
+  }
+  return SUCCESS;
+}
+
+std::vector<Tensor> ExecutionOrder::GetInputTensors(bool &is_unknown_input_shape) {
+  if (graph_inputs_.size() == 0) {
+    (void)ConstructInputTensors(user_graph_.compute_graph);
+  }
+  is_unknown_input_shape = is_unknown_input_shape_;
+  return graph_inputs_;
 }
 }  // namespace ge

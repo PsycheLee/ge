@@ -163,7 +163,7 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
                                         DecoderWaitTimeInfo &wait_time_info) {
   const auto &input_wait_time_iter = options.find(LLM_OPTION_INPUT_WAIT_TIME);
   if (input_wait_time_iter != options.cend()) {
-    GELOGI("get input wait time:%s", input_wait_time_iter->second.GetString());
+    GELOGI("get input wait time:%s ms.", input_wait_time_iter->second.GetString());
     GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(input_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "input wait time:%s is invalid, wait time value should be a positive integer.",
@@ -172,7 +172,7 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &sync_kv_wait_time_iter = options.find(LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME);
   if (sync_kv_wait_time_iter != options.cend()) {
-    GELOGI("get sync kv wait time:%s", sync_kv_wait_time_iter->second.GetString());
+    GELOGI("get sync kv wait time:%s ms.", sync_kv_wait_time_iter->second.GetString());
     GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(sync_kv_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "sync kv wait time:%s is invalid, wait time value should be a positive integer.",
@@ -181,7 +181,7 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &nn_execute_wait_time_iter = options.find(LLM_OPTION_NN_EXECUTE_WAIT_TIME);
   if (nn_execute_wait_time_iter != options.cend()) {
-    GELOGI("get nn execute wait time:%s", nn_execute_wait_time_iter->second.GetString());
+    GELOGI("get nn execute wait time:%s ms.", nn_execute_wait_time_iter->second.GetString());
     GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(nn_execute_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "nn execute wait time:%s is invalid, wait time value should be a positive integer.",
@@ -190,7 +190,7 @@ ge::Status LLMUtils::ParserWaitTimeInfo(const std::map<ge::AscendString, ge::Asc
   }
   const auto &proc_req_wait_time_iter = options.find(LLM_OPTION_PROCESS_REQUEST_WAIT_TIME);
   if (proc_req_wait_time_iter != options.cend()) {
-    GELOGI("get process request wait time:%s", proc_req_wait_time_iter->second.GetString());
+    GELOGI("get process request wait time:%s ms.", proc_req_wait_time_iter->second.GetString());
     GE_CHK_BOOL_RET_STATUS(IsPositiveInteger(proc_req_wait_time_iter->second.GetString()) == ge::SUCCESS,
                            ge::LLM_PARAM_INVALID,
                            "process request wait time:%s is invalid, wait time value should be a positive integer.",

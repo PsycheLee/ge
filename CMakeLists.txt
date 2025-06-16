@@ -274,7 +274,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_label_maker_utest
                                             ut_libge_common_utest
                                             ut_jit_execution
-                                            graphtuner_executor)
+                                            graphtuner_executor
+                                            ut_sc_check)
         endif()
     elseif(ENABLE_RT2_UT)
         add_dependencies(select_targets ut_libgraph

@@ -280,7 +280,7 @@ ge::Status LinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters, s
   auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - link_start).count();
   auto timeout_in_micros = static_cast<int64_t>(link_timeout * kMillsToMicros);
   GE_CHK_BOOL_RET_STATUS(feed_time_cost < timeout_in_micros, ge::LLM_WAIT_PROC_TIMEOUT,
-                         "Feed timeout, cost:%ld, left:%ld.", feed_time_cost, timeout_in_micros);
+                         "Feed timeout, cost:%ld us, left:%ld us.", feed_time_cost, timeout_in_micros);
 
   std::vector<ge::Tensor> outputs;
   std::vector<ClusterInfo> need_rollback_clusters;
@@ -327,8 +327,8 @@ ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   GEEVENT("[LlmPerf] feed unlink input tensor end, elapsed_us = %ld", cost_in_us.count());
   auto feed_time_cost = std::chrono::duration_cast<std::chrono::microseconds>(feed_end - unlink_start).count();
   auto time_out_in_micros = static_cast<int64_t>(unlink_timeout * kMillsToMicros);
-  GE_CHK_BOOL_RET_STATUS(feed_time_cost < time_out_in_micros, ge::LLM_WAIT_PROC_TIMEOUT, "Feed timeout, cost:%ld, left:%ld.",
-                         feed_time_cost, time_out_in_micros);
+  GE_CHK_BOOL_RET_STATUS(feed_time_cost < time_out_in_micros, ge::LLM_WAIT_PROC_TIMEOUT,
+                         "Feed timeout, cost:%ld us, left:%ld us.", feed_time_cost, time_out_in_micros);
 
   std::vector<ge::Tensor> outputs;
   ret = GetUnLinkResult(time_out_in_micros + kFetchExtraTimeInMicros, rets, transaction_id);

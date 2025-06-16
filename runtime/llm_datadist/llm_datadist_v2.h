@@ -12,6 +12,7 @@
 
 #include "ge/ge_ir_build.h"
 #include "common/llm_inner_types.h"
+#include "llm_datadist_base.h"
 #include "v2/comm_link_manager.h"
 #include "v2/data_cache_engine.h"
 #include "v2/hccl_adapter.h"
@@ -19,44 +20,46 @@
 #include "v2/cache_manager.h"
 
 namespace llm {
-class LLMDataDistV2 {
+class LLMDataDistV2 : public LLMDataDistBase {
  public:
   explicit LLMDataDistV2(uint64_t cluster_id) : cluster_id_(cluster_id) {};
 
-  ~LLMDataDistV2();
+  virtual ~LLMDataDistV2();
 
-  ge::Status LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options);
+  ge::Status LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
 
-  void LLMDataDistFinalize();
+  void LLMDataDistFinalize() override;
 
   ge::Status Link(std::string &cluster_name,
-                  const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id);
+                  const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id) override;
 
-  ge::Status Unlink(uint64_t comm_id);
+  ge::Status Unlink(uint64_t comm_id) override;
 
-  ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status);
+  ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) override;
 
-  ge::Status RegisterCache(const CacheDesc &cache_desc, Cache &cache, const std::vector<CacheKey> &cache_keys = {});
+  ge::Status RegisterCache(const CacheDesc &cache_desc, Cache &cache, const std::vector<CacheKey> &cache_keys = {}) override;
 
-  ge::Status AllocateCache(const CacheDesc &cache_desc, Cache &cache, const std::vector<CacheKey> &cache_keys = {});
+  ge::Status AllocateCache(const CacheDesc &cache_desc, Cache &cache, const std::vector<CacheKey> &cache_keys = {}) override;
 
-  ge::Status DeallocateCache(int64_t cache_id);
+  ge::Status DeallocateCache(int64_t cache_id) override;
 
-  ge::Status RemoveCacheKey(const CacheKey &cache_key);
+  ge::Status RemoveCacheKey(const CacheKey &cache_key) override;
 
   ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos);
 
-  ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {});
+  ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) override;
 
-  ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
+  ge::Status CopyCache(const CopyCacheParam &copy_cache_param) override;
 
   ge::Status SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
+                        const std::vector<std::pair<int64_t, int64_t>> &block_mapping) override;
 
-  ge::Status CheckCapacity(const size_t seq_len);
+  ge::Status CheckCapacity(const size_t seq_len) override;
 
   ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
-                           const TransferBlockConfig &transfer_block_config);
+                           const TransferBlockConfig &transfer_block_config) override;
+
+  bool IsInitialized() const override;
 
  private:
   uint64_t cluster_id_;

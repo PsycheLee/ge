@@ -44,7 +44,6 @@ class LLMStatusCode(Enum):
     LLM_OUT_OF_MEMORY = llm_wrapper.kLLMOutOfMemory
     LLM_DEVICE_MEM_ERROR = llm_wrapper.kLLMDeviceMemError
     LLM_SUSPECT_DEVICE_MEM_ERROR = llm_wrapper.kLLMSuspectDeviceMemError
-    LLM_TRANSFER_LINK_ERROR = llm_wrapper.kLLMTransferLinkError
     LLM_UNKNOWN_ERROR = -1
 
 
@@ -91,8 +90,7 @@ _code_2_status = {
     llm_wrapper.kLLMLinkBusy: LLMStatusCode.LLM_LINK_BUSY,
     llm_wrapper.kLLMOutOfMemory: LLMStatusCode.LLM_OUT_OF_MEMORY,
     llm_wrapper.kLLMDeviceMemError: LLMStatusCode.LLM_DEVICE_MEM_ERROR,
-    llm_wrapper.kLLMSuspectDeviceMemError: LLMStatusCode.LLM_SUSPECT_DEVICE_MEM_ERROR,
-    llm_wrapper.kLLMTransferLinkError: LLMStatusCode.LLM_TRANSFER_LINK_ERROR
+    llm_wrapper.kLLMSuspectDeviceMemError: LLMStatusCode.LLM_SUSPECT_DEVICE_MEM_ERROR
 }
 
 

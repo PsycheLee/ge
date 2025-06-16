@@ -189,10 +189,9 @@ ge::Status DataTransferClient::SynchronizeStreamTask(const TimePoint &start_time
     }
     const auto &current_time = std::chrono::steady_clock::now();
     const uint64_t duration = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
-    if (duration > static_cast<uint64_t>(timeout_in_ms_)) {
-      GELOGE(ge::LLM_TIMEOUT, "entity:%s synchronize timeout, time:%lu", comm_entity_->GetDesc().c_str(), duration);
-      return ge::LLM_TIMEOUT;
-    }
+    GE_CHK_BOOL_RET_STATUS(duration <= static_cast<uint64_t>(timeout_in_ms_), ge::LLM_TIMEOUT,
+                           "entity:%s synchronize timeout, time cost:%lu us.", comm_entity_->GetDesc().c_str(),
+                           duration);
   }
   comm_entity_->ClearResponseFlags();
   GELOGI("entity:%s synchronize success", comm_entity_->GetDesc().c_str());

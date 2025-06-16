@@ -34,8 +34,8 @@ enum class DlsymKernelInputIndex {
   kEnd
 };
 
-enum class PrepareSymbolTilingCacheInput {
-  kGetSymbolTilingCacheKeyFunc = static_cast<int32_t>(kernel::TilingFwkDataInput::kNum),
+enum class GetSymbolTilingCacheKeyInput {
+  kGetSymbolTilingCacheKeyFunc,
   kAllSymbolNum,
   kNum
 };

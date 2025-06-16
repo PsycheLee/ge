@@ -244,4 +244,8 @@ ge::Status LLMDataDistV2::TransferCache(const uint64_t task_id, const TransferCa
          transfer_cache_config.layer_index);
   return ge::SUCCESS;
 }
+
+bool LLMDataDistV2::IsInitialized() const {
+  return is_initialized_.load(std::memory_order::memory_order_relaxed);
+}
 }  // namespace llm
