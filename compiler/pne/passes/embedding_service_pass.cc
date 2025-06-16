@@ -647,7 +647,7 @@ Status EmbeddingServicePass::CreateAndReplaceRemoteLookupNode(const ComputeGraph
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::SetRemoteLookupStreamLabel(const NodePtr &new_node, const int32_t tag_id) {
+Status EmbeddingServicePass::SetRemoteLookupStreamLabel(const NodePtr &new_node, const int32_t tag_id) const {
   if (new_node->GetType() == HCOMREMOTELOOKUP) {
     GELOGI("No need to ste stream label for node:%s", new_node->GetName().c_str());
     return SUCCESS;
@@ -689,7 +689,7 @@ Status EmbeddingServicePass::SetAttrForRemoteLookup(NodePtr &new_node, const OpD
 }
 
 Status EmbeddingServicePass::SetEmbeddingAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc,
-                                              const int32_t tag_id, int32_t embedding_dim) {
+                                              const int32_t tag_id, int32_t embedding_dim) const {
   // get embedding_dim
   if (embedding_dim == -1) {
     GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(old_op_desc, ATTR_NAME_EMBEDDING_DIM, embedding_dim), FAILED,
@@ -737,7 +737,7 @@ Status EmbeddingServicePass::SetEmbeddingAttr(const OpDescPtr &old_op_desc, cons
 }
 
 Status EmbeddingServicePass::GetTableIdFromInput(const NodePtr &node,
-                                                 const int32_t input_index, int32_t &table_id) {
+                                                 const int32_t input_index, int32_t &table_id) const {
   auto in_anchor = node->GetInDataAnchor(input_index);
   GE_CHECK_NOTNULL(in_anchor);
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
@@ -937,7 +937,7 @@ Status EmbeddingServicePass::CreateAndLinkInputNodeForLookup(const ComputeGraphP
                                                              const NodePtr &lookup_node,
                                                              const NodePtr &input_node,
                                                              const int32_t tag_id,
-                                                             const int32_t input_index) {
+                                                             const int32_t input_index) const {
   std::string node_name = "embedding_lookup_input_";
   node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(input_index))
       .append("_").append(std::to_string(ps_lookup_node_index_));
@@ -978,7 +978,7 @@ Status EmbeddingServicePass::CreateAndLinkInputNodeForLookup(const ComputeGraphP
 
 Status EmbeddingServicePass::CreateAndLinkNetOutputForLookup(const ComputeGraphPtr &graph,
                                                              const NodePtr &lookup_node,
-                                                             const int32_t tag_id) {
+                                                             const int32_t tag_id) const {
   std::string node_name = "embedding_lookup_output_";
   node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(ps_lookup_node_index_));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
@@ -999,7 +999,7 @@ Status EmbeddingServicePass::CreateAndLinkNetOutputForLookup(const ComputeGraphP
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::CopyConstOpDesc(const NodePtr &src_node, OpDescPtr &dst_op_desc) {
+Status EmbeddingServicePass::CopyConstOpDesc(const NodePtr &src_node, OpDescPtr &dst_op_desc) const {
   dst_op_desc = OpDescUtils::CopyOpDesc(src_node->GetOpDesc());
   GE_CHECK_NOTNULL(dst_op_desc);
   GE_CHK_BOOL_RET_STATUS(GraphUtils::CopyTensorAttrs(dst_op_desc, src_node) == GRAPH_SUCCESS,
@@ -1097,7 +1097,7 @@ Status EmbeddingServicePass::BuildInputNodesForUpdate(const ComputeGraphPtr &gra
 
 Status EmbeddingServicePass::BuildGlobalStepNodeForUpdate(const ComputeGraphPtr &graph,
                                                           const NodePtr &update_node,
-                                                          const NodePtr &remote_update_node) {
+                                                          const NodePtr &remote_update_node) const {
   NodePtr global_step_node;
   NodePtr cast_node;
   GELOGI("Success to find update node_name:%s", update_node->GetName().c_str());
@@ -1131,7 +1131,7 @@ Status EmbeddingServicePass::BuildGlobalStepNodeForUpdate(const ComputeGraphPtr 
 Status EmbeddingServicePass::ReplaceTableIdInputForUpdate(const ComputeGraphPtr &graph,
                                                           const int32_t tag_id,
                                                           NodePtr &new_table_id_node,
-                                                          NodePtr &new_input_resource_node) {
+                                                          NodePtr &new_input_resource_node) const {
   std::string resource_node_name = "table_to_resource_";
   resource_node_name.append(std::to_string(tag_id));
   OpDescPtr resource_op_desc = MakeShared<OpDesc>(resource_node_name, TABLE_TO_RESOURCE);
@@ -1210,7 +1210,7 @@ Status EmbeddingServicePass::BuildTableIdNodeForUpdate(const ComputeGraphPtr &gr
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::UpdateGradIndexForUpdate(const NodePtr &update_node, int32_t &index) {
+Status EmbeddingServicePass::UpdateGradIndexForUpdate(const NodePtr &update_node, int32_t &index) const {
   if (update_node->GetType() == EMBEDDING_APPLY_ADA_GRAD) {
     index = kApplyAdaGradOpGradIndex;
   } else if (update_node->GetType() == EMBEDDING_APPLY_ADAM_W) {
@@ -1273,7 +1273,7 @@ Status EmbeddingServicePass::UpdateGlobalStepIndexForUpdate(const NodePtr &updat
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::UpdateKeyIndexForUpdate(const NodePtr &update_node, int32_t &index) {
+Status EmbeddingServicePass::UpdateKeyIndexForUpdate(const NodePtr &update_node, int32_t &index) const {
   if (update_node->GetType() == EMBEDDING_APPLY_ADA_GRAD) {
     index = kApplyAdaGradOpKeysIndex;
   } else if (update_node->GetType() == EMBEDDING_APPLY_ADAM_W) {
@@ -1423,7 +1423,7 @@ Status EmbeddingServicePass::PostProcessForUpdateNode(const ComputeGraphPtr &gra
 }
 
 Status EmbeddingServicePass::RemovePsUpdateGraph(const ComputeGraphPtr &graph,
-                                                 const NodePtr &update_node) {
+                                                 const NodePtr &update_node) const {
   for (const InDataAnchorPtr &in_data_anchor : update_node->GetAllInDataAnchors()) {
     GE_CHECK_NOTNULL(in_data_anchor);
     OutDataAnchorPtr peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
@@ -1457,7 +1457,7 @@ Status EmbeddingServicePass::RemovePsUpdateGraph(const ComputeGraphPtr &graph,
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::GetAndSetExtraAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc) {
+Status EmbeddingServicePass::GetAndSetExtraAttr(const OpDescPtr &old_op_desc, const OpDescPtr &op_desc) const {
   // get padding_key
   int64_t padding_key = 0;
   (void)AttrUtils::GetInt(old_op_desc, ATTR_NAME_PADDING_KEY, padding_key);
@@ -1543,7 +1543,7 @@ Status EmbeddingServicePass::BuildOutputNodeForUpdate(const ComputeGraphPtr &gra
 
 Status EmbeddingServicePass::CreateNetOutputForUpdate(const ComputeGraphPtr &graph,
                                                       const int32_t tag_id,
-                                                      NodePtr &netoutput_node) {
+                                                      NodePtr &netoutput_node) const {
   std::string node_name = "embedding_update_output_";
   node_name.append(std::to_string(tag_id));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
@@ -1562,7 +1562,7 @@ Status EmbeddingServicePass::CreateNetOutputForUpdate(const ComputeGraphPtr &gra
 Status EmbeddingServicePass::CreateInputNodeForRemoteUpdate(const ComputeGraphPtr &graph,
                                                             const NodePtr &original_input_node,
                                                             const int32_t tag_id,
-                                                            NodePtr &new_input_node) {
+                                                            NodePtr &new_input_node) const {
   std::string node_name = "remote_update_table_id_";
   node_name.append(std::to_string(tag_id));
   OpDescPtr op_desc = OpDescUtils::CopyOpDesc(original_input_node->GetOpDesc());
@@ -1581,7 +1581,7 @@ Status EmbeddingServicePass::CreateInputNodeForRemoteUpdate(const ComputeGraphPt
 
 Status EmbeddingServicePass::CreateDataNodeForUpdate(const ComputeGraphPtr &graph,
                                                      const NodePtr &update_node, const int32_t tag_id,
-                                                     const int32_t input_index, NodePtr &data_node) {
+                                                     const int32_t input_index, NodePtr &data_node) const {
   std::string node_name = "embedding_update_data_";
   node_name.append(std::to_string(tag_id)).append("_").append(std::to_string(input_index));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, DATA);
@@ -1709,7 +1709,7 @@ Status EmbeddingServicePass::BuildSaveEvictSubgraph(const ComputeGraphPtr &graph
 
 Status EmbeddingServicePass::CreateAndLinkInputNodeForSaveRestore(const ComputeGraphPtr &graph,
                                                                   const NodePtr &input_node,
-                                                                  const int32_t index) {
+                                                                  const int32_t index) const {
   std::string node_name = "embedding_save_input_";
   node_name.append(std::to_string(index)).append("_").append(std::to_string(0));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, DATA);
@@ -1892,7 +1892,7 @@ Status EmbeddingServicePass::CreateNpuGraphWithAllgather(const ComputeGraphPtr &
 
 Status EmbeddingServicePass::CreateConstNodeForSave(const ComputeGraphPtr &graph,
                                                     const int32_t save_index,
-                                                    NodePtr &input_node) {
+                                                    NodePtr &input_node) const {
   std::string node_name = "embedding_save_input_";
   node_name.append(std::to_string(save_index));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, CONSTANTOP);
@@ -1913,7 +1913,7 @@ Status EmbeddingServicePass::CreateConstNodeForSave(const ComputeGraphPtr &graph
 
 Status EmbeddingServicePass::CreateNetOutputForSave(const ComputeGraphPtr &graph,
                                                     const int32_t save_index,
-                                                    NodePtr &netoutput_node) {
+                                                    NodePtr &netoutput_node) const {
   std::string node_name = "embedding_save_output_";
   node_name.append(std::to_string(save_index));
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, NETOUTPUT);
@@ -1924,7 +1924,7 @@ Status EmbeddingServicePass::CreateNetOutputForSave(const ComputeGraphPtr &graph
 }
 
 Status EmbeddingServicePass::CreateRemoteAllGatherNode(const ComputeGraphPtr &graph, const int32_t evict_index,
-                                                       const std::string &node_type, NodePtr &node) {
+                                                       const std::string &node_type, NodePtr &node) const {
   std::string node_name = node_type + std::to_string(evict_index);
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_CHECK_NOTNULL(op_desc);
@@ -1950,7 +1950,7 @@ Status EmbeddingServicePass::CreateRemoteAllGatherNode(const ComputeGraphPtr &gr
 
 Status EmbeddingServicePass::CreateRemoteSaveNode(const ComputeGraphPtr &graph, const std::string &name_suffix,
                                                   const std::string &node_type, const std::string &group,
-                                                  NodePtr &node) {
+                                                  NodePtr &node) const {
   std::string node_name = node_type + name_suffix;
   OpDescPtr op_desc = MakeShared<OpDesc>(node_name, node_type);
   GE_CHECK_NOTNULL(op_desc);
@@ -2052,7 +2052,7 @@ Status EmbeddingServicePass::StorageMaxTagId(int32_t &cur_lookup_tag_id, int32_t
 }
 
 Status EmbeddingServicePass::RefreshTagIdForUpdate(NodePtr &remote_lookup_node, NodePtr &remote_update_node,
-                                                   OpDescPtr &op_desc) {
+                                                   OpDescPtr &op_desc) const {
   int32_t lookup_tag_id = -1;
   GE_CHK_BOOL_RET_STATUS(AttrUtils::GetInt(remote_lookup_node->GetOpDesc(), kOpTagAttr, lookup_tag_id), FAILED,
                          "Failed to get attr:%s value:%d for op:%s.",
@@ -2072,7 +2072,7 @@ Status EmbeddingServicePass::RefreshTagIdForUpdate(NodePtr &remote_lookup_node, 
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::ReplaceEdgeToDataNode(NodePtr &target_input_node, NodePtr &data_node) {
+Status EmbeddingServicePass::ReplaceEdgeToDataNode(NodePtr &target_input_node, NodePtr &data_node) const {
   // replace edge from ps_id const node to data node
   for (const auto &out_data_anchor : target_input_node->GetAllOutDataAnchors()) {
     GE_CHECK_NOTNULL(out_data_anchor);
@@ -2145,7 +2145,7 @@ Status EmbeddingServicePass::ReplaceConstantInputNodeToData(const ComputeGraphPt
   return SUCCESS;
 }
 
-Status EmbeddingServicePass::SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id) {
+Status EmbeddingServicePass::SetStreamLabelForFM(const NodePtr &feature_mapping_node, int32_t node_id) const {
   string stream_label = "feature_mapping" + std::to_string(node_id % 2);
   GE_CHK_STATUS_RET(SetStreamLabel(feature_mapping_node, stream_label),
                     "Failed to [Set][StreamLabel] %s to op:%s(%s).", stream_label.c_str(),
