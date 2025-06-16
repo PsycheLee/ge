@@ -442,24 +442,6 @@ std::string Tiler::Offset(const std::vector<ascir::AxisId> &current_axis, const 
   return ss.str();
 }
 
-Status Tiler::BlkNum(ge::DataType dtype, const ascir::SizeExpr &size, std::string &result) const {
-  std::stringstream ss;
-  std::string blk_num;
-  GE_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
-  ss << blk_num << "(" << this->Size(size) << ")";
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status Tiler::BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr &size_a, const ascir::SizeExpr &size_b, std::string &result) const {
-  std::stringstream ss;
-  std::string blk_num;
-  GE_CHK_STATUS_RET(KernelUtils::BlkNum(dtype, blk_num), "Codegen get blk num failed");
-  ss << blk_num << "(" << this->Size(size_a) << " - " << this->Size(size_b) << ")";
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 std::string Tiler::TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const {
   std::vector<ascir::AxisId> current_vectorized_axis;
   for (auto a : current_axis) {
@@ -657,42 +639,6 @@ std::string codegen::Tiler::AxisSize(const ascir::AxisId id) const {
 
 std::string codegen::Tiler::AxisSize(const Axis &axis) const {
   return this->Size(axis.size);
-}
-
-Status codegen::Tiler::LoopSizeCal(std::string &result) const {
-  std::stringstream ss;
-  ascir::AxisId outer_axis_id = ge::kIdNone;
-  ascir::AxisId inner_axis_id = ge::kIdNone;
-
-  for (auto& [out_id, out_axis] : this->axis_map) {
-    if (out_axis.type != ascir::Axis::Type::kAxisTypeBlockOuter) { continue; }
-    outer_axis_id = out_id;
-
-    inner_axis_id = ge::kIdNone;
-    for (auto& [in_id, in_axis] : this->axis_map) {
-      if (in_axis.type == ascir::Axis::Type::kAxisTypeBlockInner && in_axis.from == out_axis.from) {
-        inner_axis_id = in_id;
-        break;
-      }
-    }
-
-    if (inner_axis_id == ge::kIdNone) {
-      GELOGE(ge::FAILED, "Codegen out axis[%s] has no relative block inner axis", out_axis.Str().c_str());
-      return ge::FAILED;
-    }
-    std::string from = this->AxisSize(GetAxis(GetAxis(outer_axis_id).from[0]));
-    std::string outter_axis = GetAxis(outer_axis_id).Str();
-    std::string origin_axis_size = this->AxisSize(GetAxis(GetAxis(outer_axis_id).from[0]));
-    std::string inner_axis_size = this->AxisSize(GetAxis(inner_axis_id));
-    std::string loop_size = "(" + outter_axis + " + 1 ) * " + inner_axis_size + " > " + origin_axis_size
-                            + " ? " + origin_axis_size + " - " + outter_axis + " * " + inner_axis_size
-                            + " : " + inner_axis_size;
-    ss << GetAxis(inner_axis_id).loop_size.DefineConst(move(loop_size)) << std::endl;
-    // 这里的break是因为假设只有一个Block_outter轴，支持多个后就可以去掉
-    break;
-  }
-  result = ss.str();
-  return ge::SUCCESS;
 }
 
 std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {

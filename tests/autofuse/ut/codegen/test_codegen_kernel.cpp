@@ -1253,9 +1253,12 @@ class CodegenKernel_CallSync : public ::testing::Test {
     return n;
   }
 
-  ge::AscNodePtr Store(const char* name, const ge::AscNodePtr input) {
-    auto n = AddNode(name, {input}, /*has_output=*/false);
+  ge::AscNodePtr Store(const char* name, const ge::AscNodePtr input, bool has_output=false) {
+    auto n = AddNode(name, {input}, has_output);
     n->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    if (has_output) {
+      n->outputs[0].attr.mem.position = ge::Position::kPositionGM;
+    }
 
     return n;
   }
@@ -1278,7 +1281,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
         tpipe.AddTensor(*o);
       }
 
-      if (node->outputs().size() > 0 && node->outputs[0].attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
+      if (node->GetType() == "Data") {
         // ignore Data
         continue;
       }
@@ -1286,13 +1289,10 @@ class CodegenKernel_CallSync : public ::testing::Test {
       auto [it, _] = calls.insert({node_to_order_[node.get()], MockApiCall(node, "")});
       for (auto i: node->inputs()) {
         auto i_index = ge::ascir::AscTensorUtils::Index(*i);
-        if (i->attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
+        auto in_node = dynamic_cast<ge::AscNode*>(ge::ascir::AscTensorUtils::GetOwner(*i));
+        if (in_node->GetType() == "Data") {
           continue;
         }
-
-        //auto in_node = std::dynamic_pointer_cast<ge::AscNode>(ge::ascir::AscTensorUtils::GetOwner(*i));
-
-        auto in_node = dynamic_cast<ge::AscNode*>(ge::ascir::AscTensorUtils::GetOwner(*i));
 
         auto in_call = calls.find(node_to_order_[in_node]);
         if (in_call != calls.end()) {
@@ -1366,6 +1366,61 @@ TEST_F(CodegenKernel_CallSync, Load_Store_ShouldSyncMte2ToMte3) {
     "Store();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+  });
+}
+
+TEST_F(CodegenKernel_CallSync, Vec_Store_ShouldAlloc) {
+  auto vec1 = Vec("vec1");
+  auto vec2 = Vec("vec2", {vec1});
+  auto store = Store("store", vec2);
+  vec2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  vec2->outputs[0].attr.que.id = vec2->outputs[0].attr.mem.tensor_id;
+  vec2->outputs[0].attr.mem.reuse_id = vec2->outputs[0].attr.mem.tensor_id;
+
+  EXPECT_EQ(Generate(), std::string{
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
+    "vec1();\n\n"
+    "pipe_barrier(PIPE_V);\n"
+    "uint32_t q2_reuse2_offset = 0;\n"
+    "LocalTensor<uint8_t> q2_buf = q2.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
+    "vec2();\n\n"
+    "store();\n"
+    "q2.FreeTensor(q2_buf);\n\n"
+  });
+}
+
+TEST_F(CodegenKernel_CallSync, VecOut_Unuse_ShouldFree) {
+  auto vec1 = Vec("vec1");
+  auto vec2 = VecOut("vec2", {vec1});
+  auto vec3 = VecOut("vec3", {vec1}, vec2);
+
+  EXPECT_EQ(Generate(), std::string{
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = b1_buf.template ReinterpretCast<half>();\n"
+    "vec1();\n\n"
+    "pipe_barrier(PIPE_V);\n"
+    "uint32_t q2_reuse2_offset = 0;\n"
+    "LocalTensor<uint8_t> q2_buf = q2.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
+    "vec2();\n"
+    "q2.EnQue(q2_buf);\n"
+    "q2.FreeTensor(q2_buf);\n\n"
+    "uint32_t q2_reuse3_offset = 0;\n"
+    "q2_buf = q2.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = q2_buf[q2_reuse3_offset].template ReinterpretCast<half>();\n"
+    "vec3();\n"
+    "q2.EnQue(q2_buf);\n"
+    "q2.FreeTensor(q2_buf);\n\n"
   });
 }
 

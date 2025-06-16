@@ -220,8 +220,6 @@ class Tiler : public Code {
   std::string ActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis,
                      const std::vector<ascir::SizeExpr> &strides) const;
-  Status BlkNum(ge::DataType dtype, const ascir::SizeExpr& size, std::string &result) const;
-  Status BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b, std::string &result) const;
   std::string TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const;
   std::string TensorVectorizedSize(const Tensor &tensor) const;
   std::string ShareTensorVectorizedSize(const Tensor &tensor) const;
@@ -238,8 +236,6 @@ class Tiler : public Code {
    * 定义Block外轴，并用blockidx初始化。
    */
   std::string BlockOutterAxisDefine();
-
-  Status LoopSizeCal(std::string &result) const;
 
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;

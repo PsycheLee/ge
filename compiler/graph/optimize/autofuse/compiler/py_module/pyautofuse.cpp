@@ -357,6 +357,7 @@ int Schedule::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
   auto options = new optimize::OptimizerOptions();
   self->optimizer = new optimize::Optimizer(*options);
+  delete options;
   return 0;
 }
 
@@ -486,6 +487,7 @@ int CodeGen::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   }
 
   self->codegen = new codegen::Codegen(*options);
+  delete options;
   return 0;
 }
 
