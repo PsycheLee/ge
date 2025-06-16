@@ -1206,7 +1206,7 @@ void SaveCustomCaffeProtoPath() {
 
 #endif
 
-Status ConstructInputTensors(const NodePtr input_node, int64_t &index, std::vector<GeTensor> &inputs) {
+Status ConstructAndUpdateInputTensors(const NodePtr input_node, int64_t &index, std::vector<GeTensor> &inputs) {
   GE_CHECK_NOTNULL(input_node);
   const auto op = input_node->GetOpDesc();
   GE_CHECK_NOTNULL(op);
@@ -1224,7 +1224,11 @@ Status ConstructInputTensors(const NodePtr input_node, int64_t &index, std::vect
     auto iter = domi::GetContext().input_dims.find(data_op_name);
     if (iter != domi::GetContext().input_dims.end()) {
       data_shape = GeShape(iter->second);
-      GELOGI("Data op get shape from Context.");
+      GELOGI("Refresh data %s shape from Context.", op->GetNamePtr());
+      GE_CHECK_NOTNULL(op->MutableInputDesc(0));
+      op->MutableInputDesc(0)->SetShape(data_shape);
+      GE_CHECK_NOTNULL(op->MutableOutputDesc(0));
+      op->MutableOutputDesc(0)->SetShape(data_shape);
     } else {
       data_shape = tensor.GetShape();
       GELOGI("Data op get shape from InputDesc in geir graph.");
@@ -1247,7 +1251,7 @@ Status CreateInputsForInferenceAfterCombine(const Graph &graph, std::vector<GeTe
   GE_CHECK_NOTNULL(compute_graph);
   int64_t index = 0;
   for (const auto &input_node : compute_graph->GetDirectNode()) {
-    GE_ASSERT_SUCCESS(ConstructInputTensors(input_node, index, inputs), "Construct input tensors failed.");
+    GE_ASSERT_SUCCESS(ConstructAndUpdateInputTensors(input_node, index, inputs), "Construct input tensors failed.");
   }
   GELOGI("Build ME model, inputs size is: %zu", inputs.size());
   return SUCCESS;
@@ -1258,7 +1262,7 @@ Status CreateInputsForInference(const Graph &graph, std::vector<GeTensor> &input
   GE_CHECK_NOTNULL(compute_graph);
   int64_t index = 0;
   for (const auto &input_node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_SUCCESS(ConstructInputTensors(input_node, index, inputs), "Construct input tensors failed.");
+    GE_ASSERT_SUCCESS(ConstructAndUpdateInputTensors(input_node, index, inputs), "Construct input tensors failed.");
   }
   GELOGI("Build ME model, inputs size is: %zu", inputs.size());
   return SUCCESS;
