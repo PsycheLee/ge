@@ -140,7 +140,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
                       ret, graph.GetName().c_str(), sorted_buffer_fusion_info.name.c_str(), pass_type_str.c_str());
       return ret;
     }
-    FE_LOGD("Run buffer fusion pass successfully, pass name:%s.", sorted_buffer_fusion_info.name.c_str());
+    FE_LOGI("Run buffer fusion pass successfully, pass name:%s.", sorted_buffer_fusion_info.name.c_str());
   }
   FE_LOGD("GraphName[%s] PassType[%s] end to run register buffer fusion pass.", graph.GetName().c_str(),
           pass_type_str.c_str());
