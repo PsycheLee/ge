@@ -27,7 +27,7 @@ Status GraphCommImpl::GetAllInEdgeList(const ge::NodePtr &node,
     for (size_t i = 0; i < node->GetAllInDataAnchors().size(); i++) {
       auto in_data_anchor = node->GetInDataAnchor(static_cast<int32_t>(i));
       FE_CHECK(in_data_anchor == nullptr,
-               REPORT_FE_ERROR("[SubGraphOpt][Merge][GetAllInEgList]] inDataAnchor is nullptr."), return FAILED);
+               REPORT_FE_ERROR("[SubGraphOpt][Merge][GetAllInEgList] inDataAnchor is nullptr."), return FAILED);
       // In tuning mode, the fusion_op removes unconnected anchors because the aicore error problem has not been solved
       if (is_tuning_mode && in_data_anchor->GetPeerOutAnchor() == nullptr) {
         continue;
@@ -42,7 +42,7 @@ Status GraphCommImpl::GetAllInEdgeList(const ge::NodePtr &node,
   } else {
     ge::InControlAnchorPtr in_ctrl_anchor = node->GetInControlAnchor();
     FE_CHECK(in_ctrl_anchor == nullptr,
-             REPORT_FE_ERROR("[SubGraphOpt][Merge][GetAllInEgList]] inCtrlAnchor is nullptr."), return FAILED);
+             REPORT_FE_ERROR("[SubGraphOpt][Merge][GetAllInEgList] inCtrlAnchor is nullptr."), return FAILED);
     for (auto &pre_out_data_anchor : in_ctrl_anchor->GetPeerOutControlAnchors()) {
       if (pre_out_data_anchor != nullptr && IsInfusNodeList(pre_out_data_anchor->GetOwnerNode(), fus_node_set)) {
         continue;

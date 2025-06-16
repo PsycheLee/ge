@@ -92,8 +92,8 @@ void FusionStatisticWriter::GetFusionResultFilePath() {
   oss.flush();
   std::string file_path = oss.str();
   if (ge::CreateDirectory(file_path) != 0) {
-    FE_LOGW("Create directory %s for fusion_result.json failed,",
-            " use current directory to store this file", file_path.c_str());
+    FE_LOGW("Create directory %s for fusion_result.json failed, use current directory to store this file", 
+      file_path.c_str());
     fusion_result_path_ = kFusionResultFilename;
   }
   oss << "/" << kFusionResultFilename;

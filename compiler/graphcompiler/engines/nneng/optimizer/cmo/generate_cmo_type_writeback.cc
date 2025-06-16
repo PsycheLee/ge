@@ -41,7 +41,7 @@ bool GenerateCMOTypeWriteback::CheckReadDistance(const ge::OpDescPtr &op_desc,
 
 void GenerateCMOTypeWriteback::LabeledWriteback(const ge::InDataAnchorPtr &in_anchor) const {
   auto out_anchor  = in_anchor->GetPeerOutAnchor();
-  if (out_anchor == nullptr) { FE_LOGE("out_anchor is nullptr."); return; }
+  if (out_anchor == nullptr) { FE_LOGE("out_anchor is nullptr"); return; }
   auto out_idx     = out_anchor->GetIdx();
   auto src_node    = out_anchor->GetOwnerNode();
   auto src_op_desc = src_node->GetOpDesc();

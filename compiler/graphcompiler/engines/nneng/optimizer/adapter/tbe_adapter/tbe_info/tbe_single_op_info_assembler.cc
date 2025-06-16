@@ -294,7 +294,7 @@ Status TbeSingleOpInfoAssembler::FeedAttrsToSingleTbeOpInfo(const ge::OpDescPtr 
                                                             te::TbeOpInfo &tbe_op_info) const {
   std::map<std::string, ge::GeAttrValue::ValueType> op_attr_map;
   if (parse_attr_list_from_op(op_desc_ptr, op_attr_map) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][FdAttrsToOPInfo] parse _unregest_attrlist from Op %s failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][FdAttrsToOPInfo] parse _unregist_attrlist from Op %s failed.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }

@@ -779,7 +779,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
 
   // static shape integral graph infer shape for first node generalize
   if (optimize_utility_ == nullptr) {
-    FE_LOGW("[[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null, graph[%s] generalize failed.",
             graph_name.c_str());
     return FAILED;
   }

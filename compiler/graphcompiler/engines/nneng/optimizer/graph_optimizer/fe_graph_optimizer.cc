@@ -392,10 +392,10 @@ Status FEGraphOptimizer::OptimizeOriginalGraphOpJudgeAndFormatDtypeSetter(ge::Co
   // set the highest prior imply type for op
   ret = op_impl_type_judge_ptr_->MultiThreadJudge(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Judge the op implemantation failed, graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOptJdgInst][Judge] Judge the op implementation failed, graph[%s].", graph.GetName().c_str());
     return ret;
   }
-  FE_LOGI("Optimizing original graph[%s] judge op implemantation successfully.", graph.GetName().c_str());
+  FE_LOGI("Optimizing original graph[%s] judge op implementation successfully.", graph.GetName().c_str());
 
   ret = format_dtype_setter_ptr_->MultiThreadSetSupportFormatDtype(graph);
   if (ret != SUCCESS) {
