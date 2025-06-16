@@ -134,8 +134,6 @@ class FusionPriorityManager {
   const std::vector<FusionPassOrRule>& GetSortedGraphFusionList(const bool is_single_scene = false) const;
   const std::vector<BufferFusionInfo>& GetSortedBufferFusionList(const ge::ComputeGraph &graph) const;
 
-  const StringToBoolMap& GetAllFusionPassList(const ge::ComputeGraph &graph) const;
-
   bool GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
                              const uint64_t pass_attr = 0, const bool can_close_fusion = false) const;
 
@@ -144,7 +142,12 @@ class FusionPriorityManager {
 
   bool GetFusionSwitchInCompileLevel(const std::string &pass_name) const;
 
+  static void ConstructPassListWithDict(const StringToBoolMap &pass_dict, std::string &pass_list);
+  static Status RefreshPassSwitch(const std::string &pass_list);
+
   void ConstructPassSwitchNotRegister();
+  void GenerateGraphFusionPassStatus(const ge::ComputeGraph &graph, std::string &pass_list);
+  const StringToBoolMap& GetAllBufferFusionPassList(const ge::ComputeGraph &graph) const;
 
  private:
   Status SortGraphFusionForScene(const bool &is_single_op_scene,
@@ -191,13 +194,17 @@ class FusionPriorityManager {
 
   bool CanCloseBufferFusion(const ge::ComputeGraph& graph) const;
 
+  const StringToBoolMap& GetAllGraphFusionPassList(const ge::ComputeGraph &graph) const;
+
   std::string engine_name_;
   FusionRuleManagerPtr rule_manager_ptr_{nullptr};
   FusionConfigParserPtr fusion_config_parser_ptr_{nullptr};
   bool has_graph_fusion_inited_;
   bool has_buffer_fusion_inited_;
-  StringToBoolMap all_fusion_pass_status_;
-  StringToBoolMap all_fusion_single_scene_pass_status_;
+  StringToBoolMap all_graph_fusion_pass_status_;
+  StringToBoolMap all_graph_fusion_single_scene_pass_status_;
+  StringToBoolMap all_buffer_fusion_pass_status_;
+  StringToBoolMap all_buffer_fusion_single_scene_pass_status_;
   std::vector<FusionPassOrRule> sorted_graph_fusion_vec_;
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec_;
   std::vector<FusionPassOrRule> sorted_graph_fusion_single_scene_vec_;

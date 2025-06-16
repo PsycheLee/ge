@@ -96,6 +96,14 @@ BaseBufferFusionPassRunnerPtr BufferFusion::MakePassRunnerPtr(const BufferFusion
 }
 
 Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, BufferFusionPassType pass_type) {
+  std::string pass_list = "";
+  const auto& buffer_pass_dict = fusion_priority_mgr_ptr_->GetAllBufferFusionPassList(graph);
+  FusionPriorityManager::ConstructPassListWithDict(buffer_pass_dict, pass_list);
+  if (FusionPriorityManager::RefreshPassSwitch(pass_list) != SUCCESS) {
+    FE_LOGE("Refresh pass switch failed.");
+    return FAILED;
+  }
+
   string pass_type_str = GetBufferFusionPassTypeString(pass_type);
   FE_LOGD("Graph[%s] PassType[%s] start to run reg buffer fusion pass.", graph.GetName().c_str(), pass_type_str.c_str());
   FE_CHECK(fusion_priority_mgr_ptr_ == nullptr,
