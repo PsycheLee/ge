@@ -2133,6 +2133,7 @@ static void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const
   bool is_last = false;
   bool is_first = true;
   const size_t num_axes = src.vectorized_axis.size();
+  ascir::SizeExpr lastNonZeroStride = Zero;
   for (size_t i = 0; i < num_axes; ++i) {
     const auto axis = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
     const auto axis_size = tpipe.tiler.AxisSize(src.vectorized_axis[i]);
@@ -2149,12 +2150,15 @@ static void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const
         last_actual << KernelUtils::SizeAlign() << "(" << axis.actual_size
           << ", 32/sizeof(" << dtype_name << "))";
       } else {
-        last << " * " << tpipe.tiler.Size(src.vectorized_strides[i-1]);
-        last_actual << " * " << tpipe.tiler.Size(src.vectorized_strides[i-1]);
+        last << " * " << tpipe.tiler.Size(lastNonZeroStride);
+        last_actual << " * " << tpipe.tiler.Size(lastNonZeroStride);
       }
       continue;
     }
     if (is_last) {
+      if (src.vectorized_strides[i] != Zero) {
+        lastNonZeroStride = src.vectorized_strides[i];
+      }
       if (is_first) {
         first << ";\n";
         first_actual << ";\n";

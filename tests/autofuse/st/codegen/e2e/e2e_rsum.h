@@ -8,6 +8,8 @@ void LoadRsumStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadRsumRAStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadRsumRAStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadRsumUbStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRsumInvalidAxisStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRsumInvalidAxisStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 
 #endif
 
