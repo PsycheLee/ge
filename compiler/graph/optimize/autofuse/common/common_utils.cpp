@@ -185,6 +185,21 @@ bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_resul
   return true;
 }
 
+ge::Status ScalarValuePreProcess(const std::string& ori_value,
+                                 const std::string& dtype,
+                                 std::string& after_pre_pro_value) {
+  if (ori_value == "inf") {
+    if ((dtype != "float") && (dtype != "half")) {
+      return ge::FAILED;
+    }
+    after_pre_pro_value = "AfInfinity<" + dtype + ">()";
+  } else {
+    after_pre_pro_value = ori_value;
+  }
+
+  return ge::SUCCESS;
+}
+
 bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result)
 {
   if (fused_schedule_result.node_idx_to_scheduled_results.empty() ||

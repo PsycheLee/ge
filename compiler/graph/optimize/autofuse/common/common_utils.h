@@ -54,6 +54,9 @@ namespace ascgen_utils {
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
   bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
+  ge::Status ScalarValuePreProcess(const std::string& ori_value,
+                                 const std::string& dtype,
+                                 std::string& after_pre_pro_value);
 };
 
 #endif

@@ -950,7 +950,14 @@ Status TPipe::AddTensor(const std::string& const_value, const ascir::TensorAttr 
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
-  Tensor tensor(const_value, tensor_attr, dtype_name, tensor_val_name);
+
+  // const_value预处理
+  std::string pre_process_value;
+  GE_CHK_STATUS_RET(ascgen_utils::ScalarValuePreProcess(const_value, dtype_name, pre_process_value),
+    "Scalar value pre process failed, ori_value:%s, dtype:%s", const_value.c_str(), dtype_name.c_str());
+  GELOGD("ori_value:%s, dtype:%s, pre_process_value:%s", const_value.c_str(), dtype_name.c_str(),
+    pre_process_value.c_str());
+  Tensor tensor(pre_process_value, tensor_attr, dtype_name, tensor_val_name);
   GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
   GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
 
@@ -4576,7 +4583,6 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
           return ge::FAILED;
         }
         GELOGI("const value %s", const_value.c_str());
-
         // 不要将const_value放在参数第二个位置，会导致overload出现歧义
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(const_value, *output, tensor_name),
         "Codegen add tensor failed");

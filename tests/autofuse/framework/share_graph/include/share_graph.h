@@ -14,6 +14,7 @@
 namespace ascir {
 struct ShareGraph {
   static ge::ComputeGraphPtr AddAbsFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr ScalarInfAddFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

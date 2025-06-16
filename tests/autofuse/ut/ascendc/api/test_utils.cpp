@@ -64,3 +64,23 @@ TEST(TestUtilsApi, Mod_ShouldReturnInt_WhenNumIsInt) {
   ASSERT_NEAR(Mod(10.0f, -3.5f), 3.0, 1e-6);
   ASSERT_NEAR(Mod(-10.0f, -3.5f), -3.0, 1e-6);
 }
+
+TEST(TestUtilsApi, AfInfinityTest) {
+  union  ScalarBitcodeFloat {
+  __aicore__ ScalarBitcodeFloat() {}
+    float input;
+    uint32_t output;
+  } data_float;
+
+  union  ScalarBitcodeHalf {
+  __aicore__ ScalarBitcodeHalf() {}
+    half input;
+    uint16_t output;
+  } data_half;
+
+  data_float.input = AfInfinity<float>();
+  ASSERT_EQ(data_float.output, 0x7F800000U);
+
+  data_half.input = AfInfinity<half>();
+  ASSERT_EQ(data_half.output, 0x7C00U);
+}

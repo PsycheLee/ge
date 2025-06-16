@@ -34,4 +34,15 @@ TEST_F(CommonUtilsTest, IsStaticSchedResultTest) {
  EXPECT_EQ(IsStaticSchedResult({static_result}), true);
 }
 
+TEST_F(CommonUtilsTest, ScalarValuePreProcessTest) {
+  std::string after_pre_pro_value;
+  EXPECT_EQ(ScalarValuePreProcess("inf", "float", after_pre_pro_value), 0);
+  EXPECT_EQ(after_pre_pro_value, "AfInfinity<float>()");
+
+  EXPECT_EQ(ScalarValuePreProcess("inf", "half", after_pre_pro_value), 0);
+  EXPECT_EQ(after_pre_pro_value, "AfInfinity<half>()");
+
+  EXPECT_NE(ScalarValuePreProcess("inf", "bfloat16_t", after_pre_pro_value), 0);
+}
+
 } //namespace

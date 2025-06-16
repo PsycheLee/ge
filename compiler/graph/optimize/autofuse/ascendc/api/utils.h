@@ -227,4 +227,27 @@ inline __aicore__ float Pow(const int base, int exponent) {
   return result;
 }
 
+// 定义inf
+template <typename T, typename U> __aicore__ inline U GetScalarValueByBitCode(T bit_code) {
+  union  ScalarBitcode {
+    __aicore__ ScalarBitcode() {}
+    T input;
+    U output;
+  } data;
+
+  data.input = bit_code;
+  return static_cast<U>(data.output);
+}
+
+template <typename T> constexpr __aicore__ static inline T AfInfinity() {
+  static_assert(SupportType<T, half, float>(), "current data type is not support inf");
+  if constexpr (std::is_same_v<T, half>) {
+    return GetScalarValueByBitCode<uint16_t, T>(0x7C00U);
+  } else if constexpr (std::is_same_v<T, float>) {
+    return GetScalarValueByBitCode<uint32_t, T>(0x7F800000U);
+  }
+
+  return T();
+}
+
 #endif // __ASCEND_API_UTILS_H__
