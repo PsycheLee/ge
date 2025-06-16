@@ -84,6 +84,11 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
            result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
+  if (meta->type == FuseType::kSliceSplit && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_slice) {
+    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_SLICE=1",
+           result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
   return lowered->Set(dst, meta);
 }
 }  // namespace

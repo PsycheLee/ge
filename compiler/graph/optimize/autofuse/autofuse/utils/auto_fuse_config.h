@@ -77,6 +77,7 @@ class AutoFuseConfig {
     size_t max_k_for_vectorize_mm{32U};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
     bool experimental_lowering_reduce = ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
     bool experimental_lowering_concat = ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
+    bool experimental_lowering_slice = ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
   };
 
  public:
