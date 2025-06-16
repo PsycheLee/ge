@@ -57,7 +57,8 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
     return false;
   }
   if (PlatformUtils::Instance().GetShortSocVersion() != kShortSocA2 &&
-      kAicoreTaskOps.count(op_desc->GetType()) > 0) {
+      (kAicoreTaskOps.count(op_desc->GetType()) > 0 ||
+      OpExtGenTaskRegistry::GetInstance().GetExtTaskType(op_desc->GetType()) == ExtTaskType::kAicoreTask)) {
     FE_LOGI("Op[%s,%s] would gen aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
