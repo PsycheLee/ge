@@ -1432,6 +1432,8 @@ graphStatus LowerGather(const NodePtr &node) {
     axis[0] = axis[0] < 0 ? axis[0] + static_cast<int64_t>(params_dims.size()) : axis[0];
     GE_WARN_ASSERT(axis[0] >= 0 && axis[0] < static_cast<int64_t>(params_dims.size()),
                   "Axis %ld must in dim range [0, %zu)", axis[0], params_dims.size());
+    GE_WARN_ASSERT(axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
+                   "Skip lowering node %s %s as is not last dim gather", node->GetNamePtr(), node->GetTypePtr());
     auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
     (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
   }
