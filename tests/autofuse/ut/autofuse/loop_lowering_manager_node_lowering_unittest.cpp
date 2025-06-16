@@ -779,6 +779,40 @@ TEST_F(LoopNodeLoweringUT, ComplexZerosLikeCaseLowering) {
             "tmp2 = ops.Store(\"ZerosLike_1:0\", tmp1)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringZeroslikeBool) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"28", "28"});
+    auto zeroslike = es::ZerosLike(data0);
+    zeroslike.SetSymbolShape({"28", "28"});
+    es_graph_->SetOutput(zeroslike, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto data0 = cg->FindNode("data0");
+  auto data_desc1 = data0->GetOpDesc()->MutableInputDesc(0);
+  data_desc1->SetDataType(ge::DT_BOOL);
+  data_desc1->SetOriginDataType(ge::DT_BOOL);
+  auto data_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  data_desc->SetDataType(ge::DT_BOOL);
+  data_desc->SetOriginDataType(ge::DT_BOOL);
+  auto tmp = cg->FindNode("ZerosLike_0");
+  auto tmp_desc1 = tmp->GetOpDesc()->MutableInputDesc(0);
+  tmp_desc1->SetDataType(ge::DT_BOOL);
+  tmp_desc1->SetOriginDataType(ge::DT_BOOL);
+  auto tmp_desc = tmp->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(ge::DT_BOOL);
+  tmp_desc->SetOriginDataType(ge::DT_BOOL);
+
+  ASSERT_EQ(LoweringManager::Lowering(tmp), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),"tmp0 = ops.Scalar(\"DT_BOOL(0)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0, d1]\")\n"
+"tmp2 = ops.Store(\"ZerosLike_0:0\", tmp1)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, ComplexBiasaddNCHWLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

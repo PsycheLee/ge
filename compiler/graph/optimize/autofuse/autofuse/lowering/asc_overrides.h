@@ -258,6 +258,9 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar Scalar(const std::string &face, ge::DataType dtype) override {
+    if (dtype == ge::DT_BOOL) {
+      dtype = ge::DT_UINT8;
+    }
     const auto cse_key = CseKey<ascir_op::Scalar>(face, dtype);
     auto cached = LookUp(cse_key);
     if (cached.IsValid()) {
