@@ -703,7 +703,7 @@ Status FFTSPlusGraphOptimizer::MakeupSingleopsToFunctionOp(ge::ComputeGraph& gra
     FFTS_LOGW("TransSubGraphToFunctionOp failed, graph %s.", graph.GetName().c_str());
     return FAILED;
   }
-  FFTS_LOGD("MakeupSingleopsToFunctionOp subgraph %s succ.", graph.GetName().c_str());
+  FFTS_LOGD("MakeupSingleopsToFunctionOp subgraph %s success.", graph.GetName().c_str());
   return SUCCESS;
 }
 

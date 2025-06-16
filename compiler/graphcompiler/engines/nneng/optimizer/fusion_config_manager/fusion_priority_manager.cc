@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 #include "common/configuration.h"
+#include "graph/ge_local_context.h"
 
 namespace fe {
 namespace {
@@ -60,11 +61,20 @@ const std::vector<BufferFusionInfo>& FusionPriorityManager::GetSortedBufferFusio
   return this->sorted_buffer_fusion_vec_;
 }
 
-const StringToBoolMap& FusionPriorityManager::GetAllFusionPassList(const ge::ComputeGraph &graph) const {
-  if (CanCloseBufferFusion(graph)) {
-    return this->all_fusion_single_scene_pass_status_;
+const StringToBoolMap& FusionPriorityManager::GetAllGraphFusionPassList(const ge::ComputeGraph &graph) const {
+  bool is_single_op_scene = false;
+  (void) ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
+  if (is_single_op_scene) {
+    return this->all_graph_fusion_single_scene_pass_status_;
   }
-  return this->all_fusion_pass_status_;
+  return this->all_graph_fusion_pass_status_;
+}
+
+const StringToBoolMap& FusionPriorityManager::GetAllBufferFusionPassList(const ge::ComputeGraph &graph) const {
+  if (CanCloseBufferFusion(graph)) {
+    return this->all_buffer_fusion_single_scene_pass_status_;
+  }
+  return this->all_buffer_fusion_pass_status_;
 }
 
 Status FusionPriorityManager::SortGraphFusion() {
@@ -83,13 +93,13 @@ Status FusionPriorityManager::SortGraphFusion() {
   }
   // 2. sort non single op scene graph fusion pass
   if (SortGraphFusionForScene(false, graph_fusion_priority_map, sorted_graph_fusion_vec_,
-                              all_fusion_pass_status_) != SUCCESS) {
+                              all_graph_fusion_pass_status_) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortGphFus] Failed to sort graph fusion pass for non single op scene.");
     return FAILED;
   }
   // 2. sort single op scene graph fusion pass
   if (SortGraphFusionForScene(true, graph_fusion_priority_map, sorted_graph_fusion_single_scene_vec_,
-                              all_fusion_single_scene_pass_status_) != SUCCESS) {
+                              all_graph_fusion_single_scene_pass_status_) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortGphFus] Failed to sort graph fusion pass for single op scene.");
     return FAILED;
   }
@@ -141,13 +151,13 @@ Status FusionPriorityManager::SortBufferFusion() {
   }
   // 2. sort non single op scene buffer fusion pass
   if (SortBufferFusionForScene(false, buffer_fusion_priority_map,
-                               sorted_buffer_fusion_vec_, all_fusion_pass_status_) != SUCCESS) {
+                               sorted_buffer_fusion_vec_, all_buffer_fusion_pass_status_) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortUbFus] Failed to sort buffer fusion pass for non single op scene.");
     return FAILED;
   }
   // 3. sort single op scene buffer fusion pass
   if (SortBufferFusionForScene(true, buffer_fusion_priority_map, sorted_buffer_fusion_single_scene_vec_,
-                              all_fusion_single_scene_pass_status_) != SUCCESS) {
+                              all_buffer_fusion_single_scene_pass_status_) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortUbFus] Failed to sort buffer fusion pass for single op scene.");
     return FAILED;
   }
@@ -529,20 +539,50 @@ bool FusionPriorityManager::CanCloseBufferFusion(const ge::ComputeGraph& graph) 
 void FusionPriorityManager::ConstructPassSwitchNotRegister() {
   if (fusion_config_parser_ptr_->GetFusionSwitchByName(kAutomaticUbFusion, UB_FUSION)) {
     FE_LOGD("The ub fusion pass [AutomaticUbFusion] switch is on.");
-    all_fusion_pass_status_[kAutomaticUbFusion] = true;
-    all_fusion_single_scene_pass_status_[kAutomaticUbFusion] = true;
+    all_buffer_fusion_pass_status_[kAutomaticUbFusion] = true;
+    all_buffer_fusion_single_scene_pass_status_[kAutomaticUbFusion] = true;
   } else {
-    all_fusion_pass_status_[kAutomaticUbFusion] = false;
-    all_fusion_single_scene_pass_status_[kAutomaticUbFusion] = false;
+    all_buffer_fusion_pass_status_[kAutomaticUbFusion] = false;
+    all_buffer_fusion_single_scene_pass_status_[kAutomaticUbFusion] = false;
   }
 
   if (fusion_config_parser_ptr_->GetFusionSwitchByName(kConcatCOptimize, GRAPH_FUSION)) {
     FE_LOGD("The graph fusion pass [ConcatCOptimize] switch is on.");
-    all_fusion_pass_status_[kConcatCOptimize] = true;
-    all_fusion_single_scene_pass_status_[kConcatCOptimize] = true;
+    all_graph_fusion_pass_status_[kConcatCOptimize] = true;
+    all_graph_fusion_single_scene_pass_status_[kConcatCOptimize] = true;
   } else {
-    all_fusion_pass_status_[kConcatCOptimize] = false;
-    all_fusion_single_scene_pass_status_[kConcatCOptimize] = false;
+    all_graph_fusion_pass_status_[kConcatCOptimize] = false;
+    all_graph_fusion_single_scene_pass_status_[kConcatCOptimize] = false;
   }
+}
+
+void FusionPriorityManager::ConstructPassListWithDict(const StringToBoolMap &pass_dict, std::string &pass_list) {
+  for (const auto &it : pass_dict) {
+    if (it.second) {
+      FE_LOGD("Get pass %s switch is on.", it.first.c_str());
+      pass_list += (it.first + ":on;");
+    } else {
+      FE_LOGD("Get pass %s switch is off.", it.first.c_str());
+      pass_list += (it.first + ":off;");
+    }
+  }
+}
+
+void FusionPriorityManager::GenerateGraphFusionPassStatus(const ge::ComputeGraph &graph, std::string &pass_list) {
+  FE_LOGD("GenerateGraphFusionPassStatus start.");
+  FE_TIMECOST_START(GenerateGraphFusionPassStatus);
+
+  const auto& graph_pass_dict = GetAllGraphFusionPassList(graph);
+  ConstructPassListWithDict(graph_pass_dict, pass_list);
+
+  FE_LOGD("GenerateGraphFusionPassStatus success.");
+  FE_TIMECOST_END(GenerateGraphFusionPassStatus, "FusionPriorityManager::GenerateGraphFusionPassStatus");
+}
+
+Status FusionPriorityManager::RefreshPassSwitch(const std::string &pass_list) {
+  if (ge::GetThreadLocalContext().GetOo().RefreshPassSwitch(pass_list) != ge::GRAPH_SUCCESS) {
+    return FAILED;
+  }
+  return SUCCESS;
 }
 }  // namespace fe

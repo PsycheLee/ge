@@ -455,7 +455,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfo(const ge::NodePtr &node, FftsPlusC
   }
 
   if (LABELX_NODE_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("deal with Producers LableX.");
+    FFTS_LOGD("deal with Producers LabelX.");
     return FillProducersInfoForLabelX(node, ffts_plus_context, pred_cnt, node_type, op_desc);
   } else {
     FFTS_LOGD("deal with Producers other.");

@@ -80,7 +80,7 @@ void DumpL1Attr(const ge::Node *node) {
   string slice_output_offset_str;
   string slice_input_shape_str;
   string slice_output_shape_str;
-  FE_CHECK(l1_info == nullptr, FE_LOGD("l1Info null."), return);
+  FE_CHECK(l1_info == nullptr, FE_LOGD("l1Info null"), return);
   for (unsigned int i = 0; i < in_memery_type_vec.size(); i++) {
     in_mem_type_str += std::to_string(in_memery_type_vec[i]) + " ";
   }
@@ -151,7 +151,7 @@ void DumpL2Attr(const ge::Node *node) {
   string slice_output_offset_str;
   string slice_input_shape_str;
   string slice_output_shape_str;
-  FE_CHECK(l2_info == nullptr, FE_LOGD("l2Info null."), return);
+  FE_CHECK(l2_info == nullptr, FE_LOGD("l2Info null"), return);
   for (unsigned int i = 0; i < in_memery_type_vec.size(); i++) {
     in_mem_type_str += std::to_string(in_memery_type_vec[i]) + " ";
   }

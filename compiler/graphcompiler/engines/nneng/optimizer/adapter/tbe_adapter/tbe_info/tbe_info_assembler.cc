@@ -741,7 +741,7 @@ void TbeInfoAssembler::SetInputDdrBaseProp(const ge::Node *node, const uint32_t 
   if (!PlatformUtils::Instance().IsSpecifiedMemBase()) {
     return;
   }
-  FE_CHECK(node == nullptr, FE_LOGI("Node is null."), return);
+  FE_CHECK(node == nullptr, FE_LOGI("Node is null"), return);
   if (node->GetInDataAnchor(tensor_index) == nullptr ||
       node->GetInDataAnchor(tensor_index)->GetPeerOutAnchor() == nullptr ||
       node->GetInDataAnchor(tensor_index)->GetPeerOutAnchor()->GetOwnerNode() == nullptr) {
@@ -810,7 +810,7 @@ void TbeInfoAssembler::SetOutputDdrBaseProp(const ge::Node *node, const uint32_t
   if (!PlatformUtils::Instance().IsSpecifiedMemBase()) {
     return;
   }
-  FE_CHECK(node == nullptr, FE_LOGI("Node is null."), return);
+  FE_CHECK(node == nullptr, FE_LOGI("Node is null"), return);
   if (node->GetOutDataAnchor(tensor_index) == nullptr) {
     FE_LOGI("The peer node of op[%s, %s]'s output[%u] is null.",
             node->GetName().c_str(), node->GetType().c_str(), tensor_index);

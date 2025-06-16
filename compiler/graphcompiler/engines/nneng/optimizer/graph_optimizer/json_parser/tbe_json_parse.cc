@@ -676,7 +676,7 @@ Status TbeJsonFileParse::ParseGlobleWorkspaceStatus() {
   SetRelatedNodesStr(kGlobalWorkspaceRef, kKeyGlobalWorkspace);
   SetRelatedNodesInt(kGlobalworkspaceType, global_work_space.type);
   SetRelatedNodesInt(kGlobalworkspaceSize, global_work_space.size);
-  FE_LOGD("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] Set attr globalsorkspace_type[%ld], "
+  FE_LOGD("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] Set attr globalworkspace_type[%ld], "
           "globalworkspace_size[%ld] for op[%s].", global_work_space.type, global_work_space.size,
           op_desc_->GetName().c_str());
   return SUCCESS;

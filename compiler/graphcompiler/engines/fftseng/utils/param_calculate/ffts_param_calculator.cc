@@ -103,7 +103,7 @@ Status ParamCalculator::CalcAutoThreadOutput(const ge::NodePtr &node,
                                              vector<vector<vector<int64_t>>> &tensor_slice,
                                              vector<uint64_t> &task_addr_offset,
                                              std::vector<uint32_t> &output_tensor_indexes) {
-  FFTS_CHECK(tensor_slice.empty(), FE_LOGE("Output tensor slice is empty."), return FAILED);
+  FFTS_CHECK(tensor_slice.empty(), FE_LOGE("Output tensor slice is empty!"), return FAILED);
   if (node->GetAllOutDataAnchorsSize() > tensor_slice[0U].size()) {
     FFTS_LOGE("[FFTSPlus][CalcAutoThreadOutput]Anchor size:%u over slice num:%zu.",
               node->GetAllOutDataAnchorsSize(), tensor_slice[0].size());

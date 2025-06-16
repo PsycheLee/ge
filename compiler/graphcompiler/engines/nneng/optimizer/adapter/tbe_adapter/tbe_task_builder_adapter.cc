@@ -591,7 +591,7 @@ void TbeTaskBuilderAdapter::SetInputAddrFromDataBase(const size_t input_index, c
     input_addrs_.push_back(it->second + input_offset);
   } else {
     input_addrs_.push_back(context_.dataMemBase + input_offset);
-    FE_LOGD("set input_addrs_ from the plus of context_.dataMemBase and input_offset");
+    FE_LOGD("set input_addrs_ from the plus of context_.dataMemBase and input_offset.");
   }
 }
 

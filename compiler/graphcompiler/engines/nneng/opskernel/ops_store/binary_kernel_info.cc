@@ -66,7 +66,7 @@ Status BinaryKernelInfo::Initialize(const std::string &config_file_path) {
                     config_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }
-  FE_LOGD("[InitBinKernelInfoStore] Finish to initialize binary kernel info.");
+  FE_LOGD("[InitBinKernelInfoStore] Finish to initialize binary kernel info!");
   is_init_ = true;
   return SUCCESS;
 }

@@ -14,7 +14,7 @@ namespace fe {
 template <typename T>
 Status GetAttrValue(const AttrInfoPtr& attrs_info, T &value) {
   if (!attrs_info->GetDefaultValueDefinedFlag()) {
-    FE_LOGW("[SubGraphOpt][PreCompileOp] No default value, get attr value failed.");
+    FE_LOGW("[SubGraphOpt][PreCompileOp] No default value, get attr value failed!");
     return FAILED;
   } else {
     if (attrs_info->GetDefaultValue().GetValue<T>(value) != ge::GRAPH_SUCCESS) {
