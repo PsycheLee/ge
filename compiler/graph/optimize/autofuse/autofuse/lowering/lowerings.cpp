@@ -1176,24 +1176,6 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   return GRAPH_SUCCESS;
 }
 
-graphStatus IsReduceAxesAllOne(const std:: vector<Expression> &src_dims, std::vector<int64_t> &reduce_axes, bool &all_one) {
-  for (int64_t &reduce_axe : reduce_axes) {
-    int64_t axis = reduce_axe;
-    if (axis < 0) {
-      GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
-                     src_dims.size());
-      axis += static_cast<int64_t>(src_dims.size());
-    }
-    GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
-         "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
-    if (src_dims[axis] != Symbol(1)) {
-      all_one = false;
-    }
-    reduce_axe = axis;
-  }
-  return GRAPH_SUCCESS;
-}
-
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
   string input = "axes";
@@ -1213,30 +1195,15 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<Expression> dst_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, dst_dims), "Skip lowering %s as output %s no sym shape",
                                node->GetName().c_str(), loop::BufferName(out_anchor).c_str());
-  bool all_one = true;
-  const bool keep_dim = src_dims.size() == dst_dims.size();
-
-  // reduce的所有轴都为1，可由squeeze进行减轴
-  all_one = true;
-  GE_WARN_ASSERT(IsReduceAxesAllOne(src_dims, reduce_axes, all_one) == GRAPH_SUCCESS);
-  if (all_one) {
-    if (keep_dim) {
-      GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
-      loop::Store(out_anchor, loop::Load(reduce_anchor));
-    } else {
-      GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
-      sort(reduce_axes.begin(), reduce_axes.end());
-      auto x = loop::Load(reduce_anchor);
-      for (size_t i = 0; i < reduce_axes.size(); ++i) {
-        x = loop::Squeeze(x, reduce_axes[i] - static_cast<int64_t>(i));
-      }
-      loop::Store(out_anchor, x);
-    }
-    return GRAPH_SUCCESS;
-  }
-
   vector<size_t> reduce_axes_u;
   for (auto reduce_dim : reduce_axes) {
+    if (reduce_dim < 0) {
+      GE_WARN_ASSERT(reduce_dim + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", reduce_dim,
+                     src_dims.size());
+      reduce_dim += static_cast<int64_t>(src_dims.size());
+    }
+    GE_WARN_ASSERT(reduce_dim >= 0 && static_cast<size_t>(reduce_dim) < src_dims.size(),
+      "Reduce axis %ld must >=0 and within rank %zu", reduce_dim, src_dims.size());
     reduce_axes_u.emplace_back(static_cast<size_t>(reduce_dim));
   }
   (void)loop::StoreReduction(reduce_type, out_anchor, loop::Load(reduce_anchor), src_dims, reduce_axes_u);

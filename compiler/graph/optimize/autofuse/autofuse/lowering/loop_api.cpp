@@ -214,6 +214,25 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
     return StoreExtern(dst);
   }
   const bool is_keep_dim = reduced_dims.size() == src_dims.size();
+  const bool all_one = std::all_of(reduced_axis.begin(), reduced_axis.end(), [src_dims](const size_t &dim) {
+    return src_dims[dim] == Symbol(1);
+  });
+  // reduce的所有轴都为1，可由squeeze进行减轴
+  if (all_one) {
+    const auto node = dst->GetOwnerNode();
+    if (is_keep_dim) {
+      GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
+      return loop::Store(dst, src);
+    }
+    GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
+    auto ordered_reduced_axis = reduced_axis;
+    sort( ordered_reduced_axis.begin(),  ordered_reduced_axis.end());
+    auto x = src;
+    for (size_t i = 0; i <  ordered_reduced_axis.size(); ++i) {
+      x = loop::Squeeze(x, static_cast<int64_t>( ordered_reduced_axis[i] - i));
+    }
+    return loop::Store(dst, x);
+  }
   std::vector<StoreReductionOp::DimKind> reduce_status;
   for (size_t i = 0U; i < src_dims.size(); i++) {
     if (std::find(reduced_axis.begin(), reduced_axis.end(), i) == reduced_axis.end()) {

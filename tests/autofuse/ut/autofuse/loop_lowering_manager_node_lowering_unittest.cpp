@@ -1205,6 +1205,34 @@ TEST_F(LoopNodeLoweringUT, SquareSumV1Lowering) {
             "tmp3 = ops.StoreReduction(\"SquareSumV1_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[1, 1, d2]\"))\n");
 }
 
+TEST_F(LoopNodeLoweringUT, SquareSumV1LoweringAllOne) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"1", "1", "s0", "s1", "s2"});
+    std::vector<int64_t> axis = {0, 1};
+    auto squaresumv1 = es::SquareSumV1(x, axis, true);
+
+    squaresumv1.SetSymbolShape({"1", "1", "s2"});
+    es_graph_->SetOutput(squaresumv1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squaresumv1 = cg->FindNode("SquareSumV1_0");
+  ASSERT_NE(squaresumv1, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(squaresumv1), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(squaresumv1->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Load(\"x:0\")\n"
+            "tmp2 = ops.Mul(tmp1, tmp1)\n"
+            "tmp3 = ops.Squeeze(tmp2, 0)\n"
+            "tmp4 = ops.Squeeze(tmp3, 0)\n"
+            "tmp5 = ops.Store(\"SquareSumV1_0:0\", tmp4)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringBiasAddGrad) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
