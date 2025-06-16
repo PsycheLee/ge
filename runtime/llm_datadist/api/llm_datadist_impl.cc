@@ -557,7 +557,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
                              (ext_param.dst_layer_range.first == ext_param.dst_layer_range.second),
                          LLM_PARAM_INVALID, "Invalid layer range size, which is currently limited to 1.");
   auto src_layer_index = ext_param.src_layer_range.first;
-  auto dst_layer_index = ext_param.src_layer_range.first;
+  auto dst_layer_index = ext_param.dst_layer_range.first;
   GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
                          "Src layer:%d should be equal to dst layer:%d.", src_layer_index, dst_layer_index);
   GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
@@ -597,7 +597,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                              (ext_param.dst_layer_range.first == ext_param.dst_layer_range.second),
                          LLM_PARAM_INVALID, "Invalid layer range size, which is currently limited to 1.");
   auto src_layer_index = ext_param.src_layer_range.first;
-  auto dst_layer_index = ext_param.src_layer_range.first;
+  auto dst_layer_index = ext_param.dst_layer_range.first;
   GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
                          "Layer index:%d should be >= 0.", src_layer_index);
   GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
