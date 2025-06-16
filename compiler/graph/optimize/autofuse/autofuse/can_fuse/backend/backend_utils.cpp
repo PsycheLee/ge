@@ -1057,7 +1057,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
 Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
                                        const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
                                        std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
-  const auto size = store_peer_node->GetAllOutDataAnchors().size();
+  const auto size = store_peer_node->GetAllOutDataAnchorsSize();
   GE_ASSERT_TRUE(size > 0U);
   std::vector<int32_t> node_output_map(size, -1);
   GE_ASSERT_TRUE(static_cast<size_t>(in_anchor_peer->GetIdx()) < node_output_map.size(), "size %d VS size %zu.",
@@ -2044,7 +2044,7 @@ Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
 
 Status BackendUtils::GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
                                          InDataAnchorPtr &in_anchor) {
-  GE_ASSERT_TRUE(node->GetAllInDataAnchors().size() > static_cast<size_t>(index));
+  GE_ASSERT_TRUE(node->GetAllInDataAnchorsSize() > static_cast<size_t>(index));
   in_anchor = node->GetAllInDataAnchors().at(index);
   GE_ASSERT_NOTNULL(in_anchor);
   const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
@@ -2267,30 +2267,12 @@ Status BackendUtils::UpdateBroadcastBeforeMerge(const NodePtr &node1, const Node
   return SUCCESS;
 }
 
-Status CompleteNodeAttrsBeforeMerge(const NodePtr &node1, const NodePtr &node2) {
-  auto asc_graph1 = BackendUtils::GetNodeFusedAscGraph(node1);
-  GE_ASSERT_NOTNULL(asc_graph1);
-  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph1, node1));
-  auto asc_graph2 = BackendUtils::GetNodeFusedAscGraph(node2);
-  GE_ASSERT_NOTNULL(asc_graph2);
-  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph2, node2));
-  return SUCCESS;
-}
-
-// 根据graph的链接关系变换ascgraph循环轴，如果有垂直融合通过变换前序graph的循环轴，load不变，其他都变换；
-// 水平融合变换两个graph
-Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodePtr &node2,
-                                               const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
-                                               const NodeFuseInfo &fuse_info) {
+Status BackendUtils::UpdateTransposeBeforeMerge(const NodePtr &node1, const NodePtr &node2,
+                                                const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
+                                                const NodeFuseInfo &fuse_info) {
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
-  NodePtr load_node, store_node;
-
-  // 为了给未参与过融合的graph的load后的空轴计算结点，能正确按照graph补轴，参与过融合的graph缺的轴repeat和stride就补1和0
-  GE_ASSERT_SUCCESS(CompleteNodeAttrsBeforeMerge(node1, node2));
-
-  // 为了broadcast水平和垂直合并，融合前把broadcast消除
-  GE_ASSERT_SUCCESS(UpdateBroadcastBeforeMerge(node1, node2));
-
+  NodePtr load_node;
+  NodePtr store_node;
   if (!fuse_info.GetNode1ToNode2LinkMap().empty()) {
     for (const auto &subgraph_link : fuse_info.GetNode1ToNode2LinkMap()) {
       // 先保证前序node的store和循环轴一致
@@ -2344,6 +2326,32 @@ Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodeP
   return SUCCESS;
 }
 
+Status CompleteNodeAttrsBeforeMerge(const NodePtr &node1, const NodePtr &node2) {
+  auto asc_graph1 = BackendUtils::GetNodeFusedAscGraph(node1);
+  GE_ASSERT_NOTNULL(asc_graph1);
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph1, node1));
+  auto asc_graph2 = BackendUtils::GetNodeFusedAscGraph(node2);
+  GE_ASSERT_NOTNULL(asc_graph2);
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraph(*asc_graph2, node2));
+  return SUCCESS;
+}
+
+// 根据graph的链接关系变换ascgraph循环轴，如果有垂直融合通过变换前序graph的循环轴，load不变，其他都变换；
+// 水平融合变换两个graph
+Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodePtr &node2,
+                                               const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
+                                               const NodeFuseInfo &fuse_info) {
+  // 为了给未参与过融合的graph的load后的空轴计算结点，能正确按照graph补轴，参与过融合的graph缺的轴repeat和stride就补1和0
+  GE_ASSERT_SUCCESS(CompleteNodeAttrsBeforeMerge(node1, node2));
+
+  // 为了broadcast水平和垂直合并，融合前把broadcast消除
+  GE_ASSERT_SUCCESS(UpdateBroadcastBeforeMerge(node1, node2));
+
+  GE_ASSERT_SUCCESS(UpdateTransposeBeforeMerge(node1, node2, graph1, graph2, fuse_info));
+
+  return SUCCESS;
+}
+
 Status BackendUtils::ProcessAscgraphAfterMerge(const NodePtr &new_node) {
   auto asc_graph = BackendUtils::GetNodeFusedAscGraph(new_node);
   GE_ASSERT_NOTNULL(asc_graph);
@@ -2359,6 +2367,7 @@ Status BackendUtils::GetNodeTensorAttrInfo(const NodePtr &node, TensorAttrInfo &
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   const auto &node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(node_attr);
   const auto &output_desc = op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(output_desc);
   const auto &output_attr = output_desc->GetAttrsGroup<AscTensorAttr>();

@@ -20,34 +20,34 @@ namespace ge {
 namespace asc_adapt {
 inline Status InsertBroadcastBeforeNode(AscGraph &asc_graph, const NodePtr &node, const TensorAttrInfo &temp_cur_attr,
                                         const TensorAttrInfo &temp_peer_out_attr,
-                                        std::pair<int32_t, ViewOpAttrInfo> &input_index_to_view_info) {
-    const auto &broadcast_info = input_index_to_view_info.second.broadcast_info;
-    auto input_index = input_index_to_view_info.first;
-    GELOGI("node %s %s need to add broadcast node before input(%d) with axis id(%s) in graph %s.",
-           node->GetName().c_str(), node->GetType().c_str(), input_index,
-           AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
+                                        const std::pair<int32_t, ViewOpAttrInfo> &input_index_to_view_info) {
+  const auto &broadcast_info = input_index_to_view_info.second.broadcast_info;
+  auto input_index = input_index_to_view_info.first;
+  GELOGI("node %s %s need to add broadcast node before input(%d) with axis id(%s) in graph %s.",
+         node->GetName().c_str(), node->GetType().c_str(), input_index,
+         AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
 
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, temp_peer_out_attr.topo_id, broadcast_info.size()));
-    auto b_topo_id = temp_peer_out_attr.topo_id + broadcast_info.size();
-    const auto b_dtype = temp_peer_out_attr.dtype;
-    const std::vector<int64_t> b_sched_axis = temp_cur_attr.sched_axis;
-    const std::vector<int64_t> b_axis = temp_cur_attr.axis;
-    std::vector<ge::Expression> b_repeats = temp_cur_attr.repeats;
-    std::vector<ge::Expression> b_strides = temp_cur_attr.strides;
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, temp_peer_out_attr.topo_id, broadcast_info.size()));
+  auto b_topo_id = temp_peer_out_attr.topo_id + broadcast_info.size();
+  const auto b_dtype = temp_peer_out_attr.dtype;
+  const std::vector<int64_t> b_sched_axis = temp_cur_attr.sched_axis;
+  const std::vector<int64_t> b_axis = temp_cur_attr.axis;
+  std::vector<ge::Expression> b_repeats = temp_cur_attr.repeats;
+  std::vector<ge::Expression> b_strides = temp_cur_attr.strides;
 
-    auto connect_node = static_cast<NodePtr>(node);
-    for (auto index = 0U; index < broadcast_info.size(); index++) {
-      const auto b_node = CreateBroadcastNode(asc_graph, node, broadcast_info, index);
-      GE_ASSERT_NOTNULL(b_node);
-      GE_ASSERT_SUCCESS(ConnectNodeBeforeNode(connect_node, b_node, input_index));
-      GE_ASSERT_SUCCESS(UpdateBroadcastNodeAttrs(b_node, b_axis, b_repeats, b_strides, broadcast_info[index]));
-      GE_ASSERT_SUCCESS(UpdateBroadcastNodeSchedInfo(b_node, b_sched_axis));
-      GE_ASSERT_SUCCESS(UpdateNodeTopoInfo(b_node, b_topo_id));
-      GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, b_dtype));  // 默认类型是DT_FLOAT
-      b_topo_id--;
-      connect_node = b_node;
-      input_index = 0;
-    }
+  auto connect_node = static_cast<NodePtr>(node);
+  for (auto index = 0U; index < broadcast_info.size(); index++) {
+    const auto b_node = CreateBroadcastNode(asc_graph, node, broadcast_info, index);
+    GE_ASSERT_NOTNULL(b_node);
+    GE_ASSERT_SUCCESS(ConnectNodeBeforeNode(connect_node, b_node, input_index));
+    GE_ASSERT_SUCCESS(UpdateBroadcastNodeAttrs(b_node, b_axis, b_repeats, b_strides, broadcast_info[index]));
+    GE_ASSERT_SUCCESS(UpdateBroadcastNodeSchedInfo(b_node, b_sched_axis));
+    GE_ASSERT_SUCCESS(UpdateNodeTopoInfo(b_node, b_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, b_dtype));  // 默认类型是DT_FLOAT
+    b_topo_id--;
+    connect_node = b_node;
+    input_index = 0;
+  }
   return SUCCESS;
 }
 
@@ -101,13 +101,13 @@ inline Status OptimizedFallbackPro(AscGraph &asc_graph, [[maybe_unused]] const N
         node->GetType() == kGatherType || node->GetType() == kOutputType) {
       continue;
     }
-    // 2、找到前序节点repeat是1，当前节点repeat不是1的节点（依赖前面broadcast删除；依赖canfuse融合前的补轴），存入unorder_set中（节点唯一）
-    // 1.1、考虑当前节点多输入，要根据输入index来区分是哪一个输入需要插入broadcast
-    // 2、在当前节点前面插入1个或多个broadcast
-    // 3、依赖cse消除输出多引用插入的多与broadcast，后续的scalar反推可以删除了
+    // 2、找到前序节点repeat是1，当前节点repeat不是1的节点（依赖前面broadcast删除；依赖canfuse融合前的补轴）
+    // 2.1、考虑当前节点多输入，要根据输入index来区分是哪一个输入需要插入broadcast
+    // 3、在当前节点前面插入1个或多个broadcast
+    // 4、依赖cse消除输出多引用插入的多与broadcast，后续的scalar反推可以删除了
     GE_ASSERT_SUCCESS(OptimizedBackSteppingPro(asc_graph, node));
   }
-  // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
+  // 5、 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
   return SUCCESS;
 }

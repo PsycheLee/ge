@@ -689,6 +689,8 @@ class BackendUtils {
                                  const std::vector<std::pair<int64_t, int64_t>> &transpose_info);
   static Status RemoveTransposeOp(const ComputeGraphPtr &graph);
   static Status GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+  static Status UpdateTransposeBeforeMerge(const NodePtr &node1, const NodePtr &node2, const ComputeGraphPtr &graph1,
+                                           const ComputeGraphPtr &graph2, const NodeFuseInfo &fuse_info);
   static Status UpdateBroadcastBeforeMerge(const NodePtr &node1, const NodePtr &node2);
   static bool IsSameAttrInfoInVector(std::vector<ViewOpAttrInfo> &attr_infos);
 };

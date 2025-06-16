@@ -349,16 +349,13 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
 
   // 插入的transpose在load后面或着store前面，多根轴也只插入一个transpose，后端codegen api支持多根轴transpose
   auto connect_node = static_cast<NodePtr>(node);
-  for (auto index = 0U; index < transpose_info.size(); index++) {
-    const auto t_node = CreateTransposeNode(asc_graph, node, index);
-    GE_ASSERT_NOTNULL(t_node);
-    GE_ASSERT_SUCCESS(ConnectNodeWithLoadOrStore(connect_node, t_node));
-    GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info));
-    GE_ASSERT_SUCCESS(UpdateTopoInfo(node, t_node, current_topo_id));
-    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(t_node, DT_FLOAT, dtype)); // 默认类型是DT_FLOAT
-    current_topo_id++;
-    break; // 把所有transpose整合成一个插入一次
-  }
+  auto index = 0U;
+  const auto t_node = CreateTransposeNode(asc_graph, node, index);
+  GE_ASSERT_NOTNULL(t_node);
+  GE_ASSERT_SUCCESS(ConnectNodeWithLoadOrStore(connect_node, t_node));
+  GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info));
+  GE_ASSERT_SUCCESS(UpdateTopoInfo(node, t_node, current_topo_id));
+  GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(t_node, DT_FLOAT, dtype)); // 默认类型是DT_FLOAT
 
   return SUCCESS;
 }
