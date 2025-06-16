@@ -995,13 +995,27 @@ TEST_F(UtestModelHelper, GetSoBinData_fail)
 }
 
 TEST_F(UtestModelHelper, GetHardwareInfo_no_device) {
+  dlog_setlevel(0, 0, 0);
   g_runtime_stub_mock = "rtGetDevice";
 
   std::map<std::string, std::string> options;
+  options[SOC_VERSION] = "Ascend910";
   ModelHelper model_helper;
   EXPECT_EQ(model_helper.GetHardwareInfo(options), SUCCESS);
-  EXPECT_EQ(options.size(), 0);
+  EXPECT_NE(options.size(), 0);
   g_runtime_stub_mock = "";
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(UtestModelHelper, GetHardwareInfo_no_device_get_count_from_rts_failed) {
+  dlog_setlevel(0, 0, 0);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t, -1);
+  std::map<std::string, std::string> options;
+  options[SOC_VERSION] = "Ascend910";
+  ModelHelper model_helper;
+  EXPECT_NE(model_helper.GetHardwareInfo(options), SUCCESS);
+  dlog_setlevel(0, 3, 0);
+  RTS_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t, RT_ERROR_NONE);
 }
 
 TEST_F(UtestModelHelper, GetHardwareInfo_device0) {
