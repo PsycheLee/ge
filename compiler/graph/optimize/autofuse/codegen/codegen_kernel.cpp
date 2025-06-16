@@ -4795,11 +4795,11 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult& fused
       }
       FakeTilingIds(ss, function_id);
     }
-    ss1 << std::endl << "}" << std::endl;
-    ss << ss1.str();
-    result = ss.str();
-    return ge::SUCCESS;
   }
+  ss1 << std::endl << "}" << std::endl;
+  ss << ss1.str();
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 void Kernel::SetUseListTensor(bool use_list_tensor) {
