@@ -235,14 +235,15 @@ Status FusedGraphUnfolder::RemoveRedundantLoads(const ge::ComputeGraphPtr &graph
     GE_ASSERT_NOTNULL(store_in_anchor);
     auto pre_node_out_anchor = store_in_anchor->GetPeerOutAnchor();  // the input of Store node
     GE_ASSERT_NOTNULL(pre_node_out_anchor);
-    auto pre_node = pre_node_out_anchor->GetOwnerNode();
+    auto pre_node = pre_node_out_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(pre_node);
     for (const auto &load_out_anchor : load_node->GetAllOutDataAnchors()) {
       GE_ASSERT_NOTNULL(load_out_anchor);
       // disconnect Load from its output nodes; And relink input of Store to the output of Load
       for (const auto &peer_in_anchor : load_out_anchor->GetPeerInDataAnchors()) {
         GE_ASSERT_NOTNULL(peer_in_anchor);
-        GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNode());
-        auto load_output_node = peer_in_anchor->GetOwnerNode();
+        auto load_output_node = peer_in_anchor->GetOwnerNodeBarePtr();
+        GE_ASSERT_NOTNULL(load_output_node);
         GELOGD("Disconnect %s[%d] and %s[%d], Relink to %s[%d]", load_node->GetNamePtr(), load_out_anchor->GetIdx(),
                load_output_node->GetNamePtr(), peer_in_anchor->GetIdx(), pre_node->GetNamePtr(),
                pre_node_out_anchor->GetIdx());
@@ -321,7 +322,7 @@ Status FusedGraphUnfolder::ReAssembleOutputIndex(const ge::ComputeGraphPtr &fuse
   for (const auto &node : fused_graph->GetAllNodes()) {
     if (node->GetType() == ge::NETOUTPUT) {
       int64_t index = 0;
-      for (auto &in_data_anchor : node->GetAllInDataAnchors()) {
+      for (auto &in_data_anchor : node->GetAllInDataAnchorsPtr()) {
         GE_ASSERT_NOTNULL(in_data_anchor);
         auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
         if (peer_out_anchor != nullptr) {

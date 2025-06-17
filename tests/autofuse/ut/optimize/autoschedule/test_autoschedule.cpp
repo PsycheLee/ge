@@ -2273,6 +2273,87 @@ TEST(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
+TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(9);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.sched.axis = {z0.id, z1.id};
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = {s1, One};
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, One};
+  *load1.y.strides = {One, One};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load.y, load1.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+  concat.y.dtype = ge::DT_FLOAT;
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s1 + One};
+  *concat.y.strides = {s1 + One, One};
+
+  ge::ascir_op::Store store("store");
+  graph.AddNode(store);
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1 + One};
+  *store.y.strides = {s1 + One, One};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id};
+
+  for (auto n : graph.GetAllNodes()) {
+    if (optimize::ScheduleUtils::IsBuffer(n)) {
+      continue;
+    }
+    n->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  }
+
+  AxisGroup axes_group;
+  axes_group.y_group = {0};
+  axes_group.axes_order = {0, 1};
+  TilingCase tiling_case;
+  tiling_case.ub_tiling_id_y = 1;
+  tiling_case.block_tiling_id = 0;
+  Scheduler scheduler(graph, axes_group, tiling_case);
+
+  auto load1_node = graph.FindNode("load1");
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(load1_node, false, false), SUCCESS);
+  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[0].Str().get()), "8");
+  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+
+  auto load_node = graph.FindNode("load");
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), SUCCESS);
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "16");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+}
+
 TEST(AutoSchedulerUT, merge_axis_x_y) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");

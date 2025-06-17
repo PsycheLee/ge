@@ -109,7 +109,7 @@ class ConcatGroupPartitioner {
   Status IndexIo();
   void GroupEnd(size_t index_end);
   void GroupStart(int64_t index_start, int32_t group_type, int64_t size);
-  static std::vector<ge::NodePtr> FindRootNodes(const ge::NodePtr &node);
+  static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
   int64_t GetSizeLimitByGroupType(int32_t group_type);
   int32_t GetGroupType(int64_t size) const;
   void MergeSmallGroups(std::vector<ConcatGroup> &groups);

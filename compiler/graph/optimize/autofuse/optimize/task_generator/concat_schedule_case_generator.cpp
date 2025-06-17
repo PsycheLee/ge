@@ -186,7 +186,8 @@ Status ConcatFusionCaseGenerator::Prepare(const ge::AscNodePtr &concat_node, siz
                  "Store node:%s links to %s:%s, not a Output node", ori_store_node_->GetNamePtr(),
                  ori_output_node_->GetNamePtr(), ori_output_node_->GetTypePtr());
   ge::Expression dim_offset = ge::ops::Zero;
-  for (const auto &in_anchor : concat_node->GetAllInDataAnchors()) {
+  for (const auto &in_anchor : concat_node->GetAllInDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(in_anchor);
     const auto &offset_expr = ori_store_node_->outputs[0].attr.strides[concat_dim] * dim_offset;
     offsets_.emplace_back(offset_expr);
     dim_offset = dim_offset + concat_node->inputs[static_cast<uint32_t>(in_anchor->GetIdx())].attr.repeats[concat_dim];
@@ -315,9 +316,10 @@ ge::Status ConcatFusionCaseGenerator::SetStoreOpAttr(ge::ascir_op::Store &store_
   *store_op.y.strides = output_tensor_attr.attr.strides;
   *store_op.y.repeats = *concat_op.y.repeats;
   // no member, safe to cast
-  auto &ir_attr = reinterpret_cast<ge::ascir_op::Store::AscStoreIrAttrDef &>(*store_op.attr.ir_attr);
+  auto ir_attr = store_op.attr.ir_attr->DownCastTo<ge::ascir_op::Store::AscStoreIrAttrDef>();
+  GE_ASSERT_NOTNULL(ir_attr);
   GE_ASSERT_TRUE(start_index < offsets_.size());
-  GE_CHK_STATUS_RET(ir_attr.SetOffset(offsets_[start_index]), "Failed to set offset");
+  GE_CHK_STATUS_RET(ir_attr->SetOffset(offsets_[start_index]), "Failed to set offset");
   return ge::SUCCESS;
 }
 
@@ -588,7 +590,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
   }
   GELOGD("stride = %ld", stride_);
 
-  const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchors();
+  const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchorsPtr();
   for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
     const auto &repeats = concat_node_->inputs[i].attr.repeats;
     const auto &expr = repeats[concat_dim_];
@@ -642,12 +644,12 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
 
 ge::Status ConcatGroupPartitioner::IndexIo() {
   // 防止后续拆出同一个图有多个Concat，先简单处理，都转为Store
-  for (const auto &in_data_anchor : concat_node_->GetAllInDataAnchors()) {
+  for (const auto &in_data_anchor : concat_node_->GetAllInDataAnchorsPtr()) {
     GE_CHECK_NOTNULL(in_data_anchor);
     // 遍历到Load为止
     auto peer_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_anchor);
-    auto peer_node = peer_anchor->GetOwnerNode();
+    auto peer_node = peer_anchor->GetOwnerNodeBarePtr();
     GE_CHECK_NOTNULL(peer_node);
     auto root_nodes = FindRootNodes(peer_node);
     for (const auto &root_node : root_nodes) {
@@ -664,10 +666,10 @@ ge::Status ConcatGroupPartitioner::IndexIo() {
   return ge::SUCCESS;
 }
 
-std::vector<ge::NodePtr> ConcatGroupPartitioner::FindRootNodes(const ge::NodePtr &node) {
-  std::vector<ge::NodePtr> load_nodes;
-  std::set<ge::NodePtr> visited;
-  std::vector<ge::NodePtr> nodes{node};
+std::vector<const ge::Node *> ConcatGroupPartitioner::FindRootNodes(const ge::Node *node) {
+  std::vector<const ge::Node *> load_nodes;
+  std::set<const ge::Node *> visited;
+  std::vector<const ge::Node *> nodes{node};
   while (!nodes.empty()) {
     auto cur_node = nodes.back();
     nodes.pop_back();
@@ -676,10 +678,10 @@ std::vector<ge::NodePtr> ConcatGroupPartitioner::FindRootNodes(const ge::NodePtr
       load_nodes.emplace_back(cur_node);
       continue;
     }
-    (void) visited.emplace(cur_node).second;
+    (void)visited.emplace(cur_node).second;
     for (const auto &in_data_node : cur_node->GetInDataNodes()) {
-      if (in_data_node != nullptr && visited.find(in_data_node) == visited.cend()) {
-        nodes.emplace_back(in_data_node);
+      if (in_data_node != nullptr && visited.find(in_data_node.get()) == visited.cend()) {
+        nodes.emplace_back(in_data_node.get());
       }
     }
   }

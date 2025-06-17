@@ -504,6 +504,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
                      "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.",
                      *axis_id, node->GetNamePtr());
       size_t index = std::distance(output_attr.axis.begin(), iter);
+      auto repeat = output_attr.repeats[index];
       if (output_attr.strides[index] == 0) {
         if (has_reduce) {
           if (is_reduce_after) {
@@ -518,14 +519,12 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
         }
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
-        auto axis = graph_.FindAxis(*axis_id);
-        GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", *axis_id);
         has_non_zero_stride = true;
         if (last_brc_before_reduce && (*axis_id != output_attr.vectorized_axis.front() || is_last_axis_need_align)) {
           auto size = ge::GetSizeByDataType(output_attr.dtype);
           size_product = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / size);
           vectorized_strides.emplace_back(size_product);
-          size_product = size_product * axis->size;
+          size_product = size_product * repeat;
           last_vec_axis_size = false;
           last_brc_before_reduce = false;
           continue;
@@ -534,9 +533,9 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
         if (last_vec_axis_size && (!is_concat_small_tail_kernel)) {
           last_vec_axis_size = false;
           auto size = ge::GetSizeByDataType(output_attr.dtype);
-          size_product = size_product * ge::sym::Align(axis->size, kAlignWidth / size);
+          size_product = size_product * ge::sym::Align(repeat, kAlignWidth / size);
         } else {
-          size_product = size_product * axis->size;
+          size_product = size_product * repeat;
         }
       }
     }

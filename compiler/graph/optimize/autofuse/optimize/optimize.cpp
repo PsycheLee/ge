@@ -297,10 +297,10 @@ Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_su
 
   for (const auto &out_anchor : brc_node->GetAllOutDataAnchors()) {
     GE_CHECK_NOTNULL(out_anchor);
-    for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
       GE_CHECK_NOTNULL(next_in_anchor);
-      GE_CHECK_NOTNULL(next_in_anchor->GetOwnerNode());
       const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
+      GE_CHECK_NOTNULL(next_node);
       // step1: 判断节点在IR定义的时候是否支持scalar输入
       const auto it = kApiScalarInputSupportMap.find(next_node->GetType());
       if (it == kApiScalarInputSupportMap.end()) {

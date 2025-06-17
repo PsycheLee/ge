@@ -26,6 +26,11 @@ template <typename T>
 bool IsOps(const ge::NodePtr &node) {
   return node->GetType() == T::Type;
 }
+
+template <typename T>
+bool IsOps(const ge::Node *node) {
+  return node->GetType() == T::Type;
+}
 }
 }
 #endif  // AUTOFUSE_ASCIR_OPS_UTILS_H

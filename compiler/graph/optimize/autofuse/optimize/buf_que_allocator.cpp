@@ -431,7 +431,7 @@ bool BufQueAllocator::IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const 
   if (IsOps<Load>(node) || IsOps<Gather>(node)) {
     return true;
   }
-  for (const auto &input : output->anchor.GetPeerInDataAnchors()) {
+  for (const auto &input : output->anchor.GetPeerInDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(input);
     auto peer_node = std::dynamic_pointer_cast<ge::AscNode>(input->GetOwnerNode());
     GE_ASSERT_NOTNULL(peer_node);
@@ -742,7 +742,7 @@ Status BufQueAllocator::ShortenVecoutLifetime(ge::AscGraph &graph) {
     }
     NodeLifecycle lifecycle{node, std::numeric_limits<int64_t>::max(), node->GetOpDescBarePtr()->GetId(), 1U};
     bool has_vecout = false;
-    for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    for (const auto &in_anchor : node->GetAllInDataAnchorsPtr()) {
       GE_ASSERT_NOTNULL(in_anchor);
       auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
       if (peer_out_anchor == nullptr) {
