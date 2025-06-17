@@ -284,13 +284,18 @@ Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t
 Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs, ExecutionPoint *ep) {
-  auto gep = ep->FindOrCreateGuarded(inputs);
-  JIT_ASSERT_NOTNULL(gep, task);
-  GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
-         gep->Compiled(), ep->GetId(), task.user_graph_id);
-
+  GuardedExecutionPoint *gep = nullptr;
   uint32_t guarded_ep_instance_id;
-  JIT_ASSERT_SUCCESS(CompileAndLoad(inputs, gep, guarded_ep_instance_id, stream, task.load_options), task);
+  {
+    std::lock_guard<std::mutex> locker(mutex_);
+    gep = ep->FindOrCreateGuarded(inputs);
+    JIT_ASSERT_NOTNULL(gep, task);
+    GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+           gep->Compiled(), ep->GetId(), task.user_graph_id);
+
+    JIT_ASSERT_SUCCESS(CompileAndLoad(inputs, gep, guarded_ep_instance_id, stream, task.load_options), task);
+  }
+  JIT_ASSERT_NOTNULL(gep, task);
   GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
          gep->GetOwnerEp()->GetId(), task.user_graph_id);
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
@@ -349,7 +354,6 @@ Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, Guar
   // todo handle mutex here
   // compile and load need to lock mutex_
   // find instance just read mutex
-  std::lock_guard<std::mutex> locker(mutex_);
   if (!gep->Compiled()) {
     instance_id = compile_context_.GenNewGraphId();
     GELOGI("Start to compile GEP[%u] for EP[%ld].", instance_id, gep->GetOwnerEp()->GetId());

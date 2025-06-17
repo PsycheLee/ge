@@ -42,19 +42,13 @@ uint32_t GuardCheckCache::GetSavedCacheNum() const {
 
 GuardedExecutionPoint *GuardCheckCache::FindOrCreateGuarded(const std::vector<gert::Tensor> &inputs) {
   GuardedExecutionPoint *gep = FindGuardedExecutionPoint(inputs);
-  // Guard Hint的GEP此处免锁返回
   if (gep) {
     return gep;
   }
 
   if (owner_point_) {
-    // Gurad Miss的GEP此处加锁排队串行等待，获取锁的第一个GEP进行编译
-    // 第一个GEP编译完成后在该GEP的SetCompiled里进行解锁
-    owner_point_->Lock();
     gep = FindGuardedExecutionPoint(inputs);
-    // 非第一个GEP，在解锁后再次Guard判断，且为Guard Hint则直接返回，并解锁
     if (gep) {
-      owner_point_->Unlock();
       return gep;
     }
     // 第一个GEP依然是Guard Miss，走下面及CompileAndLoad流程进行编译
