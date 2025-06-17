@@ -65,7 +65,7 @@ bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_
                           DataType peer_output_dtype, DataType output_dtype) {
   for (const auto &peer_in_node : peer_in_nodes) {
     if (peer_in_node->GetType() == kStoreType) {
-      if (peer_out_node->GetType() == kLoadType) {
+      if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
         GELOGD("Node %s is before Store node, after Load node, do not del it.", node->GetName().c_str());
         return false;
       } else if (IsHighPrecisionDataType(output_dtype) && IsFloatDataType(peer_output_dtype)) {
@@ -76,7 +76,7 @@ bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_
       return false;
     }
   }
-  if (peer_out_node->GetType() == kLoadType) {
+  if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
     if (IsFloatDataType(output_dtype) && IsHighPrecisionDataType(peer_output_dtype)) {
       return true;
     }
@@ -105,7 +105,8 @@ Status IsNeedInsertCastBeforeOther(const AscGraph &asc_graph, const NodePtr &oth
   for (auto idx = 0U ; idx < peer_out_nodes.size(); idx++) {
     auto peer_out_node = peer_out_nodes[idx];
     GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
-    if (peer_out_node->GetType() == kCastType || peer_out_node->GetType() == kLoadType) {
+    if (peer_out_node->GetType() == kCastType || peer_out_node->GetType() == kLoadType ||
+      peer_out_node->GetType() == kGatherType) {
       if (IsLowPrecisionDataType(peer_output_tensor_desc->GetDataType())) {
         need_insert = true;
         input_idxs.push_back(idx);
@@ -131,7 +132,7 @@ Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &sto
     return SUCCESS;
   }
   // store前面直连load，不做处理
-  if (peer_out_node->GetType() == kLoadType) {
+  if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
     GELOGI("node %s %s in graph %s, has load infront of it, does not need to insert cast", store_node->GetNamePtr(),
            store_node->GetTypePtr(), asc_graph.GetName().c_str());
     need_insert = false;
@@ -384,7 +385,7 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
   // 3、load后面的降精度cast，不需要插cast处理
   if (IsLowToUltraLowPrecision(peer_output_dtype, output_dtype) && !asc_adapt::CheckCastDtype(DT_FLOAT, output_dtype) &&
-      !(peer_out_node->GetType() == kLoadType)) {
+      !(peer_out_node->GetType() == kLoadType) && !(peer_out_node->GetType() == kGatherType)) {
     GE_ASSERT_SUCCESS(InsertCastToDecreasePrecision(asc_graph, node, true));
     GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from DT_FLOAT to %s.",
            node->GetName().c_str(), node->GetType().c_str(),
