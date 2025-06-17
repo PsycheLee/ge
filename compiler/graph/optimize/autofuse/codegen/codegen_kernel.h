@@ -337,7 +337,7 @@ public:
   virtual ~ApiCall() = default;
   explicit ApiCall(const std::string& api_name) noexcept : api_name_(api_name) {}
   Status Init(const ascir::NodeView &node);
-  Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  virtual Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;

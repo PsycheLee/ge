@@ -2934,7 +2934,7 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
 
 Status ApiCall::PreProcess(const TPipe &tpipe, 
                            const std::vector<ascir::AxisId> &current_axis,
-                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
+                           const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                            std::string &result) const {
   stringstream ss;
   GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
@@ -3558,13 +3558,13 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     // Add call
     auto call = ApiCallFactory::Instance().Create(node->GetType());
     GE_CHK_BOOL_RET_STATUS_NOLOG(call != nullptr, ge::FAILED);
+    call->api_attr.offset = Zero;
     GE_CHK_STATUS_RET(call->Init(node));
     current_loop->AddCall(call);
-    call->api_attr.offset = Zero;
     call->enable_cache = IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar);
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
-    if (node->GetType() == Store::Type || node->GetType() == Load::Type) {
+    if (node->GetType() == Load::Type) {
       node->attr.ir_attr->GetAttrValue("offset", call->api_attr.offset);
     }
     for (auto in : node->inputs()) {
@@ -5061,7 +5061,6 @@ REGISTER_API_CALL_INFO(IndexExpr, ApiCall, IndexExpr);
 REGISTER_API_CALL_INFO(Output, ApiCall, Output);
 REGISTER_API_CALL_INFO(Workspace, ApiCall, Workspace);
 REGISTER_API_CALL_INFO(Load, ApiCall, Load);
-REGISTER_API_CALL_INFO(Store, ApiCall, Store);
 REGISTER_API_CALL_INFO(Broadcast, ApiCall, Broadcast);
 REGISTER_API_CALL_INFO(Nop, ApiCall, Nop);
 REGISTER_API_CALL_INFO(Cast, ApiCall, Cast);

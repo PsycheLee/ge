@@ -5340,12 +5340,31 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   std::stringstream ss;
   std::string result;
   auto ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, true);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(result.find("packed_functions_20000000(input_tensor_desc, output_tensor_desc, workspace, t)")
+                  != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000001(input_tensor_desc, output_tensor_desc, workspace, t)")
+                  != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000002(input_tensor_desc, output_tensor_desc, workspace, t)")
+                  != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000003(input_tensor_desc, output_tensor_desc, workspace, t)")
+                  != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000004(input_tensor_desc, output_tensor_desc, workspace, t)")
+                  == std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000000") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000001") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000002") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000003") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000004") == std::string::npos);
 
-  EXPECT_TRUE(result.find("packed_functions_20000000") != std::string::npos);
-  EXPECT_TRUE(result.find("packed_functions_20000001") != std::string::npos);
-  EXPECT_TRUE(result.find("packed_functions_20000002") != std::string::npos);
-  EXPECT_TRUE(result.find("packed_functions_20000003") != std::string::npos);
-  EXPECT_TRUE(result.find("packed_functions_20000004") == std::string::npos);
+  result.clear();
+  ret = codegen::Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, false);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(result.find("packed_functions_20000000(x, y, workspace, t);") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000001(x, y, workspace, t);") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000002(x, y, workspace, t);") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000003(x, y, workspace, t);") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000004(x, y, workspace, t);") == std::string::npos);
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000000") != std::string::npos);
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000001") != std::string::npos);
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000002") != std::string::npos);
