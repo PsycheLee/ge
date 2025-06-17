@@ -31,6 +31,7 @@
 #include "common/model/model_compress_manager.h"
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/utils/math_util.h"
+#include "common/platform_info_util.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -1560,7 +1561,7 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
     return FAILED;
   }
 
-  UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info);
+  GE_CHK_STATUS_RET(UpdatePlatfromInfoWithOption(options, aicore_cnt_ini, vec_core_cnt_ini, platform_info));
 
   GELOGI("Get platform info of device id: %d, aicore num: %u, vector core num: %u, l2size: %u bytes, memory_size: "
          "%zu bytes, virtual_type: %d.", device_id, platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt,
@@ -1583,13 +1584,14 @@ Status ModelHelper::GetDefaultPlatformInfo(fe::PlatformInfo &platform_info, cons
   return SUCCESS;
 }
 
-void ModelHelper::UpdatePlatfromInfoWithOption(const std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
+Status ModelHelper::UpdatePlatfromInfoWithOption(const std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
   const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
   // 用从option/context获取到的核数刷新platform info
-  UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, ai_core_cnt_ini,
-    platform_info.soc_info.ai_core_cnt, options);
-  UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, vector_core_cnt_ini,
-    platform_info.soc_info.vector_core_cnt, options);
+  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, ai_core_cnt_ini,
+    platform_info.soc_info.ai_core_cnt, options));
+  GE_CHK_STATUS_RET(UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, vector_core_cnt_ini,
+    platform_info.soc_info.vector_core_cnt, options));
+  return SUCCESS;
 }
 
 Status ModelHelper::UpdatePlatfromInfoWithRuntime(const int32_t device_id, const uint32_t ai_core_cnt_ini, const uint32_t vector_core_cnt_ini,
@@ -1733,27 +1735,28 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
 }
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
 
-void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t core_num_ini,
+Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t core_num_ini,
                                             uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const {
   std::string core_num_str;
   auto iter = options.find(key);
   if (iter != options.end()) {
     core_num_str = iter->second;
-    GELOGI("%s in options, value: %s.", key.c_str(), core_num_str.c_str());
+    GELOGI("%s in options, value: [%s].", key.c_str(), core_num_str.c_str());
   } else {
     (void)GetThreadLocalContext().GetOption(context_key, core_num_str);
-    GELOGI("%s in ThreadLocalContext, value: %s.", context_key.c_str(), core_num_str.c_str());
+    GELOGI("%s in ThreadLocalContext, value: [%s].", context_key.c_str(), core_num_str.c_str());
   }
 
   int32_t core_num = 0;
-  if (!core_num_str.empty() && ConvertToInt32(core_num_str, core_num) != SUCCESS) {
-    GELOGW("Parse %s failed, digit str: %s is invalid.", key.c_str(), core_num_str.c_str());
+  if (!core_num_str.empty()) {
+    GE_CHK_STATUS_RET(PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(key, core_num_str, core_num));
   }
-
   if (core_num > 0 && std::to_string(core_num) == core_num_str && static_cast<uint32_t>(core_num) <= core_num_ini) {
     GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);
     platform_info_count = static_cast<uint32_t>(core_num);
   }
+
+  return SUCCESS;
 }
 
 void ModelHelper::UpdateCoreCountWithRuntime(const std::string &key, uint32_t platform_count, const int64_t core_num_rts,

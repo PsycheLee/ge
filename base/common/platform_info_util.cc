@@ -130,16 +130,16 @@ size_t PlatformInfoUtil::GetMemorySize() {
   return total_mem_size;
 }
 
-void PlatformInfoUtil::parseAicoreNumOption(std::map<std::string, std::string> &options) {
+Status PlatformInfoUtil::parseAicoreNumOption(std::map<std::string, std::string> &options) {
   auto it = options.find(AICORE_NUM);
   if (it != options.end()) {
     std::string aicore_num_option_str = it->second;
     if (aicore_num_option_str.empty()) {
-      return;
+      return SUCCESS;
     }
     if (aicore_num_option_str.find('|') == std::string::npos) {
       GELOGW("Invalid format for ge.aicoreNum: %s. Expected format: aicore_num|vectorcore_num.", aicore_num_option_str.c_str());
-      return;
+      return SUCCESS;
     }
     GELOGI("origin ge.aicoreNum in options, value: %s.", aicore_num_option_str.c_str());
     size_t delimiter_pos = aicore_num_option_str.find('|');
@@ -149,5 +149,16 @@ void PlatformInfoUtil::parseAicoreNumOption(std::map<std::string, std::string> &
     options[AICORE_NUM] = aicore_num_str;
     options[kVectorcoreNum] = vectorcore_num_str;
   }
+  return SUCCESS;
+}
+
+Status PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num) {
+  if (ge::ConvertToInt32(core_num_str, core_num) != ge::SUCCESS || std::to_string(core_num) != core_num_str) {
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>({key, core_num_str, "invalid core num"}));
+    GELOGE(ge::PARAM_INVALID, "Invalid %s: %s", key.c_str(), core_num_str.c_str());
+    return ge::PARAM_INVALID;
+  }
+  return ge::SUCCESS;
 }
 } // namespace ge

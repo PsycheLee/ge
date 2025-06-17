@@ -1675,5 +1675,33 @@ TEST_F(BgTilingUT, BgTilingLegacy_Ok_CoreNum) {
   EXPECT_STREQ(reinterpret_cast<char *>(buffer.GetData()), node_type.c_str());
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
+
+TEST_F(BgTilingUT, BgTilingLegacy_Ok_CoreNumInvalid) {
+  std::string node_type = "bg_node_with_tiling_v4";
+  auto graph = BuildTwoInputsGraph(node_type);
+  auto test_node = graph->FindNode(node_type);
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_JSON, "{ key : value}");
+  AttrUtils::SetStr(test_node->GetOpDesc(), optiling::COMPILE_INFO_KEY, "{}");
+  // mock tiling func v4
+  optiling::OpTilingFuncRegistry(test_node->GetType(), StubOpTilingFuncV4, StubOpParseFuncV4);
+
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).Build();
+  bg::LowerConstDataNode(global_data);
+  LowerInput data_input = {{}, {}, &global_data};
+  auto data1_ret = LoweringDataNode(graph->FindNode("data1"), data_input);
+  auto data2_ret = LoweringDataNode(graph->FindNode("data2"), data_input);
+
+  ASSERT_EQ(data1_ret.out_shapes.size(), 1);
+  ASSERT_EQ(data2_ret.out_shapes.size(), 1);
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
+
+  auto add_out_shape = test_node->GetOpDesc()->GetOutputDesc(0).GetShape();
+  AttrUtils::SetStr(test_node->GetOpDesc(), "_op_aicore_num", "5");
+  AttrUtils::SetStr(test_node->GetOpDesc(), "_op_vectorcore_num", "aa");
+  auto platform = AppendCoreTypeToPlatform(test_node, data_input.global_data);
+  ASSERT_EQ(platform, nullptr);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+}
 }  // namespace bg
 }  // namespace gert

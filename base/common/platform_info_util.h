@@ -12,7 +12,7 @@
 
 #include <map>
 #include <string>
-#include "graph/op_desc.h"
+#include <ge_common/ge_api_types.h>
 
 namespace ge {
 class PlatformInfoUtil {
@@ -20,7 +20,8 @@ class PlatformInfoUtil {
   static std::string GetJitCompileDefaultValue();
   static size_t GetMemorySize();
   static std::string ParseShortSocVersion(const std::string &soc_version);
-  static void parseAicoreNumOption(std::map<std::string, std::string> &options);
+  static Status parseAicoreNumOption(std::map<std::string, std::string> &options);
+  static Status CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num);
 };
 } // namespace ge
 #endif  // GE_GRAPH_COMMON_PLATFORM_INFO_UTIL_H_
