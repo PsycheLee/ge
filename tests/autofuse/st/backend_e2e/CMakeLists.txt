@@ -7,3 +7,4 @@ include(backend_e2e.cmake)
 
 add_subdirectory(add_abs_test)
 add_subdirectory(scalar_float_inf_test)
+add_subdirectory(add_gelu_test)

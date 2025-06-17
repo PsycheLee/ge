@@ -1859,23 +1859,6 @@ Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vec
     return ge::SUCCESS;
 }
 
-Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-    (void)api_attr;
-    auto x = inputs[0].get();
-    auto y = outputs[0].get();
-    stringstream ss;
-    ss << unaryname << "("
-       << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-       << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-       << tpipe.tmp_buf << ","
-       << x.actual_size
-       << ");" << std::endl;
-    result = ss.str();
-    return ge::SUCCESS;
-}
-
 Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -3023,9 +3006,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Neg::Type, {"Neg", NegApicall}},
       {Relu::Type, {"Relu", UnaryApicall}},
       {Reciprocal::Type, {"ReciprocalExtend", UnaryApiTmpCall}},
-      {Erf::Type, {"Erf", UnaryApiTmpV2Call}},
       {Sign::Type, {"SignExtend", UnaryApiTmpCall}},
-      {Tanh::Type, {"Tanh", UnaryApiTmpV2Call}},
       {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
       {IsFinite::Type, {"IsFiniteExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
@@ -5093,9 +5074,7 @@ REGISTER_API_CALL_INFO(Rsqrt, ApiCall, RsqrtExtend);
 REGISTER_API_CALL_INFO(Neg, ApiCall, Neg);
 REGISTER_API_CALL_INFO(Relu, ApiCall, Relu);
 REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);
-REGISTER_API_CALL_INFO(Erf, ApiCall, Erf);
 REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
-REGISTER_API_CALL_INFO(Tanh, ApiCall, Tanh);
 REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
 REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
 REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);

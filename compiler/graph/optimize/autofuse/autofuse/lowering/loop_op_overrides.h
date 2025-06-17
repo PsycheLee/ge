@@ -101,6 +101,7 @@ class OpOverrides {
   virtual CseVar Tan(const CseVar &x) = 0;
   virtual CseVar Tanh(const CseVar &x) = 0;
   virtual CseVar Trunc(const CseVar &x) = 0;
+  virtual CseVar Gelu(const CseVar &x) = 0;
 
   virtual CseVar Add(const CseVar &x1, const CseVar &x2) = 0;
   virtual CseVar Atan2(const CseVar &x1, const CseVar &x2) = 0;

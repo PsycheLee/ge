@@ -544,6 +544,10 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir_op::Tanh>(x);
   }
 
+  CseVar Gelu(const CseVar &x) override {
+    return AscOp<ascir_op::Gelu>(x);
+  }
+
   CseVar Trunc(const CseVar &x) override {
     GE_WARN_ASSERT(false, "Trunc %s", CseKey<UnimplementOp>(x).c_str());
   }

@@ -10,7 +10,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
 #include "api_call_factory.h"
-#include "leaky_relu_api_call.h"
+#include "unary_api_tmp_v2_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -28,6 +28,7 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
   Data x_op("x", graph);
   Load load_op("load");
   ge::ascir_op::Tanh tanh_op("tanh");
+  graph.AddNode(load_op);
   graph.AddNode(tanh_op);
 
   load_op.x = x_op.y;
@@ -82,7 +83,7 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call("Tanh");
+  codegen::UnaryApiTmpV2Call call("Tanh");
   EXPECT_EQ(call.Init(tanh), 0);
 
   call.inputs.push_back(&x1);
@@ -90,6 +91,6 @@ TEST(CodegenKernel, UnaryApiTmpV2Call) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Tanh(local_1[0], local_0[0], tmp_buf,local_0_actual_size);\n"
+      "Tanh(local_1[0], local_0[0], tmp_buf, local_0_actual_size);\n"
   });
 }

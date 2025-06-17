@@ -5365,51 +5365,6 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, GeluLowering) {
-  [this]() {
-    auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
-    auto gelu = es::Gelu(x);
-
-    gelu.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(gelu, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto gelu = cg->FindNode("Gelu_0");
-  ASSERT_NE(gelu, nullptr);
-
-  ASSERT_EQ(LoweringManager::Lowering(gelu), GRAPH_SUCCESS);
-  auto asc_kernel = ge::loop::GetKernelBox(gelu->GetOutDataAnchor(0));
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
-  ASSERT_NE(asc_graph, nullptr);
-
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Scalar(Scalar_0, [])
-tmp3 = ascir.Pow(Pow_0, [tmp1, tmp2])
-tmp4 = ascir.Scalar(Scalar_1, [])
-tmp5 = ascir.Mul(Mul_0, [tmp3, tmp4])
-tmp6 = ascir.Add(Add_0, [tmp1, tmp5])
-tmp7 = ascir.Scalar(Scalar_2, [])
-tmp8 = ascir.Mul(Mul_1, [tmp6, tmp7])
-tmp9 = ascir.Tanh(Tanh_0, [tmp8])
-tmp10 = ascir.Scalar(Scalar_3, [])
-tmp11 = ascir.Add(Add_1, [tmp9, tmp10])
-tmp12 = ascir.Scalar(Scalar_4, [])
-tmp13 = ascir.Mul(Mul_2, [tmp1, tmp11])
-tmp14 = ascir.Mul(Mul_3, [tmp13, tmp12])
-tmp15 = ascir.Mul(Mul_4, [tmp1, tmp14])
-tmp16 = ascir.Store(Store_0, [tmp15])
-tmp16.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp17 = ascir.Output(Output_0, [tmp16])
-)");
-}
-
 TEST_F(LoopLoweringToAscBackendUT, FusedMulAddNLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -5866,6 +5821,7 @@ TEST_F_LOWER_ASCBACKEND_INST1(Sigmoid, Sigmoid)
 TEST_F_LOWER_ASCBACKEND_INST1(Sign, Sign)
 TEST_F_LOWER_ASCBACKEND_INST1(Sqrt, Sqrt)
 TEST_F_LOWER_ASCBACKEND_INST1(Tanh, Tanh)
+TEST_F_LOWER_ASCBACKEND_INST1(Gelu, Gelu)
 
 TEST_F_LOWER_ASCBACKEND_INST2(Add, Add)
 TEST_F_LOWER_ASCBACKEND_INST2(Div, Div)

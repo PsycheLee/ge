@@ -1527,6 +1527,7 @@ REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 REGISTER_POINTWISE_LOWER(SelectV2, loop::Where);
 REGISTER_POINTWISE_LOWER(FloorDiv, loop::FloorDiv);
+REGISTER_POINTWISE_LOWER(Gelu, loop::Gelu);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::SUM);
 REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::SUM);
@@ -2662,40 +2663,6 @@ REGISTER_LOWERING(TanhGrad) {
   const auto one = loop::Broadcast(scalar_one_var, status);
 
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(dy, loop::Sub(one, loop::Mul(y, y))));
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(Gelu) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
-  auto x1 = loop::Load(node->GetInDataAnchor(0));
-  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  GE_ASSERT_NOTNULL(src->GetOwnerNode());
-  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  auto dtype = desc->GetDataType();
-  vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  loop::LoopVar scalar_pow = loop::Scalar("3", dtype);
-  auto scalar_pow_brc = loop::Broadcast(scalar_pow, status);
-  auto pow_res = loop::Pow(x1, scalar_pow_brc);
-  loop::LoopVar scalar_var_1 = loop::Scalar("0.044715", dtype);
-  auto scalar_var_1_brc = loop::Broadcast(scalar_var_1, status);
-  auto pow_mul_add_res = loop::Add(x1, loop::Mul(pow_res, scalar_var_1_brc));
-  loop::LoopVar scalar_var_2 = loop::Scalar("0.7978846", dtype);
-  auto scalar_var_2_brc = loop::Broadcast(scalar_var_2, status);
-  auto tanh_res = loop::Tanh(loop::Mul(pow_mul_add_res, scalar_var_2_brc));
-  loop::LoopVar scalar_var_3 = loop::Scalar("1", dtype);
-  auto scalar_var_3_brc = loop::Broadcast(scalar_var_3, status);
-  auto tanh_add_res = loop::Add(tanh_res, scalar_var_3_brc);
-  loop::LoopVar scalar_var_4 = loop::Scalar("0.5", dtype);
-  auto scalar_var_4_brc = loop::Broadcast(scalar_var_4, status);
-  auto gelu_res = loop::Mul(loop::Mul(x1, tanh_add_res), scalar_var_4_brc);
-  auto res = loop::Mul(x1, gelu_res);
-  loop::Store(node->GetOutDataAnchor(0), res);
   return GRAPH_SUCCESS;
 }
 

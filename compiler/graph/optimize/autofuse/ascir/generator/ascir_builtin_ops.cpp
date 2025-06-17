@@ -207,5 +207,8 @@ REG_ASC_IR(FlashSoftmax)
     .UseFirstInputDataType();
 REG_ASC_IR(FloorDiv).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTmpBufSize("GetInputDataSizeTmpBuffer")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+
+REG_ASC_IR(Gelu).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 }  // namespace ascir
 }

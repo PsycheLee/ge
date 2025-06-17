@@ -2991,51 +2991,6 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
-TEST_F(LoopNodeLoweringUT, GeluLowering) {
-  [this]() {
-    auto x = es_graph_->CreateInput(0, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
-    auto gelu = es::Gelu(x);
-
-    gelu.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(gelu, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto gelu = cg->FindNode("Gelu_0");
-  ASSERT_NE(gelu, nullptr);
-
-  ASSERT_EQ(LoweringManager::Lowering(gelu), GRAPH_SUCCESS);
-  auto kernel = ge::loop::GetKernelBox(gelu->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),"tmp0 = ops.Load(\"x:0\")\n"
-"tmp1 = ops.Load(\"x:0\")\n"
-"tmp2 = ops.Load(\"x:0\")\n"
-"tmp3 = ops.Load(\"x:0\")\n"
-"tmp4 = ops.Scalar(\"DT_FLOAT(3)\")\n"
-"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-"tmp6 = ops.Pow(tmp3, tmp5)\n"
-"tmp7 = ops.Scalar(\"DT_FLOAT(0.044715)\")\n"
-"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Mul(tmp6, tmp8)\n"
-"tmp10 = ops.Add(tmp3, tmp9)\n"
-"tmp11 = ops.Scalar(\"DT_FLOAT(0.7978846)\")\n"
-"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
-"tmp13 = ops.Mul(tmp10, tmp12)\n"
-"tmp14 = ops.Tanh(tmp13)\n"
-"tmp15 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
-"tmp17 = ops.Add(tmp14, tmp16)\n"
-"tmp18 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
-"tmp19 = ops.Broadcast(tmp18, \"[]->[d0, d1, d2]\")\n"
-"tmp20 = ops.Mul(tmp3, tmp17)\n"
-"tmp21 = ops.Mul(tmp20, tmp19)\n"
-"tmp22 = ops.Mul(tmp3, tmp21)\n"
-"tmp23 = ops.Store(\"Gelu_0:0\", tmp22)\n"
-);
-}
-
 TEST_F(LoopNodeLoweringUT, FusedMulAddNLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -3250,6 +3205,7 @@ TEST_F_LOWER_INST1(Sigmoid, Sigmoid)
 TEST_F_LOWER_INST1(Sign, Sign)
 TEST_F_LOWER_INST1(Sqrt, Sqrt)
 TEST_F_LOWER_INST1(Tanh, Tanh)
+TEST_F_LOWER_INST1(Gelu, Gelu)
 
 TEST_F_LOWER_INST2(Add, Add)
 TEST_F_LOWER_INST2(Div, Div)
