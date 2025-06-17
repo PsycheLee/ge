@@ -13,8 +13,9 @@
 #ifndef ATT_TENARY_OP_H_
 #define ATT_TENARY_OP_H_
 
-#include "tenary_op.h"
+#include <stack>
 #include "base/base_types.h"
+#include "tenary_op.h"
 
 namespace att {
 enum class CondType : int32_t {
@@ -72,6 +73,9 @@ private:
   std::shared_ptr<IfCase> tenary_op_;
   std::vector<Expr> related_vars_;
 };
+
+std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops); 
+std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 }  // namespace att
 #endif  // ATT_TENARY_OP_H_
 

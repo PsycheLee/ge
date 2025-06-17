@@ -14,6 +14,7 @@
 #include <fstream>
 #include "base/model_info.h"
 #include "base/base_types.h"
+#include "gen_model_info/parser/tuning_space.h"
 #include "gen_model_info/api_perf_register/params/params_default.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
@@ -49,6 +50,19 @@ namespace att {
    std::vector<Expr> input_strides;  // tensor的input_strides
  };
 
+class NodeDetail {
+ public:
+  std::string name;
+  std::string optype;
+  std::string input_dtype; 
+  std::string output_dtype; 
+  std::vector<Expr> input_dims;
+  std::vector<Expr> output_dims;
+  NodeDetail() = default;
+  NodeDetail(const std::string &node_name, const std::string &op_type, const std::string &input_data_type,
+              const std::string &output_data_type) : name(node_name), optype(op_type), input_dtype(input_data_type), output_dtype(output_data_type) {}
+ };
+
  struct NodePerfInfo {
   std::string optype;
   std::string input_dtype; 
@@ -65,6 +79,14 @@ namespace att {
  struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
   std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  std::string ToString() {
+    std::string res;
+    auto replace_vars = ConcursiveReplaceVars(tenary_ops);
+    for (const auto &pair : pipe_res) {
+      res += PipeType2Str.at(pair.first) + ":" + Str(pair.second.Replace(replace_vars)) + ",";
+    }
+    return res;
+  }
  };
 
  using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
@@ -76,8 +98,10 @@ namespace att {
   const std::vector<Expr> &dims, Expr &res);
 
  ge::Status GetPerf(const std::string &optype, const std::string &input, const std::string &output, const std::vector<Expr> &dims, Expr &res);
- ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res);
- ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res);
+ ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
+ ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
+ ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);
+ NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> dims);
  Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_

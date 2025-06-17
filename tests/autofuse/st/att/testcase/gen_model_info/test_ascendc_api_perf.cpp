@@ -1095,10 +1095,8 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   auto cycles = Add(Div(Mul(CreateExpr(16 * 32 * 2), CreateExpr(1)), T), CreateExpr(27.0100002288818));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(), Str(cycles));
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
 }
 
 // 测试边界情况 - 空输入
@@ -3037,10 +3035,8 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   auto cycles = Add(Div(Mul(CreateExpr(64 * 128 * 2), CreateExpr(1)), T), CreateExpr(27.0100002288818));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(), Str(cycles));
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
 }
 
 // 测试 StoreApi - uint8类型
@@ -3078,10 +3074,8 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   auto cycles = Add(Div(Mul(CreateExpr(64 * 128 * 1), CreateExpr(1)), T), CreateExpr(12.0900001525879));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(), Str(cycles));
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
 }
 
 // 测试空维度情况
@@ -3186,10 +3180,8 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   auto cycles = Add(Div(Mul(CreateExpr(64 * 128 * 4), CreateExpr(1)), T), CreateExpr(12.0900001525879));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(), Str(cycles));
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
 }
 
 // 测试 Adds API - float32类型
@@ -7568,13 +7560,8 @@ TEST_F(TestAscendcApiPerf, TestGatherFloat16) {
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res1), "354.892294883728");
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  for (const auto &pair : tenary_ops) {
-    replace_vars.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.GetTenaryOpStr().c_str())));
-  }
-  res2 = res2.Replace(replace_vars);
-  EXPECT_EQ(Str(res2), "(((16384 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 2)");
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res2), "((32768 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
 }
 
 // 测试 GatherAPI - float32类型
@@ -7607,14 +7594,7 @@ TEST_F(TestAscendcApiPerf, TestGather32) {
   std::cout << Str(res1) << std::endl;
   std::cout << Str(res2) << std::endl;
   EXPECT_EQ(Str(res1), "333.16509604454");
-  auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  std::vector<std::pair<Expr, Expr>> replace_vars;
-  for (const auto &pair : tenary_ops) {
-    replace_vars.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.GetTenaryOpStr().c_str())));
-  }
-  res2 = res2.Replace(replace_vars);
-  EXPECT_EQ(Str(res2), "(((32768 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 2)");
+  EXPECT_EQ(Str(res2), "((65536 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
 }
 
 // 测试输入形状为空的边界情况

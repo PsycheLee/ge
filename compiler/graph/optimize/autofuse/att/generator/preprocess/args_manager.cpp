@@ -642,19 +642,11 @@ const std::map<Expr, std::string, ExprCmp> &ArgsManager::GetContainerNames() con
 }
 
 std::vector<std::pair<Expr, Expr>> ArgsManager::GetTenaryOpReplaceVars() const {
-  std::vector<std::pair<Expr, Expr>> res;
-  for (const auto &pair : tenary_op_) {
-    res.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.GetTenaryOpStr().c_str())));
-  }
-  return res;
+  return ConcursiveReplaceVars(tenary_op_);
 }
 
 std::map<Expr, std::vector<Expr>, ExprCmp> ArgsManager::GetTenaryOpRelatedVars() const {
-  std::map<Expr, std::vector<Expr>, ExprCmp> res;
-  for (const auto &pair : tenary_op_) {
-    res[pair.first] = pair.second.GetRelatedVars();
-  }
-  return res;
+  return ConcursiveRelatedVars(tenary_op_);
 }
 
 Expr ArgsManager::GetHeadCost() const {

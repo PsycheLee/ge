@@ -162,4 +162,82 @@ TenaryOp TenaryOp::DeepCopy() const {
 std::shared_ptr<IfCase> TenaryOp::DeepCopyIfCase() const {
   return tenary_op_->DeepCopy();
 }
+
+namespace {
+bool InTenaryOps(const TenaryOp &tenary_op, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, const ExprExprMap &res,
+                 std::stack<Expr> &replace_stack) {
+  bool ret = false;
+  for (const auto &args : tenary_op.GetRelatedVars()) {
+    if (tenary_ops.find(args) != tenary_ops.end() && res.find(args) == res.end()) {
+      ret = true;
+      replace_stack.push(args);
+    }
+  }
+  return ret;
+}
+
+void AddRelatedVars(const Expr &expr, const TenaryOp &tenary_op, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops,
+                    std::map<Expr, std::vector<Expr>, ExprCmp> &res) {
+  std::vector<Expr> related_vars;
+  for (const auto &arg : tenary_op.GetRelatedVars()) {
+    auto iter = tenary_ops.find(arg);
+    if (iter != tenary_ops.end()) {
+      if (res.find(arg) == res.end()) {
+        AddRelatedVars(arg, iter->second, tenary_ops, res);
+      }
+      for (const auto &var : res.at(arg)) {
+        related_vars.emplace_back(var);
+      }
+    } else {
+      related_vars.emplace_back(arg);
+    }
+  }
+  res[expr] = related_vars;
+}
+} // namespace
+
+std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  Expr cur_var;
+  Expr replace_var;
+  ExprExprMap res;
+  TenaryOp cur_tenary_op;
+  std::stack<Expr> replace_stack;
+  std::vector<std::pair<Expr, Expr>> replace_vars;
+  for (const auto &pair : tenary_ops) {
+    if (res.find(pair.first) != res.end()) {
+      continue;
+    }
+    InTenaryOps(pair.second, tenary_ops, res, replace_stack);
+    while (!replace_stack.empty()) {
+      cur_var = replace_stack.top();
+      cur_tenary_op = tenary_ops.at(cur_var).DeepCopy();
+      if (!InTenaryOps(cur_tenary_op, tenary_ops, res, replace_stack)) {
+        cur_tenary_op.Replace(replace_vars);
+        replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
+        res[cur_var] = replace_var;
+        replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
+        replace_stack.pop();
+      }
+    }
+    cur_var = pair.first;
+    cur_tenary_op = pair.second.DeepCopy();
+    cur_tenary_op.Replace(replace_vars);
+    replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
+    res[cur_var] = replace_var;
+    replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
+  }
+  return replace_vars;
+}
+
+std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  std::vector<Expr> cur_related;
+  std::map<Expr, std::vector<Expr>, ExprCmp> res;
+  for (const auto &pair : tenary_ops) {
+    if (res.find(pair.first) != res.end()) {
+      continue;
+    }
+    AddRelatedVars(pair.first, pair.second, tenary_ops, res);
+  }
+  return res;
+}
 }  // namespace att

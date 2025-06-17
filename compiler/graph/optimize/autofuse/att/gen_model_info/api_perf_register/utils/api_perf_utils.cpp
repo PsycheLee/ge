@@ -130,41 +130,51 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
   return ge::SUCCESS;
 }
 
-ge::Status UtilSinPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res) {
-    ge::AscNodePtr node;
-    TensorShapeInfo input;
-    input.data_type = node_info.input_dtype;
-    input.dims = node_info.dims;
-    input.repeats = node_info.dims; // 默认初始化
-    input.strides.resize(node_info.dims.size());
-    InitTensorDefaultStride(node_info.dims, input.strides);
-    if (!input.strides.empty()) {
-      input.strides.erase(input.strides.begin());
-      input.strides.emplace_back(ge::sym::kSymbolOne);
-    }
-    TensorShapeInfo output;
-    output.data_type = node_info.output_dtype;
-    output.dims = node_info.dims;
-    output.repeats = node_info.dims; // 默认初始化
-    output.strides.resize(node_info.dims.size());
-    output.strides = node_info.dims;
-    InitTensorDefaultStride(node_info.dims, output.strides);
-    std::vector<TensorShapeInfo> input_shapes = {input};
-    std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res);
+ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes,
+                        const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  node_info.input_dtype = input_shapes[0].data_type;
+  node_info.output_dtype = output_shapes[0].data_type;
+  GE_ASSERT_SUCCESS(SetDims(input_shapes[0].dims, output_shapes[0].dims, node_info));
+  return ge::SUCCESS;
 }
 
-ge::Status UtilBiPerf(const NodePerfInfo &node_info, const Perf &op, PerfOutputInfo &res) {
-    ge::AscNodePtr node;
-    TensorShapeInfo input;
-    input.data_type = node_info.input_dtype;
-    input.dims = node_info.dims;
-    TensorShapeInfo output;
-    output.data_type = node_info.output_dtype;
-    output.dims = node_info.dims;
-    std::vector<TensorShapeInfo> input_shapes = {input, input};
-    std::vector<TensorShapeInfo> output_shapes = {output};
-    return op(input_shapes, output_shapes, node, res);
+ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info) {
+  node_info.input_dims.clear();
+  node_info.output_dims.clear();
+  for (const auto &dim : dims) {
+    node_info.input_dims.emplace_back(dim);
+    node_info.output_dims.emplace_back(dim);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info) {
+  node_info.input_dims.clear();
+  node_info.output_dims.clear();
+  for (const auto &dim : input_dims) {
+    node_info.input_dims.emplace_back(dim);
+  }
+  for (const auto &dim : output_dims) {
+    node_info.output_dims.emplace_back(dim);
+  }
+  return ge::SUCCESS;
+}
+
+NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> dims) {
+  NodeDetail ret;
+  ret.input_dtype = input_dtype;
+  ret.output_dtype = output_dtype;
+  if (dims.empty()) {
+    ret.input_dims.emplace_back(ge::sym::kSymbolOne);
+    ret.output_dims.emplace_back(ge::sym::kSymbolOne);
+  } else {
+    for (const auto &dim : dims) {
+      ret.input_dims.emplace_back(dim);
+      ret.output_dims.emplace_back(dim);
+    }
+  }
+  return ret;
 }
 
 Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type) {
