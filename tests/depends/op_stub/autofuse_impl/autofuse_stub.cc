@@ -17,23 +17,23 @@ using namespace ge;
 
 class TilingSymbolEvalContext : public TilingContext {
  public:
-  int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
-    auto *shape = GetInputPointer<gert::Shape>(index);
-    if (shape == nullptr) {
-      return gert::Shape::kInvalidDimValue;
+  const gert::Tensor *GetInputTensor(size_t data_index) const {
+    auto *tensor = GetInputPointer<gert::Tensor>(data_index + 1);
+    if (tensor == nullptr) {
+      return nullptr;
     }
-    return shape->GetDim(dim_index);
+    return tensor;
   }
 };
 
-class GetInputFromGraphDataContext : public InferShapeContext {
+class InferShapeSymbolEvalContext : public InferShapeContext {
  public:
-  int64_t GetDimValueFromGraphInputData(const size_t data_index, const size_t idx) const {
-    auto *shape = GetInputPointer<gert::Shape>(data_index);
-    if (shape == nullptr) {
-      return gert::Shape::kInvalidDimValue;
+  const gert::Tensor *GetInputTensor(size_t data_index) const {
+    auto *tensor = GetInputPointer<gert::Tensor>(data_index + 1);
+    if (tensor == nullptr) {
+      return nullptr;
     }
-    return shape->GetDim(idx);
+    return tensor;
   }
 };
 
@@ -53,26 +53,61 @@ uint32_t TilingFunc(TilingSymbolEvalContext *context) {
   (*tiling_data_ptr)->Append(data2);
   int64_t data3 = 3L;
   (*tiling_data_ptr)->Append(data3);
-  auto input_num = kernel_context->GetInputNum();
-  auto tiling_parser = kernel_context->GetInputValue<AfTilingParseData *>(input_num - 1);
+
+  auto input_data_num =  kernel_context->GetInputValue<size_t>(0);
+  auto tiling_parser = kernel_context->GetInputValue<AfTilingParseData *>(input_data_num + 1);
   auto block_dim = tiling_parser->aiv_num;
 
   context->SetBlockDim(block_dim);
-  *context->GetWorkspaceSizes(1) = 32;
+  *context->GetWorkspaceSizes(1) = 1024;
   return 0;
 }
 
 size_t GetTilingDataSize() { return 128; }
 
-graphStatus InferShape(GetInputFromGraphDataContext *context) {
-  auto s0 = context->GetDimValueFromGraphInputData(0, 0);
-  auto s1 = context->GetDimValueFromGraphInputData(0, 1);
-  auto s2 = context->GetDimValueFromGraphInputData(1, 0);
-  auto s3 = context->GetDimValueFromGraphInputData(1, 1);
-  auto s4 = context->GetDimValueFromGraphInputData(2, 0);
-  auto s5 = context->GetDimValueFromGraphInputData(2, 1);
-  auto s6 = context->GetDimValueFromGraphInputData(3, 0);
-  auto s7 = context->GetDimValueFromGraphInputData(3, 1);
+graphStatus InferShape(InferShapeSymbolEvalContext *context) {
+  auto s0 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(0);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  auto s2 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(1);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  auto s4 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(2);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  auto s5 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(2);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  auto s6 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(3);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  auto s7 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(3);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
 
   context->GetOutputShape(0)->SetDimNum(0);
   context->GetOutputShape(0)->AppendDim(s4 + s7);
@@ -86,13 +121,30 @@ graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context) {
   auto kernel_context = reinterpret_cast<KernelContext *>(context);
   auto symbol_source_vector = kernel_context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
 
-  auto s0 = context->GetDimValueFromGraphInputData(0, 0);
+  auto s0 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(0);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  auto s1 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(0);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  auto s2 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(1);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+
   symbol_source_vector->MutableData()[0] = s0;
-
-  auto s1 = context->GetDimValueFromGraphInputData(0, 1);
   symbol_source_vector->MutableData()[1] = s1;
-
-  auto s2 = context->GetDimValueFromGraphInputData(1, 0);
   symbol_source_vector->MutableData()[2] = s2;
 
   symbol_source_vector->SetSize(3);
@@ -112,5 +164,49 @@ graphStatus TilingParse(SymbolTilingParseContext *context) {
   (*tiling_parse_data)->aiv_num = platform->GetCoreNum();
   (*tiling_parse_data)->ub_size = (184 * 1024);
 
+  return GRAPH_SUCCESS;
+}
+
+ge::graphStatus DfxInputSymbolInfo(TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
+{
+  if (size == 0) {
+    return GRAPH_SUCCESS;
+  }
+  std::string symbol_info;
+  auto s0 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(0);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  symbol_info += ("s0: " + std::to_string(s0));
+
+  auto s1 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(0);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  symbol_info += (", s1: " + std::to_string(s1));
+
+  auto s2 = [&]() -> int64_t {
+    const auto *tensor = context->GetInputTensor(1);
+    if (tensor == nullptr) {
+      return -1;
+    }
+    return tensor->GetOriginShape().GetDim(0);
+  }();
+  symbol_info += (", s2: " + std::to_string(s2));
+
+
+  if (symbol_info.empty()) {
+    out_symbol_info[0] = '\0';
+    return GRAPH_SUCCESS;
+  }
+  symbol_info += ".";
+  std::strncpy(out_symbol_info, symbol_info.c_str(), size - 1);
+  out_symbol_info[size - 1] = '\0';
   return GRAPH_SUCCESS;
 }
