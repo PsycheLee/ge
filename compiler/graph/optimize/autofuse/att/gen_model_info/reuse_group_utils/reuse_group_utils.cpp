@@ -208,11 +208,6 @@ ge::Status ReuseGroupUtils::MergeAllReusableGroups(
       }
     }
   }
-  // PGO使能时，为配合PGO求解器生成逻辑，Group内的AscGraph不做等价判断优化
-  bool pgo_enable = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO") != nullptr;
-  if (pgo_enable) {
-    return ge::SUCCESS;
-  }
   for (size_t i = 0UL; i < reuse_schedule_groups.size(); i++) {
     for (size_t j = i + 1UL; j < reuse_schedule_groups.size(); j++) {
       const auto &group1 = reuse_schedule_groups[i];

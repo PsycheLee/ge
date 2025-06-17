@@ -265,6 +265,7 @@ class TilingCodeGenImpl {
   // 由tilingkey获取对应的日志信息
   ge::Status GenGetSummary();
   ge::Status GenReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenPGOReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
 
   // -----------------------生成固定的入口函数---------------------------
   ge::Status GenGetTilingHeadImpl();

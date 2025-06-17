@@ -3150,6 +3150,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    GELOGD("Generate tiling code for %s of %s reuse_ident is %s.", cur_ident.GetGroupPrefix().c_str(),
           op_name_.c_str(), tiling_model_info_[0].reuse_schedule_group->reuse_group_ident.GetGroupPrefix().c_str());
    if (tiling_model_info_[0].reuse_schedule_group->IsReuseGroup(cur_ident)) {
+     GE_ASSERT_SUCCESS(GenPGOReuseGroupTilingWrapper(tiling_res), "Generate func call entrance failed.");
      return GenReuseGroupTilingWrapper(tiling_res);
    }
    GE_ASSERT_SUCCESS(GenTilingImplBaseClass(), "Generate base class failed.");
@@ -3225,6 +3226,45 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    }
    tiling_res[kTilingFuncIdentify] += tiling_func_.GetOutputStr();
    GELOGD("Generate reuse group tiling wrapper for %s of %s success.", cur_prefix.c_str(), op_name_.c_str());
+   return ge::SUCCESS;
+ }
+
+ ge::Status TilingCodeGenImpl::GenPGOReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res) {
+   const auto &reuse_ident = tiling_model_info_[0].reuse_schedule_group->reuse_group_ident;
+   const auto &cur_ident = tiling_model_info_[0].schedule_group_ident;
+   const auto &reuse_prefix = reuse_ident.GetGroupPrefix();
+   const auto &cur_prefix = cur_ident.GetGroupPrefix();
+   const auto &reuse_item_prefix = reuse_ident.GetItemPrefix();
+   const auto &cur_item_prefix = cur_ident.GetItemPrefix();
+
+   GELOGD("Cast pgo reuse group %s to %s of %s.", reuse_prefix.c_str(), cur_prefix.c_str(), op_name_.c_str());
+
+   // Gen PGOSearchTilingKey
+   std::string params = config_.tiling_data_type_name + " &tiling_data" +
+                        (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId";
+   tiling_func_.AddLine(
+       "bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + params +
+       ", AutofuseTilingData* autofuseTilingData," + GenLaunchLikeInputOutputDef() +
+       "void* stream, uint32_t workspaceSize, double& best_perf, std::vector<uint32_t*> block_dim_vec={}) {");
+   tiling_func_.AddLine("  double cur_perf = DBL_MAX;");
+   tiling_func_.AddLine("  AutofuseTilingData autofuse_tiling_data_tmp = *autofuseTilingData;");
+   auto reuse_tiling_data = "  auto reuse_tiling_data = RefToRef<" + reuse_prefix + "TilingData, " + cur_prefix +
+                            "TilingData>(autofuse_tiling_data_tmp." + reuse_item_prefix + "_tiling_data);";
+   tiling_func_.AddLine(reuse_tiling_data);
+   tiling_func_.AddLine("  autofuse_tiling_data_tmp." + cur_item_prefix + "_tiling_data = reuse_tiling_data;");
+   tiling_func_.AddLine("  g_prof_callback(" + GenLaunchLikeInputOutputDef(false) +
+                        "stream, workspaceSize, &autofuse_tiling_data_tmp, &cur_perf);");
+   tiling_func_.AddLine("  AutofuseTilingDataPerf tiling_perf;");
+   tiling_func_.AddLine("  tiling_perf.tiling_data = autofuse_tiling_data_tmp;");
+   tiling_func_.AddLine("  tiling_perf.best_perf = cur_perf;");
+   tiling_func_.AddLine("  tiling_data_list.push_back(tiling_perf);");
+   tiling_func_.AddLine("  if (best_perf > cur_perf) {");
+   tiling_func_.AddLine("    *autofuseTilingData = autofuse_tiling_data_tmp;");
+   tiling_func_.AddLine("    best_perf = cur_perf;");
+   tiling_func_.AddLine("  }");
+   tiling_func_.AddLine("  return true;");
+   tiling_func_.AddLine("}");
+   GELOGD("Generate pgo reuse group tiling wrapper for %s of %s success.", cur_prefix.c_str(), op_name_.c_str());
    return ge::SUCCESS;
  }
  }  // namespace att

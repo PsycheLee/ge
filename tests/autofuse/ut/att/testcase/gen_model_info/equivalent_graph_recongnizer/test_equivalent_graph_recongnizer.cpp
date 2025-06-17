@@ -553,7 +553,6 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1_with_AutofusePGOenv) {
-  setenv("EXPERIMENTAL_AUTOFUSE_PGO", "1", 1);
   std::vector<ge::AscGraph> group_graphs1;
   ge::AscGraph graph1("graph");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1(graph1), ge::SUCCESS);
@@ -591,7 +590,6 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1_with_AutofusePGOenv)
   all_model_infos[0][0].groups_tiling_model_info[1] = tiling_model_info2;
   all_model_infos[0][0].impl_graph_id = 0;
   EXPECT_TRUE(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos) == ge::SUCCESS);
-  unsetenv("EXPERIMENTAL_AUTOFUSE_PGO");
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual2) {
