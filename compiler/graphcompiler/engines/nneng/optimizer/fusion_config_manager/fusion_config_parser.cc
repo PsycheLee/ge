@@ -552,7 +552,7 @@ void FusionConfigParser::ConstructFusionSwitchMap(const nlohmann::json &custom_p
 }
 
 void FusionConfigParser::ConstructExceptionalPassMap(const nlohmann::json &fusion_pass_config_json,
-                                                    std::unordered_set<std::string> &exceptional_pass) const {
+                                                    std::set<std::string> &exceptional_pass) const {
   if (fusion_pass_config_json == nullptr ||
     fusion_pass_config_json.find(kExceptionalPass) == fusion_pass_config_json.end()) {
     return;
