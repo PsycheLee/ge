@@ -176,9 +176,9 @@ static void ThreadFunction(ExecutionPoint *ep, const std::vector<gert::Tensor> *
   std::map<const GuardedExecutionPoint *, uint32_t> geps_to_inner_ge_graph_id_;
   uint32_t instance_id;
   for (int i = 0; i < 3; i++) {
+    std::lock_guard<std::mutex> locker(*mutex);
     auto gep = ep->FindOrCreateGuarded(*inputs);
     {
-      std::lock_guard<std::mutex> locker(*mutex);
       if (!gep->Compiled()) {
         graph_id++;
         instance_id = graph_id;
@@ -211,6 +211,43 @@ static void ThreadFunction(ExecutionPoint *ep, const std::vector<gert::Tensor> *
     EXPECT_EQ(gep->Compiled(), true);
     EXPECT_NE(gep->GetSlicedGraph(), nullptr);
   }
+}
+
+TEST_F(ExecutionPointUT, NoCheckFunc_Error) {
+  dlog_setlevel(0, 1, 0);
+
+  auto compute_graph = graph_->BuildComputeGraph();
+
+  gert::Tensor tensor0 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  gert::Tensor tensor1 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0};
+  std::vector<gert::Tensor> inputs;
+  inputs.emplace_back(std::move(tensor0));
+  inputs.emplace_back(std::move(tensor1));
+  // char_t reason[1024];
+  // 1 模拟断图结果
+  ep = new ExecutionPoint(1, compute_graph, compute_graph);
+
+  // 2 首次获取GuardedExecutionPoint新实例对象，该对象状态为未编译，设置编译结果
+  auto gep = ep->FindOrCreateGuarded(inputs);
+  EXPECT_NE(gep, nullptr);
+  EXPECT_NE(gep->GetGraph(), nullptr);
+  if (!gep->Compiled()) {
+    EXPECT_EQ(gep->SetCompiled(0, compute_graph), false);
+  }
+  EXPECT_EQ(gep->Compiled(), false);
+  EXPECT_NE(gep->GetGraph(), nullptr);
+  EXPECT_NE(gep->GetSlicedGraph(), nullptr);
+
+  delete ep;
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(ExecutionPointUT, OneGraphMultiThread_Success) {
@@ -278,42 +315,4 @@ TEST_F(ExecutionPointUT, OneGraphMultiThread_Success) {
   delete ep;
   dlog_setlevel(0, 3, 0);
 }
-
-TEST_F(ExecutionPointUT, NoCheckFunc_Error) {
-  dlog_setlevel(0, 1, 0);
-
-  auto compute_graph = graph_->BuildComputeGraph();
-
-  gert::Tensor tensor0 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
-                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                          gert::kOnDeviceHbm,                          // placement
-                          ge::DT_FLOAT16,                              // data type
-                          (void *)0x0};
-  gert::Tensor tensor1 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
-                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
-                          gert::kOnDeviceHbm,                          // placement
-                          ge::DT_FLOAT16,                              // data type
-                          (void *)0x0};
-  std::vector<gert::Tensor> inputs;
-  inputs.emplace_back(std::move(tensor0));
-  inputs.emplace_back(std::move(tensor1));
-  // char_t reason[1024];
-  // 1 模拟断图结果
-  ep = new ExecutionPoint(1, compute_graph, compute_graph);
-
-  // 2 首次获取GuardedExecutionPoint新实例对象，该对象状态为未编译，设置编译结果
-  auto gep = ep->FindOrCreateGuarded(inputs);
-  EXPECT_NE(gep, nullptr);
-  EXPECT_NE(gep->GetGraph(), nullptr);
-  if (!gep->Compiled()) {
-    EXPECT_EQ(gep->SetCompiled(0, compute_graph), false);
-  }
-  EXPECT_EQ(gep->Compiled(), false);
-  EXPECT_NE(gep->GetGraph(), nullptr);
-  EXPECT_NE(gep->GetSlicedGraph(), nullptr);
-
-  delete ep;
-  dlog_setlevel(0, 3, 0);
-}
-
 }

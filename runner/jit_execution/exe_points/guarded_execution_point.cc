@@ -103,7 +103,6 @@ bool GuardedExecutionPoint::SetCompiled(uint32_t compiled_graph_id, ComputeGraph
   if (ret != ge::SUCCESS) {
     int64_t ep_id = -1;
     if (owner_point_) {
-      owner_point_->Unlock();
       ep_id = owner_point_->GetId();
     }
     GELOGE(GRAPH_FAILED, "[SetCompiled][LoadGuardCheckFunc] EP[%ld] GEP(%lu) failed", ep_id, compiled_graph_id);
@@ -112,11 +111,6 @@ bool GuardedExecutionPoint::SetCompiled(uint32_t compiled_graph_id, ComputeGraph
 
   compiled_graph_id_ = compiled_graph_id;
   compiled_ = true;
-
-  if (owner_point_) {
-    owner_point_->Unlock();
-    GELOGI("EP unlock");
-  }
   return true;
 }
 
