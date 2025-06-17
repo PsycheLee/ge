@@ -439,7 +439,6 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
                                                    const OutputsConvertorFun &callback) {
   ParseContextHolderPtr parse_context_holder = nullptr;
   const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  std::string op_compile_info_json;
   const std::string origin_op_type = origin_node->GetOpDesc()->GetType();
   std::string json_attr_name = optiling::ATOMIC_COMPILE_INFO_JSON;
   std::string max_size_attr_name = kMaxAtomicCleanTilingSize;
@@ -447,9 +446,10 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
     json_attr_name = optiling::COMPILE_INFO_JSON;
     max_size_attr_name = kMaxTilingSize;
   }
-  GE_ASSERT_TRUE(ge::AttrUtils::GetStr(op_desc, json_attr_name, op_compile_info_json));
+  auto op_compile_info_json = ge::AttrUtils::GetStr(op_desc, json_attr_name);
+  GE_ASSERT_NOTNULL(op_compile_info_json);
   const auto &space_registries = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistries();
-  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, op_compile_info_json.c_str(), platform_infos, parse_context_holder,
+  GE_ASSERT_GRAPH_SUCCESS(RtTilingParse(op_desc, op_compile_info_json->c_str(), platform_infos, parse_context_holder,
                                         space_registries));
 
   // alloc tiling data & workspace
@@ -502,17 +502,17 @@ void UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const st
     return;
   }
   int64_t core_num = -1;
-  string core_num_str;
   int64_t core_num_ini = std::stoi(it->second);
   if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
     GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
     return;
   }
-  if (ge::AttrUtils::GetStr(op_desc, key_op, core_num_str)) {
-    core_num = std::stoi(core_num_str);
+  auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
+  if (core_num_str != nullptr) {
+    core_num = std::stoi(*core_num_str);
     if (core_num > 0 && core_num < core_num_ini) {
       GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
-      res[key_ini] = core_num_str;
+      res[key_ini] = *core_num_str;
     }
   }
 }
@@ -637,11 +637,11 @@ static gert::KernelContextHolder DoTilingParse(
 }
 
 static void *DlopenAutofuseSo(const ge::OpDescPtr &op_desc) {
-  std::string tiling_so_path;
-  (void)ge::AttrUtils::GetStr(op_desc, "bin_file_path", tiling_so_path);
+  auto tiling_so_path = ge::AttrUtils::GetStr(op_desc, "bin_file_path");;
+  GE_ASSERT_NOTNULL(tiling_so_path);
   char_t real_path[MMPA_MAX_PATH] = {};
-  GELOGI("Get autofuse tiling so path: %s", tiling_so_path.c_str());
-  GE_ASSERT_TRUE(mmRealPath(tiling_so_path.c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
+  GELOGI("Get autofuse tiling so path: %s", tiling_so_path->c_str());
+  GE_ASSERT_TRUE(mmRealPath(tiling_so_path->c_str(), &real_path[0], MMPA_MAX_PATH) == EN_OK);
   return mmDlopen(real_path, static_cast<int32_t>(MMPA_RTLD_NOW));
 }
 
