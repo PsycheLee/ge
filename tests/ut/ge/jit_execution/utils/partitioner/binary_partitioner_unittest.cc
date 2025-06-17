@@ -110,7 +110,9 @@ TEST_F(BinaryPartitionerUT, return_failed_when_input_nodes_contain_cycle) {
   BuildDynamicGraphAndNodes(graph, infered_nodes, uninfer_nodes);
 
   // build cycle
-  infered_nodes.erase(infered_nodes.begin()); // remove node data1
+  auto add1 = graph->FindNode("add1");
+  auto it = std::find(infered_nodes.begin(), infered_nodes.end(), add1);
+  infered_nodes.erase(it); // remove node add1
 
   PartionResult partition_result;
   auto ret = BinaryPartitioner::Partition(graph, infered_nodes, partition_result);

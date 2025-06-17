@@ -397,6 +397,7 @@ RTS_STUB_RETURN_EXTERN(rtDatadumpInfoLoad, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtSetDeviceV2, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtSetDie, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtDeviceReset, rtError_t);
+RTS_STUB_RETURN_EXTERN(rtGetDeviceInfo, rtError_t);
 
 #ifdef __cplusplus
 }

@@ -10,6 +10,7 @@
 #include "binary_partitioner.h"
 #include "graph/debug/ge_log.h"
 #include "common/checker.h"
+#include "graph/utils/op_type_utils.h"
 
 namespace ge {
 BinaryGraphBuilder BinaryPartitioner::graph_builder_;
@@ -63,6 +64,8 @@ std::vector<NodePtr> BinaryPartitioner::GetRemainingNodes(const ComputeGraphPtr 
   for (const auto &node : graph->GetDirectNode()) {
     const auto num = std::count(infered_nodes.begin(), infered_nodes.end(), node);
     if (num == 0) {
+      GE_ASSERT_TRUE(!ge::OpTypeUtils::IsDataNode(node->GetType()), "graph:%s data node:%s is not symbolize",
+                     graph->GetName().c_str(), node->GetName().c_str());
       uninfer_nodes.push_back(node);
       GELOGD("uninfer node:%s", node->GetName().c_str());
     }

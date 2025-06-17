@@ -95,11 +95,11 @@ Status FileSaver::WriteData(const void * const data, uint64_t size, const int32_
     return PARAM_INVALID;
   }
   int64_t write_count;
-  constexpr uint32_t kMaxWriteSize = 1 * 1024 * 1024 * 1024U; // 1G
+  constexpr uint64_t kMaxWriteSize = 1 * 1024 * 1024 * 1024UL; // 1G
   auto seek = PtrToPtr<void, uint8_t>(const_cast<void *>(data));
   while (size > 0U) {
-    const uint32_t expect_write_size = std::min(static_cast<uint32_t>(size), kMaxWriteSize);
-    write_count = mmWrite(fd, reinterpret_cast<void *>(seek), expect_write_size);
+    const uint64_t expect_write_size = std::min(size, kMaxWriteSize);
+    write_count = mmWrite(fd, reinterpret_cast<void *>(seek), static_cast<uint32_t>(expect_write_size));
     GE_ASSERT_TRUE(((write_count != EN_INVALID_PARAM) && (write_count != EN_ERROR)),
         "Write data failed, errno: %lld", write_count);
     seek = PtrAdd<uint8_t>(seek, static_cast<size_t>(size), write_count);
