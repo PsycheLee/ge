@@ -136,8 +136,8 @@ graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar
     uint32_t tensor_val = *reinterpret_cast<const uint32_t *>(val_tensor.GetData());
     value = loop::Scalar(to_string(tensor_val), dtype);
   } else {
-    GE_WARN_ASSERT(dtype == ge::DT_FLOAT16, "Unable to tran not support DT_FLOAT16");
-    GELOGW("Scalar only support {DT_FLOAT, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32}");
+    GE_WARN_ASSERT(dtype == ge::DT_FLOAT16, "Const Scalar only support {DT_FLOAT, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32}");
+    GELOGW("Unable to tran not support DT_FLOAT16");
     return GRAPH_FAILED;
   }
   GELOGD("Node %s create scalar ascir without load ascir", src_node->GetName().c_str());

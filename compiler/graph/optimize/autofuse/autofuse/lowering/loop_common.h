@@ -264,6 +264,7 @@ std::string BufferName(const Anchor *buffer);
 graphStatus GetBufferShape(const OutDataAnchorPtr &buffer, std::vector<Expression> &dims);
 graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression> &dims);
 graphStatus GetBufferShape(const OutDataAnchor *buffer, std::vector<Expression> &dims);
+graphStatus GetBufferDataType(const InDataAnchor *buffer, DataType &data_type);
 ConstGeTensorDescPtr GetBufferDesc(const OutDataAnchor *buffer);
 void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
                         std::vector<Expression> &strides, Expression &offset);

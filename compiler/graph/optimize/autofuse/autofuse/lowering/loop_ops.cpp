@@ -179,6 +179,15 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   return Ops()->Load(buffer, TensorLoopDesc(axis_repeats, axis_strides), offset);
 }
 
+bool LoadOp::IsSupport() const {
+  DataType data_type;
+  GetBufferDataType(dst_, data_type);
+  data_type = (data_type == DT_BOOL ? DT_UINT8 : data_type);
+  std::vector<DataType> expect_output_dtypes;
+  GE_WARN_ASSERT(ascir_op::Load::InferDataType({data_type}, expect_output_dtypes) == SUCCESS);
+  return true;
+}
+
 CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
   std::vector<Expression> params_repeats = input_dims_[0];
   std::vector<Expression> params_strides = ContiguousStrides(params_repeats);
@@ -206,9 +215,6 @@ graphStatus StoreOp::RealizeImpl() {
 
   auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
     const auto result = op->Compute(loop_ctx);
-    if (!result.IsValid()) {
-      GELOGW("Compute failed");
-    }
     GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
     loop_ctx.Set(op, result);
     return GRAPH_SUCCESS;

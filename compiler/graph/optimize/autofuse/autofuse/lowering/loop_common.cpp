@@ -72,6 +72,18 @@ graphStatus GetBufferShape(const InDataAnchorPtr &buffer, std::vector<Expression
   return GetBufferShape(buffer->GetPeerOutAnchor(), dims);
 }
 
+graphStatus GetBufferDataType(const InDataAnchor *buffer, DataType &data_type) {
+  GE_WARN_ASSERT(buffer != nullptr);
+  auto out = buffer->GetPeerOutAnchor();
+  GE_WARN_ASSERT(out != nullptr);
+  GE_ASSERT_NOTNULL(out->GetOwnerNode());
+  GE_ASSERT_NOTNULL(out->GetOwnerNode()->GetOpDesc());
+  auto desc = out->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(out->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  data_type = desc->GetDataType();
+  return GRAPH_SUCCESS;
+}
+
 void GetStrideAndOffset(const Expression &expr, const std::vector<Expression> &symbols,
                         std::vector<Expression> &strides, Expression &offset) {
   const Expression simplified = expr.Simplify();

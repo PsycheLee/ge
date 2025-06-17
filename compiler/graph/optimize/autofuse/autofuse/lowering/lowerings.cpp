@@ -533,6 +533,11 @@ bool IsAnyKernelBoxIsExtern(const std::vector<loop::KernelBox> &kernel_boxes) {
                      [](const loop::KernelBox &box) { return box.IsExternKernel(); });
 }
 
+bool IsAllKernelBoxIsSupport(const std::vector<loop::KernelBox> &kernel_boxes) {
+  return std::all_of(kernel_boxes.begin(), kernel_boxes.end(),
+                     [](const loop::KernelBox &box) { return box.IsSupport(); });
+}
+
 bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const LoweringConfig &config) {
   for (auto &kernel_box : kernel_boxes) {
     if (kernel_box.NumOps() > config.max_loop_ops) {
@@ -1049,6 +1054,12 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
       continue;
     }
 
+    if (!IsAllKernelBoxIsSupport(kernel_boxes)) {
+      GELOGI("Fallback lowering for node %s, type %s as has dtype unsupported kernel box", node->GetName().c_str(),
+             node->GetType().c_str());
+      FallbackLowering(node);
+      continue;
+    }
     if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
       GELOGI("Try re-lowering for node %s, type %s after realize inputs as kernel box is oversize",
              node->GetName().c_str(), node->GetType().c_str());
@@ -1671,8 +1682,7 @@ REGISTER_LOWERING(Cast) {
   int32_t data_type = 0;
   GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), "dst_type", data_type));
   GE_WARN_ASSERT(static_cast<ge::DataType>(data_type) != ge::DT_BOOL,
-                 "Skip lowering node %s %s as dst type no support bool.", node->GetName().c_str(), node->GetNamePtr(),
-                 node->GetTypePtr());
+                 "Skip lowering node %s %s as dst type no support bool.", node->GetName().c_str(), node->GetNamePtr());
   loop::Store(node->GetOutDataAnchor(0), loop::Cast(x, static_cast<ge::DataType>(data_type)));
   return GRAPH_SUCCESS;
 }

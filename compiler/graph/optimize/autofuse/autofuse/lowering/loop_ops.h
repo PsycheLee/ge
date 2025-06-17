@@ -96,6 +96,10 @@ class LoopOp {
     return false;
   }
 
+  [[nodiscard]] virtual bool IsSupport() const {
+    return true;
+  }
+
   [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
   }
@@ -192,6 +196,7 @@ class LoadOp : public LoopOp {
   explicit LoadOp(const ge::OutDataAnchorPtr &src, const ge::InDataAnchorPtr &dst) : LoadOp(src.get(), dst.get()) {}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
+  [[nodiscard]] bool IsSupport() const override;
 
   [[nodiscard]] const std::string &Type() const override {
     const static std::string kType = "ops.Load";

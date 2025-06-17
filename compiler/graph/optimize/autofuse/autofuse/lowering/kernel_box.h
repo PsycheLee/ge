@@ -42,6 +42,12 @@ struct ExtraKernelBoxMeta {
 
 struct KernelBoxMeta {
   explicit KernelBoxMeta(LoopVar result) : var(std::move(result)) {
+    LoopOp::StrictTopoExecute(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
+      if (!op->IsSupport()) {
+        is_support = false;
+      }
+      return GRAPH_SUCCESS;
+    });
     if (!var.IsValid()) {
       type = FuseType::kExtern;
     } else {
@@ -77,6 +83,9 @@ struct KernelBoxMeta {
     extra = std::make_shared<ExtraKernelBoxMeta>();
     std::set<ge::NodePtr> seen_nodes;
     LoopOp::StrictTopoExecute(var.Op().get(), [this, &seen_nodes](const LoopOp *op) -> graphStatus {
+      if (!op->IsSupport()) {
+        is_support = false;
+      }
       if (op->Type() == "ops.Load") {
         const auto load = dynamic_cast<const LoadOp *>(op);
         extra->concrete_edges.insert(load->Edge());
@@ -120,6 +129,7 @@ struct KernelBoxMeta {
 
   FuseType type;
   LoopVar var;
+  bool is_support = true;
   bool realize = false;
   bool realize_persistent = false;
 
@@ -184,6 +194,9 @@ class KernelBox {
     return meta_ != nullptr && meta_->type == FuseType::kPointwise;
   }
 
+  bool IsSupport() const {
+    return meta_ != nullptr && meta_->is_support;
+  }
   FuseType Type() const {
     if (meta_ == nullptr) {
       return FuseType::kExtern;
