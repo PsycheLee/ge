@@ -160,7 +160,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   [[nodiscard]] bool IsScalarGraph() const {
-    return asc_axis_.empty();
+    return asc_axis_.empty() || (asc_axis_repeats_.size() == 1U && asc_axis_repeats_[0] == sym::kSymbolOne);
   }
 
   [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {
@@ -193,7 +193,7 @@ class AscOverrides final : public OpOverrides {
   CseVar Load(const std::string &buffer, const TensorLoopDesc &loop_desc, const Expression &offset) override {
     return Load(buffer, loop_desc, TensorLoopDesc(asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_)), offset);
   }
-  
+
   CseVar GatherLoad(const std::string &params, const std::string &indices,
             const TensorLoopDesc &loop_desc_params, const TensorLoopDesc &loop_desc_indices, int64_t axis) override {
     const auto cse_key = CseKey<ascir_op::Gather>(params, indices, loop_desc_params, loop_desc_indices, axis); // 所有入参

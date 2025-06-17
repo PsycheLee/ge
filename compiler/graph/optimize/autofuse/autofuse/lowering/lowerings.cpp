@@ -2376,7 +2376,7 @@ REGISTER_LOWERING(ApplyAdamD) {
   one = loop::Broadcast(one, status);
 
   m = loop::Add(m, loop::Mul(loop::Sub(one, beta1), loop::Sub(grad, m)));
-  lr = loop::Mul(lr, loop::Div(loop::Sqrt(loop::Sub(one, beta2_power)), loop::Sub(one, beta1)));
+  lr = loop::Mul(lr, loop::Div(loop::Sqrt(loop::Sub(one, beta2_power)), loop::Sub(one, beta1_power)));
   v = loop::Add(v, loop::Mul(loop::Sub(one, beta2), loop::Sub(loop::Mul(grad, grad), v)));
   if (use_nesterov) {
     var = loop::Sub(var, loop::Mul(lr, loop::Div(loop::Add(loop::Mul(m, beta1), loop::Mul(loop::Sub(one, beta1), grad)), loop::Add(epsilon, loop::Sqrt(v)))));
