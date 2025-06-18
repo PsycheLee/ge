@@ -6948,6 +6948,33 @@ TEST_F(UtestDavinciModel, CheckRefDataDisableZeroCopy_ReportError) {
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
+TEST_F(UtestDavinciModel, CheckRefDataWithHostInputIndex_ReportError) {
+  std::map<std::string, std::string> graph_options;
+  graph_options["ge.exec.hostInputIndexes"] = "0";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 560);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  BuildGraphRefdataToMemcpy(graph, model_task_def);
+
+  const auto &node = graph->FindNode("data");
+  const auto &op_desc = node->GetOpDesc();
+  op_desc->SetOutputOffset({2510});
+
+  model.Assign(ge_model);
+  EXPECT_NE(model.Init(), SUCCESS);
+  graph_options["ge.exec.hostInputIndexes"] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 TEST_F(UtestDavinciModel, test_GenFrozenInputIndex_no_frozen) {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");

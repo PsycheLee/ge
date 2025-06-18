@@ -1606,7 +1606,7 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
     device_addr = model_update_data->h2d_copy_datas[0].device_addr;
     len = model_update_data->h2d_copy_datas[0].len;
     GELOGI("host input mem from model args table, model_id:%u, "
-      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy %s",
+      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy:%s",
       davinci_model_->GetModelId(), host_addr, device_addr, len, update_version_, is_pcie_bar_copy_ ? "true" : "false");
   } else if (update_version_ == kUpdateVersionKernelLaunch && is_pcie_bar_copy_) {
     auto &model_update_data = update_policies_to_model_data_[KUpdateHostInput];
@@ -1618,7 +1618,7 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
     len = host_input_size_;
     host_addr = PtrToValue(host_input_host_ptr_);
     GELOGI("host input mem from model args table, model_id:%u, "
-      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy %s",
+      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy:%s",
       davinci_model_->GetModelId(), host_addr, device_addr, len, update_version_, is_pcie_bar_copy_ ? "true" : "false");
   } else if (update_version_ == kUpdateVersionKernelLaunch) {
     host_addr = PtrToValue(host_input_host_ptr_);
