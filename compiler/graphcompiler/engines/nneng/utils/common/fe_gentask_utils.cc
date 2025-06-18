@@ -48,9 +48,11 @@ Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
   return SUCCESS;
 }
 
-bool GetOppKernelSoPath(const ge::OpDescPtr op_desc, std::string& opp_path, std::string& so_name, std::string& so_path) {
-  const std::string fuzzy_str = "*.";
-  if (ge::PluginManager::GetUpgradedOppPath(opp_path) != SUCCESS) {
+bool GetOppKernelSoPath(const ge::OpDescPtr op_desc, std::string& so_path) {
+  const std::string fuzzy_str = ".*";
+  std::string opp_kernel_path = "";
+  std::string so_name = "";
+  if (ge::PluginManager::GetUpgradedOppPath(opp_kernel_path) != SUCCESS) {
     FE_LOGD("Node[%s, %s]Failed to get upgraded opp kernel path", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
@@ -61,11 +63,11 @@ bool GetOppKernelSoPath(const ge::OpDescPtr op_desc, std::string& opp_path, std:
   }
   auto fuzzyMatch = [] (const std::string& str, const std::string& re_str) -> bool {
     std::regex re(re_str);
-    return std::regex_match(str, re);
+    return std::regex_search(str, re);
   };
   DIR *dir = nullptr;
   struct dirent *dirp = nullptr;
-  std::string dir_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/";
+  std::string dir_path = opp_kernel_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/";
   dir = opendir(dir_path.c_str());
   if (dir == nullptr) {
     FE_LOGD("Unable to open directory[%s].", dir_path.c_str());
@@ -106,13 +108,13 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
     }
     so_path = opp_path + "/vendors/" + vendors.at(0) + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
   } else {
-    std::string so_name;
     bool opp_kernel_ret = false;
     if (op_desc->GetOppImplVersion() == ge::OppImplVersion::kOppKernel) {
-      opp_kernel_ret = GetOppKernelSoPath(op_desc, opp_path, so_name, so_path);
+      opp_kernel_ret = GetOppKernelSoPath(op_desc, so_path);
       FE_LOGD("The version of cann and oppkernel is different.");
     }
     if (!opp_kernel_ret) {
+      std::string so_name = "";
       if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend310P) {
         so_name = "Ascend310P-v" + std::string(OPP_PKG_VERSION) + "-libopmaster.so";
       }else {
