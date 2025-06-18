@@ -50,10 +50,14 @@ void JitShareGraph::AddCompileResult(const ge::NodePtr &node, bool atomic, const
  *        |
  *    netoutput
  **/
-UniqueGraphPtr JitShareGraph::AllNormalNodes() {
+UniqueGraphPtr JitShareGraph::AllNormalNodes(const std::vector<int64_t> &input_dims) {
   es::Graph es_graph("test_graph");
   auto data = es_graph.CreateInput(0, "data", DATA);
-  data.SetShape({-1, -1, -1, -1});
+  if (input_dims.size() == 0) {
+    data.SetShape({-1, -1, -1, -1});
+  } else {
+    data.SetShape(input_dims);
+  }
   auto relu = es::Relu(data);
   auto relu1 = es::Relu(relu);
   es_graph.SetOutput(relu1, 0);
@@ -122,12 +126,20 @@ UniqueGraphPtr JitShareGraph::OneUniqueNode() {
  *        |
  *    netoutput
  **/
-UniqueGraphPtr JitShareGraph::OneReshapeNode() {
+UniqueGraphPtr JitShareGraph::OneReshapeNode(const std::vector<int64_t> &input1_dims, const std::vector<int64_t> &input2_dims) {
   es::Graph es_graph("test_graph");
   auto data = es_graph.CreateInput(0, "data0", nullptr);
   auto data1 = es_graph.CreateInput(1, "data1", nullptr);
-  data.SetShape({-1, -1, -1, -1});
-  data1.SetShape({-1});
+  if (input1_dims.size() == 0) {
+    data.SetShape({-1, -1, -1, -1});
+  } else {
+    data.SetShape(input1_dims);
+  }
+  if (input2_dims.size() == 0) {
+    data1.SetShape({-1});
+  } else {
+    data1.SetShape(input2_dims);
+  }
   auto relu = es::Relu(data);
   auto reshape = es::Reshape(relu, data1, 4, 4);
   auto relu1 = es::Relu(reshape);

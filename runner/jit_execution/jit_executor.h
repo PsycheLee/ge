@@ -36,7 +36,11 @@ struct UserGraphExecution {
   std::vector<Tensor> external_inputs;
   std::vector<gert::Tensor> rt_inputs;
   std::vector<MemBlock *> inputs_memblocks;
-  RunAsyncCallback callback;
+  RunAsyncCallback callback{nullptr};
+  void *stream{nullptr};
+  const std::vector<gert::Tensor> *external_rt_inputs{nullptr};
+  std::vector<gert::Tensor> *rt_outputs{nullptr};
+  std::map<AscendString, AscendString> load_options;
 };
 using UserGraphExecutionQueue = std::queue<std::unique_ptr<UserGraphExecution>>;
 
@@ -45,17 +49,33 @@ class JitExecutor {
   static std::unique_ptr<JitExecutor> Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
                                              ExecutionOrder &order, CompileContext &compile_context, std::mutex &mutex);
 
-  Status Run(UserGraphExecution &&task);
+  Status RunWithCallback(UserGraphExecution &&task);
 
   Status Finalize();
 
   bool IsUserGraphNeedRebuild();
+
+  Status CompileGraph(UserGraphExecution &&task);
+
+  Status LoadGraph(UserGraphExecution &&task);
+
+  Status Execute(UserGraphExecution &&task);
  private:
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-                        rtStream_t stream);
-
+                        rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
+  Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
+  AllocatorPtr RegExternalAllocator(const void *const stream) const;
+  Status UnRegExternalAllocator(const void *const stream) const;
+  Status SetExternalStream(const rtStream_t ex_stream);
+  Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
+                                     const std::vector<gert::Tensor> &inputs,
+                                     std::vector<gert::Tensor> &outputs, ExecutionPoint *ep);
+  Status ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t stream,
+                           std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
+                           ExecutionPoint *&ep);
+  bool TryExecuteWithoutProcess(UserGraphExecution &task);
  private:
   InnerSession &inner_session_;
   UserGraphExecutionQueue &task_queue_;
@@ -67,6 +87,7 @@ class JitExecutor {
   std::shared_ptr<ge::Allocator> device_allocator_;
   int32_t device_id_{-1};
   std::vector<uint32_t> compiled_ge_graph_id_;
+  rtStream_t ex_stream_{nullptr};
 };
 }  // namespace ge
 

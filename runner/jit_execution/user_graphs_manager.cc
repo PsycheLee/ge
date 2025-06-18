@@ -10,6 +10,7 @@
 #include "user_graphs_manager.h"
 #include "common/checker.h"
 #include "graph/utils/graph_utils_ex.h"
+#include "common/memory/tensor_trans_utils.h"
 
 namespace ge {
 Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph, const std::map<std::string, std::string> &options) {
@@ -48,6 +49,53 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, const std::vecto
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
   auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
   user_graph_control->RunGraphAsync(exe_task);
+  return SUCCESS;
+}
+
+UserGraphControl* UserGraphsManager::GetUserGraphControl(uint32_t user_graph_id) {
+  std::lock_guard<std::mutex> locker(user_graph_ctrl_mutex_);
+  UserGraphControl *user_graph_control = nullptr;
+  auto iter = ids_to_user_graph_ctrl_.find(user_graph_id);
+  GE_ASSERT_TRUE(iter != ids_to_user_graph_ctrl_.end(), "Failed to find user graph ctrl of graph[%u]", user_graph_id);
+  user_graph_control = iter->second.get();
+  return user_graph_control;
+}
+
+Status UserGraphsManager::CompileGraph(uint32_t user_graph_id) {
+  UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
+  GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
+  GE_ASSERT_SUCCESS(user_graph_control->CompileGraph());
+  return SUCCESS;
+}
+
+Status UserGraphsManager::GetCompiledGraphSummary(uint32_t user_graph_id, CompiledGraphSummaryPtr &summary) {
+  UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
+  GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
+  summary = user_graph_control->GetCompiledGraphSummary();
+  return SUCCESS;
+}
+
+Status UserGraphsManager::LoadGraph(const uint32_t user_graph_id, const std::map<AscendString, AscendString> &options,
+                                    void *stream) {
+  UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
+  GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
+  GE_ASSERT_SUCCESS(user_graph_control->LoadGraph(options, stream));
+  return SUCCESS;
+}
+
+Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, void *stream, 
+                                                      const std::vector<gert::Tensor> &inputs,
+                                                      std::vector<gert::Tensor> &outputs) {
+  UserGraphControl *user_graph_control = GetUserGraphControl(user_graph_id);
+  GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
+  std::vector<Tensor> jit_input;
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(jit_input), nullptr);
+  GE_ASSERT_NOTNULL(exe_task);
+  exe_task->stream = stream;
+  exe_task->external_rt_inputs = &inputs;
+  exe_task->rt_outputs = &outputs;
+  exe_task->load_options = user_graph_control->GetLoadOptions();
+  GE_ASSERT_SUCCESS(user_graph_control->ExecuteGraphWithStreamAsync(exe_task));
   return SUCCESS;
 }
 

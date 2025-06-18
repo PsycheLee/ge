@@ -71,13 +71,15 @@ const auto ReshapeInferFun = [](Operator &op) {
   const int64_t *shape_data = const_cast<int64_t *>(reinterpret_cast<const int64_t *>(shape_tensor.GetData()));
   std::vector<int64_t> out_dims;
   int64_t product = 1;
-  for (int64_t i = 0; i < dim_num; i++) {
+  if (shape_tensor.GetSize() == static_cast<size_t>(dim_num)) {
+    for (int64_t i = 0; i < dim_num; i++) {
       auto dim = shape_data[i];
       if (dim != 0 && product > (INT64_MAX / dim)) { 
           return GRAPH_PARAM_INVALID;
       }
       out_dims.push_back(dim);
       product *= dim;
+    }
   }
 
   auto td = op_desc->MutableOutputDesc("y");

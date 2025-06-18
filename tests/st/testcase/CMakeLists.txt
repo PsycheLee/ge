@@ -207,7 +207,9 @@ target_link_libraries(helper_runtime_test
 ################################################################################
 # build llm_engine_test
 file(GLOB LLM_V2_SRC_LIST
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_base.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v3.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
@@ -238,6 +240,8 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule/priority_schedule_manager.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v3.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_base.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/api/llm_datadist_impl.cc"

@@ -35,6 +35,7 @@ constexpr const char OPTION_DEVICE_ID[] = "llm.DeviceId";
 constexpr const char OPTION_SYNC_CACHE_WAIT_TIME[] = "llm.SyncKvCacheWaitTime";
 constexpr const char OPTION_BUF_POOL_CFG[] = "llm.BufPoolCfg";
 constexpr const char OPTION_ENABLE_SET_ROLE[] = "llm.EnableSwitchRole";
+constexpr const char OPTION_LOCAL_COMM_RES[] = "llm.LocalCommRes";
 
 // status codes
 constexpr Status LLM_SUCCESS = 0x0U;
@@ -153,6 +154,9 @@ struct KvCacheExtParam {
   uint8_t reserved[127];
 };
 
+struct RegisterCfg {
+  uint8_t reserved[128] = {0};
+};
 class ASCEND_FUNC_VISIBILITY LlmDataDist {
  public:
   /**
@@ -314,6 +318,26 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
                       const std::vector<uint64_t> &src_blocks,
                       const std::vector<uint64_t> &dst_blocks,
                       const KvCacheExtParam &ext_param = {});
+
+  /**
+   * @brief 注册KV内存
+   * @param [in] cache_desc 内存描述信息
+   * @param [in] addrs 内存地址列表
+   * @param [in] cfg 注册配置信息
+   * @param [out] cache_id 内存cache
+   * @return 成功:LLM_SUCCESS, 失败:其它
+   */
+  Status RegisterKvCache(const CacheDesc &cache_desc,
+                         const std::vector<uint64_t> &addrs,
+                         const RegisterCfg &cfg,
+                         int64_t &cache_id);
+
+  /**
+   * @brief 解注册KV内存
+   * @param [in] cache_id 内存cache
+   * @return 成功:LLM_SUCCESS, 失败:其它
+   */
+  Status UnregisterKvCache(int64_t cache_id);
 
  private:
   class LlmDataDistImpl;

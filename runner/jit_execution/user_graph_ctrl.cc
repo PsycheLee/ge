@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "user_graph_ctrl.h"
+#include "common/memory/tensor_trans_utils.h"
 
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
@@ -129,6 +130,103 @@ void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> &task) 
   executions_.push(std::move(task));
 }
 
+void UserGraphControl::SetLoadOptions(const std::map<AscendString, AscendString> &load_options) {
+  std::unique_lock<std::mutex> lock(options_mutex_);
+  load_options_ = load_options;
+}
+
+std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
+  std::unique_lock<std::mutex> lock(options_mutex_);
+  return load_options_;
+}
+
+Status UserGraphControl::CompileGraph() {
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
+    return SUCCESS;
+  }
+  auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  GE_ASSERT_NOTNULL(compile_task);
+
+  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to CompileGraph");
+  GE_ASSERT_SUCCESS(jit_executor->CompileGraph(std::move(*compile_task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
+CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("dynamic graph %u skip.", user_graph_id_);
+    return nullptr;
+  }
+
+  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u]", user_graph_id_);
+  std::vector<GeTensor> ge_tensors;
+  std::vector<gert::Tensor> rt_inputs;
+  rt_inputs.resize(inputs.size());
+  for (size_t i = 0U; i < inputs.size(); ++i) {
+    GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(inputs[i], rt_inputs[i]));
+    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(inputs[i]));
+  }
+  ExecutionPoint *ep;
+  GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
+  GELOGD("Get EP[%ld] of USER_GRAPH[%u] for GetCompiledGraphSummary", ep->GetId(), user_graph_id_);
+  if (!ep->IsLast()) {
+    GELOGD("CompiledGraph is not last");
+    return nullptr;
+  }
+
+  auto gep = ep->FindGuarded(rt_inputs);
+  if (gep == nullptr || !gep->Compiled()) {
+    GELOGD("Guarde is not exist or Compiled");
+    return nullptr;
+  }
+  GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+         gep->Compiled(), ep->GetId(), user_graph_id_);
+  CompiledGraphSummaryPtr ret{nullptr};
+  GE_ASSERT_SUCCESS(compile_context_.GetCompiledGraphSummary(gep->GetCompiledGraphId(), ret));
+  return ret;
+}
+
+Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &options, void *stream) {
+  bool is_unknown_input_shape{false};
+  auto inputs = order_.GetInputTensors(is_unknown_input_shape);
+  if (is_unknown_input_shape) {
+    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
+    SetLoadOptions(options);
+    return SUCCESS;
+  }
+  auto load_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
+  GE_ASSERT_NOTNULL(load_task);
+  load_task->stream = stream;
+  load_task->load_options = options;
+
+  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(load_task).c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to LoadGraph");
+  GE_ASSERT_SUCCESS(jit_executor->LoadGraph(std::move(*load_task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
+Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task) {
+  GELOGI("ExecuteGraphWithStreamAsync USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to ExecuteGraphWithStreamAsync");
+  GE_ASSERT_SUCCESS(jit_executor->Execute(std::move(*task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
 void UserGraphControl::StopQueue() {
   thread_is_stopped_.store(true);
   if (user_graph_exe_thread_.joinable()) {
@@ -157,7 +255,7 @@ void UserGraphControl::ExecuteUserGraph() {
         [pool = &jit_executor_pool_, executor = jit_executor, task = std::move(exe_task)]() -> Status {
           GELOGI("Start to commit user graph execution task in thread");
           GE_MAKE_GUARD(jit_executor_to_idle, ([&pool, &executor]() { pool->BackToIdle(executor); }));
-          GE_ASSERT_SUCCESS(executor->Run(std::move(*task)));
+          GE_ASSERT_SUCCESS(executor->RunWithCallback(std::move(*task)));
           return SUCCESS;
         });
     std::lock_guard<std::mutex> futs_lock(jit_futures_mutex_);

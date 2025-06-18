@@ -131,24 +131,27 @@ void FunctionCompile::SetRunningResourceInfoToCompileResult() {
 
 std::string FunctionCompile::GetAscendLatestInstallPath() {
   constexpr const char_t *kAscendToolKitHome = "ASCEND_TOOLKIT_HOME";
-  const char_t *file_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_TOOLKIT_HOME, file_path);
-  if (file_path != nullptr) {
-    GEEVENT("env:%s value=%s.", kAscendToolKitHome, file_path);
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_TOOLKIT_HOME, env_value);
+  if (env_value != nullptr) {
+    std::string file_path(env_value);
+    GEEVENT("env:%s value=%s.", kAscendToolKitHome, file_path.c_str());
     return file_path;
   }
 
   constexpr const char_t *kAscendHomePath = "ASCEND_HOME_PATH";
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, file_path);
-  if (file_path != nullptr) {
-    GEEVENT("env:%s value=%s.", kAscendHomePath, file_path);
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+  if (env_value != nullptr) {
+    std::string file_path(env_value);
+    GEEVENT("env:%s value=%s.", kAscendHomePath, file_path.c_str());
     return file_path;
   }
 
   constexpr const char_t *kAscendLatestInstallPath = "ASCEND_LATEST_INSTALL_PATH";
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_LATEST_INSTALL_PATH, file_path);
-  if (file_path != nullptr) {
-    GEEVENT("env:%s value=%s.", kAscendLatestInstallPath, file_path);
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_LATEST_INSTALL_PATH, env_value);
+  if (env_value != nullptr) {
+    std::string file_path(env_value);
+    GEEVENT("env:%s value=%s.", kAscendLatestInstallPath, file_path.c_str());
     return file_path;
   }
   constexpr const char_t *kDefaultLatestInstallPath = "/usr/local/Ascend/latest";

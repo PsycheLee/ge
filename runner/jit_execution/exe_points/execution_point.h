@@ -26,7 +26,6 @@ class ExecutionPoint {
   ExecutionPoint() = delete;
   ExecutionPoint(int64_t id, const ComputeGraphPtr &sliced_graph, const ComputeGraphPtr &remaining_graph)
       : sliced_graph_id_(id), sliced_graph_(sliced_graph), remaining_graph_(remaining_graph) {
-    mutex_ = MakeUnique<std::mutex>();
   }
 
   bool IsLast() const {
@@ -38,9 +37,8 @@ class ExecutionPoint {
   ComputeGraphPtr GetRemainingGraph() const {
     return remaining_graph_;
   }
-  GuardedExecutionPoint *FindGuarded(const std::vector<gert::Tensor> &inputs) const {
-    (void)inputs;
-    return nullptr;
+  GuardedExecutionPoint *FindGuarded(const std::vector<gert::Tensor> &inputs) {
+    return models_.FindGuardedExecutionPoint(inputs);
   }
 
   GuardedExecutionPoint *FindOrCreateGuarded(const std::vector<gert::Tensor> &inputs) {
@@ -58,14 +56,6 @@ class ExecutionPoint {
     return models_.GetSavedCacheNum();
   }
 
-  void Lock() {
-    mutex_->lock();
-  }
-
-  void Unlock() {
-    mutex_->unlock();
-  }
-
  private:
   int64_t sliced_graph_id_ = 0;
   ComputeGraphPtr sliced_graph_;
@@ -73,8 +63,6 @@ class ExecutionPoint {
   // todo io relation between sliced_graph and remaining graph
 
   GuardCheckCache models_{MAX_GUARD_CACHE_COUNT, this};
-  // todo guards to inner-ge-graph-id
-  std::unique_ptr<std::mutex> mutex_;
 };
 }  // namespace ge
 

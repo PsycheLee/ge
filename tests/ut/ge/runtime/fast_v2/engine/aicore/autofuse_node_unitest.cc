@@ -39,6 +39,8 @@ using namespace gert::bg;
 namespace gert {
 namespace kernel {
 std::vector<std::string> InferShapeKernelTrace(const KernelContext *context);
+ge::graphStatus BuildCacheableTilingFwkDataOutput(const ge::FastNode *node, KernelContext *context);
+ge::graphStatus PrepareCacheableTilingFwkData(KernelContext *context);
 }
 
 namespace {
@@ -185,6 +187,7 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   size_t sym_tiling_node = 0;
   size_t cacheable_sym_tiling_node = 0;
   size_t pre_tiling_cache_node = 0;
+  size_t get_tiling_cache_key_node = 0;
   size_t infer_shape_node = 0;
   size_t tiling_parse_node = 0;
   for (auto node : execute_graph->GetAllNodes()) {
@@ -193,8 +196,10 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
       sym_tiling_node++;
     } else if (node_type == "CacheableSymbolTiling") {
       cacheable_sym_tiling_node++;
-    } else if (node_type == "PrepareSymbolTilingCache") {
+    } else if (node_type == "PrepareCacheableTilingFwkData") {
       pre_tiling_cache_node++;
+    } else if (node_type == "GetSymbolTilingCacheKey") {
+      get_tiling_cache_key_node++;
     } else if (node_type == "InferShape") {
       infer_shape_node++;
     } else if (node_type == "SymbolTilingParse") {
@@ -205,6 +210,7 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   ASSERT_EQ(sym_tiling_node, 1);
   ASSERT_EQ(cacheable_sym_tiling_node, 1);
   ASSERT_EQ(pre_tiling_cache_node, 1);
+  ASSERT_EQ(get_tiling_cache_key_node, 1);
   ASSERT_EQ(infer_shape_node, 1);
   ASSERT_EQ(tiling_parse_node, 2);
   DumpGraph(execute_graph.get(), "GeneralAutofuseExe");
@@ -303,20 +309,27 @@ TEST_F(AutofuseNodeUT, cacheablesymtiling_kernel_test) {
   auto func_getsymtilingcache = DlopenSym("GetSymbolTilingCacheKey", autofuse_so_handle);
   ASSERT_NE(func_getsymtilingcache, nullptr);
 
-  auto prepare_symtilingcache_output_holder = gert::KernelRunContextBuilder()
-      .Inputs({&shape0, &shape1, tiling_func, args, func_getsymtilingcache, (void *)all_symbol_num})
-      .Outputs({nullptr, nullptr})
+  auto get_tiling_cahce_key_holder = gert::KernelRunContextBuilder()
+      .Inputs({&shape0, &shape1, func_getsymtilingcache, (void *)all_symbol_num})
+      .Outputs({nullptr})
       .Build(op_desc);
-  auto prepare_symtilingcache_output_context = prepare_symtilingcache_output_holder.GetKernelContext();
-  ASSERT_EQ(kernel::BuildPrepareSymbolTilingCacheOutput(nullptr, prepare_symtilingcache_output_context), GRAPH_SUCCESS);
-  auto all_sym_num_vector = prepare_symtilingcache_output_context->GetOutputPointer<TypedContinuousVector<int64_t>>(0);
+  auto get_tiling_cahce_context = get_tiling_cahce_key_holder.GetKernelContext();
+  ASSERT_EQ(kernel::BuildSymbolTilingCacheKeyOutputs(nullptr, get_tiling_cahce_context),ge::GRAPH_SUCCESS);
+  ASSERT_EQ(kernel::GetSymbolTilingCacheKeyKernel(get_tiling_cahce_context), ge::GRAPH_SUCCESS);
+  auto all_sym_num_vector = get_tiling_cahce_context->GetOutputPointer<TypedContinuousVector<int64_t>>(0);
   ASSERT_NE(all_sym_num_vector, nullptr);
   ASSERT_EQ(all_sym_num_vector->GetCapacity(), 16U);
-  auto tiling_fwk_data = prepare_symtilingcache_output_context->GetOutputPointer<kernel::CacheableTilingFwkData>(1);
-  ASSERT_NE(tiling_fwk_data, nullptr);
 
-  ASSERT_EQ(kernel::PrepareSymbolTilingCache(prepare_symtilingcache_output_context), GRAPH_SUCCESS);
-  ASSERT_EQ(all_sym_num_vector->GetSize(), 3);
+  size_t data_dependency = 0;
+  auto cache_tiling_fwk_holder = gert::KernelRunContextBuilder()
+      .Inputs({tiling_func, args, (void *)data_dependency})
+      .Outputs({nullptr})
+      .Build(op_desc);
+  auto cache_tiling_fwk_context = cache_tiling_fwk_holder.GetKernelContext();
+  ASSERT_EQ(kernel::BuildCacheableTilingFwkDataOutput(nullptr, cache_tiling_fwk_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(kernel::PrepareCacheableTilingFwkData(cache_tiling_fwk_context), ge::GRAPH_SUCCESS);
+  auto tiling_fwk_data = cache_tiling_fwk_context->GetOutputPointer<kernel::CacheableTilingFwkData>(0UL);
+  ASSERT_NE(tiling_fwk_data, nullptr);
 
   AfTilingParseData parse_data{8, 16 * 1024};
   const auto cacheable_workspace_size_t = gert::ContinuousVector::Create<size_t>(16);

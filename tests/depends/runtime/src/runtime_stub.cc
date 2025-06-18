@@ -549,17 +549,19 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtSetDie, rtError_t);
   DEL_STUB_RETURN_VALUE(rtSetDeviceV2, rtError_t);
   DEL_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t);
 }
 
 ADD_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
 ADD_STUB_RETURN_VALUE(rtEventRecord, rtError_t);
 
 ADD_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
+ADD_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t);
 rtError_t rtGetDevice(int32_t *device) {
-  *device = 0;
   if (__FUNCTION__ == g_runtime_stub_mock) {
     return -1;
   }
+  *device = 0;
   return GET_STUB_RETURN_VALUE(rtGetDevice, rtError_t, RT_ERROR_NONE);
 }
 
@@ -918,7 +920,7 @@ rtError_t rtBindHostPid(rtBindHostpidInfo info) {
 
 rtError_t rtGetDeviceInfo(uint32_t device_id, int32_t module_type, int32_t info_type, int64_t *val) {
   *val = 8;
-  return RT_ERROR_NONE;
+  return GET_STUB_RETURN_VALUE(rtGetDeviceInfo, rtError_t, RT_ERROR_NONE);
 }
 
 ADD_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);

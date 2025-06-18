@@ -315,7 +315,7 @@ Status ExecutorUtils::AssembleReuseBinaryArgs(const OpDescPtr &op_desc, optiling
                                               rtArgsEx_t &args_ex) {
   GE_CHECK_NOTNULL(op_desc);
   // 这里不要调用GetAllInputsSize，GetAllInputsSize是包含了可选输入
-  const size_t io_num = op_desc->GetAllInputsDesc().size() + op_desc->GetAllOutputsDescSize();
+  const size_t io_num = op_desc->GetInputsSize() + op_desc->GetAllOutputsDescSize();
   const size_t workspace_num = op_desc->GetWorkspaceBytes().size();
   GE_CHK_STATUS_RET(ge::CheckUint32MulOverflow(static_cast<uint32_t>((io_num + workspace_num)),
       static_cast<uint32_t>(sizeof(uintptr_t))));

@@ -112,6 +112,50 @@ ComputeGraphPtr BuildTwoInputsGraph(const std::string &node_type) {
   add1->GetOpDesc()->MutableInputDesc(1)->SetOriginFormat(ge::FORMAT_NCHW);
   return graph;
 }
+
+/*      add2
+ *      /    \
+ *     add1   \
+ *    /     \  \
+ * data1    data2
+ */
+ComputeGraphPtr BuildDifferentOppImplVersionGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("add1", "Add")->NODE("add2", "Add")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("add1"));
+    CHAIN(NODE("data2")->EDGE(0, 1)->NODE("add2"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  GeTensorDesc tensor_desc;
+  tensor_desc.SetShape(GeShape({8, 3, 224, 224}));
+  tensor_desc.SetOriginShape(GeShape({8, 3, 224, 224}));
+  tensor_desc.SetDataType(DT_FLOAT);
+  tensor_desc.SetOriginDataType(DT_FLOAT);
+  tensor_desc.SetFormat(ge::FORMAT_NCHW);
+  tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+
+  const auto &data1 = graph->FindNode("data1");
+  *data1->GetOpDescBarePtr()->MutableOutputDesc(0) = tensor_desc;
+  AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 0);
+
+  auto data2 = graph->FindNode("data2");
+  *data2->GetOpDescBarePtr()->MutableOutputDesc(0) = tensor_desc;
+  AttrUtils::SetInt(data2->GetOpDesc(), ATTR_NAME_INDEX, 1);
+  // add1 没有指定 _opp_path
+  auto add1 = graph->FindNode("add1");
+  *add1->GetOpDesc()->MutableOutputDesc(0) = tensor_desc;
+  *add1->GetOpDesc()->MutableInputDesc(0) = tensor_desc;
+  *add1->GetOpDesc()->MutableInputDesc(1) = tensor_desc;
+  // add2 指定 _opp_path 为 1
+  auto add2 = graph->FindNode("add2");
+  *add2->GetOpDesc()->MutableOutputDesc(0) = tensor_desc;
+  *add2->GetOpDesc()->MutableInputDesc(0) = tensor_desc;
+  *add2->GetOpDesc()->MutableInputDesc(1) = tensor_desc;
+  AttrUtils::SetInt(add2->GetOpDesc(), ATTR_NAME_BINARY_SOURCE, 1);
+
+  return graph;
+}
 }  // namespace
 
 class BgCacheableTilingUT : public BgTestAutoCreateFrame {
@@ -220,20 +264,32 @@ class BgCacheableTilingUT : public BgTestAutoCreateFrame {
   ValueHolderPtr fake_launch_arg_;
 };
 
-TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect) {
+TEST_F(BgCacheableTilingUT, BgTiling_Ok_TopoCorrectSameNodeWithDifferentOppImplVersion) {
   auto in_shape0 = ValueHolder::CreateFeed(0);
   auto in_shape1 = ValueHolder::CreateFeed(1);
   auto out_shape = ValueHolder::CreateFeed(2);
   auto platform = ValueHolder::CreateFeed(3);
-  auto graph = BuildTwoInputsGraph("Add");
+  auto graph = BuildDifferentOppImplVersionGraph();
   ASSERT_NE(graph, nullptr);
-  auto add_node = graph->FindNode("Add");
-  ASSERT_NE(add_node, nullptr);
-  AddCompiledJson(add_node, false);
+  auto add_node1 = graph->FindNode("add1");
+  ASSERT_NE(add_node1, nullptr);
+  AddCompiledJson(add_node1, false);
+  auto add_node2 = graph->FindNode("add2");
+  ASSERT_NE(add_node2, nullptr);
+  AddCompiledJson(add_node2, false);
+
+  // 构造 global_data 并设置 opp, opp_kernel 的 space_registry
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("Add", false).Build();
+  auto space_registry_array = SpaceRegistryFaker().BuildRegistryArray();
+  global_data.SetSpaceRegistries(*space_registry_array);
+
+  auto launch_arg_output =
+    bg::ValueHolder::CreateDataOutput("AllocLaunchArg", {}, static_cast<size_t>(AllocLaunchArgOutputs::kNum));
+  auto fake_launch_arg2 = launch_arg_output[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)];
   bg::LowerConstDataNode(global_data);
-  auto tiling_rets = Tiling(add_node, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
+  auto tiling_rets1 = Tiling(add_node1, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg_});
+  auto tiling_rets2 = Tiling(add_node2, {in_shape0, in_shape1}, {out_shape}, {platform, global_data, fake_launch_arg2});
   auto frame = ValueHolder::PopGraphFrame();
   ASSERT_NE(frame, nullptr);
   auto exe_graph = frame->GetExecuteGraph().get();
@@ -242,15 +298,15 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect) {
 
   // check main 图中节点数量, 由于没走CEM, main图上有俩InnerData连给PrepareCacheableTilingFwkData
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
-                                                                  {"CacheableTiling", 1},
-                                                                  {"TilingAppendDfxInfo", 1},
-                                                                  {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"CacheableTiling", 2},
+                                                                  {"TilingAppendDfxInfo", 2},
+                                                                  {"TilingParse", 2},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
-                                                                  {"Const", 11},
-                                                                  {"CalcTensorSizeFromStorage", 1},
-                                                                  {"PrepareCacheableTilingFwkData", 1},
-                                                                  {"AllocLaunchArg", 1}}),
+                                                                  {"Const", 21},
+                                                                  {"CalcTensorSizeFromStorage", 2},
+                                                                  {"PrepareCacheableTilingFwkData", 2},
+                                                                  {"AllocLaunchArg", 2}}),
             "success");
   ge::DumpGraph(init_frame_->GetExecuteGraph().get(), "CachebableTilingUTInit");
 
@@ -258,17 +314,19 @@ TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect) {
   ASSERT_EQ(ExeGraphSummaryChecker(init_frame_->GetExecuteGraph().get())
                 .StrictAllNodeTypes({
                     {"InnerNetOutput", 1},
-                    {"FindTilingFunc", 1},
+                    {"FindTilingFunc", 2},
                     {"ConstData", 3},
                     {"Data", 1},
-                    {"Const", 4},
+                    {"Const", 6},
                     {"SplitRtStreams", 1},
-                    {"GetSpaceRegistry", 1},
+                    {"GetSpaceRegistry", 2},
                 }),
             "success");
   // check topo连接关系，包括子图内部以及子图之间
-  TilingTopoCorrect(exe_graph, tiling_rets, {in_shape0, in_shape1, out_shape}, platform);
-  ASSERT_EQ(tiling_rets.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
+  TilingTopoCorrect(exe_graph, tiling_rets1, {in_shape0, in_shape1, out_shape}, platform);
+  ASSERT_EQ(tiling_rets1.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
+  TilingTopoCorrect(exe_graph, tiling_rets2, {in_shape0, in_shape1, out_shape}, platform);
+  ASSERT_EQ(tiling_rets2.size(), static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 
 TEST_F(BgCacheableTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {

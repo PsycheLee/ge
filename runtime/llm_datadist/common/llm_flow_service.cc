@@ -1002,7 +1002,7 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
       last_time = cur_time;
       // current fetch cost time already over time limit.
       GE_CHK_BOOL_RET_STATUS(fetch_time_cost < fetch_timeout, ge::LLM_WAIT_PROC_TIMEOUT,
-                             "Fetch timeout, cost:%ld, left:%ld.", fetch_time_cost, fetch_timeout);
+                             "Fetch timeout, cost:%ld us, left:%ld us.", fetch_time_cost, fetch_timeout);
       fetch_timeout -= fetch_time_cost;
     }
   }
