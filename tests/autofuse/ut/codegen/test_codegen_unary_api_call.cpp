@@ -83,4 +83,5 @@ TEST(CodegenKernel, UnaryApicall) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
   auto call = ApiCallFactory::Instance().Create(sqrt->GetType());
+  delete call;
 }

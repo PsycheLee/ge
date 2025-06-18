@@ -83,4 +83,5 @@ TEST(CodegenKernel, NonDichotomyReduceApicall) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
 
   auto call = ApiCallFactory::Instance().Create(any->GetType());
+  delete call;
 }
