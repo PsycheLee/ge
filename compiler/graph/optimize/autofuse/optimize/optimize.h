@@ -58,7 +58,7 @@ class Optimizer {
    * @return
    */
   Status OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
-                                 ascir::FusedScheduledResult &fused_scheduled_result);
+                                 ascir::FusedScheduledResult &fused_scheduled_result) const;
 
   Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
 

@@ -24,6 +24,7 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
   std::map<std::string, ::ascir::NodeView> name_to_output_nodes;
   size_t num_nodes = 0;
   for (const auto &node : optimize_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (node->GetOutDataNodes().empty()) {
       name_to_output_nodes.emplace(node->GetName(), node);
       GELOGI("Output node: %s[%s]", node->GetName().c_str(), node->GetType().c_str());

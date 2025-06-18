@@ -326,6 +326,7 @@ ge::Status ConcatFusionCaseGenerator::SetStoreOpAttr(ge::ascir_op::Store &store_
 
 Status ConcatFusionCaseGenerator::RemoveUnusedNodes(const ge::AscNodePtr &concat_node) const {
   auto owner_compute_graph = concat_node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(owner_compute_graph);
   GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(concat_node), "Failed to remote node: %s",
                     concat_node->GetNamePtr());
   GE_CHK_STATUS_RET(owner_compute_graph->RemoveNode(ori_store_node_), "Failed to remote node: %s",

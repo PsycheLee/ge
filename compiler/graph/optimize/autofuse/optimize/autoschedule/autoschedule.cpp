@@ -350,11 +350,9 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
     if (!ScheduleUtils::IsBroadcast(node) || node->inputs.Size() != 1) {
       continue;
     }
-    auto anchors = node->GetAllInDataAnchors();
-    GE_CHK_BOOL_RET_STATUS(anchors.size() == 1UL, ge::FAILED, "Broadcast [%s] inputs[0] anchor size(%zu) != 1",
-                           node->GetNamePtr(), anchors.size());
-    GE_CHECK_NOTNULL(anchors.at(0));
-    auto pre_node_out_anchor = anchors.at(0)->GetPeerOutAnchor();
+    auto in_data_anchor = node->GetInDataAnchor(0);
+    GE_CHECK_NOTNULL(in_data_anchor);
+    auto pre_node_out_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(pre_node_out_anchor);
     GE_CHECK_NOTNULL(pre_node_out_anchor->GetOwnerNode());
     auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(pre_node_out_anchor->GetOwnerNode());

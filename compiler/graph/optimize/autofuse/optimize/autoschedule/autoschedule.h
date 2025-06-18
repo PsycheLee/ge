@@ -13,7 +13,6 @@
 #include "ascir.h"
 #include "tiling_group.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "schedule_result.h"
 #include "ascgen_log.h"
 
 namespace optimize::autoschedule {
@@ -44,7 +43,10 @@ class Scheduler {
   Scheduler() = delete;
   explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase tiling_case,
                      int32_t zero_stride_num = 0, bool is_last_axis_reduce = false)
-      : graph_(graph), axes_group_(axes_group), tiling_case_(std::move(tiling_case)), zero_stride_num_(zero_stride_num),
+      : graph_(graph),
+        axes_group_(axes_group),
+        tiling_case_(std::move(tiling_case)),
+        zero_stride_num_(zero_stride_num),
         is_last_axis_reduce_(is_last_axis_reduce) {};
 
   Status DoScheduler();
@@ -58,16 +60,10 @@ class Scheduler {
 
  private:
   void RemoveDuplicatedAxisFromGroup();
-  void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type);
-  void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type);
-  void AssignGroupId();
-  void SetGroupId(const ascir::NodeView &node, int32_t group_id);
-  void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id);
   Status ApplyTilingOneNode(ascir::NodeView &node);
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
-  Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, int min_datatype_size) const;
   static Status UnAlignVectorizedStrides(const ascir::NodeView &node);
   static Status ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
                                       std::set<ge::NodePtr> &visited_nodes);
@@ -76,24 +72,24 @@ class Scheduler {
 
   void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
   Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const;
-  inline void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
+  void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) const {
     if (tile_id != kDefaultAxisId) {
       tiled_axes = graph_.TileSplit(tile_id);
     }
   }
 
-  inline void ApplyTiling(ascir::NodeView &node, ascir::AxisId tile_id,
-                          const std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
+  void ApplyTiling(ascir::NodeView &node, ascir::AxisId tile_id,
+                   const std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) const {
     if (tile_id != kDefaultAxisId) {
       graph_.ApplySplit(node, tiled_axes.first->id, tiled_axes.second->id);
     }
   }
 
-  inline bool HasXGroup() {
+  bool HasXGroup() const {
     return tiling_case_.ub_tiling_id_x != kDefaultAxisId;
   }
 
-  inline bool HasRGroup() {
+  bool HasRGroup() const {
     return tiling_case_.ub_tiling_id_r != kDefaultAxisId;
   }
   ascir::ImplGraph &graph_;
@@ -115,7 +111,7 @@ class AutoSchedule {
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
   bool GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                                std::vector<ascir::ImplGraph> &unaligned_graphs) const;
+                              std::vector<ascir::ImplGraph> &unaligned_graphs) const;
   static bool IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case);
 
  private:

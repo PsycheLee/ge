@@ -83,6 +83,7 @@ Status FusedGraphModifier::ProcessOutputNodes(const ge::AscNodePtr &sub_out_node
   std::string ws_name = kWorkspacePrefix + std::to_string(out_attr.used_ws_idx);
   ge::ascir_op::Workspace ws(ws_name.c_str());
   auto ws_node = asc_graph.AddNode(ws);
+  GE_ASSERT_NOTNULL(ws_node);
   ws_node->attr = sub_out_node->attr;
   ws_node->outputs[0].attr = sub_out_node->outputs[0].attr;
   auto sub_in_anchor = sub_out_node->GetInDataAnchor(0);
@@ -102,7 +103,8 @@ Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node,
   GE_ASSERT_NOTNULL(in_anchor);
   GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor(), "Cannot get peer out anchor from [%s]'s [%ld]'th input node.",
                     ascbc_node->GetNamePtr(), index);
-  auto peer_out_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+  auto peer_out_node = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+  GE_ASSERT_NOTNULL(peer_out_node);
   if (peer_out_node->GetType() == ge::ascir_op::Data::Type) {
     auto op_desc = peer_out_node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
@@ -119,7 +121,7 @@ Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node,
 
   // data 改成workspace、output
   auto out_idx = in_anchor->GetPeerOutAnchor()->GetIdx();
-  auto &out_attr = context.nodes_to_out_anchor_idx_to_attr[peer_out_node.get()][out_idx];
+  auto &out_attr = context.nodes_to_out_anchor_idx_to_attr[peer_out_node][out_idx];
   if (out_attr.linked_output_ir_idx >= 0) {
     std::string ws_name = kWorkspacePrefix + sub_data_node->GetName();
     ge::ascir_op::Output tmp_out(ws_name.c_str());

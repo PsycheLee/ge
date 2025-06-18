@@ -513,6 +513,45 @@ Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
   return RunPassImpl(optimize_graph, funcs...);
 }
 
+void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph, std::vector<int64_t> &not_loop_axis,
+                     bool hasReduce) {
+  for (auto output : node->outputs()) {
+    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(), output->attr.vectorized_axis.end());
+  }
+  if (!hasReduce) {
+    return;
+  }
+  // find reduce axis of input
+  for (auto input : node->inputs()) {
+    for (size_t i = 0; i < input->attr.repeats.size(); i++) {
+      if (input->attr.repeats[i] != 1 || input->attr.strides[i] != 0) {
+        continue;
+      }
+      auto r = impl_graph.FindAxis(input->attr.axis[i]);
+      if (r != nullptr &&
+          (r->type == ascir::Axis::Type::kAxisTypeBlockOuter || r->type == ascir::Axis::Type::kAxisTypeBlockInner)) {
+        continue;
+      }
+      // if current node is broadcast, ignore
+      bool isbrc = false;
+      for (auto output : node->outputs()) {
+        for (size_t j = 0; j < output->attr.repeats.size(); j++) {
+          if (output->attr.axis[j] == input->attr.axis[i] &&
+              (output->attr.repeats[j] != 1 || output->attr.strides[j] != 0)) {
+            isbrc = true;
+            break;
+          }
+        }
+        if (isbrc) {
+          break;
+        }
+      }
+      if (!isbrc) {
+        not_loop_axis.push_back(input->attr.axis[i]);
+      }
+    }
+  }
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -528,12 +567,14 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
   SizeVarSet original_var_set;
   for (auto &node : fused_graph->GetDirectNodePtr()) {
+    GE_ASSERT_NOTNULL(node);
     if (node->GetType() == kAscGraphNodeType) {
-      std::string serialized_ascgraph;
-      (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph, serialized_ascgraph);
+      const std::string *serialized_ascgraph = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph);
+      GE_ASSERT_NOTNULL(serialized_ascgraph, "Failed to get serialized ascgraph attr from node:[%s].",
+                        node->GetNamePtr());
       std::string graph_name = node->GetName() + "_ascgraph";
       ge::AscGraph ascgraph(graph_name.c_str());
-      GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
+      GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(*serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
       GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
@@ -575,10 +616,11 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
 }
 
 Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
-                                          ascir::FusedScheduledResult &fused_scheduled_result) {
+                                          ascir::FusedScheduledResult &fused_scheduled_result) const {
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
   SizeVarSet original_var_set;
   for (auto &node : fused_graph->GetDirectNodePtr()) {
+    GE_ASSERT_NOTNULL(node);
     if (node->GetType() == kAscBackendType) {
       const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(fuse_attr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
@@ -619,52 +661,12 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
   return ge::SUCCESS;
 }
 
-void FindNotLoopAxis(const ascir::NodeView& node, ascir::ImplGraph& impl_graph,
-                     std::vector<int64_t> &not_loop_axis, bool hasReduce) {
-  for (auto output : node->outputs()) {
-    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(),
-                         output->attr.vectorized_axis.end());
-  }
-  if (!hasReduce) {
-    return;
-  }
-  // find reduce axis of input
-  for (auto input : node->inputs()) {
-    for (size_t i = 0; i < input->attr.repeats.size(); i++) {
-      if (input->attr.repeats[i] != 1 || input->attr.strides[i] != 0) {
-        continue;
-      }
-      auto r = impl_graph.FindAxis(input->attr.axis[i]);
-      if (r != nullptr && (r->type == ascir::Axis::Type::kAxisTypeBlockOuter ||
-                           r->type == ascir::Axis::Type::kAxisTypeBlockInner)) {
-        continue;
-      }
-      // if current node is broadcast, ignore
-      bool isbrc = false;
-      for (auto output : node->outputs()) {
-        for (size_t j = 0; j < output->attr.repeats.size(); j++) {
-          if (output->attr.axis[j] == input->attr.axis[i] &&
-              (output->attr.repeats[j] != 1 || output->attr.strides[j] != 0)) {
-            isbrc = true;
-            break;
-          }
-        }
-        if (isbrc) {
-          break;
-        }
-      }
-      if (!isbrc) {
-        not_loop_axis.push_back(input->attr.axis[i]);
-      }
-    }
-  }
-}
-
 Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
   (void)graph;
   for (auto &impl_graph : impl_graphs) {
     bool has_reduce = false;
     for (auto node : impl_graph.GetAllNodes()) {
+      GE_ASSERT_NOTNULL(node);
       node->attr.sched.loop_axis = ge::kIdNone;
       if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
         continue;
@@ -863,6 +865,7 @@ Status Optimizer::AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) cons
   bool has_concat = false;
 
   for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
       continue;
     }

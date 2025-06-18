@@ -291,6 +291,7 @@ Status BufQueAllocator::AllocBufQue(::ascir::FusedScheduledResult &fused_schedul
 
 Status BufQueAllocator::AllocateForIoNodes(const ge::AscGraph &impl_graph) {
   for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (IsOps<Data>(node) || IsOps<Output>(node)) {
       int64_t index = -1;
       GE_CHK_STATUS_RET(node->attr.ir_attr->GetAttrValue("index", index), "Get attr index failed, node = %s[%s]",
@@ -368,6 +369,7 @@ Status BufQueAllocator::AllocateForIoNodes(::ascir::FusedScheduledResult &fused_
 Status BufQueAllocator::SetOutputTensorAttr(const ge::AscGraph &impl_graph) const {
   auto tensor_id = prev_tensor_id_;
   for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     // 前面在IO分配时已经分配过了
     static std::set<std::string> allocated_types = {Data::Type, Workspace::Type, Store::Type, Output::Type};
     if (allocated_types.count(node->GetType()) > 0UL) {
@@ -680,6 +682,7 @@ Status BufQueAllocator::ShortenVecinLifetime(ge::AscGraph &graph) {
   // step1 init lifecycles
   std::vector<NodeLifecycle> lifecycles;
   for (const auto &node : graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (!IsOps<Load>(node)) {
       continue;
     }
@@ -737,6 +740,7 @@ Status BufQueAllocator::ShortenVecoutLifetime(ge::AscGraph &graph) {
   // step1 init lifecycles
   std::vector<NodeLifecycle> lifecycles;
   for (const auto &node : graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
