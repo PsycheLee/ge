@@ -587,9 +587,17 @@ class PermuteOp : public LoopOp {
   explicit PermuteOp(LoopOpPtr input, std::vector<size_t> order) : LoopOp(std::move(input)), order_(std::move(order)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
     GE_WARN_ASSERT(index.size() == order_.size());
+    std::vector<size_t> neworder = order_;
+    for (size_t i = 0; i < neworder.size(); i++) {
+      for (size_t j = 0; j < order_.size(); j++) {
+        if(order_[j] == i) {
+          neworder[i] = j;
+        }
+      }
+    }
     reindex.clear();
     reindex.reserve(index.size());
-    for (size_t const i : order_) {
+    for (size_t const i : neworder) {
       GE_WARN_ASSERT(i < index.size());
       reindex.push_back(index[i]);
     }

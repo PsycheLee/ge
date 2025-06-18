@@ -363,9 +363,8 @@ Status BackendUtils:: MinSwapsToSortDesc(const vector<int64_t> &arr, std::vector
     if (max_index != i) {
       // 记录交换的原始索引
       swaps.emplace_back(non_zero_indices[i], non_zero_indices[max_index]);
-      // 交换非零值及其对应的索引
+      // 交换非零值
       std::swap(non_zero_values[i], non_zero_values[max_index]);
-      std::swap(non_zero_indices[i], non_zero_indices[max_index]);
     }
   }
   return SUCCESS;
@@ -2295,7 +2294,7 @@ Status BackendUtils::UpdateTransposeBeforeMerge(const NodePtr &node1, const Node
         GELOGD("graph %s can't find transpose axis by graph %s.", graph1->GetName().c_str(), graph2->GetName().c_str());
         return FAILED;
       }
-      GE_ASSERT_SUCCESS(ApplyTransposeOp(graph1, transpose_info));
+      GE_ASSERT_SUCCESS(ApplyTransposeOp(graph2, transpose_info));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph1));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph2));
       // 只做一次变换
