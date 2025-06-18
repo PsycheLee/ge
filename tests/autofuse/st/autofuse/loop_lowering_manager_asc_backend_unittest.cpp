@@ -5239,14 +5239,16 @@ tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp2 = ascir.Scalar(Scalar_0, [])
 tmp3 = ascir.Scalar(Scalar_1, [])
 tmp4 = ascir.Scalar(Scalar_2, [])
-tmp5 = ascir.Mul(Mul_0, [tmp1, tmp4])
-tmp6 = ascir.Exp(Exp_0, [tmp5])
-tmp7 = ascir.Mul(Mul_1, [tmp3, tmp6])
-tmp8 = ascir.Le(Le_0, [tmp1, tmp2])
-tmp9 = ascir.Where(Where_0, [tmp8, tmp7, tmp5])
-tmp10 = ascir.Store(Store_0, [tmp9])
-tmp10.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp11 = ascir.Output(Output_0, [tmp10])
+tmp5 = ascir.Scalar(Scalar_3, [])
+tmp6 = ascir.Mul(Mul_0, [tmp1, tmp5])
+tmp7 = ascir.Exp(Exp_0, [tmp6])
+tmp8 = ascir.Sub(Sub_0, [tmp7, tmp3])
+tmp9 = ascir.Mul(Mul_1, [tmp4, tmp8])
+tmp10 = ascir.Le(Le_0, [tmp1, tmp2])
+tmp11 = ascir.Where(Where_0, [tmp10, tmp9, tmp6])
+tmp12 = ascir.Store(Store_0, [tmp11])
+tmp12.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp13 = ascir.Output(Output_0, [tmp12])
 )");
 }
 

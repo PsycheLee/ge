@@ -2547,6 +2547,7 @@ REGISTER_LOWERING(Elu) {
   std::string input_scale_str = oss2.str();
 
   const loop::LoopVar scalar_zero_var = loop::Scalar("0", dtype);
+  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype);
   const auto scalar_alpha_var = loop::Scalar(alpha_str, dtype);
   const auto scalar_scale_var = loop::Scalar(scale_str, dtype);
   const auto scalar_input_scale_var = loop::Scalar(input_scale_str, dtype);
@@ -2554,13 +2555,14 @@ REGISTER_LOWERING(Elu) {
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   auto zero = loop::Broadcast(scalar_zero_var, status);
+  auto one = loop::Broadcast(scalar_one_var, status);
   auto alpha_var = loop::Broadcast(scalar_alpha_var, status);
   auto scale_var = loop::Broadcast(scalar_scale_var, status);
   auto input_scale_var = loop::Broadcast(scalar_input_scale_var, status);
 
   const auto output = node->GetOutDataAnchor(0);
-  const auto y = loop::Where(loop::Le(x, zero), loop::Mul(alpha_var, loop::Exp(loop::Mul(x, input_scale_var))),
-    loop::Mul(x, scale_var));
+  const auto y = loop::Where(loop::Le(x, zero),
+    loop::Mul(alpha_var, loop::Sub(loop::Exp(loop::Mul(x, input_scale_var)), one)), loop::Mul(x, scale_var));
   loop::Store(output, y);
   return GRAPH_SUCCESS;
 }
