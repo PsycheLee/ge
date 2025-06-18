@@ -799,7 +799,6 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
   } else {
     // something
   }
-  single_op.op_task_->SetPlatform(model_params_.platform_infos);
   single_op.InjectRuntimeContext();
   return SUCCESS;
 }
