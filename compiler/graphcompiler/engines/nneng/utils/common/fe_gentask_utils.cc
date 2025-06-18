@@ -6,6 +6,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
+#include <regex>
 #include "common/fe_gentask_utils.h"
 #include "common/platform_utils.h"
 #include "register/op_impl_space_registry.h"
@@ -20,6 +21,8 @@
 #include "register/op_impl_registry_base.h"
 #include "register/op_impl_registry_api.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
+#include "inc/graph/op_desc.h"
+#include "inc/common/plugin/plugin_manager.h"
 
 namespace fe {
 namespace
@@ -45,6 +48,49 @@ Status GetExecuteMode(const ge::Node &node, gert::ExecuteMode &exe_mode) {
   return SUCCESS;
 }
 
+bool GetOppKernelSoPath(const ge::OpDescPtr op_desc, std::string& opp_path, std::string& so_name, std::string& so_path) {
+  const std::string fuzzy_str = "*.";
+  if (ge::PluginManager::GetUpgradedOppPath(opp_path) != SUCCESS) {
+    FE_LOGD("Node[%s, %s]Failed to get upgraded opp kernel path", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+    return false;
+  }
+  if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend310P) {
+    so_name = "Ascend310P-v" + fuzzy_str + "-libopmaster.so";
+  } else {
+    so_name = "Ascend-v" + fuzzy_str + "-libopmaster.so";
+  }
+  auto fuzzyMatch = [] (const std::string& str, const std::string& re_str) -> bool {
+    std::regex re(re_str);
+    return std::regex_match(str, re);
+  };
+  DIR *dir = nullptr;
+  struct dirent *dirp = nullptr;
+  std::string dir_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/";
+  dir = opendir(dir_path.c_str());
+  if (dir == nullptr) {
+    FE_LOGD("Unable to open directory[%s].", dir_path.c_str());
+    return false;
+  };
+
+  std::string file_name = "";
+  while ((dirp = readdir(dir)) != nullptr) {
+    file_name.assign(dirp->d_name);
+    if (fuzzyMatch(file_name, so_name)) {
+      so_name = file_name;
+      break;
+    }
+  }
+  FE_LOGD("Finish find dir file %s", dir_path.c_str());
+  closedir(dir);
+  if (file_name != so_name) {
+    FE_LOGD("Get file name from dir[%s] failed file name is [%s], so name is [%s].",
+            dir_path.c_str(), file_name.c_str(), so_name.c_str());
+    return false;
+  }
+  so_path = dir_path + so_name;
+  return true;
+}
+
 Status GetSoPath(const ge::Node &node, std::string &so_path) {
   ge::OpDescPtr op_desc = node.GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
@@ -61,12 +107,19 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
     so_path = opp_path + "/vendors/" + vendors.at(0) + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
   } else {
     std::string so_name;
-    if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend310P) {
-      so_name = "Ascend310P-v" + std::string(OPP_PKG_VERSION) + "-libopmaster.so";
-    }else {
-      so_name = "Ascend-v" + std::string(OPP_PKG_VERSION) + "-libopmaster.so";
+    bool opp_kernel_ret = false;
+    if (op_desc->GetOppImplVersion() == ge::OppImplVersion::kOppKernel) {
+      opp_kernel_ret = GetOppKernelSoPath(op_desc, opp_path, so_name, so_path);
+      FE_LOGD("The version of cann and oppkernel is different.");
     }
-    so_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/" + so_name;
+    if (!opp_kernel_ret) {
+      if (PlatformUtils::Instance().GetShortSocVersion() == kShortSocVersionAscend310P) {
+        so_name = "Ascend310P-v" + std::string(OPP_PKG_VERSION) + "-libopmaster.so";
+      }else {
+        so_name = "Ascend-v" + std::string(OPP_PKG_VERSION) + "-libopmaster.so";
+      }
+      so_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/" + so_name;
+    }
   }
   std::ifstream fin(so_path);
   if (!fin) {
