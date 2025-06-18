@@ -493,7 +493,7 @@ bool FEGraphOptimizer::IsProcessBlockedByFusionSwitchCfg(const std::string &proc
     return false;
   }
 
-  return (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(process_name));
+  return (!fusion_priority_mgr_ptr_->GetFusionSwitchByName(process_name, GRAPH_FUSION));
 }
 
 Status FEGraphOptimizer::GraphFusionAfterJudge(ge::ComputeGraph& graph) const {
@@ -750,7 +750,6 @@ Status FEGraphOptimizer::OptimizeGraphInit(ge::ComputeGraph& graph) {
   }
 
   FE_TIMECOST_START(SortFusionPassByPriority);
-  std::string pass_list = "";
   {
     std::lock_guard <std::mutex> lock_guard(sort_lock_);
     if (Configuration::Instance(graph_optimizer_attr_.engineName).RefreshParameters() != SUCCESS) {
@@ -771,13 +770,6 @@ Status FEGraphOptimizer::OptimizeGraphInit(ge::ComputeGraph& graph) {
       FE_LOGE("[GraphOpt][SortBufferFusion] Failed to sort buffer fusion by priority.");
       return FAILED;
     }
-    fusion_priority_mgr_ptr_->ConstructPassSwitchNotRegister();
-    fusion_priority_mgr_ptr_->GenerateGraphFusionPassStatus(graph, pass_list);
-  }
-  
-  if (FusionPriorityManager::RefreshPassSwitch(pass_list) != SUCCESS) {
-    FE_LOGE("Refresh pass switch failed.");
-    return FAILED;
   }
 
   FE_TIMECOST_END(SortFusionPassByPriority, "FEGraphOptimizer::SortFusionPassByPriority");
@@ -1410,7 +1402,7 @@ Status FEGraphOptimizer::BufferFusionMatch(ge::ComputeGraph& graph,
   FE_MAKE_SHARED(auto_buffer_fusion_ptr =
                  std::make_shared<AutomaticBufferFusion>(std::move(connection_matrix)),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
-  if (fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel("AutomaticUbFusion")) {
+  if (fusion_priority_mgr_ptr_->GetFusionSwitchByName("AutomaticUbFusion", UB_FUSION)) {
     if (auto_buffer_fusion_ptr->Run(graph) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][FusionMatch] Failed to do automatic buffer fusion for graph[%s].",
                       graph.GetName().c_str());
@@ -1863,7 +1855,7 @@ Status FEGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph& graph) {
 
   // set fusion_virtual_op info to op
   bool need_set_virtual_op =
-          fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(kFusionVirtualOpSetSwitch);
+          fusion_priority_mgr_ptr_->GetFusionSwitchByName(kFusionVirtualOpSetSwitch, UB_FUSION);
   if (SplitOptimizer(graph, need_set_virtual_op) != SUCCESS) {
     FE_LOGD("SplitOptimizer unsuccess, graph [%s].", graph.GetName().c_str());
     return FAILED;
