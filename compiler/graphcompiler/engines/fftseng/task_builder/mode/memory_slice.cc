@@ -73,7 +73,7 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
     int64_t slice_low = slice[i_reverse].lower;
     int64_t slice_high = slice[i_reverse].higher;
     if (slice_low < 0 || slice_high <= slice_low) {
-      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge]slice_low %ld is < 0 or > slize_high %ld.", slice_low, slice_high);
+      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge]slice_low %ld is < 0 or > slice_high %ld.", slice_low, slice_high);
       return FAILED;
     }
 
@@ -254,7 +254,7 @@ Status MemorySlice::GenerateManualDataCtxParam(const ge::NodePtr &node, int32_t 
   FFTS_LOGD("Range is: {");
   for (const auto &eles : slice_list) {
     for (const auto &ele : eles) {
-      FFTS_LOGD("[%ld, %ld] ", ele.lower, ele.higher);
+      FFTS_LOGD("[%ld, %ld]", ele.lower, ele.higher);
     }
   }
   FFTS_LOGD("}");
@@ -283,7 +283,7 @@ Status MemorySlice::GenerateAutoDataCtxParam(const ge::NodePtr &node, int32_t in
   FFTS_LOGD("Range is: {");
   for (const auto &eles : slice_list) {
     for (const auto &ele : eles) {
-      FFTS_LOGD("[%ld, %ld] ", ele.lower, ele.higher);
+      FFTS_LOGD("[%ld, %ld]", ele.lower, ele.higher);
     }
   }
   FFTS_LOGD("}");

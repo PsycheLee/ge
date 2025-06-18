@@ -260,11 +260,11 @@ Status TaskBuilderAdapter::InitInputL1Addr() {
   }
 
   if (input_l1_flag.empty() || input_l1_addrs.empty()) {
-    FE_LOGD("The vector of op_input_l1_flag or op_input_l1_addrs is empty.");
+    FE_LOGD("The vector of op_input_l1_flag or op_input_l1_addrs is empty!");
     return SUCCESS;
   }
   if (input_l1_flag.size() != input_l1_addrs.size()) {
-    FE_LOGD("Size of op_input_l1_flag and op_input_l1_addrs is not equal.");
+    FE_LOGD("Size of op_input_l1_flag and op_input_l1_addrs is not equal!");
     return SUCCESS;
   }
 

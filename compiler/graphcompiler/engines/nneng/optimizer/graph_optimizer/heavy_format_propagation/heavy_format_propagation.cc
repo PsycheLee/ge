@@ -1781,7 +1781,7 @@ bool HeavyFormatPropagation::CheckForwardPropagtionNecessary(const NodeInfoPtr &
 
   if (tensor_info_ptr->only_to_paired_input_or_output &&
       out_anchor_index != curr_node_info->anchor_index_of_curr_node) {
-    FE_LOGD("%s needs paried input and output! Out anchor index %d != %d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("%s needs paired input and output! Out anchor index %d != %d.", op_desc_ptr->GetName().c_str(),
             out_anchor_index, curr_node_info->anchor_index_of_curr_node);
     return false;
   }
@@ -2032,7 +2032,7 @@ bool HeavyFormatPropagation::CheckBackwardPropagtionNecessary(const NodeInfoPtr 
   bool sub_not = FeGraphUtils::IsSubGraphNetOutput(op_desc_ptr);
   if ((tensor_info_ptr->only_to_paired_input_or_output || sub_not) &&
       in_anchor_index != curr_node_info->anchor_index_of_curr_node) {
-    FE_LOGD("%s need paried input and output! In anchor index %d != %d.", node_name.c_str(), in_anchor_index,
+    FE_LOGD("%s need paired input and output! In anchor index %d != %d.", node_name.c_str(), in_anchor_index,
             curr_node_info->anchor_index_of_curr_node);
     return false;
   }

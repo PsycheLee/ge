@@ -138,7 +138,7 @@ Status FftsTaskBuilder::GenCtxParamAndCtxType(const ge::Node &node, ffts::TaskBu
   FE_LOGD("Node[%s] is_dynamic: %u, auto_mode: %u, is_unknown: %u.",
           node.GetName().c_str(), is_dynamic, auto_mode, is_unknown);
   if (is_dynamic) {
-    FE_LOGD("Node[%s] is unknow shape, no need get args.", node.GetName().c_str());
+    FE_LOGD("Node[%s] is unknown shape, no need get args.", node.GetName().c_str());
   } else if (auto_mode) {
     FftsTaskBuilderAdapterPtr ffts_task_builder_adapter_ptr = nullptr;
     FE_MAKE_SHARED(ffts_task_builder_adapter_ptr = std::make_shared<FftsTaskBuilderAdapter>(node, context_),

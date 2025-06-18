@@ -13,6 +13,7 @@
 #include <string>
 #include <map>
 #include <unordered_set>
+#include <set>
 #include "common/util/json_util.h"
 #include "common/string_utils.h"
 #include "register/graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
@@ -68,7 +69,7 @@ class FusionConfigParser {
                              std::map<std::string, bool> &fusion_switch_map) const;
 
   void ConstructExceptionalPassMap(const nlohmann::json &fusion_pass_config_json,
-                                  std::unordered_set<std::string> &exceptional_pass) const;
+                                  std::set<std::string> &exceptional_pass) const;
 
   Status ConstructFusionPriorityMap(const nlohmann::json &custom_pass_config_json,
                                     const nlohmann::json &builtin_pass_config_json);
@@ -118,7 +119,7 @@ class FusionConfigParser {
   std::string fusion_switch_file_path_;
   FusionSwitchMap fusion_switch_map_;
   FusionPriorityMap fusion_priority_map_;
-  std::unordered_set<std::string> exceptional_pass_;
+  std::set<std::string> exceptional_pass_;
   std::mutex default_open_mutex_;
   std::unordered_set<std::string> default_open_pass_set_;
   std::vector<std::string> support_fusion_pass_vec_;

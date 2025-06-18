@@ -117,7 +117,7 @@ void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const g
     CalcSliceShapeByRange(slice_info[thread_idx][tensor_idx], slice_shape);
   } else {
     if (ori_slice_shape.empty()) {
-      FE_LOGD("Slice info is empty.");
+      FE_LOGD("Slice info is empty");
       return;
     }
     slice_shape = ge::GeShape(ori_slice_shape[thread_idx][tensor_idx]);
@@ -295,7 +295,7 @@ Status TbeOpStoreAdapter::ProcessFailPreCompTask(CompileTaskPara &task_para) con
     }
 
     ge::Node *node = task_para.task_node_map[task_id];
-    REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp][Node %s] Failed to pre-compile. Tid is [%lu], TaskId is [%lu] ",
+    REPORT_FE_ERROR("[SubGraphOpt][Pre-Comp][Node %s] Failed to pre-compile. Tid is [%lu], TaskId is [%lu].",
                     node->GetName().c_str(), GetCurThreadId(), task_id);
   }
 
@@ -349,7 +349,7 @@ Status TbeOpStoreAdapter::ProcessSuccPreCompTask(CompileTaskPara &task_para) con
 
 TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_para) {
   if (comp_para.op_dsl_file_path.empty()) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] Op dsl path is invalid.");
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] Op dsl path is invalid");
     return nullptr;
   }
 

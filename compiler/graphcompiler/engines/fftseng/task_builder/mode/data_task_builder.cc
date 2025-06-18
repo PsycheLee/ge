@@ -514,7 +514,7 @@ Status DataTaskBuilder::UpdateSuccListWithMemReuse(const ge::NodePtr &node,
                                                    int &data_ctx_id,
                                                    const size_t &window_id) {
   if (mem_reuse_infos.empty()) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] mem_reuse_infos'value is empty.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] mem_reuse_infos value is empty.",
                       node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }

@@ -160,7 +160,7 @@ Status CreateOuterInputNode(map<string, FusionRuleNodePtr> &input_nodes_map, Fus
 
 FusionRuleNodePtr FindNodeByName(const vector<FusionRuleNodePtr> &outer_info, string name) {
   for (const auto &node : outer_info) {
-    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][FdNdByNm] outer node is null."),
+    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][FdNdByNm] Outer node is null."),
              return nullptr);
     if (node->GetNodeName() == name) {
       return node;
@@ -474,7 +474,7 @@ Status CheckCurrentNode(FusionRuleNodePtr &current_node, map<FusionRuleNodePtr, 
         // otherwise search the unsatisfied input node
         ++mark_map[current_node][iter.first];  // mark the current anchor has be visited once
         auto anchor = (current_node->GetInputDataAnchors())[iter.first];
-        FE_CHECK(anchor == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkCurtNd] anchor is null."),
+        FE_CHECK(anchor == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkCurtNd] Anchor is null."),
                  return ILLEGAL_RULE);
 
         if (anchor->GetPeerAnchors().size() == 0) {
@@ -572,7 +572,7 @@ void ProcessReadyNode(const set<FusionRuleNodePtr> &inner_nodes, FusionRuleNodeP
 Status FusionRulePatternConstructor::DumpInfo(FusionRulePatternPtr pattern) {
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][DumpInfo] Input pattern is null."),
            return INTERNAL_ERROR);
-  FE_LOGD("The fusion rule %s loaded is like this...", pattern->GetRuleName().c_str());
+  FE_LOGD("The fusion rule %s loaded is like this.", pattern->GetRuleName().c_str());
   FE_LOGD("Input info:");
   for (const auto &node : pattern->input_info_) {
     FE_LOGD("    node:%s", node->GetNodeName().c_str());
@@ -638,7 +638,7 @@ Status FusionRulePatternConstructor::Construct(FusionRulePatternPtr pattern,
   FE_CHECK(fusion_rule_json_pattern == nullptr,
            REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][Construct] Input fusion_rule_json_pattern is null."),
            return ILLEGAL_RULE);
-  FE_LOGD("Start loading fusion rule %s...", fusion_rule_json_pattern->GetName().c_str());
+  FE_LOGD("Start loading fusion rule %s.", fusion_rule_json_pattern->GetName().c_str());
   pattern->rule_name_ = fusion_rule_json_pattern->GetName();
 
   Status ret = LoadInputInfo(pattern, fusion_rule_json_pattern->GetInputInfos());
@@ -837,7 +837,7 @@ Status FusionRulePatternConstructor::LoadGraph(FusionRulePatternPtr pattern, set
   // at last, if graph has attr assginment expression, add it
   ret = AddAttrAssignmentExpression(nodes, json_graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add attr to releated node failed.");
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Add attr to related node failed.");
     return ret;
   }
 
@@ -847,7 +847,7 @@ Status FusionRulePatternConstructor::LoadGraph(FusionRulePatternPtr pattern, set
 Status FusionRulePatternConstructor::CheckFusionRulePattern(FusionRulePatternPtr pattern) {
   FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Input pattern is null."),
            return ILLEGAL_RULE);
-  FE_LOGD("Start checking fusion rule %s...", pattern->GetRuleName().c_str());
+  FE_LOGD("Start checking fusion rule %s.", pattern->GetRuleName().c_str());
   Status ret = ILLEGAL_RULE;
   // check outer input nodes's validity
   for (const auto &node : pattern->input_info_) {
@@ -905,7 +905,7 @@ Status FusionRulePatternConstructor::CheckFusionRulePattern(FusionRulePatternPtr
   // check fusion graph's topological structure
   ret = TopoligicalSorting(pattern->input_info_, pattern->output_info_, pattern->fusion_rule_nodes_, true);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Doing fusion graph tolological sorting failed.");
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ChkFusRulePtn] Doing fusion graph topological sorting failed.");
     return ret;
   }
 
@@ -937,7 +937,7 @@ Status FusionRulePatternConstructor::TopoligicalSorting(const vector<FusionRuleN
   map<FusionRuleNodePtr, map<int, int>> mark_map;
   ret = SetMarkMap(pre_nodes, mark_map);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ToplcSort] Init mark map for tolological sorting failed.");
+    REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][ToplcSort] Init mark map for topological sorting failed.");
     return ret;
   }
 

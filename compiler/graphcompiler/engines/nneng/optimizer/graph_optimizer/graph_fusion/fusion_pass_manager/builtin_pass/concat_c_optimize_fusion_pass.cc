@@ -209,7 +209,7 @@ bool ConcatCOptimizeFusionPass::CheckIsValidNode(const ge::NodePtr &node) {
     return false;
   }
   if (FeGraphCommon::IsNodeOfUnknownGraph(*node)) {
-    FE_LOGD("Onwer graph is dynamic graph, %s can not do c-axis optimize.", op_name.c_str());
+    FE_LOGD("Owner graph is dynamic graph, %s can not do c-axis optimize.", op_name.c_str());
     return false;
   }
   if (!CheckConcatDimAndAlignment(op_desc)) {
@@ -296,7 +296,7 @@ bool ConcatCOptimizeFusionPass::CheckConcatDimAndAlignment(const ge::OpDescPtr &
 bool ConcatCOptimizeFusionPass::CheckConcatDim(const ge::OpDescPtr &op_desc,
                                                const transformer::TransferDimsInfo &transfer_dims_info) {
   if (concat_dim_ < 0) {
-    FE_LOGD("Concat_dim[%lld] is nagtive number, change it to positive.", concat_dim_);
+    FE_LOGD("Concat_dim[%lld] is negative number, change it to positive.", concat_dim_);
     concat_dim_ = static_cast<int64_t>(transfer_dims_info.src_shape.GetDimNum()) + concat_dim_;
   }
   transformer::AxisIndexMapping axis_index_mapping;

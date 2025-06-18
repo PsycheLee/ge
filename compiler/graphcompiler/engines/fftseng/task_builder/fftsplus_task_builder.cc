@@ -455,7 +455,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfo(const ge::NodePtr &node, FftsPlusC
   }
 
   if (LABELX_NODE_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("deal with Producers LableX.");
+    FFTS_LOGD("deal with Producers LabelX.");
     return FillProducersInfoForLabelX(node, ffts_plus_context, pred_cnt, node_type, op_desc);
   } else {
     FFTS_LOGD("deal with Producers other.");
@@ -600,7 +600,7 @@ Status FFTSPlusTaskBuilder::FillManualCustomersInfo(const ge::NodePtr &node,
   PrintNodeAttrExtNode(node, ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE);
   subgraphnode = op_desc->TryGetExtAttr(ATTR_NAME_PARENT_OUTPUTS_OUTPUT_NODE, subgraphnode);
   if (subgraphnode != nullptr) {
-    FFTS_LOGD("subgraphnode manainfo.");
+    FFTS_LOGD("subgraphnode manualinfo.");
     (void)ge::AttrUtils::GetInt(subgraphnode->GetOpDesc(), kContextId, context_id);
     sub_ffts_plus_context_elem.succ_list.emplace_back(context_id);
   }
@@ -621,11 +621,11 @@ Status FFTSPlusTaskBuilder::FillManualCustomersInfo(const ge::NodePtr &node,
   }
   auto node_type = node->GetType();
   if (LABELX_NODE_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("LABELX_NODE_TYPE manainfo.");
+    FFTS_LOGD("LABELX_NODE_TYPE manualinfo.");
     FillManualCustomersInfoForLabelX(node, sub_ffts_plus_context_elem, jumplabel_context_id);
     return SUCCESS;
   } else {
-    FFTS_LOGD("other manainfo.");
+    FFTS_LOGD("other manualinfo.");
     for (const auto &up_node : node->GetOutAllNodes()) {
       FFTS_CHECK_NOTNULL(up_node);
       FFTS_LOGD("Out node name:%s, node type:%s.", up_node->GetName().c_str(),

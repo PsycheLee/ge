@@ -196,7 +196,7 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
                    (split_node->GetAllOutDataAnchors().size() != vector_quant.size() ||
                     vector_quant.size() != vector_dequant.size());
   if (condition) {
-    FE_LOGD("The number of quant is not eaqual to split node or dequant node");
+    FE_LOGD("The number of quant is not equal to split node or dequant node");
     return NOT_CHANGED;
   }
 

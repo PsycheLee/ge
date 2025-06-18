@@ -165,7 +165,7 @@ static Status ParseOutputInfoFromOp(const ge::Node *node, const ge::OpDescPtr &o
         op_output_tensor_info.op_param_type = OPTIONAL;
       }
     }
-    FE_LOGD("Node[Name:%s,Type:%s]'s outut index is %u, param type is %d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node[Name:%s,Type:%s]'s output index is %u, param type is %d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), op_output_tensor_info.index, op_output_tensor_info.op_param_type);
     op_output_tensor_struct.push_back(op_output_tensor_info);
   }
@@ -294,7 +294,7 @@ Status TbeSingleOpInfoAssembler::FeedAttrsToSingleTbeOpInfo(const ge::OpDescPtr 
                                                             te::TbeOpInfo &tbe_op_info) const {
   std::map<std::string, ge::GeAttrValue::ValueType> op_attr_map;
   if (parse_attr_list_from_op(op_desc_ptr, op_attr_map) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][FdAttrsToOPInfo] parse _unregest_attrlist from Op %s failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][FdAttrsToOPInfo] parse _unregist_attrlist from Op %s failed.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }

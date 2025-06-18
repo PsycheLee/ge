@@ -554,6 +554,17 @@ TEST_F(STEST_fusion_engine_op_compiler, case_get_scope_node_map_suc)
   EXPECT_EQ(fe::SUCCESS, ret);
 }
 
+TEST_F(STEST_fusion_engine_op_compiler, case_check_compile_condition_fail)
+{
+  auto op_compiler_ptr = std::make_shared<OpCompiler>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);
+  auto node = graph_->GetDirectNode().at(0);
+  ge::AttrUtils::SetBool(node->GetOpDesc(), kOpShapeOrRangeUnsupport, true);
+
+  bool res = op_compiler_ptr->CheckCompileCondition(node);
+
+  EXPECT_EQ(false, res);
+}
+
 TEST_F(STEST_fusion_engine_op_compiler, case_run_compile_process_no_need_compile)
 {
   auto op_compiler_ptr = std::make_shared<OpCompilerNormal>("normal compiler", AI_CORE_NAME, lx_fusion_optimizer_);

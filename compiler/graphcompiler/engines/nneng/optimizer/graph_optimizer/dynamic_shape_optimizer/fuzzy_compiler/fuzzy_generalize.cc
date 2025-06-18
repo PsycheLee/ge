@@ -779,7 +779,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
 
   // static shape integral graph infer shape for first node generalize
   if (optimize_utility_ == nullptr) {
-    FE_LOGW("[[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null, graph[%s] generalize failed.",
             graph_name.c_str());
     return FAILED;
   }
@@ -844,7 +844,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
     FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Graph[%s]: all nodes is range_unlimited.", graph_bak_name.c_str());
     if (UpdateDynamicShapeToOriginalGraph(graph) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s]: fail to update dynamic shape to originial shape.",
+          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s]: fail to update dynamic shape to original shape.",
           graph_name.c_str());
       return FAILED;
     }

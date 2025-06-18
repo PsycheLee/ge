@@ -206,7 +206,7 @@ Status OpKernelInfoConstructor::InitializeOpKernelInfo(const std::string &engine
            return SUCCESS);
 
   if (op_kernel_info->init_flag_) {
-    FE_LOGD("OpKernelInfo has been initialized.");
+    FE_LOGD("OpKernelInfo has been initialized!");
     return SUCCESS;
   }
 
@@ -934,7 +934,7 @@ Status OpKernelInfoConstructor::InitUnknownFormatAndDtype(const map<string, stri
   string format_str;
   Status status = GetStrFromMap(map_info, STR_UNKNOWN_SHAPE_FORMAT, format_str);
   if (status != SUCCESS) {
-    FE_LOGD("Can not find unknownshape_format. Set its format and dtype.");
+    FE_LOGD("Can not find unknownshape_format. Set its format and dtype!");
     if (GetStrFromMap(map_info, STR_FORMAT, format_str) != SUCCESS) {
       FE_LOGW("[InitOpInfoLib][InitOpKernel] InputOrOutputInfo::Initialize format key invalid.");
       return SUCCESS;
@@ -1426,7 +1426,7 @@ Status OpKernelInfoConstructor::InitDtypeByPattern(const map<string, string> &ma
   if (op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED ||
       op_pattern == OP_PATTERN_REDUCE) {
     if (InitDtype(map_info, input_or_output_info, dtype_and_format_size_of_first_input) != SUCCESS) {
-      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Init dtypes failed by pattern.");
+      REPORT_FE_ERROR("[InitOpInfoLib][InitOpKernel] Init dtypes failed by pattern!");
       return FAILED;
     }
   }

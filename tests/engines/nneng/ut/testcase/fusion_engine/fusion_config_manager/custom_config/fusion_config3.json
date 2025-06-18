@@ -1,7 +1,7 @@
 {
   "Switch": {
     "GraphFusion": {
-      "CUSTOM_PASS1": "on",
+      "CUSTOM_PASS1": "off",
       "CUSTOM_PASS2": "on",
       "CUSTOM_PASS3": "on",
       "CUSTOM_PASS4": "on",

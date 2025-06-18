@@ -505,7 +505,7 @@ inline void SetL1InfoToFusionOp(const vector<ge::NodePtr> &fus_nodelist, const g
     return;
   }
   ge::NodePtr node = fus_nodelist[0];
-  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr."), return);
+  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr"), return);
 
   int64_t groupid;
   if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_L1_FUSION_GROUP_ID, groupid)) {
@@ -538,7 +538,7 @@ inline void SetL2InfoToFusionOp(const vector<ge::NodePtr> &fus_nodelist, const g
     return;
   }
   ge::NodePtr node = fus_nodelist[0];
-  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr"), return);
+  FE_CHECK(node == nullptr, FE_LOGD("node is nullptr."), return);
 
   // ATTR_NAME_L2_FUSION_GROUP_ID,
   // L2_OPTIMIZED,ATTR_NAME_FUSION_GROUP_TYPE,ATTR_NAME_CONTINUOUS_STREAM_LABEL

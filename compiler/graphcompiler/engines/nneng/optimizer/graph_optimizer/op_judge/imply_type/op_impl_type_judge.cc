@@ -220,7 +220,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
     OpImplType impl_type = op_kernel_info_ptr->GetOpStoreImplType();
     OpStoreAdapterPtr op_store_adapter = nullptr;
     if (ops_kernel_info_store_ptr_->GetOpStoreAdapter(impl_type, op_store_adapter) != SUCCESS) {
-      REPORT_FE_ERROR("Op %s,type %s:fail to get op_store_adapter by op iml type [%ld].",
+      REPORT_FE_ERROR("Op %s,type %s:fail to get op_store_adapter by op impl type [%ld].",
                       op_name.c_str(), op_type.c_str(), impl_type);
       return FAILED;
     }
@@ -230,7 +230,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
     }
   }
   (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), CORE_TYPE_VALUE, lx_core_type_str);
-  FE_LOGD("Op [%s, %s]: set lx_core_type[%s] successfully.", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op[%s, %s]: set lx_core_type[%s] successfully.", op_name.c_str(), op_type.c_str(),
           lx_core_type_str.c_str());
   return SUCCESS;
 }

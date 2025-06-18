@@ -567,7 +567,7 @@ void Configuration::InitParametersOfConfigFile() {
 }
 
 Status Configuration::Finalize() {
-  FE_LOGD("Finalizing the Configuration...");
+  FE_LOGD("Finalizing the Configuration.");
   if (!is_init_) {
     FE_LOGD("Configuration has not been initialized, Finalize is not allowed.");
     return SUCCESS;
@@ -599,7 +599,7 @@ Status Configuration::InitLibPath() {
     lib_path_ = GetRealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FE_ERROR("[GraphOpt][Init][InitLibPath] The path of current so file dose not contain /.");
+      REPORT_FE_ERROR("[GraphOpt][Init][InitLibPath] The path of current so file does not contain /.");
       return FAILED;
     }
 
@@ -844,7 +844,7 @@ void Configuration::InitBinaryConfigFilePath() {
   bin_cfg_file_path << "config/" << PlatformUtils::Instance().GetSocVersion() << "/op_info_config.json";
   bin_cfg_file_ = GetRealPath(bin_cfg_file_path.str());
   if (bin_cfg_file_.empty()) {
-    FE_LOGD("[[GraphOpt][InitOpsPath] Cannot find binary config file %s.", bin_cfg_file_path.str().c_str());
+    FE_LOGD("[GraphOpt][InitOpsPath] Cannot find binary config file %s.", bin_cfg_file_path.str().c_str());
     return;
   }
   FE_LOGD("The real file path of Ascend opp kernel is [%s].", bin_cfg_file_.c_str());

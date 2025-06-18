@@ -201,7 +201,7 @@ Status OpFormatDtypeStrategyManager::MatchByDifferentMode(FormatDtypeSelectionBa
   ge::ConstGeTensorDescPtr current_tensor = basic_info.cur_tensor_desc;
   int64_t tensor_format_continuous = -1;
   (void)ge::AttrUtils::GetInt(current_tensor, FORMAT_CONTINUOUS, tensor_format_continuous);
-  FE_LOGD("node %s get format_continous value is %ld.", basic_info.node->GetName().c_str(), tensor_format_continuous);
+  FE_LOGD("node %s get format_continuous value is %ld.", basic_info.node->GetName().c_str(), tensor_format_continuous);
 
   int64_t keep_dtype = -1;
   (void)ge::AttrUtils::GetInt(basic_info.node->GetOpDesc(), KEEP_DTYPE, keep_dtype);

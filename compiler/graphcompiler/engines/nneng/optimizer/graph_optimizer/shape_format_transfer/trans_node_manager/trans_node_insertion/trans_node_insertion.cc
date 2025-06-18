@@ -532,7 +532,7 @@ Status TransNodeInsertion::GenerateStrategy(std::vector<std::vector<uint32_t>> &
     return FAILED;
   }
   if (strategy_vector_combination.empty()) {
-    FE_LOGW("Stategy Vector is empty!");
+    FE_LOGW("Strategy Vector is empty!");
     return FAILED;
   }
   strategy_vector_combination[0] = strategy->second;

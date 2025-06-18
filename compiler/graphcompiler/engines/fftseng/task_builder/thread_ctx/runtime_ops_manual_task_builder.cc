@@ -294,7 +294,7 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
   auto op_desc = node->GetOpDesc();
   contextptr = op_desc->TryGetExtAttr(kRuntimeContentx, contextptr);
   if (contextptr == nullptr) {
-    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr is null ");
+    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr is null.");
     return FAILED;
 } else {
     FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isn't null weightbase = %p datamembase = %p.",

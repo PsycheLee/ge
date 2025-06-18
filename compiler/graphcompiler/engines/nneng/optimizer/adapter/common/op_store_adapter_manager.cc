@@ -126,7 +126,7 @@ Status OpStoreAdapterManager::Initialize(const std::map<std::string, std::string
 }
 
 Status OpStoreAdapterManager::Finalize() {
-  FE_LOGD("Finalizing the OpStoreAdapterManager.");
+  FE_LOGD("Finalizing the OpStoreAdapterManager");
   if (!init_flag_) {
     FE_LOGD(
         "OpStoreAdapterManager has not been initialized, Finalize is not "

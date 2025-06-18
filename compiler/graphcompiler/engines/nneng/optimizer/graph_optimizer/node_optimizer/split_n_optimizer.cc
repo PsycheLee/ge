@@ -31,7 +31,7 @@ void SplitNOptimizer::GetRealSplitDimFromOriginalFormatToFormat(const ge::OpDesc
   ge::GeShape input_orinal_shape_shape = input_tensor.GetOriginShape();
 
   if (split_dim < 0) {
-    FE_LOGD("Split_dim[%ld] is nagtive number, change it to positive.", split_dim);
+    FE_LOGD("Split_dim[%ld] is negative number, change it to positive.", split_dim);
     split_dim = static_cast<int64_t>(input_orinal_shape_shape.GetDimNum()) + split_dim;
   }
   FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu.",
@@ -196,7 +196,7 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
     return true;
   }
   if (FeGraphCommon::IsNodeOfUnknownGraph(*node)) {
-    FE_LOGD("Onwer graph is dynamic graph, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Owner graph is dynamic graph, %s can not optimize.", node_name.c_str());
     return true;
   }
   return false;

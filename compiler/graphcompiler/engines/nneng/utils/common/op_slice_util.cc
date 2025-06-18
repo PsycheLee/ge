@@ -589,7 +589,7 @@ Status OpSliceUtil::SetElemWiseSliceInfoEx(const ge::OpDescPtr &op_desc_ptr,
     dim_vec.emplace_back(dim);
   }
   if (input_more_dims_size < 1 || static_cast<int32_t>(dim_vec.size()) != input_more_dims_size) {
-    FE_LOGW("Node [%s] fill up less axis with 1 error, input_more_dims_size:%d", op_desc_ptr->GetName().c_str(),
+    FE_LOGW("Node [%s] fill up less axis with 1 wrong, input_more_dims_size:%d", op_desc_ptr->GetName().c_str(),
             input_more_dims_size);
     return FAILED;
   }

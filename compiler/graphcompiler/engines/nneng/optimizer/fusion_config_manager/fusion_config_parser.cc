@@ -152,7 +152,7 @@ bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_n
   std::string o3_opt_val = kStrTrue;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO3Opt, o3_opt_val);
   if (o3_opt_val == kStrTrue) {
-    FE_LOGI("The fusion_pass[%s] is allowed in current level.", pass_name.c_str());
+    FE_LOGI("The fusion_pass[%s] is allowed in current O3 level.", pass_name.c_str());
     return true;
   }
   // 2. if configure open, just return
@@ -166,7 +166,7 @@ bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_n
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
   if (opt_val == kStrFalse) {
-    FE_LOGI("The fusion_pass[%s] is not allowed in current level.", pass_name.c_str());
+    FE_LOGI("The fusion_pass[%s] is not allowed in current O1 level.", pass_name.c_str());
     return false;
   }
   return true;
@@ -207,7 +207,7 @@ Status FusionConfigParser::GetFusionSwitchByOptimizationOption(const std::string
 
   if (ge::PassOptionUtils::CheckIsPassEnabled(kForbiddenPass, enable_flag) == ge::GRAPH_SUCCESS) {
     if(IsForbiddenClosedPass(pass_name, pass_type, pass_attr)) {
-        FE_LOGI("Pass:[%s] is forbidden closed pass, pass switch is [%d] in current level.",
+        FE_LOGI("Pass:[%s] is forbidden closed pass, pass switch [%d] is configured by optimization_switch option.",
                pass_name.c_str(), enable_flag);
         return SUCCESS;
     }
@@ -216,7 +216,7 @@ Status FusionConfigParser::GetFusionSwitchByOptimizationOption(const std::string
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
   if (opt_val == kStrFalse) {
-    FE_LOGI("The fusion_pass[%s] is not allowed in current level.", pass_name.c_str());
+    FE_LOGI("The fusion_pass[%s] is not allowed in current O1 level.", pass_name.c_str());
     enable_flag = false;
     return SUCCESS;
   }
@@ -552,7 +552,7 @@ void FusionConfigParser::ConstructFusionSwitchMap(const nlohmann::json &custom_p
 }
 
 void FusionConfigParser::ConstructExceptionalPassMap(const nlohmann::json &fusion_pass_config_json,
-                                                    std::unordered_set<std::string> &exceptional_pass) const {
+                                                    std::set<std::string> &exceptional_pass) const {
   if (fusion_pass_config_json == nullptr ||
     fusion_pass_config_json.find(kExceptionalPass) == fusion_pass_config_json.end()) {
     return;

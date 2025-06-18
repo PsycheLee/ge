@@ -166,7 +166,7 @@ Status TbeTaskBuilderAdapter::SaveTeCoreL2FlowDataForL2Buffer(int32_t input_num,
   int64_t stream_id = node_.GetOpDesc()->GetStreamId();
   Status ret = StreamL2Info::Instance().GetStreamL2Info(stream_id, node_.GetName(), l2_data, batch_label);
   if ((ret == SUCCESS) && (l2_data != nullptr)) {
-    FE_LOGI("Node[type=%s,name=%s]: find the l2 data form stream_l2_map.", node_.GetType().c_str(),
+    FE_LOGI("Node[type=%s,name=%s]: find the l2 data from stream_l2_map.", node_.GetType().c_str(),
             node_.GetName().c_str());
     L2DataMap input = l2_data->input;
     L2DataMap output = l2_data->output;
@@ -233,12 +233,12 @@ Status TbeTaskBuilderAdapter::CheckArrayValue(const void *array[], int32_t array
     int32_t check_size = num;
     if (array_size < num) {
       check_size = array_size;
-      FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s array_size[%d] < num[%d]!",
+      FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s array_size[%d] < num[%d].",
               op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), name.c_str(), array_size, num);
     }
     for (int i = 0; i < check_size; i++) {
       if (array[i] == nullptr) {
-        FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s[%d] now is nullptr!",
+        FE_LOGD("[GenTask][TbeFwd][Check][Node %s type %s] The %s[%d] now is nullptr.",
                 op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), name.c_str(), i);
       }
     }
@@ -409,7 +409,7 @@ Status TbeTaskBuilderAdapter::TbeForward(const uint32_t core_dim, const void *ar
   if (!ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_KERNEL_LIST_FIRST_NAME, stub_func)) {
     stub_func = GetUniqueGraphIdForNode();
   }
-  FE_LOGD("Generate stub func string[%s] of node[%s, %s]",
+  FE_LOGD("Generate stub func string[%s] of node[%s, %s].",
           stub_func.c_str(), op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
 
   // l2 buffer or l2 fusion
@@ -558,7 +558,7 @@ Status TbeTaskBuilderAdapter::Init() {
   if (ge::AttrUtils::GetInt(op_desc_, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim)) {
     block_dim_ = static_cast<uint32_t>(block_dim);
   }
-  FE_LOGD("Tbe blockdim: %u", block_dim_);
+  FE_LOGD("Tbe blockdim: %u.", block_dim_);
 
   // Get magic
   string bin_magic;
@@ -591,7 +591,7 @@ void TbeTaskBuilderAdapter::SetInputAddrFromDataBase(const size_t input_index, c
     input_addrs_.push_back(it->second + input_offset);
   } else {
     input_addrs_.push_back(context_.dataMemBase + input_offset);
-    FE_LOGD("set input_addrs_ from the plus of context_.dataMemBase and input_offset");
+    FE_LOGD("set input_addrs_ from the plus of context_.dataMemBase and input_offset.");
   }
 }
 
@@ -691,7 +691,7 @@ Status TbeTaskBuilderAdapter::GetInputIndexOffsetInfos(InputIndexOffsetInfo &ind
   vector<uint32_t> input_type_list;
   (void)ge::AttrUtils::GetListInt(op_desc_, kInputParaTypeList, input_type_list);
   if (input_type_list.empty()) {
-    FE_LOGW("Node[type=%s,name=%s] get attr input param type list is null", op_type.c_str(), op_name.c_str());
+    FE_LOGW("Node[type=%s,name=%s] get attr input param type list is null.", op_type.c_str(), op_name.c_str());
     return PARAM_INVALID;
   }
   index_offset_info.input_type_list = input_type_list;
@@ -842,7 +842,7 @@ void TbeTaskBuilderAdapter::AppendGlobalData(vector<void *> &device_addrs) {
   int64_t globalworkspace_type = 0;
   if (ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceSize, globalworkspace_size)) {
     (void)ge::AttrUtils::GetInt(op_desc_, kGlobalworkspaceType, globalworkspace_type);
-    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s]", globalworkspace_size, globalworkspace_type,
+    FE_LOGD("Get Globalworkspace size[%ld] and type[%ld] from node[%s, %s].", globalworkspace_size, globalworkspace_type,
             op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     if (globalworkspace_size > 0) {
       uint8_t *globalworkspace_data_ptr = nullptr;
@@ -884,7 +884,7 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   if (task_def.type() == RT_MODEL_TASK_KERNEL) {
     domi::KernelDef *kernel_def = task_def.mutable_kernel();
     FE_CHECK_NOTNULL(kernel_def);
-    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel", op_type.c_str(), op_name.c_str(), task_def.type());
+    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel.", op_type.c_str(), op_name.c_str(), task_def.type());
     for (auto &arg : kernel_args_info_) {
       domi::ArgsInfo *arg_info = kernel_def->add_args_info();
       *arg_info = arg;
@@ -892,7 +892,7 @@ Status TbeTaskBuilderAdapter::Run(domi::TaskDef &task_def) {
   } else {
     domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
     FE_CHECK_NOTNULL(kernel_def_with_handle);
-    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel with handle", op_type.c_str(), op_name.c_str(), task_def.type());
+    FE_LOGD("Node[%s, %s]:Task type[%u] append kernel with handle.", op_type.c_str(), op_name.c_str(), task_def.type());
     for (auto &arg : kernel_args_info_) {
       domi::ArgsInfo *arg_info = kernel_def_with_handle->add_args_info();
       *arg_info = arg;

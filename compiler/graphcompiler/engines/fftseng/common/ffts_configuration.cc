@@ -87,7 +87,7 @@ Status Configuration::Initialize() {
 }
 
 Status Configuration::Finalize() {
-  FFTS_LOGD("Finalizing the Configuration...");
+  FFTS_LOGD("Finalizing the Configuration.");
   if (!is_init_) {
     FFTS_LOGD("Configuration has not been initialized, finalize is not allowed.");
     return SUCCESS;
@@ -117,7 +117,7 @@ Status Configuration::InitLibPath() {
     lib_path_ = fe::GetRealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      FFTS_LOGW("[GraphOpt][Init][InitLibPath] The path of current so file dose not contain /.");
+      FFTS_LOGW("[GraphOpt][Init][InitLibPath] The path of current so file does not contain /.");
       return FAILED;
     }
 
@@ -194,7 +194,7 @@ uint32_t Configuration::GetFftsMergeLimitHBMRatio() {
         } catch (...) {
           hbm_ratio_ = kDefaultHbmRatio;
           std::string hbm_ratio_str = string(hbm_ratio);
-          FFTS_LOGW("The value[%s] of env[HBM_RATIO] is invaild.", hbm_ratio_str.c_str());
+          FFTS_LOGW("The value[%s] of env[HBM_RATIO] is invalid.", hbm_ratio_str.c_str());
         }
       }
       FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm ratio:%u.", hbm_ratio_);
