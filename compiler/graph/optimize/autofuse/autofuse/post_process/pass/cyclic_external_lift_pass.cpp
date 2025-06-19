@@ -34,7 +34,7 @@ Status GetBroadcastAxis(const AscGraph &graph, std::set<int64_t> &broadcast_axis
       GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, peer_node, 0));
       cur_node = peer_node;
     }
-    if (peer_node->GetType() != kLoadType) {
+    if ((peer_node->GetType() != kLoadType) && (peer_node->GetType() != kGatherType)) {
       GELOGI("Graph %s not support CyclicExternalLift because broadcast node not at the beginning.",
              graph.GetName().c_str());
       return FAILED;
@@ -73,7 +73,8 @@ Status GetViewOpSpecialIndex(const AscGraph &graph, const std::vector<Expression
                              std::set<size_t> &special_index) {
   for (const auto &node : graph.GetAllNodes()) {
     if ((node->GetType() == kDataType) || (node->GetType() == kScalarType) || (node->GetType() == kOutputType) ||
-        (node->GetType() == kBroadcastType) || (node->GetType() == kLoadType) || (node->GetType() == kCastType)) {
+        (node->GetType() == kBroadcastType) || (node->GetType() == kLoadType) || (node->GetType() == kCastType) ||
+        (node->GetType() == kGatherType)) {
       continue;
     }
     auto asc_node_op_desc = node->GetOpDesc();
@@ -163,7 +164,7 @@ Status CheckBroadcastAxisInputRepeat(const AscGraph &graph, const std::set<size_
   std::vector<Expression> cur_repeats;
   bool is_first = true;
   for (const auto &node : graph.GetAllNodes()) {
-    if (node->GetType() != kLoadType) {
+    if ((node->GetType() != kLoadType) && (node->GetType() != kGatherType)) {
       continue;
     }
     NodePtr peer_node;
