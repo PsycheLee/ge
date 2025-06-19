@@ -519,11 +519,15 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case1) {
   ClipByValueCase1Test<float>(256);
   ClipByValueCase1Test<float>(264);
   ClipByValueCase1Test<float>(2056);
+  //输入非32B对齐
+  ClipByValueCase1Test<float>(2060);
   ClipByValueCase1Test<half>(128);
   ClipByValueCase1Test<half>(144);
   ClipByValueCase1Test<half>(512);
   ClipByValueCase1Test<half>(528);
   ClipByValueCase1Test<half>(4112);
+  //输入非32B对齐
+  ClipByValueCase1Test<half>(1928);
 }
 
 TEST_F(TestApiClipByValueUT, ClipByValue_case2) {
@@ -532,11 +536,15 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case2) {
   ClipByValueCase2Test<float>(256);
   ClipByValueCase2Test<float>(264);
   ClipByValueCase2Test<float>(2056);
+  //输入非32B对齐
+  ClipByValueCase2Test<float>(2060);
   ClipByValueCase2Test<half>(128);
   ClipByValueCase2Test<half>(144);
   ClipByValueCase2Test<half>(512);
   ClipByValueCase2Test<half>(528);
   ClipByValueCase2Test<half>(4112);
+  //输入非32B对齐
+  ClipByValueCase2Test<half>(1928);
 }
 
 TEST_F(TestApiClipByValueUT, ClipByValue_case3) {
@@ -545,11 +553,15 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case3) {
   ClipByValueCase3Test<float>(256);
   ClipByValueCase3Test<float>(264);
   ClipByValueCase3Test<float>(2056);
+  //输入非32B对齐
+  ClipByValueCase3Test<float>(2060);
   ClipByValueCase3Test<half>(128);
   ClipByValueCase3Test<half>(144);
   ClipByValueCase3Test<half>(512);
   ClipByValueCase3Test<half>(528);
   ClipByValueCase3Test<half>(4112);
+  //输入非32B对齐
+  ClipByValueCase3Test<half>(1928);
 }
 
 TEST_F(TestApiClipByValueUT, ClipByValue_case4) {
@@ -558,11 +570,15 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case4) {
   ClipByValueCase4Test<float>(256);
   ClipByValueCase4Test<float>(264);
   ClipByValueCase4Test<float>(2056);
+  //输入非32B对齐
+  ClipByValueCase4Test<float>(2060);
   ClipByValueCase4Test<half>(128);
   ClipByValueCase4Test<half>(144);
   ClipByValueCase4Test<half>(512);
   ClipByValueCase4Test<half>(528);
   ClipByValueCase4Test<half>(4112);
+  //输入非32B对齐
+  ClipByValueCase4Test<half>(1928);
 }
 
 TEST_F(TestApiClipByValueUT, ClipByValue_case5) {

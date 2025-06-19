@@ -85,9 +85,10 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
     constexpr auto minSize = sizeof(T) * 32;
     const auto maxTmpSize = (tmp_buf.GetSize() - minSize) / sizeof(T);
     constexpr auto repeatSize = 256 / sizeof(T);
-    if (maxTmpSize >= calCount) {
+    const auto calsize = (calCount * sizeof(T) + 31) / 32 * 32;
+    if (maxTmpSize * sizeof(T) > calsize) {
         auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto sharedTmpBuffer = tmp_buf[calCount * sizeof(T)];
+        auto sharedTmpBuffer = tmp_buf[calsize];
         AscendC::ClampMax(tmp0, src_x, sharedTmpBuffer, src_max, calCount);
         AscendC::ClampMin(dst, tmp0, sharedTmpBuffer, src_min, calCount);
     } else {
@@ -119,12 +120,13 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
     const auto maxTmpSize = (tmp_buf.GetSize() - minSize - calCount / 8) / sizeof(T);
     BinaryRepeatParams repeatParams = {1, 1, 1, 8, 8, 8};
     constexpr auto repeatSize = 256 / sizeof(T);
-    if (maxTmpSize >= calCount) {
+    const auto calsize = (calCount * sizeof(T) + 31) / 32 * 32;
+    if (maxTmpSize * sizeof(T) >= calsize) {
         auto repeatTime = calCount / repeatSize;
         auto tailSize = calCount % repeatSize;
         auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[calCount * sizeof(T)];
-        auto sharedTmpBuffer = tmp_buf[calCount * sizeof(T) + (calCount / 8 + 31) / 32 * 32];
+        auto tmp1 = tmp_buf[calsize];
+        auto sharedTmpBuffer = tmp_buf[calsize + (calCount / 8 + 31) / 32 * 32];
         AscendC::ClampMax(tmp0, src_x, sharedTmpBuffer, src_max, calCount);
         AscendC::Compare(tmp1, tmp0, src_min, CMPMODE::GT, repeatTime * repeatSize);
         PipeBarrier<PIPE_V>();
@@ -173,12 +175,13 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
     const auto maxTmpSize = (tmp_buf.GetSize() - minSize - calCount / 8) / sizeof(T);
     BinaryRepeatParams repeatParams = {1, 1, 1, 8, 8, 8};
     constexpr auto repeatSize = 256 / sizeof(T);
-    if (maxTmpSize >= calCount) {
+    const auto calsize = (calCount * sizeof(T) + 31) / 32 * 32;
+    if (maxTmpSize * sizeof(T) >= calsize) {
         auto repeatTime = calCount / repeatSize;
         auto tailSize = calCount % repeatSize;
         auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[calCount * sizeof(T)];
-        auto sharedTmpBuffer = tmp_buf[calCount * sizeof(T) + (calCount / 8 + 31) / 32 * 32];
+        auto tmp1 = tmp_buf[calsize];
+        auto sharedTmpBuffer = tmp_buf[calsize + (calCount / 8 + 31) / 32 * 32];
         AscendC::ClampMin(tmp0, src_x, sharedTmpBuffer, src_min, calCount);
         AscendC::Compare(tmp1, tmp0, src_max, CMPMODE::LT, repeatTime * repeatSize);
         PipeBarrier<PIPE_V>();
