@@ -514,6 +514,7 @@ class BackendUtils {
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
   static Status TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node,
+                                                const bool is_vertical = true,
                                                 const std::vector<int64_t> &broadcast_info = std::vector<int64_t>());
 
   /**

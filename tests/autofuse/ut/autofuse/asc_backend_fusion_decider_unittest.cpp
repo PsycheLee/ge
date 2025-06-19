@@ -1135,6 +1135,70 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_StridedSliceAndStrid
   ASSERT_NE(fused_node, nullptr);
 }
 
+// slice算子的AscBackend节点在和其他AscBackend水平融合时不能去修改load的offset属性
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ConcatAndSlice_Ok) {
+  AscBackendFusionDecider decider;
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto concat1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("Concat1");
+  auto stridedslice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("StridedSlice1");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(stridedslice1));
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(concat1));
+    CHAIN(NODE(concat1)->EDGE(0, 0)->NODE(d));
+    CHAIN(NODE(stridedslice1)->EDGE(0, 1)->NODE(d));
+    CHAIN(NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto compute_graph = ToComputeGraph(g1);
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto stridedSlice1_node = compute_graph->FindNode("StridedSlice1");
+  ASSERT_NE(stridedSlice1_node, nullptr);
+  auto concat1_node = compute_graph->FindNode("Concat1");
+  ASSERT_NE(concat1_node, nullptr);
+  auto op_desc1 = stridedSlice1_node->GetOpDescBarePtr();
+  auto op_desc2 = concat1_node->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      ASSERT_NE(node->GetOpDesc(), nullptr);
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("64")), SUCCESS);
+    }
+  }
+
+  auto fused_node = decider.Fuse(concat1_node, stridedSlice1_node, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+  auto fused_desc = fused_node->GetOpDescBarePtr();
+  ASSERT_NE(fused_desc, nullptr);
+  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attr, nullptr);
+  auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("xLocal_stridedSlice");
+  ASSERT_NE(output->GetOpDesc(), nullptr);
+  const auto &attr = output->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto load_node_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+  ASSERT_NE(load_node_attr, nullptr);
+  Expression load_offset;
+  load_node_attr->GetOffset(load_offset);
+  ASSERT_EQ(load_offset, Symbol("64"));
+}
+
 // split和concat可以融合
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_SplitAndConcat_Ok) {
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})

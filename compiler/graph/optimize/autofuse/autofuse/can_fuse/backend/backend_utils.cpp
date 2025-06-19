@@ -945,8 +945,8 @@ Status BackendUtils::FusedApplyViewOp(const NodePtr &data_node, const NodePtr &l
 }
 
 // 把一个node的输出Tensor信息转移到其他节点
-Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node,
-                                                     const std::vector<int64_t> &broadcast_info) {
+Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node, 
+                                                     const bool is_vertical, const std::vector<int64_t> &broadcast_info) {
   auto src_op_desc = src_node->GetOpDesc();
   GE_ASSERT_NOTNULL(src_op_desc);
   auto src_output_desc = src_op_desc->MutableOutputDesc(0);
@@ -982,7 +982,7 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
       AutofuseUtils::VectorToStr(output_attr->repeats).c_str(),
       AutofuseUtils::VectorToStr(output_attr->strides).c_str(), AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
       AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str());
-  if(src_node->GetType() == kLoadType && node->GetType() == kLoadType) {
+  if (is_vertical && src_node->GetType() == kLoadType && node->GetType() == kLoadType) {
     auto node_attr_ptr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
     GE_ASSERT_NOTNULL(node_attr_ptr);
     auto src_node_attr_ptr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(src_node_attr->ir_attr.get());
@@ -1729,7 +1729,7 @@ bool BackendUtils::CheckAxisSubsetRelation(const std::vector<int64_t> &axis1, co
 bool BackendUtils::ViewOpMerge(const NodePtr &data_node1, const NodePtr &data_node2, const NodePtr &load_node1,
                                const NodePtr &load_node2, bool is_simplest_load1, bool is_simplest_load2) {
   if (is_simplest_load1 && !is_simplest_load2) {
-    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node2, data_node1));
+    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node2, data_node1, false));
     const auto data1_out_anchor = data_node1->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(data1_out_anchor);
     for (const auto &node_peer_anchor : data1_out_anchor->GetPeerInDataAnchors()) {
@@ -1738,7 +1738,7 @@ bool BackendUtils::ViewOpMerge(const NodePtr &data_node1, const NodePtr &data_no
       GE_ASSERT_NOTNULL(load_node);
       ViewOpAttrInfo attr_info;
       GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(data_node2, load_node2, attr_info, false));
-      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, attr_info.broadcast_info));
+      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, false, attr_info.broadcast_info));
     }
     GELOGD("data node: %s(%s) is no view and data node: %s(%s) is view, data node can fuse.", data_node1->GetNamePtr(),
            data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
@@ -1746,7 +1746,7 @@ bool BackendUtils::ViewOpMerge(const NodePtr &data_node1, const NodePtr &data_no
   } else if (!is_simplest_load1 && is_simplest_load2) {
     GELOGD("data node: %s(%s) is view and data node: %s(%s) is no view, data node can fuse.", data_node1->GetNamePtr(),
            data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
-    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node1, load_node2));
+    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node1, load_node2, false));
     return true;
   }
   return false;
@@ -1791,7 +1791,7 @@ bool BackendUtils::TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node
       GE_ASSERT_NOTNULL(node_peer_anchor);
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
-      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node));
+      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, false));
     }
     GELOGD("data node: %s(%s) and data node: %s(%s) is subset relation, data node can fuse.", data_node1->GetNamePtr(),
            data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
