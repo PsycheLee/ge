@@ -153,7 +153,7 @@ Status InnerSession::Initialize() {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
-  PlatformInfoUtil::parseAicoreNumOption(options_);
+  GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
 
   std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
   if (it == options_.end()) {

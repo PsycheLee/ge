@@ -41,7 +41,9 @@
 #include "graph/op_kernel_bin.h"
 #include "common/tbe_handle_store/kernel_store.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
+#include "common/util.h"
 #include "graph/utils/attr_utils.h"
+#include "common/platform_info_util.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -495,26 +497,24 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
 }
 
 
-void UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
+ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
                      const std::string& key_op, const ge::OpDesc::OpDescPtr &op_desc) {
   auto it = res.find(key_ini);
-  if (it == res.end()) {
-    return;
-  }
-  int64_t core_num = -1;
-  int64_t core_num_ini = std::stoi(it->second);
+  int32_t core_num = -1;
+  int32_t core_num_ini = std::stoi(it->second);
   if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
     GELOGI("Attr: %s does not exist in op_desc", key_op.c_str());
-    return;
+    return ge::GRAPH_SUCCESS;
   }
   auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
-  if (core_num_str != nullptr) {
-    core_num = std::stoi(*core_num_str);
+  if (core_num_str != nullptr && !core_num_str->empty()) {
+    GE_CHK_STATUS_RET(ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
     if (core_num > 0 && core_num < core_num_ini) {
       GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
       res[key_ini] = *core_num_str;
     }
   }
+  return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
@@ -536,9 +536,9 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   tmp_info.GetPlatformResWithLock("SoCInfo", res);
 
   GELOGI("Begin to UpdateCoreCount.");
-  UpdateCoreCountWithOpDesc(res, kAicCntKeyIni, kAicCntKeyOp, op_desc);
+  GE_CHK_STATUS_RET(UpdateCoreCountWithOpDesc(res, kAicCntKeyIni, kAicCntKeyOp, op_desc));
   res[kCubeCntKeyIni] = res[kAicCntKeyIni];
-  UpdateCoreCountWithOpDesc(res, kAivCntKeyIni, kAivCntKeyOp, op_desc);
+  GE_CHK_STATUS_RET(UpdateCoreCountWithOpDesc(res, kAivCntKeyIni, kAivCntKeyOp, op_desc));
 
   tmp_info.SetPlatformResWithLock(kSocInfo, res);
 
@@ -623,7 +623,7 @@ static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_in
 static gert::KernelContextHolder DoTilingParse(
     const fe::PlatFormInfos &platform_infos, const ge::OpDescPtr &op_desc, void *handle) {
   const std::string tiling_parse_func_name("TilingParse");
-  const auto tiling_parse_func =
+  auto const tiling_parse_func =
       reinterpret_cast<TilingParse>(mmDlsym(handle, tiling_parse_func_name.c_str()));
   GE_ASSERT_NOTNULL(tiling_parse_func);
   auto autofuse_tiling_parse_context_holder = gert::KernelRunContextBuilder()
