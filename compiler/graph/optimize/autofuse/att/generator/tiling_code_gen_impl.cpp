@@ -2238,7 +2238,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   tiling_func_.AddLine("    double best_perf = DBL_MAX;");
   tiling_func_.AddLine("    double cur_perf = DBL_MAX;");
   tiling_func_.AddLine("    AutofuseTilingData autofuse_tiling_data_tmp;");
-  tiling_func_.AddLine("    AutofuseTilingData autofuse_tiling_data_best;");
+  tiling_func_.AddLine("    AutofuseTilingData autofuse_tiling_data_best = *autofuseTilingData;");
   
   return ge::SUCCESS;
 }
@@ -2287,7 +2287,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   tiling_func_.AddLine("      tiling_perf.best_perf = cur_perf;");
   tiling_func_.AddLine("      tiling_data_list.push_back(tiling_perf);");
   tiling_func_.AddLine("    }");
-  tiling_func_.AddLine("    if (cur_perf <= best_perf) {");
+  tiling_func_.AddLine("    if (best_perf > cur_perf) {");
   tiling_func_.AddLine("      autofuse_tiling_data_best = autofuse_tiling_data_tmp;");
   tiling_func_.AddLine("      best_perf = cur_perf;");
   tiling_func_.AddLine("    }");
@@ -2296,16 +2296,18 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
 }
 
  ge::Status TilingCodeGenImpl::GenPGOFinalize() {
-  tiling_func_.AddLine("    *autofuseTilingData = autofuse_tiling_data_best;");
-  tiling_func_.AddLine("    out_best_perf = best_perf;");
-  tiling_func_.AddLine("    if (ret) {");
-  tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %u is the best choice.\""
+   tiling_func_.AddLine("   if (out_best_perf > best_perf) {");
+   tiling_func_.AddLine("        *autofuseTilingData = autofuse_tiling_data_best;");
+   tiling_func_.AddLine("        out_best_perf = best_perf;");
+   tiling_func_.AddLine("    }");
+   tiling_func_.AddLine("    if (ret) {");
+   tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %u is the best choice.\""
                       ", tiling_data.get_tiling_key());");
-  tiling_func_.AddLine("    }");
-  tiling_func_.AddLine("    free(memory);");
+   tiling_func_.AddLine("    }");
+   tiling_func_.AddLine("    free(memory);");
   
-  GE_ASSERT_SUCCESS(GenerateInputParamsAndTiling(), "Gen GenerateInputParamsAndTiling failed.");
-  return ge::SUCCESS;
+   GE_ASSERT_SUCCESS(GenerateInputParamsAndTiling(), "Gen GenerateInputParamsAndTiling failed.");
+   return ge::SUCCESS;
 }
 
  ge::Status TilingCodeGenImpl::GenPGOGetTilingbyCaseId() {
@@ -2616,9 +2618,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  ge::Status TilingCodeGenImpl::GenGetTilingForAllInitLines(bool pgo) {
    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
    tiling_func_.AddLine("  double cur_perf;");
-   if (pgo) {
-     tiling_func_.AddLine("  double best_perf = DBL_MAX;");
-   } else {
+   if (!pgo) {
      tiling_func_.AddLine("  double best_perf = -1;");
    }
    tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
@@ -2837,11 +2837,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     tiling_func_.AddLine("bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " +
                          config_.tiling_data_type_name + " &tiling_data, " +
                          " int32_t tilingCaseId, AutofuseTilingData* tilingData," + GenLaunchLikeInputOutputDef() +
-                         "void* stream, uint32_t workspaceSize, double& out_best_perf) {");
+                         "void* stream, uint32_t workspaceSize, double& best_perf) {");
     size_t asc_graph_id = 0UL;
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start PGOSearchTilingKey root.\");");
-    tiling_func_.AddLine("  double cur_perf;");
-    tiling_func_.AddLine("  double best_perf = DBL_MAX;");
+    tiling_func_.AddLine("  double cur_perf = DBL_MAX;");
     tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
     tiling_func_.AddLine("  uint32_t ori_block_dim = tiling_data.get_block_dim();");
     tiling_func_.AddLine("  AutofuseTilingData tilingTmp;");
@@ -2870,13 +2869,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
       tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"[PROF]Failed to get tiling of " + asc_graph_namespace + ".\");");
       tiling_func_.AddLine("    return false;");
       tiling_func_.AddLine("  }");
-      tiling_func_.AddLine(
-          "  max_block_dim = (tilingTmp.get_block_dim() > max_block_dim) ? tilingTmp.get_block_dim() : "
-          "max_block_dim;");
       tiling_func_.AddLine("  if (best_perf > cur_perf) {");
       tiling_func_.AddLine("    tiling_data = tilingTmp;");
       tiling_func_.AddLine("    best_perf = cur_perf;");
-      tiling_func_.AddLine("    tiling_data.set_block_dim(max_block_dim);");
       tiling_func_.AddLine("  }");
       asc_graph_id++;
     }
@@ -2908,7 +2903,6 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     tiling_func_.AddLine("      best_perf = cur_perf;");
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("  }");
-    tiling_func_.AddLine("  out_best_perf = best_perf;");
  }
 
  ge::Status TilingCodeGenImpl::GenGetTilingForScheduleResult() {
@@ -2976,7 +2970,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
      tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map, "PGO"));
      tiling_func_.AddLine("bool PGOSearchTilingKey(std::vector<AutofuseTilingDataPerf>& tiling_data_list, " + config_.tiling_data_type_name + " &tiling_data, " +
                           " int32_t tilingCaseId, AutofuseTilingData* tilingData," + GenLaunchLikeInputOutputDef() +
-                          "void* stream, uint32_t workspaceSize, double& out_best_perf, std::vector<uint32_t*> block_dim_vec={}) {");
+                          "void* stream, uint32_t workspaceSize, double& best_perf, std::vector<uint32_t*> block_dim_vec={}) {");
      GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
                        "Generate begin code!");
      GE_ASSERT_SUCCESS(GenGetTilingForAllInitLines(true));

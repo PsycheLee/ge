@@ -498,9 +498,9 @@ inline std::string GenPgoSolverGenerateAllTilingDataBody() {
   }
   auto min_ = tilingDataVar->align;
   auto max_ = CeilDiv(tilingDataVar->upper_bound(tilingDataVar->upper_bound_vars), tilingDataVar->align) * tilingDataVar->align;
-  auto var_value = min_;
   auto step = tilingDataVar->align;
   tilingDataVar->value = 0;
+  auto var_value = tilingDataVar->value;
   OP_LOGI(OP_NAME, "PgoSolverGenerateAllTilingDataInner %zu.", ans.size());
 )";
   return codes;
@@ -514,13 +514,17 @@ inline std::string GenPgoSolverGenerateAllTilingDataTail() {
       } else {
         tilingDataVar->value += step;
       }
+      var_value = tilingDataVar->value;
+      tilingDataVar->value = std::min(max_, tilingDataVar->value);
       step = std::min(step_max, step * 2);
     } else {
       tilingDataVar->value += step;
+      var_value = tilingDataVar->value;
+      if (tilingDataVar->value > max_) {
+        continue;
+      }
       step = 1;
     }
-    tilingDataVar->value = std::min(max_, tilingDataVar->value);
-    var_value = tilingDataVar->value;
     // init 后面的变量
     auto tmp = index + 1;
     while (tmp < input_.local_buffer_vars_size + input_.pure_mc_vars_size) {
@@ -543,7 +547,7 @@ inline std::string GenPgoSolverGenerateAllTilingDataTail() {
         continue;
       }
     }
-    ans_item[index] = var_value;
+    ans_item[index] = tilingDataVar->value;
     PgoSolverGenerateAllTilingDataInner(index + 1, ans_item, ans, step_max);
   }
 }

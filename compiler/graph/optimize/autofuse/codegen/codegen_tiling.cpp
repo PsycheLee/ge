@@ -300,6 +300,7 @@ std::string TilingLib::GenPgoTilingSearch(const ascir::FusedScheduledResult& fus
   ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
   ss << "  const char* var = std::getenv(\"EXPERIMENTAL_AUTOFUSE_PGO_MAX_CORENUM\");" << std::endl;
+  ss << "  double best_perf = DBL_MAX;" << std::endl;
   ss << "  if (var != nullptr) {" << std::endl;
   ss << "    auto max_core_num = std::stoi(var);" << std::endl;
   ss << "    tiling->set_block_dim(max_core_num);" << std::endl;
@@ -309,31 +310,30 @@ std::string TilingLib::GenPgoTilingSearch(const ascir::FusedScheduledResult& fus
   ss << shape_dim_use.str();
   ss << "tiling, workspaceSize, blockDim, res_limit);" << std::endl;
   ss << "  g_prof_callback = prof_callback;" << std::endl;
-  ss << "  double base_perf = DBL_MAX;" << std::endl;
   ss << "  g_prof_callback(";
   ss << PGOSearchFuncInputOutputCall(fused_schedule_result);
-  ss << "stream, *workspaceSize, tiling, &base_perf);" << std::endl;
-  ss << "  if (optiling::IsEqual(base_perf, DBL_MAX)) {" << std::endl;
-  ss << "      std::cerr << \"axesreorder solution get perf failed \" << base_perf << std::endl;" << std::endl;
+  ss << "stream, *workspaceSize, tiling, &best_perf);" << std::endl;
+  ss << "  if (optiling::IsEqual(best_perf, DBL_MAX)) {" << std::endl;
+  ss << "      std::cerr << \"axesreorder solution get perf failed \" << best_perf << std::endl;" << std::endl;
   ss << "      return ge::GRAPH_FAILED;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  AutofuseTilingDataPerf tiling_perf;" << std::endl;
   ss << "  tiling_perf.tiling_data = *tiling;" << std::endl;
-  ss << "  tiling_perf.best_perf = base_perf;" << std::endl;
+  ss << "  tiling_perf.best_perf = best_perf;" << std::endl;
   ss << "  tiling_data_list.push_back(tiling_perf);" << std::endl;
-  ss << "  std::cerr << \"axesreorder solution base perf is \" << base_perf << std::endl;" << std::endl;
+  ss << "  std::cerr << \"axesreorder solution base perf is \" << best_perf << std::endl;" << std::endl;
   ss << "  if (!optiling::PGOSearchTilingKey(tiling_data_list, *tiling, -1, tiling, ";
   ss << PGOSearchFuncInputOutputCall(fused_schedule_result);
-  ss << "stream, *workspaceSize, base_perf)) {" << std::endl;
+  ss << "stream, *workspaceSize, best_perf)) {" << std::endl;
   ss << "      return ge::GRAPH_FAILED;" << std::endl;
   ss << "  }" << std::endl;
-  ss << "  if (optiling::IsEqual(base_perf, DBL_MAX)) {" << std::endl;
-  ss << "      std::cerr << \"pgo solution get perf failed \" << base_perf << std::endl;" << std::endl;
+  ss << "  if (optiling::IsEqual(best_perf, DBL_MAX)) {" << std::endl;
+  ss << "      std::cerr << \"pgo solution get perf failed \" << best_perf << std::endl;" << std::endl;
   ss << "      return ge::GRAPH_FAILED;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  SavePGOSearchTilingData(search_file, tiling_data_list);" << std::endl;
-  ss << "  SavePGOConfigTilingData(config_file, tiling, base_perf);" << std::endl;
-  ss << "  std::cerr << \"pgo solution best perf is \" << base_perf << std::endl;" << std::endl;
+  ss << "  SavePGOConfigTilingData(config_file, tiling_data_list, best_perf);" << std::endl;
+  ss << "  std::cerr << \"pgo solution best perf is \" << best_perf << std::endl;" << std::endl;
   ss << std::endl;
 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
@@ -489,7 +489,7 @@ std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedSchedule
 
   // SavePGOConfigTilingData
   ss << "void SavePGOConfigTilingData(char* file, ";
-  ss <<  tiling << "* tiling_data, double best_perf, std::ios::openmode mode = std::ios::out) {" << std::endl;
+  ss <<  "std::vector<AutofuseTilingDataPerf>" << "& tiling_data_list, double best_perf, std::ios::openmode mode = std::ios::out) {" << std::endl;
   ss << "  OP_LOGI(OP_NAME, \"SavePGOConfigTilingData to file:%s.\", file);" << std::endl;
   ss << "  std::ofstream out_file(file, mode);" << std::endl;
   ss << "  if (!out_file.is_open()) {" << std::endl;
@@ -497,7 +497,9 @@ std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedSchedule
   ss << "    return;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  out_file << \"1\" << std::endl;" << std::endl;
-  ss << "  auto it = tiling_data;" << std::endl;
+  ss << "  for (auto item = tiling_data_list.rbegin(); item != tiling_data_list.rend(); ++item) {" << std::endl;
+  ss << "     auto it = &item->tiling_data;"<<std::endl;
+  ss << "     if (optiling::IsEqual(item->best_perf, best_perf)) { " <<std::endl;
   ss << "    out_file << sizeof(it->block_dim) << \" \" << it->block_dim << \";\";" << std::endl;
   ss << "    out_file << sizeof(it->corenum) << \" \" << it->corenum << \";\";" << std::endl;
   ss << "    out_file << sizeof(it->ub_size) << \" \" << it->ub_size << \";\";" << std::endl;
@@ -507,6 +509,9 @@ std::string TilingLib::GenSavePGOConfigTilingDataFunc(const ascir::FusedSchedule
 
   ss << "    out_file << \" # \" << best_perf;" << std::endl;
   ss << "    out_file << std::endl;" << std::endl;
+  ss << "    break;" << std::endl;
+  ss << "    }" << std::endl;
+  ss << "  }" << std::endl;
   ss << "  out_file.close();" << std::endl;
   ss << std::endl;
 
