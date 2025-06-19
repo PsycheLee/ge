@@ -2591,7 +2591,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine("  }");
    std::string tiling_key_prefix = "graph" + std::to_string(asc_graph_id) + "_";
    tiling_func_.AddLine(
-       "  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %u is the best choice.\", "
+       "  OP_LOGI(OP_NAME, \"[PROF]Among all schedule results, %u is the best choice.\", "
        "tiling_data.get_" +
        tiling_key_prefix + "tiling_key());");
    int32_t idx = 0;
