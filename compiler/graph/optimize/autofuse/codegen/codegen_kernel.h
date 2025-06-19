@@ -256,6 +256,7 @@ class TPipe : public Variable {
   map<ascir::QueId, TQue> ques;
   map<ascir::BufId, TBuf> bufs;
   std::set<ascir::QueId> load_store_qids;
+  std::set<ascir::QueId> non_load_store_qids;
   std::string reuse_dtype_name = "";
 
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
@@ -282,6 +283,7 @@ class TPipe : public Variable {
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
   std::string SyncMte2ToMte3(const Tensor in_tensor) const;
+  void ParseQueBindings(const ascir::ImplGraph &graph);
 };
 
 struct ApiCall;

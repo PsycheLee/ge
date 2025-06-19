@@ -822,7 +822,9 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     if (iter == this->ques.end()) {
       std::string position;
       GE_CHK_STATUS_RET(PositionValue(t.position, position), "Codegen get position value failed");
-      bool need_que_bind = load_store_qids.find(t.que_id) != load_store_qids.cend();
+      // 如果qid被非load->store的load复用，则不能使用TQueBind
+      bool need_que_bind = (load_store_qids.find(t.que_id) != load_store_qids.cend()) &&
+          (non_load_store_qids.find(t.que_id) == non_load_store_qids.cend());
       if (need_que_bind) {
         std::string dst_position;
         GE_CHK_STATUS_RET(PositionValue(ge::Position::kPositionVecOut, dst_position),
@@ -1434,6 +1436,24 @@ std::string TPipe::SyncMte2ToMte3(const Tensor in_tensor) const {
       << sync_name << ".WaitFlag(" << event_name << ");" << std::endl
       << "tpipe.ReleaseEventID<HardEvent::MTE2_MTE3>(" << event_name << ");" << std::endl;
   return ss.str();
+}
+
+void TPipe::ParseQueBindings(const ascir::ImplGraph &graph) {
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Load>(node)) {
+      std::set<std::string> peer_node_types;
+      for (const auto &out_data_node : node->GetOutDataNodes()) {
+        peer_node_types.emplace(out_data_node->GetType());
+      }
+      const auto node_que_id = node->outputs[0].attr.que.id;
+      if ((peer_node_types.size() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
+        GELOGI("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
+        load_store_qids.emplace(node_que_id);
+      } else {
+        non_load_store_qids.insert(node_que_id);
+      }
+    }
+  }
 }
 
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
@@ -4484,22 +4504,11 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
     kernel.tiler.AddSizeVar(*size);
   }
 
+  kernel.tpipe.ParseQueBindings(graph);
   // Parse for tpipe
   for (auto node : graph.GetAllNodes()) {
     if (IsOps<Output>(node) || IsOps<Data>(node)) {
       continue;
-    }
-
-    if (IsOps<Load>(node)) {
-      std::set<std::string> peer_node_types;
-      for (const auto &out_data_node : node->GetOutDataNodes()) {
-        peer_node_types.emplace(out_data_node->GetType());
-      }
-      if ((peer_node_types.size() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
-        const auto node_que_id = node->outputs[0].attr.que.id;
-        GELOGI("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
-        kernel.tpipe.load_store_qids.emplace(node_que_id);
-      }
     }
 
     auto desc = node->GetOpDesc();
