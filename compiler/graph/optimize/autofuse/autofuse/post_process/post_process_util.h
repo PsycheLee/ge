@@ -307,7 +307,7 @@ inline bool CheckCastDtype(DataType input_dtype, DataType output_dtype) {
   std::vector<DataType> expect_output_dtypes;
   input_dtypes.push_back(input_dtype);
   expect_output_dtypes.push_back(output_dtype);
-  return ascir_op::Cast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS ? true : false;
+  return ascir_op::Cast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS;
 }
 
 inline Status GetTensorInfoFromAscgraph(TensorInfo &tensor_info, const AscGraph &asc_graph) {
@@ -321,13 +321,13 @@ inline Status GetTensorInfoFromAscgraph(TensorInfo &tensor_info, const AscGraph 
     tensor_info.repeats.push_back(axis_info->size);
   }
   GE_ASSERT_TRUE(tensor_info.axis.size() == tensor_info.repeats.size());
-  ge::Expression tmpe_stride = kSymbolOne;
+  ge::Expression temp_stride = kSymbolOne;
   for (size_t i = tensor_info.axis.size(); i > 0U; --i) {
     if (tensor_info.repeats[i - 1U] == kSymbolOne) {
       tensor_info.strides.insert(tensor_info.strides.begin(), kSymbolZero);
     } else {
-      tensor_info.strides.insert(tensor_info.strides.begin(), tmpe_stride);
-      tmpe_stride = tensor_info.repeats[i - 1U] * tmpe_stride;
+      tensor_info.strides.insert(tensor_info.strides.begin(), temp_stride);
+      temp_stride = tensor_info.repeats[i - 1U] * temp_stride;
     }
   }
   GELOGI("asc_graph %s, get tensor info: axis:%s, repeats:%s, strides:%s.", asc_graph.GetName().c_str(),

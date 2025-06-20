@@ -883,7 +883,7 @@ bool AscGraphAxisMapping::CanLoopMerge(const NodePtr &node1, const NodePtr &node
   if (axis1 != axis2) {
     // 判断轴是否是顺序子集关系，子集关系认为也是可以循环合并的，后期schedue adapter补轴实现
     if (!BackendUtils::CheckAxisSubsetRelation(axis1, axis2)) {
-      GELOGI("sched axis diffrent and not subset relation, can't merge.");
+      GELOGI("sched axis different and not subset relation, can't merge.");
       return false;
     }
   }

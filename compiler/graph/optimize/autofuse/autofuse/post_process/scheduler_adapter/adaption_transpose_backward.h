@@ -29,6 +29,7 @@ inline Status GetTransposeInfos(
       continue;
     }
     const auto cur_op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(cur_op_desc);
     const auto cur_output_desc = cur_op_desc->MutableOutputDesc(0);
     GE_ASSERT_NOTNULL(cur_output_desc);
     const auto cur_output_attr = cur_output_desc->GetAttrsGroup<AscTensorAttr>();
@@ -95,13 +96,13 @@ inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Ex
     GE_ASSERT_TRUE(axis.size() == strides.size());
     std::swap(repeats[index1], repeats[index2]);
     strides.clear();
-    ge::Expression tmpe_stride = kSymbolOne;
+    ge::Expression temp_stride = kSymbolOne;
     for (size_t i = axis.size(); i > 0U; --i) {
       if (repeats[i - 1U] == kSymbolOne) {
         strides.insert(strides.begin(), kSymbolZero);
       } else {
-        strides.insert(strides.begin(), tmpe_stride);
-        tmpe_stride = repeats[i - 1U] * tmpe_stride;
+        strides.insert(strides.begin(), temp_stride);
+        temp_stride = repeats[i - 1U] * temp_stride;
       }
     }
   } else {
@@ -187,6 +188,7 @@ inline Status UpdateTensorInfoAfterInsertTranspose(const NodePtr &node,
       const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(peer_out_anchor);
       auto peer_out_node = peer_out_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(peer_out_node);
       GE_ASSERT_SUCCESS(UpdateTensorInfoAfterInsertTranspose(peer_out_node, transpose_info, updated_tensor_info_nodes,
                                                              is_only_update_cur_node));
     }
@@ -225,6 +227,7 @@ inline Status CheckAllInputsHaveTranspose(
     const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(peer_out_anchor);
     const auto peer_out_node = peer_out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_out_node);
 
     GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(peer_out_anchor, load_nodes));
     if (load_nodes.empty()) {
@@ -267,7 +270,7 @@ inline Status FindAndInsertTranspose(
 
   // 第三步：根据检查结果决定处理路径
   if (is_all_transpose_load) { // 当前节点前序load全为transpose，做插入transpose处理
-    GE_ASSERT_TRUE(transpose_info.size() > 0U);
+    GE_ASSERT_TRUE(!transpose_info.empty());
     auto it = fallback_node_to_transpose_info.find(node);
     // 1、此输入有store不带transpose，在store前面插transpose；或者此输入非store节点，在此节点后插入transpose
     if (it == fallback_node_to_transpose_info.end()) {
@@ -280,7 +283,7 @@ inline Status FindAndInsertTranspose(
       // 1.3、标记transpose为查找过的节点，避免输出多引用场景重复插
       std::vector<NodePtr> peer_in_nodes;
       GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
-      GE_ASSERT_TRUE(peer_in_nodes.size() > 0U);
+      GE_ASSERT_TRUE(!peer_in_nodes.empty());
       found_nodes.insert(peer_in_nodes[0]);
       // 1.4、把当前节点前面的节点都（data、load、cast、scalar、store除外）递归重新刷轴
       GE_ASSERT_SUCCESS(UpdatePreOutNodeTensorInfo(node, transpose_info, updated_tensor_info_nodes, false));
@@ -298,6 +301,7 @@ inline Status FindAndInsertTranspose(
       const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(peer_out_anchor);
       const auto peer_out_node = peer_out_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(peer_out_node);
       GE_ASSERT_SUCCESS(FindAndInsertTranspose(asc_graph, peer_out_node, fallback_node_to_transpose_info,
                                                updated_tensor_info_nodes, found_nodes));
     }

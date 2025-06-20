@@ -1273,6 +1273,7 @@ Status BackendUtils::GetNodeFusedGraph(const NodePtr &node, ComputeGraphPtr &fus
     auto asc_graph = GetNodeFusedAscGraph(node);
     GE_ASSERT_NOTNULL(asc_graph);
     fused_graph = AscGraphUtils::GetComputeGraph(*asc_graph);
+    GE_ASSERT_NOTNULL(fused_graph);
     GE_ASSERT_SUCCESS(AddInputOutputNodesForAscGraph(fused_graph));
   } else {
     return FAILED;

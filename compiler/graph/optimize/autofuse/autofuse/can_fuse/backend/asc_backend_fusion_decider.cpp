@@ -79,11 +79,12 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   ComputeGraphPtr graph2;
   NodeFuseInfo node_fuse_info;
   GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
-  const auto &orgin_graph = node1->GetOwnerComputeGraph();
+  const auto &origin_graph = node1->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(origin_graph);
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
   GELOGI("AscBackendGraphFuse: before fuse fusedAscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
-         orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+         origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
@@ -99,9 +100,9 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   AutofuseUtils::DumpGraphToOnnx(*merged_graph, kCanFuseDir, new_node->GetName() + "_CanFuseLoopMerge");
 
   GELOGI("AscBackendGraphFuse: after fuse fusedAscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
-         orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+         origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*orgin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
+  AutofuseUtils::DumpGraphToOnnx(*origin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
                                  "_CanFuseFusedAscBackendInnerAfter");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
@@ -200,7 +201,7 @@ Status AscBackendFusionDecider::UpdateAscGraph(const ComputeGraphPtr &subgraph,
     GE_ASSERT_SUCCESS(update_exec_order(subgraph2_nodes, max_topo_id));
   } else {
     // 水平融合先做topo默认排序, 和后端排序统一
-    subgraph->TopologicalSorting();
+    GE_ASSERT_GRAPH_SUCCESS(subgraph->TopologicalSorting());
   }
   return SUCCESS;
 }
@@ -222,7 +223,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
 
   // 把子图2上的input node加入到子图1中，为了保序
   for (const auto &subgraph2_input_node : subgraph2_input_nodes) {
-    subgraph1->AddInputNode(subgraph2_input_node);
+    GE_ASSERT_NOTNULL(subgraph1->AddInputNode(subgraph2_input_node));
   }
 
   for (const auto &node : subgraph2_nodes) {
@@ -230,7 +231,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
     if (BackendUtils::IsInputNode(node)) {
       continue;
     }
-    subgraph1->AddNode(node);
+    GE_ASSERT_NOTNULL(subgraph1->AddNode(node));
   }
   std::vector<NodePtr> del_data_nodes;
   std::vector<NodePtr> del_output_and_store_nodes;
@@ -461,7 +462,7 @@ Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const N
   }
   auto data_out_anchor = data_node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(data_out_anchor);
-  for (auto data_out_anchor_peer : data_out_anchor->GetPeerInDataAnchors()) {
+  for (const auto &data_out_anchor_peer : data_out_anchor->GetPeerInDataAnchors()) {
     GE_ASSERT_NOTNULL(data_out_anchor_peer);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceEdgeSrc(data_out_anchor, data_out_anchor_peer, in_anchor_peer));
   }
@@ -481,12 +482,13 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const 
     std::vector<ge::NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
     std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) const {
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
-    // 把data的输出achor和netoutput的peer out anchor replace
+    // 把data的输出anchor和netoutput的peer out anchor replace
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.first) < outputs.size(), " size %zu VS size %zu.",
                    subgraph_link.first, outputs.size());
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.second) < inputs.size(), " size %zu VS size %zu.",
                    subgraph_link.second, inputs.size());
     auto output_node = outputs.at(subgraph_link.first);
+    GE_ASSERT_NOTNULL(output_node);
     auto output_in_anchor = output_node->GetInDataAnchor(0);
     GE_ASSERT_NOTNULL(output_in_anchor);
     auto output_in_anchor_peer = output_in_anchor->GetPeerOutAnchor();
@@ -520,7 +522,7 @@ Status AscBackendFusionDecider::LinkSubGraphNode(const NodePtr &subgraph_netoutp
                                                  const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map,
                                                  std::vector<NodePtr> &del_data_nodes) const {
   for (const auto &subgraph_link : subgraph_link_map) {
-    // 把data的输出achor和netoutput的peer out anchor replace
+    // 把data的输出anchor和netoutput的peer out anchor replace
     auto netoutput_in_anchor = subgraph_netoutput->GetInDataAnchor(subgraph_link.first);
     GE_ASSERT_NOTNULL(netoutput_in_anchor);
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.second) < inputs.size(), "size %zu VS size %zu.",
@@ -542,7 +544,7 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
 
   // 把子图2上的input node加入到子图1中，为了保序
   for (const auto &subgraph2_input_node : subgraph2_input_nodes) {
-    subgraph1->AddInputNode(subgraph2_input_node);
+    GE_ASSERT_NOTNULL(subgraph1->AddInputNode(subgraph2_input_node));
   }
 
   auto subgraph1_netoutput = subgraph1->GetOrUpdateNetOutputNode();
@@ -555,7 +557,7 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
     if (BackendUtils::IsInputNode(node)) {
       continue;
     }
-    subgraph1->AddNode(node);
+    GE_ASSERT_NOTNULL(subgraph1->AddNode(node));
   }
   std::vector<NodePtr> del_data_nodes;
   if (!node_fuse_info.GetHasSliceVertical()) {
@@ -830,9 +832,9 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
   ComputeGraphPtr merged_graph;
-  const auto &orgin_graph = node1->GetOwnerComputeGraph();
+  const auto &origin_graph = node1->GetOwnerComputeGraph();
   GELOGI("AscBackendGraphFuse: before fuse origin graph: %s, fuse node: %s(%s) and %s(%s).",
-         orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+         origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
@@ -875,9 +877,9 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
     dump_name = "_CanFuseLoopMerge";
   }
   GELOGI("AscBackendGraphFuse: after fuse origin graph: %s, fuse node: %s(%s) and %s(%s) to %s(%s).",
-         orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+         origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*orgin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
+  AutofuseUtils::DumpGraphToOnnx(*origin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
                                  "_CanFuseOriginAfter");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   AutofuseUtils::DumpGraphToOnnx(*merged_graph, kCanFuseDir, new_node->GetName() + dump_name);

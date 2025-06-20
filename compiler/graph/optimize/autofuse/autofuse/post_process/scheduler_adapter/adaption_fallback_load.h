@@ -233,7 +233,7 @@ inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_nod
                                     ViewOpAttrInfo &attr_info) {
   auto &broadcast_info = attr_info.broadcast_info;
   if (broadcast_info.empty()) {
-    GELOGI("node %s %s dont't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
+    GELOGI("node %s %s don't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
            load_node->GetType().c_str(), asc_graph.GetName().c_str());
     return SUCCESS;
   }
@@ -323,7 +323,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
                                     ViewOpAttrInfo &attr_info) {
   auto &transpose_info = attr_info.transpose_info;
   if (transpose_info.empty()) {
-    GELOGI("node %s %s dont't need to add transpose node in graph %s.", node->GetName().c_str(),
+    GELOGI("node %s %s don't need to add transpose node in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), asc_graph.GetName().c_str());
     return SUCCESS;
   }
@@ -421,7 +421,7 @@ inline Status GeFallback(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
 inline Status CreateAndUpdateBroadcastNodeInfo(AscGraph &asc_graph, const NodePtr &node,
                                                NodePtr &connect_node, TensorInfo &tensor_info) {
   const std::vector<int64_t> &broadcast_info = tensor_info.broadcast_info;
-  GE_ASSERT_TRUE(broadcast_info.size() > 0U);
+  GE_ASSERT_TRUE(!broadcast_info.empty());
   for (auto index = 0U; index < broadcast_info.size(); index++) {
     const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index);
     GE_ASSERT_NOTNULL(b_node);

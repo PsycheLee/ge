@@ -14,6 +14,7 @@
 #include <string>
 #include <sstream>
 #include <unordered_set>
+#include <limits>
 
 #include "common/autofuse_base_type.h"
 
@@ -61,7 +62,7 @@ class AutoFuseConfig {
  public:
   struct FusionStrategySolverConfig {
     uint32_t max_fuse_rounds = 10U;           // 尝试融合的最大次数
-    int64_t max_proximity = 64;               // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
+    int64_t max_proximity = std::numeric_limits<int64_t>::max();  // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
     uint64_t max_fusion_size = 64U;           // 融合节点里原始节点最大个数
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
     uint32_t max_op_name_len = 140U;          // ascbackend和fusedascbackend节点名最大长度

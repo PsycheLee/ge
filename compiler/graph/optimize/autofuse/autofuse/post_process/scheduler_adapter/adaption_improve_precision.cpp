@@ -110,7 +110,7 @@ Status IsNeedInsertCastBeforeOther(const AscGraph &asc_graph, const NodePtr &oth
       if (IsLowPrecisionDataType(peer_output_tensor_desc->GetDataType())) {
         need_insert = true;
         input_idxs.push_back(idx);
-        GELOGD("node %s %s in graph %s, has node %s %s(dtype %s) infront of it, need to insert cast",
+        GELOGD("node %s %s in graph %s, has node %s %s(dtype %s) in front of it, need to insert cast",
                other_node->GetNamePtr(), other_node->GetTypePtr(), asc_graph.GetName().c_str(),
                peer_out_node->GetNamePtr(), peer_out_node->GetTypePtr(),
                TypeUtils::DataTypeToSerialString(peer_output_tensor_desc->GetDataType()).c_str());
@@ -126,14 +126,14 @@ Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &sto
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(store_node, peer_out_node, 0));
 
   if (peer_out_node->GetType() == kCastType) {
-    GELOGI("node %s %s in graph %s, has cast infront of it, does not need to insert cast", store_node->GetNamePtr(),
+    GELOGI("node %s %s in graph %s, has cast in front of it, does not need to insert cast", store_node->GetNamePtr(),
            store_node->GetTypePtr(), asc_graph.GetName().c_str());
     need_insert = false;
     return SUCCESS;
   }
   // store前面直连load，不做处理
   if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
-    GELOGI("node %s %s in graph %s, has load infront of it, does not need to insert cast", store_node->GetNamePtr(),
+    GELOGI("node %s %s in graph %s, has load in front of it, does not need to insert cast", store_node->GetNamePtr(),
            store_node->GetTypePtr(), asc_graph.GetName().c_str());
     need_insert = false;
     return SUCCESS;
@@ -148,7 +148,7 @@ Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &sto
   // store前序节点datatype不是float（非被改为float 或者 非本身是float），不需要插cast
   if ((peer_output_tensor_desc->GetDataType() != DT_FLOAT)) {
     GELOGI(
-        "node %s %s dtype is %s, it has node %s %s dtype is %s infront of it in graph %s, "
+        "node %s %s dtype is %s, it has node %s %s dtype is %s in front of it in graph %s, "
         "does not need to insert cast",
         store_node->GetNamePtr(), store_node->GetTypePtr(),
         TypeUtils::DataTypeToSerialString(store_output_tensor_desc->GetDataType()).c_str(), peer_out_node->GetNamePtr(),
@@ -198,9 +198,11 @@ Status ConstructAndInsertCastNode(AscGraph &asc_graph, const NodePtr &peer_in_no
 }
 
 Status UpdateNodeInfo(const AscGraph &asc_graph, const NodePtr &c_node, const NodePtr &peer_in_node) {
+  GE_ASSERT_NOTNULL(c_node->GetOpDesc());
   const auto c_node_attr = c_node->GetOpDesc()->GetOrCreateAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(c_node_attr);
 
+  GE_ASSERT_NOTNULL(peer_in_node->GetOpDesc());
   const auto peer_in_node_attr = peer_in_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(peer_in_node_attr);
 
@@ -315,6 +317,7 @@ Status InsertCastToIncreasePrecision(AscGraph &asc_graph, const NodePtr &load_no
 
   GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, load_node, 1));
   auto c_node = CreateCastNode(asc_graph, load_node);
+  GE_ASSERT_NOTNULL(c_node);
   GE_ASSERT_SUCCESS(InsertNodeAfterLoadNode(load_node, c_node));
   GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, load_node, true));
   GE_ASSERT_SUCCESS(UpdateCastNodeInfo(c_node, load_node));
@@ -334,7 +337,7 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
   if (IsNodeTypeInPeerInNodes(kCastType, peer_in_nodes) || IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes) ||
       !(output_tensor_desc->GetDataType() == DT_FLOAT16 || output_tensor_desc->GetDataType() == DT_BF16)) {
-    GELOGI("node %s %s output dtype %s, does't need change from DT_FLOAT16 or DT_BF16 to DT_FLOAT.",
+    GELOGI("node %s %s output dtype %s, doesn't need change from DT_FLOAT16 or DT_BF16 to DT_FLOAT.",
            node->GetName().c_str(), node->GetType().c_str(),
            TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
     return SUCCESS;
@@ -417,7 +420,7 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
 bool IsInBlackList1(const NodePtr &node) {
   auto node_type = node->GetType();
   auto it = kBlackList1.find(node_type);
-  return (it != kBlackList1.end()) ? true : false;
+  return (it != kBlackList1.end());
 }
 
 // 外部配置的黑名单
@@ -523,14 +526,14 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
 Status PrintImprovePrecisionBlacklist2() {
   const auto &blacklist2 = AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
   if (blacklist2.empty()) {
-    GELOGI("improve precision balcklist is empty");
+    GELOGI("improve precision blacklist is empty");
     return SUCCESS;
   }
   std::stringstream ss;
   for (const auto &str : blacklist2) {
     ss << str << " ";
   }
-  GELOGI("improve precision balcklist: %s", ss.str().c_str());
+  GELOGI("improve precision blacklist: %s", ss.str().c_str());
   return SUCCESS;
 }
 }  // namespace

@@ -16,13 +16,13 @@ namespace ge {
 namespace asc_adapt {
 inline Status UpdateStridesByReapeats(const std::vector<ge::Expression> &repeats,
                                       std::vector<ge::Expression> &strides) {
-  ge::Expression tmpe_stride = kSymbolOne;
+  ge::Expression temp_stride = kSymbolOne;
   for (size_t i = repeats.size(); i > 0U; --i) {
     if (repeats[i - 1U] == kSymbolOne) {
       strides.insert(strides.begin(), kSymbolZero);
     } else {
-      strides.insert(strides.begin(), tmpe_stride);
-      tmpe_stride = repeats[i - 1U] * tmpe_stride;
+      strides.insert(strides.begin(), temp_stride);
+      temp_stride = repeats[i - 1U] * temp_stride;
     }
   }
   return SUCCESS;
@@ -92,7 +92,7 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
       axis_idx_to_complete.push_back(i);
     }
   }
-  // slice 的 stride 不连续,不能刷srides
+  // slice 的 stride 不连续,不能刷strides
   if (node->GetType() == kLoadType) {
     GELOGD("after update attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
@@ -154,7 +154,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
       }
       continue;
     }
-    if ((tensor_attr->axis.size() == 0U) && (node->GetType() != kDataType)) {
+    if ((tensor_attr->axis.empty()) && (node->GetType() != kDataType)) {
       // 当前节点的轴信息为空，则需要根据前一个节点的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
       GE_ASSERT_SUCCESS(UpdateTensorAttrsIfEmpty(node, tensor_attr, axis, repeats));
       continue;
@@ -250,7 +250,7 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
   for (auto idx = 0U; idx < size_t; idx++) {
     const auto &axis_info = graph_attr->axis[idx];
     if (axis_info->size == kSymbolOne) {
-      // 有transpoose节点，transpose节点可能改变该轴的index，所以不能直接用index，需要用axis id
+      // 有transpose节点，transpose节点可能改变该轴的index，所以不能直接用index，需要用axis id
       graph_invalid_axis_id.push_back(axis_info->id);
     }
   }
