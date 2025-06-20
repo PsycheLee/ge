@@ -77,6 +77,7 @@ std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult& fused
 
   ss << "#include <stdexcept>" << std::endl;
   ss << "#include <sstream>" << std::endl;
+  ss << "#include <cmath>" << std::endl;
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << "#include \"register/op_def_registry.h\"" << std::endl;

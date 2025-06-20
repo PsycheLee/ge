@@ -3,6 +3,8 @@
 #include <memory>
 #include <map>
 #include <cstring>
+#include <vector>
+#include <string.h>
 
 #define BEGIN_TILING_DATA_DEF(struct_name)         \
 class struct_name : public TilingDef {
@@ -31,8 +33,61 @@ struct CharPtrCmp {
     return strcmp(strLeft, strRight) < 0;
   }
 };
+class FieldInfo {
+public:
+  FieldInfo(const char *dtype, const char *name)
+      : dtype_(dtype), name_(name), classType_("0") {}
+  FieldInfo(const char *dtype, const char *name, size_t arrSize)
+      : dtype_(dtype), name_(name), arrSize_(arrSize), classType_("1") {}
+  FieldInfo(const char *dtype, const char *name, const char *structType,
+            size_t structSize)
+      : dtype_(dtype), name_(name), structType_(structType), structSize_(structSize), classType_("2") {}
 
-class TilingDef {};
+public:
+  const char *dtype_;
+  const char *name_;
+  size_t arrSize_;
+  const char *structType_;
+  size_t structSize_;
+  const char *classType_;
+};
+
+class TilingDef {
+  public:
+  ~TilingDef()
+  {
+    if (!inited_data_ptr && data_ptr_ != nullptr) {
+      delete[] data_ptr_;
+    }
+    data_ptr_ = nullptr;
+    class_name_ = nullptr;
+  }
+  void SaveToBuffer(void *pdata, size_t capacity) const {
+    if (inited_data_ptr) {
+      return;
+    }
+    // copy tilingdata to buffer without struct tiling data.
+    memcpy(pdata, data_ptr_, data_size_);
+  }
+  std::vector<FieldInfo> GetFieldInfo() const;
+  const char *GetTilingClassName() const;
+  size_t GetDataSize() const;
+  void SetDataPtr(void *dataPtr);
+  void CheckAlignAndGenPlaceHolder(const char *name, size_t typeSize);
+protected:
+  void InitData();
+  void GeLogError(const std::string& str) const;
+  // dtype, name
+  std::vector<FieldInfo> field_info_;
+  uint8_t *data_ptr_ = nullptr;
+  size_t data_size_ = 0;
+  const char *class_name_;
+  std::vector<std::pair<void *, size_t>> saveBufferPtr;
+  size_t struct_size_ = 0;
+  bool inited_data_ptr = false;
+  uint32_t feature_bit_flag = 0;
+  uint8_t reserved_buf[128] = {0};
+};
 
 using TilingDataConstructor = std::shared_ptr<TilingDef> (*)();
 
@@ -58,5 +113,4 @@ private:
   };                                                                                                                   \
   static class_name g_##op_type##class_name##init;                                                                     \
   static op_type##class_name##Helper g_tilingdata_##op_type##class_name##helper;
-
 #endif             

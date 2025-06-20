@@ -9,53 +9,24 @@ using namespace ascgen_utils;
 codegen::TilingData::TilingData(const std::string &kernel, const std::string &name_class)
     : class_name(name_class), kernel_name(kernel){}
 
-std::string codegen::TilingData::transposeApiTilingData = {
-        "#ifndef AUTO_FUSE_DEVICE\n"
-        "namespace optiling {\n"
-        "struct ConfusionTransposeTiling {\n"
-        "uint32_t param0;\n"
-        "uint32_t param1;\n"
-        "uint32_t param2;\n"
-        "uint32_t param3;\n"
-        "uint32_t param4;\n"
-        "uint32_t param5;\n"
-        "uint32_t param6;\n"
-        "uint32_t param7;\n"
-        "uint32_t param8;\n"
-        "uint32_t param9;\n"
-        "uint32_t param10;\n"
-        "uint32_t param11;\n"
-        "uint32_t param12;\n"
-        "uint32_t param13;\n"
-        "uint32_t param14;\n"
-        "uint32_t param15;\n"
-        "uint32_t param16;\n"
-        "uint32_t param17;\n"
-        "};\n"
-        "};\n"
-        "#endif\n"
-};
-
 std::string codegen::TilingData::macros_and_includes = { // 不却分是否const
     "#include <stdint.h>\n"
-    "#ifdef AUTO_FUSE_DEVICE\n"
-    "#include \"kernel_operator.h\"\n"
-    "#endif\n"
-    "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
+    "#include \"kernel_tiling/kernel_tiling.h\"\n"
+    "#define BEGIN_TILING_DATA_DEF_T(name) struct name {\n"
+    "#define TILING_DATA_FIELD_DEF_T(type, name) \\\n"
     "  type name; \\\n"
     "  inline void set_##name(type value) { name = value; } \\\n"
     "  inline type get_##name() { return name; } \\\n"
     "  inline type* get_addr_##name() {return &name;}\n"
-    "#define END_TILING_DATA_DEF };\n"
-    "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
+    "#define END_TILING_DATA_DEF_T };\n"
+    "#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"};
 
 std::string codegen::TilingData::common_tiling_filed = { // 非const模式
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);"};
+    "  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);\n"
+    "  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);\n"
+    "  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);\n"
+    "  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);"};
 
 std::string codegen::TilingData::GenGenTlingDataFieldConstDefFunc(std::string &field_name) {
   std::stringstream ss;
@@ -97,11 +68,11 @@ std::string codegen::TilingData::GetCommonTilingField(bool is_group,
     if (is_group || ((fused_schedule_result.node_idx_to_scheduled_results.size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0].size() == 1) &&
         (fused_schedule_result.node_idx_to_scheduled_results[0][0].schedule_groups.size() == 1))) {
-      ss << "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);";
+      ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);";
       return ss.str();
     }
     for (int i = 0;i < fused_schedule_result.node_idx_to_scheduled_results.size();i++){
-      ss << "  TILING_DATA_FIELD_DEF(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
+      ss << "  TILING_DATA_FIELD_DEF_T(uint32_t, " << "graph" << std::to_string(i) << "_tiling_key);";
       if (i < (fused_schedule_result.node_idx_to_scheduled_results.size() - 1U)) {
         ss << std::endl;
       }
@@ -152,7 +123,6 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
   ss << "#ifndef __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << "#define __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << macros_and_includes;
-  ss << transposeApiTilingData;
   ss << std::endl;
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
@@ -195,13 +165,13 @@ std::string codegen::TilingData::Generate(const ascir::FusedScheduledResult& fus
 std::string codegen::TilingData::ClassBegin(
   const std::string& begin_kernel_name, const std::string& begin_class_name) const {
   std::stringstream ss;
-  ss << "BEGIN_TILING_DATA_DEF(" << begin_kernel_name << begin_class_name << ")";
+  ss << "BEGIN_TILING_DATA_DEF_T(" << begin_kernel_name << begin_class_name << ")";
   return ss.str();
 }
 
 std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size) const {
   std::stringstream ss;
-  ss << "TILING_DATA_FIELD_DEF(uint32_t, " << std::string(size.expr.Str().get()) << ");";
+  ss << "TILING_DATA_FIELD_DEF_T(uint32_t, " << std::string(size.expr.Str().get()) << ");";
   return ss.str();
 }
 
@@ -222,13 +192,13 @@ std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size) {
 std::string codegen::TilingData::StructDataFiledDefine(
   const std::string& type_name, const std::string& filed_name) const {
   std::stringstream ss;
-  ss << "TILING_DATA_FIELD_DEF_STRUCT(" << type_name << ", " << filed_name << ");";
+  ss << "TILING_DATA_FIELD_DEF_T_STRUCT(" << type_name << ", " << filed_name << ");";
   return ss.str();
 }
 
 std::string codegen::TilingData::ClassEnd() const {
   std::stringstream ss;
-  ss << "END_TILING_DATA_DEF;";
+  ss << "END_TILING_DATA_DEF_T;";
   return ss.str();
 }
 
@@ -249,9 +219,9 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
   std::stringstream ss;
   // transpose api tiling data包含的字段：
   // param0, param1, param2, ... param17
-  std::vector<std::string>  params = {"param_1", "param_2", "param_3", "param_4", "param_5", "param_6", "param_7",
-    "param_8", "param_9", "param_10", "param_11", "param_12", "param_13", "param_14", "param_15", "param_16",
-    "param_17"};
+  std::vector<std::string>  params = {"param1", "param2", "param3", "param4", "param5", "param6", "param7",
+    "param8", "param9", "param10", "param11", "param12", "param13", "param14", "param15", "param16",
+    "param17"};
 
   bool is_first = true;
   for (auto &param : params) {
@@ -290,13 +260,8 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
         std::string host_api_tiling_data_def = this->ConstApiTilingDataFiledDefine(device_type_name, field_name, node);
         ss << "  " << host_api_tiling_data_def << std::endl;
       } else {
-        ss << "  #ifndef AUTO_FUSE_DEVICE" << std::endl;
-        std::string host_api_tiling_data_def = this->StructDataFiledDefine(host_type_name, field_name);
-        ss << "  " << host_api_tiling_data_def << std::endl;
-        ss << "  #else" << std::endl;
         std::string dev_api_tiling_data_def = this->StructDataFiledDefine(device_type_name, field_name);
         ss << "  " << dev_api_tiling_data_def << std::endl;
-        ss << "  #endif" << std::endl;
         }
       ConstTilingDataFieldPopBack();
     }

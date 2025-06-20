@@ -57,7 +57,9 @@ file(GLOB DEPENDS
 add_executable(att_st
         ${DEPENDS}
         ${SOURCES}
-        )
+        testcase/lib/transpose/confusion_transpose_tilingdata.h
+        testcase/kernel_tiling/kernel_tiling.h
+)
 target_link_directories(att_st PRIVATE ${ASCEND_INSTALL_LIB_PATH})
 target_include_directories(att_st PRIVATE
         testcase

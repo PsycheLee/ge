@@ -113,60 +113,36 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
 
   FusedScheduledResult fused_schedule_result;
   auto tiling_data_code = codegen.GenerateTilingData(fused_schedule_result);
-  EXPECT_EQ(tiling_data_code, string{
-    "#ifndef __Autofuse_Tiling_Data_H__\n"
-    "#define __Autofuse_Tiling_Data_H__\n"
-    "#include <stdint.h>\n"
-    "#ifdef AUTO_FUSE_DEVICE\n"
-    "#include \"kernel_operator.h\"\n"
-    "#endif\n"
-    "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-    "  type name; \\\n"
-    "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; } \\\n"
-    "  inline type* get_addr_##name() {return &name;}\n"
-    "#define END_TILING_DATA_DEF };\n"
-    "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-    "  struct_type filed_name;\n"
-    "#ifndef AUTO_FUSE_DEVICE\n"
-    "namespace optiling {\n"
-    "struct ConfusionTransposeTiling {\n"
-    "uint32_t param0;\n"
-    "uint32_t param1;\n"
-    "uint32_t param2;\n"
-    "uint32_t param3;\n"
-    "uint32_t param4;\n"
-    "uint32_t param5;\n"
-    "uint32_t param6;\n"
-    "uint32_t param7;\n"
-    "uint32_t param8;\n"
-    "uint32_t param9;\n"
-    "uint32_t param10;\n"
-    "uint32_t param11;\n"
-    "uint32_t param12;\n"
-    "uint32_t param13;\n"
-    "uint32_t param14;\n"
-    "uint32_t param15;\n"
-    "uint32_t param16;\n"
-    "uint32_t param17;\n"
-    "};\n"
-    "};\n"
-    "#endif\n"
-    "\n"
-    "BEGIN_TILING_DATA_DEF(AutofuseTilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "struct AutofuseTilingDataPerf {\n"
-    "  AutofuseTilingData tiling_data;\n"
-    "  double best_perf;\n"
-    "};\n"
-    "#endif\n"
-    });
+  std::cout << tiling_data_code << std::endl;
+  const std::string test_res = R"rawliteral(#ifndef __Autofuse_Tiling_Data_H__
+#define __Autofuse_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(AutofuseTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+
+END_TILING_DATA_DEF_T;
+
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(tiling_data_code, test_res);
 }
 
 TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
@@ -213,6 +189,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   auto tiling_code = codegen.GenerateTiling(fused_schedule_result, shape_info);
   std::string expect_code = R"(#include <stdexcept>
 #include <sstream>
+#include <cmath>
 #include "autofuse_tiling_data.h"
 #ifndef __CCE_KT_TEST__
 #include "register/op_def_registry.h"

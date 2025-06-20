@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <vector>
 #include "register/tilingdata_base.h"
-#include "lib/tiling_api.h"
+#include "kernel_tiling/kernel_tiling.h"
 namespace optiling {
 
 BEGIN_TILING_DATA_DEF(graph_normalTilingData)
@@ -87,7 +87,7 @@ TILING_DATA_FIELD_DEF(uint32_t, BUF2)
 TILING_DATA_FIELD_DEF(uint32_t, tiling_key)
 
 // Tranpose API Tiling结构体
-TILING_DATA_FIELD_DEF_STRUCT(optiling::ConfusionTransposeTiling, transpose_tilingData_0)
+TILING_DATA_FIELD_DEF_STRUCT(ConfusionTransposeTiling, transpose_tilingData_0)
 
 END_TILING_DATA_DEF
 REGISTER_TILING_DATA_CLASS(Transpose, graph_normalTilingData)

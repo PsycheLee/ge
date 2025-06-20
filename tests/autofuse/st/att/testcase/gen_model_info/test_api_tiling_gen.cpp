@@ -397,6 +397,11 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (attTilingDataGenFlag == 1) {
     auto ret = std::system(
@@ -486,6 +491,11 @@ TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {
   /* 拷贝tiling_api.h */
   ret = std::system(
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -579,6 +589,11 @@ TEST_F(TestApiTilingGen, gen_transpose021_api_tiling_success) {
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
@@ -668,6 +683,11 @@ TEST_F(TestApiTilingGen, gen_transpose210_api_tiling_success) {
   /* 拷贝tiling_api.h */
   ret = std::system(
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -761,6 +781,11 @@ TEST_F(TestApiTilingGen, gen_transpose0213_api_tiling_success) {
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
@@ -852,6 +877,11 @@ TEST_F(TestApiTilingGen, gen_transpose2103_api_tiling_success) {
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
   if (1 == attTilingDataGenFlag) {
     auto ret = std::system(
@@ -941,6 +971,11 @@ TEST_F(TestApiTilingGen, gen_transpose0321_api_tiling_success) {
   /* 拷贝tiling_api.h */
   ret = std::system(
       std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/lib/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
 
   /* 如果使用生成的TilingData，将生成的TilingData保存到tests目录下，如果使用现有头文件，将头文件拷贝到当前目录 */
@@ -1051,6 +1086,10 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
   EXPECT_EQ(ret, 0);
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp flash_softmax_tiling_func.cpp -o tiling_func_main_softmax -I ./ "
       "-DSTUB_LOG");
@@ -1144,6 +1183,10 @@ TEST_F(TestApiTilingGen, gen_mat_mul_tiling_success) {
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  /* 拷贝kernel_tiling.h */
+  ret = std::system(
+      std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/kernel_tiling/ ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   ret = std::system(
       "g++ tiling_func_main_transpose.cpp mat_mul_tiling_func.cpp -o tiling_func_main_mat_mul -I ./ "

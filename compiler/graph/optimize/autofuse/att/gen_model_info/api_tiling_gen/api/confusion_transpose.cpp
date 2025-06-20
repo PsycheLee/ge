@@ -33,12 +33,12 @@ void GetConfusionTransposeOnlyTilingInfo(const ge::Shape &srcShape, const uint32
   uint32_t stride = height * blockSize * typeSize / ONE_BLK_SIZE;
   uint32_t repeat = width / blockSize;
 
-  tiling.param0 = blockSize;
-  tiling.param1 = height;
-  tiling.param2 = width;
-  tiling.param3 = highBlock;
-  tiling.param4 = stride;
-  tiling.param5 = repeat;
+  tiling.set_param0(blockSize);
+  tiling.set_param1(height);
+  tiling.set_param2(width);
+  tiling.set_param3(highBlock);
+  tiling.set_param4(stride);
+  tiling.set_param5(repeat);
 }
 )";
 }
@@ -80,13 +80,13 @@ void GetConfusionTranspose102TilingInfo(const ge::Shape &srcShape, const uint32_
     uint32_t thirdDimDstStride = lastDimAlign;
     uint32_t thirdDimCnt = shapeDims[0];
 
-    tiling.param0 = blockLen;
-    tiling.param1 = blockCount;
-    tiling.param2 = srcStride;
-    tiling.param3 = dstStride;
-    tiling.param4 = thirdDimSrcStride;
-    tiling.param5 = thirdDimDstStride;
-    tiling.param6 = thirdDimCnt;
+    tiling.set_param0(blockLen);
+    tiling.set_param1(blockCount);
+    tiling.set_param2(srcStride);
+    tiling.set_param3(dstStride);
+    tiling.set_param4(thirdDimSrcStride);
+    tiling.set_param5(thirdDimDstStride);
+    tiling.set_param6(thirdDimCnt);
 }
 )";
 }
@@ -114,16 +114,16 @@ std::string GetTransposeNLast4DCommonPrefix(const std::string &funcName) {
 
 std::string GetTransposeNLast4DCommonSuffix() {
   return R"(
-    tiling.param0 = blockLen;
-    tiling.param1 = blockCount;
-    tiling.param2 = srcStride;
-    tiling.param3 = dstStride;
-    tiling.param4 = thirdDimSrcStride;
-    tiling.param5 = thirdDimDstStride;
-    tiling.param6 = thirdDimCnt;
-    tiling.param7 = fourthDimSrcStride;
-    tiling.param8 = fourthDimDstStride;
-    tiling.param9 = fourthDimCnt;
+    tiling.set_param0(blockLen);
+    tiling.set_param1(blockCount);
+    tiling.set_param2(srcStride);
+    tiling.set_param3(dstStride);
+    tiling.set_param4(thirdDimSrcStride);
+    tiling.set_param5(thirdDimDstStride);
+    tiling.set_param6(thirdDimCnt);
+    tiling.set_param7(fourthDimSrcStride);
+    tiling.set_param8(fourthDimDstStride);
+    tiling.set_param9(fourthDimCnt);
 }
 )";
 }
@@ -179,13 +179,13 @@ std::string GetTranspose3DCommonSuffix() {
   return R"(
   uint32_t repeat = width / blockSize;
 
-  tiling.param0 = height;
-  tiling.param1 = width;
-  tiling.param2 = channel;
-  tiling.param3 = highBlock;
-  tiling.param4 = stride;
-  tiling.param5 = blockSize;
-  tiling.param6 = repeat;
+  tiling.set_param0(height);
+  tiling.set_param1(width);
+  tiling.set_param2(channel);
+  tiling.set_param3(highBlock);
+  tiling.set_param4(stride);
+  tiling.set_param5(blockSize);
+  tiling.set_param6(repeat);
 }
 )";
 }
@@ -224,14 +224,14 @@ void GetConfusionTranspose0321TilingInfo(const ge::Shape &srcShape, const uint32
   uint32_t stride = channel * height;  // channel * height
   uint32_t repeat = width / blockSize;
 
-  tiling.param0 = height;
-  tiling.param1 = width;
-  tiling.param2 = channel;
-  tiling.param3 = batch;
-  tiling.param4 = highBlock;
-  tiling.param5 = stride;
-  tiling.param6 = blockSize;
-  tiling.param7 = repeat;
+  tiling.set_param0(height);
+  tiling.set_param1(width);
+  tiling.set_param2(channel);
+  tiling.set_param3(batch);
+  tiling.set_param4(highBlock);
+  tiling.set_param5(stride);
+  tiling.set_param6(blockSize);
+  tiling.set_param7(repeat);
 }
 )";
 }
@@ -409,10 +409,15 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   const std::string field_name = ascgen_utils::GenValidName(node->GetName()) +
                                  "_tilingData_" + std::to_string(tiling_case_id);
 
+  /* 增加optiling:: ConfusionTransposeTiling函数调用 */
+  oss << "optiling::ConfusionTransposeTiling apiConfusionTransposeTiling;" << std::endl;
+
   // 添加函数调用
-  oss << "uint32_t stackBufferSize = 0;\n" << "GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, "
-      << GetSizeByDataType(input_tensor_attr.dtype) << ", static_cast<uint32_t>(transpose_type), tiling_data."
-      << field_name << ");\n";
+  oss << "uint32_t stackBufferSize = 0;" << std::endl;
+  oss << "GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, "
+      << GetSizeByDataType(input_tensor_attr.dtype) << ", static_cast<uint32_t>(transpose_type), apiConfusionTransposeTiling);\n";
+
+  oss << "apiConfusionTransposeTiling.SaveToBuffer((void *)&tiling_data." << field_name << ", sizeof(ConfusionTransposeTiling));" << std::endl;
 
   code_string = oss.str();
   return ge::SUCCESS;
@@ -427,6 +432,7 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
 #include <vector>
 #include <array>
 #include "graph/tensor.h"
+#include "lib/transpose/confusion_transpose_tilingdata.h"
 
 using graphStatus = uint32_t;
 const graphStatus GRAPH_FAILED = 0xFFFFFFFF;

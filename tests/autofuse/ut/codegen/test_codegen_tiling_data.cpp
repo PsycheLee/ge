@@ -12,16 +12,16 @@ class TestCodegenTilingData : public testing::Test, public codegen::TilingData {
 };
 
 TEST_F(TestCodegenTilingData, ClassBegin) {
-  EXPECT_EQ(this->ClassBegin("TestKernelTilingData", ""), "BEGIN_TILING_DATA_DEF(TestKernelTilingData)");
+  EXPECT_EQ(this->ClassBegin("TestKernelTilingData", ""), "BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)");
 }
 
 TEST_F(TestCodegenTilingData, ClassEnd) {
-  EXPECT_EQ(this->ClassEnd(), "END_TILING_DATA_DEF;");
+  EXPECT_EQ(this->ClassEnd(), "END_TILING_DATA_DEF_T;");
 }
 
 TEST_F(TestCodegenTilingData, DataFieldDefine) {
   ge::SizeVar s0(ge::Symbol("s0"));
-  EXPECT_EQ(this->DataFieldDefine(s0), "TILING_DATA_FIELD_DEF(uint32_t, s0);");
+  EXPECT_EQ(this->DataFieldDefine(s0), "TILING_DATA_FIELD_DEF_T(uint32_t, s0);");
 }
 
 TEST_F(TestCodegenTilingData, ClassRegister) {
@@ -50,65 +50,39 @@ TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingData) {
 
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  
-  EXPECT_EQ(this->Generate(fused_schedule_result), std::string{
-    "#ifndef __TestKernel_Tiling_Data_H__\n"
-    "#define __TestKernel_Tiling_Data_H__\n"
-    "#include <stdint.h>\n"
-    "#ifdef AUTO_FUSE_DEVICE\n"
-    "#include \"kernel_operator.h\"\n"
-    "#endif\n"
-    "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-    "  type name; \\\n"
-    "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; } \\\n"
-    "  inline type* get_addr_##name() {return &name;}\n"
-    "#define END_TILING_DATA_DEF };\n"
-    "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-    "  struct_type filed_name;\n"
-    "#ifndef AUTO_FUSE_DEVICE\n"
-    "namespace optiling {\n"
-    "struct ConfusionTransposeTiling {\n"
-    "uint32_t param0;\n"
-    "uint32_t param1;\n"
-    "uint32_t param2;\n"
-    "uint32_t param3;\n"
-    "uint32_t param4;\n"
-    "uint32_t param5;\n"
-    "uint32_t param6;\n"
-    "uint32_t param7;\n"
-    "uint32_t param8;\n"
-    "uint32_t param9;\n"
-    "uint32_t param10;\n"
-    "uint32_t param11;\n"
-    "uint32_t param12;\n"
-    "uint32_t param13;\n"
-    "uint32_t param14;\n"
-    "uint32_t param15;\n"
-    "uint32_t param16;\n"
-    "uint32_t param17;\n"
-    "};\n"
-    "};\n"
-    "#endif\n"
-    "\n"
-    "BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "using AutofuseTilingData = TestKernelTilingData;\n"
-    "struct AutofuseTilingDataPerf {\n"
-    "  AutofuseTilingData tiling_data;\n"
-    "  double best_perf;\n"
-    "};\n"
-    "#endif\n"
-  });
+  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
 }
 
 TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingDataWithTranspose) {
@@ -135,69 +109,40 @@ TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingDataWithTranspose) {
   schedule_results.push_back(schedule_result);
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->Generate(fused_schedule_result), std::string{
-    "#ifndef __TestKernel_Tiling_Data_H__\n"
-    "#define __TestKernel_Tiling_Data_H__\n"
-    "#include <stdint.h>\n"
-    "#ifdef AUTO_FUSE_DEVICE\n"
-    "#include \"kernel_operator.h\"\n"
-    "#endif\n"
-    "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-    "  type name; \\\n"
-    "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; } \\\n"
-    "  inline type* get_addr_##name() {return &name;}\n"
-    "#define END_TILING_DATA_DEF };\n"
-    "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-    "  struct_type filed_name;\n"
-    "#ifndef AUTO_FUSE_DEVICE\n"
-    "namespace optiling {\n"
-    "struct ConfusionTransposeTiling {\n"
-    "uint32_t param0;\n"
-    "uint32_t param1;\n"
-    "uint32_t param2;\n"
-    "uint32_t param3;\n"
-    "uint32_t param4;\n"
-    "uint32_t param5;\n"
-    "uint32_t param6;\n"
-    "uint32_t param7;\n"
-    "uint32_t param8;\n"
-    "uint32_t param9;\n"
-    "uint32_t param10;\n"
-    "uint32_t param11;\n"
-    "uint32_t param12;\n"
-    "uint32_t param13;\n"
-    "uint32_t param14;\n"
-    "uint32_t param15;\n"
-    "uint32_t param16;\n"
-    "uint32_t param17;\n"
-    "};\n"
-    "};\n"
-    "#endif\n"
-    "\n"
-    "BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
-    "  #ifndef AUTO_FUSE_DEVICE\n"
-    "  TILING_DATA_FIELD_DEF_STRUCT(optiling::ConfusionTransposeTiling, Transpose_tilingData_1);\n"
-    "  #else\n"
-    "  TILING_DATA_FIELD_DEF_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_1);\n"
-    "  #endif\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "using AutofuseTilingData = TestKernelTilingData;\n"
-    "struct AutofuseTilingDataPerf {\n"
-    "  AutofuseTilingData tiling_data;\n"
-    "  double best_perf;\n"
-    "};\n"
-    "#endif\n"
-  });
+  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+  TILING_DATA_FIELD_DEF_T_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_1);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
 }
 
 TEST_F(TestCodegenTilingData, SingleGroupGenerateConstTilingDataWithTranspose) {
@@ -224,328 +169,303 @@ TEST_F(TestCodegenTilingData, SingleGroupGenerateConstTilingDataWithTranspose) {
   schedule_results.push_back(schedule_result);
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->GenerateConst(fused_schedule_result), std::string{"std::string tiling_data_const_gen_result;\n"
-"AutofuseTilingData TilingDataValue;\n"
-"\n"
-"void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {\n"
-"  size_t pos = ori_str.find(old_sub_str);\n"
-"  if (pos != std::string::npos) {\n"
-"    ori_str.replace(pos, old_sub_str.length(), new_sub_str);\n"
-"  }\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_block_dim_field_DeclareFunc() {\n"
-"  uint32_t block_dim_v = TilingDataValue.block_dim;\n"
-"  std::string f_name = \"block_dim\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(block_dim_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_corenum_field_DeclareFunc() {\n"
-"  uint32_t corenum_v = TilingDataValue.corenum;\n"
-"  std::string f_name = \"corenum\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(corenum_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_ub_size_field_DeclareFunc() {\n"
-"  uint32_t ub_size_v = TilingDataValue.ub_size;\n"
-"  std::string f_name = \"ub_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(ub_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {\n"
-"  uint32_t hbm_size_v = TilingDataValue.hbm_size;\n"
-"  std::string f_name = \"hbm_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(hbm_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_tiling_key_field_DeclareFunc() {\n"
-"  uint32_t tiling_key_v = TilingDataValue.tiling_key;\n"
-"  std::string f_name = \"tiling_key\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(tiling_key_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_s0_field_DeclareFunc() {\n"
-"  uint32_t s0_v = TilingDataValue.s0;\n"
-"  std::string f_name = \"s0\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s0_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_s1_field_DeclareFunc() {\n"
-"  uint32_t s1_v = TilingDataValue.s1;\n"
-"  std::string f_name = \"s1\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s1_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_s2_field_DeclareFunc() {\n"
-"  uint32_t s2_v = TilingDataValue.s2;\n"
-"  std::string f_name = \"s2\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s2_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_1;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_2;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_3;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_4;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_5;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_6;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_7;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_8;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_9;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_10;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_11;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_12;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_13;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_14;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_15;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_16;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param_17;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"\n"
-"extern \"C\" const char* GenConstTilingData(char* config_file) {\n"
-"  uint32_t workspace_size;\n"
-"  uint32_t block_dim;\n"
-"  (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);\n"
-"  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_tiling_key_field_DeclareFunc_def = GenTilingDataValue_tiling_key_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_s0_field_DeclareFunc_def = GenTilingDataValue_s0_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_s1_field_DeclareFunc_def = GenTilingDataValue_s1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_s2_field_DeclareFunc_def = GenTilingDataValue_s2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc();\n"
-"\n"
-"  tiling_data_const_gen_result = R\"(#ifndef __TestKernel_Tiling_Data_H__\n"
-"#define __TestKernel_Tiling_Data_H__\n"
-"#include <stdint.h>\n"
-"#ifdef AUTO_FUSE_DEVICE\n"
-"#include \"kernel_operator.h\"\n"
-"#endif\n"
-"#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-"#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-"  type name; \\\n"
-"  inline void set_##name(type value) { name = value; } \\\n"
-"  inline type get_##name() { return name; } \\\n"
-"  inline type* get_addr_##name() {return &name;}\n"
-"#define END_TILING_DATA_DEF };\n"
-"#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-"  struct_type filed_name;\n"
-"#ifndef AUTO_FUSE_DEVICE\n"
-"namespace optiling {\n"
-"struct ConfusionTransposeTiling {\n"
-"uint32_t param0;\n"
-"uint32_t param1;\n"
-"uint32_t param2;\n"
-"uint32_t param3;\n"
-"uint32_t param4;\n"
-"uint32_t param5;\n"
-"uint32_t param6;\n"
-"uint32_t param7;\n"
-"uint32_t param8;\n"
-"uint32_t param9;\n"
-"uint32_t param10;\n"
-"uint32_t param11;\n"
-"uint32_t param12;\n"
-"uint32_t param13;\n"
-"uint32_t param14;\n"
-"uint32_t param15;\n"
-"uint32_t param16;\n"
-"uint32_t param17;\n"
-"};\n"
-"};\n"
-"#endif\n"
-"\n"
-"BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
-"  GenTilingDataValue_block_dim_field_DeclareFunc_def\n"
-"  GenTilingDataValue_corenum_field_DeclareFunc_def\n"
-"  GenTilingDataValue_ub_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_hbm_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_tiling_key_field_DeclareFunc_def\n"
-"  GenTilingDataValue_s0_field_DeclareFunc_def\n"
-"  GenTilingDataValue_s1_field_DeclareFunc_def\n"
-"  GenTilingDataValue_s2_field_DeclareFunc_def\n"
-"  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def};\n"
-"\n"
-"END_TILING_DATA_DEF;\n"
-"\n"
-"using AutofuseTilingData = TestKernelTilingData;\n"
-"struct AutofuseTilingDataPerf {\n"
-"  AutofuseTilingData tiling_data;\n"
-"  double best_perf;\n"
-"};\n"
-"#endif\n"
-")\";\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_block_dim_field_DeclareFunc_def\",GenTilingDataValue_block_dim_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_corenum_field_DeclareFunc_def\",GenTilingDataValue_corenum_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_ub_size_field_DeclareFunc_def\",GenTilingDataValue_ub_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_hbm_size_field_DeclareFunc_def\",GenTilingDataValue_hbm_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_tiling_key_field_DeclareFunc_def\",GenTilingDataValue_tiling_key_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_s0_field_DeclareFunc_def\",GenTilingDataValue_s0_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_s1_field_DeclareFunc_def\",GenTilingDataValue_s1_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_s2_field_DeclareFunc_def\",GenTilingDataValue_s2_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def\",GenTilingDataValue_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def);\n"
-"\n"
-"  return tiling_data_const_gen_result.c_str();\n"
-"}\n"
-"\n"
-  });
+  const std::string test_res = R"rawliteral(std::string tiling_data_const_gen_result;
+AutofuseTilingData TilingDataValue;
+
+void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {
+  size_t pos = ori_str.find(old_sub_str);
+  if (pos != std::string::npos) {
+    ori_str.replace(pos, old_sub_str.length(), new_sub_str);
+  }
+}
+
+std::string GenTilingDataValue_block_dim_field_DeclareFunc() {
+  uint32_t block_dim_v = TilingDataValue.block_dim;
+  std::string f_name = "block_dim";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_corenum_field_DeclareFunc() {
+  uint32_t corenum_v = TilingDataValue.corenum;
+  std::string f_name = "corenum";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_ub_size_field_DeclareFunc() {
+  uint32_t ub_size_v = TilingDataValue.ub_size;
+  std::string f_name = "ub_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {
+  uint32_t hbm_size_v = TilingDataValue.hbm_size;
+  std::string f_name = "hbm_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_tiling_key_field_DeclareFunc() {
+  uint32_t tiling_key_v = TilingDataValue.tiling_key;
+  std::string f_name = "tiling_key";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(tiling_key_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_s0_field_DeclareFunc() {
+  uint32_t s0_v = TilingDataValue.s0;
+  std::string f_name = "s0";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s0_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_s1_field_DeclareFunc() {
+  uint32_t s1_v = TilingDataValue.s1;
+  std::string f_name = "s1";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s1_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_s2_field_DeclareFunc() {
+  uint32_t s2_v = TilingDataValue.s2;
+  std::string f_name = "s2";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s2_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param1;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param2;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param3;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param4;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param5;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param6;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param7;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param8;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param9;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param10;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param11;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param12;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param13;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param14;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param15;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param16;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.Transpose_tilingData_1.param17;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+
+extern "C" const char* GenConstTilingData(char* config_file) {
+  uint32_t workspace_size;
+  uint32_t block_dim;
+  (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);
+  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();
+  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();
+  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();
+  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();
+  std::string GenTilingDataValue_tiling_key_field_DeclareFunc_def = GenTilingDataValue_tiling_key_field_DeclareFunc();
+  std::string GenTilingDataValue_s0_field_DeclareFunc_def = GenTilingDataValue_s0_field_DeclareFunc();
+  std::string GenTilingDataValue_s1_field_DeclareFunc_def = GenTilingDataValue_s1_field_DeclareFunc();
+  std::string GenTilingDataValue_s2_field_DeclareFunc_def = GenTilingDataValue_s2_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc();
+  std::string GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc_field_def = GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc();
+
+  tiling_data_const_gen_result = R"(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  GenTilingDataValue_block_dim_field_DeclareFunc_def
+  GenTilingDataValue_corenum_field_DeclareFunc_def
+  GenTilingDataValue_ub_size_field_DeclareFunc_def
+  GenTilingDataValue_hbm_size_field_DeclareFunc_def
+  GenTilingDataValue_tiling_key_field_DeclareFunc_def
+  GenTilingDataValue_s0_field_DeclareFunc_def
+  GenTilingDataValue_s1_field_DeclareFunc_def
+  GenTilingDataValue_s2_field_DeclareFunc_def
+  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc_field_def, GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc_field_def};
+
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)";
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_block_dim_field_DeclareFunc_def",GenTilingDataValue_block_dim_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_corenum_field_DeclareFunc_def",GenTilingDataValue_corenum_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_ub_size_field_DeclareFunc_def",GenTilingDataValue_ub_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_hbm_size_field_DeclareFunc_def",GenTilingDataValue_hbm_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_tiling_key_field_DeclareFunc_def",GenTilingDataValue_tiling_key_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_s0_field_DeclareFunc_def",GenTilingDataValue_s0_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_s1_field_DeclareFunc_def",GenTilingDataValue_s1_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_s2_field_DeclareFunc_def",GenTilingDataValue_s2_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param1_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param2_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param3_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param4_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param5_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param6_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param7_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param8_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param9_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param10_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param11_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param12_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param13_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param14_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param15_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param16_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc_field_def",GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc_field_def);
+
+  return tiling_data_const_gen_result.c_str();
+}
+
+)rawliteral";
+  EXPECT_EQ(this->GenerateConst(fused_schedule_result), test_res);
 }
 
 
@@ -575,647 +495,623 @@ TEST_F(TestCodegenTilingData, multiGroupGenerateConstTilingDataWithTranspose) {
   schedule_results.push_back(schedule_result);
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->GenerateConst(fused_schedule_result), std::string{"std::string tiling_data_const_gen_result;\n"
-"AutofuseTilingData TilingDataValue;\n"
-"\n"
-"void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {\n"
-"  size_t pos = ori_str.find(old_sub_str);\n"
-"  if (pos != std::string::npos) {\n"
-"    ori_str.replace(pos, old_sub_str.length(), new_sub_str);\n"
-"  }\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_block_dim_field_DeclareFunc() {\n"
-"  uint32_t block_dim_v = TilingDataValue.block_dim;\n"
-"  std::string f_name = \"block_dim\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(block_dim_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_corenum_field_DeclareFunc() {\n"
-"  uint32_t corenum_v = TilingDataValue.corenum;\n"
-"  std::string f_name = \"corenum\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(corenum_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_ub_size_field_DeclareFunc() {\n"
-"  uint32_t ub_size_v = TilingDataValue.ub_size;\n"
-"  std::string f_name = \"ub_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(ub_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {\n"
-"  uint32_t hbm_size_v = TilingDataValue.hbm_size;\n"
-"  std::string f_name = \"hbm_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(hbm_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc() {\n"
-"  uint32_t graph0_tiling_key_v = TilingDataValue.graph0_tiling_key;\n"
-"  std::string f_name = \"graph0_tiling_key\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(graph0_tiling_key_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc() {\n"
-"  uint32_t block_dim_v = TilingDataValue.graph0_result0_g0_tiling_data.block_dim;\n"
-"  std::string f_name = \"block_dim\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(block_dim_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc() {\n"
-"  uint32_t corenum_v = TilingDataValue.graph0_result0_g0_tiling_data.corenum;\n"
-"  std::string f_name = \"corenum\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(corenum_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc() {\n"
-"  uint32_t ub_size_v = TilingDataValue.graph0_result0_g0_tiling_data.ub_size;\n"
-"  std::string f_name = \"ub_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(ub_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc() {\n"
-"  uint32_t hbm_size_v = TilingDataValue.graph0_result0_g0_tiling_data.hbm_size;\n"
-"  std::string f_name = \"hbm_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(hbm_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc() {\n"
-"  uint32_t tiling_key_v = TilingDataValue.graph0_result0_g0_tiling_data.tiling_key;\n"
-"  std::string f_name = \"tiling_key\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(tiling_key_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc() {\n"
-"  uint32_t s0_v = TilingDataValue.graph0_result0_g0_tiling_data.s0;\n"
-"  std::string f_name = \"s0\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s0_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc() {\n"
-"  uint32_t s1_v = TilingDataValue.graph0_result0_g0_tiling_data.s1;\n"
-"  std::string f_name = \"s1\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s1_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc() {\n"
-"  uint32_t s2_v = TilingDataValue.graph0_result0_g0_tiling_data.s2;\n"
-"  std::string f_name = \"s2\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s2_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_1;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_2;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_3;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_4;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_5;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_6;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_7;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_8;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_9;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_10;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_11;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_12;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_13;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_14;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_15;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_16;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param_17;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc() {\n"
-"  uint32_t block_dim_v = TilingDataValue.graph0_result0_g1_tiling_data.block_dim;\n"
-"  std::string f_name = \"block_dim\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(block_dim_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc() {\n"
-"  uint32_t corenum_v = TilingDataValue.graph0_result0_g1_tiling_data.corenum;\n"
-"  std::string f_name = \"corenum\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(corenum_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc() {\n"
-"  uint32_t ub_size_v = TilingDataValue.graph0_result0_g1_tiling_data.ub_size;\n"
-"  std::string f_name = \"ub_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(ub_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc() {\n"
-"  uint32_t hbm_size_v = TilingDataValue.graph0_result0_g1_tiling_data.hbm_size;\n"
-"  std::string f_name = \"hbm_size\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(hbm_size_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc() {\n"
-"  uint32_t tiling_key_v = TilingDataValue.graph0_result0_g1_tiling_data.tiling_key;\n"
-"  std::string f_name = \"tiling_key\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(tiling_key_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc() {\n"
-"  uint32_t s0_v = TilingDataValue.graph0_result0_g1_tiling_data.s0;\n"
-"  std::string f_name = \"s0\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s0_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc() {\n"
-"  uint32_t s1_v = TilingDataValue.graph0_result0_g1_tiling_data.s1;\n"
-"  std::string f_name = \"s1\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s1_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc() {\n"
-"  uint32_t s2_v = TilingDataValue.graph0_result0_g1_tiling_data.s2;\n"
-"  std::string f_name = \"s2\";\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << \"const uint32_t \";\n"
-"  ss_mid << f_name << \" = \" << std::to_string(s2_v) << \";\" << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_1;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_2;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_3;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_4;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_5;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_6;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_7;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_8;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_9;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_10;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_11;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_12;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_13;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_14;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_15;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_16;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc() {\n"
-"  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param_17;\n"
-"  std::stringstream ss_mid;\n"
-"  ss_mid << std::to_string(name_v) << std::endl;\n"
-"  return ss_mid.str();\n"
-"}\n"
-"\n"
-"\n"
-"extern \"C\" const char* GenConstTilingData(char* config_file) {\n"
-"  uint32_t workspace_size;\n"
-"  uint32_t block_dim;\n"
-"  (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);\n"
-"  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_tiling_key_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc();\n"
-"  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc();\n"
-"\n"
-"  tiling_data_const_gen_result = R\"(#ifndef __TestKernel_Tiling_Data_H__\n"
-"#define __TestKernel_Tiling_Data_H__\n"
-"#include <stdint.h>\n"
-"#ifdef AUTO_FUSE_DEVICE\n"
-"#include \"kernel_operator.h\"\n"
-"#endif\n"
-"#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-"#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-"  type name; \\\n"
-"  inline void set_##name(type value) { name = value; } \\\n"
-"  inline type get_##name() { return name; } \\\n"
-"  inline type* get_addr_##name() {return &name;}\n"
-"#define END_TILING_DATA_DEF };\n"
-"#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-"  struct_type filed_name;\n"
-"#ifndef AUTO_FUSE_DEVICE\n"
-"namespace optiling {\n"
-"struct ConfusionTransposeTiling {\n"
-"uint32_t param0;\n"
-"uint32_t param1;\n"
-"uint32_t param2;\n"
-"uint32_t param3;\n"
-"uint32_t param4;\n"
-"uint32_t param5;\n"
-"uint32_t param6;\n"
-"uint32_t param7;\n"
-"uint32_t param8;\n"
-"uint32_t param9;\n"
-"uint32_t param10;\n"
-"uint32_t param11;\n"
-"uint32_t param12;\n"
-"uint32_t param13;\n"
-"uint32_t param14;\n"
-"uint32_t param15;\n"
-"uint32_t param16;\n"
-"uint32_t param17;\n"
-"};\n"
-"};\n"
-"#endif\n"
-"\n"
-"BEGIN_TILING_DATA_DEF(AscGraph0ScheduleResult0G0TilingData)\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def\n"
-"  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def};\n"
-"\n"
-"END_TILING_DATA_DEF;\n"
-"\n"
-"BEGIN_TILING_DATA_DEF(AscGraph0ScheduleResult0G1TilingData)\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def\n"
-"  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def};\n"
-"\n"
-"END_TILING_DATA_DEF;\n"
-"\n"
-"BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
-"  GenTilingDataValue_block_dim_field_DeclareFunc_def\n"
-"  GenTilingDataValue_corenum_field_DeclareFunc_def\n"
-"  GenTilingDataValue_ub_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_hbm_size_field_DeclareFunc_def\n"
-"  GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def\n"
-"  TILING_DATA_FIELD_DEF_STRUCT(AscGraph0ScheduleResult0G0TilingData, graph0_result0_g0_tiling_data);\n"
-"  TILING_DATA_FIELD_DEF_STRUCT(AscGraph0ScheduleResult0G1TilingData, graph0_result0_g1_tiling_data);\n"
-"END_TILING_DATA_DEF;\n"
-"\n"
-"using AutofuseTilingData = TestKernelTilingData;\n"
-"struct AutofuseTilingDataPerf {\n"
-"  AutofuseTilingData tiling_data;\n"
-"  double best_perf;\n"
-"};\n"
-"#endif\n"
-")\";\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_block_dim_field_DeclareFunc_def\",GenTilingDataValue_block_dim_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_corenum_field_DeclareFunc_def\",GenTilingDataValue_corenum_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_ub_size_field_DeclareFunc_def\",GenTilingDataValue_ub_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_hbm_size_field_DeclareFunc_def\",GenTilingDataValue_hbm_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def\",GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_1_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_2_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_3_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_4_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_5_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_6_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_7_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_8_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_9_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_10_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_11_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_12_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_13_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_14_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_15_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_16_field_DeclareFunc_field_def);\n"
-"  replaceSubstring(tiling_data_const_gen_result, \"GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def\",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param_17_field_DeclareFunc_field_def);\n"
-"\n"
-"  return tiling_data_const_gen_result.c_str();\n"
-"}\n"
-"\n"
-  });
+
+  const std::string test_res = R"rawliteral(std::string tiling_data_const_gen_result;
+AutofuseTilingData TilingDataValue;
+
+void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {
+  size_t pos = ori_str.find(old_sub_str);
+  if (pos != std::string::npos) {
+    ori_str.replace(pos, old_sub_str.length(), new_sub_str);
+  }
+}
+
+std::string GenTilingDataValue_block_dim_field_DeclareFunc() {
+  uint32_t block_dim_v = TilingDataValue.block_dim;
+  std::string f_name = "block_dim";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_corenum_field_DeclareFunc() {
+  uint32_t corenum_v = TilingDataValue.corenum;
+  std::string f_name = "corenum";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_ub_size_field_DeclareFunc() {
+  uint32_t ub_size_v = TilingDataValue.ub_size;
+  std::string f_name = "ub_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {
+  uint32_t hbm_size_v = TilingDataValue.hbm_size;
+  std::string f_name = "hbm_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc() {
+  uint32_t graph0_tiling_key_v = TilingDataValue.graph0_tiling_key;
+  std::string f_name = "graph0_tiling_key";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(graph0_tiling_key_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc() {
+  uint32_t block_dim_v = TilingDataValue.graph0_result0_g0_tiling_data.block_dim;
+  std::string f_name = "block_dim";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc() {
+  uint32_t corenum_v = TilingDataValue.graph0_result0_g0_tiling_data.corenum;
+  std::string f_name = "corenum";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc() {
+  uint32_t ub_size_v = TilingDataValue.graph0_result0_g0_tiling_data.ub_size;
+  std::string f_name = "ub_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc() {
+  uint32_t hbm_size_v = TilingDataValue.graph0_result0_g0_tiling_data.hbm_size;
+  std::string f_name = "hbm_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc() {
+  uint32_t tiling_key_v = TilingDataValue.graph0_result0_g0_tiling_data.tiling_key;
+  std::string f_name = "tiling_key";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(tiling_key_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc() {
+  uint32_t s0_v = TilingDataValue.graph0_result0_g0_tiling_data.s0;
+  std::string f_name = "s0";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s0_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc() {
+  uint32_t s1_v = TilingDataValue.graph0_result0_g0_tiling_data.s1;
+  std::string f_name = "s1";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s1_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc() {
+  uint32_t s2_v = TilingDataValue.graph0_result0_g0_tiling_data.s2;
+  std::string f_name = "s2";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s2_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param1;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param2;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param3;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param4;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param5;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param6;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param7;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param8;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param9;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param10;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param11;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param12;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param13;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param14;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param15;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param16;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g0_tiling_data.Transpose_tilingData_1.param17;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc() {
+  uint32_t block_dim_v = TilingDataValue.graph0_result0_g1_tiling_data.block_dim;
+  std::string f_name = "block_dim";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc() {
+  uint32_t corenum_v = TilingDataValue.graph0_result0_g1_tiling_data.corenum;
+  std::string f_name = "corenum";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc() {
+  uint32_t ub_size_v = TilingDataValue.graph0_result0_g1_tiling_data.ub_size;
+  std::string f_name = "ub_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc() {
+  uint32_t hbm_size_v = TilingDataValue.graph0_result0_g1_tiling_data.hbm_size;
+  std::string f_name = "hbm_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc() {
+  uint32_t tiling_key_v = TilingDataValue.graph0_result0_g1_tiling_data.tiling_key;
+  std::string f_name = "tiling_key";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(tiling_key_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc() {
+  uint32_t s0_v = TilingDataValue.graph0_result0_g1_tiling_data.s0;
+  std::string f_name = "s0";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s0_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc() {
+  uint32_t s1_v = TilingDataValue.graph0_result0_g1_tiling_data.s1;
+  std::string f_name = "s1";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s1_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc() {
+  uint32_t s2_v = TilingDataValue.graph0_result0_g1_tiling_data.s2;
+  std::string f_name = "s2";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(s2_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param1;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param2;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param3;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param4;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param5;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param6;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param7;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param8;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param9;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param10;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param11;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param12;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param13;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param14;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param15;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param16;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc() {
+  uint32_t name_v = TilingDataValue.graph0_result0_g1_tiling_data.Transpose_tilingData_1.param17;
+  std::stringstream ss_mid;
+  ss_mid << std::to_string(name_v) << std::endl;
+  return ss_mid.str();
+}
+
+
+extern "C" const char* GenConstTilingData(char* config_file) {
+  uint32_t workspace_size;
+  uint32_t block_dim;
+  (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);
+  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();
+  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();
+  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();
+  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_tiling_key_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def = GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def = GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc();
+
+  tiling_data_const_gen_result = R"(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(AscGraph0ScheduleResult0G0TilingData)
+  GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def
+  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def};
+
+END_TILING_DATA_DEF_T;
+
+BEGIN_TILING_DATA_DEF_T(AscGraph0ScheduleResult0G1TilingData)
+  GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def
+  GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def
+  const ConfusionTransposeTiling Transpose_tilingData_1 = {GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def, GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def};
+
+END_TILING_DATA_DEF_T;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  GenTilingDataValue_block_dim_field_DeclareFunc_def
+  GenTilingDataValue_corenum_field_DeclareFunc_def
+  GenTilingDataValue_ub_size_field_DeclareFunc_def
+  GenTilingDataValue_hbm_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def
+  TILING_DATA_FIELD_DEF_T_STRUCT(AscGraph0ScheduleResult0G0TilingData, graph0_result0_g0_tiling_data);
+  TILING_DATA_FIELD_DEF_T_STRUCT(AscGraph0ScheduleResult0G1TilingData, graph0_result0_g1_tiling_data);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)";
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_block_dim_field_DeclareFunc_def",GenTilingDataValue_block_dim_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_corenum_field_DeclareFunc_def",GenTilingDataValue_corenum_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_ub_size_field_DeclareFunc_def",GenTilingDataValue_ub_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_hbm_size_field_DeclareFunc_def",GenTilingDataValue_hbm_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def",GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_block_dim_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_corenum_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_ub_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_hbm_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_tiling_key_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_s0_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_s1_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g0_tiling_data_s2_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g0_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_block_dim_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_corenum_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_ub_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_hbm_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_tiling_key_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_s0_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_s1_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def",GenTilingDataValue_graph0_result0_g1_tiling_data_s2_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param1_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param2_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param3_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param4_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param5_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param6_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param7_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param8_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param9_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param10_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param11_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param12_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param13_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param14_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param15_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param16_field_DeclareFunc_field_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def",GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingData_1_param17_field_DeclareFunc_field_def);
+
+  return tiling_data_const_gen_result.c_str();
+}
+
+)rawliteral";
+  EXPECT_EQ(this->GenerateConst(fused_schedule_result), test_res);
 }
 
 TEST_F(TestCodegenTilingData, MultiGroupGenerateTilingData) {
@@ -1276,94 +1172,72 @@ TEST_F(TestCodegenTilingData, MultiGroupGenerateTilingData) {
 
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->Generate(fused_schedule_result), std::string{
-    "#ifndef __TestKernel_Tiling_Data_H__\n"
-    "#define __TestKernel_Tiling_Data_H__\n"
-    "#include <stdint.h>\n"
-    "#ifdef AUTO_FUSE_DEVICE\n"
-    "#include \"kernel_operator.h\"\n"
-    "#endif\n"
-    "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
-    "  type name; \\\n"
-    "  inline void set_##name(type value) { name = value; } \\\n"
-    "  inline type get_##name() { return name; } \\\n"
-    "  inline type* get_addr_##name() {return &name;}\n"
-    "#define END_TILING_DATA_DEF };\n"
-    "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-    "  struct_type filed_name;\n"
-    "#ifndef AUTO_FUSE_DEVICE\n"
-    "namespace optiling {\n"
-    "struct ConfusionTransposeTiling {\n"
-    "uint32_t param0;\n"
-    "uint32_t param1;\n"
-    "uint32_t param2;\n"
-    "uint32_t param3;\n"
-    "uint32_t param4;\n"
-    "uint32_t param5;\n"
-    "uint32_t param6;\n"
-    "uint32_t param7;\n"
-    "uint32_t param8;\n"
-    "uint32_t param9;\n"
-    "uint32_t param10;\n"
-    "uint32_t param11;\n"
-    "uint32_t param12;\n"
-    "uint32_t param13;\n"
-    "uint32_t param14;\n"
-    "uint32_t param15;\n"
-    "uint32_t param16;\n"
-    "uint32_t param17;\n"
-    "};\n"
-    "};\n"
-    "#endif\n"
-    "\n"
-    "BEGIN_TILING_DATA_DEF(AscGraph0ScheduleResult0G0TilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "BEGIN_TILING_DATA_DEF(AscGraph0ScheduleResult1G0TilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "BEGIN_TILING_DATA_DEF(AscGraph0ScheduleResult1G1TilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s0);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s1);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, s2);\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);\n"
-    "  TILING_DATA_FIELD_DEF(uint32_t, graph0_tiling_key);\n"
-    "  TILING_DATA_FIELD_DEF_STRUCT(AscGraph0ScheduleResult0G0TilingData, graph0_result0_g0_tiling_data);\n"
-    "  TILING_DATA_FIELD_DEF_STRUCT(AscGraph0ScheduleResult1G0TilingData, graph0_result1_g0_tiling_data);\n"
-    "  TILING_DATA_FIELD_DEF_STRUCT(AscGraph0ScheduleResult1G1TilingData, graph0_result1_g1_tiling_data);\n"
-    "END_TILING_DATA_DEF;\n\n"
-    "using AutofuseTilingData = TestKernelTilingData;\n"
-    "struct AutofuseTilingDataPerf {\n"
-    "  AutofuseTilingData tiling_data;\n"
-    "  double best_perf;\n"
-    "};\n"
-    "#endif\n"
-  });
+  const std::string test_res = R"rawliteral(#ifndef __TestKernel_Tiling_Data_H__
+#define __TestKernel_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(AscGraph0ScheduleResult0G0TilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+END_TILING_DATA_DEF_T;
+
+BEGIN_TILING_DATA_DEF_T(AscGraph0ScheduleResult1G0TilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+END_TILING_DATA_DEF_T;
+
+BEGIN_TILING_DATA_DEF_T(AscGraph0ScheduleResult1G1TilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, tiling_key);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s0);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s1);
+  TILING_DATA_FIELD_DEF_T(uint32_t, s2);
+END_TILING_DATA_DEF_T;
+
+BEGIN_TILING_DATA_DEF_T(TestKernelTilingData)
+  TILING_DATA_FIELD_DEF_T(uint32_t, block_dim);
+  TILING_DATA_FIELD_DEF_T(uint32_t, corenum);
+  TILING_DATA_FIELD_DEF_T(uint32_t, ub_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, hbm_size);
+  TILING_DATA_FIELD_DEF_T(uint32_t, graph0_tiling_key);
+  TILING_DATA_FIELD_DEF_T_STRUCT(AscGraph0ScheduleResult0G0TilingData, graph0_result0_g0_tiling_data);
+  TILING_DATA_FIELD_DEF_T_STRUCT(AscGraph0ScheduleResult1G0TilingData, graph0_result1_g0_tiling_data);
+  TILING_DATA_FIELD_DEF_T_STRUCT(AscGraph0ScheduleResult1G1TilingData, graph0_result1_g1_tiling_data);
+END_TILING_DATA_DEF_T;
+
+using AutofuseTilingData = TestKernelTilingData;
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
+)rawliteral";
+  EXPECT_EQ(this->Generate(fused_schedule_result), test_res);
 }
 
 
@@ -1421,10 +1295,6 @@ TEST_F(TestCodegenTilingData, AddApiTilingData) {
     tilingString = ss.str();
 
     EXPECT_EQ(tilingString, std::string{
-            "  #ifndef AUTO_FUSE_DEVICE\n"
-            "  TILING_DATA_FIELD_DEF_STRUCT(optiling::ConfusionTransposeTiling, Transpose_tilingData_0);\n"
-            "  #else\n"
-            "  TILING_DATA_FIELD_DEF_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_0);\n"
-            "  #endif\n"
+      "  TILING_DATA_FIELD_DEF_T_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_0);\n"
     });
 }
