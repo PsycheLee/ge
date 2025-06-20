@@ -179,7 +179,7 @@ Status GELib::InnerInitialize(std::map<std::string, std::string> &options) {
   }
 
   // parse ge.aicoreNum
-  PlatformInfoUtil::parseAicoreNumOption(options);
+  GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options));
 
   const std::string path_base = GetModelPath();
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kSystemInit);

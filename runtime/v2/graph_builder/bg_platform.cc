@@ -12,6 +12,8 @@
 #include "exe_graph/lowering/frame_selector.h"
 #include "exe_graph/lowering/lowering_global_data.h"
 #include "graph/debug/ge_attr_define.h"
+#include "ge_common/util.h"
+#include "common/platform_info_util.h"
 
 namespace gert {
 namespace bg {
@@ -43,14 +45,16 @@ ValueHolderPtr AppendCoreTypeToPlatform(const ge::NodePtr &node, LoweringGlobalD
       GELOGD("Get attr: %s of node: %s is %s.", ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE.c_str(), op_desc->GetNamePtr(), core_type.c_str());
     }
 
-    if (ge::AttrUtils::GetStr(op_desc, kAiCoreNum, aicore_num_str)) {
-      aicore_num = std::stoi(aicore_num_str);
-      GELOGD("Get attr: %s of node: %s is %s.", kAiCoreNum, op_desc->GetNamePtr(), aicore_num_str.c_str());
+    if (ge::AttrUtils::GetStr(op_desc, kAiCoreNum, aicore_num_str) && !aicore_num_str.empty()) {
+      if (ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(kAiCoreNum, aicore_num_str, aicore_num) != ge::SUCCESS) {
+        return nullptr;
+      }
     }
 
-    if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNum, vec_core_num_str)) {
-      vec_core_num = std::stoi(vec_core_num_str);
-      GELOGD("Get attr: %s of node: %s is %s.", kVectorCoreNum, op_desc->GetNamePtr(), vec_core_num_str.c_str());
+    if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNum, vec_core_num_str) && !vec_core_num_str.empty()) {
+      if (ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(kVectorCoreNum, vec_core_num_str, vec_core_num) != ge::SUCCESS) {
+        return nullptr;
+      }
     }
   }
 

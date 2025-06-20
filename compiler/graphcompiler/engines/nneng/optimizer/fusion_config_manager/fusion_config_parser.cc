@@ -142,24 +142,23 @@ bool FusionConfigParser::IsForbiddenClosedPass(const std::string &pass_name, con
 }
 
 bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_name) {
-  // 1. ge.option check if is open
-  bool enable_flag = true;
-  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
-    FE_LOGI("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
-    return enable_flag;
-  }
   // o3 do not need check again
   std::string o3_opt_val = kStrTrue;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO3Opt, o3_opt_val);
   if (o3_opt_val == kStrTrue) {
-    FE_LOGI("The fusion_pass[%s] is allowed in current O3 level.", pass_name.c_str());
     return true;
   }
-  // 2. if configure open, just return
+  // 1. if configure open, just return
   const std::lock_guard<std::mutex> lock(default_open_mutex_);
   if (default_open_pass_set_.count(pass_name) == 0) {
     FE_LOGI("The fusion_pass[%s] is config on.", pass_name.c_str());
     return true;
+  }
+  // 2. ge.option check if is open
+  bool enable_flag = true;
+  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
+    FE_LOGI("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
+    return enable_flag;
   }
 
   // 3. check global level
@@ -198,14 +197,18 @@ bool FusionConfigParser::CheckPassIsWhiteListControl(const std::string &pass_nam
 Status FusionConfigParser::GetFusionSwitchByOptimizationOption(const std::string &pass_name, bool &enable_flag,
                                                               const std::string &pass_type,
                                                               const uint64_t pass_attr) {
+  if (ge::PassOptionUtils::CheckIsPassEnabledByOption(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
+    FE_LOGI("This pass[%s] is configured by optimization switch.", pass_name.c_str());
+    return SUCCESS;
+  }
   // white list (temporary plan)
   if (GetPassSwitchByExceptionalCfg(pass_name)) {
-    FE_LOGI("This pass[%s] is configured Exceptional of O1 level pass.", pass_name.c_str());
+    FE_LOGI("This pass[%s] is configured exceptional of O1 level pass.", pass_name.c_str());
     enable_flag = true;
     return SUCCESS;
   }
 
-  if (ge::PassOptionUtils::CheckIsPassEnabled(kForbiddenPass, enable_flag) == ge::GRAPH_SUCCESS) {
+  if (ge::PassOptionUtils::CheckIsPassEnabledByOption(kForbiddenPass, enable_flag) == ge::GRAPH_SUCCESS) {
     if(IsForbiddenClosedPass(pass_name, pass_type, pass_attr)) {
         FE_LOGI("Pass:[%s] is forbidden closed pass, pass switch [%d] is configured by optimization_switch option.",
                pass_name.c_str(), enable_flag);
