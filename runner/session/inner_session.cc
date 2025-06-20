@@ -167,8 +167,6 @@ Status InnerSession::Initialize() {
     options_.insert(std::make_pair(ge::SOC_VERSION, version));
   }
 
-  ModelHelper model_helper;
-  GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   // If the global options and the session options are duplicated, the session options is preferred.
   auto all_options = options_;
@@ -203,6 +201,9 @@ Status InnerSession::Initialize() {
 
   SetSessionDeviceId();
   GE_CHK_STATUS_RET(rtSetDevice(GetContext().DeviceId()), "Set device failed.");
+
+  ModelHelper model_helper;
+  GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
 
   DumpProperties dump_properties;
   GE_CHK_STATUS_RET(dump_properties.InitByOptions(), "Init dump properties failed.");
