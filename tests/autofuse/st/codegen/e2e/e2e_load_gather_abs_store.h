@@ -8,5 +8,7 @@ void LoadGather_BT_T_AbsStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType da
 void LoadGather_T_BT_AbsStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadGather_B_T_AbsStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadGather_BT_AbsStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadGather_FirstAxis_B_T_AbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather_axis, ge::DataType data_type);
+void LoadGather_FirstAxis_B_T_AbsStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type);
 
 #endif

@@ -58,13 +58,13 @@ bool IsAxisInParamAxes(ascir::AxisId axis_id, const std::vector<ascir::AxisId> &
   return false;
 }
 std::string CalGatherOuterAxisOffset(const std::vector<ascir::AxisId> &current_axis,
-                                     const std::vector<ascir::AxisId> &param_outer_axes, ascir::AxisId tile_inner_axis_id,
+                                     const std::vector<ascir::AxisId> &param_inner_axes, ascir::AxisId tile_inner_axis_id,
                                      const TPipe &tpipe) {
   stringstream ss;
   std::vector<ascir::AxisId> gather_outer_axis_id;
   std::vector<ascir::SizeExpr> gather_outer_axis_strides;
   for (auto axis_id : current_axis) {
-    if (!IsAxisInParamAxes(axis_id, param_outer_axes, tpipe)) {
+    if (IsAxisInParamAxes(axis_id, param_inner_axes, tpipe)) {
       continue;
     }
     gather_outer_axis_id.emplace_back(axis_id);
@@ -148,7 +148,7 @@ std::string GenerateNonLastAxisGather(const std::vector<ascir::AxisId> &current_
     std::vector<ascir::AxisId> param_outer_axes;
     std::vector<ascir::AxisId> param_inner_axes;
     CollectParamOuterAndInnerAxes(x1.axis, gather_axis, param_outer_axes, param_inner_axes);
-    std::string outer_axis_offset = CalGatherOuterAxisOffset(current_axis, param_outer_axes, axis0.id, tpipe);
+    std::string outer_axis_offset = CalGatherOuterAxisOffset(current_axis, param_inner_axes, axis0.id, tpipe);
     ss << "for (" << axis0.AsArg() << " = 0; " << axis0 << " < " << axis0.actual_size << "; " << axis0 << "++) {"
        << std::endl;
     ss << CalGatherOuterAxesIndex(outer_axis_offset, param_outer_axes, x2.axis, tpipe);
@@ -166,7 +166,7 @@ std::string GenerateNonLastAxisGather(const std::vector<ascir::AxisId> &current_
     std::vector<ascir::AxisId> param_outer_axes;
     std::vector<ascir::AxisId> param_inner_axes;
     CollectParamOuterAndInnerAxes(x1.axis, gather_axis, param_outer_axes, param_inner_axes);
-    std::string outer_axis_offset = CalGatherOuterAxisOffset(current_axis, param_outer_axes, ge::kIdNone, tpipe);
+    std::string outer_axis_offset = CalGatherOuterAxisOffset(current_axis, param_inner_axes, ge::kIdNone, tpipe);
 
     ss << "auto indices_index = " << outer_axis_offset << " % " << CalGatherIndicesAxesSize(x2.axis, tpipe) << ";"
        << std::endl;

@@ -616,3 +616,192 @@ void LoadGather_BT_AbsStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data
   store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }
+
+void LoadGather_FirstAxis_B_T_AbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather_axis, ge::DataType data_type) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x1("x1");
+  graph.AddNode(x1);
+  x1.y.dtype = data_type;
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, One};
+
+  Data x2("x2");
+  graph.AddNode(x2);
+  x2.y.dtype = data_type;
+  x2.attr.sched.axis = {z2.id, z3.id};
+  *x2.y.axis = {z2.id, z3.id};
+  *x2.y.repeats = {s2, s3};
+  *x2.y.strides = {s3, One};
+
+  Gather gather("gather");
+  graph.AddNode(gather);
+  gather.x1 = x1.y;
+  gather.x2 = x2.y;
+  gather.ir_attr.SetAxis(gather_axis);
+  gather.attr.sched.axis = {z2.id, z3.id, z1.id};
+  *gather.y.axis = {z2.id, z3.id, z1.id};
+  *gather.y.repeats = {s2, s3, s1};
+  *gather.y.strides = {s3 * s1, s1, One};
+
+  Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = gather.y;
+  abs.attr.sched.axis = {z2.id, z3.id, z1.id};
+  *abs.y.axis = {z2.id, z3.id, z1.id};
+  *abs.y.repeats = {s2, s3, s1};
+  *abs.y.strides = {s3 * s1, s1, One};
+
+  Store store("store");
+  graph.AddNode(store);
+  store.x = abs.y;
+  store.attr.sched.axis = {z2.id, z3.id, z1.id};
+  *store.y.axis = {z2.id, z3.id, z1.id};
+  *store.y.repeats = {s2, s3, s1};
+  *store.y.strides = {s3 * s1, s1, One};
+
+  Output y("y");
+  graph.AddNode(y);
+  y.x = store.y;
+  y.y.dtype = data_type;
+}
+
+void LoadGather_FirstAxis_B_T_AbsStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
+  auto x1 = graph.FindNode("x1");
+  x1->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1->attr.api.type = ApiType::kAPITypeBuffer;
+  x1->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto x2 = graph.FindNode("x2");
+  x2->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2->attr.api.type = ApiType::kAPITypeBuffer;
+  x2->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto gather = graph.FindNode("gather");
+  gather->outputs[0].attr.dtype = data_type;
+  gather->attr.api.compute_type = ComputeType::kComputeGather;
+  gather->attr.api.type = ApiType::kAPITypeCompute;
+  gather->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto abs = graph.FindNode("abs");
+  abs->attr.api.compute_type = ComputeType::kComputeElewise;
+  abs->outputs[0].attr.dtype = data_type;
+  abs->attr.api.type = ApiType::kAPITypeCompute;
+  abs->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = data_type;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto axes = graph.GetAllAxis();
+  auto z0 = axes[0]->id;
+  auto z1 = axes[1]->id;
+  auto z2 = axes[2]->id;
+  auto z3 = axes[3]->id;
+
+  auto z2z3 = graph.MergeAxis({z2, z3});
+  auto [z2z3B, z2z3b] = graph.BlockSplit(z2z3->id);
+
+  auto [z1T, z1t] = graph.TileSplit(z1);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplyMerge(node, z2z3->id);
+    graph.ApplySplit(node, z2z3B->id, z2z3b->id);
+
+    graph.ApplySplit(node, z1T->id, z1t->id);
+
+    graph.ApplyReorder(node, {z2z3B->id, z2z3b->id, z1T->id, z1t->id});
+  }
+
+  auto size = ge::GetSizeByDataType(data_type);
+  vector<ge::Expression> vectorized_strides{One};
+
+  // Vectorized/Loop axis
+  gather->attr.sched.loop_axis = z1T->id;
+  gather->outputs[0].attr.vectorized_axis = {z1t->id};
+  gather->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  abs->attr.sched.loop_axis = z1T->id;
+  abs->outputs[0].attr.vectorized_axis = {z1t->id};
+  abs->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  store->attr.sched.loop_axis = z1T->id;
+  store->outputs[0].attr.vectorized_axis = {z1t->id};
+  store->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  // Que/Buf alloc
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x1->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x1->outputs[0].attr.mem.position = Position::kPositionGM;
+  x1->outputs[0].attr.buf.id = ge::kIdNone;
+  x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x2->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x2->outputs[0].attr.mem.position = Position::kPositionGM;
+  x2->outputs[0].attr.buf.id = ge::kIdNone;
+  x2->outputs[0].attr.que.id = ge::kIdNone;
+  x2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  x2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  gather->outputs[0].attr.mem.tensor_id = 2;
+  gather->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  gather->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  gather->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  gather->outputs[0].attr.buf.id = ge::kIdNone;
+  gather->outputs[0].attr.que.id = 0;
+  gather->outputs[0].attr.mem.reuse_id = 0;
+  gather->outputs[0].attr.que.depth = 2;
+  gather->outputs[0].attr.que.buf_num = 2;
+  gather->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  gather->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  abs->outputs[0].attr.mem.tensor_id = 3;
+  abs->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  abs->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  abs->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  abs->outputs[0].attr.buf.id = ge::kIdNone;
+  abs->outputs[0].attr.que.id = 1;
+  abs->outputs[0].attr.mem.reuse_id = 1;
+  abs->outputs[0].attr.que.depth = 2;
+  abs->outputs[0].attr.que.buf_num = 2;
+  abs->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  abs->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.tensor_id = 4;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware =  MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+}
