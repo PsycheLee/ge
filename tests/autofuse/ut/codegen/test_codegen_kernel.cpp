@@ -2857,6 +2857,120 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   });
 }
 
+// 测试compare api不外抛for循环的场景
+TEST(CodegenKernel, CompareApiCallNotThrowingFor) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+
+  Data x_op("x", graph);
+  Data x_op2("x2", graph);
+  Load load_op("load");
+  Load load_op2("load2");
+  ge::ascir_op::Gt gt_op("gt");
+  graph.AddNode(load_op);
+  graph.AddNode(load_op2);
+  graph.AddNode(gt_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+
+  load_op2.x = x_op2.y;
+  load_op2.attr.sched.axis = {z0.id, z1.id};
+  *load_op2.y.axis = {z0.id, z1.id};
+  *load_op2.y.repeats = {s0, s1};
+  *load_op2.y.strides = {s1, One};
+
+  gt_op.x1 = load_op.y;
+  gt_op.x2 = load_op2.y;
+  *gt_op.y.axis = {z0.id, z1.id};
+  *gt_op.y.repeats = {s0, s1};
+  *gt_op.y.strides = {s1, One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+
+  auto load2 = graph.FindNode("load2");
+  load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load2->attr.sched.loop_axis = z0.id;
+
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT16);
+  load->outputs[0].attr.vectorized_axis = {z1.id};
+  load->outputs[0].attr.vectorized_strides = {One};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load2->outputs[0].attr.vectorized_axis = {z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.tensor_id = 1;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto gt = graph.FindNode("gt");
+  gt->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  gt->attr.api.type = ge::ApiType::kAPITypeCompute;
+  gt->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  gt->attr.sched.loop_axis = z0.id;
+  gt->outputs[0].attr.vectorized_axis = {z1.id};
+  gt->outputs[0].attr.vectorized_strides = {One};
+  gt->outputs[0].attr.dtype = ge::DT_INT16;
+  gt->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  gt->outputs[0].attr.mem.tensor_id = 3;
+  gt->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  gt->outputs[0].attr.que.id = 2;
+  gt->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(load2->outputs[0]);
+  tpipe.AddTensor(gt->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  std::vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
+
+  codegen::ApiTensor x1;
+  codegen::ApiTensor x2;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
+  codegen::ApiCall call("GT");
+  EXPECT_EQ(call.Init(gt), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  call.Generate(tpipe, current_axis, result);
+  std::cout << result << std::endl;
+  EXPECT_EQ(result, std::string{
+    "CompareExtend(local_3[0], local_0[0], local_1[0], CMPMODE::GT, local_0_actual_size, tmp_buf);\n"
+  });
+}
+
 // 测试compare api需要外抛for循环的场景
 TEST(CodegenKernel, CompareApiCallThrowingFor) {
   ge::AscGraph graph("test_graph");

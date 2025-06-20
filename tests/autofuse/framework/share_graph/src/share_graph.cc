@@ -310,4 +310,169 @@ ge::ComputeGraphPtr ShareGraph::AddGeluFusedGraph(size_t dims_size) {
   ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
   return compute_graph;
 }
+
+/**
+ *               output
+ *                 |
+ *               store
+ *                 |
+ *              compare   
+ *              /       \
+ *         load0      scalar0/data1->load1
+ *           |          
+ *         data0      
+ */
+static void CreateCompareAscGraph(ge::AscGraph &graph, size_t dims_size, bool is_second_input_tensor) {
+  ge::ascir_op::Data x1("compare_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_FLOAT;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype =  ge::DT_FLOAT;
+
+  ge::ascir_op::Eq eq("eq");
+  eq.x1 = x1Local.y;
+  if (is_second_input_tensor) {
+    ge::ascir_op::Data x2("compare_data1", graph);
+    x2.ir_attr.SetIndex(1);
+    x2.y.dtype = ge::DT_FLOAT;
+    ge::ascir_op::Load x2Local("load2");
+    x2Local.x = x2.y;
+    x2Local.y.dtype =  ge::DT_FLOAT;
+    eq.x2 = x2Local.y;
+  } else {
+    ge::ascir_op::Scalar scalar0("scalar0", graph);
+    scalar0.ir_attr.SetValue("1");
+    eq.x2 = scalar0.y;
+  }
+  
+  eq.y.dtype =  ge::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = eq.y;
+  x_out.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_UINT8;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *               output
+ *                 |
+ *               store
+ *                 |
+ *              concat 
+ *               /   \
+ *           load0  load1
+ *             |      |
+ *           data0   data1
+ */
+static void CreateConcatAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("concat_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Data x2("concat_data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype =  ge::DT_UINT8;
+
+  ge::ascir_op::Load x2Local("load1");
+  x2Local.x = x2.y;
+  x2Local.y.dtype =  ge::DT_UINT8;
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {x1Local.y, x2Local.y};
+  concat.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = concat.y;
+  x_out.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_UINT8;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+  auto concat_node = graph.FindNode("concat");
+  auto size = concat_node->attr.sched.axis.size();
+  auto repeats = concat_node->outputs()[0]->attr.repeats;
+  repeats[size - 1] = repeats[size - 1] + repeats[size - 1];
+  auto strides = concat_node->outputs()[0]->attr.strides;
+  for (int i = dims_size - 2; i >= 0; i--) {
+    strides[i] = ge::sym::Mul(repeats[i + 1], strides[i + 1]);
+  }
+  concat_node->outputs()[0]->attr.strides = strides;
+  concat_node->outputs()[0]->attr.repeats = repeats;
+  auto store_node = graph.FindNode("store");
+  store_node->outputs()[0]->attr.strides = strides;
+  store_node->outputs()[0]->attr.repeats = repeats;
+}
+
+/**
+ *       NetOutput
+ *           |
+ *         asbc1  
+ *         /   \ 
+ *     asbc0   data1
+ *        |
+ *      data0
+ */
+ge::ComputeGraphPtr ShareGraph::CompareFusedGraph(size_t dims_size, bool is_second_input_tensor) {
+  auto builder = GraphBuilder("compare_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDescBarePtr(), "_parent_node_index", 1);
+  NodePtr data2;
+  if (is_second_input_tensor) {
+    data2 = builder.AddNode("data2", "Data", 0, 1);
+    ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
+  }
+  
+  int input_num = 1;
+  if (is_second_input_tensor) {
+    input_num = 2;
+  }
+  auto ascbc0 = builder.AddNode("ascbc0", "AscGraph", input_num, 1);
+  auto ascbc1 = builder.AddNode("ascbc1", "AscGraph", 2, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc0, 0);
+  if (is_second_input_tensor) {
+    builder.AddDataEdge(data2, 0, ascbc0, 1);
+  }
+  builder.AddDataEdge(ascbc0, 0, ascbc1, 0);
+  builder.AddDataEdge(data1, 0, ascbc1, 1);
+  builder.AddDataEdge(ascbc1, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node0 = compute_graph->FindNode("ascbc0");
+  ge::AscGraph sub_graph0("compare");
+  CreateCompareAscGraph(sub_graph0, dims_size, is_second_input_tensor);
+
+  std::string sub_graph_str0;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph0, sub_graph_str0);
+  ge::AttrUtils::SetStr(ascbc_node0->GetOpDescBarePtr(), "ascgraph", sub_graph_str0);
+
+  auto ascbc_node1 = compute_graph->FindNode("ascbc1");
+  ge::AscGraph sub_graph1("concat");
+  CreateConcatAscGraph(sub_graph1, dims_size);
+
+  std::string sub_graph_str1;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph1, sub_graph_str1);
+  ge::AttrUtils::SetStr(ascbc_node1->GetOpDescBarePtr(), "ascgraph", sub_graph_str1);
+  return compute_graph;
+}
 }
