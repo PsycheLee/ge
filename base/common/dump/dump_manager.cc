@@ -381,6 +381,7 @@ Status DumpManager::AddDumpProperties(uint64_t session_id, const DumpProperties 
     config.dumpPath = dump_properties.GetDumpPath();
     config.dumpMode = dump_properties.GetDumpMode();
     config.dumpData = dump_properties.GetDumpData();
+    config.dumpSwitch = Adx::OPERATOR_OP_DUMP;
     GELOGI("Add dump properties, session id:%lu, dumpPath:%s, dumpMode: %s, dumpData: %s", session_id,
            config.dumpPath.c_str(), config.dumpMode.c_str(), config.dumpData.c_str());
     GE_ASSERT_TRUE((Adx::AdumpSetDumpConfig(Adx::DumpType::OPERATOR, config) == Adx::ADUMP_SUCCESS),
