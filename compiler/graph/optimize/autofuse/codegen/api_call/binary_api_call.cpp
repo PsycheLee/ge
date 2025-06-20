@@ -88,6 +88,12 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   return ge::SUCCESS;
 }
 
+Status BinaryApicall::Init(const ascir::NodeView &node) {
+  GE_CHK_STATUS_RET(ApiCall::Init(node));
+  generalized_brc_inline_scene = IsGeneralizeBrcInlineScene(node, input_idx_2_brc_inline);
+  return ge::SUCCESS;
+}
+
 Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   std::string &result) const {
     std::vector<reference_wrapper<const Tensor>> input_tensors;

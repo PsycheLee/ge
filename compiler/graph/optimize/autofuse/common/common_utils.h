@@ -57,6 +57,7 @@ namespace ascgen_utils {
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,
                                  std::string& after_pre_pro_value);
+  bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
 };
 
 #endif

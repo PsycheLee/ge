@@ -42,6 +42,7 @@
 
 namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
+constexpr uint32_t BRC_INLINE_INPUTS_SIZE = 2U;
 
 std::string CamelToLowerSneak(const std::string &str) {
   std::string s1 = std::regex_replace(str, std::regex("(.)([A-Z][a-z]+)"),"$1_$2");
@@ -221,6 +222,126 @@ bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result
       }
     }
   }
+  return false;
+}
+
+// 调用者保证input0_repeats, input1_repeats size相同; i0_meger_repeates, i1_meger_repeates size为0、
+// 调用者保证只有input0_repeats有广播轴
+// 按照input0_repeats为基准进行合并
+static void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
+                             std::vector<ge::Expression> &input1_repeats,
+                             std::vector<ge::Expression> &i0_meger_repeates,
+                             std::vector<ge::Expression> &i1_meger_repeates) {
+  for (size_t i = 0U; i < input0_repeats.size(); i++) {
+    if (i == 0U) {
+      i0_meger_repeates.push_back(input0_repeats[i]);
+      i1_meger_repeates.push_back(input1_repeats[i]);
+      GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s", 
+        VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
+      continue;
+    }
+    //合并
+    const size_t i0_last_idx = i0_meger_repeates.size() - 1U;
+    const size_t i1_last_idx = i1_meger_repeates.size() - 1U;
+    
+    if (((input0_repeats[i] == ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] == ge::Symbol(1))) || 
+        ((input0_repeats[i] != ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] != ge::Symbol(1)))) {
+        i0_meger_repeates[i0_last_idx] = i0_meger_repeates[i0_last_idx] * input0_repeats[i];
+        i1_meger_repeates[i1_last_idx] = i1_meger_repeates[i1_last_idx] * input1_repeats[i];
+    } else {
+      // 不合并
+      i0_meger_repeates.push_back(input0_repeats[i]);
+      i1_meger_repeates.push_back(input1_repeats[i]);
+    }
+    GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s", 
+      VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
+  }
+}
+
+bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline) {
+  // 目前只支持两个输入的场景
+  if (node->inputs().size() != BRC_INLINE_INPUTS_SIZE) {
+    return false;
+  }
+
+  const ge::AscTensor input0 = node->inputs[0];
+  const ge::AscTensor input1 = node->inputs[1];
+  GE_CHK_BOOL_RET_STATUS_NOLOG((input0.attr.repeats.size() == input1.attr.repeats.size()), false);
+
+  // 构造input0的向量化轴id对应的索引
+  vector<uint32_t> i0_vectorized_axis_pos;
+  for (auto vec_axis : input0.attr.vectorized_axis) {
+    auto pos = std::find(input0.attr.axis.begin(), input0.attr.axis.end(), vec_axis);
+    GE_CHK_BOOL_RET_STATUS_NOLOG((pos != input0.attr.axis.end()), false);
+    i0_vectorized_axis_pos.push_back(pos - input0.attr.axis.begin());
+  }
+
+  // 构造input1的向量化轴id对应的索引
+  vector<uint32_t> i1_vectorized_axis_pos;
+  for (auto vec_axis : input1.attr.vectorized_axis) {
+    auto pos = std::find(input1.attr.axis.begin(), input1.attr.axis.end(), vec_axis);
+    GE_CHK_BOOL_RET_STATUS_NOLOG((pos != input1.attr.axis.end()), false);
+    i1_vectorized_axis_pos.push_back(pos - input1.attr.axis.begin());
+  }
+
+  GE_CHK_BOOL_RET_STATUS_NOLOG(i0_vectorized_axis_pos.size() == i1_vectorized_axis_pos.size(), false);
+
+  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s", 
+    node->GetNamePtr(), VectorToStr(input0.attr.axis).c_str(), VectorToStr(input0.attr.repeats).c_str(), 
+    VectorToStr(input0.attr.vectorized_axis).c_str(),VectorToStr(i0_vectorized_axis_pos).c_str());
+
+  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s", 
+    node->GetNamePtr(), VectorToStr(input1.attr.axis).c_str(), VectorToStr(input1.attr.repeats).c_str(), 
+    VectorToStr(input0.attr.vectorized_axis).c_str(),VectorToStr(i1_vectorized_axis_pos).c_str());
+
+  /* 对input1, input2进行分组, check分组之后是否为(1, A)广播成(B, A)的场景
+  * 分组原则：
+  * 连续的广播轴合并，连续的非广播轴合并
+  * input1/2都有广播轴, 合并终止, 返回不支持
+  * 合并结果check：
+  * 如果 input0是(1, A), input1是(B, A), 或者input1是(1, A), input0是(B, A)，则认为是支持场景, 否则不支持的场景 
+  */
+
+  bool i0_has_brc_axis = false;
+  bool i1_has_brc_axis = false;
+  std::vector<ge::Expression> i0_v_repeates;
+  std::vector<ge::Expression> i1_v_repeates;
+  for (size_t i = 0; i < i0_vectorized_axis_pos.size(); i++) {
+    const uint32_t i0_axis_idx = i0_vectorized_axis_pos[i];
+    const uint32_t i1_axis_idx = i1_vectorized_axis_pos[i];
+    ge::Expression i0_cur_axis_repeate = input0.attr.repeats[i0_axis_idx];
+    ge::Expression i1_cur_axis_repeate = input1.attr.repeats[i1_axis_idx];
+    i0_has_brc_axis = (i0_cur_axis_repeate == ge::Symbol(1)) ? true : i0_has_brc_axis;
+    i1_has_brc_axis = (i1_cur_axis_repeate == ge::Symbol(1)) ? true : i1_has_brc_axis;
+    i0_v_repeates.push_back(i0_cur_axis_repeate);
+    i1_v_repeates.push_back(i1_cur_axis_repeate);
+  }
+  if (((i0_has_brc_axis == false) && (i1_has_brc_axis == false)) || 
+      ((i0_has_brc_axis == true) && (i1_has_brc_axis == true))) {
+    return false;
+  }
+  input_idx_2_brc_inline.resize(BRC_INLINE_INPUTS_SIZE);
+  input_idx_2_brc_inline[0] = static_cast<uint8_t>(i0_has_brc_axis);
+  input_idx_2_brc_inline[1] = static_cast<uint8_t>(i1_has_brc_axis);
+
+  std::vector<ge::Expression> i0_meger_repeates;
+  std::vector<ge::Expression> i1_meger_repeates;
+  if (i0_has_brc_axis) {
+    MegerAxisRepeate(i0_v_repeates, i1_v_repeates, i0_meger_repeates, i1_meger_repeates);
+  } else {
+    MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
+  }
+
+  GELOGD("node_name:%s, i0_meger_repeates:%s, i1_meger_repeates:%s", 
+    node->GetNamePtr(), VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
+
+  if (i0_meger_repeates.size() == 2U && i1_meger_repeates.size() == 2U) {
+    if ((i0_meger_repeates[0] == ge::Symbol(1)) ||
+        (i1_meger_repeates[0] == ge::Symbol(1))) {
+      return true;
+    }
+  }
+
   return false;
 }
 

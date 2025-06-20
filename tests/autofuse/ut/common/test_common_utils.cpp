@@ -15,8 +15,13 @@
 #include <string>
 #include <fstream>
 #define private public
+#include "ascir_ops.h"
+//#include "ascir.h"
+#include "ascir_ops_utils.h"
 #include "common_utils.h"
 
+using namespace ge::ops;
+using namespace ge::ascir_op;
 namespace ascgen_utils
 {
 class CommonUtilsTest: public testing::Test {
@@ -43,6 +48,257 @@ TEST_F(CommonUtilsTest, ScalarValuePreProcessTest) {
   EXPECT_EQ(after_pre_pro_value, "AfInfinity<half>()");
 
   EXPECT_NE(ScalarValuePreProcess("inf", "bfloat16_t", after_pre_pro_value), 0);
+}
+
+// 测试大于2个输入的node, 不支持brc inline
+TEST_F(CommonUtilsTest, GreateTwoInputsNotSupportBrcInline) {
+  ge::AscGraph graph("test_graph");
+  Data x_op1("x1", graph);
+  Data x_op2("x2", graph);
+  Data x_op3("x3", graph);
+  Load load_op1("load1");
+  Load load_op2("load2");
+  Load load_op3("load3");
+  ge::ascir_op::Where where_op("where");
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+  graph.AddNode(load_op3);
+  graph.AddNode(where_op);
+
+  load_op1.x = x_op1.y;
+  load_op2.x = x_op2.y;
+  load_op3.x = x_op3.y;
+  where_op.x1 = load_op1.y;
+  where_op.x2 = load_op2.y;
+  where_op.x3 = load_op3.y;
+  auto where = graph.FindNode("where");
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(where, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, false);
+}
+
+// 测试2个输入都包含广播轴, 不支持brc inline
+TEST_F(CommonUtilsTest, TwoInputsHasbrcAxisNotSupportBrcInline) {
+ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x0", graph);
+  Data x_op1("x1", graph);
+  Load load_op("load");
+  Load load_op1("load1");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op);
+  graph.AddNode(load_op1);
+  graph.AddNode(add_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {s0, s1, One, s3};
+  
+  load_op1.x = x_op1.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.repeats = {s0, s1, s2, One};
+  
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op1.y;
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.repeats = {s0, s1, s2, s3};
+  
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  auto add = graph.FindNode("add");
+  add->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(add, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, false);
+}
+
+// 测试1个输入包含广播轴, 广播轴不连续, 不支持brc inline
+TEST_F(CommonUtilsTest, InputsHasNotConinueBrcAxisNotSupportBrcInline) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x0", graph);
+  Data x_op1("x1", graph);
+  Load load_op("load");
+  Load load_op1("load1");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op);
+  graph.AddNode(load_op1);
+  graph.AddNode(add_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {s0, One, s2, One};
+  
+  load_op1.x = x_op1.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.repeats = {s0, s1, s2, s3};
+  
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op1.y;
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.repeats = {s0, s1, s2, s3};
+  
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  auto add = graph.FindNode("add");
+  add->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(add, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, false);
+}
+
+// 测试1个输入包含广播轴, 广播轴合并之后不是首轴, 不支持brc inline
+TEST_F(CommonUtilsTest, AfterMegerBrcAxisNotFirstAxisNotSupportBrcInline) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x0", graph);
+  Data x_op1("x1", graph);
+  Load load_op("load");
+  Load load_op1("load1");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op);
+  graph.AddNode(load_op1);
+  graph.AddNode(add_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {s0, s1, s2, One};
+  
+  load_op1.x = x_op1.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.repeats = {s0, s1, s2, s3};
+  
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op1.y;
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.repeats = {s0, s1, s2, s3};
+  
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  auto add = graph.FindNode("add");
+  add->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(add, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, false);
+}
+
+
+// 测试1个输入包含广播轴, 广播轴合并之后是首轴,且合并轴有2个轴, 支持brc inline
+TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x0", graph);
+  Data x_op1("x1", graph);
+  Load load_op("load");
+  Load load_op1("load1");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op);
+  graph.AddNode(load_op1);
+  graph.AddNode(add_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {One, One, s2, s3};
+  
+  load_op1.x = x_op1.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.repeats = {s0, s1, s2, s3};
+  
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op1.y;
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.repeats = {s0, s1, s2, s3};
+  
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+
+  auto add = graph.FindNode("add");
+  add->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(add, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, true);
+  EXPECT_EQ(input_idx_2_brc_inline.size(), 2);
+  EXPECT_EQ(input_idx_2_brc_inline[0], 1);
+  EXPECT_EQ(input_idx_2_brc_inline[1], 0);
 }
 
 } //namespace
