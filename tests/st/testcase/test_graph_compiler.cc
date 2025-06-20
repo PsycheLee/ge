@@ -158,7 +158,7 @@ class MockGraphOptimizer {
         .Install(FakeEngine(kEngineNameAiCpuTf).KernelInfoStore(kEngineNameAiCpuTf))
         .Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
-        .Install(FakeEngine("DNN_VM_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
+        .Install(FakeEngine("DNN_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
         .Install(FakeOp(RELU).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CONV2D).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
@@ -176,7 +176,7 @@ class MockGraphOptimizer {
         .Install(FakeOp(ASSIGN).InfoStoreAndBuilder("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeOp(ADD).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine))
-        .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("DNN_VM_HCCL_OP_STORE"))
+        .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("DNN_VM_HCCL_OP_STORE").InferShape(infer_fun))
         .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine))
         .Install(FakeOp(MATMUL).InfoStoreAndBuilder(kAIcoreEngine))
         .Install(FakeOp(DEQUANTIZE).InfoStoreAndBuilder(kAIcoreEngine))
@@ -1514,6 +1514,36 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
   Session session(options);
   session.AddGraph(1, graph, options);
 
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(GraphCompilerTest, test_build_select_sk_non_hccl_stream) {
+  dlog_setlevel(1,1,1);
+  MockAIcoreEngineEnGenerateTask();
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+  DEF_GRAPH(g1) {
+    const auto hcom1 = OP_CFG(HCOMALLGATHER).Attr("_super_kernel_scope", "scope1");
+    const auto relu = OP_CFG(RELU).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("hcom1", hcom1)->EDGE(0, 0)->NODE("relu", relu)->EDGE(0, 0)->
+          NODE("net_output", NETOUTPUT));
+
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  EXPECT_EQ(compute_graph->TopologicalSorting(), GRAPH_SUCCESS);
+
+  auto hcom_1 = compute_graph->FindNode("hcom1");
+  AttrUtils::SetStr(hcom_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetBool(hcom_1->GetOpDesc(), "_hccl", true);
+  auto relu = compute_graph->FindNode("relu");
+  AttrUtils::SetStr(relu->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
   std::vector<InputTensorInfo> inputs;
   auto ret = session.CompileGraph(1);
   EXPECT_EQ(ret, SUCCESS);
