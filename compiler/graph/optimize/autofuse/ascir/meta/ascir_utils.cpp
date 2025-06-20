@@ -1,3 +1,11 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
 #include "ascir_utils.h"
 
 #include <sstream>
@@ -9,6 +17,7 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "ascend_graph_code_dumper.h"
+#include "asc_graph_dumper_context.h"
 #include "file_utils.h"
 
 namespace {
@@ -380,11 +389,16 @@ static bool IsNoNeedDump() {
 
 void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint32_t graph_id, const bool verbose) {
   if (IsNoNeedDump()) {
+    // 环境变量没开启时, 捕获图对象为异常退出时维测服务
+    AscGraphDumperContext::GetThreadLocalCtx().AddWatchGraph(suffix, graph);
     return;
   }
+  return AlwaysDumpGraph(graph, suffix, graph_id, verbose);
+}
 
+void AlwaysDumpGraph(const Graph &graph, const string &suffix, const uint32_t graph_id, const bool verbose) {
   const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  DumpComputeGraph(compute_graph, suffix);
+  DumpComputeGraph(compute_graph, suffix, true);
 
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
@@ -400,8 +414,9 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
   ++kDumpGraphIndex;
 }
 
-void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix) {
-  if (IsNoNeedDump() || (compute_graph == nullptr)) {
+void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix, bool always_dump) {
+  bool no_need_dump = !always_dump && IsNoNeedDump();
+  if (no_need_dump || (compute_graph == nullptr)) {
     return;
   }
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();

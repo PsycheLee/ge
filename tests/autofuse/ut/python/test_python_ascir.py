@@ -16,6 +16,7 @@ import pytest
 import json
 import time
 import os
+import shutil
 from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
 from autofuse import ascir_api
 
@@ -1452,6 +1453,26 @@ class TestFusedGraphByApi():
 # 测试包含transpose的sched, codegen的流程, 执行不抛异常, 返回结果非空
 class TestAutofuseLoadTransposeStore():
     @staticmethod
+    def construct_invalid_graph():
+        graph = ascir.HintGraph("LoadTransposeStore")
+        s0 = 100
+        s1 = 200
+        s2 = 300
+        z0 = graph.create_axis("z0", s0)
+        assert z0.size.expression == "100"
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.ir_attr.index = 0
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+        return graph
+
+    @staticmethod
     def construct_graph():
         graph = ascir.HintGraph("LoadTransposeStore")
         s0 = 100
@@ -1612,3 +1633,16 @@ class TestAutofuseLoadTransposeStore():
             assert len(op_kernel) > 0
          except RuntimeError as e:
             pass
+    import os
+    def test_autofuse_backend_faild_dump_graph(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        hint_graph = self.construct_invalid_graph()
+        with pytest.raises(RuntimeError, match=r'^Optimize fail$'):
+            sched_result = fuser.schedule(hint_graph)
+        target_dir = './'
+        for item in os.listdir(target_dir):
+            item_path = os.path.join(target_dir, item)
+            if os.path.isdir(item_path) and item.startswith('ascgen_dump_pid'):
+                print(f"delete dump dir :{item_path}")
+                shutil.rmtree(item_path)

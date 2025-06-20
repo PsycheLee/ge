@@ -1,0 +1,60 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "graph/symbolizer/symbolic.h"
+
+#include "ascendc_ir.h"
+#include "ascir_utils.h"
+#define private public
+#include "asc_graph_dumper_context.h"
+#undef private
+
+class AscendGraphDumpUT : public testing::Test {
+ protected:
+  void SetUp() {}
+
+  void TearDown() {
+    unsetenv("DUMP_GE_GRAPH");
+    system("rm -rf ./ge_onnx*");
+  }
+};
+
+namespace ge {
+TEST_F(AscendGraphDumpUT, test_dump_when_env_not_set) {
+  AscGraph graph("test");
+  ::ascir::utils::DumpGraph(graph, "empty");
+
+  AscGraph graph1("test1");
+  ::ascir::utils::DumpGraph(graph1, "empty1");
+
+  auto &watched_graphs = ::ascir::AscGraphDumperContext::GetThreadLocalCtx().orderd_graphs_;
+  EXPECT_EQ(watched_graphs.size(), 2U);
+  EXPECT_EQ(watched_graphs[0U].first, "empty");
+  EXPECT_EQ(watched_graphs[0U].second.GetName(), graph.GetName());
+  EXPECT_EQ(watched_graphs[1U].first, "empty1");
+  EXPECT_EQ(watched_graphs[1U].second.GetName(), graph1.GetName());
+  ::ascir::AscGraphDumperContext::GetThreadLocalCtx().DumpWatchedGraphs();
+  EXPECT_EQ(watched_graphs.size(), 2U);
+  ::ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();
+  EXPECT_TRUE(watched_graphs.empty());
+}
+
+TEST_F(AscendGraphDumpUT, test_not_watch_when_env_set) {
+  setenv("DUMP_GE_GRAPH", "2", 1);
+  AscGraph graph("test");
+  ::ascir::utils::DumpGraph(graph, "empty");
+
+  AscGraph graph1("test1");
+  ::ascir::utils::DumpGraph(graph, "empty1");
+
+  auto &watched_graphs = ::ascir::AscGraphDumperContext::GetThreadLocalCtx().orderd_graphs_;
+  EXPECT_TRUE(watched_graphs.empty());
+}
+}  // namespace ge
