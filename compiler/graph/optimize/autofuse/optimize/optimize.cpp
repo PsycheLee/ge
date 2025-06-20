@@ -235,58 +235,25 @@ Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
-/**
- *  brc_node(Broadcast)   input.repeats=(1,1,1), output.repeats=(1,1,3)
- *    |
- *  next_brc_node(Broadcast)  input.repeats=(1,1,3), output.repeats=(1,2,3)
- *
- *  brc_node_input_repeats = brc_node.input.repeats=(1,1,1)
- *  next_node_output_repeats = next_brc_node.output.repeats=(1,2,3)
- *
- *  The index of 1 and 2 are broadcast axes, this is continuous.
- */
-Status IsContinuousBroadcastNode(const ge::AscNodePtr &brc_node, bool &is_find, ge::AscNodePtr &next_brc_node) {
-  is_find = false;
-  if (brc_node->GetOutDataNodesSize() != 1U || brc_node->GetInDataNodesSize() != 1UL) {
-    GELOGD("Broadcast [%s] optimize only support 1 input and output, actually [%zu] and [%zu].", brc_node->GetNamePtr(),
-           brc_node->GetInNodesSize(), brc_node->GetOutNodesSize());
-    return ge::SUCCESS;
-  }
-  auto &brc_node_input_repeats = brc_node->inputs[0].attr.repeats;
-  auto out_node = brc_node->GetOutDataNodes().at(0UL);
-  GE_ASSERT_NOTNULL(out_node);
-  if (!IsOps<Broadcast>(out_node) || brc_node_input_repeats.empty()) {
-    GELOGD("The repeats size of Broadcast's input is %zu, next node is %s[%s]", brc_node_input_repeats.size(),
-           out_node->GetTypePtr(), out_node->GetNamePtr());
-    return ge::SUCCESS;
-  }
-  next_brc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
-  GE_ASSERT_NOTNULL(next_brc_node);
-  GE_ASSERT_TRUE(next_brc_node->GetOutDataNodesSize() >= 1U,
-                 "The output size of Broadcast node [%s] is 0, should >= 1.", next_brc_node->GetNamePtr());
-
-  auto next_node_output_repeats = next_brc_node->outputs[0].attr.repeats;
-  is_find = ScheduleUtils::IsContinuesBroadcast(brc_node_input_repeats, next_node_output_repeats);
-  if (is_find) {
-    GELOGD("Nodes [%s] and [%s] have continuous broadcast axes.", brc_node->GetNamePtr(), next_brc_node->GetNamePtr());
-  }
-  return ge::SUCCESS;
-}
-
-Status FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
+bool FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
   auto brc_node = node;
   continues_brc_nodes.push_back(node);
   while (brc_node != nullptr) {
     ge::AscNodePtr next_brc_node;
-    bool is_find = false;
-    GE_ASSERT_SUCCESS(IsContinuousBroadcastNode(brc_node, is_find, next_brc_node));
-    if (!is_find || !IsOps<Broadcast>(next_brc_node)) {
+    GE_ASSERT_TRUE(brc_node->GetInDataNodesSize() == 1UL, "Brc[%s] input size != 1", brc_node->GetNamePtr());
+    GE_ASSERT_TRUE(brc_node->GetOutDataNodesSize() > 0UL, "Brc[%s] has not output.", brc_node->GetNamePtr());
+    GE_ASSERT_NOTNULL(brc_node->GetOutDataNodes().at(0UL));
+    next_brc_node = std::dynamic_pointer_cast<ge::AscNode>(brc_node->GetOutDataNodes().at(0UL));
+    GE_ASSERT_NOTNULL(next_brc_node);
+    // 如果下一个节点是brc，则本节点输出引用只能是1个；否则，本节点可以接多个引用。
+    if (!IsOps<Broadcast>(next_brc_node) || brc_node->GetOutDataNodesSize() != 1UL) {
+      GELOGD("Next node of Broadcast is %s[%s], stop find.", next_brc_node->GetTypePtr(), next_brc_node->GetNamePtr());
       break;
     }
     continues_brc_nodes.push_back(next_brc_node);
     brc_node = next_brc_node;
   }
-  return ge::SUCCESS;
+  return true;
 }
 
 Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_supported) {
@@ -355,8 +322,8 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
 
     // Find more continuous Broadcast nodes.
     std::vector<ge::AscNodePtr> continues_brc_nodes;
-    GE_ASSERT_SUCCESS(FindContinuesBroadcastNode(node, continues_brc_nodes));
-    if (continues_brc_nodes.empty()) {
+    if (!FindContinuesBroadcastNode(node, continues_brc_nodes) || continues_brc_nodes.empty()) {
+      continues_brc_nodes.clear();
       continue;
     }
     const auto &last_brc_node = continues_brc_nodes[continues_brc_nodes.size() - 1UL];
