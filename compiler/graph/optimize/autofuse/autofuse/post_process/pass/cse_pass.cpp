@@ -59,6 +59,13 @@ Status GetCseKeyOffset(const NodePtr &node, std::stringstream &ss) {
   return SUCCESS;
 }
 
+Status GetCseKeyGatherAxis(const NodePtr &node, std::stringstream &ss) {
+  int64_t axis = std::numeric_limits<int64_t>::max();
+  GE_ASSERT_SUCCESS(asc_adapt::GetGatherAxis(node, axis));
+  ss << "-gather-axis-" << axis;
+  return SUCCESS;
+}
+
 Status GetCseKey(const NodePtr &node, std::string &key) {
   std::stringstream ss;
   ss << node->GetType();
@@ -91,10 +98,12 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
 
   if (node->GetType() == kLoadType) {
     GE_ASSERT_SUCCESS(GetCseKeyOffset(node, ss));
+  } else if (node->GetType() == kGatherType) {
+    GE_ASSERT_SUCCESS(GetCseKeyGatherAxis(node, ss));
   }
 
   GELOGD("Generating partial CSE key(%s) for node(%s)", ss.str().c_str(), node->GetName().c_str());
-  ss << "control-inputs-";
+  ss << "-control-inputs-";
   std::set<std::string> control_in_node_names;
   for (auto &src_node : node->GetInControlNodes()) {
     control_in_node_names.insert(src_node->GetName());

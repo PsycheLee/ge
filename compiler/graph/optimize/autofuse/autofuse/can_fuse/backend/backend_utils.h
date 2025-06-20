@@ -662,6 +662,7 @@ class BackendUtils {
                               std::vector<AxisPtr> &axis);
   static bool HasSliceVertical(const NodePtr &node1, const NodePtr &node2);
   static bool IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2);
+  static bool IsNodeAllInputsAreSimplestLoad(const NodePtr &node);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,

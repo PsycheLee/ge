@@ -59,7 +59,7 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_
 inline Status FindLoopAxesForLoadStore(AscGraph &asc_graph, std::vector<std::vector<int64_t>> &all_loop_axes) {
   for (const auto &node : asc_graph.GetAllNodes()) {
     // tf和torch的 transpose反推流程归一，在canfuse前做完融合前的反推
-    if (node->GetType() == kLoadType || node->GetType() == kStoreType) {
+    if (node->GetType() == kLoadType || node->GetType() == kStoreType || node->GetType() == kGatherType) {
       const auto node_opdesc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(node_opdesc);
       const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
@@ -149,7 +149,7 @@ inline Status CountExpectedTransposesForLoopAxis(AscGraph &asc_graph,
                                                  const std::vector<std::vector<int64_t>> &unique_loop_axes,
                                                  std::vector<std::pair<int64_t, int64_t>> &load_store_transpose_cnt) {
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() == kLoadType) {
+    if ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) {
       // 不需要考虑load前面的data节点输出多引用，因为反推都是在load节点后面加view节点，多以引用也是在各自的引用分支加view节点
       NodePtr peer_out_node;
       GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
@@ -202,7 +202,7 @@ inline Status SelectOptimalLoopAxisByTransposeCount(
 
 inline bool IsInUpdateLoopAxisBlackList(const NodePtr &node) {
   if (CheckNodeType(node, kDataType) || CheckNodeType(node, kStoreType) || CheckNodeType(node, kOutputType) ||
-      CheckNodeType(node, kLoadType) || CheckNodeType(node, kScalarType)) {
+      CheckNodeType(node, kLoadType) || CheckNodeType(node, kScalarType) || CheckNodeType(node, kGatherType)) {
     GELOGD("node %s(%s) no need update loop axis.", node->GetNamePtr(), node->GetType().c_str());
     return true;
   }
@@ -264,7 +264,7 @@ inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] co
   return SUCCESS; // 后端只支持一个ascgraph里一个transpose节点，做transpose数量优化后可能出现无法化简为一个transpose的情况，在后端支持多transpose前直接返回
   // 2、对有轴信息且轴size小于graph轴size的节点预补轴
   std::vector<int64_t> graph_axis;
-  GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph, graph_axis));
+  GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph, graph_axis)); // 每一次融合结束都会补轴，这个预补轴可以删除了
 
   // 3、找出所有load和store可能循环轴，去重
   std::vector<std::vector<int64_t>> unique_loop_axes;

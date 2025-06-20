@@ -106,7 +106,7 @@ Status IsNeedInsertCastBeforeOther(const AscGraph &asc_graph, const NodePtr &oth
     auto peer_out_node = peer_out_nodes[idx];
     GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
     if (peer_out_node->GetType() == kCastType || peer_out_node->GetType() == kLoadType ||
-      peer_out_node->GetType() == kGatherType) {
+        peer_out_node->GetType() == kGatherType) {
       if (IsLowPrecisionDataType(peer_output_tensor_desc->GetDataType())) {
         need_insert = true;
         input_idxs.push_back(idx);
@@ -388,7 +388,7 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
   // 3、load后面的降精度cast，不需要插cast处理
   if (IsLowToUltraLowPrecision(peer_output_dtype, output_dtype) && !asc_adapt::CheckCastDtype(DT_FLOAT, output_dtype) &&
-      !(peer_out_node->GetType() == kLoadType) && !(peer_out_node->GetType() == kGatherType)) {
+      (peer_out_node->GetType() != kLoadType) && (peer_out_node->GetType() != kGatherType)) {
     GE_ASSERT_SUCCESS(InsertCastToDecreasePrecision(asc_graph, node, true));
     GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from DT_FLOAT to %s.",
            node->GetName().c_str(), node->GetType().c_str(),

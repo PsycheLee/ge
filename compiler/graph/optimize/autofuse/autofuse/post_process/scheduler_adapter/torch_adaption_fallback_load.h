@@ -34,12 +34,13 @@ inline Status FallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &a
   }
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() != kLoadType && node->GetType() != kStoreType) {
+    if ((node->GetType() != kLoadType) && (node->GetType() != kStoreType) && (node->GetType() != kGatherType)) {
       continue;
     }
     // pytorch只有load没有data,canfuse会垂直融合产生带有view算子信息的load,通过load和graph的axis id对比获取view算子信息
     ViewOpAttrInfo attr_info;
-    GE_ASSERT_SUCCESS(BackendUtils::PostProBackSteppingViewOp(asc_graph, node, attr_info, node->GetType() == kLoadType));
+    GE_ASSERT_SUCCESS(BackendUtils::PostProBackSteppingViewOp(
+        asc_graph, node, attr_info, (node->GetType() == kLoadType) || (node->GetType() == kGatherType)));
     GE_ASSERT_SUCCESS(InsertViewOpNodes(asc_graph, node, attr_info));
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序

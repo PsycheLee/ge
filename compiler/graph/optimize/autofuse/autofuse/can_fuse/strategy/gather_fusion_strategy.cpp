@@ -40,7 +40,8 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   }
 
   // 4.gather只能和elementwise垂直融合
-  if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kPointwise)){
+  uint64_t supported_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
+  if (attr1->HasFuseType(loop::FuseType::kGather) && (attr2->GetAllFuseType() == supported_type)) {
     if (BackendUtils::IsVertical(node1, node2)) {
       GELOGI("only node1 %s(Gather) --> node2 %s(Pointwise) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
       // 5.调度轴个数不同不能融合，不区分垂直融合还是水平融合
@@ -52,10 +53,15 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       GE_ASSERT_NOTNULL(graph_attr1);
       const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
       GE_ASSERT_NOTNULL(graph_attr2);
-      if ((attr1->HasFuseType(loop::FuseType::kGather) && graph_attr1->axis.size() != graph_attr2->axis.size())) {
+      // node2暂不支持broadcast
+      if (graph_attr1->axis.size() != graph_attr2->axis.size()) {
         GELOGI("node1 %s(Gather) --> node2 %s(Pointwise) can not fuse cause node1 axis size(%d) != "
                "node2 axis size(%d).", node1->GetNamePtr(), node2->GetNamePtr(), graph_attr1->axis.size(),
                graph_attr2->axis.size());
+        return false;
+      } else if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
+        GELOGI("node1 %s(Gather) --> node2 %s(Pointwise with Broadcast) can not fuse .", node1->GetNamePtr(),
+               node2->GetNamePtr());
         return false;
       }
       return true;

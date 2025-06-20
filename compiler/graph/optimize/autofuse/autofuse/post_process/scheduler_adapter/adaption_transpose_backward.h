@@ -25,7 +25,7 @@ inline Status GetTransposeInfos(
   GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, temp_graph_attr));
   int64_t swap_count_tal = 0;
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if ((node->GetType() != kLoadType) && (node->GetType() != kStoreType)) {
+    if ((node->GetType() != kLoadType) && (node->GetType() != kStoreType) && (node->GetType() != kGatherType)) {
       continue;
     }
     const auto cur_op_desc = node->GetOpDesc();
@@ -37,7 +37,7 @@ inline Status GetTransposeInfos(
     int64_t swap_count = 0;
     std::vector<std::pair<int64_t, int64_t>> transpose_info;
     // 前面走常规反推流程已经给load和store补过轴了
-    if (node->GetType() == kLoadType) {
+    if ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) {
       GE_ASSERT_SUCCESS(
           BackendUtils::MinSwapCount(cur_output_attr->axis, temp_graph_attr.axis, swap_count, transpose_info));
     } else {  // if is store
@@ -145,14 +145,14 @@ inline Status UpdateTensorInfoAfterInsertTranspose(const NodePtr &node,
     return SUCCESS;
   }
   // 递归到头返回
-  if ((node->GetType() == kLoadType) || (node->GetType() == kDataType)) {
+  if ((node->GetType() == kLoadType) || (node->GetType() == kDataType) || (node->GetType() == kGatherType)) {
     return SUCCESS;
   }
   // 前面是load的cast的轴信息跟load是一样的，所以也作为端点,返回
   if (node->GetType() == kCastType) {
     NodePtr peer_out_node;
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
-    if (peer_out_node->GetType() == kLoadType) {
+    if ((peer_out_node->GetType() == kLoadType) || (peer_out_node->GetType() == kGatherType)) {
       return SUCCESS;
     }
   }
@@ -211,7 +211,8 @@ inline Status UpdatePreOutNodeTensorInfo(const NodePtr &node, std::vector<std::p
 
 // 检查节点是否终端节点
 inline bool IsTerminalNode(const NodePtr &node) {
-  return (node->GetType() == kDataType) || (node->GetType() == kLoadType) || (node->GetType() == kScalarType);
+  return (node->GetType() == kDataType) || (node->GetType() == kLoadType) || (node->GetType() == kScalarType) ||
+         (node->GetType() == kGatherType);
 }
 
 // 检查输入节点是否都有transpose

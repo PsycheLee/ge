@@ -177,8 +177,12 @@ Status UpdateTensorStrides(const std::unordered_map<int64_t, std::vector<int64_t
       for (auto index = 0U; index < iter->second.size(); index++) {
         auto sub_index = iter->second.size() - 1U - index;
         GE_ASSERT_TRUE(static_cast<size_t>(iter->second[sub_index]) < base.size());
-        split_stride.push_back(cur_stride);
-        cur_stride = cur_stride * base[static_cast<size_t>(iter->second[sub_index])];
+        if (base[static_cast<size_t>(iter->second[sub_index])] == kSymbolZero) {
+          split_stride.push_back(kSymbolZero);
+        } else {
+          split_stride.push_back(cur_stride);
+          cur_stride = cur_stride * base[static_cast<size_t>(iter->second[sub_index])];
+        }
       }
       std::reverse(split_stride.begin(), split_stride.end());
       temp.insert(temp.end(), split_stride.begin(), split_stride.end());

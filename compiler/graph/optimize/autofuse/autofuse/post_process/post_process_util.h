@@ -54,7 +54,7 @@ inline bool IsGatherDataType(const NodePtr &node) {
   return node->GetType() == kGatherType;
 }
 
-inline bool IsGatherNode(const NodePtr &node) {
+inline bool IsNextGatherNode(const NodePtr &node) {
   const auto out_anchor = node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(out_anchor);
   for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
@@ -334,6 +334,37 @@ inline Status GetTensorInfoFromAscgraph(TensorInfo &tensor_info, const AscGraph 
          AutofuseUtils::VectorToStr(tensor_info.axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_info.repeats).c_str(),
          AutofuseUtils::VectorToStr(tensor_info.strides).c_str());
+  return SUCCESS;
+}
+
+inline Status GetGatherAxis(const NodePtr &node, int64_t &axis) {
+  const auto &op = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op);
+  const auto &attr = op->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(gather_ir_attr);
+  if (ge::GRAPH_SUCCESS == (gather_ir_attr->GetAxis(axis))) {
+    GELOGI("get gather axis index from node(%s %s) is %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(),
+           axis);
+  } else {
+    GELOGW("get gather axis index from node(%s %s) is null.", node->GetName().c_str(), node->GetType().c_str());
+  }
+  return SUCCESS;
+}
+
+inline Status SetGatherAxis(const NodePtr &node, const int64_t &axis) {
+  const auto &op = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op);
+  const auto &attr = op->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(gather_ir_attr);
+  if (ge::GRAPH_SUCCESS == (gather_ir_attr->SetAxis(axis))) {
+    GELOGI("set gather axis index to node(%s %s) %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(), axis);
+  } else {
+    GELOGW("set gather axis index to node(%s %s) null.", node->GetName().c_str(), node->GetType().c_str());
+  }
   return SUCCESS;
 }
 }  // namespace asc_adapt

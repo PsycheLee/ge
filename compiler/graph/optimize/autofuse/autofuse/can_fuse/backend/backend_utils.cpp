@@ -330,7 +330,7 @@ Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_gra
   auto &cur_axis = temp_load_attr.axis;
   // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
   int64_t swap_count = 0;
-  if (cur_node_type == kLoadType) {
+  if ((cur_node_type == kLoadType) || (cur_node_type == kGatherType)) {
     GE_ASSERT_SUCCESS(MinSwapCount(cur_axis, graph_axis, swap_count, transpose_info));
   } else {  // if is store
     GE_ASSERT_SUCCESS(MinSwapCount(graph_axis, cur_axis, swap_count, transpose_info));
@@ -834,7 +834,7 @@ Status BackendUtils::UpdateBroadcastInfoToLoad(AscGraph &asc_graph) {
   // 融合过程中的反推是需要删除broadcast，并且把broadcast信息加在load上
   std::vector<NodePtr> del_nodes;
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() != kLoadType) {
+    if ((node->GetType() != kLoadType) && (node->GetType() != kGatherType)) {
       continue;
     }
     NodePtr cur_node = node;
@@ -849,7 +849,7 @@ Status BackendUtils::UpdateBroadcastInfoToLoad(AscGraph &asc_graph) {
     GE_ASSERT_NOTNULL(load_node_attr);
 
     while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType) ||
-           (cur_node->GetType() == kTransposeType)) {
+           (cur_node->GetType() == kTransposeType) || ((cur_node->GetType() == kGatherType))) {
       auto out_anchor = cur_node->GetOutDataAnchor(0);
       GE_ASSERT_NOTNULL(out_anchor);
       auto out_size = out_anchor->GetPeerInDataAnchors().size();
@@ -982,7 +982,8 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
       AutofuseUtils::VectorToStr(output_attr->repeats).c_str(),
       AutofuseUtils::VectorToStr(output_attr->strides).c_str(), AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
       AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str());
-  if (is_vertical && src_node->GetType() == kLoadType && node->GetType() == kLoadType) {
+  if (is_vertical && (((src_node->GetType() == kLoadType) || (src_node->GetType() == kGatherType)) &&
+       ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)))) {
     auto node_attr_ptr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(node_attr->ir_attr.get());
     GE_ASSERT_NOTNULL(node_attr_ptr);
     auto src_node_attr_ptr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(src_node_attr->ir_attr.get());
@@ -999,7 +1000,7 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
 Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std::vector<NodePtr> &nodes) {
   GE_ASSERT_NOTNULL(o_anchor);
   auto node = o_anchor->GetOwnerNode();
-  if (node->GetType() == "Load") {
+  if ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) {
     nodes.push_back(node);
     GELOGD("find ascgraph pre load node %s(%s).", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
@@ -1069,7 +1070,7 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node
     GE_ASSERT_NOTNULL(load_in_anchor);
     auto load_node = load_in_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(load_node);
-    if (load_node->GetType() != kLoadType) {
+    if ((load_node->GetType() != kLoadType) && (load_node->GetType() != kGatherType)) {
       continue;
     }
     // 如果load包含了view操作，我们不能删除load节点
@@ -2157,7 +2158,8 @@ Status BackendUtils::GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64
 
 Status BackendUtils::GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &finded_node) {
   NodePtr cur_node = load_node;
-  while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType)) {
+  while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType) ||
+         (cur_node->GetType() == kGatherType)) {
     auto cur_out_anchor = cur_node->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(cur_out_anchor);
     auto out_size = cur_out_anchor->GetPeerInDataAnchors().size();
@@ -2187,7 +2189,8 @@ Status BackendUtils::ApplyTransposeOp(const ComputeGraphPtr &graph,
     GE_ASSERT_NOTNULL(asc_node_attr);
     GE_ASSERT_SUCCESS(SwapSchedAxis(transpose_info, asc_node_attr->sched.axis));
     if ((asc_node->GetType() == kLoadType) || (asc_node->GetType() == kStoreType) ||
-        (asc_node->GetType() == kOutputType) || (asc_node->GetType() == kDataType)) {
+        (asc_node->GetType() == kOutputType) || (asc_node->GetType() == kDataType) ||
+        (asc_node->GetType() == kGatherType)) {
       continue;
     }
     for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
@@ -2446,5 +2449,42 @@ bool BackendUtils::IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1,
   const std::vector<int64_t> broadcast_info1 = attr_infos1[0].broadcast_info;
   const std::vector<int64_t> broadcast_info2 = attr_infos2[0].broadcast_info;
   return broadcast_info1 == broadcast_info2;
+}
+
+bool BackendUtils::IsNodeAllInputsAreSimplestLoad(const NodePtr &node) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+  const auto subgraph_input_nodes = graph->GetInputNodes();
+  if (node->GetType() == kAscBackendType) {
+    for (auto index = 0U; index < subgraph_input_nodes.size(); ++index) {
+      GE_ASSERT_TRUE(subgraph_input_nodes.size() > index);
+      const auto data_node = subgraph_input_nodes.at(index);
+      GE_ASSERT_NOTNULL(data_node);
+      const auto data_out_anchor = data_node->GetOutDataAnchor(0);
+      GE_ASSERT_NOTNULL(data_out_anchor);
+      for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchors()) {
+        const auto load_node = node_peer_anchor->GetOwnerNode();
+        GE_ASSERT_NOTNULL(load_node);
+        std::vector<ViewOpAttrInfo> attr_infos;
+        if (!BackendUtils::IsSimplestLoad(node, load_node, data_node, attr_infos)) {
+          GELOGD("node %s(%s) ascgraph data node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
+                 data_node->GetNamePtr(), data_node->GetType().c_str());
+          return false;
+        }
+      }
+    }
+    return true;
+  } else if (node->GetType() == kFusedAscBackendType) {
+    int32_t in_anchor_idx;
+    for (auto index = 0U; index < subgraph_input_nodes.size(); ++index) {
+      const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, static_cast<int32_t>(index), in_anchor_idx);
+      GE_ASSERT_NOTNULL(asc_node);
+      if (!IsNodeAllInputsAreSimplestLoad(asc_node)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
 }
 }  // namespace ge

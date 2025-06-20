@@ -397,6 +397,126 @@ class UtestFusionStrategySolver : public testing::Test {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  static std::shared_ptr<ge::AscGraph> CreatBroadcastAbsAscGraphWith6Axis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+    const Expression F = graph.CreateSizeVar("F");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+    auto f = graph.CreateAxis("F", F);
+
+    ge::ascir_op::Data x1("x1_broadcast_abs", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    x1.attr.sched.loop_axis = c.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *x1.y.repeats = {A, B, C, D, E, ONE};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+    ge::ascir_op::Load x1Local("x1Local_broadcast_abs");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *x1Local.y.repeats = {A, B, C, D, E, ONE};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+    ge::ascir_op::Abs abs("add_broadcast_abs");
+    abs.x = x1Local.y;
+    abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *abs.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *abs.y.repeats = {A, B, C, D, E, F};
+    *abs.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+    ge::ascir_op::Store x_store("x_store_broadcast_abs");
+    x_store.x = abs.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *x_store.y.repeats = {A, B, C, D, E, F};
+    *x_store.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+    ge::ascir_op::Output x_out("x_out_broadcast_abs");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+    *x_out.y.repeats = {A, B, C, D, E, F};
+    *x_out.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+    auto x_out_node = graph.FindNode("x_out_broadcast_abs");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreatBroadcastAbsAscGraphWith5Axis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("x1_broadcast_abs", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, ONE};
+    *x1.y.strides = {B * C * D, C * D, D, ONE, ZERO};
+
+    ge::ascir_op::Load x1Local("x1Local_broadcast_abs");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, ONE};
+    *x1Local.y.strides = {B * C * D, C * D, D, ONE, ZERO};
+
+    ge::ascir_op::Abs abs("add_broadcast_abs");
+    abs.x = x1Local.y;
+    abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs.y.repeats = {A, B, C, D, E};
+    *abs.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Store x_store("x_store_broadcast_abs");
+    x_store.x = abs.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, C, D, E};
+    *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Output x_out("x_out_broadcast_abs");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_out_broadcast_abs");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   static std::shared_ptr<ge::AscGraph> CreatGatherAscGraph(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
@@ -413,22 +533,23 @@ class UtestFusionStrategySolver : public testing::Test {
     auto e = graph.CreateAxis("E", E);
 
     ge::ascir_op::Data x1("data1", graph);
-    x1.attr.sched.axis = {a.id, b.id, c.id};
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x1.attr.sched.loop_axis = b.id;
-    *x1.y.axis = {a.id, b.id, c.id};
-    *x1.y.repeats = {A, B, C};
-    *x1.y.strides = {B * C, C, ONE};
+    *x1.y.axis = {a.id, b.id, c.id, d.id};
+    *x1.y.repeats = {A, B, D, E};
+    *x1.y.strides = {B * D * E, D * E, E, ONE};
 
     ge::ascir_op::Data x2("data2", graph);
-    x2.attr.sched.axis = {d.id, e.id};
+    x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x2.attr.sched.loop_axis = e.id;
-    *x2.y.axis = {d.id, e.id};
-    *x2.y.repeats = {D, E};
-    *x2.y.strides = {E, ONE};
+    *x2.y.axis = {a.id, b.id};
+    *x2.y.repeats = {B, C};
+    *x2.y.strides = {C, ONE};
 
     ge::ascir_op::Gather gather(graph.GetName().c_str());
     gather.x1 = {x1.y};
     gather.x2 = {x2.y};
+    gather.ir_attr.SetAxis(1);
     gather.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     *gather.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *gather.y.repeats = {A, B, C, D, E};
@@ -449,6 +570,69 @@ class UtestFusionStrategySolver : public testing::Test {
     *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x_out.y.repeats = {A, B, C, D, E};
     *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+  
+  static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphWithInvlaidAxis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar(1);
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = b.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id};
+    *x1.y.repeats = {A, B, D, ONE};
+    *x1.y.strides = {B * D * E, D * E, ONE, ZERO};
+
+    ge::ascir_op::Data x2("data2", graph);
+    x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2.attr.sched.loop_axis = e.id;
+    *x2.y.axis = {a.id, b.id};
+    *x2.y.repeats = {B, C};
+    *x2.y.strides = {C, ONE};
+
+    ge::ascir_op::Gather gather(graph.GetName().c_str());
+    gather.x1 = {x1.y};
+    gather.x2 = {x2.y};
+    gather.ir_attr.SetAxis(1);
+    gather.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *gather.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *gather.y.repeats = {A, B, C, D, ONE};
+    *gather.y.strides = {B * C * D, C * D, D, ONE, ZERO};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = gather.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, C, D, ONE};
+    *x_store.y.strides = {B * C * D, C * D, D, ONE, ZERO};
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, ONE};
+    *x_out.y.strides = {B * C * D, C * D, D, ONE, ZERO};
 
     auto x_out_node = graph.FindNode("out");
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
@@ -482,6 +666,12 @@ class UtestFusionStrategySolver : public testing::Test {
       }
     } else if (node->GetName().find("Gather") != std::string::npos) {
       attr->SetAscGraph(CreatGatherAscGraph(add_graph), loop::FuseType::kGather);
+    } else if (node->GetName().find("GatherWithInvaildAxis") != std::string::npos) {
+      attr->SetAscGraph(CreatGatherAscGraphWithInvlaidAxis(add_graph), loop::FuseType::kGather);
+    } else if (node->GetName().find("BroadcastWith5Axis") != std::string::npos) {
+      attr->SetAscGraph(CreatBroadcastAbsAscGraphWith5Axis(add_graph), loop::FuseType::kPointwise);
+    } else if (node->GetName().find("BroadcastWith6Axis") != std::string::npos) {
+      attr->SetAscGraph(CreatBroadcastAbsAscGraphWith6Axis(add_graph), loop::FuseType::kPointwise);
     } else if (node->GetName() == "Reduce") {
       attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kReduction);
     } else if (node->GetName() == "EletAbs") {
@@ -1503,7 +1693,6 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {
   for (const auto &node : graph->GetAllNodes()) {
     SetAttrsGroup(node);
   }
-  auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new SliceSplitFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
   dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
@@ -1611,6 +1800,96 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_other) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+
+  printf("预期融合结果\n");
+  // 预期Gather, abs融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
+}
+
+// node2 BroadcastWith5Axis(Pointwise with Broadcast) can not fuse
+TEST_F(UtestFusionStrategySolver, Fuse_gather_and_Broadcast_Failed0) {
+  class GatherFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data1");\
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data3");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4,5}).InCnt(3).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("GatherWithInvaildAxis");
+  auto abs = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4,5}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("BroadcastWith5Axis");
+
+  DEF_GRAPH(g1) {
+      CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+      CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+      CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
+      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  auto rounds = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new GatherFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
+
+  printf("预期融合结果\n");
+  // 预期Gather, abs融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
+}
+
+// can not fuse cause node1 axis size(5) != node2 axis size(6)
+TEST_F(UtestFusionStrategySolver, Fuse_gather_and_Broadcast_Failed1) {
+  class GatherFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data1");\
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data3");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4,5}).InCnt(3).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("GatherWithInvaildAxis");
+  auto abs = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4,5}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("BroadcastWith6Axis");
+
+  DEF_GRAPH(g1) {
+      CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+      CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+      CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
+      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  auto rounds = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new GatherFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
 
   printf("预期融合结果\n");
   // 预期Gather, abs融合在一起

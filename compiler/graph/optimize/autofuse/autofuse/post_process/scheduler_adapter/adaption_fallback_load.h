@@ -374,7 +374,7 @@ inline Status GeFallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr 
   GE_ASSERT_NOTNULL(autofuse_attr);
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() != kLoadType) {
+    if (node->GetType() != kLoadType) {  // 这里没有加gather的判断，当前不支持gather和elewise融合两个图graph轴数不相等
       continue;
     }
     // Load前面为Scalar时，Scalar的tensor轴信息为空，不做处理
