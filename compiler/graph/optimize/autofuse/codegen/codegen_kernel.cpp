@@ -5033,7 +5033,7 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {TrueDiv::Type, {kAscendcScalar_divStr}},
     {Sub::Type, {kAscendcSubsStr}},
     {Sigmoid::Type, {kAscendcSigmoidStr}},
-    {Sign::Type, {kAscendcSignStr}},
+    {Sign::Type, {kAscendcCastStr, kAscendcSignStr}},
     {Gather::Type, {kAscendcGatherStr}},
     {Transpose::Type, {kAscendcTranposeBaseTypeStr, kAscendcTranposeStr}},
     {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},

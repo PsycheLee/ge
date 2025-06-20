@@ -1,5 +1,6 @@
 #include "kernel_operator.h"
 
+//目前只支持half/float int32/int64
 template <typename T>
 inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                   const uint32_t size, AscendC::LocalTensor<uint8_t> &tmp_buf) {
@@ -9,17 +10,25 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
     return;
   }
 
-  // int16/int32/int64 转换成float类型 再调用AscendC::Sign
+  // int32/int64 转换成float类型 再调用AscendC::Sign
 
-  uint32_t offset = tmp_buf.GetSize() / 2;
+  uint32_t offset = tmp_buf.GetSize() / 3 / 32 * 32;
+
+  ASCENDC_ASSERT(offset > AscendC::ONE_REPEAT_BYTE_SIZE,{
+    KERNEL_LOG(KERNEL_ERROR, "sign api tmpbuf is too small, tmpbuf is %d!", tmp_buf.GetSize());
+  });
 
   // Prepare float type tensor for src
-  AscendC::LocalTensor<float> float_src = tmp_buf[0].template ReinterpretCast<float>();
+  AscendC::LocalTensor<float> float_src = tmp_buf.template ReinterpretCast<float>();
   float_src.SetSize(offset / sizeof(float));
 
   // Prepare float type tensor for dst
   AscendC::LocalTensor<float> float_dst = tmp_buf[offset].template ReinterpretCast<float>();
-  float_dst.SetSize((tmp_buf.GetSize() - offset) / sizeof(float));
+  float_dst.SetSize((offset) / sizeof(float));
+
+  // Prepare sharedTmpBuffer for sign
+  AscendC::LocalTensor<uint8_t> sharedTmpBuffer = tmp_buf[offset + offset].template ReinterpretCast<uint8_t>();
+  sharedTmpBuffer.SetSize(tmp_buf.GetSize() - offset - offset);
 
   int calc_size = 0;
 
@@ -28,25 +37,25 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
   max_repeat = max_repeat > AscendC::MAX_REPEAT_NUM ? AscendC::MAX_REPEAT_NUM : max_repeat;
   const int max_repeat_calc_size = max_repeat * AscendC::ONE_REPEAT_BYTE_SIZE / sizeof(float);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
-    AscendC::Cast(float_src[0], src[calc_size], AscendC::RoundMode::CAST_ROUND, max_repeat_calc_size);
-    AscendC::Sign(float_dst[0], float_src[0], max_repeat_calc_size);
-    AscendC::Cast(dst[calc_size], float_dst[0], AscendC::RoundMode::CAST_ROUND, max_repeat_calc_size);
+    CastExtend(float_src, src[calc_size], max_repeat_calc_size, sharedTmpBuffer);
+    AscendC::Sign(float_dst, float_src, sharedTmpBuffer, max_repeat_calc_size);
+    CastExtend(dst[calc_size], float_dst, max_repeat_calc_size, sharedTmpBuffer);
   }
 
   // Calc max_repeat > size > one_repeat
   constexpr int one_repeat_calc_size = AscendC::ONE_REPEAT_BYTE_SIZE / sizeof(float);
   if (calc_size + one_repeat_calc_size <= size) {
     const int repeat = (size - calc_size) / one_repeat_calc_size;
-    AscendC::Cast(float_src[0], src[calc_size], AscendC::RoundMode::CAST_ROUND, repeat * one_repeat_calc_size);
-    AscendC::Sign(float_dst[0], float_src[0], repeat * one_repeat_calc_size);
-    AscendC::Cast(dst[calc_size], float_dst[0], AscendC::RoundMode::CAST_ROUND, repeat * one_repeat_calc_size);
+    CastExtend(float_src, src[calc_size], repeat * one_repeat_calc_size, sharedTmpBuffer);
+    AscendC::Sign(float_dst, float_src, sharedTmpBuffer, repeat * one_repeat_calc_size);
+    CastExtend(dst[calc_size], float_dst, repeat * one_repeat_calc_size, sharedTmpBuffer);
     calc_size += repeat * one_repeat_calc_size;
   }
 
   // Calc when one_repeat > size
   if (calc_size < size) {
-    AscendC::Cast(float_src[0], src[calc_size], AscendC::RoundMode::CAST_ROUND, size - calc_size);
-    AscendC::Sign(float_dst[0], float_src[0], size - calc_size);
-    AscendC::Cast(dst[calc_size], float_dst[0], AscendC::RoundMode::CAST_ROUND, size - calc_size);
+    CastExtend(float_src, src[calc_size], size - calc_size, sharedTmpBuffer);
+    AscendC::Sign(float_dst, float_src, sharedTmpBuffer, size - calc_size);
+    CastExtend(dst[calc_size], float_dst, size - calc_size, sharedTmpBuffer);
     }
 }

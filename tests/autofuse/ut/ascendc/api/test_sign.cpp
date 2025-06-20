@@ -22,11 +22,14 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 
+using namespace AscendC;
+
+#include "cast.h"
 #include "sign.h"
 #include "test_api_utils.h"
 #include "utils.h"
 
-using namespace AscendC;
+
 
 constexpr int gen_index_two = 2;
 constexpr int gen_index_three = 3;

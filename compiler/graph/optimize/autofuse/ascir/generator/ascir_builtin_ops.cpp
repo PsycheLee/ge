@@ -93,7 +93,7 @@ REG_ASC_IR(Reciprocal).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcDefa
 REG_ASC_IR(Erf).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Sign).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcSignTmpSize")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64, DT_INT32});
 REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcTanhTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Isnan).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcIsnanTmpSize")
