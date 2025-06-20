@@ -38,7 +38,17 @@ constexpr float IsnanGen(const int index) {
   if (index % gen_index_three == 0) {
     return (index / gen_index_div + gen_float_suffix) * -1;
   }
-  return 0x7F800011;
+  return 0.0 / 0.0;
+}
+
+half IsnanGenHalf(const int index) {
+  if (index % gen_index_two == 0) {
+    return index / gen_index_div + gen_float_suffix;
+  }
+  if (index % gen_index_three == 0) {
+    return (index / gen_index_div + gen_float_suffix) * -1;
+  }
+  return GetScalarBitcodeValue<uint16_t, half>(0x7E00);
 }
 
 constexpr bool IsnanCompare(const uint8_t a, const uint8_t b) {
@@ -76,7 +86,7 @@ class TestApiIsnan16 : public testing::Test, public testing::WithParamInterface<
 
 TEST_P(TestApiIsnan16, Calc) {
   int size = this->GetParam();
-  UnaryTest<half, uint8_t>(size, IsnanExtend<half>, ExpectGen, IsnanGen, IsnanCompare);
+  UnaryTest<half, uint8_t>(size, IsnanExtend<half>, ExpectGen, IsnanGenHalf, IsnanCompare);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiIsnan16,

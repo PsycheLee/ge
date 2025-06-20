@@ -35,10 +35,20 @@ constexpr float gen_float_suffix = 0.12;
 
 constexpr float IsFiniteGen(const int index) {
   if (index % gen_index_two == 0) {
-    return 0x3F3F3F3F;
+    return GetScalarBitcodeValue<uint32_t, float>(0x7F800000);
   }
   if (index % gen_index_three == 0) {
-    return 0x7F800011;
+    return 0.0 / 0.0;
+  }
+  return index / gen_index_div + gen_float_suffix;
+}
+
+half IsFiniteGenHalf(const int index) {
+  if (index % gen_index_two == 0) {
+    return GetScalarBitcodeValue<uint16_t, half>(0x7C00);
+  }
+  if (index % gen_index_three == 0) {
+    return GetScalarBitcodeValue<uint16_t, half>(0x7E00);
   }
   return index / gen_index_div + gen_float_suffix;
 }
@@ -78,7 +88,7 @@ class TestApiIsFinite16 : public testing::Test, public testing::WithParamInterfa
 
 TEST_P(TestApiIsFinite16, Calc) {
   int size = this->GetParam();
-  UnaryTest<half, uint8_t>(size, IsFiniteExtend<half>, ExpectGen, IsFiniteGen, IsFiniteCompare);
+  UnaryTest<half, uint8_t>(size, IsFiniteExtend<half>, ExpectGen, IsFiniteGenHalf, IsFiniteCompare);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiIsFinite16,
