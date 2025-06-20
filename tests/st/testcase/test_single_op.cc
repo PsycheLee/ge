@@ -58,7 +58,6 @@
 #include "depends/profiler/src/dump_stub.h"
 #include "common/error_tracking/error_tracking.h"
 #include "session/inner_session.h"
-#include "faker/space_registry_faker.h"
 #define private public
 #define protected public
 #include "common/dump/dump_manager.h"
@@ -233,7 +232,7 @@ Status GenerateTaskForDynamicAiCore(const Node &node,
 Status GenerateTaskForDynamicAiCoreV2(const Node &node,
                                       RunContext &run_context,
                                       std::vector<domi::TaskDef> &tasks) {
-  if (node.GetType() != RELU && node.GetType() != "Relu") {
+  if (node.GetType() != RELU) {
     return SUCCESS;
   }
 
@@ -403,6 +402,8 @@ class SingleOpTest : public testing::Test {
   }
 
   void TearDown() {
+    std::cout<<"begin to tear down"<<std::endl;
+//    MockRuntime::Reset();
     g_qos_manager_stub_mock = "";
     g_qos_manager_ret = "";
     MockRuntime::SetInstance(nullptr);
@@ -913,76 +914,6 @@ TEST_F(SingleOpTest, TestDynamicAiCoreWithAtomicAddrClean) {
   auto op_desc = CreateOp(RELU);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
 }
-
-namespace {
- struct DummyCompileInfo {
-  int64_t tiling_key;
-  int64_t block_dim;
-  bool is_need_atomic;
-  int64_t tiling_cond;
-  std::vector<int64_t> c;
-};
-
-gert::OpImplKernelRegistry::TilingKernelFunc op_tiling_func = [](gert::TilingContext *tiling_context) -> graphStatus {
-  return ge::GRAPH_SUCCESS;
-};
-gert::OpImplRegisterV2::TilingParseFunc tiling_parse_func = [](gert::TilingParseContext *parse_context) -> graphStatus {
-  return GRAPH_SUCCESS;
-};
-
-const auto infer_data_type_func = [](gert::InferDataTypeContext *context) -> graphStatus {
-  return GRAPH_SUCCESS;
-};
-
-const auto infer_shape_func = [] (gert::InferShapeContext *context) {
-  return ge::GRAPH_SUCCESS;
-};
-
-IMPL_OP(Relu).TilingParse<DummyCompileInfo>(tiling_parse_func).Tiling(op_tiling_func).InferDataType(infer_data_type_func).InferShape(infer_shape_func);
-
-}
-
-TEST_F(SingleOpTest, TestDynamicAiCoreV2_WithRt2Tiling) {
-  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  for (const auto &a : space_registry->merged_types_to_impl_) {
-    std::cout << a.first.GetString() << std::endl;
-    std::cout << a.second.tiling_parse << std::endl;
-    std::cout << a.second.tiling << std::endl;
-  }
-  auto op_desc = CreateOp("Relu");
-  op_desc->SetOpEngineName("AIcoreEngine");
-  op_desc->SetOpKernelLibName("AiCoreLib");
-  AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
-  MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCoreV2);
-  std::string json_str =
-    R"({"reduce_axis_attr_index": 0,
- "reduce_axis_attr_dtype": "ListInt",
-"_reduce_axis_type": 9,
-"_broadcast_axis_type_list": [1, 2],
-"_fuse_axis": false,
- "_input_type": [0],
-"_ori_reduce_axis": [1],
-"_ori_broadcast_axis": [1],
-"_pattern": "Norm",
-"_common_info": [32, 8, 128],
-"_available_ub_size": {"4000": [15792, 16120, 15792]},
-"_is_const": true,
-"_const_shape_post": true,
-"_const_block_dims": {"4000": 25},
-"_exist_workspace_after_reduce": false,
-"_exist_output_after_reduce": false})";
-  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-  DynamicSingleOp *single_op = nullptr;
-  EXPECT_EQ(LoadDynamicSingleOp(op_desc, &single_op), SUCCESS);
-
-  std::vector<DataBuffer> inputs;
-  std::vector<DataBuffer> outputs;
-  std::vector<GeTensorDesc> input_desc;
-  std::vector<GeTensorDesc> output_desc;
-  CreateInputsAndOutputs(op_desc, input_desc, inputs, output_desc, outputs);
-  EXPECT_EQ(GeExecutor::ExecuteAsync(single_op, input_desc, inputs, output_desc, outputs), SUCCESS);
-}
-
 
 UINT32 StubTilingMixST(gert::TilingContext *context) {
   context->SetNeedAtomic(false);

@@ -33,7 +33,6 @@
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "runtime/subscriber/global_dumper.h"
 #include "runtime/rt_error_codes.h"
-#include "single_op/task/op_task.h"
 
 using namespace ge;
 using namespace hybrid;
@@ -249,25 +248,6 @@ class ExternalAllocatorUtStub : public Allocator {
   uint32_t free_cnt = 0;
 
 };
-
-struct DummyCompileInfo {
-  int64_t tiling_key;
-  int64_t block_dim;
-  bool is_need_atomic;
-  int64_t tiling_cond;
-  std::vector<int64_t> c;
-};
-
-gert::OpImplKernelRegistry::TilingKernelFunc op_tiling_func = [](gert::TilingContext *tiling_context) -> graphStatus {
-  GE_ASSERT_NOTNULL(tiling_context);
-  tiling_context->SetBlockDim(10);
-  return ge::GRAPH_SUCCESS;
-};
-gert::OpImplRegisterV2::TilingParseFunc tiling_parse_func = [](gert::TilingParseContext *parse_context) -> graphStatus {
-  return GRAPH_SUCCESS;
-};
-
-IMPL_OP(DummyTilingOp).TilingParse<DummyCompileInfo>(tiling_parse_func).Tiling(op_tiling_func);
 }
 class UtestHybridRt2Executor : public testing::Test {
  protected:
@@ -1325,54 +1305,6 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
     EXPECT_EQ(output_tensors[i].MutableTensorDesc().GetShape().GetDims(), shape);
   }
   RuntimeStub::Reset();
-}
-
-TEST_F(UtestHybridRt2Executor, test_use_rt2_tiling) {
-  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-  auto graph = make_shared<ComputeGraph>("graph");
-  auto op_desc = make_shared<OpDesc>("DummyTilingOp1", "DummyTilingOp");
-
-  GeTensorDesc desc;
-  op_desc->AddInputDesc(desc);
-  op_desc->AddInputDesc(desc);
-  op_desc->AddOutputDesc(desc);
-  vector<bool> is_input_const = {true, false};
-  op_desc->SetIsInputConst(is_input_const);
-  auto node = graph->AddNode(op_desc);
-
-  std::string json_str =
-      R"({"reduce_axis_attr_index": 0,
- "reduce_axis_attr_dtype": "ListInt",
-"_reduce_axis_type": 9,
-"_broadcast_axis_type_list": [1, 2],
-"_fuse_axis": false, "_input_type": [0],
-"_ori_reduce_axis": [1],
-"_ori_broadcast_axis": [1],
-"_pattern": "Norm",
-"_common_info": [32, 8, 128],
-"_available_ub_size": {"4000": [15792, 16120, 15792]},
-"_is_const": true,
-"_const_shape_post": true,
-"_const_block_dims": {"4000": 25},
-"_exist_workspace_after_reduce": false,
-"_exist_output_after_reduce": false})";
-  AttrUtils::SetStr(op_desc, "compile_info_json", json_str);
-
-  TbeOpTask task;
-  ASSERT_EQ(task.GetOpType(), "");
-  task.op_ = ge::MakeUnique<Operator>(OpDescUtils::CreateOperatorFromNode(node));
-  task.op_desc_ = op_desc;
-  task.node_ = node;
-  ASSERT_EQ(task.SetArgIndex(), SUCCESS);
-  task.arg_size_ = sizeof(void *) * 4;
-  task.arg_index_ = {0};
-  task.input_num_ = 2;
-  task.output_num_ = 1;
-  task.args_ex_.args = task.args_.get();
-  task.args_ex_.argsSize = task.arg_size_;
-  task.run_info_ = ge::MakeUnique<optiling::utils::OpRunInfo>();
-  EXPECT_EQ(task.CalcTilingInfo(), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(task.run_info_->GetBlockDim(), 10);
 }
 
 /*

@@ -1976,6 +1976,9 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
       zero_copy_input_indexes_.push_back(input_index);
       // 保存随路拷贝的io的索引以及长度，预留保存device地址的成员，只有支持零拷贝的走该流程
       if (copy_host_input_indexes_.count(input_index) > 0U) {
+        GE_ASSERT_TRUE((item.second->GetType() != REFDATA),
+            "model_id %u, input_index %u, op_name %s op_type %s not support host input index ",
+            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
         CopyHostInputInfo copy_host_input = {};
         copy_host_input.input_index = input_index;
         copy_host_input.tensor_size = tensor_size;
