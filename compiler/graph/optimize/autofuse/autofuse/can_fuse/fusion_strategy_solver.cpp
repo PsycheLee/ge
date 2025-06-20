@@ -305,7 +305,7 @@ bool ScoreFusion::Compare(const NodePair &pair1, const NodePair &pair2) {
   if (memory_score1.GetConstValue<int64_t>(const_value1) && memory_score2.GetConstValue<int64_t>(const_value2)) {
     return const_value1 > const_value2;
   }
-  return SymbolicUtils::StaticCheckGt(memory_score1, memory_score2);
+  return SymbolicUtils::StaticCheckGt(memory_score1, memory_score2) == ge::TriBool::kTrue;
 }
 
 NodePair::NodePair(const FusingNodePtr &f, const FusingNodePtr &s)

@@ -40,7 +40,7 @@ const char *const kAttrAscGraph = "ascgraph";
 struct ExpressionStaticCheckEq {
   // cooncat子图表达式可能不一致, 依赖guard
   bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
-    return ge::SymbolicUtils::StaticCheckEq(lhs, rhs);
+    return ge::SymbolicUtils::StaticCheckEq(lhs, rhs) == ge::TriBool::kTrue;
   }
 };
 using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;
@@ -747,7 +747,7 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
       ge::Expression pre_size = ge::sym::kSymbolOne;
       uint32_t concat_dim{0U};
       for (uint32_t i = 0U; i < input_repeats.size(); ++i) {
-        if (!ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i])) {
+        if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
           concat_dim = i;
           break;
         }

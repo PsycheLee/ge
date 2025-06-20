@@ -24,7 +24,7 @@ class FusedGraphUnfolder {
   struct ExpressionStaticCheckEq {
     // cooncat子图表达式可能不一致, 依赖guard
     bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
-      return ge::SymbolicUtils::StaticCheckEq(lhs, rhs);
+      return ge::SymbolicUtils::StaticCheckEq(lhs, rhs) == ge::TriBool::kTrue;
     }
   };
   using ConcatDimAxisMap = std::unordered_map<ge::Expression, ge::AxisId, ge::ExpressionHash, ExpressionStaticCheckEq>;

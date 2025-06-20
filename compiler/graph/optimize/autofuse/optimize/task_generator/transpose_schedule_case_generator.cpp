@@ -51,7 +51,7 @@ bool TransposeFusionCaseGenerator::IsTransposeNeedConvert(ascir::HintGraph &grap
       return false;
     }
     auto transpose_limit_sym_size = ge::Symbol(transposeNoNeedUBConvertSize);
-    if (ge::SymbolicUtils::StaticCheckGe(last_axis_ength, transpose_limit_sym_size / type_size)) {
+    if (ge::SymbolicUtils::StaticCheckGe(last_axis_ength, transpose_limit_sym_size / type_size) == ge::TriBool::kTrue) {
       is_need_convert = true;
     }
   }

@@ -1279,7 +1279,7 @@ ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
     if (node_info.input_dims[dim_size - kDimTwo].IsConstExpr() && 
         node_info.input_dims[dim_size - kDimThree].IsConstExpr()) {
       if (ge::SymbolicUtils::StaticCheckLt(node_info.input_dims[dim_size - kDimTwo], 
-                                          node_info.input_dims[dim_size - kDimThree])) {
+                                          node_info.input_dims[dim_size - kDimThree]) == ge::TriBool::kTrue) {
         GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res));
       } else {
         GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));

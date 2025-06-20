@@ -372,13 +372,13 @@ Status ScheduleUtils::GetConcatDim(const ge::AscNodePtr &node, size_t &concat_di
                  "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
                  input_repeats.size());
   for (size_t i = 0UL; i < input_repeats.size(); ++i) {
-    if (!ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i])) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
       concat_dim = i;
       break;
     }
   }
   for (size_t i = concat_dim + 1UL; i < input_repeats.size(); ++i) {
-    GE_ASSERT_TRUE(ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]),
+    GE_ASSERT_TRUE(ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) == ge::TriBool::kTrue,
                    "The [%zu]th sizes of the non-concat_dim do not match.", i);
   }
   return ge::SUCCESS;

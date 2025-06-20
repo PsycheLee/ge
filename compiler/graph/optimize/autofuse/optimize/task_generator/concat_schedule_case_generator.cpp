@@ -95,7 +95,7 @@ Status ConcatFusionCaseGenerator::ResolveConcatDim(const ge::AscNodePtr &concat_
                  output_repeats.size());
   size_t non_one_count = 0U;
   for (size_t i = 0U; i < input_repeats.size(); ++i) {
-    if (!ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i])) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
       concat_dim = i;
       is_first_dim = (non_one_count == 0);
       break;
