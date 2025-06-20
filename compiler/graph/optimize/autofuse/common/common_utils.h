@@ -25,6 +25,7 @@
 #include "schedule_result.h"
 
 namespace ascgen_utils {
+  const string INVALID_TILING = "invalid_tiling";
   std::string CamelToLowerSneak(const std::string& str);
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);

@@ -73,31 +73,6 @@ TEST_F(E2E_LoadAbsStore, BufQueAlloc) {
   EXPECT_EQ(utils::DebugHintGraphStr(expect_impl_graph), utils::DebugHintGraphStr(test_impl_graphs[0]));
 }
 
-TEST_F(E2E_LoadAbsStore, Codegen_Proto)
-{
-  ge::AscGraph test_graph("LoadAbsStore");
-  LoadAbsStore_BeforeAutofuse(test_graph);
-
-  auto proto_code = codegen.GenerateProto(test_graph);
-  std::cout << proto_code << std::endl;
-
-  auto result = nlohmann::json::parse(proto_code);
-  auto op = result;
-  EXPECT_EQ(op["op"], "LoadAbsStore");
-  EXPECT_EQ(op["language"], "cpp");
-
-  auto input = op["input_desc"][0];
-  EXPECT_EQ(input["name"], "x");
-  EXPECT_EQ(input["param_type"], "required");
-  EXPECT_EQ(input["type"][0], "fp16");
-  EXPECT_EQ(input["format"][0], "ND");
-
-  //auto output = op["output_desc"][0];
-  //EXPECT_EQ(output["name"], "y");
-  //EXPECT_EQ(output["param_type"], "required");
-  //EXPECT_EQ(output["type"][0], "fp16");
-  //EXPECT_EQ(output["format"][0], "ND");
-}
 
 TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
 {

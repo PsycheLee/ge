@@ -3,7 +3,6 @@
 #include <sstream>
 #include <fstream>
 
-#include "codegen_proto.h"
 #include "codegen_kernel.h"
 #include "codegen_tiling_data.h"
 #include "ascir_utils.h"
@@ -42,6 +41,8 @@ Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult& fused_sch
     "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   result.tiling = GenerateTilingForInductor(fused_schedule_result);
+  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED,
+    "result.tiling(%s) is invalid", result.tiling.c_str());
   return ge::SUCCESS;
 }
 
@@ -52,13 +53,9 @@ Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
     "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   result.tiling = GenerateTiling(fused_schedule_result, shape_info);
+  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED,
+    "result.tiling(%s) is invalid", result.tiling.c_str());
   return ge::SUCCESS;
-}
-
-std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
-  OpProto op = OpProto::FromGraph(graph);
-  nlohmann::json j = op;
-  return j.dump();
 }
 
 std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const {

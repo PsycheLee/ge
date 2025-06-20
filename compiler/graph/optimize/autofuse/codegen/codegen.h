@@ -28,7 +28,6 @@ class Codegen {
                   const ascir::FusedScheduledResult& fused_schedule_result, CodegenResult &result) const;
   Status GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result, CodegenResult &result) const;
 
-  std::string GenerateProto(const ascir::HintGraph& graph) const;
   std::string GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const;
   std::string GenerateTiling(const ascir::FusedScheduledResult& fused_schedule_result,
                              const std::map<std::string, std::string> &shape_info) const;

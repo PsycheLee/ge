@@ -52,7 +52,9 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
 
 std::string TilingLib::GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const {
   std::stringstream ss;
-  ss << GetTilingHeaders(fused_schedule_result);
+  string tiling_headers = GetTilingHeaders(fused_schedule_result);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(tiling_headers != INVALID_TILING, tiling_headers);
+  ss << tiling_headers;
   ss << TilingFuncDefForInductor(fused_schedule_result);
   ss << std::endl;
 
@@ -64,7 +66,9 @@ std::string TilingLib::GenerateForInductor(const ascir::FusedScheduledResult& fu
 std::string TilingLib::Generate(const ascir::FusedScheduledResult& fused_schedule_result,
                                 const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
-  ss << GetTilingHeaders(fused_schedule_result);
+  string tiling_headers = GetTilingHeaders(fused_schedule_result);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(tiling_headers != INVALID_TILING, tiling_headers);
+  ss << tiling_headers;
   ss << TilingFuncDef(fused_schedule_result, shape_info);
   ss << std::endl;
 
@@ -97,10 +101,9 @@ std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult& fused
     ss << PGOProfilingCallbackDef(fused_schedule_result, tiling_name);
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
-    if (!this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(), fused_schedule_result, options, tiling_func)) {
-      GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
-      throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
-    }
+    GE_CHK_BOOL_EXEC(this->codegen_func_(fused_schedule_result.fused_graph_name.GetString(),
+      fused_schedule_result, options, tiling_func), return INVALID_TILING,
+      "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
 
     ss << tiling_func;
   } else {
@@ -932,51 +935,5 @@ std::string TilingLib::GenTilingCacheFunc(const ascir::FusedScheduledResult& fus
   ss << "}" << std::endl;
 
   return ss.str();
-}
-
-static const std::string GeDtypeName(ge::DataType dtype) {
-  const std::map<ge::DataType, std::string> dtype_map = {
-    {ge::DT_FLOAT, "ge::DT_FLOAT"},
-    {ge::DT_FLOAT16, "ge::DT_FLOAT16"},
-    {ge::DT_INT8, "ge::DT_INT8"},
-    {ge::DT_INT32, "ge::DT_INT32"},
-    {ge::DT_UINT8, "ge::DT_UINT8"},
-    {ge::DT_INT16, "ge::DT_INT16"},
-    {ge::DT_UINT16, "ge::DT_UINT16"},
-    {ge::DT_UINT32, "ge::DT_UINT32"},
-    {ge::DT_INT64, "ge::DT_INT64"},
-    {ge::DT_UINT64, "ge::DT_UINT64"},
-    {ge::DT_DOUBLE, "ge::DT_DOUBLE"},
-    {ge::DT_BOOL, "ge::DT_BOOL"},
-    {ge::DT_STRING, "ge::DT_STRING"},
-    {ge::DT_DUAL_SUB_INT8, "ge::DT_DUAL_SUB_INT8"},
-    {ge::DT_DUAL_SUB_UINT8, "ge::DT_DUAL_SUB_UINT8"},
-    {ge::DT_COMPLEX64, "ge::DT_COMPLEX64"},
-    {ge::DT_COMPLEX128, "ge::DT_COMPLEX128"},
-    {ge::DT_QINT8, "ge::DT_QINT8"},
-    {ge::DT_QINT16, "ge::DT_QINT16"},
-    {ge::DT_QINT32, "ge::DT_QINT32"},
-    {ge::DT_QUINT8, "ge::DT_QUINT8"},
-    {ge::DT_QUINT16, "ge::DT_QUINT16"},
-    {ge::DT_RESOURCE, "ge::DT_RESOURCE"},
-    {ge::DT_STRING_REF, "ge::DT_STRING_REF"},
-    {ge::DT_DUAL, "ge::DT_DUAL"},
-    {ge::DT_VARIANT, "ge::DT_VARIANT"},
-    {ge::DT_BF16, "ge::DT_BF16"},
-    {ge::DT_UNDEFINED, "ge::DT_UNDEFINED"},
-    {ge::DT_INT4, "ge::DT_INT4"},
-    {ge::DT_UINT1, "ge::DT_UINT1"},
-    {ge::DT_INT2, "ge::DT_INT2"},
-    {ge::DT_UINT2, "ge::DT_UINT2"},
-    {ge::DT_COMPLEX32, "ge::DT_COMPLEX32"},
-  };
-
-  auto it = dtype_map.find(dtype);
-  if (it == dtype_map.end()) {
-    GELOGE(ge::FAILED, "Codegen unsupported dtype:%d", dtype);
-    throw std::runtime_error("Unsupported dtype " + std::to_string(dtype));
-  }
-
-  return it->second;
 }
 }

@@ -188,7 +188,6 @@ endif ()
 ########################################codegen########################################
 set(CODEGEN_DIR ${CODE_ROOT_DIR}/codegen)
 add_library(codegen SHARED
-    ${CODEGEN_DIR}/codegen_proto.cpp
     ${CODEGEN_DIR}/codegen_kernel.cpp
     ${CODEGEN_DIR}/codegen_tiling.cpp
     ${CODEGEN_DIR}/codegen_tiling_data.cpp
