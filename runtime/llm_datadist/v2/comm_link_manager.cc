@@ -12,7 +12,7 @@
 #include "common/llm_ge_api.h"
 #include "graph/def_types.h"
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 #include "common/llm_utils.h"
 
 namespace llm {

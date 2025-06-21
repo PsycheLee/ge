@@ -15,7 +15,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/debug/ge_attr_define.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/op_desc.h"
 
 using domi::ImplyType;

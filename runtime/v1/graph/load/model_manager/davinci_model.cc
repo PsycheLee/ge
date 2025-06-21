@@ -11,7 +11,7 @@
 
 #include <numeric>
 #include <sstream>
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/omg_util.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/utils/executor_utils.h"

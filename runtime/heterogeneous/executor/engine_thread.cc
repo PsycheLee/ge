@@ -15,7 +15,7 @@
 #include "graph/ge_local_context.h"
 #include "common/utils/rts_api_utils.h"
 #include "exec_runtime/execution_runtime.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 EngineThread::EngineThread(int32_t device_id) : is_running_(false), is_finished_(false), device_id_(device_id) {}

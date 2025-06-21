@@ -17,7 +17,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "deploy/hcom/cluster/cluster_service_impl.h"
 #include "deploy/flowrm/cluster/flow_cluster_service_impl.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 class ClusterService : public cluster::ClusterService::Service {

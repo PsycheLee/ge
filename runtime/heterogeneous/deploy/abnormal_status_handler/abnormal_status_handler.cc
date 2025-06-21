@@ -15,7 +15,7 @@
 #include "deploy/deployer/heterogeneous_model_deployer.h"
 #include "deploy/resource/resource_manager.h"
 #include "securec.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

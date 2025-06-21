@@ -15,7 +15,7 @@
 #include "common/util.h"
 #include "common/config/configurations.h"
 #include "common/utils/process_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

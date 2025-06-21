@@ -15,7 +15,7 @@
 #include "framework/common/scope_guard.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "cpu_tasks.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

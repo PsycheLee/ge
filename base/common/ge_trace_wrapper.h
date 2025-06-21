@@ -12,7 +12,7 @@
 
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/scope_tracing_recorder.h"
 
 #define GE_TRACE_START(stage) \

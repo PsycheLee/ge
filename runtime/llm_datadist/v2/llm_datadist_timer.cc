@@ -14,7 +14,7 @@
 #include "common/util/mem_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/debug/log.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

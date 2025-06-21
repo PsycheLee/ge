@@ -9,7 +9,7 @@
 
 #include "deploy/deployer/deploy_context.h"
 #include <string>
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/thread_pool.h"
 #include "nlohmann/json.hpp"
 #include "debug/ge_util.h"

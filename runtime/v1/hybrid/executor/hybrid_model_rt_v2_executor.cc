@@ -35,7 +35,7 @@
 #include "core/utils/tensor_utils.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/model/external_allocator_manager.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/manager/active_memory_allocator.h"

@@ -13,7 +13,7 @@
 
 #include "common/checker.h"
 #include "common/dump/kernel_tracing_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/runtime_api_wrapper.h"
 #include "common/utils/executor_utils.h"
 #include "framework/common/op/ge_op_utils.h"

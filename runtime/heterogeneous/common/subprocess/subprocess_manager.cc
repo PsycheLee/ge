@@ -17,7 +17,7 @@
 #include "pne/pne_model.h"
 #include "graph/utils/file_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
