@@ -29,17 +29,21 @@ class AscendGraphDumpUT : public testing::Test {
 namespace ge {
 TEST_F(AscendGraphDumpUT, test_dump_when_env_not_set) {
   AscGraph graph("test");
-  ::ascir::utils::DumpGraph(graph, "empty");
+  ::ascir::utils::DumpGraph(graph, "empty_stage0");
 
   AscGraph graph1("test1");
-  ::ascir::utils::DumpGraph(graph1, "empty1");
+  ::ascir::utils::DumpGraph(graph1, "empty1_stage0");
+  ::ascir::utils::DumpGraph(graph, "empty_stage1");
+  ::ascir::utils::DumpGraph(graph1, "empty1_stage1");
+  ::ascir::utils::DumpGraph(graph, "empty_stage2");
 
   auto &watched_graphs = ::ascir::AscGraphDumperContext::GetThreadLocalCtx().orderd_graphs_;
   EXPECT_EQ(watched_graphs.size(), 2U);
-  EXPECT_EQ(watched_graphs[0U].first, "empty");
-  EXPECT_EQ(watched_graphs[0U].second.GetName(), graph.GetName());
-  EXPECT_EQ(watched_graphs[1U].first, "empty1");
-  EXPECT_EQ(watched_graphs[1U].second.GetName(), graph1.GetName());
+
+  EXPECT_EQ(watched_graphs.front().first, "empty1_stage1");
+  EXPECT_EQ(watched_graphs.front().second.GetName(), graph1.GetName());
+  EXPECT_EQ(watched_graphs.back().first, "empty_stage2");
+  EXPECT_EQ(watched_graphs.back().second.GetName(), graph.GetName());
   ::ascir::AscGraphDumperContext::GetThreadLocalCtx().DumpWatchedGraphs();
   EXPECT_EQ(watched_graphs.size(), 2U);
   ::ascir::AscGraphDumperContext::GetThreadLocalCtx().ClearAllWatchGraphs();

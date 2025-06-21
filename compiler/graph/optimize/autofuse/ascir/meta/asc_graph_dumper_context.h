@@ -18,10 +18,14 @@ class AscGraphDumperContext {
   void AddWatchGraph(const std::string &suffix, const ge::AscGraph &graph);
   void ClearAllWatchGraphs();
   void DumpWatchedGraphs();
+
  private:
   AscGraphDumperContext() = default;
   ~AscGraphDumperContext() = default;
-  std::vector<std::pair<std::string, ge::AscGraph>> orderd_graphs_;
+  std::list<std::pair<std::string, ge::AscGraph>> orderd_graphs_;
+  // 最终dump的时候只能把dump触发时刻对应的状态的图落盘, 所以相同的图对象会去重
+  std::unordered_map<const ge::AscGraph *, typename std::list<std::pair<std::string, ge::AscGraph>>::iterator>
+      watched_graphs_;
 };
 }  // namespace ascir
 #endif  //_ASC_GRAPH_DUMPER_CONTEXT_H_

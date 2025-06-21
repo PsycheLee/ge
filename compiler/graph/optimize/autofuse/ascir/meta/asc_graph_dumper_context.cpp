@@ -15,9 +15,21 @@ AscGraphDumperContext &AscGraphDumperContext::GetThreadLocalCtx() {
 }
 void AscGraphDumperContext::ClearAllWatchGraphs() {
   orderd_graphs_.clear();
+  watched_graphs_.clear();
 }
 void AscGraphDumperContext::AddWatchGraph(const string &suffix, const ge::AscGraph &graph) {
-  orderd_graphs_.emplace_back(suffix, graph);
+  const auto iter = watched_graphs_.find(&graph);
+  if (iter == watched_graphs_.end()) {
+    orderd_graphs_.emplace_back(suffix, graph);
+    watched_graphs_.emplace(&graph, std::prev(orderd_graphs_.end()));
+  } else {
+    GELOGD("Update graph %s with suffix from %s to %s", graph.GetName().c_str(), iter->second->first.c_str(),
+           suffix.c_str());
+    iter->second->first = suffix;  // 更新持有相同graph对象的最后一个suffix
+    if (std::next(iter->second) != orderd_graphs_.end()) {
+      orderd_graphs_.splice(orderd_graphs_.cend(), orderd_graphs_, iter->second);
+    }
+  }
 }
 void AscGraphDumperContext::DumpWatchedGraphs() {
   for (const auto &suffix_2_graph : orderd_graphs_) {
