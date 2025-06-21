@@ -47,6 +47,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "external/hcom/hcom_topo_info.h"
 #include "runtime_stub.h"
+#include "common/tbe_handle_store/tbe_handle_store.h"
 
 using namespace std;
 
@@ -3155,6 +3156,7 @@ TEST_F(UtestDavinciModel, test_GetGeTensorBlobs) {
 }
 
 TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
+  TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
 
@@ -3241,6 +3243,12 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test) {
   EXPECT_EQ(model.Init(), SUCCESS);
   EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
 
+  model.bin_kernel_handle_.CleanTbeHandle();
+  TBEHandleStore &kernel_store = TBEHandleStore::GetInstance();
+  std::string bin_handle_key = "UpdateModelParam_static_bin";
+  void *bin_handle = nullptr;
+  EXPECT_TRUE(kernel_store.FindTBEHandle(bin_handle_key, bin_handle));
+  TBEHandleStore::GetInstance().bin_key_to_handle_.clear();
   dlog_setlevel(0, 3, 0);
 }
 
@@ -3321,7 +3329,6 @@ TEST_F(UtestDavinciModel, InitAddrRefreshKernelBin_Test_OverflowDump_Enabled) {
   //EXPECT_EQ(model.InitAddrRefreshKernelBin(), SUCCESS);
   EXPECT_EQ(model.args_manager_.stub_func_, nullptr);
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-
   dlog_setlevel(0, 3, 0);
 }
 
