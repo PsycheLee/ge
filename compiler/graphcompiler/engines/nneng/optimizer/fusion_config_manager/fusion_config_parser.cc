@@ -230,7 +230,6 @@ bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, con
                                                const uint64_t pass_attr, const bool can_close_fusion) {
   bool enable_flag = true;
   if (GetFusionSwitchByOptimizationOption(pass_name, enable_flag, pass_type, pass_attr) == SUCCESS) {
-    FE_LOGD("This pass[%s] switch %d is configured by optimization_switch option.", pass_name.c_str(), enable_flag);
     return enable_flag;
   }
   // 1. check whether this pass is forbidden close
