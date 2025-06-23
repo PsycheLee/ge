@@ -313,7 +313,7 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
   fe::PlatFormInfos platform_infos;
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {

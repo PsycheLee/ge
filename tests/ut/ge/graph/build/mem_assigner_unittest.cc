@@ -30,7 +30,7 @@
 #include "common/share_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "exec_runtime/runtime_tensor_desc.h"
-
+#include "common/mem_conflict_share_graph.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "test_memory_shared_graph.h"
@@ -41,22 +41,22 @@ using namespace ge;
 using domi::GetContext;
 
 namespace {
-  struct ReuseNode {
-    ReuseNode(std::string name, OpMemoryType mem_type, uint32_t index, int64_t offset = 0, int64_t size = 0)
-        : name(std::move(name)), mem_type(mem_type), index(index), offset(offset), size(size) {}
+struct ReuseNode {
+  ReuseNode(std::string name, OpMemoryType mem_type, uint32_t index, int64_t offset = 0, int64_t size = 0)
+      : name(std::move(name)), mem_type(mem_type), index(index), offset(offset), size(size) {}
 
-    std::string name;
-    OpMemoryType mem_type;
-    uint32_t index;
-    int64_t offset;
-    int64_t size;
+  std::string name;
+  OpMemoryType mem_type;
+  uint32_t index;
+  int64_t offset;
+  int64_t size;
 
-    std::string ToString() {
-      std::stringstream ss;
-      ss << "Node:" << name <<" type:" << mem_type << " index:" << index << " offset:" << offset <<" size:"<<size;
-      return ss.str();
-    }
-  };
+  std::string ToString() {
+    std::stringstream ss;
+    ss << "Node:" << name <<" type:" << mem_type << " index:" << index << " offset:" << offset <<" size:"<<size;
+    return ss.str();
+  }
+};
 }
 
 class UtestMemoryAssignerTest : public testing::Test {
@@ -195,9 +195,9 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::GraphUtils::AddEdge(node_h->GetOutDataAnchor(0), node_i->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_i->GetOutDataAnchor(0), node_j->GetInDataAnchor(1));
 
-    GetContext().out_nodes_map["H"] = {0};
-    GetContext().out_nodes_map["I"] = {0};
-    GetContext().out_nodes_map["J"] = {0};
+    domi::GetContext().out_nodes_map["H"] = {0};
+    domi::GetContext().out_nodes_map["I"] = {0};
+    domi::GetContext().out_nodes_map["J"] = {0};
     graph->TopologicalSorting();
   }
 
@@ -1171,8 +1171,8 @@ class UtestMemoryAssignerTest : public testing::Test {
     ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_b->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_c->GetInDataAnchor(0));
     ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), node_d->GetInDataAnchor(0));
-    GetContext().out_nodes_map["B"] = {0};
-    GetContext().out_nodes_map["C"] = {0};
+    domi::GetContext().out_nodes_map["B"] = {0};
+    domi::GetContext().out_nodes_map["C"] = {0};
     graph->TopologicalSorting();
   }
 
@@ -1225,12 +1225,10 @@ class UtestMemoryAssignerTest : public testing::Test {
 
     ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
     (void)ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
-    ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
     ge::AttrUtils::SetBool(concat1->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
 
     ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
     (void)ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
-    ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
     ge::AttrUtils::SetBool(concat2->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
 
     addn1->GetOpDesc()->SetOutputOffset({100});
@@ -2110,7 +2108,7 @@ void MakeContinuousReuseGraphDiffStream(ge::ComputeGraphPtr graph) {
  protected:
   void SetUp() {}
 
-  void TearDown() { GetContext().out_nodes_map.clear(); }
+  void TearDown() { domi::GetContext().out_nodes_map.clear(); }
   ReuseStrategy reuse_strategy_{};
 };
 
@@ -2636,8 +2634,7 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_node_assign_success) 
   MemoryOffset memory_offset(RT_MEMORY_HBM, 0);
   memoryAssigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
   map<string, map<NodePtr, vector<NodePtr>>> normal_atomic_nodes_map;
-  map<string, vector<NodePtr>> connecting_output_atomic_nodes;
-  EXPECT_EQ(memoryAssigner.FilterAtomicNodesForMemoryAssign(normal_atomic_nodes_map, connecting_output_atomic_nodes),
+  EXPECT_EQ(memoryAssigner.FilterAtomicNodes(normal_atomic_nodes_map),
             SUCCESS);
 }
 
@@ -2647,8 +2644,7 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_ref_node_assign_succe
   MemoryOffset memory_offset(RT_MEMORY_HBM, 0);
   memoryAssigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
   map<string, map<NodePtr, vector<NodePtr>>> normal_atomic_nodes_map;
-  map<string, vector<NodePtr>> connecting_output_atomic_nodes;
-  EXPECT_EQ(memoryAssigner.FilterAtomicNodesForMemoryAssign(normal_atomic_nodes_map, connecting_output_atomic_nodes),
+  EXPECT_EQ(memoryAssigner.FilterAtomicNodes(normal_atomic_nodes_map),
             SUCCESS);
 }
 
@@ -2661,9 +2657,49 @@ TEST_F(UtestMemoryAssignerTest, graph_memory_assign_atomic_ref_node_assign_faile
   MemoryOffset memory_offset(RT_MEMORY_HBM, 0);
   memoryAssigner.memory_offset_.emplace(RT_MEMORY_HBM, memory_offset);
   map<string, map<NodePtr, vector<NodePtr>>> normal_atomic_nodes_map;
-  map<string, vector<NodePtr>> connecting_output_atomic_nodes;
-  EXPECT_EQ(memoryAssigner.FilterAtomicNodesForMemoryAssign(normal_atomic_nodes_map, connecting_output_atomic_nodes),
+  EXPECT_EQ(memoryAssigner.FilterAtomicNodes(normal_atomic_nodes_map),
             PARAM_INVALID);
+}
+
+/**
+ *      data  data
+ *        \   /
+ *         add
+ *          |
+ *      NETOUTPUT
+ */
+TEST_F(UtestMemoryAssignerTest, AtomicClean_Success_CleanOutAndWorkspace_FusionNode) {
+  std::vector<int64_t> atomic_output_index = {0};
+  auto netout = OP_CFG(NETOUTPUT);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto add = OP_CFG(ADD).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add));
+    CHAIN(NODE("add_1", data2)->EDGE(0, 0)->NODE("out_1", netout));
+    CHAIN(NODE("memset", MEMSET)->Ctrl()->NODE("add_1", add));
+
+  };
+
+  auto compute_graph = ToComputeGraph(g1);
+  compute_graph->TopologicalSorting();
+  auto node = compute_graph->FindNode("add_1");
+  UpdateGraphTensorSize(compute_graph);
+  auto op_desc = node->GetOpDesc();
+  AttrUtils::SetBool(op_desc, ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  (void)ge::AttrUtils::SetBool(op_desc, ATOMIC_ATTR_IS_FUSION_NODE, true);
+
+  map<string, map<int64_t, int64_t>> workspace_info;
+  workspace_info["add_1"][0] = 100;
+  (void)op_desc->SetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspace_info);
+
+  MemoryAssigner mem_assigner(compute_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
 }
 
 TEST_F(UtestMemoryAssignerTest, test_no_tiling_mem_assign) {
@@ -3651,11 +3687,7 @@ TEST_F(UtestMemoryAssignerTest, test_p2p_memory_type) {
 TEST_F(UtestMemoryAssignerTest, graph_option_test) {
   VarManager::Instance(0)->Destory();
   VarManager::Instance(0)->Init(0, 0, 0, 0);
-  auto options_backup = GetThreadLocalContext().GetAllGraphOptions();
-  std::map<std::string, std::string> options_map = options_backup;
-  options_map.emplace(OPTION_EXEC_DISABLE_REUSED_MEMORY, "1");
-  options_map.emplace("ge.hardwareInfo", "");
-  GetThreadLocalContext().SetGraphOption(options_map);
+  OptionSetter option({{OPTION_EXEC_DISABLE_REUSED_MEMORY, "1"}});
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph_option_test");
   MakeSortTestGraph(graph);
   MemoryAssigner memory_assigner(graph);
@@ -3669,7 +3701,6 @@ TEST_F(UtestMemoryAssignerTest, graph_option_test) {
   }
   // no memory reuse
   EXPECT_EQ(offset, 15360);
-  GetThreadLocalContext().SetGraphOption(options_backup);
 }
 
 TEST_F(UtestMemoryAssignerTest, InputOutputNodeReuseMemFlagTest) {
@@ -3721,9 +3752,8 @@ TEST_F(UtestMemoryAssignerTest, ParseIoReuseMemOptionTest) {
 }
 
 TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_fail) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:1024"}};
-  GetThreadLocalContext().SetGraphOption(options);
-  VarManager::Instance(0)->SetMemoryMallocSize(options, 1024UL);
+  OptionSetter option({{"ge.hardwareInfo", "memory_size:1024"}});
+  VarManager::Instance(0)->SetMemoryMallocSize({{}}, 1024UL);
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("graph_continuous_input_reuse");
   MakePaddingInputContinuousReuseGraph(graph);
   MemoryAssigner memory_assigner(graph);
@@ -3803,9 +3833,6 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamOptimize) {
 
 // stream 0->1->2->0,优先流间复用
 TEST_F(UtestMemoryAssignerTest, SingleOutDiffStream) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"},
-                                  {MEMORY_OPTIMIZATION_POLICY, kMemoryPriority}};
-  GetThreadLocalContext().SetGraphOption(options);
   auto b = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});;
   auto e = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
   auto f = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
@@ -3855,8 +3882,6 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStream) {
 
 // stream 0->1->2->0 ,遇到STREAMMERGE，不能复用
 TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamWithMerge) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"}};
-  GetThreadLocalContext().SetGraphOption(options);
   DEF_GRAPH(g1) {
       CHAIN(NODE("_arg_0", DATA)
       ->NODE("A", "some")
@@ -3907,9 +3932,6 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamWithMerge) {
 //  D stream 0   E stream 1
 //  Data不是实际执行节点，产生stream 1->stream 0的依赖会导致错误结果
 TEST_F(UtestMemoryAssignerTest, DiffStreamEdgeExcludeData) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"},
-                                    {MEMORY_OPTIMIZATION_POLICY, kMemoryPriority}};
-  GetThreadLocalContext().SetGraphOption(options);
   auto b = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});;
   auto e = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
   DEF_GRAPH(g1) {
@@ -3957,8 +3979,6 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamEdgeExcludeData) {
 }
 
 TEST_F(UtestMemoryAssignerTest, InvalidWorkSpace) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"}};
-  GetThreadLocalContext().SetGraphOption(options);
   DEF_GRAPH(g1) {
       CHAIN(NODE("_arg_0", DATA)
                 ->NODE("A", "some")
@@ -3982,9 +4002,295 @@ TEST_F(UtestMemoryAssignerTest, InvalidWorkSpace) {
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_FAILED);
 }
 
+/*
+ *     hcom1   b
+ *    /  | |  /
+ *   a   hcom2
+ *    \ /
+ *     c
+ *     |
+ *     d
+ *     |
+ *   netoutput
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_OutAsHeader) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithOutAsHeader();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+
+/*
+ *     hcom1   b
+ *    /  | |  /
+ *   a   hcom2
+ *    \ /
+ *     c
+ *     |
+ *     d
+ *     |
+ *   netoutput
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_OutAsHeader_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithOutAsHeader();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"hcom1", kOutput, 0},
+                        {"c", kOutput, 0}
+                       }, true), GRAPH_SUCCESS);
+}
+
+/*
+ *     hcom1
+ *    / | |  \
+ *   a  hcom2  b
+ *   |         ^
+ *   c---------|(ctrl edge)
+ *   |
+ *   d
+ *   |
+ *   netoutput
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_OutAsHeaderAndTail_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithOutAsHeaderAndTail();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"hcom1", kOutput, 0},
+                        {"c", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+
+/*
+ *  a  hcom1
+ *   \  | | \
+ *     hcom2 b
+ *       |   ^
+ *       c---| (ctrl edge)
+ *       |
+ *       d
+ *       |
+ *    netoutput
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_InAsHeader_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithInAsHeader();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"hcom1", kOutput, 0},
+                        {"c", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"a", kOutput, 0},
+                        {"c", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+
+/*
+ *  a  hcom1 b
+ *   \  | | /
+ *     hcom2
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_InAsHeaderAndTail) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithInAsHeaderAndTail();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+
+/*
+ *           c
+ *           |
+ *           d
+ *           |
+ *  a  hcom1 b
+ *   \  | | /
+ *     hcom2
+ *
+ *  设置a为stream1,其他都stream0, 校验c和a无法复用
+ *  topo序： "c", "d", "b", "hcom1", "a", "hcom2"
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_InAsHeaderAndTail_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithInAsHeaderAndTail();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"c", kOutput, 0},
+                        {"b", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"c", kOutput, 0},
+                        {"hcom1", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"c", kOutput, 0},
+                        {"a", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+
+/*
+ *      hcom1
+ *   / ||   ||  \
+ *  a hcom2 hcom3 b
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_TwoContinuousInNode) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithTwoContinuousInNode();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+
+/*
+ *      hcom1
+ *   / ||   ||  \
+ *  a hcom2 hcom3 b
+ *                |
+ *                c
+ *                |
+ *                d
+ *  a stream1, others: stream0
+ *  topo order: hcom1, a, hcom2, hcom3
+ *  校验hcom1和c不复用
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_TwoContinuousInNode_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithTwoContinuousInNode();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"c", kOutput, 0},
+                        {"hcom1", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+
+/*
+ *                     e
+ *                     |
+ *                     f
+ *                     |
+ *      hcom1        c d
+ *   / ||   ||  \  \ | |
+ *  a hcom2 hcom3 b hcom4
+ *
+ *  topo order: "hcom1", "e", "f", "c", "d
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_TwoContinuousInNodeAndRefNode_SeparateClean) {
+  OptionSetter option({{ATOMIC_CLEAN_POLICY, "1"}});
+  auto graph = block_mem_ut::BuildContinuousOutInWithTwoContinuousInNodeAndRefNode();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  InfoLog log; // 打印info日志才能覆盖到一些分支
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+  EXPECT_EQ(CheckReuse(mem_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"e", kOutput, 0},
+                        {"hcom1", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+/*
+ *    a hcom1 b hcom2 c
+ *    \  ||   |  ||   |
+ *          hcom3
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_TwoContinuousOutNodeAndRefNode) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithTwoContinuousOutNodeAndRefNode();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+/*
+ *    hcom1
+ *   / |   \
+ *  a hcom2  c
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_OneInput) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithOneInput();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+/*
+ *    hcom1
+ *   / |   \
+ *  a hcom2  c
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_OneOutput) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithOneOutput();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+/*
+ *  a  hcom1 hcom2 hcom3
+ *  | |    | |   | |   |
+ *  hcom4 hcom5  hcom6 b
+ */
+TEST_F(UtestMemoryAssignerTest, ContinuousOutIn_SUCCESS_ThreeNode) {
+  auto graph = block_mem_ut::BuildContinuousOutInWithThreeNode();
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  VarManager::Instance(graph->GetSessionID())->Init(0, graph->GetSessionID(), 0, 0);
+  MemoryAssigner mem_assigner(graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+
+TEST_F(UtestMemoryAssignerTest, AtomicCleanInput_Success_NonContinuousInput) {
+  DEF_GRAPH(graph) {
+    CHAIN(NODE("a", RELU)->NODE("atomic_node", "HcomNode")->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("b", RELU)->NODE("atomic_node", "HcomNode"));
+    CTRL_CHAIN(NODE("memset", MEMSET)->Ctrl()->NODE("atomic_node", "HcomNode"));
+  };
+  auto root_graph = ToComputeGraph(graph);
+  root_graph->TopologicalSorting();
+  UpdateGraphTensorSize(root_graph);
+  auto atomic_node = root_graph->FindFirstNodeMatchType("HcomNode");
+
+  std::vector<int32_t> mem_type_list = {RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR};
+  ge::AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, mem_type_list);
+
+  AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, {-1}), true);
+
+  std::map<uint64_t, size_t> mem_type_to_mem_offset;
+  size_t zero_copy_mem_size;
+  MemoryAssigner mem_assigner(root_graph);
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_type_to_mem_offset, zero_copy_mem_size), SUCCESS);
+}
+
 TEST_F(UtestMemoryAssignerTest, ValidWorkSpaceNeg1) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"}};
-  GetThreadLocalContext().SetGraphOption(options);
   DEF_GRAPH(g1) {
     CHAIN(NODE("_arg_0", DATA)
               ->NODE("A", "some")

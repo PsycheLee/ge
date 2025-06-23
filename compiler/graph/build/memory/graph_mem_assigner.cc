@@ -50,9 +50,9 @@ const uint32_t kSelfNodeMask = 0x10000U;
 constexpr const char_t *TBE_OP_ATOMIC_DTYPES = "tbe_op_atomic_dtypes";
 constexpr const char_t *TBE_OP_ATOMIC_INT64_VALUES = "tbe_op_atomic_int64_values";
 constexpr const char_t *TBE_OP_ATOMIC_FLOAT_VALUES = "tbe_op_atomic_float_values";
-constexpr const char_t *ATOMIC_ATTR_HAS_MERGED = "_atomic_attr_has_merged";
 constexpr const char_t *ATOMIC_ATTR_HAS_ASSIGNED = "_atomic_attr_has_assigned";
 constexpr uint32_t kExtraDepth = 5U; // 由于添加了subgraph这种虚拟block，所以深度会增加
+constexpr size_t kMaxLogCharNum = 1200U;
 // One state per bit cannot be repeated
 struct ContinuousType {
   static const uint32_t kTypeInput = 1U;
@@ -63,7 +63,7 @@ struct ContinuousType {
 
 struct MemsetDataTypeValList {
   std::vector<int32_t> data_type_list;
-  std::vector<int32_t> int_list;
+  std::vector<int64_t> int_list;
   std::vector<float32_t> float_list;
 };
 
@@ -169,24 +169,19 @@ void UpdateSubOffsets(const ge::NodePtr &src_node, const ge::NodePtr &dest_node,
   }
 }
 
-template<typename T>
-bool IsAllEqual(std::vector<T> const &v) {
-  return std::adjacent_find(v.cbegin(), v.cend(), std::not_equal_to<T>()) == v.cend();
-}
-
-std::vector<int32_t> GetAtomicDataTypeList(const ge::NodePtr &atomic_node) {
+std::vector<int32_t> GetAtomicDataTypeList(const ge::Node *atomic_node) {
   std::vector<int32_t> data_type_list;
   (void)ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_DTYPES, data_type_list);
   return data_type_list;
 }
 
-std::vector<int32_t> GetAtomicIntValList(const ge::NodePtr &atomic_node) {
-  std::vector<int32_t> int_list;
+std::vector<int64_t> GetAtomicIntValList(const ge::Node *atomic_node) {
+  std::vector<int64_t> int_list;
   (void)ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, int_list);
   return int_list;
 }
 
-std::vector<float32_t> GetAtomicFloatValList(const ge::NodePtr &atomic_node) {
+std::vector<float32_t> GetAtomicFloatValList(const ge::Node *atomic_node) {
   std::vector<float32_t> float_list;
   (void)ge::AttrUtils::GetListFloat(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES, float_list);
   return float_list;
@@ -196,106 +191,6 @@ std::vector<int32_t> GetMemsetDataTypeList(const ge::NodePtr &atomic_node) {
   std::vector<int32_t> data_type_list;
   (void)ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), ge::ATTR_NAME_ATOMIC_MEMSET_DTYPES, data_type_list);
   return data_type_list;
-}
-
-std::vector<int32_t> GetMemsetIntValList(const ge::NodePtr &atomic_node) {
-  std::vector<int32_t> int_list;
-  (void)ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, int_list);
-  return int_list;
-}
-
-bool IsFloatType(const ge::DataType dt) {
-  return (dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16) ||
-         (dt == ge::DT_HIFLOAT8) || (dt == ge::DT_FLOAT8_E5M2) || (dt == ge::DT_FLOAT8_E4M3FN) ||
-         (dt == ge::DT_FLOAT8_E8M0) || (dt == ge::DT_FLOAT6_E3M2) || (dt == ge::DT_FLOAT6_E2M3) ||
-         (dt == ge::DT_FLOAT4_E2M1) || (dt == ge::DT_FLOAT4_E1M2);
-}
-
-ge::Status SupplementAtomicDefVal(const ge::NodePtr &atomic_node,
-                                  size_t atomic_size,
-                                  std::vector<int32_t> &atomic_node_data_type_list,
-                                  std::vector<float32_t> &atomic_node_float_list) {
-  // if fe do not set, fill default value
-  bool has_merged = false;
-  (void)ge::AttrUtils::GetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_HAS_MERGED, has_merged);
-  if (has_merged) {
-    atomic_size = 1UL;
-  }
-  if (atomic_node_data_type_list.empty()) {
-    atomic_node_data_type_list.resize(atomic_size, static_cast<int32_t>(ge::DT_FLOAT));
-    atomic_node_float_list.resize(atomic_size, 0.0);
-  }
-  GE_CHK_BOOL_RET_STATUS(atomic_node_data_type_list.size() >= atomic_size, ge::PARAM_INVALID,
-                         "[Check][Size] atomic data type size = %zu should >= (atomic node[%s] atomic_size = %zu)",
-                         atomic_node_data_type_list.size(), atomic_node->GetName().c_str(), atomic_size);
-  return ge::SUCCESS;
-}
-
-ge::Status SetAttrToMemset(const ge::NodePtr &memset_node,
-    const ge::NodePtr &atomic_node, MemsetDataTypeValList &memset_data_type_vals) {
-  // Set attribute to memset
-  const auto &memset_op = memset_node->GetOpDesc();
-  if (!memset_data_type_vals.data_type_list.empty()) {
-    GE_CHK_BOOL_RET_STATUS(
-        ge::AttrUtils::SetListInt(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_DTYPES, memset_data_type_vals.data_type_list),
-        ge::FAILED, "[Set][Attr:%s] failed for memset_op[%s], atomic_node[]%s",
-        ge::ATTR_NAME_ATOMIC_MEMSET_DTYPES.c_str(), memset_op->GetName().c_str(), atomic_node->GetName().c_str());
-  }
-  if (!memset_data_type_vals.int_list.empty()) {
-    GE_CHK_BOOL_RET_STATUS(
-        ge::AttrUtils::SetListInt(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, memset_data_type_vals.int_list),
-        ge::FAILED, "[Set][Attr:%s] failed for memset_op[%s], atomic_node[%s]",
-        ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT.c_str(), memset_op->GetName().c_str(), atomic_node->GetName().c_str());
-  }
-  if (!memset_data_type_vals.float_list.empty()) {
-    GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetListFloat(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT,
-                                                       memset_data_type_vals.float_list),
-                           ge::FAILED, "[Set][Attr:%s] failed for memset_op[%s], atomic_node[%s]",
-                           ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT.c_str(), memset_op->GetName().c_str(),
-                           atomic_node->GetName().c_str());
-  }
-  return ge::SUCCESS;
-}
-
-ge::Status AddOutputDataTypeAndVal(const ge::NodePtr &atomic_node,
-                                   const std::vector<bool> &need_clean_atomic_outputs,
-                                   const size_t atomic_output_index_size,
-                                   const size_t atomic_workspace_size,
-                                   MemsetDataTypeValList &memset_type_and_vals) {
-  auto atomic_node_int_list = GetAtomicIntValList(atomic_node);
-  auto atomic_node_float_list = GetAtomicFloatValList(atomic_node);
-  auto atomic_node_data_type_list = GetAtomicDataTypeList(atomic_node);
-  size_t atomic_size = atomic_output_index_size + atomic_workspace_size;
-  GE_CHK_STATUS_RET(
-      SupplementAtomicDefVal(atomic_node, atomic_size, atomic_node_data_type_list, atomic_node_float_list),
-      "[Supplement][AtomicDefVal] failed, atomic node = %s", atomic_node->GetName().c_str());
-  int32_t float_val_count = 0;
-  int32_t int_val_count = 0;
-  for (int32_t id = 0; id < static_cast<int32_t>(atomic_node_data_type_list.size()); id++) {
-    // atomic arrange: input | output | workspace
-    // workspace info id is greater than atomic_node_output_size
-    if (id >= static_cast<int32_t>(atomic_node->GetAllOutDataAnchorsSize()) ||
-        need_clean_atomic_outputs[id]) {
-      memset_type_and_vals.data_type_list.emplace_back(atomic_node_data_type_list[id]);
-      if (IsFloatType(static_cast<ge::DataType>(atomic_node_data_type_list[id]))) {
-        memset_type_and_vals.float_list.emplace_back(atomic_node_float_list[float_val_count]);
-        float_val_count++;
-      } else {
-        memset_type_and_vals.int_list.emplace_back(atomic_node_int_list[int_val_count]);
-        int_val_count++;
-      }
-      GELOGI(
-          "Add output or workspace data type and value of atomic node = %s, id = %d, float_count = %d, int_count = %d",
-          atomic_node->GetName().c_str(), id, float_val_count, int_val_count);
-    }
-  }
-  return ge::SUCCESS;
-}
-
-std::vector<float32_t> GetMemsetFloatValList(const ge::NodePtr &atomic_node) {
-  std::vector<float32_t> float_list;
-  (void)ge::AttrUtils::GetListFloat(atomic_node->GetOpDesc(), ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT, float_list);
-  return float_list;
 }
 
 std::string GetMemoryOption() {
@@ -330,6 +225,14 @@ bool IsDynamicShapeStaticSubGraph(const ge::ComputeGraphPtr &graph) {
   }
   return false;
 }
+
+bool IsZeroCopyOut(const ge::OpDesc *op_desc, int64_t index) {
+  const auto tensor_desc = op_desc->MutableOutputDesc(index);
+  bool is_zero_block = false;
+  (void)ge::AttrUtils::GetBool(tensor_desc, ge::ATTR_IS_ZERO_COPY_BLOCK, is_zero_block);
+  return is_zero_block;
+}
+
 }  // namespace
 namespace ge {
 Status VariableMemoryAssigner::Assign() {
@@ -954,55 +857,6 @@ bool IsInputFromSameNode(const ge::NodePtr &node, uint32_t &input_size) {
   return true;
 }
 
-bool IsContinuousInputConflict(const ge::NodePtr &node, const int32_t indata_anchor_idx,
-                               OutDataAnchorPtr outdata_anchor, bool &need_judge_multi_output_continous) {
-  auto peer_node = outdata_anchor->GetOwnerNodeBarePtr();
-  GE_ASSERT_NOTNULL(peer_node);
-  auto peer_op_desc = peer_node->GetOpDesc();
-  if (peer_op_desc == nullptr) {
-    return true;
-  }
-  bool is_peer_output_continuous = MemLayoutConflictUtil::IsContinuousOutput(peer_node);
-  // Get peer node output size, if size == 1(peer node has only one output), continuous input of the node and
-  // continuous output of the previous node is the same, we can support it. If size != 1, there may be
-  // conflict between the two, we can not support it.
-  auto peer_output_size = peer_op_desc->GetOutputsSize();
-  if (is_peer_output_continuous && (peer_output_size != 1U)) {
-    if (need_judge_multi_output_continous) {
-      const std::string error = "Current op" + FmtToStr(node->GetOpDesc()->GetName()) +
-          " requires continuous input, while the previous op" + FmtToStr(peer_op_desc->GetName()) +
-          " requires continuous output. There may be conflict between the two." +
-          "This node is not supported now.";
-      uint32_t input_size = 0U;
-      if (!IsInputFromSameNode(node, input_size)) {
-        GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
-        return true;
-      }
-      if (outdata_anchor->GetOwnerNodeBarePtr()->GetAllOutDataAnchorsSize() != input_size) {
-        GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
-        return true;
-      }
-      if ((indata_anchor_idx != 0U) || (outdata_anchor->GetIdx() != 0U)) {
-        GE_ERRORLOG_AND_ERRORMSG(FAILED, error.c_str());
-        return true;
-      }
-      need_judge_multi_output_continous = false;
-    }
-  }
-
-  bool is_peer_reference = false;
-  // If GetBool fail, is_peer_reference is false.
-  (void) AttrUtils::GetBool(peer_op_desc, ATTR_NAME_REFERENCE, is_peer_reference);
-  GE_IF_BOOL_EXEC(is_peer_reference,
-                  std::string warning = "[Check][Continuous]Current op" + FmtToStr(node->GetOpDesc()->GetName()) +
-                      " requires continuous input, while the previous op" + FmtToStr(peer_op_desc->GetName()) +
-                      " is ref. There may be conflict between the two.";
-                  GELOGW("%s", warning.c_str());
-                  return false;
-                  );
-  return false;
-}
-
 /// op1 -> node -> op2
 /// return true when node is ref from input, and op1 or op2 is reuse input from output
 bool GraphMemoryAssigner::IsRefFromInputOpCascade(const NodePtr &node) const {
@@ -1124,8 +978,8 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
       nodes_stack.push_back(node);
       GELOGD("Ref: Push node:%s to stack", node->GetName().c_str());
     } else if (continuous_input) {
-      if (AssignContinuousInputMemoryWithAtomicProcessDirectly(node, node_2_continuous_type)) {
-        GE_CHK_STATUS_RET(AssignContinuousInputMemoryWithAtomicProcess(node, continuous_type),
+      if (IsAssignContinuousInputMemoryDirectly(node, node_2_continuous_type)) {
+        GE_CHK_STATUS_RET(AssignContinuousInputMemory(node, continuous_type),
                           "[Assign][Memory:Continuous:Input]fail for node:%s", node->GetName().c_str());
       } else {
         nodes_stack.push_back(node);
@@ -1156,7 +1010,7 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
     }
     if (((iter->second & ContinuousType::kTypeInput) != 0) ||
         ((iter->second & ContinuousType::kTypeInputNoPadding) != 0)) {
-      GE_CHK_STATUS_RET(AssignContinuousInputMemoryWithAtomicProcess(node, iter->second, true),
+      GE_CHK_STATUS_RET(AssignContinuousInputMemory(node, iter->second, true),
                         "[Assign][Memory:Continuous:Input]fail for node:%s.", node->GetName().c_str());
     } else {
       GE_CHK_STATUS_RET(UpdateRefOpOffsetReverse(node),
@@ -1171,7 +1025,7 @@ Status GraphMemoryAssigner::ReAssignContinuousMemory() {
 }
 
 Status GraphMemoryAssigner::SetMemOffset(const ge::NodePtr &node, const InDataAnchorPtr &in_data_anchor,
-    bool reverse_refresh, int64_t &mem_offset, int64_t &continuous_mem_start) const {
+    bool reverse_refresh, int64_t &mem_offset) const {
   auto op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
 
@@ -1214,7 +1068,6 @@ Status GraphMemoryAssigner::SetMemOffset(const ge::NodePtr &node, const InDataAn
     }
     // first input is beginning offset
     mem_offset = output_list.at(peer_out_data_anchor->GetIdx());
-    continuous_mem_start = output_list.at(peer_out_data_anchor->GetIdx());
   } else {
     // set offset for input
     output_list.at(peer_out_data_anchor->GetIdx()) = mem_offset;
@@ -1224,191 +1077,21 @@ Status GraphMemoryAssigner::SetMemOffset(const ge::NodePtr &node, const InDataAn
   return SUCCESS;
 }
 
-bool GraphMemoryAssigner::IsNodeMemSetAttrsCanMerge(const ge::NodePtr &atomic_node) const {
-  auto data_type_list = GetAtomicDataTypeList(atomic_node);
-  auto val_float_list = GetAtomicFloatValList(atomic_node);
-  auto val_int_list = GetAtomicIntValList(atomic_node);
-  if (data_type_list.empty()) {
-    GELOGD("atomic_node[%s] has no MemSet data type attr, can merge address sizes.", atomic_node->GetName().c_str());
-    return true;
-  }
-  if (!val_float_list.empty() &&
-      !val_int_list.empty()) {
-    GELOGD("atomic_node[%s] has [%zu] MemSet val_float and [%zu] val_int, can not merge address sizes.",
-           atomic_node->GetName().c_str(), val_float_list.size(), val_int_list.size());
-    return false;
-  }
-  // need report error
-  if ((val_int_list.size() + val_float_list.size()) != data_type_list.size()) {
-    GELOGW("atomic node[%s] data type list size[%zu] is not equal to val list size[int:%zu, float:%zu], can not merge",
-           atomic_node->GetName().c_str(),
-           data_type_list.size(),
-           val_int_list.size(),
-           val_float_list.size());
-    return false;
-  }
-  if (!IsAllEqual(data_type_list)) {
-    GELOGD("atomic_node[%s] has different data type, can not merge.", atomic_node->GetName().c_str());
-    return false;
-  }
-  if (!IsAllEqual(val_int_list)) {
-    GELOGD("atomic_node[%s] has different val int, can not merge.", atomic_node->GetName().c_str());
-    return false;
-  }
-  if (!IsAllEqual(val_float_list)) {
-    GELOGD("atomic_node[%s] has different val float, can not merge.", atomic_node->GetName().c_str());
-    return false;
-  }
-  return true;
-}
-
-void GraphMemoryAssigner::MergeNodeDataTypesAndValsAttr(const ge::NodePtr &atomic_node) const {
-  auto data_type_list = GetAtomicDataTypeList(atomic_node);
-  auto val_float_list = GetAtomicFloatValList(atomic_node);
-  auto val_int_list = GetAtomicIntValList(atomic_node);
-  if (!data_type_list.empty()) {
-    (void)AttrUtils::SetListInt(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_DTYPES, {data_type_list.front()});
-  }
-  if (!val_int_list.empty()) {
-    (void)AttrUtils::SetListInt(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_INT64_VALUES, {val_int_list.front()});
-  }
-  if (!val_float_list.empty()) {
-    (void)AttrUtils::SetListFloat(atomic_node->GetOpDesc(), TBE_OP_ATOMIC_FLOAT_VALUES,
-                                  {val_float_list.front()});
-  }
-}
-
-void GraphMemoryAssigner::MergeNodesStartAddrsAndSizesAttrs(const std::vector<ge::NodePtr> &atomic_nodes,
-                                                            std::vector<int64_t> &mem_starts,
-                                                            std::vector<int64_t> &mem_sizes) const {
-  if (mem_starts.empty() ||
-      mem_sizes.empty()) {
-    return;
-  }
-  int64_t total_mem_size = mem_starts.back() - mem_starts.front() + mem_sizes.back();
-  std::vector<int64_t> merged_mem_size{total_mem_size};
-  std::vector<int64_t> merged_mem_start{mem_starts.front()};
-  mem_sizes.swap(merged_mem_size);
-  mem_starts.swap(merged_mem_start);
-  if (!IsLogEnable(GE, DLOG_DEBUG)) {
-    return;
-  }
-  std::stringstream node_names("nodes");
-  node_names << "[size" << atomic_nodes.size() << "]:";
-  for (const auto &node : atomic_nodes) {
-    node_names << "[" << node->GetName() << "]";
-  }
-  GELOGD(
-      "Merge addr starts and sizes successfully,"
-      " mem start[0x%llx], mem size[%lld], %s.",
-      mem_starts.front(), mem_sizes.front(), node_names.str().c_str());
-}
-
-void GraphMemoryAssigner::MergeSingleNodeMemSetStartAddrsAndSizes(const ge::NodePtr &atomic_node,
-                                                                  std::vector<int64_t> &mem_starts,
-                                                                  std::vector<int64_t> &mem_sizes) const {
-  if (!IsNodeMemSetAttrsCanMerge(atomic_node)) {
-    return;
-  }
-  MergeNodeDataTypesAndValsAttr(atomic_node);
-  MergeNodesStartAddrsAndSizesAttrs({atomic_node}, mem_starts, mem_sizes);
-  (void)AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_HAS_MERGED, true);
-}
-
-bool GraphMemoryAssigner::IsNodesMemSetAttrsCanMerge(const std::vector<ge::NodePtr> &atomic_nodes) const {
-  const auto data_type_list_first = GetAtomicDataTypeList(atomic_nodes[0]);
-  const auto val_int_list_first = GetAtomicIntValList(atomic_nodes[0]);
-  const auto val_float_list_first = GetAtomicFloatValList(atomic_nodes[0]);
-  for (size_t id = 1UL; id < atomic_nodes.size(); id++) {
-    auto data_type_list = GetAtomicDataTypeList(atomic_nodes[static_cast<int32_t>(id)]);
-    auto val_int_list = GetAtomicIntValList(atomic_nodes[static_cast<int32_t>(id)]);
-    auto val_float_list = GetAtomicFloatValList(atomic_nodes[static_cast<int32_t>(id)]);
-    if ((data_type_list != data_type_list_first) ||
-        (val_int_list != val_int_list_first) ||
-        (val_float_list != val_float_list_first)) {
-      GELOGD(
-          "DataType size[%zu] vs first size[%zu], ValInt size[%zu] vs first size[%zu],"
-          " ValFloat size[%zu] vs first size[%zu] of node[%s] is not all equal, cannot merge addresses and sizes.",
-          data_type_list.size(), data_type_list_first.size(), val_int_list.size(), val_int_list_first.size(),
-          val_float_list.size(), val_float_list_first.size(), atomic_nodes[id]->GetName().c_str());
-      return false;
-    }
-  }
-  for (const auto &atomic_node : atomic_nodes) {
-    if (!IsNodeMemSetAttrsCanMerge(atomic_node)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-std::vector<ge::NodePtr> GraphMemoryAssigner::MergeNodesMemSetStartAddrsAndSizesAttrs(
-    const std::vector<ge::NodePtr> &atomic_nodes, std::vector<int64_t> &mem_starts,
-    std::vector<int64_t> &mem_sizes) const {
-  constexpr size_t kNeedMergeMinSize = 2UL;
-  if (atomic_nodes.size() < kNeedMergeMinSize) {
-    GELOGD("Do not need merge atomic nodes mem addrs and sizes.");
-    return atomic_nodes;
-  }
-  if (!IsNodesMemSetAttrsCanMerge(atomic_nodes)) {
-    GELOGD("Can not merge atomic nodes mem addrs and sizes, node size[%zu], mem size[%zu].",
-           atomic_nodes.size(), mem_sizes.size());
-    return atomic_nodes;
-  }
-  MergeNodesStartAddrsAndSizesAttrs(atomic_nodes, mem_starts, mem_sizes);
-  // need merge datatype and vals to memset node
-  return {atomic_nodes.front()};
-}
-
-void GraphMemoryAssigner::GetMemSetStartAddrsAndSizes(const NodePtr &node,
-                                                      int64_t mem_start,
-                                                      const std::vector<int64_t> &mem_ends,
-                                                      std::vector<int64_t> &mem_sizes,
-                                                      std::vector<int64_t> &mem_starts) const {
-  if (mem_ends.empty()) {
-    return;
-  }
-  mem_starts.emplace_back(mem_start);
-  GELOGD("Atomic node[%s] emplace start offset[%ld], end offsets size[%zu]", node->GetName().c_str(), mem_start,
-         mem_ends.size());
-  for (int32_t id = 0; id < (static_cast<int32_t>(mem_ends.size()) - 1); id++) {
-    mem_sizes.emplace_back(mem_ends[id] - mem_start);
-    mem_start = mem_ends[id];
-    mem_starts.emplace_back(mem_start);
-    GELOGD("Atomic node[%s] size[%zu], emplace start offset[%ld], mem size[%ld]", node->GetName().c_str(),
-           mem_sizes[id], mem_start, mem_sizes.back());
-  }
-  mem_sizes.emplace_back(mem_ends.back() - mem_start);
-  GELOGD("Atomic node[%s] emplace mem start[%ld], size[%ld]", node->GetName().c_str(), mem_start, mem_sizes.back());
-}
-
 Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
-                                                        int64_t &continuous_mem_start,
-                                                        int64_t &continuous_mem_size,
-                                                        int64_t memory_type,
                                                         uint32_t continuous_type,
                                                         bool reverse_refresh) {
+  int64_t memory_type = RT_MEMORY_HBM;
+  GE_CHK_STATUS_RET(GetNodeMemoryType(node, memory_type, "input"),
+                    "[Get][MemType]fail for node:%s", node->GetName().c_str());
   GELOGI("[Assign][Memory:Input:Continuous]start for Current node %s", node->GetName().c_str());
-  auto iter = memory_offset_.find(memory_type);
-  if (iter == memory_offset_.end()) {
-    REPORT_INNER_ERROR("E19999", "find memory offset fail for mem_type:%ld, "
-                       "for node:%s, ", memory_type, node->GetName().c_str());
-    GELOGE(FAILED, "[Find][MemOffset]fail for mem_type:%ld, when AssignContinuousInputMemory for node:%s",
-           memory_type, node->GetName().c_str());
-    return FAILED;
-  }
+  const auto iter = memory_offset_.find(memory_type);
+  GE_ASSERT_TRUE(iter != memory_offset_.end(), "find memory offset fail for mem_type:%ld, "
+                 "for node:%s, ", memory_type, node->GetName().c_str());
 
-  auto op_desc = node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
+  GE_CHECK_NOTNULL(node->GetOpDesc());
 
-  continuous_mem_start = iter->second.mem_offset_;
   int64_t mem_offset = iter->second.mem_offset_;
   int64_t extra_memory_size = 0;
-  bool need_judge_multi_output_continous = true;
-  bool is_continuous_input_allocated = false;
-  (void) ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, is_continuous_input_allocated);
-  GE_IF_BOOL_EXEC(!is_continuous_input_allocated,
-                  GELOGW("node:%s attr continuous_input_alloc is not set.", node->GetNamePtr()));
 
   for (auto &in_data_anchor : node->GetAllInDataAnchors()) {
     GE_IF_BOOL_EXEC(in_data_anchor == nullptr, continue);
@@ -1416,8 +1099,6 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
     GE_IF_BOOL_EXEC(peer_out_data_anchor == nullptr, continue);
     auto peer_op_desc = peer_out_data_anchor->GetOwnerNode()->GetOpDesc();
     GE_IF_BOOL_EXEC(peer_op_desc == nullptr, continue);
-    GE_IF_BOOL_EXEC(IsContinuousInputConflict(node, in_data_anchor->GetIdx(), peer_out_data_anchor,
-                    need_judge_multi_output_continous), return PARAM_INVALID;);
 
     int64_t tensor_desc_size = 0;
     int64_t nopadding_size = 0;
@@ -1444,7 +1125,7 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
       GE_ASSERT_TRUE(peer_out_data_anchor->GetIdx() < static_cast<int32_t>(offset_list.size()),
                      "Peer node:[%s] anchor_index:[%d] is out of range:[%u]",
                      peer_op_desc->GetName().c_str(), peer_out_data_anchor->GetIdx(), offset_list.size());
-      const auto this_output_offset = op_desc->GetOutputOffset();
+      const auto this_output_offset = node->GetOpDesc()->GetOutputOffset();
       GE_ASSERT_TRUE(!this_output_offset.empty(), "Node [%s] output offset empty.", node->GetName().c_str());
       int64_t continuous_output_offset = offset_list[peer_out_data_anchor->GetIdx()] + this_output_offset[0];
       std::vector<int64_t> output_list = peer_op_desc->GetOutputOffset();
@@ -1459,14 +1140,10 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
              peer_op_desc->GetStreamId(), memory_type, 0U, 0L, true);
       continue;
     } else {
-      if (GetMemorySize(node->GetOpDesc(), peer_op_desc->GetOutputDescPtr(peer_out_data_anchor->GetIdx()),
-                        continuous_type, tensor_desc_size, nopadding_size) != ge::SUCCESS) {
-        return FAILED;
-      }
+      GE_ASSERT_SUCCESS(GetMemorySize(node->GetOpDesc(), peer_op_desc->GetOutputDescPtr(peer_out_data_anchor->GetIdx()),
+                                      continuous_type, tensor_desc_size, nopadding_size));
     }
-    if (SetMemOffset(node, in_data_anchor, reverse_refresh, mem_offset, continuous_mem_start) != ge::SUCCESS) {
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(SetMemOffset(node, in_data_anchor, reverse_refresh, mem_offset));
 
     int64_t align_size = tensor_desc_size;
     bool is_nopadding = ((continuous_type & ContinuousType::kTypeInputNoPadding) != 0) || lx_fusion;
@@ -1489,7 +1166,6 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
 
   mem_offset += extra_memory_size;
   ge::AlignMemOffset(mem_offset);
-  continuous_mem_size = mem_offset - continuous_mem_start;
 
   return SUCCESS;
 }
@@ -1593,10 +1269,9 @@ Status GraphMemoryAssigner::AssignContinuousOutputMemory(const ge::NodePtr &node
 }
 
 Status GraphMemoryAssigner::ReAssignAtomicMemory() {
-  // key:dynamic batch, batch name
-  std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> normal_atomic_and_clean_nodes_map;
-  std::map<std::string, std::vector<NodePtr>> connecting_output_atomic_nodes;
-  Status status = FilterAtomicNodesForMemoryAssign(normal_atomic_and_clean_nodes_map, connecting_output_atomic_nodes);
+  // batch_lable, memset_node, atomic_nodes
+  std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> batch_to_memset_to_atomic_nodes;
+  Status status = FilterAtomicNodes(batch_to_memset_to_atomic_nodes);
   if (status != SUCCESS) {
     GELOGE(status, "[Filter][AtomicNode]failed in graph_id:%u, graph_name:%s", compute_graph_->GetGraphID(),
            compute_graph_->GetName().c_str());
@@ -1610,7 +1285,7 @@ Status GraphMemoryAssigner::ReAssignAtomicMemory() {
     mem_type_to_batch_max_offset[offset_iter.first] = offset_iter.second.mem_offset_;
   }
 
-  for (auto &iter_batch : normal_atomic_and_clean_nodes_map) {
+  for (auto &iter_batch : batch_to_memset_to_atomic_nodes) {
     for (auto &offset_iter : memory_offset_) {
       offset_iter.second.mem_offset_ = mem_type_to_batch_atomic_mem_start[offset_iter.first];
     }
@@ -1629,149 +1304,614 @@ Status GraphMemoryAssigner::ReAssignAtomicMemory() {
             AssignAtomicOutputAndWorkspaceMemory(atomic_node, mem_type_to_offset_ends, mem_type_to_real_atomic_sizes),
             "[Assign][Memory]output atomic mem and workspace mem, fail for node name is %s.",
             atomic_node->GetNamePtr());
-        for (const auto &mem_iter : memory_offset_) {
-          auto atomic_mem_start = static_cast<int64_t>(mem_type_to_atomic_mem_start[mem_iter.first]);
-          GELOGD("Begin to reAssign atomic memory, atomic address memory start = %ld, mem_type=[%ld].",
-                 atomic_mem_start, mem_iter.first);
-          std::vector<int64_t> atomic_mem_starts{};
-          std::vector<int64_t> real_atomic_sizes{};
-          GetMemSetStartAddrsAndSizes(atomic_node, atomic_mem_start, mem_type_to_offset_ends[mem_iter.first],
-                                      real_atomic_sizes, atomic_mem_starts);
-          MergeSingleNodeMemSetStartAddrsAndSizes(atomic_node, atomic_mem_starts, real_atomic_sizes);
-
-          type_to_atomic_nodes_mem_starts[mem_iter.first].insert(type_to_atomic_nodes_mem_starts[mem_iter.first].cend(),
-                                                                 atomic_mem_starts.cbegin(), atomic_mem_starts.cend());
-          type_to_atomic_nodes_mem_sizes[mem_iter.first].insert(type_to_atomic_nodes_mem_sizes[mem_iter.first].cend(),
-                                                                real_atomic_sizes.cbegin(), real_atomic_sizes.cend());
-          // update start addr
-          mem_type_to_atomic_mem_start[mem_iter.first] = mem_iter.second.mem_offset_;
-        }
       }
-      for (auto &atomic_addr_iter : type_to_atomic_nodes_mem_starts) {
-        // atomic_mem_start address corresponding to first atomic node's output
-        auto &atomic_nodes_mem_sizes = type_to_atomic_nodes_mem_sizes[atomic_addr_iter.first];
-        GE_CHK_STATUS_RET(
-            AppendAttrsToMemSetOp(
-                iter.first,
-                MergeNodesMemSetStartAddrsAndSizesAttrs(iter.second, atomic_addr_iter.second, atomic_nodes_mem_sizes),
-                atomic_addr_iter.second, atomic_nodes_mem_sizes, atomic_addr_iter.first),
-            "[Set][Attr]fail for atomic addr clean node %s.", iter.first->GetName().c_str());
+
+      for (const auto &offset_iter : memory_offset_) {
+        mem_type_to_batch_max_offset[offset_iter.first] =
+            std::max(mem_type_to_batch_max_offset[offset_iter.first], offset_iter.second.mem_offset_);
       }
     }
 
-    for (const auto &offset_iter : memory_offset_) {
-      mem_type_to_batch_max_offset[offset_iter.first] =
-          std::max(mem_type_to_batch_max_offset[offset_iter.first], offset_iter.second.mem_offset_);
-    }
-  }
-
-  for (auto &offset_iter : memory_offset_) {
-    offset_iter.second.mem_offset_ = mem_type_to_batch_max_offset[offset_iter.first];
-    mem_type_to_batch_atomic_mem_start[offset_iter.first] = mem_type_to_batch_max_offset[offset_iter.first];
-  }
-
-  for (auto &iter_batch : connecting_output_atomic_nodes) {
     for (auto &offset_iter : memory_offset_) {
-      offset_iter.second.mem_offset_ = mem_type_to_batch_atomic_mem_start[offset_iter.first];
+      offset_iter.second.mem_offset_ = mem_type_to_batch_max_offset[offset_iter.first];
+      mem_type_to_batch_atomic_mem_start[offset_iter.first] = mem_type_to_batch_max_offset[offset_iter.first];
     }
-    if (AssignConnectNetOutputAtomicMemory(iter_batch.second) != SUCCESS) {
-      GELOGE(FAILED,
-             "[Assign][Memory]for nodes that connect to netoutput failed."
-             "graph_id:%u, graph_name:%s",
-             compute_graph_->GetGraphID(), compute_graph_->GetName().c_str());
-      return FAILED;
-    }
-
-    for (const auto &offset_iter : memory_offset_) {
-      mem_type_to_batch_max_offset[offset_iter.first] =
-          std::max(mem_type_to_batch_max_offset[offset_iter.first], offset_iter.second.mem_offset_);
-    }
-  }
-  for (auto &offset_iter : memory_offset_) {
-    offset_iter.second.mem_offset_ = mem_type_to_batch_max_offset[offset_iter.first];
   }
   return SUCCESS;
 }
 
-Status GraphMemoryAssigner::FilterAtomicNodesForMemoryAssign(
-    std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> &atomic_nodes,
-    std::map<std::string, std::vector<NodePtr>> &connecting_output_atomic_nodes) {
+void Print(const ge::NodePtr &node, const std::vector<ge::CleanMemInfo> &clean_mem_infos,
+           const ge::MemsetNodeAddrAndAttr &addr_and_type) {
+  if (!IsLogEnable(GE_MODULE_NAME, LOG_INFO)) {
+    return;
+  }
+  std::stringstream ss;
+  ss << "memset_node: " << node->GetName() << "(" << node->GetType() << "), clean_mem_infos: ";
+  for (const auto &clean_mem_info : clean_mem_infos) {
+    ss << "[" << clean_mem_info.ToStr() << "]";
+    if (ss.str().length() > kMaxLogCharNum) {
+      GELOGI("[AtomicClean]%s", ss.str().c_str());
+      ss.str("");
+      ss.clear();
+    }
+  }
+  GELOGI("[AtomicClean]%s", ss.str().c_str());
+  ss.str("");
+  ss.clear();
+  ss << "memset node offsets: " << ToString(addr_and_type.offsets) << ", sizes: " << ToString(addr_and_type.sizes);
+  GELOGI("[AtomicClean]%s", ss.str().c_str());
+  ss.str("");
+  ss.clear();
+  ss << "data_types: " << ToString(addr_and_type.data_type_list)
+     << ", int_list: " << ToString(addr_and_type.int_list)
+     << ", float_list: " << ToString(addr_and_type.float_list);
+  GELOGI("[AtomicClean]%s", ss.str().c_str());
+}
+
+Status GraphMemoryAssigner::SetAtomicCleanOffset() const {
   GE_CHECK_NOTNULL(compute_graph_);
   for (const auto &node : compute_graph_->GetAllNodes()) {
-    if (NodeUtils::IsLikeAtomicClean(node)) {
-      std::map<std::string, std::vector<NodePtr>> tmp_normal_atomic_nodes;
-      const auto &out_control_anchor = node->GetOutControlAnchor();
-      GE_CHECK_NOTNULL(out_control_anchor);
-      for (const auto &peer_in_control_anchor : out_control_anchor->GetPeerInControlAnchors()) {
-        if (peer_in_control_anchor != nullptr) {
-          auto peer_in_node = peer_in_control_anchor->GetOwnerNode();
-          auto peer_in_node_desc = peer_in_node->GetOpDesc();
-          if (peer_in_node_desc != nullptr) {
-            bool is_atomic_node = false;
-            // If GetBool fail, is_atomic_node is false.
-            (void) ge::AttrUtils::GetBool(peer_in_node_desc, ATOMIC_ATTR_IS_ATOMIC_NODE, is_atomic_node);
-            if (is_atomic_node) {
-              if (!CheckAtomicNodeIsSupportRef(peer_in_node_desc)) {
-                REPORT_INNER_ERROR("E19999", "Op:%s cannot have both atomic and is_reference attribute, "
-                                   "not support now", peer_in_node_desc->GetName().c_str());
-                GELOGE(FAILED, "[Check][Attr]Op:%s cannot have both atomic and is_reference attribute, "
-                               "not support now", peer_in_node_desc->GetName().c_str());
-                return ge::PARAM_INVALID;
-              }
+    if (!NodeUtils::IsLikeAtomicClean(node)) {
+      continue;
+    }
+    std::set<CleanMemInfo> clean_mem_infos;
+    GE_ASSERT_SUCCESS(CollectAtomicNodeCleanMemInfos(node, clean_mem_infos),
+                      "collect atomic clean memory infos failed, node: %s(%s)", node->GetNamePtr(), node->GetTypePtr());
+    if (clean_mem_infos.empty()) {
+      continue;
+    }
+    const auto merged_clean_mem_infos = MergeCleanMemInfos(clean_mem_infos);
+    const auto memset_addr_attr = ConstructMemsetAddrAndAttr(merged_clean_mem_infos);
+    Print(node, merged_clean_mem_infos, memset_addr_attr);
+    GE_ASSERT_SUCCESS(AppendAttrsToMemSetOp(node, memset_addr_attr));
+    GE_ASSERT_SUCCESS(AppendAddrSizeToMemSetOp(node, memset_addr_attr));
+  }
+  return SUCCESS;
+}
 
-              std::string batch_label;
-              (void)ge::AttrUtils::GetStr(peer_in_node_desc, ATTR_NAME_BATCH_LABEL, batch_label);
+Status GraphMemoryAssigner::CollectAtomicNodeCleanMemInfos(const NodePtr &memset_node,
+                                                           std::set<CleanMemInfo> &clean_mem_infos) const {
+  GE_ASSERT_NOTNULL(memset_node);
+  GELOGI("[AtomicClean]start to collect atomic clean memory infos for memset node: %s(%s), start size: %zu",
+         memset_node->GetNamePtr(), memset_node->GetTypePtr(), clean_mem_infos.size());
+  const auto &out_ctl_anchor = memset_node->GetOutControlAnchor();
+  GE_CHECK_NOTNULL(out_ctl_anchor);
+  const auto all_peer_in_ctrl_anchors = out_ctl_anchor->GetPeerInControlAnchorsPtr();
+  for (const auto &in_ctl_anchor : all_peer_in_ctrl_anchors) {
+    const auto atomic_node = in_ctl_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(atomic_node);
+    GE_ASSERT_NOTNULL(atomic_node->GetOpDescBarePtr());
+    const auto atomic_op_desc = atomic_node->GetOpDescBarePtr();
+    bool is_atomic_node = false;
+    // If GetBool fail, is_atomic_node is false.
+    (void)ge::AttrUtils::GetBool(atomic_op_desc, ATOMIC_ATTR_IS_ATOMIC_NODE, is_atomic_node);
+    if (!is_atomic_node) {
+      // hcom算子要求对所有输入清零，但是atomic_addr_clean_pass.cc不会打ATOMIC_ATTR_IS_ATOMIC_NODE属性
+      const auto has_atomic_input = atomic_op_desc->HasAttr(ATOMIC_ATTR_INPUT_INDEX);
+      const auto has_atomic_output = atomic_op_desc->HasAttr(ATOMIC_ATTR_OUTPUT_INDEX);
+      const auto atomic_workspace_index_size = atomic_op_desc->TryGetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO,
+          std::map<std::string, std::map<int64_t, int64_t>>{});
+      if ((!has_atomic_input) && (!has_atomic_output) && atomic_workspace_index_size.empty()) {
+        continue;
+      }
+    }
+    AtomicNodeCleanTypeVals type_vals;
+    GE_ASSERT_SUCCESS(type_vals.Init(atomic_node.get()), "atomic_node: %s(%s) get atomic attrs failed",
+                      atomic_node->GetNamePtr());
+    GE_ASSERT_SUCCESS(GetInputCleanMemInfos(atomic_node, clean_mem_infos),
+                      "collect atomic node offsets failed, memset_node: %s", memset_node->GetNamePtr());
+    GE_ASSERT_SUCCESS(GetOutputCleanMemInfos(atomic_node, type_vals, clean_mem_infos),
+                      "collect atomic node offsets failed, memset_node: %s", memset_node->GetNamePtr());
+    GE_ASSERT_SUCCESS(GetWorkspaceCleanMemInfos(atomic_node, type_vals, clean_mem_infos),
+                      "collect atomic node offsets failed, memset_node: %s", memset_node->GetNamePtr());
+  }
+  GELOGI("[AtomicClean]finish to collect atomic clean memory infos for memset node: %s(%s),"
+      " now clean_mem_infos size: %zu, control out nodes: %zu", memset_node->GetNamePtr(), memset_node->GetTypePtr(),
+      clean_mem_infos.size(), all_peer_in_ctrl_anchors.size());
+  return SUCCESS;
+}
 
-              std::vector<int32_t> is_connecting_output;
-              // If GetBool fail, attr is_connecting_output is an empty vector.
-              (void) ge::AttrUtils::GetListInt(peer_in_node_desc, ATTR_NAME_NODE_CONNECT_OUTPUT, is_connecting_output);
-              if (is_connecting_output.empty()) {
-                uint32_t continuous_type = GetContinuousMemoryType(peer_in_node);
-                GELOGI("op[%s] continuous_type: %u.", peer_in_node_desc->GetName().c_str(), continuous_type);
-                if (continuous_type == 0U) {
-                  tmp_normal_atomic_nodes[batch_label].emplace_back(peer_in_node);
-                }
-                continue;
-              }
-              connecting_output_atomic_nodes[batch_label].emplace_back(peer_in_node);
-              tmp_normal_atomic_nodes[batch_label].clear();
-              break;
-            }
-          }
+// 把相邻的地址合并到一起
+std::vector<CleanMemInfo> GraphMemoryAssigner::MergeCleanMemInfos(const std::set<CleanMemInfo> &clean_mem_infos) const {
+  std::vector<CleanMemInfo> merged;
+  merged.reserve(clean_mem_infos.size());
+  auto origin_iter = clean_mem_infos.begin();
+  merged.emplace_back(*origin_iter++);
+
+  while (origin_iter != clean_mem_infos.end()) {
+    if (merged.back().CanMerge(*origin_iter)) {
+      merged.back().Merge(*origin_iter++);
+    } else {
+      merged.emplace_back(*origin_iter++);
+    }
+  }
+  return merged;
+}
+
+MemsetNodeAddrAndAttr GraphMemoryAssigner::ConstructMemsetAddrAndAttr(
+    const std::vector<CleanMemInfo> &clean_mem_infos) const{
+  MemsetNodeAddrAndAttr memset_addr_and_attr(clean_mem_infos.size());
+  if (!clean_mem_infos.empty()) {
+    bool clear_memory_type = true;
+    int64_t first_memory_type = clean_mem_infos.front().memory_type;
+    for (const auto &mem_info : clean_mem_infos) {
+      memset_addr_and_attr.offsets.emplace_back(mem_info.offset);
+      memset_addr_and_attr.sizes.emplace_back(mem_info.size);
+      memset_addr_and_attr.memory_types.emplace_back(mem_info.memory_type);
+      if ((first_memory_type != mem_info.memory_type) || (mem_info.memory_type == RT_MEMORY_P2P_DDR)) {
+        clear_memory_type = false;
+      }
+      memset_addr_and_attr.data_type_list.emplace_back(mem_info.type_val.data_type);
+      if (IsFloatType(static_cast<ge::DataType>(mem_info.type_val.data_type))) {
+        memset_addr_and_attr.float_list.emplace_back(mem_info.type_val.float_val);
+      } else {
+        memset_addr_and_attr.int_list.emplace_back(mem_info.type_val.int_val);
+      }
+    }
+    if (clear_memory_type) {
+      memset_addr_and_attr.memory_types.clear();
+    }
+  }
+
+  return memset_addr_and_attr;
+}
+
+ge::Status GraphMemoryAssigner::AppendAddrSizeToMemSetOp(const NodePtr &memset_node,
+                                                         const MemsetNodeAddrAndAttr &addr_type) const {
+  const auto &memset_op_desc = memset_node->GetOpDesc();
+  std::vector<int64_t> workspace_vector = memset_op_desc->GetWorkspace();
+  std::vector<int64_t> workspace_byte_vector = memset_op_desc->GetWorkspaceBytes();
+  workspace_vector.insert(workspace_vector.cend(), addr_type.offsets.cbegin(), addr_type.offsets.cend());
+  workspace_byte_vector.insert(workspace_byte_vector.cend(), addr_type.sizes.cbegin(), addr_type.sizes.cend());
+  memset_op_desc->SetWorkspace(workspace_vector);
+  memset_op_desc->SetWorkspaceBytes(workspace_byte_vector);
+
+  std::vector<int64_t> mem_type_list;
+  if (ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, mem_type_list) ||
+      (!addr_type.memory_types.empty())) {
+    mem_type_list.insert(mem_type_list.cend(), addr_type.memory_types.cbegin(), addr_type.memory_types.cend());
+    GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, mem_type_list),
+                   "[Set][Attr:%s]fail for op_name:%s", ATTR_NAME_WORKSPACE_TYPE_LIST.c_str(),
+                   memset_node->GetNamePtr());
+  }
+
+  std::vector<int64_t> mem_start_vector;
+  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_START, mem_start_vector);
+  mem_start_vector.insert(mem_start_vector.cend(), addr_type.offsets.cbegin(), addr_type.offsets.cend());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_START, mem_start_vector),
+                 "[Set][Attr:%s]fail for op_name:%s",
+                 ATTR_NAME_AUTOMIC_ADD_START.c_str(), memset_op_desc->GetName().c_str());
+
+  std::vector<int64_t> mem_size_vector;
+  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_ATOMIC_MEMSET_SIZES, mem_size_vector);
+  mem_size_vector.insert(mem_size_vector.cend(), addr_type.sizes.cbegin(), addr_type.sizes.cend());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_ATOMIC_MEMSET_SIZES, mem_size_vector),
+                 "[Set][Attr:%s]fail for op_name:%s",
+                 ATTR_NAME_ATOMIC_MEMSET_SIZES.c_str(), memset_op_desc->GetName().c_str());
+  std::vector<int32_t> data_type_list = GetMemsetDataTypeList(memset_node);
+  GE_ASSERT_TRUE(data_type_list.empty() || data_type_list.size() == mem_size_vector.size(),
+                 "[Check][ListSize] failed, data type size[%zu] of memset node[%s] should be equal to"
+                 " mem_size_vector size[%zu]",
+                 data_type_list.size(),
+                 memset_node->GetName().c_str(),
+                 mem_size_vector.size());
+  // compatible for atomic_addr_clean
+  mem_size_vector.clear();
+  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_MEM_SIZE, mem_size_vector);
+  mem_size_vector.insert(mem_size_vector.cend(), addr_type.sizes.cbegin(), addr_type.sizes.cend());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_MEM_SIZE, mem_size_vector),
+                 "[Set][Attr:%s]fail for op_name:%s",
+                 ATTR_NAME_AUTOMIC_ADD_MEM_SIZE.c_str(), memset_op_desc->GetName().c_str());
+  GELOGI("[AtomicClean]Append mem size and start to memset node[%s, mem_size_vector size = %zu,"
+      " mem_start_vector size = %zu], data_type_list size = %zu, workspace_vector size = %zu,"
+      " workspace_byte_vector size = %zu", memset_node->GetName().c_str(), mem_size_vector.size(),
+      mem_start_vector.size(), data_type_list.size(), workspace_vector.size(), workspace_byte_vector.size());
+  return SUCCESS;
+}
+
+ge::Status GraphMemoryAssigner::AppendAttrsToMemSetOp(const NodePtr &memset_node,
+                                                      const MemsetNodeAddrAndAttr &addr_type) const {
+  GE_ASSERT_NOTNULL(memset_node);
+  GE_ASSERT_NOTNULL(memset_node->GetOpDesc());
+  const auto &memset_op = memset_node->GetOpDesc();
+  if (!addr_type.data_type_list.empty()) {
+    GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_DTYPES, addr_type.data_type_list),
+                   "[Set][Attr:%s] failed for memset_op[%s]",ge::ATTR_NAME_ATOMIC_MEMSET_DTYPES.c_str(),
+                   memset_op->GetName().c_str());
+  }
+  if (!addr_type.int_list.empty()) {
+    GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, addr_type.int_list),
+                   "[Set][Attr:%s] failed for memset_op[%s], atomic_node[%s]",
+                   ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT.c_str(), memset_op->GetName().c_str());
+  }
+  if (!addr_type.float_list.empty()) {
+    GE_ASSERT_TRUE(ge::AttrUtils::SetListFloat(memset_op, ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT,
+        addr_type.float_list), "[Set][Attr:%s] failed for memset_op[%s], atomic_node[%s]",
+        ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT.c_str(), memset_op->GetName().c_str());
+  }
+  if (!IsLogEnable(GE_MODULE_NAME, LOG_INFO)) {
+    return SUCCESS;
+  }
+  std::stringstream mem_starts_ss;
+  for (auto mem_start : addr_type.offsets) {
+    mem_starts_ss << mem_start << " ";
+  }
+  std::stringstream mem_sizes_ss;
+  for (auto mem_size : addr_type.sizes) {
+    mem_sizes_ss << mem_size << " ";
+  }
+  GELOGI(
+      "[AtomicClean][IMAS]AppendAttrsToMemSetOp : Set %s atomic_node name[%s] optype[%s] workspace[0] offset to [%s]"
+      " streamid[%ld] size[%s]", compute_graph_->GetName().c_str(),
+      memset_node->GetName().substr(0, kMaxLogLen).c_str(), memset_node->GetType().c_str(),
+      mem_starts_ss.str().c_str(), memset_node->GetOpDesc()->GetStreamId(), mem_sizes_ss.str().c_str());
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::GetInputCleanMemInfos(const NodePtr &node, std::set<CleanMemInfo> &clean_mem_infos) const {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  std::vector<int64_t> atomic_input_index;
+  (void) ge::AttrUtils::GetListInt(op_desc, ATOMIC_ATTR_INPUT_INDEX, atomic_input_index);
+  if (atomic_input_index.empty()) {
+    return SUCCESS;
+  }
+  const auto input_offsets = op_desc->GetInputOffset();
+  GE_ASSERT_TRUE(input_offsets.size() >= atomic_input_index.size(),
+                 "node %s input_offsets.size[%zu] < atomic_input_index.size[%zu]", node->GetNamePtr(),
+                 input_offsets.size(), atomic_input_index.size());
+  if ((atomic_input_index.size() == 1U) && (atomic_input_index.at(0) == kAllInputAddrIsAtomic)) {
+    atomic_input_index.clear();
+    for (int64_t i = 0; static_cast<size_t>(i) < input_offsets.size(); ++i) {
+      atomic_input_index.emplace_back(i);
+    }
+  }
+  GE_ASSERT_TRUE(GraphMemoryAssigner::CheckInputIsSupportAtomic(node.get()));
+
+  for (const auto index : atomic_input_index) {
+    GE_ASSERT_TRUE(static_cast<size_t>(index) < input_offsets.size(),
+                   "node %s atomic_input_index[%lld] >= input_offsets.size[%zu]",
+                   node->GetNamePtr(), index, input_offsets.size());
+    const auto tensor_desc = op_desc->MutableInputDesc(index);
+    GE_ASSERT_NOTNULL(tensor_desc);
+    int64_t get_size = 0;
+    (void)TensorUtils::GetSize(*tensor_desc, get_size);
+    if (get_size <= 0) {
+      GELOGI("[AtomicClean]node: %s(%s), input index: %lld get size: %lld, no need clean",
+             node->GetNamePtr(), node->GetTypePtr(), index, get_size);
+      continue;
+    }
+    int64_t aligned_size = get_size;
+    ge::AlignMemOffset(aligned_size);
+    uint32_t mem_type = RT_MEMORY_HBM;
+    GE_ASSERT_SUCCESS(GetMemType(node.get(), kIn, index, mem_type),
+                      "node %s get output memory type failed, index: %lld", node->GetNamePtr(), index);
+    // fe只对输出和workspace设置数据类型和初始值列表
+    CleanMemInfo clean_mem_info;
+    clean_mem_info.offset = input_offsets.at(index);
+    clean_mem_info.size = aligned_size;
+    clean_mem_info.memory_type = mem_type;
+    clean_mem_infos.insert(clean_mem_info);
+    GELOGI("[AtomicClean]input need clean, node: %s(%s), input index: %lld, get_size: %lld, clean_mem_info: %s",
+           node->GetNamePtr(), node->GetTypePtr(), index, get_size, clean_mem_info.ToStr().c_str());
+  }
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::GetOutputCleanMemInfos(const NodePtr &node, AtomicNodeCleanTypeVals &type_vals,
+                                                   std::set<CleanMemInfo> &clean_mem_infos) const {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  std::vector<int64_t> atomic_output_index;
+  (void) ge::AttrUtils::GetListInt(node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  if (atomic_output_index.empty()) {
+    return SUCCESS;
+  }
+  const auto output_offsets = op_desc->GetOutputOffset();
+  GE_ASSERT_TRUE(output_offsets.size() >= atomic_output_index.size(),
+                 "node %s output_offsets.size[%zu] < atomic_output_index.size[%zu]", node->GetNamePtr(),
+                 output_offsets.size(), atomic_output_index.size());
+
+  for (const auto index : atomic_output_index) {
+    GE_ASSERT_TRUE(static_cast<size_t>(index) < output_offsets.size(),
+                   "node %s atomic_output_index[%lld] >= output_offsets.size[%zu]",
+                   node->GetNamePtr(), index, output_offsets.size());
+    const auto tensor_desc = op_desc->MutableOutputDesc(index);
+    GE_ASSERT_NOTNULL(tensor_desc);
+    CleanMemInfo clean_mem_info;
+    // 获取要清零的初始值和数据类型
+    GE_ASSERT_SUCCESS(type_vals.GetNextAttr(clean_mem_info.type_val), "atomic_node: %s(%s), output index: %lld",
+                      node->GetNamePtr(), node->GetTypePtr(), index);
+    // 获取内存大小
+    int64_t get_size = 0;
+    (void)TensorUtils::GetSize(*tensor_desc, get_size);
+    if (get_size <= 0) {
+      GELOGI("[AtomicClean]node: %s(%s), output index: %lld get size: %lld, no need clean",
+             node->GetNamePtr(), node->GetTypePtr(), index, get_size);
+      continue;
+    }
+
+    // 如果不是零拷贝内存，做512字节对齐
+    int64_t aligned_size = get_size;
+    const bool is_zero_copy = IsZeroCopyOut(op_desc, index);
+    if (!is_zero_copy) {
+      ge::AlignMemOffset(aligned_size);
+    }
+
+    // 获取内存类型
+    uint32_t mem_type = RT_MEMORY_HBM;
+    GE_ASSERT_SUCCESS(GetMemType(node.get(), kOut, index, mem_type),
+                      "node %s get output memory type failed, index: %lld", node->GetNamePtr(), index);
+
+    clean_mem_info.offset = output_offsets.at(index);
+    clean_mem_info.size = aligned_size;
+    clean_mem_info.memory_type = mem_type;
+    clean_mem_info.is_zero_copy = is_zero_copy;
+    clean_mem_infos.insert(clean_mem_info);
+    GELOGI("[AtomicClean]output need clean, node: %s(%s), output index: %lld, is_zero_copy: %d, get_size: %lld, "
+        "clean_mem_info: %s", node->GetNamePtr(), node->GetTypePtr(), index, is_zero_copy, get_size,
+        clean_mem_info.ToStr().c_str());
+  }
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::GetWorkspaceCleanMemInfos(const NodePtr &node, AtomicNodeCleanTypeVals &type_vals,
+                                                      std::set<CleanMemInfo> &clean_mem_infos) const {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto sub_node_to_workspace_info = op_desc->TryGetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO,
+                                                                 std::map<std::string, std::map<int64_t, int64_t>>{});
+  if (sub_node_to_workspace_info.empty()) {
+    return SUCCESS;
+  }
+  // 融合算子的清零workspace内存分配，没有将地址写到atomic node中
+  bool is_fusion_node = false;
+  (void) ge::AttrUtils::GetBool(op_desc, ATOMIC_ATTR_IS_FUSION_NODE, is_fusion_node);
+  if (is_fusion_node) {
+    GELOGI("[AtomicClean]fusion node: %s(%s)", node->GetNamePtr(), node->GetTypePtr());
+    return GetFusionWorkspaceCleanMemInfos(node, clean_mem_infos);
+  }
+  const auto workspace_offsets = op_desc->GetWorkspace();
+  if (workspace_offsets.empty()) {
+    GELOGI("[AtomicClean]workspace_offsets empty, node: %s(%s)", node->GetNamePtr(), node->GetTypePtr());
+    return SUCCESS;
+  }
+
+  const auto workspace_size = node->GetOpDescBarePtr()->GetWorkspaceBytes();
+  GE_ASSERT_TRUE(workspace_offsets.size() == workspace_size.size(),
+                 "node %s workspace_offsets.size[%zu] != workspace_size.size[%zu]",
+                 workspace_offsets.size(), workspace_size.size());
+
+  std::vector<int64_t> tvm_workspace_types;
+  const bool has_tvm_workspace_mem_type_attr =
+      ge::AttrUtils::GetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, tvm_workspace_types);
+
+  std::vector<int64_t> workspace_type_list;
+  const bool has_workspace_type_list_attr =
+      ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_type_list);
+  for (const auto &sub_node_iter : sub_node_to_workspace_info) {
+    for (const auto &index_size_pair : sub_node_iter.second) {
+      const auto index = static_cast<size_t>(index_size_pair.first);
+      GE_ASSERT_TRUE(index < workspace_offsets.size());
+      if (has_tvm_workspace_mem_type_attr && (index < tvm_workspace_types.size())) {
+        // 这两种类型不分配内存
+        if ((tvm_workspace_types.at(index) == RT_MEM_TYPE_L1) || (tvm_workspace_types.at(index) == kRtMemoryUB)) {
+          GELOGI("[AtomicClean]tvm_workspace_types[%lld]: %lld, not assign memory, node: %s(%s), clean_mem_info: %s",
+                 index, tvm_workspace_types.at(index), node->GetNamePtr(), node->GetTypePtr());
+          continue;
         }
       }
+      CleanMemInfo clean_mem_info;
+      // 获取要清零的初始值和数据类型
+      GE_ASSERT_SUCCESS(type_vals.GetNextAttr(clean_mem_info.type_val), "atomic_node: %s(%s), output index: %lld",
+                        node->GetNamePtr(), node->GetTypePtr(), index);
+      // ascend c算子的workspace 默认-1，要跳过
+      if (workspace_size.at(index) < 0) {
+        GELOGI("[AtomicClean]workspace_size[%lld]: %lld < 0, node: %s(%s), clean_mem_info: %s",
+               index, workspace_size.at(index), node->GetNamePtr(), node->GetTypePtr());
+        continue;
+      }
+      // 获取内存类型
+      uint32_t mem_type = RT_MEMORY_HBM;
+      if (has_workspace_type_list_attr && (index < workspace_type_list.size())) {
+        mem_type = workspace_type_list.at(index) == RT_MEMORY_P2P_DDR ? RT_MEMORY_P2P_DDR : RT_MEMORY_HBM;
+      }
+      int64_t align_size = workspace_size.at(index);
+      ge::AlignMemOffset(align_size);
+      clean_mem_info.offset = workspace_offsets.at(index);
+      clean_mem_info.size = align_size;
+      clean_mem_info.memory_type = mem_type;
+      clean_mem_infos.insert(clean_mem_info);
+      GELOGI("[AtomicClean]workspace need clean, node: %s(%s), index: %lld, clean_mem_info: %s",
+             node->GetNamePtr(), node->GetTypePtr(), index, clean_mem_info.ToStr().c_str());
+    }
+  }
+  return SUCCESS;
+}
 
-      for (auto &it_atomic_node : tmp_normal_atomic_nodes) {
-        if (!it_atomic_node.second.empty()) {
-          atomic_nodes[it_atomic_node.first][node] = it_atomic_node.second;
-        }
+Status GraphMemoryAssigner::GetFusionWorkspaceCleanMemInfos(const NodePtr &node,
+                                                            std::set<CleanMemInfo> &clean_mem_infos) const {
+  const auto sub_node_to_workspace_info = node->GetOpDesc()->TryGetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_INFO,
+      std::map<std::string, std::map<int64_t, int64_t>>{});
+  const auto sub_node_to_offset = node->GetOpDesc()->TryGetExtAttr(EXT_ATTR_ATOMIC_WORKSPACE_OFFSET,
+     std::map<std::string, std::map<int64_t, int64_t>>{});
+  for (const auto &sub_node_iter : sub_node_to_workspace_info) {
+    if (sub_node_iter.second.empty()) {
+      continue;
+    }
+    for (const auto &index_size : sub_node_iter.second) {
+      const auto &iter = sub_node_to_offset.find(sub_node_iter.first);
+      GE_ASSERT_TRUE(iter != sub_node_to_offset.end());
+      const auto &index_offset = iter->second.find(index_size.first);
+      GE_ASSERT_TRUE(index_offset != iter->second.end());
+      CleanMemInfo mem_info;
+      mem_info.offset = index_offset->second;
+      int64_t mem_align_size = index_size.second;
+      ge::AlignMemOffset(mem_align_size);
+      mem_info.size = mem_align_size;
+      clean_mem_infos.insert(mem_info);
+    }
+  }
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::GetMemType(const Node *const node, const IOType &io_type, const uint32_t index,
+                                       uint32_t &mem_type) const {
+  GE_ASSERT_NOTNULL(node);
+  if (GetMemAssignerPtr() == nullptr) {
+    std::vector<int64_t> mem_type_list;
+    std::string mem_type_str;
+    if (io_type == IOType::kIn) {
+      mem_type_str = ATTR_NAME_INPUT_MEM_TYPE_LIST;
+    } else if (io_type == IOType::kOut) {
+      mem_type_str = ATTR_NAME_OUTPUT_MEM_TYPE_LIST;
+    }
+    (void) ge::AttrUtils::GetListInt(node->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, mem_type_list);
+    if (index < mem_type_list.size()) {
+      mem_type = mem_type_list.at(index);
+    }
+    return SUCCESS;
+  }
+  NodeIndexIO node_index_io{node, index, io_type};
+  const auto &anchor_str = node_index_io.ToString();
+  const auto symbol_anchor_iter = GetMemAssignerPtr()->anchor_to_symbol_.find(anchor_str);
+  GE_ASSERT_TRUE(symbol_anchor_iter != GetMemAssignerPtr()->anchor_to_symbol_.end(), "can not find symbol by anchor %s",
+                 anchor_str.c_str());
+
+  const auto &anchor_iter = GetMemAssignerPtr()->symbol_to_anchors_.find(symbol_anchor_iter->second);
+  GE_ASSERT_TRUE(anchor_iter != GetMemAssignerPtr()->symbol_to_anchors_.end(), "can not find anchor by symbol %s",
+                 symbol_anchor_iter->second.c_str());
+
+  int64_t type = RT_MEMORY_HBM;
+  GetMemAssignerPtr()->GetSymbolMemType(anchor_iter->second, type);
+  mem_type = static_cast<uint32_t>(type);
+  return SUCCESS;
+}
+
+// 算子的输入不能调用这个接口，因为这些属性只有输出和workspace才设置
+ge::Status AtomicNodeCleanTypeVals::GetNextAttr(CleanDataTypeValue &type_value) {
+  if (data_type_index_ >= data_types_.size()) {
+    type_value.data_type = static_cast<int32_t>(ge::DT_FLOAT);
+    type_value.float_val = 0.0;
+    return ge::SUCCESS;
+  }
+  type_value.data_type = data_types_[data_type_index_];
+  data_type_index_++;
+  if (IsFloatType(static_cast<ge::DataType>(type_value.data_type))) {
+    GE_ASSERT_TRUE(float_val_index_ < float_vals_.size(), "float_val_index[%zu] >= float_vals.size[%zu], %s",
+                   float_val_index_, float_vals_.size(), ToStr().c_str());
+    type_value.float_val = float_vals_.at(float_val_index_);
+    float_val_index_++;
+  } else {
+    GE_ASSERT_TRUE(int_val_index_ < int_vals_.size(), "int_val_index_[%zu] >= int_vals.size[%zu], %s",
+                   int_val_index_, int_vals_.size(), ToStr().c_str());
+    type_value.int_val = int_vals_.at(int_val_index_);
+    int_val_index_++;
+  }
+  return ge::SUCCESS;
+}
+
+std::string AtomicNodeCleanTypeVals::ToStr() const {
+  std::stringstream ss;
+  std::vector<int64_t> atomic_output_index;
+  (void) ge::AttrUtils::GetListInt(node_->GetOpDesc(), ge::ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  ss << "atomic node[" << node_->GetName() << "(" << node_->GetType() << ")] data type list"
+     << ge::ToString(data_types_) << ", int value list" << ge::ToString(int_vals_)
+     << ", float value list" << ge::ToString(float_vals_) << ", atomic_output_index"
+     << ge::ToString(atomic_output_index);
+  return ss.str();
+}
+
+ge::Status AtomicNodeCleanTypeVals::Init(const ge::Node *node) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+  node_ = node;
+
+  data_types_ = GetAtomicDataTypeList(node);
+  if (data_types_.empty()) {
+    return ge::SUCCESS;
+  }
+  int_vals_ = GetAtomicIntValList(node);
+  float_vals_ = GetAtomicFloatValList(node);
+
+  // 严格校验属性
+  GE_ASSERT_TRUE(data_types_.size() == (int_vals_.size() + float_vals_.size()),
+                 "data type list size[%zu] is not equal to val list size[int:%zu, float:%zu], %s", ToStr().c_str());
+  if (IsLogEnable(GE_MODULE_NAME, LOG_INFO)) {
+    GELOGI("[AtomicClean] %s", ToStr().c_str());
+  }
+  return ge::SUCCESS;
+}
+
+Status GraphMemoryAssigner::FilterAtomicNodes(
+    std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> &atomic_nodes) {
+  GE_CHECK_NOTNULL(compute_graph_);
+  for (const auto &node : compute_graph_->GetAllNodes()) {
+    if (!NodeUtils::IsLikeAtomicClean(node)) {
+      continue;
+    }
+    std::map<std::string, std::vector<NodePtr>> tmp_normal_atomic_nodes;
+    const auto &out_control_anchor = node->GetOutControlAnchor();
+    GE_CHECK_NOTNULL(out_control_anchor);
+    for (const auto &peer_in_control_anchor : out_control_anchor->GetPeerInControlAnchors()) {
+      GE_ASSERT_NOTNULL(peer_in_control_anchor);
+      auto peer_in_node = peer_in_control_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(peer_in_node);
+      GE_ASSERT_NOTNULL(peer_in_node->GetOpDesc());
+      auto peer_in_node_desc = peer_in_node->GetOpDesc();
+      bool is_atomic_node = false;
+      // If GetBool fail, is_atomic_node is false.
+      (void) ge::AttrUtils::GetBool(peer_in_node_desc, ATOMIC_ATTR_IS_ATOMIC_NODE, is_atomic_node);
+      if (!is_atomic_node) {
+        continue;
+      }
+      if (!CheckAtomicNodeIsSupportRef(peer_in_node)) {
+        REPORT_INNER_ERROR("E19999", "Op:%s check atomic node is support ref failed",
+                           peer_in_node_desc->GetName().c_str());
+        GELOGE(FAILED, "[Check][Attr]Op:%s check atomic node is support ref failed",
+               peer_in_node_desc->GetName().c_str());
+        return ge::PARAM_INVALID;
+      }
+
+      std::string batch_label;
+      (void)ge::AttrUtils::GetStr(peer_in_node_desc, ATTR_NAME_BATCH_LABEL, batch_label);
+      tmp_normal_atomic_nodes[batch_label].emplace_back(peer_in_node);
+    }
+
+    for (auto &it_atomic_node : tmp_normal_atomic_nodes) {
+      if (!it_atomic_node.second.empty()) {
+        atomic_nodes[it_atomic_node.first][node] = it_atomic_node.second;
       }
     }
   }
   return SUCCESS;
 }
 
-bool GraphMemoryAssigner::CheckAtomicNodeIsSupportRef(const ge::OpDescPtr &op_desc) const {
-  bool is_reference = false;
-  // If GetBool fail, is_reference is false
-  (void) ge::AttrUtils::GetBool(op_desc, ATTR_NAME_REFERENCE, is_reference);
-  if (!is_reference) {
-    return true;
-  }
-
+bool GraphMemoryAssigner::CheckAtomicNodeIsSupportRef(const NodePtr &node) const {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  const auto op_desc = node->GetOpDesc();
   std::vector<int64_t> atomic_output_index;
   (void) ge::AttrUtils::GetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
   if (atomic_output_index.size() > op_desc->GetOutputsSize()) {
-    GELOGW("op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
+    REPORT_INNER_ERROR("E19999", "op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
+                       op_desc->GetName().c_str(), atomic_output_index.size(), op_desc->GetOutputsSize());
+    GELOGE(FAILED, "op[%s]: The size [%zu] of atomic output index is greater than output size[%zu].",
            op_desc->GetName().c_str(), atomic_output_index.size(), op_desc->GetOutputsSize());
     return false;
   }
-
+  int32_t reuse_in_index;
   for (size_t i = 0; i < atomic_output_index.size(); ++i) {
-    std::vector<std::string> all_input_name = op_desc->GetInputName();
-    if (std::count(all_input_name.begin(), all_input_name.end(),
-                   op_desc->GetOutputNameByIndex(atomic_output_index[i])) != 0UL) {
-      GELOGW("op[%s] output index[%zu] is both atomic and reference.", op_desc->GetName().c_str(), i);
+    const auto out_anchor = node->GetOutDataAnchor(i);
+    if (GraphUtils::IsRefFromInput(out_anchor, reuse_in_index)) {
+      REPORT_INNER_ERROR("E19999", "op[%s] output index[%zu] is both atomic and reference, not support now.",
+                         op_desc->GetName().c_str(), i);
+      GELOGE(FAILED, "[Check][Attr]op[%s] output index[%zu] is both atomic and reference, not support now.",
+             op_desc->GetName().c_str(), i);
       return false;
     }
   }
@@ -1815,46 +1955,6 @@ Status GraphMemoryAssigner::AssignAtomicOutputAndWorkspaceMemory(
     GELOGW("Current atomic node %s does not have attr ATOMIC_WORKSPACE_INFO.", node->GetName().c_str());
   }
 
-  return SUCCESS;
-}
-
-Status GraphMemoryAssigner::AssignConnectNetOutputAtomicMemory(std::vector<NodePtr> &connect_netoutput_nodes) {
-  for (auto &node : connect_netoutput_nodes) {
-    GE_CHECK_NOTNULL(node);
-    if (node->GetOpDesc() == nullptr) {
-      GELOGW("Current node %s op desc is nullptr, memory assignment is skipped.", node->GetName().c_str());
-      continue;
-    }
-
-    std::map<int64_t, size_t> mem_type_to_original_atomic_mem_start;
-    for (auto &offset_iter : memory_offset_) {
-      mem_type_to_original_atomic_mem_start[offset_iter.first] = offset_iter.second.mem_offset_;
-    }
-
-    std::map<int64_t, std::vector<int64_t>> mem_type_to_offset_ends;
-    std::map<int64_t, std::vector<int64_t>> mem_type_to_real_atomic_sizes;
-    if (AssignAtomicOutputAndWorkspaceMemory(node, mem_type_to_offset_ends, mem_type_to_real_atomic_sizes) != SUCCESS) {
-      GELOGE(FAILED, "[Assign][Memory]output atomic mem and workspace mem, fail for node name is %s.",
-             node->GetName().c_str());
-      return FAILED;
-    }
-    // All atomic nodes use atomic_addr_clean op independently, so we need to set the attr separately.
-    for (auto &offset_iter : mem_type_to_offset_ends) {
-      const int64_t mem_type = offset_iter.first;
-      MemoryOffsetMap::const_iterator iter = memory_offset_.find(mem_type);
-      GE_ASSERT_TRUE(iter != memory_offset_.cend(), "InnerData memory_offset_ does not have type[%ld], not expected",
-                     mem_type);
-      // Atomic memory start addr
-      const int64_t original_atomic_mem_start =
-          static_cast<int64_t>(mem_type_to_original_atomic_mem_start[iter->first]);
-      GELOGD("Start to assign memory of atomic node, node name: %s, node type: %s, mem_offset: %ld.",
-             node->GetName().c_str(), node->GetOpDesc()->GetType().c_str(), original_atomic_mem_start);
-
-      GE_ASSERT_SUCCESS(SetIndependentAtomicAttr(node, original_atomic_mem_start, offset_iter.second,
-                                                 mem_type_to_real_atomic_sizes[mem_type], mem_type),
-                        "[Set][Attr:IndependentAtomic]fail for node:%s", node->GetNamePtr());
-    }
-  }
   return SUCCESS;
 }
 
@@ -1928,7 +2028,7 @@ Status GraphMemoryAssigner::AssignReferenceMemory(const NodePtr &node) const {
   return ge::SUCCESS;
 }
 
-bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::NodePtr &node) const {
+bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::Node *node) {
   for (auto &in_data_anchor : node->GetAllInDataAnchors()) {
     auto peer_out_data_anchor = in_data_anchor->GetPeerOutAnchor();
     if (peer_out_data_anchor == nullptr) {
@@ -1938,8 +2038,10 @@ bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::NodePtr &node) con
     if (peer_op_desc == nullptr) {
       continue;
     }
-    if ((peer_op_desc->GetType() == CONSTANTOP) || (peer_op_desc->GetType() == AIPP_DATA_TYPE) ||
-        (peer_op_desc->GetType() == VARIABLE)) {
+    const auto type = peer_op_desc->GetType();
+    if (OpTypeUtils::IsConstNode(type) ||
+        OpTypeUtils::IsVarLikeNode(type) ||
+        (peer_op_desc->GetType() == AIPP_DATA_TYPE)) {
       REPORT_INNER_ERROR("E19999", "node(type:%s, name:%s) link to atomic node(name:%s), "
                          "this situation not supported now",
                          peer_op_desc->GetType().c_str(), peer_op_desc->GetName().c_str(), node->GetName().c_str());
@@ -1965,6 +2067,10 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
 
   // Check atomic output
   std::vector<int64_t> output_list = op_desc->GetOutputOffset();
+  const auto out_num = op_desc->GetAllOutputsDescPtr().size();
+  while (output_list.size() < out_num) {
+    output_list.emplace_back(kInvalidOffset);
+  }
   if (atomic_output_index.size() > output_list.size()) {
     std::string error =
         "Op:" + FmtToStr(node->GetName()) + "'s size:" + FmtToStr(atomic_output_index.size()) +
@@ -1992,9 +2098,6 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
 
     // If you have already assigned an atomic address, skip it, and you don't need to reassign it.
     if (is_assigned_mem) {
-      GELOGI("Node %s atomic output : we have assigned atomic memory as the input of next node in "
-          "ReAssignContinuousMemory function.",
-          op_desc->GetName().c_str());
       continue;
     }
 
@@ -2068,9 +2171,16 @@ Status GraphMemoryAssigner::GetMemoryAssignmentStatus(const ge::NodePtr &node, i
     std::vector<int64_t> atomic_input_index;
     (void) ge::AttrUtils::GetListInt(output_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_input_index);
     if (!atomic_input_index.empty() && (atomic_input_index[0] == kAllInputAddrIsAtomic)) {
+      GELOGI("[AtomicClean]node %s(%s) atomic output[%lld] peer is continuous input node,"
+          " don't assign continuous atomic memory for it.", node->GetNamePtr(), node->GetTypePtr(), output_index);
       is_mem_assigned = true;
-      break;
+      return SUCCESS;
     }
+  }
+  if (IsZeroCopyOut(node->GetOpDescBarePtr(), output_index)) {
+    GELOGI("[AtomicClean]node %s(%s) atomic output[%lld] is zero copy, don't assign continuous atomic memory for it.",
+           node->GetNamePtr(), node->GetTypePtr(), output_index);
+    is_mem_assigned = true;
   }
   return SUCCESS;
 }
@@ -2140,7 +2250,7 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
     const ge::OpDescPtr &op_desc, std::map<std::string, std::map<int64_t, int64_t>> &workspace_info,
     std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
     std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
-  GELOGI("Begin to reassign fusion atomic memory, node = %s.", op_desc->GetName().c_str());
+  GELOGI("[AtomicClean]Begin to reassign fusion atomic memory, node = %s.", op_desc->GetName().c_str());
   auto mem_type_iter = memory_offset_.find(RT_MEMORY_HBM);
   if (mem_type_iter == memory_offset_.end()) {
     REPORT_INNER_ERROR("E19999", "InnerData memory_offset_ does not have type[HBM], not expected, "
@@ -2165,8 +2275,8 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
       std::string batch_label;
       (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_BATCH_LABEL, batch_label);
       GELOGI(
-          "[IMAS]Atomic fusion workspace : Set %s name[%s] optype[%s] workspace[%lu] offset to [%zu] stream_id[%ld] "
-          "memtype[%u] ssize[%ld] real_size[%ld] batch[%s].", compute_graph_->GetName().c_str(),
+          "[AtomicClean][IMAS]Atomic fusion workspace : Set %s name[%s] optype[%s] workspace[%lu] offset to [%zu]"
+          " stream_id[%ld] memtype[%u] ssize[%ld] real_size[%ld] batch[%s].", compute_graph_->GetName().c_str(),
           op_desc->GetName().substr(0, kMaxLogLen).c_str(), op_desc->GetType().c_str(), workspace_index,
           mem_type_iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM, workspace_size, workspace_size,
           batch_label.c_str());
@@ -2702,291 +2812,6 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node) const {
   return SUCCESS;
 }
 
-Status GraphMemoryAssigner::SetIndependentAtomicAttr(const ge::NodePtr &node,
-                                                     int64_t atomic_mem_start,
-                                                     const std::vector<int64_t> &mem_offset_end,
-                                                     const std::vector<int64_t> &real_atomic_sizes,
-                                                     int64_t memory_type) const {
-  GELOGD("Start to set independent atomic attr, atomic_addr_clean memory offset start is %ld", atomic_mem_start);
-
-  if (mem_offset_end.size() != real_atomic_sizes.size()) {
-    GELOGE(FAILED, "[Set][AtomicCleanAttr]fail, real_atomic_sizes size:%zu is not equal mem_offset_end size:%zu",
-           real_atomic_sizes.size(), mem_offset_end.size());
-    return FAILED;
-  }
-  // Parsing offset and size vectors
-  std::vector<int64_t> memory_offset_start;
-  memory_offset_start.emplace_back(atomic_mem_start);
-  for (size_t i = 0; i < mem_offset_end.size(); ++i) {
-    memory_offset_start.emplace_back(mem_offset_end[i]);
-  }
-  memory_offset_start.pop_back();
-  const auto &in_control_anchor = node->GetInControlAnchor();
-  if (!real_atomic_sizes.empty() && in_control_anchor != nullptr) {
-    for (auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
-      if (peer_out_control_anchor == nullptr) {
-        continue;
-      }
-      auto peer_out_node = peer_out_control_anchor->GetOwnerNode();
-      GELOGD("Current node memory_offset vector size is %zu, node name %s, node type is %s.", real_atomic_sizes.size(),
-             peer_out_node->GetName().c_str(), peer_out_node->GetType().c_str());
-      if (NodeUtils::IsLikeAtomicClean(peer_out_node)) {
-        if (AppendAttrsToMemSetOp(peer_out_node, {node}, memory_offset_start, real_atomic_sizes, memory_type) !=
-            SUCCESS) {
-          GELOGE(FAILED, "[Set][AtomicCleanAttr]fail for node:%s", peer_out_node->GetName().c_str());
-          return FAILED;
-        }
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-ge::Status GraphMemoryAssigner::GetAtomicMemSetInputSize(const NodePtr &atomic_node,
-                                                         const NodePtr &memset_node,
-                                                         int32_t &need_clean_atomic_inputs_size,
-                                                         std::vector<int64_t> &atomic_input_indexes) const {
-  auto memset_node_name_has_assigned =
-      atomic_node->GetOpDesc()->TryGetExtAttr<std::map<std::string, bool>>(ATOMIC_ATTR_HAS_ASSIGNED, {});
-  const auto &memset_node_assigned_iter = memset_node_name_has_assigned.find(memset_node->GetName());
-  if ((memset_node_assigned_iter != memset_node_name_has_assigned.cend()) && memset_node_assigned_iter->second) {
-    GELOGI("atomic_node[%s] has assigned input data type and mem size of memset node = %s.",
-           atomic_node->GetNamePtr(), memset_node->GetNamePtr());
-    return SUCCESS;
-  }
-  // Get input index
-  (void) ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_input_indexes);
-  if (!atomic_input_indexes.empty() && (atomic_input_indexes[0] == kAllInputAddrIsAtomic)) {
-    // If first val is -1, need clear all input and merge all inputs
-    need_clean_atomic_inputs_size = 1UL;
-    GELOGI("Merge need_clean_atomic_inputs to 1 of atomic node[%s]", atomic_node->GetName().c_str());
-  }
-  return SUCCESS;
-}
-
-ge::Status GraphMemoryAssigner::RefreshAtomicMemSetFlagOnOutput(const NodePtr &atomic_node,
-                                                                std::vector<bool> &need_clean_atomic_outputs,
-                                                                std::vector<int64_t> &atomic_output_indexs) const {
-  (void) ge::AttrUtils::GetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_indexs);
-  for (auto &output_index : atomic_output_indexs) {
-    bool is_assigned_mem = false;
-    GE_CHK_STATUS_RET(GetMemoryAssignmentStatus(atomic_node, output_index, is_assigned_mem),
-                      "[Get][MemoryAssignmentStatus] failed for node = %s, out_index = %ld",
-                      atomic_node->GetName().c_str(), output_index);
-    GE_CHK_BOOL_RET_STATUS(
-        (output_index >= 0) && (output_index < static_cast<int32_t>(need_clean_atomic_outputs.size())),
-        PARAM_INVALID, "[Check][InputIndex] failed, output_index = %ld, max output size = %zu", output_index,
-        need_clean_atomic_outputs.size());
-    if (is_assigned_mem) {
-      need_clean_atomic_outputs[output_index] = false;
-    }
-  }
-  std::stringstream need_clean_outputs;
-  need_clean_outputs << "clean_output_flag:";
-  for (const bool need_clean_atomic_output : need_clean_atomic_outputs) {
-    need_clean_outputs << (need_clean_atomic_output ? "1" : "0");
-  }
-  GELOGI("Refresh atomic clean node = %s outputs[size:%zu] successfully, %s", atomic_node->GetName().c_str(),
-         need_clean_atomic_outputs.size(), need_clean_outputs.str().c_str());
-  return SUCCESS;
-}
-
-size_t GraphMemoryAssigner::GetWorkspaceInfoSize(const NodePtr &atomic_node) const {
-  size_t atomic_workspace_size = 0UL;
-  auto atomic_workspace_info = atomic_node->GetOpDesc()->TryGetExtAttr(
-      EXT_ATTR_ATOMIC_WORKSPACE_INFO, std::map<std::string, std::map<int64_t, int64_t>>{});
-  for (auto iter = atomic_workspace_info.begin(); iter != atomic_workspace_info.end(); ++iter) {
-    if (iter->second.empty()) {
-      continue;
-    }
-    atomic_workspace_size += iter->second.size();
-  }
-  return atomic_workspace_size;
-}
-
-ge::Status GraphMemoryAssigner::AppendAtomicMemsetTypeAndVal(const NodePtr &atomic_node,
-                                                             const NodePtr &memset_node) const {
-  // Check data type size, float val size, int val size
-  MemsetDataTypeValList memset_data_type_vals;
-  memset_data_type_vals.data_type_list = GetMemsetDataTypeList(memset_node);
-  memset_data_type_vals.float_list = GetMemsetFloatValList(memset_node);
-  memset_data_type_vals.int_list = GetMemsetIntValList(memset_node);
-  GE_CHK_BOOL_RET_STATUS(
-      memset_data_type_vals.data_type_list.size() ==
-          (memset_data_type_vals.int_list.size() + memset_data_type_vals.float_list.size()),
-      FAILED, "[Check][AttrSize] failed, data_type_list size[%zu] should be int_list size[%zu] + float_list size[%zu]",
-      memset_data_type_vals.data_type_list.size(), memset_data_type_vals.int_list.size(),
-      memset_data_type_vals.float_list.size());
-
-  const auto atomic_node_output_size = atomic_node->GetAllOutDataAnchorsSize();
-  int32_t need_clean_atomic_inputs_size = 0;
-  std::vector<bool> need_clean_atomic_outputs(atomic_node_output_size, true);
-  // Get input index
-  std::vector<int64_t> atomic_input_indexes;
-  GE_CHK_STATUS_RET(
-      GetAtomicMemSetInputSize(atomic_node, memset_node, need_clean_atomic_inputs_size, atomic_input_indexes),
-      "[Set][AtomicMemSetFlagOnInput] failed, atomic node = %s, memset node = %s", atomic_node->GetNamePtr(),
-      memset_node->GetNamePtr());
-  bool has_input_index = !atomic_input_indexes.empty();
-  // Get output index
-  std::vector<int64_t> atomic_output_indexes;
-  GE_CHK_STATUS_RET(RefreshAtomicMemSetFlagOnOutput(atomic_node, need_clean_atomic_outputs, atomic_output_indexes),
-                    "[Set][AtomicMemSetFlagOnInput] failed, atomic node = %s", atomic_node->GetName().c_str());
-  // Get workspace size
-  size_t atomic_workspace_size = GetWorkspaceInfoSize(atomic_node);
-  bool has_output_index = !atomic_output_indexes.empty();
-  bool has_workspace_info = (atomic_workspace_size != 0UL);
-  if (!has_input_index && !has_output_index && !has_workspace_info) {
-    GELOGD("Do not need append atomic memset type and value, as do not set any atomic index on node[%s].",
-           atomic_node->GetName().c_str());
-    return SUCCESS;
-  }
-
-  // Add input data types and float val to memset node
-  if (has_input_index) {
-    std::vector<int32_t> append_data_type_list(need_clean_atomic_inputs_size, static_cast<int32_t>(DT_FLOAT));
-    std::vector<float32_t> append_float_list(need_clean_atomic_inputs_size, 0.0);
-    memset_data_type_vals.data_type_list.insert(memset_data_type_vals.data_type_list.cend(),
-                                                append_data_type_list.cbegin(), append_data_type_list.cend());
-    memset_data_type_vals.float_list.insert(memset_data_type_vals.float_list.cend(), append_float_list.cbegin(),
-                                            append_float_list.cend());
-    GELOGD("Add input data type of atomic node = %s, need_clean_atomic_inputs_size = %d",
-           atomic_node->GetName().c_str(), need_clean_atomic_inputs_size);
-  }
-  auto memset_node_name_has_assigned =
-      atomic_node->GetOpDesc()->TryGetExtAttr<std::map<std::string, bool>>(ATOMIC_ATTR_HAS_ASSIGNED, {});
-  const auto &memset_node_assigned_iter = memset_node_name_has_assigned.find(memset_node->GetName());
-  bool has_assigned_input = (memset_node_assigned_iter != memset_node_name_has_assigned.cend()) &&
-                            memset_node_assigned_iter->second;
-  // if need assign input, do not assign output this time
-  has_assigned_input = (has_input_index && has_assigned_input) || (!has_input_index);
-  // Add output and workspace data types and val
-  // Fe only set output and workspace data type list
-  if ((has_output_index || has_workspace_info) && has_assigned_input) {
-    AddOutputDataTypeAndVal(atomic_node, need_clean_atomic_outputs, atomic_output_indexes.size(), atomic_workspace_size,
-                            memset_data_type_vals);
-  }
-  // Set attribute to memset
-  GE_CHK_STATUS_RET(SetAttrToMemset(memset_node, atomic_node, memset_data_type_vals),
-                    "[Set][Attr] to memset failed, memset node = %s, atomic node = %s", memset_node->GetName().c_str(),
-                    atomic_node->GetName().c_str());
-  memset_node_name_has_assigned[memset_node->GetName()] = true;
-  (void) atomic_node->GetOpDesc()->SetExtAttr(ATOMIC_ATTR_HAS_ASSIGNED, memset_node_name_has_assigned);
-  GELOGI(
-      "Append dtypes and value from atomic node[%s, dtypes_size:%zu, int_val_size:%zu, float_val_size:%zu] to"
-      " memset node[%s, dtypes_size:%zu], has_input_index = %d, has_assigned_input = %d",
-      atomic_node->GetName().c_str(), memset_data_type_vals.data_type_list.size(),
-      memset_data_type_vals.int_list.size(), memset_data_type_vals.float_list.size(), memset_node->GetName().c_str(),
-      GetAtomicDataTypeList(atomic_node).size(), static_cast<int32_t>(has_input_index), has_assigned_input);
-  return SUCCESS;
-}
-
-ge::Status GraphMemoryAssigner::AppendAtomicAddrAndMemSize(const std::vector<int64_t> &atomic_mem_starts,
-                                                           const std::vector<int64_t> &atomic_mem_size,
-                                                           const NodePtr &memset_node,
-                                                           const int64_t memory_type) const {
-  const auto &memset_op_desc = memset_node->GetOpDesc();
-  std::vector<int64_t> workspace_vector = memset_op_desc->GetWorkspace();
-  std::vector<int64_t> workspace_byte_vector = memset_op_desc->GetWorkspaceBytes();
-  workspace_vector.insert(workspace_vector.cend(), atomic_mem_starts.cbegin(), atomic_mem_starts.cend());
-  workspace_byte_vector.insert(workspace_byte_vector.cend(), atomic_mem_size.cbegin(), atomic_mem_size.cend());
-  memset_op_desc->SetWorkspace(workspace_vector);
-  memset_op_desc->SetWorkspaceBytes(workspace_byte_vector);
-
-  std::vector<int64_t> mem_type_list;
-  if (ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, mem_type_list) ||
-      (memory_type == RT_MEMORY_P2P_DDR)) {
-    GELOGI("node: %s, has _workspace_type attr or mem_type is p2p. mem_type_list size: %zu, memory_type: %x,"
-        " atomic_mem_starts size: %zu, after insert, workspace_vector size: %zu", memset_node->GetNamePtr(),
-        mem_type_list.size(), memory_type, atomic_mem_starts.size(), workspace_vector.size());
-    for (size_t i = 0U; i < atomic_mem_starts.size(); ++i) {
-      mem_type_list.emplace_back(memory_type);
-    }
-    while (mem_type_list.size() < workspace_vector.size()) {
-      mem_type_list.insert(mem_type_list.cbegin(), RT_MEMORY_HBM);
-    }
-    (void)ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, mem_type_list);
-  }
-
-  std::vector<int64_t> mem_start_vector;
-  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_START, mem_start_vector);
-  mem_start_vector.insert(mem_start_vector.cend(), atomic_mem_starts.cbegin(), atomic_mem_starts.cend());
-  GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_START, mem_start_vector),
-                         FAILED,
-                         "[Set][Attr:%s]fail for op_name:%s",
-                         ATTR_NAME_AUTOMIC_ADD_START.c_str(), memset_op_desc->GetName().c_str());
-
-  std::vector<int64_t> mem_size_vector;
-  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_ATOMIC_MEMSET_SIZES, mem_size_vector);
-  mem_size_vector.insert(mem_size_vector.cend(), atomic_mem_size.cbegin(), atomic_mem_size.cend());
-  GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_ATOMIC_MEMSET_SIZES, mem_size_vector),
-                         FAILED,
-                         "[Set][Attr:%s]fail for op_name:%s",
-                         ATTR_NAME_ATOMIC_MEMSET_SIZES.c_str(), memset_op_desc->GetName().c_str());
-  std::vector<int32_t> data_type_list = GetMemsetDataTypeList(memset_node);
-  GE_CHK_BOOL_RET_STATUS(data_type_list.empty() || data_type_list.size() == mem_size_vector.size(),
-                         ge::PARAM_INVALID,
-                         "[Check][ListSize] failed, data type size[%zu] of memset node[%s] should be equal to"
-                         " mem_size_vector size[%zu]",
-                         data_type_list.size(),
-                         memset_node->GetName().c_str(),
-                         mem_size_vector.size());
-  // compatible for atomic_addr_clean
-  mem_size_vector.clear();
-  (void) ge::AttrUtils::GetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_MEM_SIZE, mem_size_vector);
-  mem_size_vector.insert(mem_size_vector.cend(), atomic_mem_size.cbegin(), atomic_mem_size.cend());
-  GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::SetListInt(memset_op_desc, ATTR_NAME_AUTOMIC_ADD_MEM_SIZE, mem_size_vector),
-                         FAILED,
-                         "[Set][Attr:%s]fail for op_name:%s",
-                         ATTR_NAME_AUTOMIC_ADD_MEM_SIZE.c_str(), memset_op_desc->GetName().c_str());
-  GELOGI(
-      "Append mem size and start to memset node[%s, mem_size_vector size = %zu, mem_start_vector size = %zu], "
-      "data_type_list size = %zu",
-      memset_node->GetName().c_str(), mem_size_vector.size(), mem_start_vector.size(), data_type_list.size());
-  return SUCCESS;
-}
-
-ge::Status GraphMemoryAssigner::AppendAttrsToMemSetOp(const NodePtr &memset_node,
-                                                      const std::vector<NodePtr> &atomic_nodes,
-                                                      const std::vector<int64_t> &atomic_mem_starts,
-                                                      const std::vector<int64_t> &atomic_mem_sizes,
-                                                      const int64_t memory_type) const {
-  auto memset_op_desc = memset_node->GetOpDesc();
-  if (memset_op_desc == nullptr) {
-    return SUCCESS;
-  }
-  if (atomic_mem_starts.empty() || atomic_mem_sizes.empty()) {
-    return SUCCESS;
-  }
-  GELOGD("Node %s, set atomic clean attr start.", memset_node->GetName().c_str());
-  for (auto &atomic_node : atomic_nodes) {
-    GE_CHK_STATUS_RET(AppendAtomicMemsetTypeAndVal(atomic_node, memset_node),
-                      "[Append][TypeAndVal] failed, atomic node[%s], memset node[%s]",
-                      atomic_node->GetName().c_str(),
-                      memset_node->GetName().c_str());
-  }
-  GE_CHK_STATUS_RET(AppendAtomicAddrAndMemSize(atomic_mem_starts, atomic_mem_sizes, memset_node, memory_type));
-  std::stringstream mem_starts_ss;
-  for (auto mem_start : atomic_mem_starts) {
-    mem_starts_ss << mem_start << " ";
-  }
-  std::stringstream mem_sizes_ss;
-  for (auto mem_size : atomic_mem_sizes) {
-    mem_sizes_ss << mem_size << " ";
-  }
-  GELOGI(
-      "[IMAS]AppendAttrsToMemSetOp : Set %s atomic_node name[%s] optype[%s] output[0] offset to [%s] streamid[%ld]"
-      " memtype[%ld] size[%s]",
-      compute_graph_->GetName().c_str(),
-      memset_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
-      memset_node->GetType().c_str(),
-      mem_starts_ss.str().c_str(),
-      memset_node->GetOpDesc()->GetStreamId(),
-      memory_type,
-      mem_sizes_ss.str().c_str());
-  return SUCCESS;
-}
-
 void GraphMemoryAssigner::AlignMemOffset(const int64_t &mem_align_size, int64_t memory_type) {
   if (mem_align_size <= 0) {
     return;
@@ -3118,7 +2943,7 @@ ge::Status GraphMemoryAssigner::TryGetNodeRefIndexes(const NodePtr &node, std::m
   return ge::SUCCESS;
 }
 
-bool GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcessDirectly(
+bool GraphMemoryAssigner::IsAssignContinuousInputMemoryDirectly(
     const NodePtr &input_continuous_node, std::map<NodePtr, uint32_t> &node_2_continuous_type) const {
   for (const auto &in_node : input_continuous_node->GetInDataNodes()) {
     if (in_node->GetType() == VARIABLE) {
@@ -3150,91 +2975,6 @@ bool GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcessDirectly(
   }
 
   return true;
-}
-
-/*
- * todo:当前只是hcom算子会设置输入需要atomic clean，且当hcom算子有多个输入时会设置连续输入，在另外一个函数中处理。
- * 只有一个输入时在这里处理。还没有发现有其他算子会要求对输入清零
- */
-ge::Status GraphMemoryAssigner::NonContinuousInputAtomicCleanProc() {
-  for (const auto &node : compute_graph_->GetAllNodes()) {
-    // Clean up atomic address, eg, hcom node
-    std::vector<int32_t> input_indexes;
-    // If GetListInt fail, input_indexes is empty.
-    (void)ge::AttrUtils::GetListInt(node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, input_indexes);
-    if (input_indexes.empty() || (input_indexes[0] != kAllInputAddrIsAtomic) ||
-        (node->GetOpDescBarePtr()->GetInputsSize() != 1U)) {
-      continue;
-    }
-    if (MemLayoutConflictUtil::IsContinuousInput(node)) {
-      continue;
-    }
-    // check whether there is an atomic conflict between the current node and the peer out node
-    GE_ASSERT_TRUE(CheckInputIsSupportAtomic(node));
-    const auto &in_control_anchor = node->GetInControlAnchor();
-    GE_CHECK_NOTNULL(in_control_anchor);
-    for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
-      GE_CHECK_NOTNULL(peer_out_control_anchor);
-      auto peer_out_node = peer_out_control_anchor->GetOwnerNode();
-      if (NodeUtils::IsLikeAtomicClean(peer_out_node)) {
-        const auto &input_offsets = node->GetOpDescBarePtr()->GetInputOffset();
-        GE_ASSERT_TRUE(!input_offsets.empty(),
-                       "The input_offset is empty, please confirm whether memory has been allocated for node [%s].",
-                       node->GetNamePtr());
-        int64_t in_size = 0;
-        (void)TensorUtils::GetSize(node->GetOpDescBarePtr()->GetInputDesc(0U), in_size);
-        int64_t memory_type = RT_MEMORY_HBM;
-        GE_ASSERT_SUCCESS(GetNodeMemoryType(node, memory_type, "input"));
-        GE_ASSERT_SUCCESS(AppendAttrsToMemSetOp(peer_out_node, {node}, {input_offsets[0UL]}, {in_size}, memory_type),
-                          "[Set][AtomicCleanAttr]fail for node:%s", peer_out_node->GetName().c_str());
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-ge::Status GraphMemoryAssigner::AssignContinuousInputMemoryWithAtomicProcess(const NodePtr &input_continuous_node,
-                                                                             uint32_t continuous_type,
-                                                                             bool reverse_refresh) {
-  int64_t mem_clean_start;
-  int64_t mem_clean_size;
-  int64_t memory_type = RT_MEMORY_HBM;
-
-  GE_CHK_STATUS_RET(GetNodeMemoryType(input_continuous_node, memory_type, "input"),
-                    "[Get][MemType]fail for node:%s", input_continuous_node->GetName().c_str());
-  auto ret = AssignContinuousInputMemory(input_continuous_node, mem_clean_start, mem_clean_size, memory_type,
-                                         continuous_type, reverse_refresh);
-  if (ret != ge::SUCCESS) {
-    GELOGE(ret, "[Assign][Memory:Input:continuous]fail for node:%s", input_continuous_node->GetName().c_str());
-    return ret;
-  }
-
-  // Clean up atomic address, eg, hcom node
-  std::vector<int32_t> input_indexes;
-  // If GetListInt fail, input_indexes is empty.
-  (void)ge::AttrUtils::GetListInt(input_continuous_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, input_indexes);
-  if (!input_indexes.empty() && input_indexes[0] == kAllInputAddrIsAtomic) {
-    // check whether there is an atomic conflict between the current node and the peer out node
-    if (!CheckInputIsSupportAtomic(input_continuous_node)) {
-      return ge::FAILED;
-    }
-    const auto &in_control_anchor = input_continuous_node->GetInControlAnchor();
-    GE_CHECK_NOTNULL(in_control_anchor);
-    for (const auto &peer_out_control_anchor : in_control_anchor->GetPeerOutControlAnchors()) {
-      GE_CHECK_NOTNULL(peer_out_control_anchor);
-      auto peer_out_node = peer_out_control_anchor->GetOwnerNode();
-      if (NodeUtils::IsLikeAtomicClean(peer_out_node)) {
-        ret = AppendAttrsToMemSetOp(peer_out_node, {input_continuous_node}, {mem_clean_start}, {mem_clean_size},
-                                    memory_type);
-        if (ret != SUCCESS) {
-          GELOGE(ret, "[Set][AtomicCleanAttr]fail for node:%s", peer_out_node->GetName().c_str());
-          return ret;
-        }
-      }
-    }
-  }
-
-  return ge::SUCCESS;
 }
 
 Status GraphMemoryAssigner::AssignBufferPoolMemory() {

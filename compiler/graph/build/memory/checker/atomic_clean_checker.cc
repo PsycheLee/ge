@@ -44,7 +44,7 @@ bool NeedAtomicCleanConcentratively(const Node *const node) {
   bool is_atomic_node = false;
   // If GetBool fail, is_atomic_node is false.
   (void) ge::AttrUtils::GetBool(op_desc, ATOMIC_ATTR_IS_ATOMIC_NODE, is_atomic_node);
-  if (is_atomic_node && (has_atomic_input || has_atomic_output || (!atomic_workspace_index_size.empty()))) {
+  if (is_atomic_node || (has_atomic_input || has_atomic_output || (!atomic_workspace_index_size.empty()))) {
     return true;
   }
 
@@ -83,7 +83,8 @@ std::string GetAtomicCleanAttr(const Node *const node) {
   return ss.str();
 }
 
-Status GetWorkspaceCleanAddrs(const Node *const node, std::vector<CleanAddrSizeType> &clean_addrs) {
+Status GetWorkspaceCleanAddrs(const Node *const node,  AtomicNodeCleanTypeVals &type_vals,
+                              std::vector<CleanAddrSizeType> &clean_addrs) {
   const auto op_desc = node->GetOpDescBarePtr();
   // 融合算子的workspace清零，没有将地址写到MemSet中
   bool is_fusion_node = false;
@@ -112,6 +113,8 @@ Status GetWorkspaceCleanAddrs(const Node *const node, std::vector<CleanAddrSizeT
     for (const auto &index_size_pair : workspace_info.second) {
       const auto index = static_cast<size_t>(index_size_pair.first);
       GE_ASSERT_TRUE(index < workspace_offsets.size());
+      CleanMemInfo mem_info;
+      GE_ASSERT_SUCCESS(type_vals.GetNextAttr(mem_info.type_val), "get next attr failed.");
       if (has_tvm_workspace_mem_type_attr && (index < tvm_workspace_types.size())) {
         // 这两种类型不分配内存
         if ((tvm_workspace_types.at(index) == RT_MEM_TYPE_L1) || (tvm_workspace_types.at(index) == kRtMemoryUB)) {
@@ -122,19 +125,91 @@ Status GetWorkspaceCleanAddrs(const Node *const node, std::vector<CleanAddrSizeT
       if (workspace_size.at(index) < 0) {
         continue;
       }
-      uint32_t memory_type = RT_MEMORY_HBM;
+      mem_info.offset = workspace_offsets.at(index);
+      mem_info.size = workspace_size.at(index);
       if (has_workspace_type_list_attr && (index < workspace_type_list.size())) {
-        memory_type = workspace_type_list.at(index) == RT_MEMORY_P2P_DDR ? RT_MEMORY_P2P_DDR : RT_MEMORY_HBM;
+        mem_info.memory_type = workspace_type_list.at(index) == RT_MEMORY_P2P_DDR ? RT_MEMORY_P2P_DDR : RT_MEMORY_HBM;
       }
-      clean_addrs.emplace_back(CleanAddrSizeType{kWorkspace, static_cast<int64_t>(index), workspace_size.at(index),
-                                                 workspace_offsets.at(index), memory_type});
+      clean_addrs.emplace_back(CleanAddrSizeType{kWorkspace, static_cast<int64_t>(index), mem_info});
     }
   }
   return SUCCESS;
 }
 
-bool Contain(const CleanAddrSizeType &lh, const CleanAddrSizeType &rh) {
-  return (lh.type == rh.type) && (lh.offset <= rh.offset) && (lh.offset + lh.size >= rh.offset + rh.size);
+std::vector<int32_t> GetMemsetDataTypeList(const Node *atomic_node) {
+  std::vector<int32_t> data_type_list;
+  (void) AttrUtils::GetListInt(atomic_node->GetOpDesc(), ATTR_NAME_ATOMIC_MEMSET_DTYPES, data_type_list);
+  return data_type_list;
+}
+std::vector<int64_t> GetMemsetWorkspaceTypeList(const Node *atomic_node) {
+  std::vector<int64_t> type_list;
+  (void) AttrUtils::GetListInt(atomic_node->GetOpDesc(), ATTR_NAME_WORKSPACE_TYPE_LIST, type_list);
+  return type_list;
+}
+
+std::vector<float32_t> GetMemsetFloatValList(const Node *atomic_node) {
+  std::vector<float32_t> float_list;
+  (void) AttrUtils::GetListFloat(atomic_node->GetOpDesc(), ATTR_NAME_ATOMIC_MEMSET_VALUES_FLOAT, float_list);
+  return float_list;
+}
+
+std::vector<int64_t> GetMemsetIntValList(const Node *atomic_node) {
+  std::vector<int64_t> int_list;
+  (void) AttrUtils::GetListInt(atomic_node->GetOpDesc(), ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, int_list);
+  return int_list;
+}
+
+Status GetMemsetNodeAddrAndAttr(const Node *node, MemsetNodeAddrAndAttr &addr_attr) {
+  const auto op_desc = node->GetOpDescBarePtr();
+  addr_attr.offsets = op_desc->GetWorkspace();
+  addr_attr.sizes = op_desc->GetWorkspaceBytes();
+  GE_ASSERT_TRUE(addr_attr.offsets.size() == addr_attr.sizes.size(),
+                 "memset %s offsets.size[%zu] is not equal to workspace size[%zu]", node->GetNamePtr(),
+                 addr_attr.offsets.size(), addr_attr.sizes.size());
+
+  addr_attr.memory_types = GetMemsetWorkspaceTypeList(node);
+  if (!addr_attr.memory_types.empty()) {
+    GE_ASSERT_TRUE(addr_attr.memory_types.size() == addr_attr.offsets.size(),
+                   "memset %s memory_types.size[%zu] is not equal to workspace size[%zu]", node->GetNamePtr(),
+                   addr_attr.memory_types.size(), addr_attr.offsets.size());
+  }
+  auto float_list = GetMemsetFloatValList(node);
+  auto int_list = GetMemsetIntValList(node);
+  addr_attr.data_type_list = GetMemsetDataTypeList(node);
+  GE_ASSERT_TRUE(addr_attr.data_type_list.size() == addr_attr.offsets.size(),
+                 "memset %s data_type_list.size[%zu] is not equal to workspace.size[%zu], data_type_list:%s,"
+                 " workspace:%s", node->GetNamePtr(), addr_attr.data_type_list.size(), addr_attr.offsets.size(),
+                 ToString(addr_attr.data_type_list).c_str(), ToString(addr_attr.offsets).c_str());
+  GE_ASSERT_TRUE((float_list.size() + int_list.size()) == addr_attr.data_type_list.size(),
+                 "memset %s float value list size[%zu] + int value list size[%zu] is not equal to data_type_list"
+                 " size[%zu]", node->GetNamePtr(), float_list.size(), int_list.size(),
+                 addr_attr.data_type_list.size());
+  size_t float_index = 0U;
+  size_t int_index = 0U;
+  // 这里把float_list/int_list的长度和data_type_list长度填充成一样，方便使用index索引
+  addr_attr.float_list.resize(addr_attr.data_type_list.size());
+  addr_attr.int_list.resize(addr_attr.data_type_list.size());
+  for (size_t i = 0U; i < addr_attr.data_type_list.size(); ++i) {
+    const auto data_type = addr_attr.data_type_list.at(i);
+    if (IsFloatType(static_cast<ge::DataType>(data_type))) {
+      GE_ASSERT_TRUE(float_index < float_list.size(), "float_index[%zu] >= float_list size[%zu], i:%zu",
+                     float_index, float_list.size(), i);
+      addr_attr.float_list[i] = float_list.at(float_index++);
+    } else {
+      GE_ASSERT_TRUE(int_index < int_list.size(), "int_index[%zu] >= int_list size[%zu], i:%zu",
+                     int_index, int_list.size(), i);
+      addr_attr.int_list[i] = int_list.at(int_index++);
+    }
+  }
+  return SUCCESS;
+}
+void FindMemSets(const Node *atomic_node, std::vector<Node *> &memset_nodes) {
+  for (const auto peer_out_ctr_anchor : atomic_node->GetInControlAnchor()->GetPeerOutControlAnchorsPtr()) {
+    auto ctr_in_node = peer_out_ctr_anchor->GetOwnerNode();
+    if (NodeUtils::IsLikeAtomicClean(ctr_in_node)) {
+      memset_nodes.emplace_back(ctr_in_node.get());
+    }
+  }
 }
 }
 
@@ -160,11 +235,12 @@ Status AtomicCleanChecker::Check(const ge::ComputeGraphPtr &graph) {
     GE_ASSERT_SUCCESS(GetCleanAddrs(node, clean_addrs),
                       "node %s need atomic clean, but get clean address info failed, atomic attr: %s",
                       node->GetNamePtr(), GetAtomicCleanAttr(node).c_str());
-
+    std::vector<Node *> memset_nodes;
+    FindMemSets(node, memset_nodes);
     // 检查要清理的输入输出workspace地址是不是都在MemSet的workspace地址范围内
     for (const auto &clean_addr : clean_addrs) {
-      if (!FindInMemSetOffsets(clean_addr)) {
-        PrintMemSet();
+      if (!FindInMemSetOffsets(memset_nodes, clean_addr)) {
+        PrintMemSet(memset_nodes);
         REPORT_INNER_ERROR("E19999", "graph %s node %s check atomic clean address failed, need to clean %s",
                            graph->GetName().c_str(), node->GetNamePtr(), clean_addr.ToString().c_str());
         GELOGE(FAILED, "graph %s node %s check atomic clean address failed, need to clean %s",
@@ -180,39 +256,33 @@ Status AtomicCleanChecker::Check(const ge::ComputeGraphPtr &graph) {
 }
 
 Status AtomicCleanChecker::GetMemSetAddrs(const Node *const node) {
-  const auto op_desc = node->GetOpDescBarePtr();
-  const std::vector<int64_t> mem_start_vector = op_desc->GetWorkspace();
-  const std::vector<int64_t> mem_size_vector = op_desc->GetWorkspaceBytes();
-  GE_ASSERT_TRUE(mem_start_vector.size() == mem_size_vector.size(),
-                 "memset %s mem_start_vector.size[%zu] is not equal to mem_size_vector.size[%zu]", node->GetNamePtr(),
-                 mem_start_vector.size(), mem_size_vector.size());
-
-  std::vector<int64_t> mem_type_list;
-  (void) ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, mem_type_list);
-  if (!mem_type_list.empty()) {
-    GE_ASSERT_TRUE(mem_start_vector.size() == mem_type_list.size(),
-                   "memset %s mem_start_vector.size[%zu] is not equal to mem_type_list.size[%zu]", node->GetNamePtr(),
-                   mem_start_vector.size(), mem_type_list.size());
-  }
-  auto &iter = memset_to_offset_to_clean_addr_info_[node];
-  for (size_t i = 0U; i < mem_start_vector.size(); ++i) {
-    const uint32_t memory_type = mem_type_list.empty() ? RT_MEMORY_HBM : mem_type_list.at(i);
-    const auto &offset_iter = iter.find(mem_start_vector.at(i));
-    if (offset_iter == iter.end()) {
-      // 此处iow_type index无用
-      iter[mem_start_vector.at(i)] = CleanAddrSizeType{kWorkspace, 0, mem_size_vector.at(i),
-                                                       mem_start_vector.at(i), memory_type};
-    } else {
-      offset_iter->second.size = std::max(offset_iter->second.size, mem_size_vector.at(i));
-    }
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+  MemsetNodeAddrAndAttr addr_attr(node->GetOpDescBarePtr()->GetWorkspace().size());
+  GE_ASSERT_SUCCESS(GetMemsetNodeAddrAndAttr(node, addr_attr),
+                    "get memset node address and attrs failed, node: %s", node->GetNamePtr());
+  auto &clean_mem_infos = memset_to_clean_infos_[node];
+  for (size_t i = 0U; i < addr_attr.offsets.size(); ++i) {
+    CleanMemInfo mem_info;
+    mem_info.offset = addr_attr.offsets.at(i);
+    mem_info.size = addr_attr.sizes.at(i);
+    mem_info.memory_type = addr_attr.memory_types.empty() ? RT_MEMORY_HBM : addr_attr.memory_types.at(i);
+    mem_info.type_val.data_type = addr_attr.data_type_list.at(i);
+    mem_info.type_val.float_val = addr_attr.float_list.at(i);
+    mem_info.type_val.int_val = addr_attr.int_list.at(i);
+    clean_mem_infos.insert(mem_info);
   }
   return SUCCESS;
 }
 
 Status AtomicCleanChecker::GetCleanAddrs(const Node *const node, std::vector<CleanAddrSizeType> &clean_addrs) const {
   GE_ASSERT_SUCCESS(GetInputCleanAddrs(node, clean_addrs), "node: %s get input clean addrs failed", node->GetNamePtr());
-  GE_ASSERT_SUCCESS(GetOutputCleanAddrs(node, clean_addrs), "node: %s get out clean addrs failed", node->GetNamePtr());
-  GE_ASSERT_SUCCESS(GetWorkspaceCleanAddrs(node, clean_addrs), "node: %s get workspace clean addrs failed.",
+  AtomicNodeCleanTypeVals type_vals;
+  GE_ASSERT_SUCCESS(type_vals.Init(node), "data type and value attrs init failed, node: %s(%s)",
+                    node->GetNamePtr(), node->GetTypePtr());
+  GE_ASSERT_SUCCESS(GetOutputCleanAddrs(node, type_vals, clean_addrs),
+                    "node: %s get out clean addrs failed", node->GetNamePtr());
+  GE_ASSERT_SUCCESS(GetWorkspaceCleanAddrs(node, type_vals, clean_addrs), "node: %s get workspace clean addrs failed.",
                     node->GetNamePtr());
   return SUCCESS;
 }
@@ -237,17 +307,17 @@ Status AtomicCleanChecker::GetInputCleanAddrs(const Node *const node,
     GE_ASSERT_TRUE(static_cast<size_t>(index) < input_offsets.size(),
                    "node %s atomic_input_index[%lld] >= input_offsets.size[%zu]",
                    node->GetNamePtr(), index, input_offsets.size());
-    int64_t mem_size = 0;
-    GE_ASSERT_SUCCESS(NodeCheckerUtils::GetInputSize(node, index, mem_size));
-    uint32_t mem_type = RT_MEMORY_HBM;
-    GE_ASSERT_SUCCESS(GetMemType(node, kIn, index, mem_type),
+    CleanMemInfo clean_mem;
+    clean_mem.offset = input_offsets.at(index);
+    GE_ASSERT_SUCCESS(NodeCheckerUtils::GetInputSize(node, index, clean_mem.size));
+    GE_ASSERT_SUCCESS(GetMemType(node, kIn, index, clean_mem.memory_type),
                       "node %s get output memory type failed, index: %lld", node->GetNamePtr(), index);
-    clean_addrs.emplace_back(CleanAddrSizeType{kInput, index, mem_size, input_offsets.at(index), mem_type});
+    clean_addrs.emplace_back(CleanAddrSizeType{kInput, index, clean_mem});
   }
   return SUCCESS;
 }
 
-Status AtomicCleanChecker::GetOutputCleanAddrs(const Node *const node,
+Status AtomicCleanChecker::GetOutputCleanAddrs(const Node *const node, AtomicNodeCleanTypeVals &type_vals,
                                                std::vector<CleanAddrSizeType> &clean_addrs) const {
   const auto op_desc = node->GetOpDescBarePtr();
   const auto output_offsets = op_desc->GetOutputOffset();
@@ -261,48 +331,38 @@ Status AtomicCleanChecker::GetOutputCleanAddrs(const Node *const node,
     GE_ASSERT_TRUE(static_cast<size_t>(index) < output_offsets.size(),
                    "node %s atomic_output_index[%lld] >= output_offsets.size[%zu]",
                    node->GetNamePtr(), index, output_offsets.size());
-    int64_t mem_size = 0;
-    GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputSize(node, index, mem_size));
-    uint32_t mem_type = RT_MEMORY_HBM;
-    GE_ASSERT_SUCCESS(GetMemType(node, kOut, index, mem_type),
+    CleanMemInfo mem_info;
+    mem_info.offset = output_offsets.at(index);
+    GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputSize(node, index, mem_info.size));
+    GE_ASSERT_SUCCESS(GetMemType(node, kOut, index, mem_info.memory_type),
                       "node %s get input memory type failed, index: %lld", node->GetNamePtr(), index);
-    clean_addrs.emplace_back(CleanAddrSizeType{kOutput, index, mem_size, output_offsets.at(index), mem_type});
+    GE_ASSERT_SUCCESS(type_vals.GetNextAttr(mem_info.type_val), "get next attr failed");
+    clean_addrs.emplace_back(CleanAddrSizeType{kOutput, index, mem_info});
   }
   return SUCCESS;
 }
 
 Status AtomicCleanChecker::GetMemType(const Node *const node, const IOType &io_type, const uint32_t index,
                                       uint32_t &mem_type) const {
-  GE_ASSERT_NOTNULL(node);
-  NodeIndexIO node_index_io{node, index, io_type};
-  const auto &anchor_str = node_index_io.ToString();
-  const auto &anchor_to_symbol = graph_memory_assigner_->GetMemAssignerPtr()->anchor_to_symbol_;
-  const auto &symbol_to_anchor = graph_memory_assigner_->GetMemAssignerPtr()->symbol_to_anchors_;
-  const auto symbol_anchor_iter = anchor_to_symbol.find(anchor_str);
-  GE_ASSERT_TRUE(symbol_anchor_iter != anchor_to_symbol.end(), "can not find symbol by anchor %s",
-                 anchor_str.c_str());
-
-  const auto &anchor_iter = symbol_to_anchor.find(symbol_anchor_iter->second);
-  GE_ASSERT_TRUE(anchor_iter != symbol_to_anchor.end(), "can not find anchor by symbol %s",
-                 symbol_anchor_iter->second.c_str());
-
-  int64_t type = RT_MEMORY_HBM;
-  graph_memory_assigner_->GetMemAssignerPtr()->GetSymbolMemType(anchor_iter->second, type);
-  mem_type = static_cast<uint32_t>(type);
-  return SUCCESS;
+  return graph_memory_assigner_->GetMemType(node, io_type, index, mem_type);
 }
 
-bool AtomicCleanChecker::FindInMemSetOffsets(const CleanAddrSizeType &addr_size_type) const {
-  for (const auto &iter : memset_to_offset_to_clean_addr_info_) {
-    // 找到第一个大于等于addr_size_type.offset的
-    auto offset_iter = iter.second.lower_bound(addr_size_type.offset);
-    if ((offset_iter != iter.second.end()) && (Contain(offset_iter->second, addr_size_type))) {
+bool AtomicCleanChecker::FindInMemSetOffsets(const std::vector<Node *> &memset_nodes,
+                                             const CleanAddrSizeType &addr_size_type) const {
+  for (const auto memset_node : memset_nodes) {
+    const auto &memset_iter = memset_to_clean_infos_.find(memset_node);
+    if (memset_iter == memset_to_clean_infos_.end()) {
+      continue;
+    }
+    const auto &memset_clean_infos = memset_iter->second;
+    // 找到第一个大于等于被清理的offset的
+    auto mem_info_iter = memset_clean_infos.lower_bound(addr_size_type.mem_info);
+    if ((mem_info_iter != memset_clean_infos.end()) && (mem_info_iter->Contain(addr_size_type.mem_info))) {
       return true;
     }
-    // memset中存在范围重叠的情况 [offset: 1798833152, size: 24079872] [offset: 1811417600, size: 3104]
-    while (offset_iter != iter.second.begin()) {
-      --offset_iter;
-      if (Contain(offset_iter->second, addr_size_type)) {
+    while (mem_info_iter != memset_clean_infos.begin()) {
+      --mem_info_iter;
+      if (mem_info_iter->Contain(addr_size_type.mem_info)) {
         return true;
       }
     }
@@ -310,20 +370,25 @@ bool AtomicCleanChecker::FindInMemSetOffsets(const CleanAddrSizeType &addr_size_
   return false;
 }
 
-void AtomicCleanChecker::PrintMemSet() const {
-  for (const auto &iter : memset_to_offset_to_clean_addr_info_) {
+void AtomicCleanChecker::PrintMemSet(const std::vector<Node *> &memset_nodes) const {
+  std::stringstream ss0;
+  ss0 << "connect to atomic node memset_nodes: ";
+  for (const auto &memset_node : memset_nodes) {
+    ss0 << "[" << memset_node->GetType() << ", " << memset_node->GetNamePtr() << "]";
+  }
+  GELOGE(FAILED, "%s%s", ss0.str().c_str(), memset_nodes.empty() ? "[]" : ".");
+  for (const auto &iter : memset_to_clean_infos_) {
     std::stringstream ss;
     ss << "[" << iter.first->GetType() << "]" << iter.first->GetNamePtr();
-    for (const auto &offset_size_type : iter.second) {
-      ss << " [offset: " << offset_size_type.second.offset << ", size: " << offset_size_type.second.size
-         << ", type: " << offset_size_type.second.type << "]";
+    for (const auto &clean_mem_info : iter.second) {
+      ss << clean_mem_info.ToStr();
       if (ss.str().length() > kMaxLogCharNum) {
         GELOGE(FAILED, "%s", ss.str().c_str());
         ss.str("");
         ss.clear();
       }
     }
-    GELOGE(FAILED, "%s", ss.str().c_str());
+    GELOGE(FAILED, "%s%s", ss.str().c_str(), iter.second.empty() ? " has no clean address." : ".");
   }
 }
 }  // namespace ge
