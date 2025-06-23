@@ -15,7 +15,7 @@
 #include "framework/common/debug/log.h"
 #include "common/plugin/ge_util.h"
 #include "common/util/error_manager/error_manager.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/graph_utils.h"
 

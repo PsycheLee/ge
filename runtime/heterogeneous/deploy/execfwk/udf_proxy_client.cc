@@ -16,7 +16,7 @@
 #include "common/mem_grp/memory_group_manager.h"
 #include "toolchain/prof_api.h"
 #include "toolchain/prof_common.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/utils/file_utils.h"
 
 namespace ge {

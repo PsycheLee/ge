@@ -12,7 +12,7 @@
 #include "tensor_adapter.h"
 #include "tensor_utils.h"
 #include "checker.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

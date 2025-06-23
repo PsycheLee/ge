@@ -16,7 +16,7 @@
 #include "proto/deployer.pb.h"
 #include "event_handler.h"
 #include "executor_event_defs.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/profiling/profiling_manager.h"
 #include "common/profiling/profiling_init.h"
 #include "common/utils/bind_cpu_utils.h"
@@ -33,7 +33,7 @@
 #include "graph/def_types.h"
 #include "executor/cpu_sched_event_dispatcher.h"
 #include "adx_datadump_server.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

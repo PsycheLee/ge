@@ -13,7 +13,7 @@
 #include <array>
 
 #include "mmpa/mmpa_api.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/def_types.h"
 #include "framework/common/util.h"
 #include "google/protobuf/io/coded_stream.h"

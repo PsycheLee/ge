@@ -15,7 +15,7 @@
 #include "common/plugin/ge_util.h"
 #include "v2/data_transfer/data_transfer_job.h"
 #include "fsm/state_manager.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

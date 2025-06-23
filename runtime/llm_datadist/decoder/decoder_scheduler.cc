@@ -11,7 +11,7 @@
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "common/llm_common.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

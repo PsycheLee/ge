@@ -28,6 +28,7 @@ const std::string kThreadKernelName = "_thread_kernelname";
 const std::string kStaticBinKeySuffix = "_static_bin";
 constexpr const ge::char_t *kAttrMemsetKernelBinId = "_memset_kernel_bin_id";
 const std::string kMemSet = "memset";
+const std::string kAddrRefreshOpStaticBinId = "UpdateModelParam_static_bin";
 const std::set<std::string> kMixCorePrefix = {"_mix_aic", "_mix_aiv", "_mix_enhanced"};
 
 const std::map<std::string, uint32_t> kMixBinaryMagic = {
@@ -250,6 +251,14 @@ Status TBEKernelHandle::FunctionRegister(const OpDescPtr &op_desc, const std::st
     GE_CHK_STATUS_RET(InitMetaData(op_desc, thread_index, bin_handle, prefix), "Init tvm meta data of %s failed.",
                       op_desc->GetName().c_str());
     GE_ASSERT_SUCCESS(bin_handle_store.StoreTBEHandle(bin_handle_key, bin_handle, tbe_kernel));
+
+    // 地址刷新算子，原流程为模型加载时注册，模型析构时去注册，在模型反复加载执行卸载场景中出现bin文件的二进制数据
+    // 在hbm和icache不一致情况，hbm为全部正确值，icache为部分正确
+    // 规避方案修改为只在首个模型加载时注册，在TBEHandleStore对象析构时去注册
+    if (bin_handle_key == kAddrRefreshOpStaticBinId) {
+      GELOGI("TBE: Bin with key [%s] refer tbe handle.", bin_handle_key.c_str());
+      bin_handle_store.ReferTBEHandle(bin_handle_key);
+    }
   } else {
     GELOGI("TBE: Bin with key [%s] has been registered.", bin_handle_key.c_str());
     bin_handle_store.ReferTBEHandle(bin_handle_key);

@@ -25,7 +25,7 @@
 #include "graph_executor_builder.h"
 #include "exe_graph/lowering/buffer_pool.h"
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "runtime/subscriber/executor_subscribers_scheduler.h"
 #include "graph/utils/node_utils.h"
 #include "core/executor/sequential/execution_data/sequential_execution_data_builder.h"

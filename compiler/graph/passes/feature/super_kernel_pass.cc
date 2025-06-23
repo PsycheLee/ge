@@ -42,6 +42,12 @@ namespace {
   bool IsSendRcvNode(const NodePtr node) {
     return (IsSendNode(node) || IsRcvNode(node));
   }
+
+  bool IsHcomOpSupportSk(const OpDesc* op_desc) {
+    bool is_hccl_support_sk = false;
+    (void)AttrUtils::GetBool(op_desc, "_hccl", is_hccl_support_sk);
+    return is_hccl_support_sk;
+  }
 }
 
 Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
@@ -73,7 +79,7 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     }
     int64_t support = 0;
     (void)AttrUtils::GetInt(op_desc, "supportSuperKernel", support);
-    if ((support != 1) && (op_desc->GetType().find("Hcom") == std::string::npos)) {
+    if ((support != 1) && !IsHcomOpSupportSk(op_desc)) {
       op_desc->DelAttr(super_scope_key);
       GEEVENT("find super kernel sub op %s(%s) which does not support sk, super_scope_name %s, stream_id %ld, so delete attr",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
@@ -169,7 +175,7 @@ Status SuperKernelPass::SelectFusionScope() {
         int64_t support = 0;
         (void)AttrUtils::GetInt(cur_node->GetOpDesc(), "supportSuperKernel", support);
         bool need_cut = (super_scope_name != cur_scope_str) ||
-                        ((support != 1) && (cur_node->GetType().find("Hcom") == std::string::npos));
+                        ((support != 1) && !IsHcomOpSupportSk(cur_node->GetOpDescBarePtr()));
         if (need_cut) {
           GEEVENT("node %s stream id %ld index %zu scope %s, target scope %s, can not fusion, id is %ld, "
               "supportSuperKernel is %ld", cur_node->GetNamePtr(), cur_stream_id, i, super_scope_name.c_str(),
@@ -226,12 +232,11 @@ Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr
   }
   super_scope_name_ = name;
   origin_graph_ = super_nodes_[0]->GetOwnerComputeGraph();
-  scope_stream_id_ = super_nodes_[0]->GetOpDesc()->GetStreamId();
-  GELOGI("start to process scope %s, event begin id is %u, scope_stream_id_ is %ld",
-         super_scope_name_.c_str(), event_begin_id_, scope_stream_id_);
+  GELOGI("start to process scope %s, event begin id is %u", super_scope_name_.c_str(), event_begin_id_);
   GE_ASSERT_NOTNULL(origin_graph_);
   auto all_nodes = origin_graph_->GetAllNodes();
   std::vector<NodePtr> send_rcv_nodes;
+  std::map<int64_t, std::vector<NodePtr>> stream_super_nodes;
   for (auto &node : all_nodes) {
     GE_ASSERT_NOTNULL(node);
     auto op_desc = node->GetOpDescBarePtr();
@@ -245,6 +250,7 @@ Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr
       GELOGI("find current super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu",
              op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos);
       super_nodes_id_[stream_id].emplace_back(cur_pos);
+      stream_super_nodes[stream_id].emplace_back(node);
     }
     if (IsSendRcvNode(node)) {
       send_rcv_nodes.emplace_back(node);
@@ -261,8 +267,26 @@ Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr
       }
     }
   }
+  SelectSkStreamId(stream_super_nodes);
   GE_ASSERT_SUCCESS(UpdateWholeSendRcvMap(send_rcv_nodes));
   return SUCCESS;
+}
+
+void SuperKernelScope::SelectSkStreamId(const std::map<int64_t, std::vector<NodePtr>> &stream_super_nodes) {
+  scope_stream_id_ = super_nodes_[0]->GetOpDesc()->GetStreamId();
+  // if sk first sub node is hcom node, sk will execute on hccl stream id, it leads to many event, so exclude this scene
+  if (IsHcomOpSupportSk(super_nodes_[0]->GetOpDescBarePtr())) {
+    for (auto &ele : stream_super_nodes) {
+      if (!IsHcomOpSupportSk(ele.second[0]->GetOpDescBarePtr())) {
+        scope_stream_id_ = ele.first;
+        GELOGI("select stream id %ld from op %s for super scope %s", scope_stream_id_, ele.second[0]->GetNamePtr(),
+               super_scope_name_.c_str());
+        break;
+      }
+    }
+  }
+  GELOGI("select stream id %ld for super scope %s", scope_stream_id_, super_scope_name_.c_str());
+  return;
 }
 
 Status SuperKernelScope::RecordSendInfo(const NodePtr &send_node) {
@@ -576,10 +600,8 @@ Status SuperKernelScope::GetSkNodeLinkInfo() {
 }
 
 NodePtr SuperKernelScope::ConstructSkNode() {
-  static size_t name_index = 0;
-  std::string super_node_name = "sk_" + to_string(name_index) + "_" + super_scope_name_ + "_start_" +
-                                super_nodes_[0]->GetName() + "_end_" + super_nodes_[super_nodes_.size() - 1]->GetName();
-  ++name_index;
+  std::string super_node_name = "sk_" + super_scope_name_ + "_start_" + super_nodes_[0]->GetName() + "_end_" +
+                                super_nodes_[super_nodes_.size() - 1]->GetName();
   OpDescBuilder op_builder(super_node_name, "SuperKernel");
   uint32_t input_num = merge_node_input_vec_.size();
   op_builder.AddDynamicInput("args", input_num);
@@ -594,7 +616,7 @@ NodePtr SuperKernelScope::ConstructSkNode() {
   AttrUtils::SetInt(super_op_desc, "imply_type", 1);
   super_op_desc->SetId(super_nodes_[0]->GetOpDesc()->GetId());
   // should set super kernel stream id as this pass is after stream allocator
-  super_op_desc->SetStreamId(super_nodes_[0]->GetOpDesc()->GetStreamId());
+  super_op_desc->SetStreamId(scope_stream_id_);
   // 需要使用insertnode，插在super_ops第一个后面，super_ops后边会删除，这样保证superkernel节点在图中的顺序
   return origin_graph_->InsertNode(super_nodes_[0], super_op_desc);
 }

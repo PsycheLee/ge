@@ -23,7 +23,7 @@
 #include "common/utils/process_utils.h"
 #include "common/utils/deploy_location.h"
 #include "common/utils/memory_statistic_manager.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "deploy/flowrm/tsd_client.h"
 #include "deploy/deployer/deployer_service_impl.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"

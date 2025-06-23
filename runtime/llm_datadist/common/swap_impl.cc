@@ -11,7 +11,7 @@
 #include "common/thread_pool.h"
 #include "common/blocking_queue.h"
 #include "common/ge_common/debug/log.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

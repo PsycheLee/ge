@@ -28,7 +28,7 @@
 #include "framework/common/string_util.h"
 #include "proto/task.pb.h"
 #include "data_flow_info_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

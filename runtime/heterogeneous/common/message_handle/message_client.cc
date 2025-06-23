@@ -11,7 +11,7 @@
 #include "common/utils/rts_api_utils.h"
 #include "common/util/mem_utils.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

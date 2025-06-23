@@ -12,7 +12,7 @@
 #include <sstream>
 
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace gert {
 namespace bg {

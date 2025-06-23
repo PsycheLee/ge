@@ -10,7 +10,7 @@
 #include <regex>
 #include <sstream>
 #include "graph/ge_context.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/model/external_allocator_manager.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/mem_manager.h"

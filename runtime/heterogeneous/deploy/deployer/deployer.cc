@@ -17,7 +17,7 @@
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/resource/deployer_port_distributor.h"
 #include "deploy/deployer/deployer_authentication.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

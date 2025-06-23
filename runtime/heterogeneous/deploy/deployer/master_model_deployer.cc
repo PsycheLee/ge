@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <future>
 #include "framework/common/util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/thread_pool.h"
 #include "deploy/deployer/heterogeneous_model_deployer.h"
 #include "deploy/flowrm/flow_route_planner.h"

@@ -21,7 +21,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/def_types.h"
 #include "common/data_flow/event/proxy_event_manager.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
