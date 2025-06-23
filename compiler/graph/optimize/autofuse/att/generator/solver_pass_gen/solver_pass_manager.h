@@ -72,6 +72,9 @@ namespace att
     void SetIsUniGroup(bool is_uniq_group) {
       is_uniq_group_ = is_uniq_group;
     }
+    void SetHasHeavyOp(bool has_heavy_op) {
+      has_heavy_op_ = has_heavy_op;
+    }
   private:
     // solver pass
     static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
@@ -122,6 +125,7 @@ namespace att
     std::string input_output_call_;
     std::string tiling_data_sub_group_item_name_;
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
+    bool has_heavy_op_{false};
   };
 } // namespace att
 #endif

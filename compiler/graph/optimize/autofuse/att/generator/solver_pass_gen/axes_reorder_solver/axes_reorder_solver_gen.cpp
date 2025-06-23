@@ -715,7 +715,11 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
-  strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+  if (enable_contains_heavy_op_) {
+    strs += "    input.ub_threshold = 0.1;\n";
+  } else {
+    strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+  }
   strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
   for (const auto &pair : hardware_use_map_) {
     if (pair.first == HardwareDef::UB) {

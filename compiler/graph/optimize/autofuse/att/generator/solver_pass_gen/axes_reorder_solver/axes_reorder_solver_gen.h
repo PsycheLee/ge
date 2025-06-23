@@ -108,6 +108,9 @@ namespace att {
     void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
+    void SetContainsHeavyOp(const bool enable_contains_heavy_op) {
+      enable_contains_heavy_op_ = enable_contains_heavy_op;
+    }
     void SetHighPerfTiling(const bool enable_high_perf) {
       enable_high_perf_ = enable_high_perf;
     }
@@ -194,6 +197,7 @@ namespace att {
     std::string input_output_call_;
     std::string tiling_data_sub_group_item_name_;
     bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
+    bool enable_contains_heavy_op_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

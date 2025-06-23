@@ -452,10 +452,7 @@ void SolverPassManager::AddConcatInnerDims(const Expr &arg, std::vector<Expr> &c
 }
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
-  ExprUintMap arg_align_map;
-  ExprUintMap arg_prompt_align_map;
-  ExprUintMap const_vars_map;
-  ExprUintMap is_concat_outer_map;
+  ExprUintMap arg_align_map, arg_prompt_align_map, const_vars_map, is_concat_outer_map;
   std::vector<Expr> concat_inner_dims;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
   for (const auto &arg : args_manager_.GetSearchableVars()) {
@@ -495,6 +492,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetUBThreshold(ub_threshold_);
   solver_gen.SetCoreNumThreshold(corenum_threshold_);
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
+  solver_gen.SetContainsHeavyOp(has_heavy_op_);
   solver_gen.SetHighPerfTiling(enable_high_perf_);
   solver_gen.Arrange();
   solver_gen.SetInputOutputDef(input_output_def_);
