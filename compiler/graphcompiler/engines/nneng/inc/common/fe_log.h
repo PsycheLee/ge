@@ -27,10 +27,10 @@ inline uint64_t FeGetTid() {
   return tid;
 }
 
-#define D_FE_LOGD(MOD_NAME, fmt, ...) dlog_debug(FE, "%lu %s:" #fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
-#define D_FE_LOGI(MOD_NAME, fmt, ...) dlog_info(FE, "%lu %s:" #fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
-#define D_FE_LOGW(MOD_NAME, fmt, ...) dlog_warn(FE, "%lu %s:" #fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
-#define D_FE_LOGE(MOD_NAME, fmt, ...) dlog_error(FE, "%lu %s:" #fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
+#define D_FE_LOGD(MOD_NAME, fmt, ...) dlog_debug(FE, "%lu %s:" fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
+#define D_FE_LOGI(MOD_NAME, fmt, ...) dlog_info(FE, "%lu %s:" fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
+#define D_FE_LOGW(MOD_NAME, fmt, ...) dlog_warn(FE, "%lu %s:" fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
+#define D_FE_LOGE(MOD_NAME, fmt, ...) dlog_error(FE, "%lu %s:" fmt "\n", FeGetTid(), __FUNCTION__, ##__VA_ARGS__)
 
 #define FE_LOGDEBUG(...) D_FE_LOGD(FE_MODULE_NAME, __VA_ARGS__)
 #define FE_LOGI(...) D_FE_LOGI(FE_MODULE_NAME, __VA_ARGS__)
