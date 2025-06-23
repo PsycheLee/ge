@@ -24,16 +24,14 @@ Status AtracingReporter::Report() {
 
 std::string AtracingReporter::ToAtracingProfilingData() const {
   std::string merged_msg;
-  merged_msg.append("p=")
+  merged_msg.append("pid=")
       .append(std::to_string(tracing_record_->pid))
-      .append(",t=")
+      .append(",tid=")
       .append(std::to_string(tracing_record_->thread))
-      .append(",et=")
-      .append(std::to_string(tracing_record_->event))
-      .append(",s=")
+      .append(",start=")
       .append(std::to_string(tracing_record_->start))
-      .append(",d=")
-      .append(std::to_string(tracing_record_->duration))
+      .append(",duration=")
+      .append(std::to_string(tracing_record_->duration)).append("ns")
       .append(",msg=");
   int32_t id = 0;
   for (const auto &msg : tracing_record_->tracing_msgs) {

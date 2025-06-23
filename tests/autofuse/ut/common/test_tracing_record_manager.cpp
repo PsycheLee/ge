@@ -60,14 +60,36 @@ TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDuration) {
 TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDurationInvalid) {
   TracingRecorder invalid_recorder(ge::TracingModule::kTracingModuleEnd);
   // 非法模块可以正常初始化
-  EXPECT_EQ(invalid_recorder.is_init_, false);
-  EXPECT_EQ(invalid_recorder.handle_, kInvalidHandle);
+  EXPECT_EQ(invalid_recorder.is_ready_, false);
+  ASSERT_EQ(invalid_recorder.handles_.size(), 0);
   EXPECT_EQ(invalid_recorder.finalize_event_handle_, kInvalidHandle);
   TRACING_DURATION_START(Invalid);
   TRACING_DURATION_END(ge::TracingModule::kTracingModuleEnd, Invalid, "Invalid");
+  invalid_recorder.RecordDuration({}, 0UL, 0UL);
   auto compile_recorder = TracingRecorderManager::Instance().GetTracingRecorder(ge::TracingModule::kModelCompile);
   ASSERT_NE(compile_recorder, nullptr);
   EXPECT_EQ(compile_recorder->records_.size(), 0);
+  // 非法记录
+  TracingRecordDuration(static_cast<ge::TracingModule>(0xff), {}, 0UL, 0UL);
+  EXPECT_EQ(invalid_recorder.handles_.size(), 0);
+  ReportTracingRecordDuration(static_cast<ge::TracingModule>(0xff));
+  EXPECT_EQ(invalid_recorder.handles_.size(), 0);
+  invalid_recorder.Report();
+  EXPECT_EQ(invalid_recorder.records_.size(), 0);
+  // 非法recorder 再次初始化
+  invalid_recorder.module_ = ge::TracingModule::kModelCompile;
+  invalid_recorder.finalize_event_handle_  = -2;
+  invalid_recorder.Initialize();
+}
+
+TEST_F(TracingRecordManagerUTest, InitTracingRecordAndRecordDurationInvalidHandles) {
+  TracingRecorder invalid_recorder(ge::TracingModule::kModelCompile);
+  for (int32_t i = 0;i < 51; i++) {
+    invalid_recorder.handles_.emplace_back(kInvalidHandle);
+  }
+  invalid_recorder.is_ready_ = false;
+  invalid_recorder.Initialize();
+  EXPECT_EQ(invalid_recorder.is_ready_, false);
 }
 
 TEST_F(TracingRecordManagerUTest, ScopeTracingRecorderRecordSuccess) {

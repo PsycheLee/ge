@@ -35,7 +35,7 @@ struct TracingRecord {
     for (const auto &msg : tracing_msgs) {
       ss << msg << ",";
     }
-    ss << "start:" << start << ", duration:" << duration << ", pid=" << pid << ", tid=" << thread
+    ss << "start:" << start << ", duration:" << duration << "ns, pid=" << pid << ", tid=" << thread
        << ", event=" << std::to_string(event) << "]";
     return ss.str();
   }
@@ -43,5 +43,6 @@ struct TracingRecord {
 // kMaxAtracingProfilingRecordNum * kMaxAtracingProfilingMsgSize 必须小于128K
 constexpr int32_t kMaxAtracingProfilingRecordNum = 512;
 constexpr int32_t kMaxAtracingProfilingMsgSize = 240 - 1;
+constexpr int32_t kMaxAtracingProfilingHandleSzie = 50;
 }  // namespace ge
 #endif  // AUTOFUSE_TRACING_TYPE_H
