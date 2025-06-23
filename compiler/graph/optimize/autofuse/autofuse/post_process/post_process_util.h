@@ -367,6 +367,11 @@ inline Status SetGatherAxis(const NodePtr &node, const int64_t &axis) {
   }
   return SUCCESS;
 }
+
+inline bool IsGatherData(const NodePtr &node) {
+  return (node->GetType() == kDataType) && IsNextGatherNode(node);
+}
+
 }  // namespace asc_adapt
 }  // namespace ge
 #endif  // AUTOFUSE_POST_PROCESS_UTIL_H

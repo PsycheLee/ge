@@ -4245,6 +4245,204 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueAscGraph(ge::AscGraph &graph) {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphForData2AllInvalidAxis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression D = graph.CreateSizeVar(1);
+    const Expression E = graph.CreateSizeVar(1);
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x1.attr.sched.loop_axis = d.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, d.id};
+    *x1.y.repeats = {A, B, D};
+    *x1.y.strides = {B * D, D, ZERO};
+
+    ge::ascir_op::Data x2("data2", graph);
+    x2.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x2.attr.sched.loop_axis = d.id;
+    x2.y.dtype = DT_INT32;
+    *x2.y.axis = {a.id, b.id};
+    *x2.y.repeats = {ONE, ONE};
+    *x2.y.strides = {ZERO, ZERO};
+
+    ge::ascir_op::Gather gather(graph.GetName().c_str());
+    gather.x1 = x1.y;
+    gather.x2 = x2.y;
+    gather.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    gather.y.dtype = DT_FLOAT16;
+    gather.ir_attr.SetAxis(2);
+    *gather.y.axis = {a.id, b.id, d.id, e.id};
+    *gather.y.repeats = {A, B, ONE, ONE};
+    *gather.y.strides = {B, ONE, ZERO, ZERO};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = gather.y;
+    x_store.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = d.id;
+    x_store.y.dtype = DT_FLOAT16;
+    *x_store.y.axis = {a.id, b.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, ONE, ONE};
+    *x_store.y.strides = {B, ONE, ZERO, ZERO};
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = d.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {};
+    *x_out.y.repeats = {};
+    *x_out.y.strides = {};
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphForDataAllInvalidAxis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar(1);
+    const Expression B = graph.CreateSizeVar(1);
+    const Expression D = graph.CreateSizeVar(1);
+    const Expression E = graph.CreateSizeVar(1);
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x1.attr.sched.loop_axis = d.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, d.id};
+    *x1.y.repeats = {A, B, D};
+    *x1.y.strides = {ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Data x2("data2", graph);
+    x2.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x2.attr.sched.loop_axis = d.id;
+    x2.y.dtype = DT_INT32;
+    *x2.y.axis = {a.id, b.id};
+    *x2.y.repeats = {D, E};
+    *x2.y.strides = {ZERO, ZERO};
+
+    ge::ascir_op::Gather gather(graph.GetName().c_str());
+    gather.x1 = x1.y;
+    gather.x2 = x2.y;
+    gather.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    gather.y.dtype = DT_FLOAT16;
+    gather.ir_attr.SetAxis(2);
+    *gather.y.axis = {a.id, b.id, d.id, e.id};
+    *gather.y.repeats = {A, B, D, E};
+    *gather.y.strides = {ZERO, ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = gather.y;
+    x_store.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = d.id;
+    x_store.y.dtype = DT_FLOAT16;
+    *x_store.y.axis = {a.id, b.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, D, E};
+    *x_store.y.strides = {ZERO, ZERO, ZERO, ZERO};
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = d.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {};
+    *x_out.y.repeats = {};
+    *x_out.y.strides = {};
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphForData1Data2InvalidAxis(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar(1);
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar(1);
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    ge::ascir_op::Data x1("data1", graph);
+    x1.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x1.attr.sched.loop_axis = d.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, d.id};
+    *x1.y.repeats = {A, B, D};
+    *x1.y.strides = {D, ZERO, ONE};
+
+    ge::ascir_op::Data x2("data2", graph);
+    x2.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x2.attr.sched.loop_axis = d.id;
+    x2.y.dtype = DT_INT32;
+    *x2.y.axis = {a.id, b.id};
+    *x2.y.repeats = {D, E};
+    *x2.y.strides = {ONE, ZERO};
+
+    ge::ascir_op::Gather gather(graph.GetName().c_str());
+    gather.x1 = x1.y;
+    gather.x2 = x2.y;
+    gather.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    gather.y.dtype = DT_FLOAT16;
+    gather.ir_attr.SetAxis(2);
+    *gather.y.axis = {a.id, b.id, d.id, e.id};
+    *gather.y.repeats = {A, B, D, E};
+    *gather.y.strides = {D, ZERO, ONE, ZERO};
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = gather.y;
+    x_store.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = d.id;
+    x_store.y.dtype = DT_FLOAT16;
+    *x_store.y.axis = {a.id, b.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, D, E};
+    *x_store.y.strides = {D, ZERO, ONE, ZERO};
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = d.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {};
+    *x_out.y.repeats = {};
+    *x_out.y.strides = {};
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   static std::shared_ptr<ge::AscGraph> CreatGatherAscGraphForInsertCastImprovePrecision(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     const Expression A = graph.CreateSizeVar("A");
@@ -9866,6 +10064,225 @@ TEST_F(AscBackendPostProcessorTest, ConcatDontImproveprecision) {
     printf("ConcatDontImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
     EXPECT_NE(node->GetType(), "Cast");
   }
+}
+
+TEST_F(AscBackendPostProcessorTest, GatherhData1Data2InvalidAxis) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                         {"const2", DT_FLOAT16},
+                                                         {"shape1", DT_FLOAT16},
+                                                         {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+  auto node = compute_graph->FindNode(name.first);
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDescBarePtr();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetType("NotAscBc");
+  auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+  ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph gather_graph1("CreatGatherAscGraphForData1Data2InvalidAxis");
+  attr1->SetAscGraph(CreatGatherAscGraphForData1Data2InvalidAxis(gather_graph1), loop::FuseType::kGather);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  int cnt = 0;
+  int gather_cnt = 0;
+  int data_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("GatherImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    std::vector<int64_t> sched_axis = {0, 1};
+    if (node->GetType() == "Gather") {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {0, 1};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 2);
+        EXPECT_EQ(tensor_attr->strides.size(), 2);
+        int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
+        asc_adapt::GetGatherAxis(node, gather_axis_index);
+        EXPECT_EQ(gather_axis_index, 1);
+        gather_cnt++;
+    } else if (node->GetType() == "Data") {
+      if (data_cnt == 0) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {0, 1};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 2);
+        EXPECT_EQ(tensor_attr->strides.size(), 2);
+      } else if (data_cnt == 1) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {1};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 1);
+        EXPECT_EQ(tensor_attr->strides.size(), 1);
+      }
+      data_cnt++;
+    }
+    cnt++;
+  }
+  EXPECT_NE(cnt, 2);
+  EXPECT_EQ(gather_cnt, 1);
+}
+
+TEST_F(AscBackendPostProcessorTest, GatherhDataAllInvalidAxis) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                         {"const2", DT_FLOAT16},
+                                                         {"shape1", DT_FLOAT16},
+                                                         {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+  auto node = compute_graph->FindNode(name.first);
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDescBarePtr();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetType("NotAscBc");
+  auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+  ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph gather_graph1("CreatGatherAscGraphForDataAllInvalidAxis");
+  attr1->SetAscGraph(CreatGatherAscGraphForDataAllInvalidAxis(gather_graph1), loop::FuseType::kGather);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  int cnt = 0;
+  int gather_cnt = 0;
+  int data_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("GatherImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    std::vector<int64_t> sched_axis = {0};
+    if (node->GetType() == "Gather") {
+      gather_cnt++;
+      int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
+      asc_adapt::GetGatherAxis(node, gather_axis_index);
+      EXPECT_EQ(gather_axis_index, 0);
+    } else if (node->GetType() == "Data") {
+      if (data_cnt == 0) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {0};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 1);
+        EXPECT_EQ(tensor_attr->strides.size(), 1);
+      } else if (data_cnt == 1) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {0};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 1);
+        EXPECT_EQ(tensor_attr->strides.size(), 1);
+      }
+      data_cnt++;
+    }
+    cnt++;
+  }
+  EXPECT_NE(cnt, 2);
+  EXPECT_EQ(gather_cnt, 1);
+}
+
+TEST_F(AscBackendPostProcessorTest, GatherhData2AllInvalidAxis) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                         {"const2", DT_FLOAT16},
+                                                         {"shape1", DT_FLOAT16},
+                                                         {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+  auto node = compute_graph->FindNode(name.first);
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDescBarePtr();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->SetType("NotAscBc");
+  auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+  ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph gather_graph1("CreatGatherAscGraphForData2AllInvalidAxis");
+  attr1->SetAscGraph(CreatGatherAscGraphForData2AllInvalidAxis(gather_graph1), loop::FuseType::kGather);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  int cnt = 0;
+  int gather_cnt = 0;
+  int data_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("GatherImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    std::vector<int64_t> sched_axis = {0, 1, 2};
+    if (node->GetType() == "Gather") {
+      gather_cnt++;
+      int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
+      asc_adapt::GetGatherAxis(node, gather_axis_index);
+      EXPECT_EQ(gather_axis_index, 2);
+    } else if (node->GetType() == "Data") {
+      if (data_cnt == 0) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {0, 1, 2};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 3);
+        EXPECT_EQ(tensor_attr->strides.size(), 3);
+      } else if (data_cnt == 1) {
+        AscTensorAttr *tensor_attr = nullptr;
+        asc_adapt::GetOutputTensorAttr(node, tensor_attr);
+        const auto &op_desc = node->GetOpDesc();
+        auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+        EXPECT_EQ(node_attr->sched.axis, sched_axis);
+        std::vector<int64_t> axis = {2};
+        EXPECT_EQ(tensor_attr->axis, axis);
+        EXPECT_EQ(tensor_attr->repeats.size(), 1);
+        EXPECT_EQ(tensor_attr->strides.size(), 1);
+      }
+      data_cnt++;
+    }
+    cnt++;
+  }
+  EXPECT_NE(cnt, 2);
+  EXPECT_EQ(gather_cnt, 1);
 }
 
 TEST_F(AscBackendPostProcessorTest, GatherhCse) {
