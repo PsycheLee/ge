@@ -27,7 +27,7 @@ class TestApiFloorDiv :public testing::Test {
     tpipe.InitBuffer(x1buf, sizeof(T) * param.size);
     tpipe.InitBuffer(x2buf, sizeof(T) * param.size);
     tpipe.InitBuffer(ybuf, sizeof(T) * AlignUp(param.size, ONE_BLK_SIZE / sizeof(T)));
-    tpipe.InitBuffer(tmp, 8192);
+    tpipe.InitBuffer(tmp, 65312);
 
     LocalTensor<T> l_x1 = x1buf.Get<T>();
     LocalTensor<T> l_x2 = x2buf.Get<T>();
