@@ -33,9 +33,6 @@ const std::string &GetModuleHandleName(const TracingModule module) {
   return invalid_name;
 }
 }
-std::string TracingRecorder::GetHandleName() const {
-  return GetModuleHandleName(module_) + std::to_string(handles_.size());
-}
 
 TracingRecorder::TracingRecorder(const TracingModule module) {
   module_ = module;
@@ -43,44 +40,35 @@ TracingRecorder::TracingRecorder(const TracingModule module) {
 }
 
 void TracingRecorder::Initialize() {
-  const auto &handle_name = GetHandleName();
-  if (handle_name.find(kInvalidHandleName) != std::string::npos) {
+  TraceAttr attr{};
+  attr.exitSave = false;  // 退出进程时不落盘,仅在report event的时候落盘
+  attr.msgSize = kMaxAtracingProfilingMsgSize;
+  attr.msgNum = kMaxAtracingProfilingRecordNum;
+  const auto &handle_name = GetModuleHandleName(module_);
+  if (handle_name == kInvalidHandleName) {
     GELOGW("Tracing recorder init failed, invalid module[%u].", module_);
     return;
   }
-  if (static_cast<int32_t>(handles_.size()) > kMaxAtracingProfilingHandleSzie) {
-    GELOGW("Tracing recorder init failed, handle size[%zu] is larger than max handle size[%d].",
-           handles_.size(), kMaxAtracingProfilingHandleSzie);
-    return;
-  }
-  TraceAttr attr{};
-  attr.exitSave = true;  // 退出进程时落盘
-  attr.msgSize = kMaxAtracingProfilingMsgSize;
-  attr.msgNum = kMaxAtracingProfilingRecordNum;
-  GELOGD("Init trace recorder:exitSave[%d], msgSize[%d], msgNum[%d]", attr.exitSave, attr.msgSize, attr.msgNum);
-  auto handle = AtraceCreateWithAttr(TracerType::TRACER_TYPE_SCHEDULE, handle_name.c_str(), &attr);
+  handle_ = AtraceCreateWithAttr(TracerType::TRACER_TYPE_SCHEDULE, handle_name.c_str(), &attr);
   std::string event_name =
       std::string(kGeFinalizeEventName)
           .append("_")
           .append(std::to_string(mmGetPid()).append("_").append(std::to_string(static_cast<int32_t>(module_))));
-  if (finalize_event_handle_ == kInvalidHandle) {
-    finalize_event_handle_ = AtraceEventCreate(event_name.c_str());
-  }
-  if ((handle < 0) || (finalize_event_handle_ < 0)) {
-    GELOGW("Create trace handle or event handle failed for module[%s].", handle_name.c_str());
+  finalize_event_handle_ = AtraceEventCreate(event_name.c_str());
+  if ((handle_ < 0) || (finalize_event_handle_ < 0)) {
+    GELOGW("Create trace handle or event handle failed for module[%s].", GetModuleHandleName(module_).c_str());
   } else {
-    (void)AtraceEventBindTrace(finalize_event_handle_, handle);
+    (void)AtraceEventBindTrace(finalize_event_handle_, handle_);
     GELOGI("Create trace handle and event handle %s for module[%s] successfully.", event_name.c_str(),
-           handle_name.c_str());
-    is_ready_ = true;
+           GetModuleHandleName(module_).c_str());
+    is_init_ = true;
   }
-  handles_.emplace_back(handle);
 }
 
 void TracingRecorder::SubmitTraceMsgs(const TracingRecord *tracing_record) {
-  AtracingReporter reporter(handles_.back(), tracing_record);
+  AtracingReporter reporter(handle_, tracing_record);
   if (reporter.Report() != SUCCESS) {
-    GELOGW("Report failed of module[%s] for record[%s].", GetHandleName().c_str(),
+    GELOGW("Report failed of module[%s] for record[%s].", GetModuleHandleName(module_).c_str(),
            tracing_record->Debug().c_str());
   }
 }
@@ -92,54 +80,39 @@ void TracingRecorder::Report(const TracingRecord *tracing_record, int64_t record
 }
 
 void TracingRecorder::Finalize() {
-  if (is_ready_) {
-    (void)AtraceEventReport(finalize_event_handle_);
-    AtraceEventDestroy(finalize_event_handle_);
-    for (const auto &handle : handles_) {
-      AtraceDestroy(handle);
-    }
-    is_ready_ = false;
-  }
+  (void)AtraceEventReport(finalize_event_handle_);
+  AtraceEventDestroy(finalize_event_handle_);
   finalize_event_handle_ = kInvalidHandle;
-  GELOGI("Event handle and handle of [%s] has been destroyed.", GetHandleName().c_str());
+  AtraceDestroy(handle_);
+  handle_ = kInvalidHandle;
+  is_init_ = false;
+  GELOGI("Event handle and handle of [%s] has been destroyed.", GetModuleHandleName(module_).c_str());
 }
 
 void TracingRecorder::Report() {
-  if (module_ >= TracingModule::kTracingModuleEnd) {
-    GELOGW("Report tracing record failed, as module id is %u", module_);
-  }
   auto records_num = static_cast<int32_t>(records_.size());
   int32_t offset = 0;
   while (records_num > 0) {
-    if (!is_ready_) {
+    if (!is_init_) {
       GELOGI("%d msg have been left, need reinit and report again.", records_num);
       Initialize();
     }
-    if (is_ready_) {
-      auto loop_record_num = std::min(records_num, kMaxAtracingProfilingRecordNum);
-      Report(&records_[offset], loop_record_num);
-      records_num -= loop_record_num;
-      offset += loop_record_num;
-      GELOGI("%d msgs have been recorded, and the next step is to persist them to disk of of module[%s].",
-             loop_record_num, GetHandleName().c_str());
-      is_ready_ = false;
-    } else {
-      break;
-    }
+    auto loop_record_num = std::min(records_num, kMaxAtracingProfilingRecordNum);
+    Report(&records_[offset], loop_record_num);
+    records_num -= loop_record_num;
+    offset += loop_record_num;
+    GELOGI("%d msgs have been recorded, and the next step is to persist them to disk of of module[%s].",
+           loop_record_num, GetModuleHandleName(module_).c_str());
+    Finalize();
   }
   records_.clear();
 }
 
 TracingRecorder::~TracingRecorder() {
-  GELOGI("Enter tracing recorder destructor, module[%s]", GetHandleName().c_str());
   Report();
-  Finalize();
 }
 
 void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration) {
-  if (module_ >= TracingModule::kTracingModuleEnd) {
-    GELOGW("Record tracing record failed, as module id is %u", module_);
-  }
   auto record = RecordMsgs(tracing_msg, TracingEvent::kEventDuration);
   if (record != nullptr) {
     record->start = start;

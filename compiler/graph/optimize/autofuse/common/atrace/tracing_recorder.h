@@ -29,13 +29,11 @@ class TracingRecorder {
   void Initialize();
   void Finalize();
   void Report(const TracingRecord *tracing_record, int64_t record_num);
-  std::string GetHandleName() const;
   std::vector<TracingRecord> records_;
-  std::vector<TraHandle> handles_;
+  TraHandle handle_{kInvalidHandle};
   TraEventHandle finalize_event_handle_{kInvalidHandle};
   TracingModule module_{TracingModule::kModelCompile};
-  bool is_ready_{false};
-  std::atomic<int32_t> handle_id_{0};
+  bool is_init_{false};
   std::mutex mu_;
 };
 }  // namespace ge
