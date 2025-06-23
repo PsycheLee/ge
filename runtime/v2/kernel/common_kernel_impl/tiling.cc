@@ -299,7 +299,9 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
   GE_ASSERT_NOTNULL(known_ws);
   std::vector<int64_t> known_workspaces(static_cast<const size_t *>(known_ws->GetData()),
                                         static_cast<const size_t *>(known_ws->GetData()) + known_ws->GetSize());
-  GE_ASSERT_TRUE(tiling_workspaces.size() <= known_workspaces.size());
+  GE_ASSERT_TRUE(tiling_workspaces.size() <= known_workspaces.size(),
+                 "known_workspaces size[%zu] should be larger than tiling_workspaces size[%zu]",
+                 known_workspaces.size(), tiling_workspaces.size());
 
   auto ws_concat = context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
   GE_ASSERT_NOTNULL(ws_concat);
@@ -312,7 +314,7 @@ ge::graphStatus TilingAppendWorkspace(KernelContext *context) {
   for (size_t i = tiling_ws->GetSize(); i < known_ws->GetSize(); ++i) {
     int64_t workspace_size = known_workspaces[i];
     workspace_size = (workspace_size == -1) ? 0 : workspace_size;
-    GE_ASSERT(workspace_size >= 0);
+    GE_ASSERT_TRUE(workspace_size >= 0, "size[%ld] of workspace[%zu] cannot be negative", workspace_size, i);
     ws_data[i] = workspace_size;
   }
 
@@ -340,7 +342,9 @@ ge::graphStatus AlignWorkspaceSizes(KernelContext *context) {
   if (workspace != nullptr) {
     for (size_t i = 0U; i < workspace->GetSize(); ++i) {
       GE_ASSERT_TRUE(
-          !ge::RoundUpOverflow(workspace->MutableData()[i], kAiCoreWorkspaceAlignment, workspace->MutableData()[i]));
+          !ge::RoundUpOverflow(workspace->MutableData()[i], kAiCoreWorkspaceAlignment, workspace->MutableData()[i]),
+          "size[%zu] of workspace[%zu] exceeds max size with %zu alignment",
+          workspace->MutableData()[i], i, kAiCoreWorkspaceAlignment);
     }
   }
   return ge::GRAPH_SUCCESS;
