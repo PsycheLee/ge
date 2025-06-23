@@ -28,6 +28,7 @@ set(ascendc_api_extend_src
     gather.h
     subs.h
     floor_div.h
+    brc_inline_api.h
     )
 
 set(generated_files)
