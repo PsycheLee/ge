@@ -36,7 +36,7 @@
 #include "pne/partition/parallel_partition/parallel_option_parser.h"
 #include "graph/ge_context.h"
 #include "common/platform_info_util.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "runtime/subscriber/global_profiler.h"
 

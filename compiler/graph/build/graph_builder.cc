@@ -16,7 +16,7 @@
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/build/stream/stream_utils.h"
 #include "graph/build/stream/dynamic_stream_allocator.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/ge_context.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/passes/memory_conflict/mark_same_addr_pass.h"

@@ -15,7 +15,7 @@
 #include "common/dump/dump_manager.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/profiling/profiling_manager.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/file_constant_utils.h"
 #include "graph/ge_context.h"
 #include "common/model/external_allocator_manager.h"

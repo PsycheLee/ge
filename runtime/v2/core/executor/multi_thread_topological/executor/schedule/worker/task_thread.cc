@@ -9,7 +9,7 @@
 
 #include "task_thread.h"
 #include "framework/common/debug/ge_log.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace gert {
 TaskThread::TaskThread(std::string name, TaskThreadMode threadMode) : name_(name), thread_mode_(threadMode) {}

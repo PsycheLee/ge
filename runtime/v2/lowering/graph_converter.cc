@@ -29,7 +29,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "framework/runtime/gert_const_types.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "node_priority_calculator.h"
 #include "graph_builder/multi_stream/bg_event.h"
 #include "graph/fast_graph/edge.h"

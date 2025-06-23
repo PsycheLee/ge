@@ -23,7 +23,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "runtime/rt.h"
-#include "common/ge_call_wrapper.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {

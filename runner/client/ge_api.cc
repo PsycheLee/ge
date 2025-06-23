@@ -11,7 +11,7 @@
 #include <atomic>
 #include <iostream>
 #include <malloc.h>
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/plugin/datatype_util.h"
 #include "common/plugin/plugin_manager.h"
 #include "common/plugin/tbe_plugin_manager.h"

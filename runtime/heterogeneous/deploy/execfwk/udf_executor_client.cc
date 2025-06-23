@@ -12,7 +12,7 @@
 #include <regex>
 #include <sys/file.h>
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "common/config/configurations.h"
 #include "common/mem_grp/memory_group_manager.h"
 #include "common/subprocess/subprocess_manager.h"

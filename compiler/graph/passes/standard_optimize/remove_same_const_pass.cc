@@ -15,7 +15,7 @@
 
 #include "common/base64.h"
 #include "common/checker.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "graph/utils/node_utils.h"
 
 namespace ge {

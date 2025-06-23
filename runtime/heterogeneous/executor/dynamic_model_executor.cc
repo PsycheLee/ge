@@ -28,7 +28,7 @@
 #include "graph/manager/util/hcom_ome_util.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "proto/deployer.pb.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {

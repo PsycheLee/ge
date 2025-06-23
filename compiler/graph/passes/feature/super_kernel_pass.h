@@ -126,6 +126,8 @@ private:
 
   Status RefreshRcvList(const NodePtr dst_node, const uint32_t event_id, const bool just_refresh);
 
+  void SelectSkStreamId(const std::map<int64_t, std::vector<NodePtr>> &stream_super_nodes);
+
   std::vector<NodePtr> super_nodes_;
   std::set<std::string> super_nodes_set_;
   std::map<std::string, NodeIoInfo> super_nodes_info_;

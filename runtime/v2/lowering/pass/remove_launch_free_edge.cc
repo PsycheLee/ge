@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "remove_launch_free_edge.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "core/builder/node_types.h"
 #include "graph/utils/graph_dump_utils.h"
 #include "kernel/memory/memory_kernel.h"

@@ -9,7 +9,7 @@
 
 #include "common/preload/model/pre_davinci_model.h"
 #include "common/preload/model/pre_model_partition_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 #include "framework/common/taskdown_common.h"
 #include "common/preload/task_info/pre_generate_task_registry.h"
 

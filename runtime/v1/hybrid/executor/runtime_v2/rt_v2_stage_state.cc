@@ -15,7 +15,7 @@
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
-#include "common/ge_call_wrapper.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace gert {
 std::unique_ptr<StageState> StageState::Create(const ge::GeRootModelPtr &model) {
