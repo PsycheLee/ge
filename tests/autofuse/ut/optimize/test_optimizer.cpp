@@ -2121,7 +2121,7 @@ TEST_F(TestOptimizer, ConcatScoreFunc_concat_dim_dynamic) {
   std::string score_func;
   EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
   // 验证生成实际的函数
-  EXPECT_TRUE(score_func.find("schedule_result0_g0_tiling_data") != std::string::npos);
+  EXPECT_TRUE(score_func.find("graph0_result0_g0_tiling_data") != std::string::npos);
 }
 
 void Construct_Mul_Consumer_Struct_UT(ge::AscGraph &graph) {

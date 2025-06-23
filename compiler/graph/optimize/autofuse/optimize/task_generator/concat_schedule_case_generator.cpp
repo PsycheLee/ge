@@ -523,7 +523,7 @@ Status ConcatScoreFunctionGenerator::TryGetScoreByConstExpr(int32_t &score) {
 
 Status ConcatScoreFunctionGenerator::GenerateForUnaligned() {
   // 该模板必然为第0个result的第0个group
-  const auto &tiling_data = "tiling_data.schedule_result0_g0_tiling_data";
+  const auto &tiling_data = "tiling_data.graph0_result0_g0_tiling_data";
   std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
   for (const auto &size_var : graph_->GetAllSizeVar()) {
     if (!size_var->expr.IsConstExpr()) {
