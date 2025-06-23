@@ -264,7 +264,8 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
       return SUCCESS;
     }
     // torch data 没有任何轴或者node属性信息，直接跳过
-    if (BackendUtils::IsOutputNode(node) || node->GetType() == kScalarType || IsTorchDataType(node)) {
+    if (BackendUtils::IsOutputNode(node) || (node->GetType() == kScalarType) || IsTorchDataType(node) ||
+        (node->GetType() == kDataType && IsNextGatherNode(node))) {
       continue;
     }
     GE_ASSERT_SUCCESS(UpdateInvalidIndices(node, graph_invalid_axis_id));
@@ -334,7 +335,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
     GE_ASSERT_TRUE(sched_axis_it != node_attr->sched.axis.end());
     GELOGD("node %s %s sched_axis id %ld is del.", node->GetName().c_str(), node->GetType().c_str(), axis_id);
     node_attr->sched.axis.erase(sched_axis_it);  // 直接通过迭代器删除
-    if (BackendUtils::IsOutputNode(node)) {
+    if ((BackendUtils::IsOutputNode(node)) || (node->GetType() == kDataType && IsNextGatherNode(node))) {
       continue;
     }
 
@@ -380,7 +381,7 @@ inline Status RemoveInvalidAxis(AscGraph &asc_graph, const std::vector<int64_t> 
   }
   GE_ASSERT_SUCCESS(RemoveGraphInvalidAxis(asc_graph, graph_invalid_axis_id));
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
-    // torch data 没有任何轴或者node属性信息，直接跳过
+    // torch data 没有任何轴或者node属性信息，直接跳过； gather data在前面特殊处理了
     if (IsTorchDataType(node)) {
       continue;
     }
@@ -419,7 +420,7 @@ inline Status UpdateGatherDataAxis(const AscGraph &asc_graph, const NodePtr &nod
   data2_axis.clear();
   for (size_t i = 0U; i < gather_axis_size; ++i) {
     if (axis_index == i) {
-      data1_axis.push_back(static_cast<int64_t>(gather_axis_size));
+      data1_axis.push_back(gather_axis[i]);
       data2_axis.push_back(gather_axis[i]);
     } else if ((i > axis_index) && (i < axis_index + data2_axis_size)) {
       data2_axis.push_back(gather_axis[i]);
@@ -446,24 +447,84 @@ inline Status FindAndUpdateGatherData(const AscGraph &asc_graph) {
   return SUCCESS;
 }
 
-inline Status UpdateGatherAxisIndex(const AscGraph &asc_graph, const std::vector<int64_t> &graph_invalid_axis_id) {
+inline Status RemoveGatherInvalidAxisIndex(const AscGraph &asc_graph, const NodePtr &node,
+                                           const std::vector<int64_t> &graph_invalid_axis_id) {
+  AscTensorAttr *gather_output_attr = nullptr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, gather_output_attr));
+  const auto &gather_axis = gather_output_attr->axis;
+  auto gather_axis_size = gather_axis.size();
+  int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
+  GE_ASSERT_SUCCESS(asc_adapt::GetGatherAxis(node, gather_axis_index));
+  GE_ASSERT_TRUE(static_cast<size_t>(gather_axis_index) < gather_axis_size);
+
+  int64_t threshold = gather_axis[gather_axis_index];
+  int64_t cnt = std::count_if(graph_invalid_axis_id.begin(), graph_invalid_axis_id.end(),
+                              [threshold](int64_t val) { return val < threshold; });
+  GE_ASSERT_TRUE(gather_axis_index >= cnt);
+  GE_ASSERT_SUCCESS(asc_adapt::SetGatherAxis(node, gather_axis_index - cnt));
+  GELOGI("update gather(%s %s) axis index from %" PRId64 " to %" PRId64 " in graph %s.", node->GetName().c_str(),
+         node->GetType().c_str(), gather_axis_index, gather_axis_index - cnt, asc_graph.GetName().c_str());
+  return SUCCESS;
+}
+
+inline Status RemoveGatherDataInvalidAxis(const AscGraph &asc_graph, const NodePtr &node,
+                                          const std::vector<int64_t> &graph_invalid_axis_id) {
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(node, peer_out_nodes));
+  GE_ASSERT_TRUE(peer_out_nodes.size() == 2U);  // gather只有两个输入，data1和data2轴不一样
+  AscTensorAttr *gather_output_attr = nullptr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, gather_output_attr));
+  AscTensorAttr *data1_output_attr = nullptr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_out_nodes[0], data1_output_attr));
+  AscTensorAttr *data2_output_attr = nullptr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_out_nodes[1], data2_output_attr));
+  GELOGI("node %s %s before remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+         peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
+         asc_graph.GetName().c_str());
+  GELOGI("node %s %s before remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+         peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
+         asc_graph.GetName().c_str());
+
+  int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
+  GE_ASSERT_SUCCESS(asc_adapt::GetGatherAxis(node, gather_axis_index));
+  auto gather_replace_axis = gather_output_attr->axis[gather_axis_index];
+
+  for (auto it = graph_invalid_axis_id.begin(); it != graph_invalid_axis_id.end(); ++it) {
+    auto axis_id = *it;
+    auto axis_it1 = std::find(data1_output_attr->axis.begin(), data1_output_attr->axis.end(), axis_id);
+    if (axis_it1 != data1_output_attr->axis.end()) {
+      if (axis_id != gather_replace_axis) {
+        auto axis_idx = static_cast<int64_t>(std::distance(data1_output_attr->axis.begin(), axis_it1));
+        data1_output_attr->axis.erase(data1_output_attr->axis.begin() + axis_idx);
+        data1_output_attr->repeats.erase(data1_output_attr->repeats.begin() + axis_idx);
+        data1_output_attr->strides.erase(data1_output_attr->strides.begin() + axis_idx);
+      }
+    }
+    auto axis_it2 = std::find(data2_output_attr->axis.begin(), data2_output_attr->axis.end(), axis_id);
+    if (axis_it2 != data2_output_attr->axis.end()) {
+      auto axis_idx = static_cast<int64_t>(std::distance(data2_output_attr->axis.begin(), axis_it2));
+      data2_output_attr->axis.erase(data2_output_attr->axis.begin() + axis_idx);
+      data2_output_attr->repeats.erase(data2_output_attr->repeats.begin() + axis_idx);
+      data2_output_attr->strides.erase(data2_output_attr->strides.begin() + axis_idx);
+    }
+  }
+  GELOGI("node %s %s after  remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+         peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
+         asc_graph.GetName().c_str());
+  GELOGI("node %s %s after  remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+         peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
+         asc_graph.GetName().c_str());
+  return SUCCESS;
+}
+
+inline Status RemoveGatherInvalidAxis(const AscGraph &asc_graph, const std::vector<int64_t> &graph_invalid_axis_id) {
+  if (graph_invalid_axis_id.empty()) {
+    return SUCCESS;
+  }
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     if (node->GetType() == kGatherType) {
-      AscTensorAttr *gather_output_attr = nullptr;
-      GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, gather_output_attr));
-      const auto &gather_axis = gather_output_attr->axis;
-      auto gather_axis_size = gather_axis.size();
-      int64_t gather_axis_index = std::numeric_limits<int64_t>::max();
-      GE_ASSERT_SUCCESS(asc_adapt::GetGatherAxis(node, gather_axis_index));
-      GE_ASSERT_TRUE(static_cast<size_t>(gather_axis_index) < gather_axis_size);
-
-      int64_t threshold = gather_axis[gather_axis_index];
-      int64_t cnt = std::count_if(graph_invalid_axis_id.begin(), graph_invalid_axis_id.end(),
-                                  [threshold](int64_t val) { return val < threshold; });
-      GE_ASSERT_TRUE(gather_axis_index >= cnt);
-      GE_ASSERT_SUCCESS(asc_adapt::SetGatherAxis(node, gather_axis_index - cnt));
-      GELOGI("update gather(%s %s) axis index from %" PRId64 " to %" PRId64 ".", node->GetName().c_str(),
-             node->GetType().c_str(), gather_axis_index, gather_axis_index - cnt);
+      GE_ASSERT_SUCCESS(RemoveGatherInvalidAxisIndex(asc_graph, node, graph_invalid_axis_id));
+      GE_ASSERT_SUCCESS(RemoveGatherDataInvalidAxis(asc_graph, node, graph_invalid_axis_id));
     }
   }
   return SUCCESS;
@@ -475,8 +536,8 @@ inline Status GetAndRemoveInvalidAxis(AscGraph &asc_graph) {
   // 2、获取无效轴
   std::vector<int64_t> graph_invalid_axis_id;
   GE_ASSERT_SUCCESS(GetInvalidAxis(asc_graph, graph_invalid_axis_id));
-  // 3、根据需要删除的无效轴处理gather的替换轴index
-  GE_ASSERT_SUCCESS(UpdateGatherAxisIndex(asc_graph, graph_invalid_axis_id));
+  // 3、根据需要删除的无效轴处理gather的替换轴index和gather data
+  GE_ASSERT_SUCCESS(RemoveGatherInvalidAxis(asc_graph, graph_invalid_axis_id));
   // 4、删除和刷新无效轴（使用 std::greater<int64_t> 作为比较器，实现从大到小的排序，删除轴后，剩余轴进行刷轴要从大到小开始刷）
   std::sort(graph_invalid_axis_id.begin(), graph_invalid_axis_id.end(), std::greater<int64_t>());
   GE_ASSERT_SUCCESS(RemoveInvalidAxis(asc_graph, graph_invalid_axis_id));
