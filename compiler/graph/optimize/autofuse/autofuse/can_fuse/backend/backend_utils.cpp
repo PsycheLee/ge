@@ -1525,7 +1525,8 @@ Status BackendUtils::DumpAscGraph(const NodePtr &node) {
   if (node->GetType() == kAscBackendType) {
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(GetNodeFusedGraph(node, graph));
-    GELOGD("\n  ascgraph name:(%s)", graph->GetName().c_str());
+    GELOGD("\n  ascgraph name:(%s), node name:(%s), node type:(%s)", graph->GetName().c_str(), node->GetName().c_str(),
+           node->GetType().c_str());
     for (const auto &asc_node : graph->GetAllNodes()) {
       auto asc_node_op_desc = asc_node->GetOpDesc();
       GE_ASSERT_NOTNULL(asc_node_op_desc);

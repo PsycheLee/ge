@@ -97,7 +97,6 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph()), node));
       GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
-      AutofuseUtils::DumpGraphToOnnx(*fused_graph, kPostProcessDir, node->GetName() + "_" + proc_name + "_after");
       GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
       BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {

@@ -40,34 +40,11 @@ const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
 const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
 const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
 const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
-const char_t *const kExperimentalAutofusionDumpOriginGraph = "experimental_autofusion_dump_origin_graph";
 
 enum class DumpGraphLevel:int64_t {
   kDumpGraphLevel1 = 1,
 };
 } // namespace
-
-bool NeedDumpOriginGraphOrPostProcessGraph(const std::string &suffix, const std::string &dump_name) {
-  char_t dump_origin_graph_str[MMPA_MAX_PATH] = {'\0'};
-  const int32_t res = mmGetEnv(kExperimentalAutofusionDumpOriginGraph, &(dump_origin_graph_str[0U]),
-                               static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (res != EN_OK) {
-    if (dump_name == kCanFuseDir) {
-      return suffix.find(kCanFuseOrigin) == std::string::npos;
-    } else {
-      return suffix.find(kGeFallBack) != std::string::npos || suffix.find(kCompleteAscIoIndex) != std::string::npos;
-    }
-  }
-  const int64_t dump_origin_graph = std::strtol(dump_origin_graph_str, nullptr, kBaseOfIntegerValue);
-  if (dump_origin_graph == 1) {
-    return true;
-  }
-  if (dump_name == kCanFuseDir) {
-    return suffix.find(kCanFuseOrigin) == std::string::npos;
-  } else {
-    return suffix.find(kGeFallBack) != std::string::npos || suffix.find(kCompleteAscIoIndex) != std::string::npos;
-  }
-}
 
 bool IsStrNotNum(const std::string &val) {
   return std::any_of(val.begin(), val.end(), [](char c) { return !isdigit(c); });
@@ -155,12 +132,6 @@ std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name)
 void AutofuseUtils::DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const std::string &module_name,
                                     const std::string &suffix) {
   if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
-    return;
-  }
-
-  // 1.canfuse阶段默认不dump节点融合前后的原图
-  // 2.后处理阶段默认只dump ge_fallback和complete_asc_io_index的图
-  if (!NeedDumpOriginGraphOrPostProcessGraph(suffix, module_name)) {
     return;
   }
 

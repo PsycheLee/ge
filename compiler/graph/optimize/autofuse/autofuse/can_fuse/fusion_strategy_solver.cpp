@@ -388,6 +388,11 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
       GELOGI("===== fusion complete (%u iterations) =====", i + 1U);
       break;
     }
+
+    if (i < max_fuse_rounds - 1U) {
+      AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i));
+      AutofuseUtils::DumpGraphToOnnx(*graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i));
+    }
   }
 
   AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "AfterCanFuse" + suffix);

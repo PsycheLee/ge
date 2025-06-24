@@ -97,13 +97,10 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GE_ASSERT_NOTNULL(new_node);
   GELOGI("AscBackendGraphFuse: merged asc graph: %s, parent node: %s(%s).", merged_graph->GetName().c_str(),
          new_node->GetNamePtr(), new_node->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*merged_graph, kCanFuseDir, new_node->GetName() + "_CanFuseLoopMerge");
 
   GELOGI("AscBackendGraphFuse: after fuse fusedAscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
          origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*origin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
-                                 "_CanFuseFusedAscBackendInnerAfter");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
@@ -726,10 +723,8 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
   GE_ASSERT_NOTNULL(to_be_merged_subgraph);
   GELOGI("AscBackendGraphFuse: before merge AscBackend node graph1: %s, parent node: %s(%s).",
          merged_subgraph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*merged_subgraph, kCanFuseDir, node1->GetName() + "_CanFuseFusedAscBackend");
   GELOGI("AscBackendGraphFuse: before merge AscBackend node graph2: %s, parent node: %s(%s).",
          to_be_merged_subgraph->GetName().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*to_be_merged_subgraph, kCanFuseDir, node2->GetName() + "_CanFuseFusedAscBackend");
 
   // 获取两个FuseAscBackendNode字图里面的AscBackendNode再次融合的可能,在merge前做，merge后状态会改变
   std::set<std::pair<NodePtr, NodePtr>> fuse_possibility_map;
@@ -879,10 +874,7 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GELOGI("AscBackendGraphFuse: after fuse origin graph: %s, fuse node: %s(%s) and %s(%s) to %s(%s).",
          origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str());
-  AutofuseUtils::DumpGraphToOnnx(*origin_graph, kCanFuseDir, node1->GetName() + "_and_" + node2->GetName() +
-                                 "_CanFuseOriginAfter");
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
-  AutofuseUtils::DumpGraphToOnnx(*merged_graph, kCanFuseDir, new_node->GetName() + dump_name);
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
   GELOGD("dump merged node:%s(%s) asc subgraph info:", new_node->GetNamePtr(), new_node->GetType().c_str());
