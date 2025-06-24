@@ -37,11 +37,11 @@ protected:
     void SetUp() override{}
     void TearDown() override{}
     template<ge::DataType T>
-    void CreateGraph(ge::AscGraph &graph) {
+    void CreateGraph(ge::AscGraph &graph, Expression &s0, Expression &s1, Expression &s2) {
         ge::Expression One = ge::Symbol(1);
-        auto s0 = graph.CreateSizeVar("s0");
-        Expression s1 = graph.CreateSizeVar("s1");
-        Expression s2 = graph.CreateSizeVar("s2");
+        s0 = graph.CreateSizeVar("s0");
+        s1 = graph.CreateSizeVar("s1");
+        s2 = graph.CreateSizeVar("s2");
 
         auto z0 = graph.CreateAxis("z0", s0);
         auto zo = graph.CreateAxis("zo", s1 + s2);
@@ -66,6 +66,7 @@ protected:
         *load1.y.axis = {z0.id, zo_s_0.id};
         *load1.y.repeats = {s0, s1};
         *load1.y.strides = {s1, One};
+        *load1.y.vectorized_axis = {z0.id, zo.id};
 
         broadcast.x = {load1.y};
         broadcast.attr.sched.axis = {z0.id, zo.id};
@@ -73,6 +74,7 @@ protected:
         *broadcast.y.axis = {z0.id, zo.id};
         *broadcast.y.repeats = {s0, s1 + s2};
         *broadcast.y.strides = {s1+s2, One};
+        *broadcast.y.vectorized_axis = {z0.id, zo.id};
 
         store.x = broadcast.y;
         store.attr.sched.axis = {z0.id, zo.id};
@@ -87,6 +89,17 @@ protected:
         *y.y.axis = {z0.id, zo.id};
         *y.y.repeats = {s0, s1 + s2};
         *y.y.strides = {s1 + s2, One};
+        ge::Expression Zero = ge::Symbol(0);
+        for (auto node : graph.GetAllNodes()) {
+            if (node->GetType() == "Data" || node->GetType() == "Output") {
+                continue;
+            }
+            if (node->GetType() == "Load") {
+                node->outputs[0].attr.vectorized_strides = {s1, Zero};
+            } else {
+                node->outputs[0].attr.vectorized_strides = {s1, One};
+            }
+        }
     }
 
     template<ge::DataType T>
@@ -161,23 +174,18 @@ protected:
 };
 
 /**
- * @tc.name:CalcBroadCastTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
+ * @tc.name:CalcBroadCastTmpSize_NeedExtrabufErr
  * @tc.number: CalcBroadCastTmpSize_Test_001
  * @tc.desc: Test when node is valid then CalcBroadCastTmpSize returns correct size
  */
-TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
+TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufFalse)
 {
-    ge::SizeVar s0(ge::Symbol("s0"));
-    ge::SizeVar s1(ge::Symbol("s1"));
-    ge::SizeVar s2(ge::Symbol("s2"));
-
-    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
-
     ge::AscGraph graph("test");
-    ge::ascir_op::Data x("x", graph);
-    std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
+    Expression s0;
+    Expression s1;
+    Expression s2;
+    CreateGraph<ge::DT_FLOAT>(graph, s0, s1, s2);
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("broadcast");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcBroadCastTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
     ASSERT_EQ(result[0]->size, ge::Symbol(8192));
@@ -185,18 +193,24 @@ TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_ShouldReturnCorrectSize_Wh
 }
 
 /**
- * @tc.name:CalcBroadCastTmpSize_NeedExtrabufErr
+ * @tc.name:CalcBroadCastTmpSize_NeedExtrabufU8
  * @tc.number: CalcBroadCastTmpSize_Test_002
  * @tc.desc: Test when node is valid then CalcBroadCastTmpSize returns correct size
  */
-TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufFalse)
+TEST_F(CalcBroadCastTmpSizeTest, CalcBroadCastTmpSize_NeedExtrabufU8)
 {
     ge::AscGraph graph("test");
-    CreateGraph<ge::DT_FLOAT>(graph);
+    Expression s0;
+    Expression s1;
+    Expression s2;
+    CreateGraph<ge::DT_UINT8>(graph, s0, s1, s2);
     std::shared_ptr<ge::AscNode> node = graph.FindNode("broadcast");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcBroadCastTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+    Expression input_size = ge::Symbol(32) * sym::Ceiling(sym::Rational(1, 16) * s0);
+    Expression output_size = ge::Symbol(32) * sym::Ceiling(ge::Symbol(2) * sym::Ceiling((s1+s2) * sym::Rational(1, 32)) * s0);
+    Expression tmp_size = sym::Min(ge::Symbol(65312), input_size + output_size + ge::Symbol(8192));
+    ASSERT_EQ(result[0]->size, tmp_size);
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 

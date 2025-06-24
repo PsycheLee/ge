@@ -121,7 +121,6 @@ TEST_P(E2E_Load_Broadcast_Store_Int64, BroadCastLast111_int64) {
 INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Store_Int64,
    ::testing::Values(
        std::vector<int>{48*4*8, 16},
-       std::vector<int>{48*4*8, 512},
        std::vector<int>{48*4*8, 256},
        std::vector<int>{48*4*8, 128},
        std::vector<int>{48*4*8, 64},

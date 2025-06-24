@@ -33,19 +33,30 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &n
     uint64_t vectorized_axis_id = node_outputs[0].attr.vectorized_axis[i];
     ge::Expression size_exp = attr->axis[vectorized_axis_id]->size;
     if (i == node_outputs[0].attr.vectorized_strides.size() - 1) {
-      constexpr int32_t align_size = 8;
+      const int32_t align_size = 32 / ge::GetSizeByDataType(node_outputs[0].attr.dtype);
       size_exp = sym::Align(size_exp, align_size);
     }
 
-    if (node_outputs[0].attr.vectorized_strides[i] == ge::Symbol(0) &&
-        node_inputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
-      a_axis_size = sym::Mul(a_axis_size, size_exp);
-    } else {
+    if (node_outputs[0].attr.vectorized_strides[i] != ge::Symbol(0) &&
+        node_inputs[0].attr.vectorized_strides[i] == ge::Symbol(0)) {
       b_axis_size = sym::Mul(b_axis_size, size_exp);
+    } else {
+      a_axis_size = sym::Mul(a_axis_size, size_exp);
     }
   }
-  total_size = sym::Mul(sym::Mul(a_axis_size, b_axis_size),
-    ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) + total_size;
+  if (node_inputs[0].attr.dtype == ge::DT_UINT8 || node_inputs[0].attr.dtype == ge::DT_INT8) {
+    constexpr uint32_t align_size = 16;
+    constexpr uint32_t half_size = 2;
+    // when input is u8/s8, we need to cast input before calc and cast to output after calc,
+    // so the tmp_buffer size need to be the sum of input_size and output_size and 8192
+    auto input_aligned_size = sym::Mul(sym::Align(a_axis_size, align_size), ge::Symbol(half_size));
+    auto output_aligned_size =
+      sym::Mul(sym::Align(sym::Mul(a_axis_size, b_axis_size), align_size), ge::Symbol(half_size));
+    total_size = input_aligned_size + output_aligned_size + total_size;
+  } else {
+    total_size = sym::Mul(sym::Mul(a_axis_size, b_axis_size),
+      ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) + total_size;
+  }
   return GetTmpBuffer(total_size);
 }
 
@@ -54,6 +65,13 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
   constexpr size_t dim_three = 3U;
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
+  if (node_inputs.Size() == 0 || node_inputs[0].attr.vectorized_strides.empty()) {
+    return false;
+  }
+  auto data_type = node_inputs[0].attr.dtype;
+  if (node_inputs[0].attr.vectorized_strides.back() == 0 && (data_type == ge::DT_UINT8 || data_type == ge::DT_INT8)) {
+    return true;
+  }
   if (!(node_outputs[0].attr.vectorized_axis.size() >= dim_three &&
     node_outputs[0].attr.vectorized_axis.size() == node_inputs[0].attr.vectorized_axis.size()) ||
     node_inputs[0].attr.vectorized_strides.back() != 0) {

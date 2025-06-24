@@ -322,23 +322,16 @@ inline __aicore__ void BroadcastWithCast(const LocalTensor<T> &dst, const LocalT
   LocalTensor<half> dup_tmp = tmp_buf.template ReinterpretCast<half>();
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     uint32_t inner_offset = src_z == 0 ? 1 : src_z;
-    uint32_t dst_inner_offset = dst_k * inner_offset;
-    AscendC::Cast(dup_tmp, src, AscendC::RoundMode::CAST_NONE, dst_inner_offset);
-    AscendC::PipeBarrier<PIPE_V>();
-    for (int i = 0; i < dst_m; i++) {
-      AscendC::Cast(dst[i * dst_inner_offset], dup_tmp, AscendC::RoundMode::CAST_NONE, dst_inner_offset);
-    }
+    constexpr uint32_t kRatio = sizeof(uint16_t) / sizeof(T);
+    uint32_t dst_inner_offset = dst_k * inner_offset / kRatio;
+    LocalTensor<uint16_t> src_tmp = src.template ReinterpretCast<uint16_t>();
+    LocalTensor<uint16_t> dst_tmp = dst.template ReinterpretCast<uint16_t>();
+    BroadcastFirstDim(dst_tmp, src_tmp, src_m, dst_inner_offset, 0, dst_m, dst_inner_offset, 0, tmp_buf);
   } else if (src_k == 1 && src_m == dst_m) {
     if (src_z == 0) {
-      AscendC::Cast(dup_tmp, src, AscendC::RoundMode::CAST_NONE, src_m);
-      AscendC::PipeBarrier<PIPE_V>();
-      auto offset = KernelUtils::BlkAlign<half>(src_m);
-      for (int i = 0; i < src_m; i++) {
-        AscendC::Duplicate(dup_tmp[offset], dup_tmp.GetValue(i), dst_k);
-        AscendC::PipeBarrier<PIPE_V>();
-        AscendC::Cast(dst[i * dst_k], dup_tmp[offset], AscendC::RoundMode::CAST_NONE, dst_k);
-        AscendC::PipeBarrier<PIPE_V>();
-      }
+      const uint32_t dst_shape[2] { dst_m, dst_k };
+      const uint32_t src_shape[2] { src_m, src_k };
+      AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
     } else {
       const uint8_t scalar = 0.0;
       const uint32_t dst_shape[2] { dst_k, dst_z };
@@ -359,6 +352,78 @@ inline __aicore__ void BroadcastWithCast(const LocalTensor<T> &dst, const LocalT
   }
 }
 
+inline __aicore__ void BroadcastInt64LastDim(
+  const LocalTensor<int32_t> &dst_int32, const LocalTensor<int32_t> &src_int32,
+  const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m,
+  const uint32_t dst_k, const uint32_t dst_z, LocalTensor<int32_t> &calc_buf, const uint32_t last_dim_stride = 1) {
+  constexpr uint32_t ONE_LOOP_CALC_NUM = 2;
+  auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+  AscendC::SetMaskNorm();
+  const uint32_t loop_cnt = src_m / ONE_LOOP_CALC_NUM;
+  uint32_t calc_buf_offset = 0;
+  constexpr uint32_t one_loop_offset = ONE_BLK_SIZE / sizeof(int32_t);
+  uint32_t src_offset = 0;
+  for (uint32_t loop = 0; loop < loop_cnt; loop++) {
+    int32_t calc_element_1 = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0x55);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element_1, MASK_PLACEHOLDER, 1, 1, 0);
+    int32_t calc_element_2 = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0xaa);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element_2, MASK_PLACEHOLDER, 1, 1, 0);
+    calc_buf_offset += one_loop_offset;
+    int32_t calc_element_3 = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0x55);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element_3, MASK_PLACEHOLDER, 1, 1, 0);
+    int32_t calc_element_4 = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0xaa);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element_4, MASK_PLACEHOLDER, 1, 1, 0);
+    calc_buf_offset += one_loop_offset;
+  }
+  const uint32_t remain_cnt = src_m - loop_cnt * ONE_LOOP_CALC_NUM;
+  if (remain_cnt != 0) {
+    int32_t calc_element = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0x55);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element, MASK_PLACEHOLDER, 1, 1, 0);
+    int32_t calc_element_2 = src_int32.GetValue(src_offset++);
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    AscendC::SetVectorMask<int32_t, MaskMode::NORMAL>(0, 0xaa);
+    AscendC::Duplicate<int32_t, false>(calc_buf[calc_buf_offset], calc_element_2, MASK_PLACEHOLDER, 1, 1, 0);
+  }
+  AscendC::PipeBarrier<PIPE_V>();
+  AscendC::SetMaskCount();
+  constexpr uint32_t RATIAO = sizeof(int64_t) / sizeof(int32_t);
+  const uint32_t calc_cnt = dst_k * RATIAO;
+  AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(calc_cnt);
+  AscendC::CopyRepeatParams repeat_params {1, 0, uint16_t(dst_k * sizeof(int64_t) / ONE_BLK_SIZE), 1};
+  const uint32_t max_repeat_count = src_m / MAX_REPEAT_TIMES;
+  const uint32_t dst_stride = MAX_REPEAT_TIMES * calc_cnt;
+  constexpr uint32_t src_stride = MAX_REPEAT_TIMES * ONE_BLK_SIZE / sizeof(int32_t);
+  uint32_t buf_offset = 0;
+  uint32_t dst_offset = 0;
+  for (uint32_t rpt_time = 0; rpt_time < max_repeat_count; rpt_time++) {
+    AscendC::Copy<int32_t, false>(dst_int32[dst_offset], calc_buf[buf_offset],
+      MASK_PLACEHOLDER, MAX_REPEAT_TIMES, repeat_params);
+    dst_offset += dst_stride;
+    buf_offset += src_stride;
+  }
+  uint32_t tail_rpt_times = src_m - max_repeat_count * MAX_REPEAT_TIMES;
+  if (tail_rpt_times > 0) {
+    AscendC::Copy<int32_t, false>(dst_int32[dst_offset], calc_buf[buf_offset],
+      MASK_PLACEHOLDER, tail_rpt_times, repeat_params);
+  }
+}
+
 template <typename T>
 inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTensor<T> &src,
   const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m,
@@ -368,59 +433,51 @@ inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTens
   }
   LocalTensor<int32_t> dst_int32 = dst.template ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src_int32 = src.template ReinterpretCast<int32_t>();
-  const uint32_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
-  uint32_t kRatio = sizeof(T) / sizeof(int32_t);
+  constexpr uint32_t kRatio = sizeof(T) / sizeof(int32_t);
   uint32_t inner_offset = src_z == 0 ? 1 : src_z;
   uint32_t dst_inner_offset = dst_k * inner_offset * kRatio;
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
-    if (src_z == 0) {
-      const uint32_t dst_shape[2] { dst_m, dst_k * kRatio};
-      const uint32_t src_shape[2] { src_m, src_k * kRatio};
-      AscendC::Broadcast<int32_t, 2, 0>(dst_int32, src_int32, dst_shape, src_shape, tmp_buf);
-    } else {
-      for (int i = 0; i < dst_m; i++) {
-        DataCopy(dst_int32[i * dst_inner_offset], src_int32, dst_inner_offset);
-      }
-    }
+    BroadcastFirstDim(dst_int32, src_int32, src_m, dst_inner_offset, 0, dst_m, dst_inner_offset, 0, tmp_buf);
   } else if (src_k == 1 && src_m == dst_m) {
     if (src_z == 0) {  // (A,1) -> (A,B)
-      if constexpr (AscendC::IsSameType<T, int64_t>::value) {
-        for (int i = 0; i < src_m; i++) {
-          Duplicate(dst[i * dst_k], src.GetValue(i), dst_k, tmp_buf);
-        }
-      } else {
-        LocalTensor<int64_t> tmp_src = src.template ReinterpretCast<int64_t>();
-        LocalTensor<int64_t> tmp_dst = dst.template ReinterpretCast<int64_t>();
-        for (int i = 0; i < src_m; i++) {
-          Duplicate(tmp_dst[i * dst_k], tmp_src.GetValue(i), dst_k, tmp_buf);
-        }
+      const uint32_t buf_max_calc_num = tmp_buf.GetSize() * sizeof(uint8_t) / ONE_BLK_SIZE;
+      LocalTensor<int32_t> calc_buf = tmp_buf.template ReinterpretCast<int32_t>();
+      uint32_t buf_loop_cnt = src_m * src_k / buf_max_calc_num;
+      uint32_t src_offset = 0;
+      uint32_t dst_offset = 0;
+      const uint32_t dst_stride = buf_max_calc_num * dst_inner_offset;
+      const uint32_t src_stride = buf_max_calc_num * kRatio;
+      for (uint32_t loop_idx = 0; loop_idx < buf_loop_cnt; loop_idx++) {
+        BroadcastInt64LastDim(dst_int32[dst_offset], src_int32[src_offset], buf_max_calc_num, src_k, src_z,
+          buf_max_calc_num, dst_k, dst_z, calc_buf, last_dim_stride);
+        dst_offset += dst_stride;
+        src_offset += src_stride;
       }
+      const uint32_t tail_calc_num = src_m - buf_loop_cnt * buf_max_calc_num;
+      if (tail_calc_num != 0) {
+        BroadcastInt64LastDim(dst_int32[dst_offset], src_int32[src_offset], tail_calc_num, src_k, src_z,
+          tail_calc_num, dst_k, dst_z, calc_buf, last_dim_stride);
+      }
+      AscendC::SetMaskNorm();
+      AscendC::ResetMask();
     } else {  // (A,1,C) -> (A,B,C)
       uint32_t dst_offset = 0;
       uint32_t src_offset = 0;
+      const uint32_t src_inner_offset = inner_offset * kRatio;
       for (int i = 0; i < src_m; i++) {
         const uint32_t dst_shape[2] { dst_k, dst_z * kRatio};
         const uint32_t src_shape[2] { src_k, src_z * kRatio};
         AscendC::Broadcast<int32_t, 2, 0>(dst_int32[dst_offset], src_int32[src_offset], dst_shape, src_shape, tmp_buf);
         dst_offset += dst_inner_offset;
-        src_offset += inner_offset * kRatio;
+        src_offset += src_inner_offset;
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    if constexpr (AscendC::IsSameType<T, int64_t>::value) {
-      const T scalarVlue = src.GetValue(0);
-      auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
-      AscendC::SetFlag<HardEvent::S_V>(event_id);
-      AscendC::WaitFlag<HardEvent::S_V>(event_id);
-      Duplicate(dst[0], scalarVlue, dst_m * dst_k, tmp_buf);
-    } else {
-      const T scalarVlue = src.template ReinterpretCast<int64_t>().GetValue(0);
-      auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
-      AscendC::SetFlag<HardEvent::S_V>(event_id);
-      AscendC::WaitFlag<HardEvent::S_V>(event_id);
-      LocalTensor<int64_t> tmp_dst = dst.template ReinterpretCast<int64_t>();
-      Duplicate(tmp_dst, scalarVlue, dst_m * dst_k, tmp_buf);
-    }
+    const T scalarVlue = src.GetValue(0);
+    auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+    AscendC::SetFlag<HardEvent::S_V>(event_id);
+    AscendC::WaitFlag<HardEvent::S_V>(event_id);
+    Duplicate(dst, scalarVlue, dst_m * dst_k, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
