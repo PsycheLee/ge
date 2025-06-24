@@ -203,12 +203,6 @@ std::string DurationGenCommonCode() {
     "  }\n" \
     "\n" \
     "  DurationManager() {\n" \
-    "    const char* env = std::getenv(\"experimental_enable_att_profiling\");\n" \
-    "    if (env != nullptr) {\n" \
-    "      duration_open_now_ = true;\n" \
-    "    } else {\n" \
-    "      duration_open_now_ = false;\n" \
-    "    }\n" \
     "    for (uint32_t index = 0U; index < static_cast<uint32_t>(TILING_FUNC_DURATION_MAX); index++) {\n" \
     "      AddDuration(index, g_duration_def[index].name);\n" \
     "    }\n" \
@@ -296,7 +290,7 @@ std::string DurationGenCommonCode() {
     "  }\n" \
     "private:\n";
 
-    code += "  bool duration_open_now_ = false;\n";
+    code += "  bool duration_open_now_ = true;\n";
     code +=
     "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \
     "  std::vector<IterInfo> iter_infos_;\n" \

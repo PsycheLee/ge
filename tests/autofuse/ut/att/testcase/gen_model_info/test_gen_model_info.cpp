@@ -515,12 +515,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFunc) {
 }
 
 TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
-  setenv("experimental_autofusion_att_tiling_algorithm", "HighPerf", 1);
-  setenv("experimental_autofusion_att_max_iter_num", "100", 1);
-  setenv("experimental_autofusion_att_solution_accuracy_level", "0", 1);
-  setenv("experimental_autofusion_att_ub_ratio", "80", 1);
-  setenv("experimental_autofusion_att_ub_threshold", "20", 1);
-  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf;--att_accuracy_level=0;--att_ub_threshold=20;", 1);
   ge::AscGraph graph("graph");
   FusedParsedScheduleResult all_model_infos;
   std::map<std::string, std::string> options;
@@ -536,12 +531,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
   options.emplace("enable_score_func", "1");
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
-  unsetenv("experimental_autofusion_att_tiling_algorithm");
-  unsetenv("experimental_autofusion_att_max_iter_num");
-  unsetenv("experimental_autofusion_att_solution_accuracy_level");
-  unsetenv("experimental_autofusion_att_ub_ratio");
-  unsetenv("experimental_autofusion_att_ub_threshold");
-  unsetenv("experimental_autofusion_att_enable_score_func");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestGenModelInfo, ModelInfoParser) {
@@ -740,8 +730,7 @@ TEST_F(TestGenModelInfo, ModelInfoParserForMatMulApiTiling) {
             std::string::npos);
 }
 TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
-  setenv("experimental_autofusion_att_solution_accuracy_level", "1", 1);
-  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1;--att_enable_small_shape_strategy=true", 1);
   ge::AscGraph graph("graph");
   FusedParsedScheduleResult all_model_infos;
   std::map<std::string, std::string> options;
@@ -755,14 +744,13 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   std::string tiling_func;
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
-  unsetenv("experimental_autofusion_att_solution_accuracy_level");
-  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
 {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
-  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   std::vector<ge::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -794,7 +782,7 @@ TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
   oss << tiling_func;
   oss.close();
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
-  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 

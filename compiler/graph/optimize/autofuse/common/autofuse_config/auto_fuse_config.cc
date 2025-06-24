@@ -49,24 +49,18 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
   constexpr int64_t kMaxUbThreshold = 100;
   constexpr int64_t kMaxCorenumThreshold = 100;
   AutoFuseConfigValue<std::string> tiling_algorithm_config_val(std::string("HighPerf"),
-    std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf"), std::string("Golden")}));
-  AutoFuseConfigValue<int64_t> max_iter_num_config_val(100L, std::vector<int64_t>({1, kMaxIterNum}));
+    std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf")}));
   AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(0L, std::vector<int64_t>({0, 1}));
-  AutoFuseConfigValue<int64_t> ub_ratio_config_val(50L, std::vector<int64_t>({0, kMaxUbRatio}));
-  AutoFuseConfigValue<int64_t> enable_small_shape_strategy_config_val(0L, std::vector<int64_t>({0, 1}));
-  AutoFuseConfigValue<int64_t> enable_multicore_ub_tradeoff_val(0L, std::vector<int64_t>({0, 1}));
+  AutoFuseConfigValue<std::string> enable_small_shape_strategy_config_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+  AutoFuseConfigValue<std::string> enable_multicore_ub_tradeoff_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
   AutoFuseConfigValue<int64_t> ub_threshold_config_val(20L, std::vector<int64_t>({0, kMaxUbThreshold}));
   AutoFuseConfigValue<int64_t> corenum_threshold_config_val(80L, std::vector<int64_t>({0, kMaxCorenumThreshold}));
-  AutoFuseConfigValue<int64_t> enable_score_func_config_val(0L, std::vector<int64_t>({0, 1}));
+  AutoFuseConfigValue<std::string> att_profiling_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
 
   // 解析具体的配置
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm_config_val, tiling_algorithm, set_env_tiling_algorithm));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttSolutionAccuracyLevel,
     solution_accuracy_level_config_val, solution_accuracy_level, set_env_solution_accuracy_level));
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttMaxIterNum,
-    max_iter_num_config_val, max_iter_num, set_env_max_iter_num));
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttUbRatio,
-    ub_ratio_config_val, ub_ratio, set_env_ub_ratio));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnableSmallShapeStrategy,
     enable_small_shape_strategy_config_val, enable_small_shape_strategy, set_env_enable_small_shape_strategy));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttUbThreshold,
@@ -75,8 +69,8 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
       corenum_threshold_config_val, corenum_threshold, set_env_corenum_threshold));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
       enable_multicore_ub_tradeoff_val, enable_multicore_ub_tradeoff, set_env_enable_multicore_ub_tradeoff));
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnableScoreFunc,
-      enable_score_func_config_val, enable_score_func, set_env_enable_score_func));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttProfiling,
+                              att_profiling_val, att_profiling, set_env_att_profiling));
   return SUCCESS;
 }
 
@@ -84,15 +78,14 @@ Status AttStrategyConfig::Init(const std::string &path) {
   // TTODO 由于当前前端未配置Option，当前不支持ini类型的解析
   AutoFuseIniConfigParser init_config_parser(path);
   auto ini_configs = init_config_parser.Parse();
-  AutoFuseEnvConfigParser env_config_parser({kExperimentalAutofusionAttTilingAlgorithm,
-                                             kExperimentalAutofusionAttMaxIterNum,
-                                             kExperimentalAutofusionAttSolutionAccuracyLevel,
-                                             kExperimentalAutofusionAttUbRatio,
+  AutoFuseEnvConfigParser env_config_parser({},
+                                            {kExperimentalAutofusionAttTilingAlgorithm,
                                              kExperimentalAutofusionAttUbThreshold,
                                              kExperimentalAutofusionAttCorenumThreshold,
                                              kExperimentalAutofusionAttEnableSmallShapeStrategy,
                                              kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
-                                             kExperimentalAutofusionAttEnableScoreFunc});
+                                             kExperimentalAutofusionAttSolutionAccuracyLevel,
+                                             kExperimentalAutofusionAttProfiling});
   auto env_configs = env_config_parser.Parse();
   if (ini_configs.empty() && env_configs.empty()) {
     GELOGI("No configs found, use default configs");
@@ -106,11 +99,11 @@ Status AttStrategyConfig::Init(const std::string &path) {
     merged_configs[env_config.first] = env_config.second;
   }
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
-  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
-  kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttMaxIterNum,
-  max_iter_num, kExperimentalAutofusionAttUbRatio, ub_ratio, kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold, 
-  corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy, kExperimentalAutofusionAttEnableMulticoreUBTradeoff, 
-   enable_multicore_ub_tradeoff, kExperimentalAutofusionAttEnableScoreFunc, enable_score_func);
+
+  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d], [%s=%s], [%s=%s], [%s=%s]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
+  kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold,
+  corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy.c_str(), kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
+   enable_multicore_ub_tradeoff.c_str(), kExperimentalAutofusionAttProfiling, att_profiling.c_str());
   return SUCCESS;
 }
 }  // namespace ge

@@ -1031,7 +1031,7 @@ TEST_F(TestApiTilingGen, gen_transpose0123_api_tiling_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
-  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -1097,7 +1097,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_softmax");
-  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
@@ -1130,7 +1130,7 @@ TEST_F(TestApiTilingGen, gen_schedule_group_cache_success) {
 }
 
 TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
-  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_small_shape_strategy=true", 1);
   setenv("EXPERIMENTAL_AUTOFUSE_PGO", "1", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -1194,7 +1194,7 @@ TEST_F(TestApiTilingGen, gen_softmax_api_tiling_with_var_relation) {
   EXPECT_EQ(ret, 0);
   // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_softmax");
-  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
   unsetenv("EXPERIMENTAL_AUTOFUSE_PGO");
 }
 

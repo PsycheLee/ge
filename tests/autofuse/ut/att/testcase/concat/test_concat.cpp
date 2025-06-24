@@ -676,11 +676,7 @@ TEST_F(TestGenConcat, case_axes_reorder)
 
 TEST_F(TestGenConcat, case_axes_reorder_by_env)
 {
-  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
-  setenv("experimental_autofusion_att_enable_multicore_ub_tradeoff", "1", 1);
-  setenv("experimental_autofusion_att_corenum_threshold", "70", 1);
-  setenv("experimental_autofusion_att_ub_threshold", "30", 1);
-  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder;--att_enable_small_shape_strategy=true;--att_enable_multicore_ub_tradeoff=true;--att_corenum_threshold=70;--att_ub_threshold=30", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -706,11 +702,7 @@ TEST_F(TestGenConcat, case_axes_reorder_by_env)
   options["duration_level"] = "1";
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
-  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
-  unsetenv("experimental_autofusion_att_enable_multicore_ub_tradeoff");
-  unsetenv("experimental_autofusion_att_corenum_threshold");
-  unsetenv("experimental_autofusion_att_ub_threshold");
-  unsetenv("experimental_autofusion_att_enable_score_func");
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(TestGenConcat, case_axes_reorder_replace)

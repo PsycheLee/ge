@@ -46,13 +46,16 @@ class AutoFuseIniConfigParser : public AutoFuseConfigParser {
 
 class AutoFuseEnvConfigParser : public AutoFuseConfigParser {
  public:
-  explicit AutoFuseEnvConfigParser(const std::vector<std::string> &keys)
-      : AutoFuseConfigParser(AutoFuseConfigType::ENV_CONFIG), env_config_keys_(keys) {};
+  explicit AutoFuseEnvConfigParser(const std::vector<std::string> &flags_keys,
+                                   const std::vector<std::string> &dfx_flags_keys)
+      : AutoFuseConfigParser(AutoFuseConfigType::ENV_CONFIG), flags_config_keys_(flags_keys),
+        dfx_flags_config_keys_(dfx_flags_keys) {};
   ~AutoFuseEnvConfigParser() override = default;
   std::unordered_map<std::string, std::string> Parse() override;
 
  private:
-  std::vector<std::string> env_config_keys_;
+  std::vector<std::string> flags_config_keys_;
+  std::vector<std::string> dfx_flags_config_keys_;
 };
 }  // namespace ge
 

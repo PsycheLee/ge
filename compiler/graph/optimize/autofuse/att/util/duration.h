@@ -20,13 +20,17 @@
 #include <chrono>
 #include <cstdint>
 #include "common/checker.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace att {
 extern uint32_t kg_duration_level;
-
 inline bool IsProfilingEnabled() {
-  const char* env = std::getenv("experimental_enable_att_profiling");
-  return env != nullptr || kg_duration_level > 0U;
+  bool env_status = false;
+  if (ge::AutoFuseConfig::MutableAttStrategyConfig().Init("") == ge::SUCCESS &&
+    ge::AutoFuseConfig::GetAttStrategyConfig().set_env_att_profiling) {
+    env_status = ge::AutoFuseConfig::GetAttStrategyConfig().att_profiling == "true";
+  }
+  return env_status || kg_duration_level > 0U;
 }
 
 // for compile

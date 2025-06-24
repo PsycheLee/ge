@@ -15,6 +15,7 @@
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
 namespace ge {
+constexpr size_t FLAG_PREFIX_LENGTH = 2;
 namespace {
 std::string ReplaceDotsWithUnderscores(const std::string &input) {
   std::string result = input;
@@ -93,14 +94,53 @@ std::unordered_map<std::string, std::string> AutoFuseIniConfigParser::Parse() {
   return ParseIniFile(init_file_path_);
 }
 
+inline std::vector<std::string> SplitString(const std::string &input, char delimiter) {
+  std::vector<std::string> result;
+  std::stringstream ss(input);
+  std::string token;
+
+  while (std::getline(ss, token, delimiter)) {
+    result.push_back(token);
+  }
+
+  return result;
+}
+
+inline void ParseFlags(const std::string &input, const std::vector<std::string> &white_list,
+                       std::unordered_map<std::string, std::string> &res) {
+  std::unordered_map<std::string, std::string> tmp_flags;
+  auto params = SplitString(input, ';');
+  for (const auto &param : params) {
+    auto keyValue = SplitString(param, '=');
+    if (keyValue.size() == FLAG_PREFIX_LENGTH) {
+      std::string key = keyValue[0];
+      // 去掉--前缀
+      if (key.size() >= FLAG_PREFIX_LENGTH && key[0] == '-' && key[1] == '-') {
+        key = key.substr(FLAG_PREFIX_LENGTH);
+      }
+      tmp_flags[key] = keyValue[1];
+    }
+  }
+  for (const auto &key : white_list) {
+    const auto it = tmp_flags.find(key);
+    if (it != tmp_flags.cend()) {
+      res[key] = it->second;
+    }
+  }
+  return;
+}
+
 std::unordered_map<std::string, std::string> AutoFuseEnvConfigParser::Parse() {
   std::unordered_map<std::string, std::string> res;
-  for (const auto &key : env_config_keys_) {
-    char_t env_path[MMPA_MAX_PATH] = {};
-    bool got = (mmGetEnv(key.c_str(), env_path, MMPA_MAX_PATH) == EN_OK);
-    if (got) {
-      res[key] = env_path;
-    }
+  // 解析AUTOFUSE_FLAGS
+  const char *envValue = std::getenv("AUTOFUSE_FLAGS");
+  if (envValue) {
+    ParseFlags(envValue, flags_config_keys_, res);
+  }
+  // 解析AUTOFUSE_DFX_FLAGS
+  envValue = std::getenv("AUTOFUSE_DFX_FLAGS");
+  if (envValue) {
+    ParseFlags(envValue, dfx_flags_config_keys_, res);
   }
   return res;
 }

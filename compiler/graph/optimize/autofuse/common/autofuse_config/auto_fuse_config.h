@@ -18,17 +18,15 @@
 #include "ge_common/ge_api_types.h"
 
 namespace ge {  
-// ATT环境变量
-constexpr char_t kExperimentalAutofusionAttTilingAlgorithm[] = "experimental_autofusion_att_tiling_algorithm";
-constexpr char_t kExperimentalAutofusionAttMaxIterNum[] = "experimental_autofusion_att_max_iter_num";
-constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] =
-    "experimental_autofusion_att_solution_accuracy_level";
-constexpr char_t kExperimentalAutofusionAttUbRatio[] = "experimental_autofusion_att_ub_ratio";
-constexpr char_t kExperimentalAutofusionAttEnableSmallShapeStrategy[] = "experimental_autofusion_att_enable_small_shape_strategy";
-constexpr char_t kExperimentalAutofusionAttUbThreshold[] = "experimental_autofusion_att_ub_threshold";
-constexpr char_t kExperimentalAutofusionAttCorenumThreshold[] = "experimental_autofusion_att_corenum_threshold";
-constexpr char_t kExperimentalAutofusionAttEnableMulticoreUBTradeoff[] = "experimental_autofusion_att_enable_multicore_ub_tradeoff";
-constexpr char_t kExperimentalAutofusionAttEnableScoreFunc[] = "experimental_autofusion_att_enable_score_func";
+// AUTOFUSE_FLAGS
+constexpr char_t kExperimentalAutofusionAttTilingAlgorithm[] = "autofuse_att_algorithm";
+constexpr char_t kExperimentalAutofusionAttEnableSmallShapeStrategy[] = "att_enable_small_shape_strategy";//bool
+constexpr char_t kExperimentalAutofusionAttUbThreshold[] = "att_ub_threshold";
+constexpr char_t kExperimentalAutofusionAttCorenumThreshold[] = "att_corenum_threshold";
+constexpr char_t kExperimentalAutofusionAttEnableMulticoreUBTradeoff[] = "att_enable_multicore_ub_tradeoff";//bool
+// AUTOFUSE_DFX_FLAGS
+constexpr char_t kExperimentalAutofusionAttProfiling[] = "att_profiling";//bool
+constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] = "att_accuracy_level";
 template <typename T>
 class AutoFuseConfigValue {
  public:
@@ -108,24 +106,24 @@ class AttStrategyConfig : AutoFuseConfigBase {
   Status SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs);
   Status Init(const std::string &path) override;
   std::string tiling_algorithm{};  // ATT tiling选择算法(范围：AxesReorder|HighPerf|Golden)
-  int64_t max_iter_num{100};       // tiling求解最大迭代次数(过低可能会导致求不出解，过高可能求解时间过长，范围：1-2000)
+  int64_t max_iter_num{1000};       // tiling求解最大迭代次数(过低可能会导致求不出解，过高可能求解时间过长，范围：1-2000)
   int64_t solution_accuracy_level{0};  // 求解的精度，级别越高表示求解精度越高(Kernel性能越好)，当前范围仅有0-1
-  int64_t ub_ratio{80};  // ub占用率，百分比，当前范围0-100
-  int64_t enable_small_shape_strategy{0};  // 是否开启小shape快速求解策略(0:不开启，1:开启)
+  std::string enable_small_shape_strategy = "false";  // 是否开启小shape快速求解策略(false:不开启，true:开启)
   int64_t ub_threshold{20};  // ub利用率阈值，百分比，范围0-100，如果超过阈值，考虑多核和ub平衡
   int64_t corenum_threshold{80};  // 核数利用率阈值，百分比，范围0-100，如果超过少于阈值，ub停止增加，平衡多核占用
-  int64_t enable_multicore_ub_tradeoff{0}; // 是否开启多核ub权衡(0:不开启，1:开启)
-  int64_t enable_score_func{0};  // 是否开启score_func(0:不开启，1:开启)
+  std::string enable_multicore_ub_tradeoff = "false"; // 是否开启多核ub权衡(false:不开启，true:开启)
+  int64_t enable_score_func{1};  // 是否开启score_func(0:不开启，1:开启)
+  std::string att_profiling = "false"; // 是否开启att profiling(false:不开启，true:开启)
   // 环境变量是否设置，设置了为true，否则为false
   bool set_env_tiling_algorithm{false};
-  bool set_env_max_iter_num{false};
+  bool set_env_max_iter_num{true};
   bool set_env_solution_accuracy_level{false};
-  bool set_env_ub_ratio{false};
   bool set_env_ub_threshold{false};
   bool set_env_corenum_threshold{false};
   bool set_env_enable_small_shape_strategy{false};
   bool set_env_enable_multicore_ub_tradeoff{false};
-  bool set_env_enable_score_func{false};
+  bool set_env_att_profiling{false};
+  bool set_env_enable_score_func{true};
 };
 
 class AutoFuseConfig {

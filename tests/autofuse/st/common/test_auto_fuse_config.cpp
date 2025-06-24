@@ -28,56 +28,39 @@ class AutoFuseConfigTest: public testing::Test {
 };
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmToAxesReorder) {
-  setenv(kExperimentalAutofusionAttTilingAlgorithm, "AxesReorder", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
-  unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmDefault) {
-  setenv(kExperimentalAutofusionAttTilingAlgorithm, "xxx", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=xxx", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "HighPerf");
-  unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
-}
-
-TEST_F(AutoFuseConfigTest, SetMaxIterNumValid) {
-  setenv(kExperimentalAutofusionAttMaxIterNum, "1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
-  constexpr int64_t kExpectMaxIterNum = 1000;
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
-  unsetenv(kExperimentalAutofusionAttMaxIterNum);
-}
-
-TEST_F(AutoFuseConfigTest, SetMaxIterNumInvalidDefault) {
-  setenv(kExperimentalAutofusionAttMaxIterNum, "-1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
-  // default is 100
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, 100);
-  unsetenv(kExperimentalAutofusionAttMaxIterNum);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelValid) {
-  setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
-  unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelInvalidDefault) {
-  setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "-1000", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=-1000", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   // default is 100
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
-  unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetIniValid) {
   std::ofstream config_file("config.txt");
   if (config_file.is_open()) {
-    config_file << "Experimental.Autofusion.att.tiling_algorithm = \"AxesReorder\"" << std::endl;
-    config_file << "experimental.autofusion.att.max_iter_num = 20" << std::endl;
-    config_file << "experimental.autofusion.att.solution_accuracy_level = 1" << std::endl;
+    config_file << "autofuse_att_algorithm = \"AxesReorder\"" << std::endl;
+    config_file << "att_accuracy_level = 1" << std::endl;
     config_file.close();
     std::cout << "Configuration information has been written to config.txt." << std::endl;
   } else {
@@ -85,37 +68,35 @@ TEST_F(AutoFuseConfigTest, SetIniValid) {
   }
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
-  constexpr int64_t kExpectMaxIterNum = 20;
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
 }
 TEST_F(AutoFuseConfigTest, SetUbThresholdValid) {
-  setenv(kExperimentalAutofusionAttUbThreshold, "50", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_ub_threshold=50", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   constexpr double kExpectUbThreshold = 50;
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_threshold, kExpectUbThreshold);
-  unsetenv(kExperimentalAutofusionAttUbThreshold);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetUbThresholdInvalidDefault) {
-  setenv(kExperimentalAutofusionAttUbThreshold, "150", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_ub_threshold=150", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   // default is 0.2
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_threshold, 20);
-  unsetenv(kExperimentalAutofusionAttUbThreshold);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 TEST_F(AutoFuseConfigTest, SetCorenumThresholdValid) {
-  setenv(kExperimentalAutofusionAttCorenumThreshold, "50", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_corenum_threshold=50", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   constexpr double kExpectCorenumThreshold = 50;
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.corenum_threshold, kExpectCorenumThreshold);
-  unsetenv(kExperimentalAutofusionAttCorenumThreshold);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 TEST_F(AutoFuseConfigTest, SetCorenumThresholdInvalidDefault) {
-  setenv(kExperimentalAutofusionAttCorenumThreshold, "150", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_corenum_threshold=150", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
   // default is 0.8
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.corenum_threshold, 80);
-  unsetenv(kExperimentalAutofusionAttCorenumThreshold);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 } //namespace

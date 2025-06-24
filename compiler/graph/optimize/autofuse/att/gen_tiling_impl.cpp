@@ -64,9 +64,6 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_solution_accuracy_level) {
       generator_config.high_precision = (ge::AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
     }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_ub_ratio) {
-      generator_config.ub_ratio = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().ub_ratio) / kPercentageDivisor);
-    }
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_ub_threshold) {
       generator_config.ub_threshold = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().ub_threshold) / kPercentageDivisor);
     }
@@ -74,10 +71,10 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
       generator_config.corenum_threshold = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().corenum_threshold) / kPercentageDivisor);
     }
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_small_shape_strategy) {
-      generator_config.enable_small_shape_strategy = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_small_shape_strategy == 1L);
+      generator_config.enable_small_shape_strategy = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_small_shape_strategy == "true");
     }
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_multicore_ub_tradeoff) {
-      generator_config.enable_multicore_ub_tradeoff = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == 1L);
+      generator_config.enable_multicore_ub_tradeoff = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == "true");
     }
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_score_func) {
       generator_config.enable_score_func = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L);

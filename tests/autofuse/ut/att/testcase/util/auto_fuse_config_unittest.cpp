@@ -28,56 +28,39 @@ public:
 };
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmToAxesReorder) {
-  setenv(kExperimentalAutofusionAttTilingAlgorithm, "AxesReorder", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=AxesReorder", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
-  unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmDefault) {
-  setenv(kExperimentalAutofusionAttTilingAlgorithm, "xxx", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "HighPerf");
-  unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
-}
-
-TEST_F(AutoFuseConfigTest, SetMaxIterNumValid) {
-  setenv(kExperimentalAutofusionAttMaxIterNum, "1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
-  constexpr int64_t kExpectMaxIterNum = 1000;
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
-  unsetenv(kExperimentalAutofusionAttMaxIterNum);
-}
-
-TEST_F(AutoFuseConfigTest, SetMaxIterNumInvalidDefault) {
-  setenv(kExperimentalAutofusionAttMaxIterNum, "-1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
-  // default is 100
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, 100);
-  unsetenv(kExperimentalAutofusionAttMaxIterNum);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelValid) {
-  setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=1", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
-  unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelInvalidDefault) {
-  setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "-1000", 1);
+  setenv("AUTOFUSE_DFX_FLAGS", "--att_accuracy_level=-1000", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   // default is 100
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
-  unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
+  unsetenv("AUTOFUSE_DFX_FLAGS");
 }
 
 TEST_F(AutoFuseConfigTest, SetIniValid) {
   std::ofstream config_file("config.txt");
   if (config_file.is_open()) {
-    config_file << "Experimental.Autofusion.att.tiling_algorithm = \"AxesReorder\"" << std::endl;
-    config_file << "experimental.autofusion.att.max_iter_num = 20" << std::endl;
-    config_file << "experimental.autofusion.att.solution_accuracy_level = 1" << std::endl;
+    config_file << "autofuse_att_algorithm = \"AxesReorder\"" << std::endl;
+    config_file << "att_accuracy_level = 1" << std::endl;
     config_file.close();
     std::cout << "Configuration information has been written to config.txt." << std::endl;
   } else {
@@ -85,17 +68,14 @@ TEST_F(AutoFuseConfigTest, SetIniValid) {
   }
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
-  constexpr int64_t kExpectMaxIterNum = 20;
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
 }
 
 TEST_F(AutoFuseConfigTest, SetIniInValid) {
   std::ofstream config_file("config.txt");
   if (config_file.is_open()) {
-    config_file << "Experimental.Autofusion.att.tiling_algorithm = \"AxesReorder\"" << std::endl;
-    config_file << "experimental.autofusion.att.max_iter_num = -1000" << std::endl;
-    config_file << "experimental.autofusion.att.solution_accuracy_level = 1" << std::endl;
+    config_file << "autofuse_att_algorithm = \"AxesReorder\"" << std::endl;
+    config_file << "att_accuracy_level = 2" << std::endl;
     config_file.close();
     std::cout << "Configuration information has been written to config.txt." << std::endl;
   } else {
@@ -103,8 +83,6 @@ TEST_F(AutoFuseConfigTest, SetIniInValid) {
   }
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
-  constexpr int64_t kExpectMaxIterNum = 100;
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
 }
 } //namespace

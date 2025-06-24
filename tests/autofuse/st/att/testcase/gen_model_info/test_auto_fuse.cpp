@@ -270,7 +270,6 @@ TEST_F(TestAutoFuse, casev2)
 
 TEST_F(TestAutoFuse, casev3)
 {
-  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
   ascir::ScheduleGroup schedule_group;
   ascir::ScheduledResult schedule_result;
   std::vector<ascir::ScheduledResult> schedule_results;
@@ -299,5 +298,4 @@ TEST_F(TestAutoFuse, casev3)
   oss << tiling_func;
   oss.close();
   EXPECT_EQ(res, true);
-  unsetenv("experimental_autofusion_att_enable_score_func");
 }
