@@ -1470,6 +1470,7 @@ graphStatus LowerTranspose(const NodePtr &node) {
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   const ge::DataType input_dtype = desc->GetDataType();
   if (input_dtype != DT_FLOAT16 && input_dtype != DT_FLOAT) {
+    GELOGI("input dtype is not float32 or float16 , not lowering.");
     return GRAPH_FAILED;
   }
 
@@ -1481,6 +1482,7 @@ graphStatus LowerTranspose(const NodePtr &node) {
   }
   auto transpose_can_lower = IsPermSupported(perm);
   if (transpose_can_lower != true) {
+    GELOGI("dims or perm is not supported, not lowering.");
     return GRAPH_FAILED;
   }
   std::vector<size_t> perm_tmp;

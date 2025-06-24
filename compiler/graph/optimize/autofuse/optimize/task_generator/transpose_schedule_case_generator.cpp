@@ -62,10 +62,6 @@ Status TransposeFusionCaseGenerator::TransposeNodeInputsAndOutputsCheck(const ge
   const auto &transpose_in_data_nodes = transpose_node->GetInDataNodes();
   GE_ASSERT_TRUE(transpose_in_data_nodes.size() == 1UL, "%zu nodes links to transpose node:%s",
                  transpose_in_data_nodes.size(), transpose_node->GetNamePtr());
-
-  const auto &transpose_out_data_nodes = transpose_node->GetOutDataNodes();
-  GE_ASSERT_TRUE(transpose_out_data_nodes.size() == 1UL, "transpose node:%s links to %zu nodes",
-                 transpose_node->GetNamePtr(), transpose_out_data_nodes.size());
   return ge::SUCCESS;
 }
 

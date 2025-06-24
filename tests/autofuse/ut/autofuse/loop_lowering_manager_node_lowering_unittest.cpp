@@ -2993,6 +2993,32 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringPerm0132) {
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
+TEST_F(LoopNodeLoweringUT, TransposeLoweringDtypeNotSupport) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "data0", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {4}, std::vector<int32_t>{0, 1, 3, 2});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s0", "s1", "s3", "s2"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_INT64);
+  input0_desc->SetOriginDataType(DT_INT64);
+
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(transpose), GRAPH_FAILED);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
 TEST_F(LoopNodeLoweringUT, FusedMulAddNLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

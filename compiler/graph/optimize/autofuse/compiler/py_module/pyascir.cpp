@@ -149,7 +149,7 @@ struct GraphHandler<geir_op::AscBackend> {
     auto auto_fuse_attr = op_desc->GetOrCreateAttrsGroup<ge::AutoFuseAttrs>();
     PY_ASSERT_NOTNULL(auto_fuse_attr);
     std::shared_ptr<ge::AscGraph> asc_graph_ptr(graph, [](ge::AscGraph *) {});
-    auto_fuse_attr->SetAscGraph(asc_graph_ptr);
+    auto_fuse_attr->SetAscGraph(asc_graph_ptr, auto_fuse_attr->GetFuseType());
     GetInterAttrs(auto_fuse_attr).fuse_type = InferFuseType(*graph);
     return true;
   }
