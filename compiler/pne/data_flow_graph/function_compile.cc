@@ -227,7 +227,7 @@ Status FunctionCompile::CompileAllResourceType() {
     }
     auto compile_ret = CompileSingleResourceType(toolchain, resource_type, target_bin);
     if (compile_ret != SUCCESS) {
-      GELOGI("compile function pp[%s]'s so failed, resource type[%s], compile_ret=%d.", function_pp_name_.c_str(),
+      GELOGW("compile function pp[%s]'s so failed, resource type[%s], compile_ret=%d.", function_pp_name_.c_str(),
              resource_type.c_str(), compile_ret);
     } else {
       compile_result_.compile_bin_info[resource_type] =
