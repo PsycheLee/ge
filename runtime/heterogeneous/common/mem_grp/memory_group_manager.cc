@@ -275,7 +275,7 @@ Status MemoryGroupManager::MemGroupInit(const std::string &group_name, uint64_t 
   std::unique_lock<std::mutex> lk(mutex_);
   if (!IsGroupInited(group_name)) {
     GE_CHK_STATUS_RET(MemGrpCreate(group_name, pre_alloc_size),
-                      "Failed to create group, group name = %s, pre alloc size = %lu.",
+                      "Failed to create group, group name = %s, pre alloc size = %lu kb.",
                       group_name.c_str(), pre_alloc_size);
     pid_t pid = getpid();
     GE_CHK_STATUS_RET(MemGrpAddProc(group_name, pid, true, true),
@@ -314,7 +314,8 @@ Status MemoryGroupManager::RemoteMemGroupInit(int32_t device_id,
   GE_CHK_STATUS_RET(
       ProxyEventManager::CreateGroup(device_id, group_name, remote_group_cache_alloc_size,
                                      remote_group_cache_pool_list),
-      "Failed to create remote group, device_id = %d, group name = %s, pre alloc size = %lu, cache pool size = %zu.",
+      "Failed to create remote group, device_id = %d, group name = %s, "
+      "pre alloc size = %lu kb, cache pool size = %zu.",
       device_id, group_name.c_str(), remote_group_cache_alloc_size, remote_group_cache_pool_list.size());
 
   std::unique_lock<std::mutex> lk(mutex_);
@@ -330,7 +331,7 @@ Status MemoryGroupManager::RemoteMemGrpAddProc(int32_t device_id,
                                                bool is_alloc) {
   GELOGI("Remote group cache alloc size is %lu kb.", remote_group_cache_alloc_size_);
   GE_CHK_STATUS_RET(RemoteMemGroupInit(device_id, group_name),
-                    "Remote memory group init failed, group name = %s, device_id = %d, alloc_size is = %lu.",
+                    "Remote memory group init failed, group name = %s, device_id = %d, alloc_size is = %lu kb.",
                     group_name.c_str(), device_id, remote_group_cache_alloc_size_);
   GE_CHK_STATUS_RET(ProxyEventManager::AddGroup(device_id, group_name, pid, is_admin, is_alloc),
                     "Failed to add remote group, device_id = %d, group name = %s.",

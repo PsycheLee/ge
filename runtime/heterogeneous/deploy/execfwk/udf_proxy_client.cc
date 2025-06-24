@@ -122,14 +122,14 @@ Status UdfProxyClient::PreLoadProcess(
   GE_TIMESTAMP_START(TarCmdExecute);
   GE_CHK_STATUS_RET(ProcessUtils::System(tar_cmd), "Failed to tar om files, cmd = %s.", tar_cmd.c_str());
   GELOGI("Process tar[%s] to dir[%s] success.", tar_name.c_str(), tar_path.c_str());
-  GE_TIMESTAMP_EVENT_END(TarCmdExecute, "Link and tar cmd cost");
+  GE_TIMESTAMP_EVENT_END(TarCmdExecute, "Link and tar cmd");
 
   GE_TIMESTAMP_START(TransTar);
   GE_CHK_STATUS_RET(TsdClient::GetInstance().LoadFile(context.device_id, tar_path, tar_name),
                     "Failed to transfer om files, device_id = %d, tar path = %s, tar name = %s.", context.device_id,
                     tar_path.c_str(), tar_name.c_str());
   GELOGI("Send tar[%s] to device[%d] success.", tar_name.c_str(), context.device_id);
-  GE_TIMESTAMP_EVENT_END(TransTar, "Tsd transport tar cost");
+  GE_TIMESTAMP_EVENT_END(TransTar, "Tsd transport tar");
   return SUCCESS;
 }
 
