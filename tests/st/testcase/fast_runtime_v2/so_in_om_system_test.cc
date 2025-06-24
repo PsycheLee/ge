@@ -1519,6 +1519,7 @@ TEST_F(SoInOmST, BuiltInAndCustomizeSoLoad) {
  * 2. ModelV2Executor 析构后，内存中只持有default so
  */
 TEST_F(SoInOmST, MultiCustomizeSoLoad) {
+  dlog_setlevel(3, 3, 3); //todo:del
   UnLoadDefaultSpaceRegistry();
   auto paths = CreateSceneInfo();
   auto scene_info_path = paths[0];

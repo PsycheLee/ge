@@ -9,7 +9,6 @@
 
 #include "test_memory_shared_graph.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "common/mem_conflict_share_graph.h"
 
 namespace ge {
 namespace block_mem_ut {
@@ -2027,7 +2026,7 @@ ComputeGraphPtr BuildContinuousInputAndOutputOffsetForBufferFusion() {
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   std::vector<int64_t> offsets_of_fusion = {mem_size - 32};
   AttrUtils::SetListInt(a->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
 
@@ -2108,7 +2107,7 @@ ComputeGraphPtr BuildPhonyConcatCascated() {
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 48, 448});
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   TensorUtils::SetSize(*pc1->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
   TensorUtils::SetSize(*pc2->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
   TensorUtils::SetSize(*pc3->GetOpDescBarePtr()->MutableOutputDesc(0), 5 * mem_size);
@@ -2187,7 +2186,7 @@ ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode() {
   d->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}, {"y", 1}};
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size -= 32;
   std::vector<int64_t> offsets_of_fusion = {mem_size};
   AttrUtils::SetListInt(a->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_of_fusion);
@@ -2273,7 +2272,7 @@ ComputeGraphPtr BuildPhonyConcatWithRefNodeInputs() {
   ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}};
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size -= 32;
 
   TensorUtils::SetSize(*pc->GetOpDescBarePtr()->MutableOutputDesc(0), 2 * mem_size);
@@ -2336,7 +2335,7 @@ ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode() {
   ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}, {"y", 1}};
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size -= 32;
 
   ref_node2->GetOpDescBarePtr()->SetInputOffset({mem_size});
@@ -2398,7 +2397,7 @@ ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode2() {
   ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}, {"y", 1}};
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size -= 32;
 
   ref_node2->GetOpDescBarePtr()->SetInputOffset({mem_size});
@@ -2628,7 +2627,7 @@ ComputeGraphPtr BuildPhonyConcatWithOutputOffsetList() {
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {120});
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size = (mem_size + 32) / 32 * 32 + 32;
 
   TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
@@ -2674,7 +2673,7 @@ ComputeGraphPtr BuildPhonySplitWithOutputOffsetList() {
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 2, 0, 1, {60});
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size = (mem_size + 32) / 32 * 32 + 32;
 
   TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
@@ -2724,7 +2723,7 @@ ComputeGraphPtr BuildPhonySplitSuspendOutputWithOutputOffsetList() {
   TensorUtils::SetSize(*ps->GetOpDescBarePtr()->MutableInputDesc(0), tensor_size);
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size = (mem_size + 32) / 32 * 32 + 32;
   TensorUtils::SetSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
 
@@ -2837,7 +2836,7 @@ ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs() {
   const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {120});
 
   int64_t mem_size = 0;
-  MemReuseUtils::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
   mem_size = (mem_size + 32) / 32 * 32 + 32;
 
   TensorUtils::SetSize(*a->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
@@ -3061,485 +3060,6 @@ ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream() {
     }
   }
   graph->TopologicalSorting();
-  return graph;
-}
-
-/*
- *   data_1 data_2
- *       \  /
- *      hcom_1 (ATTR_NAME_CONTINUOUS_OUTPUT)
- *       | |
- *      hcom_2 (ATTR_NAME_CONTINUOUS_INPUT)
- *       | |
- *       a b
- *       | |
- *       c d
- */
-ComputeGraphPtr BuildContinuousOutInWithTwoOutIn() {
-  vector<std::string> engine_list = {"AIcoreEngine"};
-  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
-  auto hcom1 = OP_CFG(HCOMALLREDUCE)
-                   .InCnt(2)
-                   .OutCnt(2)
-                   .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
-                   .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
-                   .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
-                   .Attr(ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  auto hcom2 = OP_CFG(HCOMALLREDUCE)
-                   .InCnt(2)
-                   .OutCnt(2)
-                   .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
-                   .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
-                   .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
-                   .Attr(ATTR_NAME_CONTINUOUS_INPUT, true);
-
-  auto data1 = OP_CFG(DATA);
-  auto data2 = OP_CFG(DATA);
-  auto type = OP_CFG("type");
-
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("hcom_1", hcom1));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("hcom_1", hcom1));
-    CHAIN(NODE("hcom_1", hcom1)->EDGE(0, 0)->NODE("hcom_2", hcom2));
-    CHAIN(NODE("hcom_1", hcom1)->EDGE(1, 1)->NODE("hcom_2", hcom2));
-    CHAIN(NODE("hcom_2", hcom2)->EDGE(0, 0)->NODE("a", type));
-    CHAIN(NODE("hcom_2", hcom2)->EDGE(1, 0)->NODE("b", type));
-    CHAIN(NODE("a", type)->EDGE(0, 0)->NODE("c", type));
-    CHAIN(NODE("b", type)->EDGE(0, 0)->NODE("d", type));
-  };
-
-  auto compute_graph = ToComputeGraph(g1);
-  compute_graph->TopologicalSorting();
-  MemConflictShareGraph::SetSizeForAllNodes(compute_graph);
-  return compute_graph;
-}
-
-/*
- *     hcom1   b
- *    /  | |  /
- *   a   hcom2
- *    \ /
- *     c
- *     |
- *     d
- *     |
- *   netoutput
- */
-ComputeGraphPtr BuildContinuousOutInWithOutAsHeader() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 3, 1, {1, 1, 48, 448});
-  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &c = builder.AddNode("c", ADD, 2, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 3, 1, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  // workspace memory size
-  builder.AddDataEdge(hcom1, 0, a, 0);
-  builder.AddDataEdge(hcom1, 1, hcom2, 0);
-  builder.AddDataEdge(hcom1, 2, hcom2, 1);
-  builder.AddDataEdge(b, 0, hcom2, 2);
-  builder.AddDataEdge(hcom2, 0, c, 1);
-  builder.AddDataEdge(a, 0, c, 0);
-  builder.AddDataEdge(c, 0, d, 0);
-  builder.AddDataEdge(d, 0, netoutput, 0);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  root_graph->TopologicalSorting();
-  return root_graph;
-}
-/*
- *     hcom1
- *    / | |  \
- *   a  hcom2  b
- *   |         ^
- *   c---------|(ctrl edge)
- *   |
- *   d
- *   |
- *   netoutput
- */
-ComputeGraphPtr BuildContinuousOutInWithOutAsHeaderAndTail() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 4, 1, {1, 1, 48, 448});
-  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 1, 0, 1, {1, 1, 448, 448});
-  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 2, 0, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  // workspace memory size
-  builder.AddDataEdge(hcom1, 0, a, 0);
-  builder.AddDataEdge(hcom1, 1, hcom2, 0);
-  builder.AddDataEdge(hcom1, 2, hcom2, 1);
-  builder.AddDataEdge(hcom1, 3, b, 0);
-  builder.AddDataEdge(a, 0, c, 0);
-  builder.AddDataEdge(c, 0, d, 0);
-  builder.AddDataEdge(d, 0, netoutput, 0);
-  builder.AddControlEdge(c, b);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  root_graph->TopologicalSorting();
-  return root_graph;
-}
-
-/*
- *  a  hcom1
- *   \  | | \
- *     hcom2 b
- *       |   ^
- *       c---| (ctrl edge)
- *       |
- *       d
- *       |
- *    netoutput
- */
-ComputeGraphPtr BuildContinuousOutInWithInAsHeader() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 3, 1, {1, 1, 48, 448});
-  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 1, 0, 1, {1, 1, 448, 448});
-  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 3, 1, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  // workspace memory size
-  builder.AddDataEdge(a, 0, hcom2, 0);
-  builder.AddDataEdge(hcom1, 0, hcom2, 1);
-  builder.AddDataEdge(hcom1, 1, hcom2, 2);
-  builder.AddDataEdge(hcom1, 2, b, 0);
-  builder.AddDataEdge(hcom2, 0, c, 0);
-  builder.AddDataEdge(c, 0, d, 0);
-  builder.AddDataEdge(d, 0, netoutput, 0);
-  builder.AddControlEdge(c, b);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  root_graph->TopologicalSorting();
-  return root_graph;
-}
-
-/*
- *           c
- *           |
- *           d
- *           |
- *  a  hcom1 b
- *   \  | | /
- *     hcom2
- *
- *  topo序： "c", "d", "b", "hcom1", "a", "hcom2"
- */
-ComputeGraphPtr BuildContinuousOutInWithInAsHeaderAndTail() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 2, 1, {1, 1, 48, 448});
-  const auto &c = builder.AddNode("c", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 4, 1, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  // workspace memory size
-  builder.AddDataEdge(c, 0, d, 0);
-  builder.AddDataEdge(d, 0, b, 0);
-  builder.AddDataEdge(a, 0, hcom2, 0);
-  builder.AddDataEdge(hcom1, 0, hcom2, 1);
-  builder.AddDataEdge(hcom1, 1, hcom2, 2);
-  builder.AddDataEdge(b, 0, hcom2, 3);
-  builder.AddDataEdge(hcom2, 0, netoutput, 0);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  root_graph->TopologicalSorting();
-  for (const auto &node : root_graph->GetDirectNode()) {
-    node->GetOpDesc()->SetStreamId(0);
-  }
-  a->GetOpDesc()->SetStreamId(1);
-  for (const auto &node : root_graph->GetDirectNode()) {
-    std::cout << "node: " << node->GetName() << ", id: " << node->GetOpDesc()->GetId() << std::endl;
-  }
-  std::cout << " after sort mock" << std::endl;
-  MemConflictShareGraph::TopologicalSortingMock(root_graph, {"c", "d", "b", "hcom1", "a"});
-  for (const auto &node : root_graph->GetDirectNode()) {
-    std::cout << "node: " << node->GetName() << ", id: " << node->GetOpDesc()->GetId() << std::endl;
-  }
-  return root_graph;
-}
-
-/*
- *      hcom1
- *   / ||   ||  \
- *  a hcom2 hcom3 b
- *                |
- *                c
- *                |
- *                d
- *  a stream1, others: stream0
- *  topo order: hcom1, a, hcom2, hcom3
- */
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousInNode() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 6, 1, {1, 1, 48, 448});
-  const auto &a = builder.AddNode("a", ADD, 1, 0, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 2, 0, 1, {1, 1, 448, 448});
-  const auto &hcom3 = builder.AddNode("hcom3", "HCOMALLREDUCE", 2, 0, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  // workspace memory size
-  builder.AddDataEdge(hcom1, 0, a, 0);
-  builder.AddDataEdge(hcom1, 1, hcom2, 0);
-  builder.AddDataEdge(hcom1, 2, hcom2, 1);
-  builder.AddDataEdge(hcom1, 3, hcom3, 0);
-  builder.AddDataEdge(hcom1, 4, hcom3, 1);
-  builder.AddDataEdge(hcom1, 5, b, 0);
-  builder.AddDataEdge(b, 0, c, 0);
-  builder.AddDataEdge(c, 0, d, 0);
-  builder.AddDataEdge(d, 0, netoutput, 0);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  (void)AttrUtils::SetBool(hcom3->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  MemConflictShareGraph::TopologicalSortingMock(root_graph, {"hcom1", "a", "hcom2", "hcom3"});
-  for (const auto &node : root_graph->GetAllNodes()) {
-    node->GetOpDesc()->SetStreamId(0);
-  }
-  a->GetOpDesc()->SetStreamId(1);
-
-  return root_graph;
-}
-
-/*
- *                     e
- *                     |
- *                     f
- *                     |
- *      hcom1        c d
- *   / ||   ||  \  \ | |
- *  a hcom2 hcom3 b hcom4
- *
- *  topo order: "hcom1", "e", "f", "c", "d
- */
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousInNodeAndRefNode() {
-  auto builder = block_mem_ut::GraphBuilder("root_graph");
-  const auto &hcom1 = builder.AddNode("hcom1", HCOMALLREDUCE, 0, 7, 1, {1, 1, 448, 448});
-  const auto &a = builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &b = builder.AddNode("b", ADD, 1, 0, 1, {1, 1, 448, 448});
-  const auto &c = builder.AddNode("c", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &e = builder.AddNode("e", ADD, 0, 1, 1, {1, 1, 448, 448});
-  const auto &f = builder.AddNode("f", ADD, 1, 1, 1, {1, 1, 448, 448});
-  const auto &hcom2 = builder.AddNode("hcom2", "HCOMALLREDUCE", 2, 0, 1, {1, 1, 448, 448});
-  const auto &hcom3 = builder.AddNode("hcom3", "HCOMALLREDUCE", 2, 0, 1, {1, 1, 448, 448});
-  const auto &hcom4 = builder.AddNode("hcom4", "HCOMALLREDUCE", 3, 0, 1, {1, 1, 448, 448});
-  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 448, 448});
-
-  const auto &ref_node1 = builder.AddNode("ref_node1", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node2 = builder.AddNode("ref_node2", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node3 = builder.AddNode("ref_node3", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node4 = builder.AddNode("ref_node4", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node5 = builder.AddNode("ref_node5", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node6 = builder.AddNode("ref_node6", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node7 = builder.AddNode("ref_node7", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node8 = builder.AddNode("ref_node8", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-  const auto &ref_node9 = builder.AddNode("ref_node9", "RefNode", 1, 1, 1, {1, 1, 448, 448});
-
-  builder.AddDataEdge(e, 0, f, 0);
-  builder.AddDataEdge(f, 0, d, 0);
-
-  builder.AddDataEdge(hcom1, 0, ref_node1, 0);
-  builder.AddDataEdge(ref_node1, 0, a, 0);
-
-  builder.AddDataEdge(hcom1, 1, ref_node2, 0);
-  builder.AddDataEdge(ref_node2, 0, hcom2, 0);
-  builder.AddDataEdge(hcom1, 2, ref_node3, 0);
-  builder.AddDataEdge(ref_node3, 0, hcom2, 1);
-
-  builder.AddDataEdge(hcom1, 3, ref_node4, 0);
-  builder.AddDataEdge(ref_node4, 0, hcom3, 0);
-  builder.AddDataEdge(hcom1, 4, ref_node5, 0);
-  builder.AddDataEdge(ref_node5, 0, hcom3, 1);
-
-  builder.AddDataEdge(hcom1, 5, ref_node6, 0);
-  builder.AddDataEdge(ref_node6, 0, b, 0);
-
-  builder.AddDataEdge(hcom1, 6, ref_node7, 0);
-  builder.AddDataEdge(ref_node7, 0, hcom4, 0);
-
-  builder.AddDataEdge(c, 0, ref_node8, 0);
-  builder.AddDataEdge(ref_node8, 0, hcom4, 1);
-  builder.AddDataEdge(d, 0, ref_node9, 0);
-  builder.AddDataEdge(ref_node9, 0, hcom4, 2);
-
-  builder.AddDataEdge(a, 0, netoutput, 0);
-
-  AttrUtils::SetBool(ref_node1->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node2->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node3->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node4->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node5->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node6->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node7->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node8->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  AttrUtils::SetBool(ref_node9->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  auto input_name = ref_node1->GetOpDescBarePtr()->GetInputNameByIndex(0);
-  std::map<std::string, uint32_t> output_name_idx;
-  output_name_idx.insert(std::make_pair(input_name, 0));
-  ref_node1->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node2->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node3->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node4->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node5->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node6->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node7->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node8->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-  ref_node9->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
-
-  (void)AttrUtils::SetBool(hcom1->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
-  (void)AttrUtils::SetBool(hcom2->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  (void)AttrUtils::SetBool(hcom3->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  (void)AttrUtils::SetBool(hcom4->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
-  const auto &root_graph = builder.GetGraph();
-  MemConflictShareGraph::TopologicalSortingMock(root_graph, {"hcom1", "e", "f", "c", "d"});
-  return root_graph;
-}
-/*
- *    a hcom1 b hcom2 c
- *    \  ||   |  ||   |
- *          hcom3
- */
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousOutNodeAndRefNode() {
-  auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("asign1", assign)->NODE("hcom3", HCOMALLREDUCE)->NODE("netoutput", NETOUTPUT));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign2", assign)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign3", assign)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("b", RELU)->NODE("asign4", assign)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("hcom2", HCOMALLREDUCE)->NODE("asign5", assign)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("hcom2", HCOMALLREDUCE)->NODE("asign6", assign)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("c", RELU)->NODE("asign7", assign)->NODE("hcom3", HCOMALLREDUCE));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom1");
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom2");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom3");
-  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
-  MemConflictShareGraph::SetSizeForAllNodes(graph);
-
-  graph->TopologicalSorting();
-  return graph;
-}
-
-/*
- *    hcom1
- *   / |   \
- *  a hcom2  c
- */
-ComputeGraphPtr BuildContinuousOutInWithOneInput() {
-  auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign1", assign)->NODE("a", RELU)->NODE("netoutput", NETOUTPUT));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign2", assign)->NODE("hcom2", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign3", assign)->NODE("c", RELU));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom1");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom2");
-  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
-  MemConflictShareGraph::SetSizeForAllNodes(graph);
-
-  graph->TopologicalSorting();
-  return graph;
-}
-/*
- *  a  hcom1 b
- *   \ |     /
- *    hcom2
- */
-ComputeGraphPtr BuildContinuousOutInWithOneOutput() {
-  auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("asign1", assign)->NODE("hcom2", HCOMALLREDUCE)->NODE("netoutput", NETOUTPUT));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("asign2", assign)->NODE("hcom2", HCOMALLREDUCE));
-    CHAIN(NODE("b", RELU)->NODE("asign3", assign)->NODE("hcom2", HCOMALLREDUCE));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom1");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom2");
-  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
-  MemConflictShareGraph::SetSizeForAllNodes(graph);
-
-  graph->TopologicalSorting();
-  return graph;
-}
-
-/*
- *  a  hcom1 hcom2 hcom3
- *  | |    | |   | |   |
- *  hcom4 hcom5  hcom6 b
- */
-ComputeGraphPtr BuildContinuousOutInWithThreeNode() {
-  auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("hcom4", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("hcom4", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("hcom5", HCOMALLREDUCE));
-    CHAIN(NODE("hcom2", HCOMALLREDUCE)->NODE("assign", assign)->NODE("hcom5", HCOMALLREDUCE));
-    CHAIN(NODE("hcom2", HCOMALLREDUCE)->NODE("hcom6", HCOMALLREDUCE));
-    CHAIN(NODE("hcom3", HCOMALLREDUCE)->NODE("hcom6", HCOMALLREDUCE));
-    CHAIN(NODE("hcom3", HCOMALLREDUCE)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom1");
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom2");
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom3");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom4");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom5");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom6");
-  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
-  MemConflictShareGraph::SetSizeForAllNodes(graph);
-
-  graph->TopologicalSorting();
-  return graph;
-}
-/*
- *  a  hcom1
- *  |  | | \
- *  hcom2 hcom3
- */
-ComputeGraphPtr BuildContinuousOutInVisitLastNodeFirst() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("hcom2", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("hcom2", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("hcom3", HCOMALLREDUCE));
-    CHAIN(NODE("hcom1", HCOMALLREDUCE)->NODE("hcom3", HCOMALLREDUCE));
-  };
-
-  auto graph = ToComputeGraph(g1);
-  MemConflictShareGraph::SetContinuousOutput(graph, "hcom1");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom2");
-  MemConflictShareGraph::SetContinuousInput(graph, "hcom3");
-  MemConflictShareGraph::SetShapeForAllNodes(graph, {1, 1, 448, 448});
-  MemConflictShareGraph::SetSizeForAllNodes(graph);
-
-  MemConflictShareGraph::TopologicalSortingMock(graph, {"hcom1", "hcom3", "hcom2"});
   return graph;
 }
 }  // namespace block_mem_ut

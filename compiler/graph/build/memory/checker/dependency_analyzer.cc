@@ -53,7 +53,7 @@ std::string TopoIdTypeOutIndex(const ge::Node *n, const uint32_t out_index) {
   const auto output_tensor_desc = n->GetOpDescBarePtr()->MutableOutputDesc(static_cast<uint32_t>(out_index));
   int64_t mem_size = -1;
   if (output_tensor_desc != nullptr) {
-    MemReuseUtils::GetTensorSize(*output_tensor_desc, mem_size, false);
+    BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
   }
   const auto stream = n->GetOpDescBarePtr()->GetStreamId();
   ss << GetTopoId(n) << "(" << n->GetType() << ")[out:" << out_index << ", s:" << stream << ", offset:" << offset

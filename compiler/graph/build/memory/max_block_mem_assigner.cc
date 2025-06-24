@@ -9,13 +9,12 @@
 
 #include "graph/build/memory/max_block_mem_assigner.h"
 #include <algorithm>
-#include "common/checker.h"
 
 namespace ge {
 Status MaxBlockMemAssigner::GetMemoryRanges(std::vector<int64_t> &ranges) {
   std::vector<int64_t> all_memory_size;
 
-  GE_ASSERT_SUCCESS(GetOutAndWorkSpaceMem(all_memory_size));
+  GetOutAndWorkSpaceMem(all_memory_size);
 
   auto it = std::max_element(std::begin(all_memory_size), std::end(all_memory_size));
   if (it != std::end(all_memory_size)) {

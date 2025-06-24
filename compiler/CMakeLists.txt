@@ -132,7 +132,6 @@ set(COMPILER_SRC_LIST
     "graph/build/stream/dynamic_stream_allocator.cc"
     "graph/build/stream/stream_utils.cc"
     "graph/build/memory/binary_block_mem_assigner.cc"
-    "graph/build/memory/continuous_mem.cc"
     "graph/build/memory/block_mem_assigner.cc"
     "graph/build/memory/node_mem_deps_analyzer.cc"
     "graph/build/memory/checker/dependency_analyzer.cc"

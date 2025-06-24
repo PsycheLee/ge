@@ -203,8 +203,6 @@ struct ShareGraph {
   static ge::ComputeGraphPtr BuildRefnodeGraph();
   static ge::Graph BuildSwitchMergeGraph();
   static ge::Graph BuildSwitchMergeGraphWithTwoOutputs();
-  static ge::Graph BuildAtomicNodeConnectNetoutput();
-  static ge::Graph BuildAtomicNodeConnectNetoutputThroughRefNode();
   static ge::Graph BuildSwitchMergeGraphWithNeg();
   static ge::Graph BuildSwitchMergeGraphWithMultiAddNodes();
   static ge::ComputeGraphPtr BuildDsaRandomNormalKnownGraph();

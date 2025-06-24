@@ -68,7 +68,7 @@ Status MemoryAssigner::AssignMemory(std::map<uint64_t, size_t> &mem_offsets,
     return ge::FAILED;
   }
 
-  GE_ASSERT_SUCCESS(graph_mem_assigner_->SetAtomicCleanOffset());
+  GE_ASSERT_SUCCESS(graph_mem_assigner_->NonContinuousInputAtomicCleanProc());
 
   if (graph_mem_assigner_->CheckOffset() != SUCCESS) {
     GELOGE(FAILED, "[Check][Offset] Fail! graph:%s", compute_graph_->GetName().c_str());

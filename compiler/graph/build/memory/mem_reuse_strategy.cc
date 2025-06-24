@@ -7,15 +7,13 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <stack>
 #include "graph/build/memory/mem_reuse_strategy.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/type_utils.h"
-#include "graph/utils/op_type_utils.h"
-#include "mem_assigner.h"
+
 
 namespace ge {
 bool MemReuseUtils::IsFftsGraphNode(const ge::OpDesc *const desc) {
@@ -120,138 +118,6 @@ bool MemReuseUtils::HasFftsSubGraph(const ge::ComputeGraphPtr &graph) {
   }
   return false;
 }
-
-Status MemReuseUtils::GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size,
-                                    const bool need_split_size) {
-  int64_t ffts_size = -1;
-  if (need_split_size && AttrUtils::GetInt(&tensor_desc, ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE, ffts_size)
-      && (ffts_size != -1)) {
-    size = ffts_size;
-    GELOGI("Sub task tensor size is:%ld", size);
-    return SUCCESS;
-  }
-
-  if (ge::TensorUtils::GetSize(tensor_desc, size) != SUCCESS) {
-    GELOGI("Tensor has no size");
-  }
-  bool is_tensor_desc_mem = false;
-  (void)AttrUtils::GetBool(&tensor_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_tensor_desc_mem);
-  if (size == 0 && is_tensor_desc_mem) {
-    return ge::TensorUtils::CalcTensorMemSizeForNoTiling(tensor_desc, tensor_desc.GetFormat(),
-                                                         tensor_desc.GetDataType(), size);
-  }
-  return SUCCESS;
-}
-
-bool MemReuseUtils::IsNeedSplitSize(const ge::NodePtr &node, const uint32_t index) {
-  return IsNeedSplitSize(node.get(), index);
-}
-
-bool MemReuseUtils::IsNeedSplitSize(const ge::Node *const node, const uint32_t index) {
-  if (node == nullptr) {
-    return true;
-  }
-
-  if ((node->GetOpDescBarePtr() != nullptr) && ge::OpTypeUtils::IsDataNode(node->GetOpDescBarePtr()->GetType())) {
-    GELOGD("Node:%s type is data.", node->GetOpDescBarePtr()->GetNamePtr());
-    return false;
-  }
-
-  auto out_data_anchor = node->GetOutDataAnchor(index);
-  if (out_data_anchor == nullptr) {
-    return true;
-  }
-  for (const auto in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
-    auto owner_node = in_anchor->GetOwnerNodeBarePtr();
-    if ((owner_node != nullptr) && (owner_node->GetOpDescBarePtr() != nullptr)) {
-      if (owner_node->GetOpDescBarePtr()->GetType() == ge::NETOUTPUT) {
-        GELOGD("Node:%s output:%u type is netoutput.", node->GetOpDescBarePtr()->GetNamePtr(), index);
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-void MemReuseUtils::AlignMemOffset(size_t &mem_align_size) {
-  if (mem_align_size <= 0UL) {
-    return;
-  }
-  mem_align_size = (mem_align_size + MEM_ALIGN_SIZE - 1UL) / MEM_ALIGN_SIZE * MEM_ALIGN_SIZE;
-}
-
-Status MemReuseUtils::GetSrcNodeThroughRefNode(const Node *const node, const int32_t input_index, Node *&src_node,
-                                               int32_t &out_index) {
-  GE_ASSERT_NOTNULL(node);
-  std::stack<InDataAnchor *> in_data_anchor_stack;
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(input_index), "node: %s, input_index: %d", node->GetNamePtr(), input_index);
-  in_data_anchor_stack.push(node->GetInDataAnchor(input_index).get());
-  while (!in_data_anchor_stack.empty()) {
-    const auto in_data_anchor = in_data_anchor_stack.top();
-    in_data_anchor_stack.pop();
-    GE_ASSERT_NOTNULL(in_data_anchor);
-    GE_ASSERT_NOTNULL(in_data_anchor->GetOwnerNodeBarePtr());
-    const auto peer_out = in_data_anchor->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(peer_out, "peer out data anchor is null, dst_node: %s, index: %d",
-                      in_data_anchor->GetOwnerNodeBarePtr()->GetNamePtr(), in_data_anchor->GetIdx());
-    src_node = peer_out->GetOwnerNodeBarePtr();
-    out_index = peer_out->GetIdx();
-    GE_ASSERT_NOTNULL(src_node);
-    int32_t reuse_in_index;
-    if (GraphUtils::IsRefFromInput(peer_out, reuse_in_index)) {
-      auto new_peer_in_anchor = src_node->GetInDataAnchor(reuse_in_index).get();
-      GE_ASSERT_NOTNULL(new_peer_in_anchor);
-      if (new_peer_in_anchor->GetPeerOutAnchor() != nullptr) {
-        in_data_anchor_stack.push(new_peer_in_anchor);
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-/*
- *    a
- *    /\
- *   b  ref_node
- *        /\
- *       c  d
- *
- */
-Status MemReuseUtils::GetDstNodeThroughRefNode(const Node *const node, const int32_t out_index,
-                                               std::vector<Node *> &dst_nodes, std::vector<int32_t> &in_indexes) {
-  GE_ASSERT_NOTNULL(node);
-  std::stack<const OutDataAnchor *> out_anchor_stack;
-  GE_ASSERT_NOTNULL(node->GetOutDataAnchor(out_index), "node: %s, out_index: %d", node->GetNamePtr(), out_index);
-  out_anchor_stack.push(node->GetOutDataAnchor(out_index).get());
-  while (!out_anchor_stack.empty()) {
-    const auto out_anchor = out_anchor_stack.top();
-    out_anchor_stack.pop();
-    GE_ASSERT_NOTNULL(out_anchor);
-    GE_ASSERT_NOTNULL(out_anchor->GetOwnerNodeBarePtr());
-    for (const auto &in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
-      const auto dst_node = in_anchor->GetOwnerNodeBarePtr();
-      GE_ASSERT_NOTNULL(dst_node, "src node: %s, index: %d",
-                        out_anchor->GetOwnerNodeBarePtr()->GetNamePtr(), out_anchor->GetIdx());
-      bool is_ref_node = false;
-      for (const auto &dst_node_out_anchor : dst_node->GetAllOutDataAnchors()) {
-        int32_t reuse_in_index;
-        if (GraphUtils::IsRefFromInput(dst_node_out_anchor, reuse_in_index) &&
-            (reuse_in_index == in_anchor->GetIdx())) {
-          out_anchor_stack.push(dst_node_out_anchor.get());
-          is_ref_node = true;
-          // 这里认为只有一个输出引用一个输入，不会出现多个输出引用一个输入
-          break;
-        }
-      }
-      if (!is_ref_node) {
-        dst_nodes.emplace_back(dst_node);
-        in_indexes.emplace_back(in_anchor->GetIdx());
-      }
-    }
-  }
-  return SUCCESS;
-}
-
 
 bool GetDiffStreamNodes(const Node *const node, const int64_t stream_id, std::vector<const Node *> &diff_stream_nodes,
                         bool &back_to_same_stream, int64_t &tail_node_id) {

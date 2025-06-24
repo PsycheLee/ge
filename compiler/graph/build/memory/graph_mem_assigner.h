@@ -34,104 +34,6 @@ struct MemoryOffset {
   size_t zero_copy_size_;
 };
 
-struct CleanDataTypeValue {
-  bool operator==(const CleanDataTypeValue &other) const {
-    return (data_type == other.data_type) &&
-           (int_val == other.int_val) &&
-           std::fabs(float_val - other.float_val) <= std::numeric_limits<float>::epsilon();
-  }
-  int32_t data_type; // atomic_node通过TBE_OP_ATOMIC_DTYPES属性指定的数据类型，默认float
-  int64_t int_val; // atomic_node通过TBE_OP_ATOMIC_INT64_VALUES属性指定的初始值
-  float32_t float_val; // atomic_node通过TBE_OP_ATOMIC_FLOAT_VALUES属性指定的初始值，默认0.0
-};
-
-struct CleanMemInfo {
-  std::string ToStr() const{
-    std::stringstream ss;
-    ss << "offset: " << offset << ", size: " << size << ", mem_type: " << memory_type
-       << ", data_type: " << type_val.data_type << ", int_value: "
-       << type_val.int_val << ", float_value: " << type_val.float_val;
-    return ss.str();
-  }
-  // 为了保存在std::set中，按照offset从小到大排序
-  bool operator<(const CleanMemInfo &other) const {
-    // 首先按memory_type排序
-    if (memory_type != other.memory_type) {
-      return memory_type < other.memory_type;
-    }
-    // memory_type相同的再按offset排序
-    return offset < other.offset;
-  }
-
-  bool CanMerge(const CleanMemInfo &other) const {
-    if ((memory_type == other.memory_type) && (!is_zero_copy) && (type_val == other.type_val)){
-      if ((offset <= other.offset) && ((offset + size) >= other.offset)) {
-        return true;
-      }
-    }
-    return false;
-  }
-  // this和other合并，保留this
-  void Merge(const CleanMemInfo &other) {
-    size = std::max(size, other.size + other.offset - offset);
-  }
-  bool Contain(const CleanMemInfo &other) const {
-    if ((memory_type == other.memory_type) && (type_val == other.type_val)){
-      if ((offset <= other.offset) && ((offset + size) >= (other.offset + other.size))) {
-        return true;
-      }
-    }
-    return false;
-  }
-  int64_t offset = -1; // 要清理的逻辑地址
-  int64_t size = 0; // 要清理的内存大小， 如果是零拷贝则32字节对齐，其他512字节对齐
-  uint32_t memory_type = RT_MEMORY_HBM; // 内存类型，默认hbm，也有p2p
-  CleanDataTypeValue type_val{static_cast<int32_t>(ge::DT_FLOAT), 0, 0.0};
-  bool is_zero_copy = false; // 是否是零拷贝，零拷贝的不能合并，因为多个用户输入地址可能不连续
-};
-
-
-// 需要atomic清零的算子，可能会通过属性指定初始值和数据类型，目前仅对输出和workspace设置属性，不包含输入的
-class AtomicNodeCleanTypeVals {
- public:
-  ge::Status Init(const ge::Node *node);
-  // 获取下一个属性，注意调用顺序，先输出，后workspace，输入不能调用
-  ge::Status GetNextAttr(CleanDataTypeValue &type_value);
-  std::string ToStr() const;
- private:
-  std::vector<int32_t> data_types_;
-  std::vector<int64_t> int_vals_;
-  std::vector<float32_t> float_vals_;
-  size_t data_type_index_ = 0U;
-  size_t int_val_index_ = 0U;
-  size_t float_val_index_ = 0U;
-  const ge::Node *node_;
-};
-
-struct MemsetNodeAddrAndAttr {
-  MemsetNodeAddrAndAttr(const size_t reserve_size) {
-    offsets.reserve(reserve_size);
-    sizes.reserve(reserve_size);
-    memory_types.reserve(reserve_size);
-    data_type_list.reserve(reserve_size);
-    int_list.reserve(reserve_size);
-    float_list.reserve(reserve_size);
-  }
-  std::vector<int64_t> offsets;
-  std::vector<int64_t> sizes;
-  std::vector<int64_t> memory_types;
-  std::vector<int32_t> data_type_list;
-  std::vector<int64_t> int_list;
-  std::vector<float32_t> float_list;
-};
-
-inline bool IsFloatType(const ge::DataType dt) {
-  return (dt == ge::DT_FLOAT) || (dt == ge::DT_FLOAT16) || (dt == ge::DT_DOUBLE) || (dt == ge::DT_BF16) ||
-         (dt == ge::DT_HIFLOAT8) || (dt == ge::DT_FLOAT8_E5M2) || (dt == ge::DT_FLOAT8_E4M3FN) ||
-         (dt == ge::DT_FLOAT8_E8M0) || (dt == ge::DT_FLOAT6_E3M2) || (dt == ge::DT_FLOAT6_E2M3) ||
-         (dt == ge::DT_FLOAT4_E2M1) || (dt == ge::DT_FLOAT4_E1M2);
-}
-
 using MemoryOffsetMap = std::map<int64_t, MemoryOffset>;  // key: MemoryOffset::mem_type_
 
 class VariableMemoryAssigner {
@@ -202,6 +104,8 @@ class GraphMemoryAssigner {
 
   Status ReAssignContinuousMemory();
 
+  Status NonContinuousInputAtomicCleanProc();
+
   Status SetMemReuseInfo() const;
 
   void RecordSubsequentReuseNodeInfo(const MemoryBlock *const memory_block,
@@ -234,22 +138,7 @@ class GraphMemoryAssigner {
     }
     return nullptr;
   }
-  /// @brief check the input of node whether support atomic attr
-  /// @param node
-  /// @return true:supported; false:not supported
-  static bool CheckInputIsSupportAtomic(const Node *node);
-  Status CollectAtomicNodeCleanMemInfos(const NodePtr &memset_node,
-                                        std::set<CleanMemInfo> &clean_mem_infos) const;
-  Status GetMemType(const Node *const node, const IOType &io_type, const uint32_t index, uint32_t &mem_type) const;
-  Status GetInputCleanMemInfos(const NodePtr &node, std::set<CleanMemInfo> &clean_mem_infos) const;
-  Status GetOutputCleanMemInfos(const NodePtr &node, AtomicNodeCleanTypeVals &type_vals,
-                                std::set<CleanMemInfo> &clean_mem_infos) const;
-  Status GetWorkspaceCleanMemInfos(const NodePtr &node, AtomicNodeCleanTypeVals &type_vals,
-                                   std::set<CleanMemInfo> &clean_mem_infos) const;
-  Status GetFusionWorkspaceCleanMemInfos(const NodePtr &node, std::set<CleanMemInfo> &clean_mem_infos) const;
-  MemsetNodeAddrAndAttr ConstructMemsetAddrAndAttr(const std::vector<CleanMemInfo> &clean_mem_infos) const;
-  Status SetAtomicCleanOffset() const;
-  std::vector<CleanMemInfo> MergeCleanMemInfos(const std::set<CleanMemInfo> &clean_mem_infos) const;
+
  private:
   Status AssignReferenceMemory(const NodePtr &node) const;
 
@@ -259,21 +148,48 @@ class GraphMemoryAssigner {
 
   Status TryGetNodeRefIndexes(const NodePtr &node, std::map<int32_t, int32_t> &out2ins) const;
 
-  bool IsAssignContinuousInputMemoryDirectly(const NodePtr &input_continuous_node,
+  bool AssignContinuousInputMemoryWithAtomicProcessDirectly(const NodePtr &input_continuous_node,
                                                             std::map<NodePtr, uint32_t> &node_2_continuous_type) const;
 
-  Status FilterAtomicNodes(std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> &atomic_nodes);
+  Status AssignContinuousInputMemoryWithAtomicProcess(const NodePtr &input_continuous_node,
+                                                      uint32_t continuous_type, bool reverse_refresh = false);
+
+  Status FilterAtomicNodesForMemoryAssign(std::map<std::string, std::map<NodePtr, std::vector<NodePtr>>> &atomic_nodes,
+                                          std::map<std::string, std::vector<NodePtr>> &connecting_output_atomic_nodes);
 
   Status SetMemOffset(const NodePtr &node, const InDataAnchorPtr &in_data_anchor, bool reverse_refresh,
-                      int64_t &mem_offset) const;
-
+                      int64_t &mem_offset, int64_t &continuous_mem_start) const;
+  bool IsNodeMemSetAttrsCanMerge(const ge::NodePtr &atomic_node) const;
+  void MergeNodeDataTypesAndValsAttr(const ge::NodePtr &atomic_node) const;
+  void MergeNodesStartAddrsAndSizesAttrs(const std::vector<ge::NodePtr> &atomic_nodes,
+                                         std::vector<int64_t> &mem_starts,
+                                         std::vector<int64_t> &mem_sizes) const;
+  void MergeSingleNodeMemSetStartAddrsAndSizes(const ge::NodePtr &atomic_node,
+                                               std::vector<int64_t> &mem_starts,
+                                               std::vector<int64_t> &mem_sizes) const;
+  bool IsNodesMemSetAttrsCanMerge(const std::vector<ge::NodePtr> &atomic_nodes) const;
+  std::vector<ge::NodePtr> MergeNodesMemSetStartAddrsAndSizesAttrs(const std::vector<ge::NodePtr> &atomic_nodes,
+                                                                   std::vector<int64_t> &mem_starts,
+                                                                   std::vector<int64_t> &mem_sizes) const;
+  void GetMemSetStartAddrsAndSizes(const NodePtr &node, int64_t mem_start,
+                                   const std::vector<int64_t> &mem_ends,
+                                   std::vector<int64_t> &mem_sizes,
+                                   std::vector<int64_t> &mem_starts) const;
   Status AssignContinuousInputMemory(const NodePtr &node,
+                                     int64_t &continuous_mem_start,
+                                     int64_t &continuous_mem_size,
+                                     int64_t memory_type,
                                      uint32_t continuous_type,
                                      bool reverse_refresh = false);
 
   Status AssignContinuousOutputMemory(const NodePtr &node, int64_t memory_type, uint32_t continuous_type) const;
 
-  bool CheckAtomicNodeIsSupportRef(const NodePtr &node) const;
+  /// @brief check the input of node whether support atomic attr
+  /// @param node
+  /// @return true:supported; false:not supported
+  bool CheckInputIsSupportAtomic(const NodePtr &node) const;
+
+  bool CheckAtomicNodeIsSupportRef(const OpDescPtr &op_desc) const;
 
   Status GetMemoryAssignmentStatus(const NodePtr &node, int64_t output_index, bool &is_mem_assigned) const;
 
@@ -294,8 +210,29 @@ class GraphMemoryAssigner {
                                               std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
                                               std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes);
 
-  Status AppendAddrSizeToMemSetOp(const NodePtr &memset_node, const MemsetNodeAddrAndAttr &addr_type) const;
-  Status AppendAttrsToMemSetOp(const NodePtr &memset_node, const MemsetNodeAddrAndAttr &addr_type) const;
+  Status AssignConnectNetOutputAtomicMemory(std::vector<NodePtr> &connect_netoutput_nodes);
+
+  Status SetIndependentAtomicAttr(const NodePtr &node, int64_t atomic_mem_start,
+                                  const std::vector<int64_t> &mem_offset_end,
+                                  const std::vector<int64_t> &real_atomic_sizes, int64_t memory_type) const;
+  Status AppendAtomicAddrAndMemSize(const std::vector<int64_t> &atomic_mem_starts,
+                                    const std::vector<int64_t> &atomic_mem_size,
+                                    const NodePtr &memset_node,
+                                    const int64_t memory_type) const;
+  Status AppendAttrsToMemSetOp(const NodePtr &memset_node,
+                               const std::vector<NodePtr> &atomic_nodes,
+                               const std::vector<int64_t> &atomic_mem_starts,
+                               const std::vector<int64_t> &atomic_mem_sizes,
+                               const int64_t memory_type) const;
+  ge::Status GetAtomicMemSetInputSize(const NodePtr &atomic_node,
+                                      const NodePtr &memset_node,
+                                      int32_t &need_clean_atomic_inputs_size,
+                                      std::vector<int64_t> &atomic_input_indexes) const;
+  ge::Status RefreshAtomicMemSetFlagOnOutput(const NodePtr &atomic_node,
+                                             std::vector<bool> &need_clean_atomic_outputs,
+                                             std::vector<int64_t> &atomic_output_indexs) const;
+  Status AppendAtomicMemsetTypeAndVal(const NodePtr &atomic_node, const NodePtr &memset_node) const;
+  size_t GetWorkspaceInfoSize(const NodePtr &atomic_node) const;
 
   void AlignMemOffset(const int64_t &mem_align_size, int64_t memory_type);
 

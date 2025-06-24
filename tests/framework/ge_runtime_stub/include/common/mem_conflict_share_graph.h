@@ -15,7 +15,6 @@
 #include "ge_context.h"
 #include "ge_local_context.h"
 #include "ge_common/ge_api_types.h"
-#include "ge_common/debug/ge_log.h"
 
 namespace ge {
 struct MemConflictShareGraph {
@@ -125,17 +124,6 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildContinuousInAndContinuousInMixGraph();
   static ComputeGraphPtr BuildContinuousInAndNoPaddingContinuousInMixGraph();
   static ComputeGraphPtr BuildContinuousInAndContinuousOutGraph();
-  static ComputeGraphPtr BuildContinuousInHeadSameWithContinuousOutTailGraph();
-  static ComputeGraphPtr BuildContinuousInTailSameWithContinuousOutHeadGraph();
-  static ComputeGraphPtr BuildContinuousInIsSubSetOfContinuousOutGraph();
-  static ComputeGraphPtr BuildContinuousOutIsSubSetOfContinuousInGraph();
-  static ComputeGraphPtr BuildContinuousInIsTheSameAsContinuousOutGraph();
-  static ComputeGraphPtr BuildContinuousInReverseWithContinuousOutGraph();
-  static ComputeGraphPtr BuildContinuousInReverseWithContinuousOut2Graph();
-  static ComputeGraphPtr BuildContinuousInAndContinuousOutPartialSame1Graph();
-  static ComputeGraphPtr BuildContinuousInAndContinuousOutPartialSame2Graph();
-  static ComputeGraphPtr BuildContinuousInAndContinuousOutPartialSame3Graph();
-  static ComputeGraphPtr BuildContinuousInAndContinuousOutPartialSame4Graph();
   static ComputeGraphPtr BuildContinuousInAndNoPaddingContinuousInGraph();
   static ComputeGraphPtr BuildContinuousInAndNoPaddingContinuousInByRefGraph();
   static ComputeGraphPtr BuildContinuousInAndNoPaddingContinuousOutGraph();
@@ -199,57 +187,8 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUnknowShapeGraph();
   static ComputeGraphPtr BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph();
   static ComputeGraphPtr BuildConnectToContinuousInputThroughtRefNodeGraph();
-  static ComputeGraphPtr BuildContinousOutConnectRefNodeGraph();
-  static ComputeGraphPtr BuildNopaddingContinousOutConnectRefNodeGraph();
-
-  static void SetContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name);
-  static void SetContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name);
-  static void SetNoPaddingContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name);
-  static void SetNoPaddingContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name);
-  static void SetOutReuseInput(ComputeGraphPtr &root_graph, const std::string &node_name);
-  static void SetSizeForAllNodes(ComputeGraphPtr &graph);
-  static void SetShapeForAllNodes(ComputeGraphPtr &graph, const std::vector<int64_t> &shape);
-
-  /*
-   * 按照node_names中的顺序进行拓扑排序，得完全指定
-   */
-  static Status TopologicalSortingMock(const ComputeGraphPtr &graph, const std::vector<std::string> &node_names);
-};
-struct DebugLog {
-  DebugLog () {
-    dlog_setlevel(GE_MODULE_NAME, 0, 0);
-  }
-  ~DebugLog() {
-    dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  }
-};
-struct InfoLog {
-  InfoLog () {
-    dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  }
-  ~InfoLog() {
-    dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  }
 };
 
-struct OptionSetter {
-  explicit OptionSetter(const std::map<std::string, std::string> &options) {
-    origin_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
-    auto new_options = origin_options;
-    for (const auto &option : options) {
-      new_options[option.first] = option.second;
-    }
-    ge::GetThreadLocalContext().SetGlobalOption(new_options);
-  }
-  explicit OptionSetter(std::initializer_list<std::pair<const std::string, std::string>> options)
-    : OptionSetter(std::map<std::string, std::string>(options)) {
-  }
-  ~OptionSetter() {
-    GetThreadLocalContext().SetGlobalOption(origin_options);
-  }
-
-  map<std::string, std::string> origin_options;
-};
 class FeatureMapRefreshOptionGuarder {
  public:
   FeatureMapRefreshOptionGuarder() {

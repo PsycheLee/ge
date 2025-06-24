@@ -89,18 +89,6 @@ ComputeGraphPtr BuildHcomWithBufferPoolId();
 ComputeGraphPtr BuildHcomWithContinuousOutputGraph();
 ComputeGraphPtr BuildGraphWithOutputNotAssign();
 ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream();
-ComputeGraphPtr BuildContinuousOutInWithTwoOutIn();
-ComputeGraphPtr BuildContinuousOutInWithOutAsHeader();
-ComputeGraphPtr BuildContinuousOutInWithOutAsHeaderAndTail();
-ComputeGraphPtr BuildContinuousOutInWithInAsHeader();
-ComputeGraphPtr BuildContinuousOutInWithInAsHeaderAndTail();
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousInNode();
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousInNodeAndRefNode();
-ComputeGraphPtr BuildContinuousOutInWithTwoContinuousOutNodeAndRefNode();
-ComputeGraphPtr BuildContinuousOutInWithOneInput();
-ComputeGraphPtr BuildContinuousOutInWithOneOutput();
-ComputeGraphPtr BuildContinuousOutInWithThreeNode();
-ComputeGraphPtr BuildContinuousOutInVisitLastNodeFirst();
 } // namespace block_mem_ut
 } // namespace ge
 #endif  // AIR_CXX_TEST_MEMORY_SHARED_GRAPH_H
