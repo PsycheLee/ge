@@ -43,6 +43,18 @@ typedef struct {
   u64 count;
   HcclDataType dataType;
 } HcclOneSideOpDesc;
+
+typedef enum tagHcclTopoType {
+  HCCL_TOPO_FULLMESH,
+  HCCL_TOPO_NUM,
+} HcclTopoType;
+
+typedef struct {
+  HcclTopoType topoType;
+  uint64_t rsvd0;
+  uint64_t rsvd1;
+  uint64_t rsvd2;
+} HcclPrepareConfig;
 #ifdef __cplusplus
 }
 #endif  // __cplusplus

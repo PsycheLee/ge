@@ -30,6 +30,7 @@ class CacheManager {
   bool GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, CacheEntry &cache_entry) const;
   ge::Status RegisterCacheEntry(int64_t cache_id, const std::vector<CacheKey> &cache_keys,
                                 const llm::CacheDesc &cache_desc, std::vector<uintptr_t> &addrs, int64_t tensor_size);
+  ge::Status UnregisterCacheEntry(int64_t cache_id);
   ge::Status Allocate(int64_t cache_id,
                       const CacheDesc &cache_desc,
                       const std::vector<CacheKey> &cache_keys,
@@ -61,8 +62,7 @@ private:
   const CacheEntry *DoGetCacheEntry(int64_t cache_id) const;
   static CacheEntry CreateCacheEntry(const CacheDesc &cache_desc,
                                      std::vector<uintptr_t> &addrs,
-                                     int64_t tensor_size,
-                                     bool is_blocks);
+                                     int64_t tensor_size);
   static void NoDelete(void *) {}
   void AddCacheIndices(CacheEntry &cache_entry, int64_t cache_id, const std::vector<CacheKey> &cache_keys);
   ge::Status CheckCacheKeys(const CacheDesc &cache_desc, const std::vector<CacheKey> &cache_keys);

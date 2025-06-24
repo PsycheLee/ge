@@ -85,7 +85,7 @@ void CommLinkManager::CheckUnlink(PrepareMemArg &req, bool &check_unlink_flag) {
 ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
                                               bool &check_unlink_flag) {
   // register mem for all addrs
-  auto mem_addrs = comm_entity_manager_->GetCommMemAddrs();
+  auto mem_addrs = comm_mem_manager_->GetCommMemAddrs();
   const auto transfer_buffer_and_size = entity->GetCacheAccessTable().GetDevBufferAndSize();
   (void) mem_addrs.insert(mem_addrs.begin(),
                           CommAddr{transfer_buffer_and_size.first, transfer_buffer_and_size.second,
@@ -202,7 +202,7 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
       GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::FAILED, "CreateEntity failed.");
       GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
       entity->SetCacheManager(cache_manager_);
-      GE_CHK_STATUS_RET(entity->Initialize(remote_cache_accessible_));
+      GE_CHK_STATUS_RET(entity->Initialize(remote_cache_accessible_, false));
       // create stream
       rtStream_t stream = nullptr;
       GE_ASSERT_RT_OK(
@@ -382,6 +382,8 @@ ge::Status CommLinkManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &m
   for (auto &comm_to_status : comm_to_status_) {
     comms.emplace_back(comm_to_status.second.comm);
   }
+  GE_CHK_BOOL_RET_STATUS(!comms.empty(), ge::LLM_NOT_YET_LINK, "No comm link yet");
+
   std::vector<HcclMem> hccl_mems;
   for (const auto &mem_info : mem_infos) {
     HcclMem hccl_mem = {};
@@ -404,6 +406,10 @@ ge::Status CommLinkManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &m
 
 void CommLinkManager::SetCommEntityManager(CommEntityManager *comm_entity_manager) {
   comm_entity_manager_ = comm_entity_manager;
+}
+
+void CommLinkManager::SetCommMemManager(CommMemManager *comm_mem_manager) {
+  comm_mem_manager_ = comm_mem_manager;
 }
 
 void CommLinkManager::SetCacheManager(CacheManager *cache_manager) {

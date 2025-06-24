@@ -38,7 +38,9 @@ class DataCacheEngine {
   ge::Status TransferCache(const uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                            const TransferBlockConfig &transfer_block_config);
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
+  void SetCommMemManager(CommMemManager *comm_mem_manager);
   void SetCacheManager(CacheManager *cache_manager);
+  ge::Status Unregister(int64_t cache_id);
 
  private:
   static ge::Status CheckParam(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param);
@@ -51,6 +53,7 @@ class DataCacheEngine {
   std::atomic_int64_t cache_id_gen_{1};
   int32_t device_id_{-1};
   CommEntityManager *comm_entity_manager_{};
+  CommMemManager *comm_mem_manager_{};
   CacheManager *cache_manager_{};
   rtStream_t req_stream_{nullptr};
   rtContext_t rt_context_{nullptr};

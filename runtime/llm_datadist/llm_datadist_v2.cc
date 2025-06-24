@@ -14,72 +14,76 @@
 #include "common/plugin/ge_util.h"
 
 namespace llm {
+ge::Status LLMDataDistV2::DoInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  auto iter = options.find(LLM_OPTION_ROLE);
+  GE_ASSERT_TRUE(iter != options.end(), "[LLMDataDist] option:%s not found.", LLM_OPTION_ROLE);
+  GELOGI("LLMDataDist role:%s.", iter->second.GetString());
+  GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
+  bool remote_cache_accessible = false;
+  GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible,
+                                        options,
+                                        remote_cache_accessible),
+                    "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
+  cache_manager_ = ge::MakeUnique<CacheManager>();
+  GE_CHECK_NOTNULL(cache_manager_);
+  comm_mem_manager_ = ge::MakeUnique<CommMemManager>();
+  GE_CHECK_NOTNULL(comm_mem_manager_);
+  comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
+  GE_CHECK_NOTNULL(comm_entity_manager_);
+  comm_entity_manager_->SetCommMemManager(comm_mem_manager_.get());
+  comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_, remote_cache_accessible);
+  GE_CHECK_NOTNULL(comm_link_mgr_);
+  comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
+  comm_link_mgr_->SetCommMemManager(comm_mem_manager_.get());
+  comm_link_mgr_->SetCacheManager(cache_manager_.get());
+  data_cache_engine_ = ge::MakeUnique<DataCacheEngine>();
+  GE_CHECK_NOTNULL(data_cache_engine_);
+  data_cache_engine_->SetCommEntityManager(comm_entity_manager_.get());
+  data_cache_engine_->SetCommMemManager(comm_mem_manager_.get());
+  data_cache_engine_->SetCacheManager(cache_manager_.get());
+
+  GE_DISMISSABLE_GUARD(fail_guard, ([this]() {
+    comm_link_mgr_->Finalize();
+    comm_entity_manager_->Finalize();
+    comm_mem_manager_->Finalize();
+    data_cache_engine_->Finalize();
+  }));
+  int32_t device_id = 0;
+  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+  GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id, options), "CommLinkManager initialize failed.");
+  GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
+                    "CommEntityManager initialize failed.");
+  GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");
+
+  LlmDatadistTimer::Instance().Init();
+  statistic_timer_handle_ = LlmDatadistTimer::Instance().CreateTimer([this]() {
+    StatisticManager::GetInstance().Dump();
+    comm_entity_manager_->Dump();
+  });
+  constexpr uint32_t kStatisticTimerPeriod = 80U * 1000U;
+  (void)LlmDatadistTimer::Instance().StartTimer(statistic_timer_handle_, kStatisticTimerPeriod, false);
+
+  GELOGI("[LLMDataDist] cluster:[%lu] init success", cluster_id_);
+  inner_initialized_ = true;
+  GE_DISMISS_GUARD(fail_guard);
+  return ge::SUCCESS;
+}
+
 ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
   GELOGI("LLMDataDist initilize cluster id:%lu", cluster_id_);
   std::lock_guard<std::mutex> lk(mutex_);
   if (!is_initialized_.load()) {
-    auto iter = options.find(LLM_OPTION_ROLE);
-    GE_ASSERT_TRUE(iter != options.end(), "[LLMDataDist] option:%s not found.", LLM_OPTION_ROLE);
-    std::string role = iter->second.GetString();
-    GELOGI("LLMDataDist role:%s.", role.c_str());
-    GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
-    bool remote_cache_accessible = false;
-    GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible,
-                                          options,
-                                          remote_cache_accessible),
-                      "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
-    cache_manager_ = ge::MakeUnique<CacheManager>();
-    GE_CHECK_NOTNULL(cache_manager_);
-    comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
-    GE_CHECK_NOTNULL(comm_entity_manager_);
-    comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_, remote_cache_accessible);
-    GE_CHECK_NOTNULL(comm_link_mgr_);
-    comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
-    comm_link_mgr_->SetCacheManager(cache_manager_.get());
-    data_cache_engine_ = ge::MakeUnique<DataCacheEngine>();
-    GE_CHECK_NOTNULL(data_cache_engine_);
-    data_cache_engine_->SetCommEntityManager(comm_entity_manager_.get());
-    data_cache_engine_->SetCacheManager(cache_manager_.get());
-
-    GE_DISMISSABLE_GUARD(fail_guard, ([this]() {
-                           comm_link_mgr_->Finalize();
-                           comm_entity_manager_->Finalize();
-                           data_cache_engine_->Finalize();
-                         }));
-    int32_t device_id = 0;
-    GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
-    GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id, options), "CommLinkManager initialize failed.");
-    GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
-                      "CommEntityManager initialize failed.");
-    GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");
-
-    LlmDatadistTimer::Instance().Init();
-    statistic_timer_handle_ = LlmDatadistTimer::Instance().CreateTimer([this]() {
-      StatisticManager::GetInstance().Dump();
-      comm_entity_manager_->Dump();
-    });
-    constexpr uint32_t kStatisticTimerPeriod = 80U * 1000U;
-    (void)LlmDatadistTimer::Instance().StartTimer(statistic_timer_handle_, kStatisticTimerPeriod, false);
-
+    GE_CHK_STATUS_RET(DoInitialize(options), "Failed to initialize llm datadist, cluster id:%lu", cluster_id_);
     is_initialized_ = true;
-    GELOGI("[LLMDataDist] cluster:[%lu] init success", cluster_id_);
-    GE_DISMISS_GUARD(fail_guard);
   }
   return ge::SUCCESS;
 }
 
-void LLMDataDistV2::LLMDataDistFinalize() {
-  std::lock_guard<std::mutex> lk(mutex_);
-  if (!is_initialized_.load()) {
-    GELOGW("[LLMDataDist] cluster:%lu is not initialized", cluster_id_);
-    return;
-  }
-  
+void LLMDataDistV2::DoInnerFinalize() {
   comm_link_mgr_->Finalize();
   comm_entity_manager_->Finalize();
+  comm_mem_manager_->Finalize();
   data_cache_engine_->Finalize();
-
-  HcclAdapter::GetInstance().Finalize();
 
   StatisticManager::GetInstance().Dump();
   comm_entity_manager_->Dump();
@@ -90,14 +94,27 @@ void LLMDataDistV2::LLMDataDistFinalize() {
     statistic_timer_handle_ = nullptr;
   }
   LlmDatadistTimer::Instance().Finalize();
+  inner_initialized_.store(false);
+}
 
+void LLMDataDistV2::DoFinalize() {
+  DoInnerFinalize();
+}
+
+void LLMDataDistV2::LLMDataDistFinalize() {
+  std::lock_guard<std::mutex> lk(mutex_);
+  if (!is_initialized_.load()) {
+    GELOGW("[LLMDataDist] cluster:%lu is not initialized", cluster_id_);
+    return;
+  }
+  DoFinalize();
   is_initialized_.store(false);
   GELOGI("LLMDataDist Finalize end.");
 }
 
 LLMDataDistV2::~LLMDataDistV2() {
-  if (is_initialized_.load()) {
-    LLMDataDistFinalize();
+  if (inner_initialized_.load()) {
+    DoInnerFinalize();
   }
 }
 
@@ -176,6 +193,22 @@ ge::Status LLMDataDistV2::PullCache(int64_t cache_id, const CacheKey &cache_key,
   StatisticManager::UpdateCost(cost, func_statistic_info.pull_func_times, func_statistic_info.pull_func_min_cost,
                                func_statistic_info.pull_func_max_cost, func_statistic_info.pull_func_total_cost);
   return ge::SUCCESS;
+}
+
+ge::Status LLMDataDistV2::PullBlocks(int64_t cache_id, const CacheKey &cache_key,
+                                     const PullCacheParam &pull_cache_param) {
+  GE_CHK_BOOL_RET_STATUS((!pull_cache_param.prompt_blocks.empty()),
+                         ge::LLM_PARAM_INVALID,
+                         "src_blocks is empty, pull from non-block cache is not supported yet");
+  GE_CHK_BOOL_RET_STATUS(pull_cache_param.prompt_blocks.size() == pull_cache_param.decoder_blocks.size(),
+                         ge::LLM_PARAM_INVALID,
+                         "number of src_blocks (%zu) mismatches that of dst_blocks (%zu)",
+                         pull_cache_param.prompt_blocks.size(), pull_cache_param.decoder_blocks.size());
+  GE_CHK_BOOL_RET_STATUS(cache_key.prompt_batch_index == 0U,
+                         ge::LLM_PARAM_INVALID,
+                         "invalid cache_key.prompt_batch_index (%lu), only 0 is supported in pull block",
+                         cache_key.prompt_batch_index);
+  return PullCache(cache_id, cache_key, pull_cache_param);
 }
 
 ge::Status LLMDataDistV2::CopyCache(const CopyCacheParam &copy_cache_param) {

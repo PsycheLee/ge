@@ -18,12 +18,14 @@ constexpr uint64_t kCacheAccessTableBufferSize = 1024U * 1024U;
 
 class SharedDevBuffer {
  public:
-  void *GetOrCreateBuffer(size_t size);
+  void *GetOrCreateBuffer(size_t size, bool mem_register);
   void Unref();
+  void *GetMemRegisterHandle() const;
 
  private:
   std::mutex mu_;
   void *buffer_ = nullptr;
+  void *mem_register_handle_ = nullptr;
   int32_t ref_count_ = 0;
 };
 
@@ -58,11 +60,12 @@ class CacheAccessTable {
   CacheAccessTable() = default;
   ~CacheAccessTable();
 
-  ge::Status Initialize(bool remote_cache_accessible);
+  ge::Status Initialize(bool remote_cache_accessible, bool mem_register);
   ge::Status FindCacheEntry(const TransferCacheReq &request, CacheEntry &cache_entry);
   ge::Status CheckRemoteFlag(bool expected_flag) const;
   std::pair<void *, size_t> GetDevBufferAndSize() const;
   void SetTransferFunc(const TransferFunc &transfer_func, void *remote_dev_buffer);
+  void *GetSharedMemRegisterHandle();
 
  private:
   ge::Status SyncFromRemote(int32_t timeout);

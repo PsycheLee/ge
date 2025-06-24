@@ -10,6 +10,7 @@
 #include "v2/utils/cache_access_table.h"
 #include "runtime/rt.h"
 #include "common/checker.h"
+#include "v2/hccl_adapter.h"
 
 namespace llm {
 SharedDevBuffer CacheAccessTable::shared_dev_buffer_;
@@ -33,6 +34,7 @@ struct CacheSummary {
   uint64_t placement;
   uint64_t num_tensors;
   bool remote_accessible;
+  CacheMemType cache_mem_type;
   uint64_t tensor_addresses[0];
 };
 
@@ -51,6 +53,7 @@ void FillCacheSummary(int64_t cache_id, const CacheEntry &cache_entry, CacheSumm
   cache_summary.placement = static_cast<uint64_t>(cache_entry.placement);
   cache_summary.num_tensors = cache_entry.cache_addrs.size();
   cache_summary.remote_accessible = cache_entry.remote_accessible;
+  cache_summary.cache_mem_type = cache_entry.cache_mem_type;
   for (size_t i = 0U; i < cache_entry.cache_addrs.size(); ++i) {
     cache_summary.tensor_addresses[i] = ge::PtrToValue(cache_entry.cache_addrs[i].get());
   }
@@ -64,6 +67,7 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
   cache_entry.stride = cache_summary.stride;
   cache_entry.placement = static_cast<CachePlacement>(cache_summary.placement);
   cache_entry.remote_accessible = cache_summary.remote_accessible;
+  cache_entry.cache_mem_type = cache_summary.cache_mem_type;
   for (size_t tensor_index = 0U; tensor_index < cache_summary.num_tensors; ++tensor_index) {
     auto tensor_addr = cache_summary.tensor_addresses[tensor_index];
     cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(tensor_addr), &NoDelete));
@@ -72,13 +76,30 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
 }
 }  // namespace
 
-void *SharedDevBuffer::GetOrCreateBuffer(size_t size) {
+void *SharedDevBuffer::GetOrCreateBuffer(size_t size, bool mem_register) {
   std::lock_guard<std::mutex> lk(mu_);
   if (buffer_ == nullptr) {
     GE_ASSERT_RT_OK(rtMalloc(&buffer_, size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    if (mem_register) {
+      GE_DISMISSABLE_GUARD(fail_guard, ([this]() { GE_CHK_RT(rtFree(buffer_)); }));
+      HcclMem hccl_mem = {};
+      hccl_mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
+      hccl_mem.addr = buffer_;
+      hccl_mem.size = size;
+      auto ret = HcclAdapter::GetInstance().HcclRegisterGlobalMem(&hccl_mem, &mem_register_handle_);
+      if (ret != HCCL_SUCCESS) {
+        GELOGE(ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d", static_cast<int32_t>(ret));
+        return nullptr;
+      }
+      GE_DISMISS_GUARD(fail_guard);
+    }
   }
   ref_count_ += 1;
   return buffer_;
+}
+
+void *SharedDevBuffer::GetMemRegisterHandle() const {
+  return mem_register_handle_;
 }
 
 void SharedDevBuffer::Unref() {
@@ -86,6 +107,10 @@ void SharedDevBuffer::Unref() {
   if (ref_count_ > 0) {
     if (--ref_count_ == 0) {
       GE_CHK_RT(rtFree(buffer_));
+      if (mem_register_handle_ != nullptr) {
+        HcclAdapter::GetInstance().HcclDeregisterGlobalMem(mem_register_handle_);
+        mem_register_handle_ = nullptr;
+      }
       buffer_ = nullptr;
     }
   }
@@ -198,12 +223,16 @@ CacheAccessTable::~CacheAccessTable() {
   }
 }
 
-ge::Status CacheAccessTable::Initialize(bool remote_cache_accessible) {
+ge::Status CacheAccessTable::Initialize(bool remote_cache_accessible, bool mem_register) {
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dev_buffer_ != nullptr, ge::SUCCESS, "Already initialized");
   buffer_size_ = remote_cache_accessible ? kCacheAccessTableBufferSize : sizeof(CacheTableHeader);
-  dev_buffer_ = shared_dev_buffer_.GetOrCreateBuffer(buffer_size_);
+  dev_buffer_ = shared_dev_buffer_.GetOrCreateBuffer(buffer_size_, mem_register);
   GE_CHECK_NOTNULL(dev_buffer_);
   return ge::SUCCESS;
+}
+
+void *CacheAccessTable::GetSharedMemRegisterHandle() {
+  return shared_dev_buffer_.GetMemRegisterHandle();
 }
 
 ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer_size) {

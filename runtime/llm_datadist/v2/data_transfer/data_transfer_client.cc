@@ -232,7 +232,7 @@ ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, con
                          "remote cache is not remote accessible.");
   D2DDataTransferJob job;
   uint64_t offset = 0;
-  if (cache_entry.num_blocks == 0) {
+  if (cache_entry.cache_mem_type != CacheMemType::BLOCKS) {
     offset += cache_key.prompt_batch_index * cache_entry.stride;
   }
   GELOGI("pull_cache begin from the offset: %u.", offset);

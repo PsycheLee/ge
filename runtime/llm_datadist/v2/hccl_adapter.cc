@@ -25,6 +25,11 @@ constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
 constexpr const char *kHcclBatchGetName = "HcclBatchGet";
 constexpr const char *kHcclRemapRegistedMemoryName = "HcclRemapRegistedMemory";
+constexpr const char *kHcclRegisterGlobalMemName = "HcclRegisterGlobalMem";
+constexpr const char *kHcclDeregisterGlobalMemName = "HcclDeregisterGlobalMem";
+constexpr const char *kHcclCommBindMemName = "HcclCommBindMem";
+constexpr const char *kHcclCommUnbindMemName = "HcclCommUnbindMem";
+constexpr const char *kHcclCommPrepareName = "HcclCommPrepare";
 }  // namespace
 
 ge::Status HcclAdapter::Initialize() {
@@ -34,17 +39,23 @@ void HcclAdapter::Finalize() {
   (void)UnloadSo();
 }
 
+HcclAdapter::~HcclAdapter() {
+  Finalize();
+}
+
 ge::Status HcclAdapter::LoadSo() {
-  GE_CHK_BOOL_RET_STATUS((so_handle_ == nullptr) && (hetero_so_handle_ == nullptr), ge::FAILED,
-                         "hccl so is loaded.");
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (so_handle_ != nullptr && hetero_so_handle_ != nullptr) {
+    return ge::SUCCESS;
+  }
   auto ret = ge::SUCCESS;
   so_handle_ = mmDlopen(kHcclSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
                                                           static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(so_handle_, ",open hccl so failed.");
+  GE_CHECK_NOTNULL(so_handle_, ",open hccl so:%s failed.", kHcclSoName);
 
   hetero_so_handle_ = mmDlopen(kHcclHeteroSoName, static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW) |
                                                                        static_cast<uint32_t>(MMPA_RTLD_GLOBAL)));
-  GE_CHECK_NOTNULL(hetero_so_handle_, ",open hccl so failed.");
+  GE_CHECK_NOTNULL(hetero_so_handle_, ",open hccl so:%s failed.", kHcclHeteroSoName);
 
   GELOGI("Start to load funcs");
   hccl_register_mem_func_ = reinterpret_cast<HcclRegisterMemFunc>(mmDlsym(hetero_so_handle_, kHcclRegisterMemName));
@@ -75,6 +86,26 @@ ge::Status HcclAdapter::LoadSo() {
       kHcclRemapRegistedMemoryName));
   GE_CHECK_NOTNULL(hccl_remap_registed_memory_func_, ",failed to get function:%s.", kHcclRemapRegistedMemoryName);
 
+  hccl_comm_prepare_func_ = reinterpret_cast<HcclCommPrepareFunc>(mmDlsym(hetero_so_handle_,
+      kHcclCommPrepareName));
+  if (hccl_comm_prepare_func_ != nullptr) {
+    hccl_register_global_mem_func_ = reinterpret_cast<HcclRegisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
+        kHcclRegisterGlobalMemName));
+    GE_CHECK_NOTNULL(hccl_register_global_mem_func_, ",failed to get function:%s.", kHcclRegisterGlobalMemName);
+
+    hccl_deregister_global_mem_func_ = reinterpret_cast<HcclDeregisterGlobalMemFunc>(mmDlsym(hetero_so_handle_,
+        kHcclDeregisterGlobalMemName));
+    GE_CHECK_NOTNULL(hccl_deregister_global_mem_func_, ",failed to get function:%s.", kHcclDeregisterGlobalMemName);
+
+    hccl_comm_bind_mem_func_ = reinterpret_cast<HcclCommBindMemFunc>(mmDlsym(hetero_so_handle_,
+        kHcclCommBindMemName));
+    GE_CHECK_NOTNULL(hccl_comm_bind_mem_func_, ",failed to get function:%s.", kHcclCommBindMemName);
+
+    hccl_comm_unbind_mem_func_ = reinterpret_cast<HcclCommUnbindMemFunc>(mmDlsym(hetero_so_handle_,
+        kHcclCommUnbindMemName));
+    GE_CHECK_NOTNULL(hccl_comm_unbind_mem_func_, ",failed to get function:%s.", kHcclCommUnbindMemName);
+  }
+
   hccl_comm_init_cluster_info_mem_func_ =
       reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
   GE_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
@@ -88,6 +119,7 @@ ge::Status HcclAdapter::LoadSo() {
 }
 
 ge::Status HcclAdapter::UnloadSo() {
+  std::lock_guard<std::mutex> lock(mutex_);
   hccl_register_mem_func_ = nullptr;
   hccl_deregister_mem_func_ = nullptr;
   hccl_exchange_mem_desc_func_ = nullptr;
@@ -97,6 +129,8 @@ ge::Status HcclAdapter::UnloadSo() {
   hccl_comm_destroy_func_ = nullptr;
   hccl_batch_put_func_ = nullptr;
   hccl_remap_registed_memory_func_ = nullptr;
+  hccl_register_global_mem_func_ = nullptr;
+  hccl_deregister_global_mem_func_ = nullptr;
   if (so_handle_ != nullptr) {
     auto ret = mmDlclose(so_handle_);
     GE_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
@@ -231,10 +265,58 @@ HcclResult HcclAdapter::HcclBatchGet(HcclComm comm,
 }
 
 HcclResult HcclAdapter::HcclRemapRegistedMemory(HcclComm *comm,
-                                                  HcclMem *memInfoArray,
-                                                  uint64_t commSize,
-                                                  uint64_t arraySize) const {
-auto ret = hccl_remap_registed_memory_func_(comm, memInfoArray, commSize, arraySize);
-return ret;
+                                                HcclMem *memInfoArray,
+                                                uint64_t commSize,
+                                                uint64_t arraySize) const {
+  auto ret = hccl_remap_registed_memory_func_(comm, memInfoArray, commSize, arraySize);
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclRegisterGlobalMem(HcclMem *mem, void **memHandle) {
+  auto ret = HCCL_E_NOT_SUPPORT;
+  if (hccl_register_global_mem_func_ != nullptr) {
+    ret = hccl_register_global_mem_func_(mem, memHandle);
+    StatisticManager::GetInstance().AddRegisterGlobalMemTimes();
+  }
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclDeregisterGlobalMem(void *memHandle) {
+  auto ret = HCCL_E_NOT_SUPPORT;
+  if (hccl_deregister_global_mem_func_ != nullptr) {
+    ret = hccl_deregister_global_mem_func_(memHandle);
+    StatisticManager::GetInstance().AddDeregisterGlobalMemTimes();
+  }
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclCommBindMem(HcclComm comm, void *memHandle) {
+  auto ret = HCCL_E_NOT_SUPPORT;
+  if (hccl_comm_bind_mem_func_ != nullptr) {
+    ret = hccl_comm_bind_mem_func_(comm, memHandle);
+    StatisticManager::GetInstance().AddCommBindMemTimes();
+  }
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclCommUnbindMem(HcclComm comm, void *memHandle) {
+  auto ret = HCCL_E_NOT_SUPPORT;
+  if (hccl_comm_unbind_mem_func_ != nullptr) {
+    ret = hccl_comm_unbind_mem_func_(comm, memHandle);
+    StatisticManager::GetInstance().AddCommUnbindMemTimes();
+  }
+  return ret;
+}
+
+HcclResult HcclAdapter::HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout) {
+  auto ret = HCCL_E_NOT_SUPPORT;
+  if (hccl_comm_prepare_func_ != nullptr) {
+    const auto start = std::chrono::steady_clock::now();
+    ret = hccl_comm_prepare_func_(comm, prepareConfig, timeout);
+    const auto end = std::chrono::steady_clock::now();
+    StatisticManager::GetInstance().AddCommPrepareCost(
+        std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  }
+  return ret;
 }
 }  // namespace llm

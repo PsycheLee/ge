@@ -242,6 +242,7 @@ class LLMDataDist(object):
         self._token_manager: TokenManager = None
         self._enable_cache_mgr = False
         self._enable_free_comm = False
+        self._enable_local_comm_res = False
 
     @staticmethod
     def _get_flow_graph_max_size(options: Dict[str, str]) -> int:
@@ -269,10 +270,27 @@ class LLMDataDist(object):
         check_isinstance("options", options, dict)
         self._engine_options = options
         self._engine_options['llm.Role'] = self._role_to_str(self._role)
-        self._enable_cache_mgr = "llm.EnableCacheManager" in options and options["llm.EnableCacheManager"] == "1"
+        self._enable_local_comm_res = "llm.LocalCommRes" in options
+        if self._enable_local_comm_res and "llm.EnableCacheManager" not in options:
+            self._engine_options["llm.EnableCacheManager"] = "1"
+        if self._enable_local_comm_res and "llm.EnableRemoteCacheAccessible" not in options:
+            self._engine_options["llm.EnableRemoteCacheAccessible"] = "1"
+        self._enable_cache_mgr = (
+            "llm.EnableCacheManager" in self._engine_options and
+            self._engine_options["llm.EnableCacheManager"] == "1"
+        )
         log.info('options = %s', self._engine_options)
         # 统计全量空闲的token数
         self._token_manager = TokenManager(self._get_flow_graph_max_size(options))
+        if self._enable_local_comm_res:
+            self._check_is_cache_mgr_mode('llm.LocalCommRes')
+            raise_if_false(self._engine_options["llm.EnableRemoteCacheAccessible"] == "1",
+                'llm.LocalCommRes is not supported when llm.EnableRemoteCacheAccessible == "0".')
+            if 'llm.listenIpInfo' in options:
+                listen_ip_info = options['llm.listenIpInfo']
+                ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
+                self._engine_options['llm.ListenIp'] = str(ip)
+                self._engine_options['llm.ListenPort'] = str(port)
 
         if self._enable_cache_mgr:
             ret = self._llm_datadist.initialize_v2(self._cluster_id, self._engine_options)
@@ -304,6 +322,11 @@ class LLMDataDist(object):
                        '{0} is not supported when llm.EnableCacheManager is configured.',
                        func_name)
 
+    def _check_is_not_local_comm_res_mode(self, func_name):
+        raise_if_false(not self._enable_local_comm_res,
+                       '{0} is not supported when llm.LocalCommRes is configured.',
+                       func_name)
+
     def link(self, comm_name: str, cluster_rank_info: Dict[int, int], rank_table: str) -> int:
         """
         :param cluster_rank_info:
@@ -312,6 +335,7 @@ class LLMDataDist(object):
         """
         self._check_is_inited()
         self._check_is_cache_mgr_mode('link')
+        self._check_is_not_local_comm_res_mode('link')
         check_isinstance("comm_name", comm_name, str, allow_none=False)
         raise_if_true(len(comm_name) == 0, "comm_name can not be empty")
         raise_if_false(len(comm_name) < _MAX_CLUSTER_NAME, "cluster_name length should be smaller than 128.")
@@ -342,6 +366,7 @@ class LLMDataDist(object):
         """
         self._check_is_inited()
         self._check_is_cache_mgr_mode('unlink')
+        self._check_is_not_local_comm_res_mode('unlink')
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
         ret = self._llm_datadist.unlink(comm_id)
@@ -354,6 +379,7 @@ class LLMDataDist(object):
         """
         self._check_is_inited()
         self._check_is_cache_mgr_mode('query_register_mem_status')
+        self._check_is_not_local_comm_res_mode('query_register_mem_status')
         check_isinstance('comm_id', comm_id, int)
         check_uint64("comm_id", comm_id)
         ret, status = self._llm_datadist.query_register_mem_status(comm_id)
@@ -406,6 +432,7 @@ class LLMDataDist(object):
             LLMModel
         """
         self._check_is_not_cache_mgr_mode('add_model')
+        self._check_is_not_local_comm_res_mode('add_model')
         if model_runner is not None:
             check_isinstance('model_runner', model_runner, [ModelRunner])
         check_isinstance('model_options', model_options, dict)
@@ -444,6 +471,7 @@ class LLMDataDist(object):
     def check_link_status(self, remote_cluster_id: int):
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('check_link_status')
+        self._check_is_not_local_comm_res_mode('check_link_status')
         check_uint64("remote_cluster_id", remote_cluster_id)
         ret = self._llm_datadist.check_link_status(remote_cluster_id)
         handle_llm_status(ret, '[check_link_status]', f"remote_cluster_id is {remote_cluster_id}")
@@ -452,33 +480,44 @@ class LLMDataDist(object):
 
     def link_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000):
         self._check_is_inited()
-        self._check_is_not_cache_mgr_mode('link_clusters')
+        if not self._enable_local_comm_res:
+            self._check_is_not_cache_mgr_mode('link_clusters')
         check_int32("timeout", timeout)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
-        cluster_list = [(cluster.remote_cluster_id,
-                         0,
-                         cluster.local_ip_info_list,
-                         cluster.remote_ip_info_list) for cluster in clusters]
-        ret, rets = self._llm_datadist.link_clusters(cluster_list, timeout)
+        if self._enable_local_comm_res:
+            cluster_list = [(0, 0, [], cluster.remote_ip_info_list) for cluster in clusters]
+            ret, rets = self._llm_datadist.link_clusters_v2(cluster_list, timeout)
+        else:
+            cluster_list = [(cluster.remote_cluster_id,
+                             0,
+                             cluster.local_ip_info_list,
+                             cluster.remote_ip_info_list) for cluster in clusters]
+            ret, rets = self._llm_datadist.link_clusters(cluster_list, timeout)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def unlink_clusters(self, clusters: Union[List[LLMClusterInfo], Tuple[LLMClusterInfo]], timeout=3000, force=False):
         self._check_is_inited()
-        self._check_is_not_cache_mgr_mode('unlink_clusters')
+        if not self._enable_local_comm_res:
+            self._check_is_not_cache_mgr_mode('unlink_clusters')
         check_int32("timeout", timeout)
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
         check_isinstance("force", force, bool)
-        cluster_list = [(cluster.remote_cluster_id,
-                         0,
-                         cluster.local_ip_info_list,
-                         cluster.remote_ip_info_list) for cluster in clusters]
-        ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout, force)
+        if self._enable_local_comm_res:
+            cluster_list = [(cluster.remote_cluster_id, 0, [], cluster.remote_ip_info_list) for cluster in clusters]
+            ret, rets = self._llm_datadist.unlink_clusters_v2(cluster_list, timeout, force)
+        else:
+            cluster_list = [(cluster.remote_cluster_id,
+                             0,
+                             cluster.local_ip_info_list,
+                             cluster.remote_ip_info_list) for cluster in clusters]
+            ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout, force)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 
     def complete_request(self, llm_req: LLMReq):
         self._check_is_not_cache_mgr_mode('complete_request')
+        self._check_is_not_local_comm_res_mode('complete_request')
         check_isinstance('llm_req', llm_req, LLMReq)
         self._check_is_inited()
         for model in self._models:
@@ -486,32 +525,50 @@ class LLMDataDist(object):
 
     def switch_role(self, role: LLMRole, switch_options: Optional[Dict[str, str]] = None):
         self._check_is_inited()
-        if self._enable_cache_mgr:
+        if self._enable_local_comm_res:
+            check_isinstance('role', role, LLMRole)
+            role_str = self._role_to_str(role)
+            log.info(f'[switch_role] [{self._role.name}->{role.name}] start, switch_options = {switch_options}')
+            check_isinstance('switch_options', switch_options, dict)
+            options = switch_options.copy() if switch_options is not None else {}
+            if switch_options is not None and 'llm.listenIpInfo' in switch_options:
+                listen_ip_info = switch_options['llm.listenIpInfo']
+                ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
+                options['llm.ListenIp'] = str(ip)
+                options['llm.ListenPort'] = str(port)
+            ret = self._llm_datadist.switch_role_v2(role_str, options)
+            handle_llm_status(ret,
+                            '[LLMEngine.switch_role]',
+                            f'Failed to switch role, role = {role}, options = {options}')
+            log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
             self._role = role
-            return
-        check_isinstance('role', role, LLMRole)
-        raise_if_false(self._role != role, f'role not changed, role = {role.name}')
-        role_str = self._role_to_str(role)
-        log.info(f'[switch_role] [{self._role.name}->{role.name}] start, switch_options = {switch_options}')
-        check_isinstance('switch_options', switch_options, dict)
-        options = switch_options.copy() if switch_options is not None else {}
-        if role == LLMRole.PROMPT:
-            raise_if_false('llm.listenIpInfo' in switch_options,
-                           'Failed to switch to Prompt, option "llm.listenIpInfo" was specified')
-            listen_ip_info = switch_options['llm.listenIpInfo']
-            ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
-            options['llm.ListenIp'] = str(ip)
-            options['llm.ListenPort'] = str(port)
-        ret = self._llm_datadist.switch_role(role_str, options)
-        handle_llm_status(ret,
-                          '[LLMEngine.switch_role]',
-                          f'Failed to switch role, role = {role}, options = {options}')
-        self._kv_cache_manager._switch_role(role)
-        for model in self._models:
-            model._switch_role(role)
-            log.info(f'[model:{model.model_id}] [switch_role] [{self._role.name}->{role.name}] success')
-        log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
-        self._role = role
+        elif self._enable_cache_mgr:
+            log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
+            self._role = role
+        else:
+            check_isinstance('role', role, LLMRole)
+            raise_if_false(self._role != role, f'role not changed, role = {role.name}')
+            role_str = self._role_to_str(role)
+            log.info(f'[switch_role] [{self._role.name}->{role.name}] start, switch_options = {switch_options}')
+            check_isinstance('switch_options', switch_options, dict)
+            options = switch_options.copy() if switch_options is not None else {}
+            if role == LLMRole.PROMPT:
+                raise_if_false('llm.listenIpInfo' in switch_options,
+                            'Failed to switch to Prompt, option "llm.listenIpInfo" was specified')
+                listen_ip_info = switch_options['llm.listenIpInfo']
+                ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
+                options['llm.ListenIp'] = str(ip)
+                options['llm.ListenPort'] = str(port)
+            ret = self._llm_datadist.switch_role(role_str, options)
+            handle_llm_status(ret,
+                            '[LLMEngine.switch_role]',
+                            f'Failed to switch role, role = {role}, options = {options}')
+            self._kv_cache_manager._switch_role(role)
+            for model in self._models:
+                model._switch_role(role)
+                log.info(f'[model:{model.model_id}] [switch_role] [{self._role.name}->{role.name}] success')
+            log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
+            self._role = role
 
     @staticmethod
     def _role_to_str(role: LLMRole) -> str:
@@ -525,6 +582,7 @@ class LLMDataDist(object):
     def check_capacity(self, seq_len: int) -> CapacityState:
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('check_capacity')
+        self._check_is_not_local_comm_res_mode('check_capacity')
         check_isinstance("seq_len", seq_len, int)
         raise_if_false(self._role == LLMRole.PROMPT, 'check_capacity must be called in prompt role')
         raise_if_false(self._models, 'check_capacity must be called after add_model')
@@ -551,6 +609,7 @@ class LLMDataDist(object):
         """
         self._check_is_inited()
         self._check_is_not_cache_mgr_mode('kv_cache_manager')
+        self._check_is_not_local_comm_res_mode('kv_cache_manager')
         return self._kv_cache_manager
 
     @property

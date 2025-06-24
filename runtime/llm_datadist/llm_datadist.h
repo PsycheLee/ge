@@ -21,7 +21,7 @@ namespace llm {
 class LLMDataDist : public LLMDataDistBase {
  public:
   explicit LLMDataDist(const uint64_t cluster_id);
-  virtual ~LLMDataDist();
+  ~LLMDataDist() override;
   ge::Status LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
 
   void LLMDataDistFinalize() override;
@@ -44,7 +44,7 @@ class LLMDataDist : public LLMDataDistBase {
   //         SUCCESS: 成功
   //         其他做错误码: 执行推理失败
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                          const int32_t timeout = -1) override;
+                          const int32_t timeout) override;
 
   // @brief 进行device间断链
   // @param [in] clusters 需要建链的cluster信息
@@ -54,7 +54,7 @@ class LLMDataDist : public LLMDataDistBase {
   //         SUCCESS: 成功
   //         其他做错误码: 执行推理失败
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
-                            const int32_t timeout = -1, bool force_flag = false) override;
+                            const int32_t timeout, bool force_flag = false) override;
 
   ge::Status AllocateCache(const CacheDesc &cache_desc,
                            Cache &cache,
