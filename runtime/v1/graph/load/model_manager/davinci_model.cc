@@ -532,7 +532,7 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
         return ACL_ERROR_GE_MEMORY_ALLOCATION;
       }
     }
-    GEEVENT("[IMAS]InitFeatureMapAndP2PMem graph_%u MallocMemory type[F] memaddr[0x%lx] mem_size[%zu]",
+    GEEVENT("[IMAS]InitFeatureMapAndP2PMem graph_%u MallocMemory type[F] memaddr[0x%lx] mem_size[%zu]Bytes",
             runtime_param_.graph_id, mem_base_, data_size);
 
     mem_base_size_ = data_size;
@@ -588,8 +588,8 @@ Status DavinciModel::InitVariableMem() {
     }
     var_mem_base_ = static_cast<uintptr_t>(
         PtrToValue(VarManager::Instance(session_id_)->GetVarMemoryBase(RT_MEMORY_HBM, GetDeviceId())));
-    GEEVENT("[IMAS]InitVariableMem graph_%u MallocMemory type[V] memaddr[0x%lx] mem_size[%zu]", runtime_param_.graph_id,
-            var_mem_base_, TotalVarMemSize());
+    GEEVENT("[IMAS]InitVariableMem graph_%u MallocMemory type[V] memaddr[0x%lx] mem_size[%zu]Bytes",
+            runtime_param_.graph_id, var_mem_base_, TotalVarMemSize());
   }
   runtime_param_.var_base = var_mem_base_;
   GELOGI("runtime_param_.var_base:0x%lx", runtime_param_.var_base);
