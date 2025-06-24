@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "common/mem_conflict_share_graph.h"
-#include <limits>
 #include "runtime/mem.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/ge_inner_attrs.h"
@@ -67,8 +66,8 @@ void SetRefSrcVarName(ComputeGraphPtr &root_graph, const std::string &node_name,
     }
   }
 }
-}
-void MemConflictShareGraph::SetOutReuseInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
+
+void SetOutReuseInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
   for (auto &node : root_graph->GetAllNodes()) {
     if (node->GetName() == node_name) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
@@ -83,7 +82,7 @@ void MemConflictShareGraph::SetOutReuseInput(ComputeGraphPtr &root_graph, const 
     }
   }
 }
-void MemConflictShareGraph::SetNoPaddingContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
+void SetNoPaddingContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
   for (auto &node : root_graph->GetAllNodes()) {
     if (node->GetName() == node_name) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
@@ -100,7 +99,7 @@ void MemConflictShareGraph::SetNoPaddingContinuousInput(ComputeGraphPtr &root_gr
   }
 }
 
-void MemConflictShareGraph::SetNoPaddingContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name) {
+void SetNoPaddingContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name) {
   for (auto &node : root_graph->GetAllNodes()) {
     if (node->GetName() == node_name) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, true);
@@ -116,98 +115,20 @@ void MemConflictShareGraph::SetNoPaddingContinuousOutput(ComputeGraphPtr &root_g
     }
   }
 }
-void MemConflictShareGraph::SetContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
+void SetContinuousInput(ComputeGraphPtr &root_graph, const std::string &node_name) {
   for (auto &node : root_graph->GetAllNodes()) {
     if (node->GetName() == node_name) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
     }
   }
 }
-void MemConflictShareGraph::SetContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name) {
+void SetContinuousOutput(ComputeGraphPtr &root_graph, const std::string &node_name) {
   for (auto &node : root_graph->GetAllNodes()) {
     if (node->GetName() == node_name) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
     }
   }
 }
-
-void MemConflictShareGraph::SetShapeForAllNodes(ComputeGraphPtr &graph, const std::vector<int64_t> &shape) {
-  for (auto &node : graph->GetAllNodes()) {
-    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
-      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
-      out_tensor->SetShape(GeShape{shape});
-    }
-
-    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
-      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
-      in_tensor->SetShape(GeShape{shape});
-    }
-  }
-}
-
-Status EnsureOrder(std::vector<NodePtr> &origin_nodes, NodePtr &a, NodePtr &b) {
-  auto a_iter = std::find(origin_nodes.begin(), origin_nodes.end(), a);
-  auto b_iter = std::find(origin_nodes.begin(), origin_nodes.end(), b);
-  if (a_iter == origin_nodes.end() || b_iter == origin_nodes.end()) {
-    std::cerr << "EnsureOrder failed, can not find a or b"  << std::endl;
-    return FAILED;
-  }
-  if (a_iter < b_iter) {
-    return SUCCESS;
-  }
-  origin_nodes.erase(a_iter);
-  origin_nodes.insert(b_iter, a);
-  return SUCCESS;
-}
-
-Status MemConflictShareGraph::TopologicalSortingMock(const ComputeGraphPtr &graph,
-                                                     const std::vector<std::string> &node_names) {
-  graph->TopologicalSorting();
-  std::vector<NodePtr> origin_nodes;
-  for (const auto &node : graph->GetAllNodes()) {
-    origin_nodes.emplace_back(node);
-  }
-  std::vector<NodePtr> param_nodes;
-  for (size_t i = 0U; i < node_names.size(); ++i) {
-    auto node = graph->FindNode(node_names.at(i));
-    if (node == nullptr) {
-      std::cerr << "TopologicalSortingMock failed, because can not find node: " << node_names.at(i) << std::endl;
-      return FAILED;
-    }
-    param_nodes.emplace_back(node);
-  }
-
-  for (size_t i = 0U; i < param_nodes.size(); ++i) {
-    auto cur_node = param_nodes[i];
-    for (size_t j = i + 1U; j < param_nodes.size(); ++j) {
-      EnsureOrder(origin_nodes, cur_node, param_nodes[j]);
-    }
-  }
-  for (int64_t i = 0; i < origin_nodes.size(); ++i) {
-    origin_nodes.at(i)->GetOpDesc()->SetId(i);
-  }
-  graph->ReorderByNodeId();
-
-  return SUCCESS;
-}
-void MemConflictShareGraph::SetSizeForAllNodes(ComputeGraphPtr &graph) {
-  for (auto &node : graph->GetAllNodes()) {
-    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
-      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
-      int64_t tensor_size = 0;
-      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
-      tensor_size = (tensor_size + 32 - 1) / 32 + 32;
-      TensorUtils::SetSize(*out_tensor, tensor_size);
-    }
-
-    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
-      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
-      int64_t tensor_size = 0;
-      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
-      tensor_size = (tensor_size + 32 - 1) / 32 + 32;
-      TensorUtils::SetSize(*in_tensor, tensor_size);
-    }
-  }
 }
 /*
  *  data1  data2
@@ -2045,46 +1966,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildConnectToContinuousInputThroughtRefN
 }
 
 /*
- *         hcom
- *        /   \
- *   refnode   a
- *        \
- *         b
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinousOutConnectRefNodeGraph() {
-  const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("hcom", HCOMALLREDUCE)->NODE("refnode", refnode)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
-                  CHAIN(NODE("hcom", HCOMALLREDUCE)->NODE("a", RELU));
-                };
-  auto graph = ToComputeGraph(g1);
-  SetContinuousOutput(graph, "hcom");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- *         split
- *        /   \
- *   refnode   a
- *        \
- *         b
- */
-ComputeGraphPtr MemConflictShareGraph::BuildNopaddingContinousOutConnectRefNodeGraph() {
-  const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("split", PHONYSPLIT)->NODE("refnode", refnode)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
-                  CHAIN(NODE("split", PHONYSPLIT)->NODE("a", RELU));
-                };
-  auto graph = ToComputeGraph(g1);
-  SetNoPaddingContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
  *      data
  *       |
  *      split
@@ -2991,237 +2872,6 @@ ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndContinuousOutGraph() 
                   CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT)->NODE("netoutput", NETOUTPUT));
                   CHAIN(NODE("split", SPLIT)->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
                 };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- *  split
- *  /   \  |  /
- *       concat
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInHeadSameWithContinuousOutTailGraph() {
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-                  CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-                  CHAIN(NODE("b", RELU)->NODE("concat", CONCAT));
-                  CHAIN(NODE("c", RELU)->NODE("concat", CONCAT));
-                };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- *          split
- *    \  |  /  \
- *      concat
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInTailSameWithContinuousOutHeadGraph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("b", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 不冲突场景1：子集
- * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：         anchor2 anchor3
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInIsSubSetOfContinuousOutGraph() {
-  DEF_GRAPH(g1) {
-                  CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-                  CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-                  CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-                  CHAIN(NODE("split", SPLIT)->NODE("b", RELU));
-                };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 不冲突场景1：子集
- * node_a所有输出anchor     ：         anchor2 anchor3
- * node_b所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousOutIsSubSetOfContinuousInGraph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("b", RELU)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 不冲突场景2：完全一样
- * node_a所有输出anchor     ： anchor1 anchor2 anchor3
- * node_b所有输入anchor的对端： anchor1 anchor2 anchor3
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInIsTheSameAsContinuousOutGraph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ： anchor1 anchor2
- * node_b所有输入anchor的对端：         anchor2 anchor1
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInReverseWithContinuousOutGraph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("split", SPLIT)->EDGE(0, 1)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->EDGE(1, 0)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ：                 anchor1 anchor2
- * node_b所有输入anchor的对端：  anchor3 anchor2 anchor1
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInReverseWithContinuousOut2Graph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->EDGE(0, 2)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->EDGE(1, 1)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：         anchor2         anchor4
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame1Graph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("b", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：         anchor2                 anchor5
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame2Graph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("b", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("c", RELU));
-    CHAIN(NODE("d", RELU)->NODE("concat", CONCAT));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：                                 anchor5  anchor2
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame3Graph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("d", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("a", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("c", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("d", RELU));
-  };
-  auto graph = ToComputeGraph(g1);
-
-  SetContinuousInput(graph, "concat");
-  SetContinuousOutput(graph, "split");
-  // 如果不设置，会被设置为动态shape图
-  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
-  return graph;
-}
-
-/*
- * 冲突
- * node_a所有输出anchor     ：                anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端： anchor5 anchor6                anchor3 anchor4
- */
-ComputeGraphPtr MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame4Graph() {
-  DEF_GRAPH(g1) {
-    CHAIN(NODE("a", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("b", RELU)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("c", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("d", RELU));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-    CHAIN(NODE("split", SPLIT)->NODE("concat", CONCAT));
-  };
   auto graph = ToComputeGraph(g1);
 
   SetContinuousInput(graph, "concat");

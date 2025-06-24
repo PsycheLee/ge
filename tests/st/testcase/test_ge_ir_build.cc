@@ -508,7 +508,7 @@ TEST_F(GeIrBuildTest, test_build_and_save_flow_model) {
   remove(kTpRelation.c_str());
   remove(kNumaStr.c_str());
   OfflineModelConfigParser::Instance().Reset();
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 TEST_F(GeIrBuildTest, test_build_flowmodel_failed_error_hcom) {
@@ -2281,7 +2281,7 @@ TEST_F(GeIrBuildTest, TestSocVersionCheck_ok) {
   EXPECT_EQ(soc_version, "Ascend910");
   EXPECT_EQ(arch_type, "0");
   ReInitGe();
-  dlog_setlevel(GE_MODULE_NAME, 3, 0);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 TEST_F(GeIrBuildTest, TestSocVersionCheck_ok_Nano) {

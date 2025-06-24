@@ -29,7 +29,6 @@
 #include "common/sgt_slice_type.h"
 #include "graph/build/memory/node_mem_deps_analyzer.h"
 #include "graph/build/memory/mem_reuse_strategy.h"
-#include "continuous_mem.h"
 
 namespace ge {
 constexpr size_t kMaxLifeTime = 0xffffffffUL;
@@ -589,17 +588,18 @@ class BlockMemAssigner : public MemAssigner {
 
   void SetOpMemOffset(bool is_zero_copy) const;
   void SetOpMemOffset(const std::vector<MemoryBlock *> &zero_copy_blocks) const;
-  void SetOffsetForContinuousMem() const;
+
   bool CanAReuseBByNodeTypeIndex(const NodeTypeIndex &a, const NodeTypeIndex &b, OpMemoryType mem_type) const;
   bool IsNodeDepsAnalyzerInit() const { return node_deps_analyzer_.IsInit(); }
   bool HasSameOutAnchorWithDiffStream(const Node *n, const uint32_t index) const;
+  static Status GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size, const bool need_split_size = false);
  protected:
   /// @ingroup domi
   /// @brief traverse all memory size, resize, and calculate offset
   /// @param [in&out] memory_blocks memory size, resize and calculate memory address after offset
   Status ResizeMemoryBlocks();
 
-  Status GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size);
+  void GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size);
 
   void GetNodeWorkSpaceSize(const ge::NodePtr &node, std::vector<int64_t> &workspace_memory,
                             int64_t &total_size) const;
@@ -824,8 +824,7 @@ class BlockMemAssigner : public MemAssigner {
   bool IsNodeAndPeerNodeTaskSupportZeroCopy(const ge::NodePtr &node, uint32_t output_index) const;
 
   bool IsZeroCopyBlock(const NodePtr &node, uint32_t output_index, bool continuous, size_t output_size = 0) const;
-  bool IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t output_index, bool is_atomic,
-                            bool out_node_set_continuous_input) const;
+
   bool IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
                                    uint32_t &peer_input_index, bool &is_reuse_zero_copy, std::set<int64_t> &streams);
   Status GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t out_index, bool &no_need_assign_memory) const;
@@ -854,13 +853,13 @@ class BlockMemAssigner : public MemAssigner {
   void ContinuousOutRefCheck(bool &is_all_output_ref, bool &is_output_has_ref, const NodePtr &n);
 
   Status ApplyContinuousMemory(const NodePtr &n, const std::vector<int64_t> &ranges, const bool is_op_reuse_mem);
-  Status ApplyContinuousMemWithMng(const NodePtr &n, int32_t idx, const std::vector<int64_t> &ranges);
-  Status GetContinuousMemType(const ContinuousMem &continuous_mem, uint64_t &memory_type) const;
+
+  void MarkContinuousAllocedForOneInputFromVariable(const NodePtr &node);
+
   void CheckAndReleaseSuspendedBlock(const NodePtr &node, uint32_t idx, MemoryBlock *block);
 
   int32_t GetAllRefCount(const NodeIndexIO &out_node_index_io, bool &is_reuse_zero_copy) const;
-  Status GetContinuousMemLifeTime(const ContinuousMem &continuous_mem, int64_t &begin_time,
-                                  int64_t &out_time, int64_t &end_time, size_t &out_streams_cnt) const;
+
   static void OptimizeStreamIdForMemoryReuse(const NodePtr &node);
   static void SetRealStreamIdForDataNode(const Node *const node);
 
@@ -967,7 +966,6 @@ class BlockMemAssigner : public MemAssigner {
   std::list<std::list<OutDataAnchor *>> same_out_group_holder_;
   bool is_static_model_addr_fixed_ = false;
   const std::unordered_map<const Node *, std::vector<int64_t>> &parent_nodes_to_stream_ids_;
-  ContinuousMemMng continuous_mem_mng_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_BUILD_MEMORY_BLOCK_MEM_ASSIGNER_H_

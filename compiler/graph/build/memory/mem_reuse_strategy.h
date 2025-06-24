@@ -36,14 +36,6 @@ class MemReuseUtils {
   static Status GetOutputNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size);
   static bool IsAllOutRefAllInput(const NodePtr &node);
   static bool HasFftsSubGraph(const ge::ComputeGraphPtr &graph);
-  static Status GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size, const bool need_split_size = false);
-  static bool IsNeedSplitSize(const ge::NodePtr &node, const uint32_t index);
-  static bool IsNeedSplitSize(const ge::Node *const node, const uint32_t index);
-  static void AlignMemOffset(size_t &mem_align_size);
-  static Status GetSrcNodeThroughRefNode(const Node *const node, const int32_t input_index, Node *&src_node,
-                                         int32_t &out_index);
-  static Status GetDstNodeThroughRefNode(const Node *const node, const int32_t out_index,
-                                         std::vector<Node *> &dst_nodes, std::vector<int32_t> &in_indexes);
 };
 
 class MemReuseStrategy {

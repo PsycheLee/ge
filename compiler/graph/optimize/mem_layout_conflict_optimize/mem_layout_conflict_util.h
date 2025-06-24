@@ -71,8 +71,6 @@ struct MemLayoutConflictUtil {
   // 是不是连接到需要连续输入的节点，通过RefNode连接的也考虑在内
   static bool IsContinuousInputThroughRefNode(InDataAnchor *const in_data_anchor,
                                               const bool no_padding, InDataAnchor *&continuous_node_in_anchor);
-  static bool IsContinuousOutputThroughRefNode(OutDataAnchor *const out_data_anchor,
-                                              const bool no_padding, OutDataAnchor *&continuous_node_out_anchor);
   static bool IsContinuousInput(const NodePtr &node);
   static bool IsContinuousInput(const Node *node);
   static bool IsContinuousOutput(const NodePtr &node);
@@ -85,9 +83,7 @@ struct MemLayoutConflictUtil {
   static Status IsVarLinkAssignLinkRefNode(const CheckFuncContext &context, const NodeIndexIO &ref_node_out_anchor,
                                            std::vector<NodeIndexIO> &in_anchors);
   static Status AssignVarInsertIdentity(CheckFuncContext &context, const AnchorAttribute &var_type, bool &done);
-  static Status IsNoPaddingContinuousNodeConflict(const CheckFuncContext &context, bool &has_conflict);
-  static Status IsContinuousOutAndInConflict(const CheckFuncContext &context, bool &has_conflict);
-  static std::vector<OutDataAnchorPtr> GetAllRealInPeer(const NodePtr &node);
+  static Status IsContinuousNodeConflict(const CheckFuncContext &context, bool &has_conflict);
   static bool IsRefFromVar(const OutDataAnchorPtr &out_anchor, NodePtr &src_node,
                            const SymbolToAnchors &symbol_to_anchors,
                            const AnchorToSymbol &anchor_to_symbol);

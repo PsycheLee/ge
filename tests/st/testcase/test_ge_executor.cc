@@ -1132,7 +1132,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_recover_single_model) {
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
@@ -1249,7 +1249,7 @@ TEST_F(GeExecutorTest, sample_davinci_model_lora_format_changed) {
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph->GetGraphID()), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  dlog_setlevel(3, 3, 0);
+  dlog_setlevel(3, 3, 3);
 }
 
 TEST_F(GeExecutorTest, sample_davinci_model_invalid_input) {

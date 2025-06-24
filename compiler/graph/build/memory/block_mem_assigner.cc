@@ -25,7 +25,6 @@
 #include "common/context/local_context.h"
 #include "common/math/math_util.h"
 #include "common/checker.h"
-#include "common/memory/mem_type_utils.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "graph/optimize/params.h"
 #include "exec_runtime/runtime_tensor_desc.h"
@@ -502,6 +501,32 @@ std::string GetSubOffsets(const ge::NodeTypeIndex &node_type) {
   return sub_offsets_desc;
 }
 
+bool IsNeedSplitSize(const ge::NodePtr &node, const uint32_t index) {
+  if (node == nullptr) {
+    return true;
+  }
+
+  if ((node->GetOpDescBarePtr() != nullptr) && ge::OpTypeUtils::IsDataNode(node->GetOpDescBarePtr()->GetType())) {
+    GELOGD("Node:%s type is data.", node->GetOpDescBarePtr()->GetNamePtr());
+    return false;
+  }
+
+  auto out_data_anchor = node->GetOutDataAnchor(index);
+  if (out_data_anchor == nullptr) {
+    return true;
+  }
+  for (const auto in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
+    auto owner_node = in_anchor->GetOwnerNodeBarePtr();
+    if ((owner_node != nullptr) && (owner_node->GetOpDescBarePtr() != nullptr)) {
+      if (owner_node->GetOpDescBarePtr()->GetType() == ge::NETOUTPUT) {
+        GELOGD("Node:%s output:%u type is netoutput.", node->GetOpDescBarePtr()->GetNamePtr(), index);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 static bool CompareNodeId(const ge::InDataAnchor *const left, const ge::InDataAnchor *const right) {
   bool invalid_para = ((left == nullptr) || (left->GetPeerOutAnchor() == nullptr)
       || (left->GetPeerOutAnchor()->GetOwnerNodeBarePtr() == nullptr)
@@ -603,6 +628,13 @@ bool ReuseByDependency(const int32_t thread_scope_id, const bool is_analyzer_ini
 }  // namespace
 
 namespace ge {
+void AlignMemOffset(size_t &mem_align_size) {
+  if (mem_align_size <= 0UL) {
+    return;
+  }
+  mem_align_size = (mem_align_size + MEM_ALIGN_SIZE - 1UL) / MEM_ALIGN_SIZE * MEM_ALIGN_SIZE;
+}
+
 bool CrossLifeTime(const NodeTypeIndex &left, const NodeTypeIndex &right) {
   if ((left.node_ == nullptr) || (right.node_ == nullptr)) {
     return true;
@@ -888,7 +920,7 @@ void MemoryBlock::Resize() {
   } else {
     size_t block_size = (child_block_size > *iter) ? child_block_size : *iter;
     if ((block_size > 0UL) && (block_size % MEM_ALIGN_SIZE != 0UL)) {
-      MemReuseUtils::AlignMemOffset(block_size);
+      AlignMemOffset(block_size);
     }
     block_size_ = block_size;
   }
@@ -903,7 +935,7 @@ size_t MemoryBlock::AlignSize() {
     } else {
       max_real_size_ = *iter;
       if ((max_real_size_ > 0UL) && ((max_real_size_ % MEM_ALIGN_SIZE) != 0UL)) {
-        MemReuseUtils::AlignMemOffset(max_real_size_);
+        AlignMemOffset(max_real_size_);
       }
     }
   }
@@ -1619,6 +1651,24 @@ void GetMaxBatchAllMemorySize(std::map<std::string, std::vector<int64_t>> &batch
   }
 }
 
+void BlockMemAssigner::MarkContinuousAllocedForOneInputFromVariable(const NodePtr &node) {
+  auto node_op_desc = node->GetOpDescBarePtr();
+  GE_IF_BOOL_EXEC(node_op_desc == nullptr, return);
+  // if input size just one and from variable, no need to reassign continuous memory
+  bool is_input_continuous = false;
+  (void)ge::AttrUtils::GetBool(node_op_desc, ATTR_NAME_CONTINUOUS_INPUT, is_input_continuous);
+  if (is_input_continuous && (node_op_desc->GetInputsSize() == 1)) {
+    auto peer_out_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+    GE_IF_BOOL_EXEC(peer_out_anchor == nullptr, return);
+    auto in_node = peer_out_anchor->GetOwnerNodeBarePtr();
+    GE_IF_BOOL_EXEC(in_node == nullptr, return);
+    if (in_node->GetType() == VARIABLE || in_node->GetType() == CONSTANT) {
+      GELOGI("node only one input and from variable, set continuous alloced. node_name:%s", node->GetNamePtr());
+      bool_attr_.emplace_back(node_op_desc, node_op_desc, 0, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
+    }
+  }
+}
+
 /// stream_id:[2->1] life_time:[1->0]
 /// stream_id:[3->2] life_time:[3->1]
 /// stream_id:[3->1] life_time:[3->0] new edge
@@ -1907,17 +1957,19 @@ Status BlockMemAssigner::PreparationForAssign(MemAssistInfo &mem_assist_info) {
   return SUCCESS;
 }
 
-Status BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size) {
+void BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_size) {
   std::vector<int64_t> temp;
   std::map<std::string, std::vector<int64_t>> batch_all_memory_size;
   std::map<std::string, int64_t> batch_total_size;
   std::set<int64_t> exclude_merge_streams = GetStreamMergeAndOutStreams(compute_graph_);
   for (const NodePtr &n : compute_graph_->GetAllNodes()) {
+    GE_IF_BOOL_EXEC(n == nullptr, continue);
+    MarkContinuousAllocedForOneInputFromVariable(n);
     GetDiffStreamEdgeLife(n, exclude_merge_streams);
     GetContinuousNodeLifeTimeBegin(n.get(), n.get(), 0, 0U);
 
     auto node_op_desc = n->GetOpDescBarePtr();
-    GE_ASSERT_NOTNULL(node_op_desc);
+    GE_IF_BOOL_EXEC(node_op_desc == nullptr, continue);
 
     if (CheckIsZeroMemNodeType(node_op_desc->GetTypePtr())) {
       continue;
@@ -1936,11 +1988,16 @@ Status BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_
         continue;
       }
       int64_t size = 0;
-      (void)MemReuseUtils::GetTensorSize(*output_desc, size,
-                                         MemReuseUtils::IsNeedSplitSize(n, out_anchor->GetIdx()));
-      GE_ASSERT_TRUE(size >= 0, "[Check][TensorSize]tensor_size:%ld is invalid, "
-                     "maybe it is unknown shape node, Node_name:%s",
-                     size, node_op_desc->GetNamePtr());
+      GE_IF_BOOL_EXEC(GetTensorSize(*output_desc, size, IsNeedSplitSize(n, out_anchor->GetIdx())) != SUCCESS,
+                      GELOGI("Tensor has no size"));
+      GE_IF_BOOL_EXEC(size < 0,
+                      GELOGE(FAILED, "[Check][TensorSize]tensor_size:%ld is invalid, "
+                             "maybe it is unknown shape node, Node_name:%s",
+                             size, node_op_desc->GetNamePtr());
+                      REPORT_INNER_ERROR("E19999", "tensor_size:%ld is invalid, "
+                                         "maybe it is unknown shape node, Node_name:%s",
+                                         size, node_op_desc->GetNamePtr());
+                      return;);
       batch_all_memory_size[batch_label].emplace_back(size);
       if (batch_total_size.find(batch_label) == batch_total_size.end()) {
         batch_total_size[batch_label] = size;
@@ -1971,10 +2028,7 @@ Status BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_
   GELOGI("The last atomic_addr_clean node id: %ld", atomic_addr_clean_id_);
   GetMaxBatchAllMemorySize(batch_all_memory_size, batch_total_size, all_memory_size, max_batch_label_);
   InitReuseFlag();
-  GE_ASSERT_SUCCESS(continuous_mem_mng_.Init(compute_graph_), "continuous memory manager init failed, graph: %s",
-                    compute_graph_->GetName().c_str());
   PrintSymbolMap();
-  return SUCCESS;
 }
 
 /// @ingroup domi
@@ -1986,7 +2040,7 @@ size_t GetBlockSize(size_t size, const std::vector<int64_t> &ranges, bool use_ra
   // binary block use real size
   if (!use_range) {
     size_t align_size = size;
-    MemReuseUtils::AlignMemOffset(align_size);
+    AlignMemOffset(align_size);
     return align_size;
   }
 
@@ -2182,6 +2236,29 @@ bool IsSeparateCleanContinuousInputNode(const Node *const node) {
   return false;
 }
 
+Status GetSrcNodeThroughRefNode(const Node *const node, const int32_t input_index, Node *&src_node) {
+  std::stack<InDataAnchor *> in_data_anchor_stack;
+  in_data_anchor_stack.push(node->GetInDataAnchor(input_index).get());
+  while (!in_data_anchor_stack.empty()) {
+    const auto in_data_anchor = in_data_anchor_stack.top();
+    in_data_anchor_stack.pop();
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    const auto peer_out = in_data_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out);
+    src_node = peer_out->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(src_node);
+    int32_t reuse_in_index;
+    if (GraphUtils::IsRefFromInput(peer_out, reuse_in_index)) {
+      auto new_peer_in_anchor = src_node->GetInDataAnchor(reuse_in_index).get();
+      GE_ASSERT_NOTNULL(new_peer_in_anchor);
+      if (new_peer_in_anchor->GetPeerOutAnchor() != nullptr) {
+        in_data_anchor_stack.push(new_peer_in_anchor);
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
                                                    uint32_t &peer_input_index, bool &is_reuse_zero_copy,
                                                    std::set<int64_t> &streams) {
@@ -2240,6 +2317,8 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     // Only set attr one times.
     if (node_continuous_input_blocks_[new_peer->GetNamePtr()].size() == 0U) {
       is_reuse_zero_copy = false;
+      bool_attr_.emplace_back(new_peer->GetOpDescBarePtr(), new_peer->GetOpDescBarePtr(),
+                              0, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
       // lx fusion case assign max size for first block, so reuse as none continuous
       // In CleanSeparately policy, need to calculate the size of the input application memory of index 0 through
       // is_out_node_continuous_input
@@ -2342,9 +2421,7 @@ Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, ui
     }
     auto peer_out_node_desc = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
     Node *src_node = nullptr;
-    int32_t src_out_index = 0;
-    GE_ASSERT_SUCCESS(MemReuseUtils::GetSrcNodeThroughRefNode(peer_node, in_anchor->GetIdx(), src_node, src_out_index));
-    (void)src_out_index;
+    GE_ASSERT_SUCCESS(GetSrcNodeThroughRefNode(peer_node, in_anchor->GetIdx(), src_node));
     GE_ASSERT_NOTNULL(src_node->GetOpDescBarePtr());
     if (static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId()) < life_begin_) {
       life_begin_ = static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId());
@@ -2518,7 +2595,7 @@ void BlockMemAssigner::InitReuseFlag() {
     if ((!memory_reuse_info.pre_reuse_flag_) && memory_reuse_info.post_reuse_flag_) {
       auto &memory_stat = memory_stat_[mem_type];
       auto align_size = memory_reuse_info.size_;
-      MemReuseUtils::AlignMemOffset(align_size);
+      AlignMemOffset(align_size);
       memory_stat.theory_memory_size_ += align_size;
     }
   }
@@ -2854,7 +2931,7 @@ void BlockMemAssigner::AddMemoryStat(uint64_t memory_type, size_t real_size, siz
     auto window_size = GetWindowSize(node, thread_dim);
     align_size *= window_size;
   }
-  MemReuseUtils::AlignMemOffset(align_size);
+  AlignMemOffset(align_size);
   memory_stat.total_memory_size_ += align_size;
   if (is_reuse_memory) {
     memory_stat.theory_memory_size_ += align_size;
@@ -3147,14 +3224,14 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
     }
 
     int64_t size = 0;
-    if (MemReuseUtils::GetTensorSize(*output_op_desc, size, MemReuseUtils::IsNeedSplitSize(n, index)) != SUCCESS) {
+    if (GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, index)) != SUCCESS) {
       REPORT_CALL_ERROR("E19999", "get tensor_size failed, node_name:%s, output_index:%u",
                         n->GetNamePtr(), index);
       GELOGE(INTERNAL_ERROR, "[Get][TensorSize]node_name:%s, output_index:%u", n->GetNamePtr(), index);
       return INTERNAL_ERROR;
     }
     size_t align_size = static_cast<size_t>(size);
-    MemReuseUtils::AlignMemOffset(align_size);
+    AlignMemOffset(align_size);
     total_size += align_size;
 
     // only apply total size in first output
@@ -3219,146 +3296,6 @@ Status BlockMemAssigner::ApplyContinuousMemory(const NodePtr &n, const std::vect
   return SUCCESS;
 }
 
-/*
- * 根据continuous_mem_mng_中对节点输出的排布分配内存，要求IsFound必须返回true才调用该接口
- */
-Status BlockMemAssigner::ApplyContinuousMemWithMng(const NodePtr &n, int32_t idx, const std::vector<int64_t> &ranges) {
-  auto op_desc = n->GetOpDescBarePtr();
-  GE_CHECK_NOTNULL(op_desc);
-  life_begin_ = op_desc->GetId();
-
-  GE_ASSERT_TRUE(continuous_mem_mng_.IsFound(n.get(), idx));
-  if (!continuous_mem_mng_.IsNeedAssignMemory(n.get(), idx)) {
-    zero_memory_list_.emplace_back(n.get(), kOutput, idx, false);
-    GELOGI("[ContinuousMem]node[%s] output %u, no need assign memory.", op_desc->GetNamePtr(), idx);
-    return SUCCESS;
-  }
-  size_t out_streams_cnt = 1U;
-  const auto &continuous_mem = continuous_mem_mng_.GetContinuousMem(n.get(), idx);
-  is_op_reuse_mem_ = is_op_reuse_mem_ && continuous_mem.IsReuse();
-  if (is_op_reuse_mem_) {
-    int64_t begin_time = 0;
-    int64_t out_time = 0;
-    int64_t end_time = 0;
-    GE_ASSERT_SUCCESS(GetContinuousMemLifeTime(continuous_mem, begin_time, out_time, end_time,
-                                               out_streams_cnt));
-    (void)out_time;
-    life_begin_ = begin_time;
-    life_end_ = end_time;
-  }
-  uint64_t memory_type = RT_MEMORY_HBM;
-  GE_ASSERT_SUCCESS(GetContinuousMemType(continuous_mem, memory_type));
-  /*
-   * 对于连续输出-连续输入这种场景，不应该出现带有该属性的情况，明确报错不支持
-   */
-  for (const auto &continuous_node_out : continuous_mem.GetContinuousNodeOut()) {
-    std::vector<int64_t> offsets;
-    (void)AttrUtils::GetListInt(continuous_node_out.node_ptr_->GetOpDescBarePtr(),
-                                ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets);
-    GE_ASSERT_TRUE(offsets.empty(), "[ContinuousMem] check buffer fusion offset failed. node: %s has attr: %s",
-                   continuous_node_out.node_ptr_->GetNamePtr(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION.c_str());
-  }
-  const auto max_size = continuous_mem.GetTotalSize();
-  const auto no_align_size = max_size;
-
-  MemoryBlock *block = nullptr;
-  NodeIndexIO node_index_io(n.get(), idx, kOut);
-  auto symbol_iter = anchor_to_symbol_.find(node_index_io.ToString());
-  GE_ASSERT_TRUE(symbol_iter != anchor_to_symbol_.end());
-  const auto symbol = symbol_iter->second;
-
-  const auto iter = symbol_mem_reuse_info_.find(symbol);
-  if (iter != symbol_mem_reuse_info_.end()) {
-    iter->second.size_ = max_size;
-  }
-
-  const auto block_size = GetBlockSize(max_size, ranges, reuse_strategy_.use_range_);
-  std::vector<bool> workspace_reuse_flag;
-  const auto is_zeor_copy = IsZeroCopyBlock(n, idx, true, no_align_size);
-  ApplyMemoryParam param = {block_size, max_size, no_align_size, kOutput, static_cast<uint32_t>(idx), is_op_reuse_mem_,
-                            false, memory_type, is_zeor_copy};
-  block = ApplyMemory(n, workspace_reuse_flag, param);
-  GE_ASSERT_NOTNULL(block);
-  GE_ASSERT_SUCCESS(continuous_mem_mng_.PushBackBlock(n.get(), idx, block));
-  block->need_same_offset_in_batch_ = SizeIndependentOfBatch(n->GetTypePtr());
-  if (continuous_mem.IsUseOneBlock()) {
-    block->SetFirstContinuousBlock();
-    block->SetLastContinuousBlock();
-  }
-  bool is_reuse_zero_copy = true;
-  const auto ref_count = GetAllRefCount(node_index_io, is_reuse_zero_copy);
-  block->is_reuse_zero_copy_ = (block->is_reuse_zero_copy_) && (is_reuse_zero_copy);
-  block->ref_count_ = block->ref_count_ + ref_count;
-
-  if (iter != symbol_mem_reuse_info_.cend()) {
-    block->is_fixed_addr_prior_ = (block->is_fixed_addr_prior_ || iter->second.is_fixed_addr_prior_);
-  }
-  MarkReuseZeroCopyBlockFlag(n, block, idx);
-  MarkZeroCopyBlockAttr(bool_attr_, op_desc, block->is_zero_copy_, kOutput, idx);
-  GELOGI("[ContinuousMem]Node name: %s index:%u size:%zu ref count: %d, zero copy:%d, fixed addr prior: %d, "
-      "out_streams_cnt: %zu, memory_type: %d", n->GetNamePtr(), idx, block_size, block->ref_count_,
-      block->is_zero_copy_, block->is_fixed_addr_prior_, out_streams_cnt, memory_type);
-
-  block->SetOutStreamCount(out_streams_cnt);
-  block->is_reuse_zero_copy_ = (is_reuse_zero_copy && block->is_reuse_zero_copy_);
-  symbol_blocks_[symbol] = block;
-  // The output is suspended, and will be released in allocation of next node.
-  CheckAndReleaseSuspendedBlock(n, idx, block);
-  return SUCCESS;
-}
-
-Status BlockMemAssigner::GetContinuousMemType(const ContinuousMem &continuous_mem, uint64_t &memory_type) const {
-  const auto &all_outs = continuous_mem.GetContinuousNodeOut();
-  memory_type = RT_MEMORY_HBM;
-  uint64_t first_special_type = RT_MEMORY_HBM;
-  for (size_t i = 0U; i < all_outs.size(); ++i) {
-    NodeIndexIO node_index_io(all_outs.at(i).node_ptr_, all_outs.at(i).index_, kOut);
-    auto symbol_iter = anchor_to_symbol_.find(node_index_io.ToString());
-    GE_ASSERT_TRUE(symbol_iter != anchor_to_symbol_.end());
-    const auto symbol = symbol_iter->second;
-
-    const auto iter = symbol_mem_reuse_info_.find(symbol);
-    GE_ASSERT_TRUE(iter != symbol_mem_reuse_info_.end());
-    if (iter->second.mem_type_ > iter->second.mem_type_) {
-      memory_type = iter->second.mem_type_;
-    }
-
-    if (MemTypeUtils::IsMemoryTypeSpecial(static_cast<int64_t>(iter->second.mem_type_))) {
-      // 记录第一个特殊类型内存
-      if (first_special_type == RT_MEMORY_HBM) {
-        first_special_type = memory_type;
-      } else {
-        GE_ASSERT_TRUE(first_special_type == memory_type, "memory type conflict,"
-                       " there are two different special memory type in one continuous memory block[%llu, %llu]",
-                       first_special_type, memory_type);
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-/*
- * begin_time: 符号最小的id
- * out_time:   符号内最大的id
- * end_time:   首节点的流和输出节点的流如果不一样，要计算回到首节点流的id. end_time大于等于out_time
- */
-Status BlockMemAssigner::GetContinuousMemLifeTime(const ContinuousMem &continuous_mem, int64_t &begin_time,
-    int64_t &out_time, int64_t &end_time, size_t &out_streams_cnt) const {
-  const auto &all_out = continuous_mem.GetContinuousNodeOut();
-  GE_ASSERT_TRUE(!all_out.empty());
-  const auto &first_node = all_out.front();
-  begin_time = first_node.node_ptr_->GetOpDescBarePtr()->GetId();
-  std::set<int64_t> streams;
-  for (const auto &node_out : all_out) {
-    begin_time = std::min(begin_time, node_out.node_ptr_->GetOpDescBarePtr()->GetId());
-    const auto ret = GetNodeMaxLifeBySymbol(symbol_to_anchors_, node_out.node_ptr_, node_out.index_, out_time, streams,
-                                            out_stream_edges_, GetStreamId(first_node.node_ptr_->GetOpDescBarePtr()));
-    end_time = std::max(end_time, ret);
-  }
-  out_streams_cnt = streams.size();
-  return SUCCESS;
-}
-
 int32_t BlockMemAssigner::GetAllRefCount(const NodeIndexIO &out_node_index_io, bool &is_reuse_zero_copy) const {
   int32_t ref_count = 0;
   auto iter_symbol = anchor_to_symbol_.find(out_node_index_io.ToString());
@@ -3412,8 +3349,7 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
     const auto output_op_desc = node_op_desc->MutableOutputDesc(output_index);
     GE_CHECK_NOTNULL(output_op_desc);
     int64_t size = 0;
-    GE_CHK_STATUS_RET(MemReuseUtils::GetTensorSize(*output_op_desc, size,
-                                                   MemReuseUtils::IsNeedSplitSize(n, output_index)),
+    GE_CHK_STATUS_RET(GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, output_index)),
                       "Get node %s output %ld size failed", node_op_desc->GetNamePtr(), output_index);
     max_size = static_cast<size_t>(size);
     GE_CHK_STATUS_RET(MemReuseUtils::GetOutputNoAlignSize(*node_op_desc, output_index, no_align_size),
@@ -3442,11 +3378,10 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
       GE_CHECK_NOTNULL(in_op_desc);
       const auto output_op_desc = in_op_desc->MutableOutputDesc(in_node_out_anchor->GetIdx());
       int64_t size = 0;
-      GE_CHK_STATUS_RET(MemReuseUtils::GetTensorSize(*output_op_desc, size,
-                                                     MemReuseUtils::IsNeedSplitSize(n, output_index)),
+      GE_CHK_STATUS_RET(GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, output_index)),
                         "Get node %s out %ld size failed", in_node->GetNamePtr(), in_node_out_anchor->GetIdx());
       size_t align_size = static_cast<size_t>(size);
-      MemReuseUtils::AlignMemOffset(align_size);
+      AlignMemOffset(align_size);
       total_size += align_size;
     }
     max_size = max_size < total_size ? total_size : max_size;
@@ -3742,8 +3677,8 @@ bool IsOutputBlock(const ge::InDataAnchor *const in_data_anchor) {
 }
 
 // atomic out memory will be reassigned
-bool BlockMemAssigner::IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t output_index, bool is_atomic,
-                                            bool out_node_set_continuous_input) const {
+bool IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t output_index, bool is_atomic,
+                          bool out_node_set_continuous_input) {
   auto op_desc = node->GetOpDescBarePtr();
   if (op_desc == nullptr) {
     return false;
@@ -3756,11 +3691,6 @@ bool BlockMemAssigner::IsAtomicOutputMemory(const ge::NodePtr &node, uint32_t ou
   }
 
   if ((!out_node_set_continuous_input) && is_atomic && (!is_output_continuous)) {
-    if (IsZeroCopyBlock(node, output_index, is_output_continuous)) {
-      GELOGI("atomic clean and zero copy, need assign memory, node:%s(%s), output_index: %u",
-             node->GetNamePtr(), node->GetTypePtr(), output_index);
-      return false;
-    }
     std::vector<int64_t> atomic_output_index;
     // If GetListInt fail, atomic_output_index is empty.
     (void)ge::AttrUtils::GetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
@@ -3881,7 +3811,7 @@ void BlockMemAssigner::ReleaseMemory(MemoryBlock *const to_release, std::vector<
         align_size = it_size->second.size_;
       }
     }
-    MemReuseUtils::AlignMemOffset(align_size);
+    AlignMemOffset(align_size);
     if (memory_stat_[to_release->memory_type_].theory_memory_size_ >= align_size) {
       memory_stat_[to_release->memory_type_].theory_memory_size_ -= align_size;
     }
@@ -4013,6 +3943,26 @@ void BlockMemAssigner::CheckAndReleaseSuspendedBlock(const NodePtr &node, uint32
   }
 }
 
+Status BlockMemAssigner::GetTensorSize(const GeTensorDesc &tensor_desc, int64_t &size,
+                                       const bool need_split_size) {
+  int64_t ffts_size = -1;
+  if (need_split_size && AttrUtils::GetInt(&tensor_desc, ATTR_NAME_FFTS_SUB_TASK_TENSOR_SIZE, ffts_size)
+      && (ffts_size != -1)) {
+    size = ffts_size;
+    GELOGI("Sub task tensor size is:%ld", size);
+    return SUCCESS;
+  }
+
+  GE_IF_BOOL_EXEC(ge::TensorUtils::GetSize(tensor_desc, size) != SUCCESS, GELOGI("Tensor has no size"));
+  bool is_tensor_desc_mem = false;
+  (void)AttrUtils::GetBool(&tensor_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_tensor_desc_mem);
+  if (size == 0 && is_tensor_desc_mem) {
+    return ge::TensorUtils::CalcTensorMemSizeForNoTiling(tensor_desc, tensor_desc.GetFormat(),
+                                                         tensor_desc.GetDataType(), size);
+  }
+  return SUCCESS;
+}
+
 Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::vector<int64_t> &ranges) {
   auto op_desc = node->GetOpDescBarePtr();
   std::vector<int64_t> memorys_type;
@@ -4086,8 +4036,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     life_end_ = 0U;
     is_separate_clean_continuous_inputs_ = false;
 
-    GE_IF_BOOL_EXEC(MemReuseUtils::GetTensorSize(*output_tensor_desc, size,
-                                                 MemReuseUtils::IsNeedSplitSize(node, i)) != SUCCESS,
+    GE_IF_BOOL_EXEC(GetTensorSize(*output_tensor_desc, size, IsNeedSplitSize(node, i)) != SUCCESS,
                     GELOGI("Tensor has no size"));
 
     // fusion: other type's size not means malloc HBM memory
@@ -4105,9 +4054,6 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     uint32_t peer_input_index = 0U;
     bool out_node_set_continuous_input = false;
     bool no_need_assign_memory = (is_zero_mem_node || is_buffer_pool_mem_supported || (size == 0));
-    if ((!no_need_assign_memory) && continuous_mem_mng_.IsFound(node.get(), i)) {
-      return ApplyContinuousMemWithMng(node, i, ranges);
-    }
     NodeIndexIO node_index_io(node.get(), i, kOut);
     bool is_reuse_zero_copy = true;
     std::set<int64_t> streams;
@@ -4957,34 +4903,6 @@ void BlockMemAssigner::SetOpMemOffset(bool is_zero_copy) const {
       }
       MemoryBlock block(reuse_strategy_, 0, 0);
       SetOffsetSize(node_type_index, block, 0UL, 0UL, 0);
-    }
-  }
-  SetOffsetForContinuousMem();
-}
-
-void BlockMemAssigner::SetOffsetForContinuousMem() const {
-  for (const auto &continuous_mem : continuous_mem_mng_.GetAllContinuousMem()) {
-    const auto &blocks = continuous_mem.GetBlocks();
-    if (!blocks.empty()) {
-      const auto block = blocks.front();
-      auto offset = block->HeadOffset();
-      for (size_t i = 0U; i < continuous_mem.GetContinuousNodeOut().size(); ++i) {
-        const auto &node_index = continuous_mem.GetContinuousNodeOut().at(i);
-        auto op_desc = node_index.node_ptr_->GetOpDescBarePtr();
-        auto out_offsets = op_desc->GetOutputOffset();
-        while (out_offsets.size() < node_index.index_ + 1U) {
-          out_offsets.emplace_back(kInvalidOffset);
-        }
-        out_offsets[node_index.index_] = offset;
-        op_desc->SetOutputOffset(out_offsets);
-        const auto align_size = continuous_mem.GetAlignedSizes().at(i);
-        GELOGI("[ContinuousMem][IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] "
-            "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d]",
-            compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
-            op_desc->GetType().c_str(), node_index.index_, offset,
-            op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false);
-        offset += align_size;
-      }
     }
   }
 }
