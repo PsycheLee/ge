@@ -226,6 +226,9 @@ void TilingLib::TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const 
     } else {
       for (size_t j = 0; j < scheduled_results.size(); j++) {
         for (size_t k = 0; k < scheduled_results[j].schedule_groups.size(); k++) {
+          if (scheduled_results[j].var_relations.find(k) != scheduled_results[j].var_relations.end()) {
+            continue;
+          }
           tiling_set_shape_dim << "  tiling->graph" << i << "_result" << j << "_g" << k << "_tiling_data" << ".set_" 
                               << var_define << "(" << var_define << ");" << std::endl;
         }
@@ -277,7 +280,7 @@ std::string TilingLib::GenPgoAutofuseTiling(const ascir::FusedScheduledResult& f
 
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl;
   ss << "  using namespace optiling;" << std::endl;
-  ss << "  *workspaceSize = " << TilingGenWorkspaceSize(fused_schedule_result) << ";" << std::endl;
+  ss << "  *workspaceSize = 17 * 1024 * 1024;" << std::endl;
   ss << std::endl;
 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
@@ -386,7 +389,7 @@ std::string TilingLib::GenTilingFuncForInductor(const ascir::FusedScheduledResul
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return -1;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  using namespace optiling;" << std::endl;
-  ss << "  *workspaceSize = " << TilingGenWorkspaceSize(fused_schedule_result) << ";" << std::endl;
+  ss << "  *workspaceSize = 17 * 1024 * 1024;" << std::endl;
   ss << std::endl;
 
   ss << "  return 0;" << std::endl;
@@ -635,7 +638,7 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
   ss << "      return -1;" << std::endl;
   ss << "  }" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
-  ss << "  *workspaceSize = " << TilingGenWorkspaceSize(fused_schedule_result) << ";" << std::endl;
+  ss << "  *workspaceSize = 17 * 1024 * 1024;" << std::endl;
   ss << std::endl;
 
   ss << "  return 0;" << std::endl;

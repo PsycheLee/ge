@@ -208,6 +208,7 @@ class Tiler : public Code {
   void AddSizeVar(ascir::SizeVar size);
   Status AddAxis(const ascir::Axis &axis);
   const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
+  const bool HasSameOriginAxis(ascir::AxisId src, ascir::AxisId dst) const;
   void AddAxisSplitBAttr();
 
   /* TilingCaseId读取 */
@@ -236,7 +237,7 @@ class Tiler : public Code {
    * 定义Block外轴，并用blockidx初始化。
    */
   std::string BlockOutterAxisDefine();
-
+  void BlockOutterAxisDefine(const ascir::AxisId id, std::stringstream &ss);
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;
   std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis,
@@ -489,12 +490,12 @@ class Kernel {
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
   Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, 
-                  const ascir::ImplGraph &graph, bool need_sync_all = false);
+                  const ascir::ImplGraph &graph);
 
   static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
-                                uint32_t index) const;
+                                uint32_t index, bool need_sync_all = false) const;
   static std::string KernelFuncDeclare(const std::string& graph_name,
                                        const ascir::FusedScheduledResult& fused_schedule_result,
                                        bool use_list_tensor = false, bool is_inductor = false);

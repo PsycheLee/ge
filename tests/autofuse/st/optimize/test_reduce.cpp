@@ -178,8 +178,8 @@ void Construct_Reduce_RR(ge::AscGraph &graph) {
   sum.x = load.y;
   *sum.y.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Store store_op1("store1");
   store_op1.attr.sched.axis = {z0.id, z1.id};
@@ -187,8 +187,8 @@ void Construct_Reduce_RR(ge::AscGraph &graph) {
   *store_op1.y.axis = {z0.id, z1.id};
   store_op1.y.dtype = ge::DT_FLOAT;
   *store_op1.y.axis = {z0.id, z1.id};
-  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Output output_op("output");
   output_op.x = store_op1.y;
@@ -332,8 +332,8 @@ void ConstructNormStruct(AscGraph &graph) {
   sum.x = exp.y;
   *sum.y.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Broadcast broadcast("broadcast");
   broadcast.x = sum.y;
@@ -423,9 +423,10 @@ TEST_F(OptimizerReduceSt, TestReduce_RARA) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 5UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_MUL_CONSUMER) {
@@ -434,9 +435,10 @@ TEST_F(OptimizerReduceSt, TestReduce_MUL_CONSUMER) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_ARAR) {
@@ -445,9 +447,10 @@ TEST_F(OptimizerReduceSt, TestReduce_ARAR) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 5UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_RR) {
@@ -456,7 +459,7 @@ TEST_F(OptimizerReduceSt, TestReduce_RR) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
 }
 
 TEST_F(OptimizerReduceSt, TestReduce_PatitionNorm) {

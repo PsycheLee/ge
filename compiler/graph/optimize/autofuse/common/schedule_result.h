@@ -30,6 +30,8 @@ struct ScheduleResult {
   std::vector<ge::AscNodePtr> output_nodes;
   std::vector<ge::AscNodePtr> workspace_nodes;
   std::vector<ScheduleGroup> schedule_groups;
+  // dst -> src, <dst_groupid, <src_groupid, <dst_var_name, src_var>>>
+  std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> var_relations;
   std::vector<ge::Expression> origin_vars;
   ge::AscendString score_func;
 };

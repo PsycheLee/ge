@@ -20,7 +20,8 @@ using namespace ge;
 
 namespace optimize {
 Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::ImplGraph &optimize_graph,
-                                                              std::vector<::ascir::ImplGraph> &sub_optimize_graphs) {
+                                                              std::vector<::ascir::ImplGraph> &sub_optimize_graphs,
+                                                              std::vector<AscNodePtr> node_order) {
   std::map<std::string, ::ascir::NodeView> name_to_output_nodes;
   size_t num_nodes = 0;
   for (const auto &node : optimize_graph.GetAllNodes()) {
@@ -31,10 +32,15 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
     }
     ++num_nodes;
   }
+  if (node_order.empty()) {
+    for (const auto &name_and_node : name_to_output_nodes) {
+      node_order.emplace_back(name_and_node.second);
+    }
+  }
   int32_t index = 0;
   std::set<ge::NodePtr> visited;
-  for (const auto &name_and_node : name_to_output_nodes) {
-    const auto &root_node = name_and_node.second;
+  for (const auto &node : node_order) {
+    const auto &root_node = node;
     if (visited.find(root_node) == visited.cend()) {
       ::ascir::ImplGraph sub_graph((optimize_graph.GetName() + "_" + std::to_string(index)).c_str());
       CopyHintGraphAttr(optimize_graph, sub_graph);

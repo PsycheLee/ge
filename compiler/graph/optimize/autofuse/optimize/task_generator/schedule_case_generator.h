@@ -12,6 +12,8 @@
 
 #include "ascir.h"
 #include "ascgen_log.h"
+#include "schedule_group_partitioner.h"
+#include "schedule_task_generator.h"
 
 namespace optimize {
 class FusionCaseGenerator {
@@ -20,6 +22,22 @@ class FusionCaseGenerator {
   virtual Status Generate(ascir::HintGraph &graph,
                           std::vector<ascir::ImplGraph> &graphs,
                           std::vector<std::string> &score_functions) = 0;
+  virtual Status GeneratorTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
+                               const OptimizerOptions &options) {
+    (void)options;
+    std::vector<ascir::ImplGraph> optimize_graphs;
+    std::vector<std::string> score_funcs;
+    GE_CHK_STATUS_RET(Generate(optimize_graph, optimize_graphs, score_funcs), "GenerateScheduleCases failed");
+    score_funcs.resize(optimize_graphs.size());
+    for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
+      const auto &graph = optimize_graphs[i];
+      ScheduleTask task{graph, {}, score_funcs[i]};
+      GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
+                        "Failed to partition graph");
+      tasks.emplace_back(std::move(task));
+    }
+    return ge::GRAPH_SUCCESS;
+  }
 };
 }  // namespace optimize
 #endif  // ASCGEN_DEV_SRC_OPTIMIZE_TASK_GENERATOR_SCHEDULE_CASE_GENERATOR_H_

@@ -13,17 +13,31 @@
 #include "ascir.h"
 #include "schedule_result.h"
 #include "ascgen_log.h"
-#include "task_generator/schedule_task_generator.h"
 
 namespace optimize {
 enum class GraphType {
-  kAscGraph = 0,
-  kFusedAscBackend,
-  kFusedAscGraph,
+  kAscGraph = 0,      // ge
+  kFusedAscBackend,   // inductor
+  kFusedAscGraph,     // concat
   kInvalidGraph,
 };
 struct OptimizerOptions {
   GraphType graph_type = GraphType::kAscGraph;
+};
+
+enum class ReduceTemplateType : int32_t {
+  kDefault = -1,   // 非reduce
+  kCommon,         // 通用模板
+  kAllLoad,        // 全载模板
+  kRCore,          // R轴切多核模板
+};
+
+struct ScheduleTask {
+  ::ascir::ImplGraph optimize_graph;
+  std::vector<::ascir::ImplGraph> grouped_graphs;
+  std::string score_func;
+  std::map<size_t, std::vector<size_t>> groups_relations_in{};
+  ReduceTemplateType reduce_type{ReduceTemplateType::kDefault};
 };
 
 class Optimizer {
@@ -60,7 +74,8 @@ class Optimizer {
   Status OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
                                  ascir::FusedScheduledResult &fused_scheduled_result) const;
 
-  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
+  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs,
+                        bool is_reduce_first_stage = false) const;
 
   /**
    * Buf/Que 分配
@@ -76,8 +91,11 @@ class Optimizer {
   // 一些算子再内存是连续的，但是合轴时需要当成非连续去处理
   static Status GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);
+  bool IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) const;
+  void RefreshGroupRelation(size_t index, std::map<std::string, ge::Expression> &var_relations,
+                            ScheduleTask &schedule_task, ascir::ScheduledResult &schedule_result) const;
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
-                       ::ascir::ScheduledResult &schedule_result) const;
+                       std::vector<ascir::ScheduledResult> &scheduled_results) const;
   OptimizerOptions options_;
 };
 }  // namespace optimize

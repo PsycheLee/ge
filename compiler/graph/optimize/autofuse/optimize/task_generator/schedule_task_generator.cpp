@@ -14,35 +14,20 @@
 #include "task_generator/reduce_schedule_case_generator.h"
 
 namespace optimize {
-Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks) {
-  std::vector<ascir::ImplGraph> optimize_graphs;
-  std::vector<std::string> score_funcs;
-  GE_CHK_STATUS_RET(GenerateScheduleCases(optimize_graph, optimize_graphs, score_funcs),
-                    "GenerateScheduleCases failed");
-  for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
-    const auto &graph = optimize_graphs[i];
-    ScheduleTask task{graph, {}, score_funcs[i]};
-    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs),
+Status ScheduleTaskGenerator::GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
+                                            const OptimizerOptions &options) {
+  GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for concat");
+  GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasksfor Transpose");
+  GE_CHK_STATUS_RET(ReducePartitionCaseGenerator().GeneratorTask(optimize_graph, tasks, options),
+                    "Failed to generate tasks for Reduce");
+  if (tasks.empty()) {
+    ScheduleTask task{optimize_graph, {}, ""};
+    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(optimize_graph, task.grouped_graphs),
                       "Failed to partition graph");
     tasks.emplace_back(std::move(task));
   }
-  return ge::SUCCESS;
-}
-
-Status ScheduleTaskGenerator::GenerateScheduleCases(ascir::ImplGraph &owner_graph,
-                                                    std::vector<ascir::ImplGraph> &graphs,
-                                                    std::vector<std::string> &score_funcs) {
-  // 当前只有这一种场景
-  GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
-                    "Failed to generate fusion cases for concat");
-  GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
-                    "Failed to generate fusion cases for Transpose");
-  GE_CHK_STATUS_RET(ReducePartitionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
-                    "Failed to generate fusion cases for Reduce");
-  if (graphs.empty()) {
-    graphs.emplace_back(owner_graph);
-  }
-  score_funcs.resize(graphs.size());
   return ge::SUCCESS;
 }
 }  // namespace optimize

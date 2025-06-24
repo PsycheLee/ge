@@ -194,7 +194,7 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
       return -1;
   }
   *blockDim = tiling->get_block_dim();
-  *workspaceSize = 0;
+  *workspaceSize = 17 * 1024 * 1024;
 
   return 0;
 }

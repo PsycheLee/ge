@@ -12,23 +12,13 @@
 
 #include "ascir.h"
 #include "ascgen_log.h"
-#include "schedule_result.h"
+#include "optimize.h"
 
 namespace optimize {
-struct ScheduleTask {
-  ::ascir::ImplGraph optimize_graph;
-  std::vector<::ascir::ImplGraph> grouped_graphs;
-  std::string score_func;
-};
-
 class ScheduleTaskGenerator {
  public:
-  static Status GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
-
- private:
-  static Status GenerateScheduleCases(::ascir::ImplGraph &owner_graph,
-                                      std::vector<ascir::ImplGraph> &graphs,
-                                      std::vector<std::string> &score_funcs);
+  static Status GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks,
+                              const OptimizerOptions &options);
 };
 }  // namespace optimize
 

@@ -1335,13 +1335,48 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 5UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[2].impl_graphs.size(), 2UL);
   auto impl_graph1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto impl_graph2 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0];
+
+  auto impl_graph_max_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_max_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto impl_graph_sum_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
+  auto impl_graph_sum_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[3].impl_graphs[0];
+  auto impl_graph_div = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[4].impl_graphs[0];
+
+  auto max_phase1_workspace = impl_graph_max_phase1.FindNode("SoftmaxGraph_0_r_multicore_phase_2_graph_workspace");
+  auto max_phase2_workspace_pre = impl_graph_max_phase2.FindNode("SoftmaxGraph_0_r_multicore_phase_2_graph_workspace");
+  auto max_phase2_workspace_post = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace");
+  ASSERT_NE(max_phase1_workspace, nullptr);
+  ASSERT_NE(max_phase2_workspace_pre, nullptr);
+  ASSERT_NE(max_phase2_workspace_post, nullptr);
+
+  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto sum_phase1_copy_data = impl_graph_sum_phase1.FindNode("copy_from_arg4_1");
+  auto sum_phase1_copy_load = impl_graph_sum_phase1.FindNode("copy_from_b0_load");
+  auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("b1_exp_to_b3_div_Workspace");
+  auto sum_phase1_workspace3 = impl_graph_sum_phase1.FindNode("SoftmaxGraph_1_r_multicore_phase_2_graph_workspace");
+  ASSERT_NE(sum_phase1_workspace1, nullptr);
+  ASSERT_NE(sum_phase1_copy_data, nullptr);
+  ASSERT_NE(sum_phase1_copy_load, nullptr);
+  ASSERT_NE(sum_phase1_workspace2, nullptr);
+  ASSERT_NE(sum_phase1_workspace3, nullptr);
+
+  auto sum_phase2_workspace1 = impl_graph_sum_phase2.FindNode("SoftmaxGraph_1_r_multicore_phase_2_graph_workspace");
+  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  ASSERT_NE(sum_phase2_workspace1, nullptr);
+  ASSERT_NE(sum_phase2_workspace2, nullptr);
+
+  auto div_workspace1 = impl_graph_div.FindNode("b1_exp_to_b3_div_Workspace");
+  auto div_workspace2 = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  ASSERT_NE(div_workspace1, nullptr);
+  ASSERT_NE(div_workspace2, nullptr);
 
   auto load0 = impl_graph1.FindNode("b0_load");
   ASSERT_NE(load0, nullptr);
@@ -4734,7 +4769,8 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   y_op.ir_attr.SetIndex(0);
 
   std::vector<optimize::ScheduleTask> schedule_tasks;
-  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
+  optimize::OptimizerOptions options;
+  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks, options);
   ASSERT_EQ(res, 0);
   ASSERT_EQ(schedule_tasks.size(), 1);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);

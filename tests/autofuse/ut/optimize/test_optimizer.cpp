@@ -2234,9 +2234,10 @@ TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3UL);
 }
 
 TEST_F(TestOptimizer, MergeAxesElewiseOnly) {
@@ -5320,7 +5321,8 @@ TEST_F(TestOptimizer, TransposeLongTailWithoutUB) {
 
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   std::vector<optimize::ScheduleTask> schedule_tasks;
-  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
+  optimize::OptimizerOptions options{optimize::GraphType::kAscGraph};
+  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks, options);
   ASSERT_EQ(res, 0);
   ASSERT_EQ(schedule_tasks.size(), 1);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
@@ -5338,7 +5340,7 @@ TEST_F(TestOptimizer, AllReduce) {
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -5357,8 +5359,8 @@ TEST_F(TestOptimizer, AllReduce) {
   sum.x = load.y;
   *sum.y.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Store store_op1("store1");
   store_op1.attr.sched.axis = {z0.id, z1.id};
@@ -5366,8 +5368,8 @@ TEST_F(TestOptimizer, AllReduce) {
   *store_op1.y.axis = {z0.id, z1.id};
   store_op1.y.dtype = ge::DT_FLOAT;
   *store_op1.y.axis = {z0.id, z1.id};
-  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Output output_op("output");
   output_op.x = store_op1.y;
@@ -5572,7 +5574,8 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
 
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   std::vector<optimize::ScheduleTask> schedule_tasks;
-  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
+  optimize::OptimizerOptions options{optimize::GraphType::kAscGraph};
+  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks, options);
   ASSERT_EQ(res, 0);
   ASSERT_EQ(schedule_tasks.size(), 1);
 }
@@ -5583,7 +5586,7 @@ TEST_F(TestOptimizer, MergeGroupYAndR) {
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -5787,13 +5790,13 @@ TEST_F(TestOptimizer, ConcatTailDimStatic) {
   EXPECT_EQ(fused_scheduled_result.output_nodes[0]->GetName(), "y");
 }
 
-TEST_F(TestOptimizer, ReducePatition) {
-  ge::AscGraph graph("reduce_patition");
+TEST_F(TestOptimizer, ReducePartition) {
+  ge::AscGraph graph("reduce_partition");
 
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -5820,8 +5823,8 @@ TEST_F(TestOptimizer, ReducePatition) {
   sum.x = exp.y;
   *sum.y.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Broadcast broadcast("broadcast");
   broadcast.x = sum.y;
@@ -5857,14 +5860,31 @@ TEST_F(TestOptimizer, ReducePatition) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs.size(), 2);
+
+  auto impl_graph_sum_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_sum_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto impl_graph_sub = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
+
+  auto phase1_workspace = impl_graph_sum_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace1 = impl_graph_sum_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace2 = impl_graph_sum_phase2.FindNode("sum_to_broadcast_Workspace");
+  auto sub_workspace = impl_graph_sub.FindNode("sum_to_broadcast_Workspace");
+  ASSERT_NE(phase1_workspace, nullptr);
+  ASSERT_NE(phase2_workspace1, nullptr);
+  ASSERT_NE(phase2_workspace2, nullptr);
+  ASSERT_NE(sub_workspace, nullptr);
 }
 
-TEST_F(TestOptimizer, ReducePatitionLoad) {
-  ge::AscGraph graph("softmax_graph");
+TEST_F(TestOptimizer, ReducePartitionLoad) {
+  ge::AscGraph graph("Reduce_partition_load");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -5963,20 +5983,50 @@ TEST_F(TestOptimizer, ReducePatitionLoad) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[2].impl_graphs.size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 5);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[3].impl_graphs.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[4].impl_graphs.size(), 2);
+
+  auto impl_graph_max_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_max_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto impl_graph_sum_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
+  auto impl_graph_sum_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[3].impl_graphs[0];
+  auto impl_graph_div = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[4].impl_graphs[0];
+
+  auto max_phase1_workspace = impl_graph_max_phase1.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
+  auto max_phase2_workspace1 = impl_graph_max_phase2.FindNode("Reduce_partition_load_0_r_multicore_phase_2_graph_workspace");
+  auto max_phase2_workspace2 = impl_graph_max_phase2.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto sum_phase1_workspace1 = impl_graph_sum_phase1.FindNode("b0_max_to_b1_broadcast_Workspace");
+  auto sum_phase1_workspace2 = impl_graph_sum_phase1.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
+  auto sum_phase2_workspace1 = impl_graph_sum_phase2.FindNode("Reduce_partition_load_1_r_multicore_phase_2_graph_workspace");
+  auto sum_phase2_workspace2 = impl_graph_sum_phase2.FindNode("b2_sum_to_b3_broadcast_Workspace");
+  auto div_workspace = impl_graph_div.FindNode("b2_sum_to_b3_broadcast_Workspace");
+
+  ASSERT_NE(max_phase1_workspace, nullptr);
+  ASSERT_NE(max_phase2_workspace1, nullptr);
+  ASSERT_NE(max_phase2_workspace2, nullptr);
+  ASSERT_NE(sum_phase1_workspace1, nullptr);
+  ASSERT_NE(sum_phase1_workspace2, nullptr);
+  ASSERT_NE(sum_phase2_workspace1, nullptr);
+  ASSERT_NE(sum_phase2_workspace2, nullptr);
+  ASSERT_NE(div_workspace, nullptr);
 }
 
-TEST_F(TestOptimizer, ReducePatition3) {
-  ge::AscGraph graph("reduce_patition");
+TEST_F(TestOptimizer, ReducePartition3) {
+  ge::AscGraph graph("reduce_partition");
 
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -6020,24 +6070,24 @@ TEST_F(TestOptimizer, ReducePatition3) {
   sum.attr.sched.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT16;
   *sum.y.axis = {z0.id, z1.id};
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Cast cast("cast");
   cast.x = sum.y;
   cast.attr.sched.axis = {z0.id, z1.id};
   cast.y.dtype = ge::DT_FLOAT;
   *cast.y.axis = {z0.id, z1.id};
-  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
   *cast.y.strides = {ge::ops::One, ge::ops::One};
+  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Store store_op1("store1");
   store_op1.attr.sched.axis = {z0.id, z1.id};
   store_op1.x = cast.y;
   *store_op1.y.axis = {z0.id, z1.id};
   store_op1.y.dtype = ge::DT_FLOAT;
-  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Output output_op("output");
   output_op.x = store_op1.y;
@@ -6048,17 +6098,25 @@ TEST_F(TestOptimizer, ReducePatition3) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
+
+  auto impl_graph_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto phase1_workspace1 = impl_graph_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  ASSERT_NE(phase1_workspace1, nullptr);
+  ASSERT_NE(phase2_workspace1, nullptr);
 }
 
-TEST_F(TestOptimizer, ReducePatition4) {
-  ge::AscGraph graph("reduce_patition");
+TEST_F(TestOptimizer, ReducePartition4) {
+  ge::AscGraph graph("reduce_partition");
 
   auto s0 = graph.CreateSizeVar(128);
   auto s1 = graph.CreateSizeVar(64);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   Data data("data", graph);
   data.y.dtype = ge::DT_FLOAT;
@@ -6102,16 +6160,16 @@ TEST_F(TestOptimizer, ReducePatition4) {
   sum.attr.sched.axis = {z0.id, z1.id};
   sum.y.dtype = ge::DT_FLOAT16;
   *sum.y.axis = {z0.id, z1.id};
-  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
-  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Cast cast("cast");
   cast.x = sum.y;
   cast.attr.sched.axis = {z0.id, z1.id};
   cast.y.dtype = ge::DT_FLOAT;
   *cast.y.axis = {z0.id, z1.id};
-  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
   *cast.y.strides = {ge::ops::One, ge::ops::One};
+  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Broadcast broadcast("broadcast");
   broadcast.x = cast.y;
@@ -6138,6 +6196,204 @@ TEST_F(TestOptimizer, ReducePatition4) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
+
+  auto impl_graph_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto impl_graph_brc = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs[0];
+  auto phase1_workspace = impl_graph_phase1.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace2 = impl_graph_phase2.FindNode("b2_sum_to_cast_Workspace");
+  auto brc_workspace = impl_graph_brc.FindNode("b2_sum_to_cast_Workspace");
+  ASSERT_NE(phase1_workspace, nullptr);
+  ASSERT_NE(phase2_workspace1, nullptr);
+  ASSERT_NE(phase2_workspace2, nullptr);
+  ASSERT_NE(brc_workspace, nullptr);
+}
+
+TEST_F(TestOptimizer, ReduceRMulticore) {
+  ge::AscGraph graph("reduce_r_multicore");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Exp exp("exp");
+  exp.x = load.y;
+  exp.attr.sched.axis = {z0.id, z1.id};
+  *exp.y.axis = {z0.id, z1.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.strides = {s1 ,ge::ops::One};
+  *exp.y.repeats = {s0, s1};
+
+  Abs abs("abs");
+  abs.attr.sched.axis = {z0.id, z1.id};
+  abs.x = exp.y;
+  *abs.y.axis = {z0.id, z1.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.strides = {s1 ,ge::ops::One};
+  *abs.y.repeats = {s0, s1};
+
+  Sum sum("b2_sum");
+  sum.x = abs.y;
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT16;
+  *sum.y.axis = {z0.id, z1.id};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Cast cast("cast");
+  cast.x = sum.y;
+  cast.attr.sched.axis = {z0.id, z1.id};
+  cast.y.dtype = ge::DT_FLOAT;
+  *cast.y.axis = {z0.id, z1.id};
+  *cast.y.strides = {ge::ops::One, ge::ops::One};
+  *cast.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = cast.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
+
+  auto impl_graph_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto phase1_workspace = impl_graph_phase1.FindNode("reduce_r_multicore_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_r_multicore_0_r_multicore_phase_2_graph_workspace");
+  ASSERT_NE(phase1_workspace, nullptr);
+  ASSERT_NE(phase2_workspace1, nullptr);
+}
+
+TEST_F(TestOptimizer, ReducePartitionScalar) {
+  ge::AscGraph graph("reduce_partition_scalar");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Scalar scalar("scalar", graph);
+  scalar.y.dtype = ge::DT_FLOAT;
+
+  Workspace workspace("workspace");
+  graph.AddNode(workspace);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = workspace.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s0, s1};
+
+  Add add("add");
+  add.x1 = scalar.y;
+  add.x2 = load.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.strides = {s1 ,ge::ops::One};
+  *add.y.repeats = {s0, s1};
+
+  Sum sum("b2_sum");
+  sum.x = add.y;
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.axis = {z0.id, z1.id};
+  *sum.y.strides = {ge::ops::One, ge::ops::One};
+  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Broadcast broadcast("broadcast");
+  broadcast.x = sum.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id};
+  *broadcast.y.axis = {z0.id, z1.id};
+  broadcast.y.dtype = ge::DT_FLOAT;
+  *broadcast.y.strides = {s1 ,ge::ops::One};
+  *broadcast.y.repeats = {s0, s1};
+
+  Sub sub("sub");
+  sub.x1 = load.y;
+  sub.x2 = broadcast.y;
+  sub.attr.sched.axis = {z0.id, z1.id};
+  *sub.y.axis = {z0.id, z1.id};
+  sub.y.dtype = ge::DT_FLOAT;
+  *sub.y.strides = {s1 ,ge::ops::One};
+  *sub.y.repeats = {s0, s1};
+
+  Add add1("add1");
+  add1.x1 = sub.y;
+  add1.x2 = scalar.y;
+  add1.attr.sched.axis = {z0.id, z1.id};
+  *add1.y.axis = {z0.id, z1.id};
+  add1.y.dtype = ge::DT_FLOAT;
+  *add1.y.strides = {s1 ,ge::ops::One};
+  *add1.y.repeats = {s0, s1};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = add1.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.strides = {ge::ops::One, ge::ops::One};
+  *store_op1.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
+
+  auto sum_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto sub_add_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0];
+  auto copy_scalar = sub_add_graph.FindNode("copy_from_scalar");
+  auto copy_load = sub_add_graph.FindNode("copy_from_load");
+  auto copy_workspace = sub_add_graph.FindNode("workspace");
+  ASSERT_NE(copy_scalar, nullptr);
+  ASSERT_NE(copy_load, nullptr);
+  ASSERT_NE(copy_workspace, nullptr);
+
+  auto impl_graph_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
+  auto impl_graph_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
+  auto phase1_workspace = impl_graph_phase1.FindNode("reduce_partition_scalar_0_r_multicore_phase_2_graph_workspace");
+  auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_scalar_0_r_multicore_phase_2_graph_workspace");
+  ASSERT_NE(phase1_workspace, nullptr);
+  ASSERT_NE(phase2_workspace1, nullptr);
 }

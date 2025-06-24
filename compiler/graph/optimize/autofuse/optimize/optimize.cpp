@@ -480,12 +480,13 @@ Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
   return RunPassImpl(optimize_graph, funcs...);
 }
 
-void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph, std::vector<int64_t> &not_loop_axis,
-                     bool hasReduce) {
+static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph,
+                            std::vector<int64_t> &not_loop_axis, bool has_reduce, bool is_reduce_first_stage) {
   for (auto output : node->outputs()) {
-    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(), output->attr.vectorized_axis.end());
+    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(),
+                         output->attr.vectorized_axis.end());
   }
-  if (!hasReduce) {
+  if (!has_reduce) {
     return;
   }
   // find reduce axis of input
@@ -495,29 +496,33 @@ void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_graph, 
         continue;
       }
       auto r = impl_graph.FindAxis(input->attr.axis[i]);
-      if (r != nullptr &&
+      if (r != nullptr && !is_reduce_first_stage &&
           (r->type == ascir::Axis::Type::kAxisTypeBlockOuter || r->type == ascir::Axis::Type::kAxisTypeBlockInner)) {
         continue;
       }
-      // if current node is broadcast, ignore
-      bool isbrc = false;
-      for (auto output : node->outputs()) {
-        for (size_t j = 0; j < output->attr.repeats.size(); j++) {
-          if (output->attr.axis[j] == input->attr.axis[i] &&
-              (output->attr.repeats[j] != 1 || output->attr.strides[j] != 0)) {
-            isbrc = true;
-            break;
-          }
-        }
-        if (isbrc) {
-          break;
-        }
-      }
-      if (!isbrc) {
-        not_loop_axis.push_back(input->attr.axis[i]);
-      }
+
+      not_loop_axis.push_back(input->attr.axis[i]);
     }
   }
+}
+
+static bool IsNotLoopAxis(ascir::ImplGraph& impl_graph, int64_t axis, std::vector<int64_t>& not_loop_axis) {
+  if (std::find(not_loop_axis.begin(), not_loop_axis.end(), axis) != not_loop_axis.end()) {
+    return true;
+  }
+  auto r = impl_graph.FindAxis(axis);
+  if (r == nullptr) {
+    return false;
+  }
+  if (r->from.empty()) {
+    return false;
+  }
+  for (auto c : r->from) {
+    if (!IsNotLoopAxis(impl_graph, c, not_loop_axis)) {
+      return false;
+    }
+  }
+  return true;
 }
 }  // namespace
 
@@ -628,7 +633,8 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
   return ge::SUCCESS;
 }
 
-Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
+Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs,
+                                 bool is_reduce_first_stage) const {
   (void)graph;
   for (auto &impl_graph : impl_graphs) {
     bool has_reduce = false;
@@ -643,25 +649,11 @@ Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asci
       }
       auto axis = node->attr.sched.axis;
       std::vector<int64_t> not_loop_axis;
-      FindNotLoopAxis(node, impl_graph, not_loop_axis, has_reduce);
+      FindNotLoopAxis(node, impl_graph, not_loop_axis, has_reduce, is_reduce_first_stage);
       for (auto& s : axis) {
-        if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), s); it != not_loop_axis.end()) {
+        if (IsNotLoopAxis(impl_graph, s, not_loop_axis)) {
           s = ge::kIdNone;
           continue;
-        }
-        auto r = impl_graph.FindAxis(s);
-        if (r != nullptr && r->type == ascir::Axis::Type::kAxisTypeMerged) {
-          bool is_no_loop = true;
-          for (auto c : r->from) {
-            if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), c); it == not_loop_axis.end()) {
-              is_no_loop = false;
-              break;
-            }
-          }
-          if (is_no_loop) {
-            s = ge::kIdNone;
-            continue;
-          }
         }
       }
 
@@ -883,14 +875,12 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   ascir::utils::DumpGraph(optimize_graph, "AfterMergeAxis");
 
   std::vector<ScheduleTask> schedule_tasks;
-  GE_CHK_STATUS_RET(ScheduleTaskGenerator::GenerateTasks(optimize_graph, schedule_tasks), "Generate tasks failed");
+  GE_CHK_STATUS_RET(ScheduleTaskGenerator::GenerateTasks(optimize_graph, schedule_tasks, options_),
+                    "Generate tasks failed");
   for (size_t i = 0U; i < schedule_tasks.size(); ++i) {
-    ::ascir::ScheduledResult scheduled_result;
-    scheduled_result.score_func = schedule_tasks[i].score_func.c_str();
-    GE_CHK_STATUS_RET(AutoScheduler(hint_graph, schedule_tasks[i], scheduled_result), "AutoScheduler task[%zu] failed",
+    GE_CHK_STATUS_RET(AutoScheduler(hint_graph, schedule_tasks[i], scheduled_results), "AutoScheduler task[%zu] failed",
                       i);
     GELOGI("AutoScheduler task[%zu] end", i);
-    scheduled_results.emplace_back(scheduled_result);
   }
   return ge::SUCCESS;
 }
@@ -912,21 +902,68 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused
   return ge::SUCCESS;
 }
 
+// Reduce 多核切R轴场景，是否第一阶段
+bool Optimizer::IsReduceFirstStage(size_t index, ScheduleTask &schedule_task) const {
+  if (schedule_task.reduce_type != ReduceTemplateType::kRCore) {
+    return false;
+  }
+  auto iter = schedule_task.groups_relations_in.find(index);
+  if (iter != schedule_task.groups_relations_in.end()) {
+    return true;
+  }
+  return false;
+}
+
+void Optimizer::RefreshGroupRelation(size_t index, std::map<std::string, ge::Expression> &var_relations,
+                                     ScheduleTask &schedule_task, ScheduledResult &schedule_result) const {
+  auto iter = schedule_task.groups_relations_in.find(index);
+  if (iter == schedule_task.groups_relations_in.end()) {
+    return;
+  }
+  for (auto dst : iter->second) {
+    schedule_result.var_relations[dst][index] = var_relations;
+  }
+}
+
 Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task,
-                                ScheduledResult &schedule_result) const {
+                                std::vector<ascir::ScheduledResult> &scheduled_results) const {
+  size_t index = 0;
+  std::vector<ascir::ScheduledResult> scheduled_results_cur;
+  ::ascir::ScheduledResult schedule_result;
+  schedule_result.score_func = schedule_task.score_func.c_str();
+  scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
-    ScheduleGroup schedule_group;
-    auto scheduler = autoschedule::AutoSchedule(grouped_graph, schedule_group.impl_graphs);
+    bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
+    std::vector<ge::AscGraph> impl_graphs;
+    auto scheduler = autoschedule::AutoSchedule(grouped_graph, impl_graphs, is_reduce_first_stage);
     GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
                       grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),
-           schedule_group.impl_graphs.size());
-    GE_CHK_STATUS_RET(SelectLoopAxis(hint_graph, schedule_group.impl_graphs));
+           impl_graphs.size());
+    GE_CHK_STATUS_RET(SelectLoopAxis(hint_graph, impl_graphs, is_reduce_first_stage));
     GELOGI("SelectLoopAxis end: %s", grouped_graph.GetName().c_str());
-    schedule_result.schedule_groups.emplace_back(schedule_group);
+    if (is_reduce_first_stage) {
+      std::vector<ascir::ScheduledResult> scheduled_results_tmp;
+      for (size_t i = 0; i < impl_graphs.size(); i++) {
+        ScheduleGroup schedule_group{{impl_graphs[i]}};
+        for (auto &d : scheduled_results_cur) {
+          d.schedule_groups.emplace_back(schedule_group);
+          RefreshGroupRelation(index, scheduler.var_relations_[i], schedule_task, d);
+          scheduled_results_tmp.emplace_back(d);
+          d.schedule_groups.pop_back();
+        }
+      }
+      scheduled_results_tmp.swap(scheduled_results_cur);
+    } else {
+      ScheduleGroup schedule_group{impl_graphs};
+      std::for_each(scheduled_results_cur.begin(), scheduled_results_cur.end(),
+          [&schedule_group](ascir::ScheduledResult &res) { res.schedule_groups.emplace_back(schedule_group); });
+    }
+    index++;
   }
+  scheduled_results.insert(scheduled_results.end(), scheduled_results_cur.begin(), scheduled_results_cur.end());
   return ge::SUCCESS;
 }

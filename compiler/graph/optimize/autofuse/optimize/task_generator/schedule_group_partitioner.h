@@ -17,7 +17,8 @@ namespace optimize {
 class ScheduleGroupGraphPartitioner {
  public:
   static Status PartitionByConnectivity(const ::ascir::ImplGraph &optimize_graph,
-                                        std::vector<::ascir::ImplGraph> &sub_optimize_graphs);
+                                        std::vector<::ascir::ImplGraph> &sub_optimize_graphs,
+                                        std::vector<ge::AscNodePtr> node_order = {});
 
  private:
   static Status AddConnectedNodes(const ge::AscNodePtr &root_node, ::ascir::ImplGraph &sub_graph,

@@ -14,6 +14,7 @@
 #include "tiling_group.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascgen_log.h"
+#include "task_generator/schedule_task_generator.h"
 
 namespace optimize::autoschedule {
 constexpr int64_t kDefaultAxisId = -1;
@@ -30,26 +31,35 @@ struct TilingCase {
   ascir::AxisId ub_tiling_id_r = kDefaultAxisId;
   ascir::AxisId block_tiling_id = kDefaultAxisId;
   ascir::AxisId reduce_outer_id = kDefaultAxisId;
+  ascir::AxisId reduce_block_tiling_id = kDefaultAxisId;
+  ascir::AxisId merge_reduce_id = kDefaultAxisId;
+  ascir::AxisId merge_no_reduce_id = kDefaultAxisId;
   bool reduce_is_block = false;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_x;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_y;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_r;
   std::pair<ge::AxisPtr, ge::AxisPtr> block_tling;
+  std::pair<ge::AxisPtr, ge::AxisPtr> reduce_block_tiling;
+  ge::Expression rm_org_size; // R轴切多核时，R轴用于分核的轴大小
+  ge::Expression a_org_size; // R轴切多核时，A轴大小
   SchedulePattern schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
 };
 
 class Scheduler {
  public:
   Scheduler() = delete;
-  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase tiling_case,
+  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase &tiling_case,
                      int32_t zero_stride_num = 0, bool is_last_axis_reduce = false)
       : graph_(graph),
         axes_group_(axes_group),
-        tiling_case_(std::move(tiling_case)),
+        tiling_case_(tiling_case),
         zero_stride_num_(zero_stride_num),
         is_last_axis_reduce_(is_last_axis_reduce) {};
 
   Status DoScheduler();
+  Status ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
+                           const std::vector<ascir::AxisId> &reduce_outer_axes,
+                           const std::vector<ascir::AxisId> &non_reduce_outer_axes);
   Status Tiling(std::vector<ascir::AxisId> &tile_out_axes);
   Status ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                      const std::vector<ascir::AxisId> &vectorized_axes,
@@ -60,7 +70,8 @@ class Scheduler {
 
  private:
   void RemoveDuplicatedAxisFromGroup();
-  Status ApplyTilingOneNode(ascir::NodeView &node);
+  Status ModifyStoreAfterReduce(ascir::NodeView &node, ascir::AxisId reduce_block_id);
+  Status ApplyTilingOneNode(ascir::NodeView &node, bool is_store_after_reduce = false);
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
@@ -94,7 +105,7 @@ class Scheduler {
   }
   ascir::ImplGraph &graph_;
   AxisGroup axes_group_;
-  TilingCase tiling_case_;
+  TilingCase &tiling_case_;
   bool is_reuse_input_ = false;
   int32_t zero_stride_num_ = 0;
   bool is_last_axis_reduce_ = false;
@@ -103,8 +114,9 @@ class Scheduler {
 class AutoSchedule {
  public:
   AutoSchedule() = delete;
-  explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<ascir::ImplGraph> &sch_graphs)
-      : graph_(graph), sch_graphs_(sch_graphs) {};
+  explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<ascir::ImplGraph> &sch_graphs,
+    bool is_reduce_first_stage = false) : graph_(graph), sch_graphs_(sch_graphs),
+  is_reduce_first_stage_(is_reduce_first_stage) {};
 
   Status DoAutoSchedule();
   Status MergeContinuousAxis();
@@ -113,6 +125,8 @@ class AutoSchedule {
   bool GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
                               std::vector<ascir::ImplGraph> &unaligned_graphs) const;
   static bool IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case);
+  // <graph_id, <dst_var_name, src_var>>
+  std::map<size_t, std::map<std::string, ge::Expression>> var_relations_;
 
  private:
   Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
@@ -120,6 +134,7 @@ class AutoSchedule {
   ascir::ImplGraph &graph_;
   std::vector<ascir::ImplGraph> &sch_graphs_;
   AxisGroup axes_group_;
+  bool is_reduce_first_stage_;
 };
 }  // namespace optimize::autoschedule
 
