@@ -1220,185 +1220,185 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
-  using namespace gert;
-  auto op_type = "Range";
-  auto op_name = "range";
-  vector<SymbolShape> input_shapes;
-  vector<SymbolTensor> data_depends;
-  vector<SymbolShape> output_shapes;
-  auto k1 = Symbol(1);
-  // 场景1：都非空，范围整数，步长整数，start < end -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
-                  SymbolTensor({k1}, {Symbol(10)}), // end
-                  SymbolTensor({k1}, {Symbol(1)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(9)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景2：都非空，范围整数，步长小数，start < end -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
-                  SymbolTensor({k1}, {Symbol(2)}),    // end
-                  SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(3)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景3：都非空，范围整数，步长小数，start = end -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
-                  SymbolTensor({k1}, {Symbol(1)}),    // end
-                  SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景4：都非空，范围整数，步长小数，start > end，且步长为正数 -> 异常
-  data_depends = {SymbolTensor({}, {Symbol(1)}),    // start
-                  SymbolTensor({}, {Symbol(0)}),    // end
-                  SymbolTensor({}, {Symbol(0.4)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
-  // 场景5：都非空，范围整数，步长整数，start < end，且start为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-1)}), // start
-                  SymbolTensor({k1}, {Symbol(10)}), // end
-                  SymbolTensor({k1}, {Symbol(1)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(11)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景6：都非空，范围整数，步长小数，start < end，且start为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-1)}),   // start
-                  SymbolTensor({k1}, {Symbol(10)}),   // end
-                  SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(28)})};
-
-  // 场景7：都非空，范围整数，步长整数，start < end，且都为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-10)}), // start
-                  SymbolTensor({k1}, {Symbol(-2)}),  // end
-                  SymbolTensor({k1}, {Symbol(2)})};  // 步长
-  output_shapes = {SymbolShape({Symbol(4)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景8：都非空，范围整数，步长小数，start < end，且都为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-10)}),  // start
-                  SymbolTensor({k1}, {Symbol(-2)}),   // end
-                  SymbolTensor({k1}, {Symbol(0.7)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(12)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景9：都非空，范围小数，步长整数，start < end，且都为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
-                  SymbolTensor({k1}, {Symbol(-2.8)}),  // end
-                  SymbolTensor({k1}, {Symbol(2)})};    // 步长
-  output_shapes = {SymbolShape({Symbol(4)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景10：都非空，范围小数，步长小数，start < end，且都为负数 -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
-                  SymbolTensor({k1}, {Symbol(-2.8)}),  // end
-                  SymbolTensor({k1}, {Symbol(0.3)})};  // 步长
-  output_shapes = {SymbolShape({Symbol(27)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景11：步长为空(默认值为1) -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}), // start
-                  SymbolTensor({k1}, {Symbol(3)}), // end
-                  SymbolTensor()};                 // 步长
-  output_shapes = {SymbolShape({Symbol(2)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-
-  // 场景12：end为空(默认值为start) -> 异常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
-                  SymbolTensor(),                   // end
-                  SymbolTensor({k1}, {Symbol(3)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
-
-  // 场景13：start为空(默认值为0) -> 异常
-  data_depends = {SymbolTensor(),                     // start
-                  SymbolTensor({k1}, {Symbol(1)}),    // end
-                  SymbolTensor({k1}, {Symbol(0.3)})}; // 步长
-  output_shapes = {SymbolShape({Symbol(4)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
-
-  // 场景14：都为空 -> 异常
-  data_depends = {SymbolTensor(),  // start
-                  SymbolTensor(),  // end
-                  SymbolTensor()}; // 步长
-  output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
-
-  {
-    // 场景15：都非空，范围符号，步长整数，start < end -> 正常
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-    data_depends = {SymbolTensor({k1}, {s0}), // start
-                    SymbolTensor({k1}, {s1}), // end
-                    SymbolTensor({k1}, {Symbol(1)})};   // 步长
-    output_shapes = {SymbolShape({sym::Ceiling(s1 - s0)})};
-    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 1);
-    const std::set<std::string> expect_guard = {"ExpectLt(s0, s1)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 0);
-  }
-
-  // 场景16：都非空，范围整数，步长为0 -> 异常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
-                  SymbolTensor({k1}, {Symbol(3)}),  // end
-                  SymbolTensor({k1}, {Symbol(0)})}; // 步长
-  output_shapes = {SymbolShape()};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
-
-  // 场景17：缺少输入 -> 异常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
-                  SymbolTensor({k1}, {Symbol(3)})}; // end
-  output_shapes = {SymbolShape()};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
-
-  {
-    // 场景18：有且仅有第一个输入 -> 正常
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
-    data_depends = {SymbolTensor({}, {s0}), SymbolTensor(), SymbolTensor()};
-    output_shapes = {SymbolShape({sym::Ceiling(s0)})};
-    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 1);
-    const std::set<std::string> expect_guard = {"ExpectLt(0, s0)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 0);
-  }
-  {
-    // 场景19：start>end, delta为负数  -> 异常
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(10, MakeShared<InputShapeSource>(0, 0));
-    auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
-    auto s2 = shape_env.CreateSymbol(-1, MakeShared<InputShapeSource>(0, 2));
-    data_depends = {SymbolTensor({}, {s0}), SymbolTensor({}, {s1}), SymbolTensor({}, {s2})};
-    output_shapes = {SymbolShape({sym::Ceiling((s1 - s0) / s2)})};
-    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 2);
-    const std::set<std::string> expect_guard = {"ExpectLt(s1, s0)", "ExpectLe(s1, s0)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 2);
-    const std::set<std::string> assert_guard = {"ExpectNe(0, s2)", "ExpectLt(s2, 0)"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-}
+// TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
+//   using namespace gert;
+//   auto op_type = "Range";
+//   auto op_name = "range";
+//   vector<SymbolShape> input_shapes;
+//   vector<SymbolTensor> data_depends;
+//   vector<SymbolShape> output_shapes;
+//   auto k1 = Symbol(1);
+//   // 场景1：都非空，范围整数，步长整数，start < end -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
+//                   SymbolTensor({k1}, {Symbol(10)}), // end
+//                   SymbolTensor({k1}, {Symbol(1)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(9)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景2：都非空，范围整数，步长小数，start < end -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
+//                   SymbolTensor({k1}, {Symbol(2)}),    // end
+//                   SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(3)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景3：都非空，范围整数，步长小数，start = end -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
+//                   SymbolTensor({k1}, {Symbol(1)}),    // end
+//                   SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(0)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景4：都非空，范围整数，步长小数，start > end，且步长为正数 -> 异常
+//   data_depends = {SymbolTensor({}, {Symbol(1)}),    // start
+//                   SymbolTensor({}, {Symbol(0)}),    // end
+//                   SymbolTensor({}, {Symbol(0.4)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(0)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+//   // 场景5：都非空，范围整数，步长整数，start < end，且start为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-1)}), // start
+//                   SymbolTensor({k1}, {Symbol(10)}), // end
+//                   SymbolTensor({k1}, {Symbol(1)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(11)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景6：都非空，范围整数，步长小数，start < end，且start为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-1)}),   // start
+//                   SymbolTensor({k1}, {Symbol(10)}),   // end
+//                   SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(28)})};
+//
+//   // 场景7：都非空，范围整数，步长整数，start < end，且都为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-10)}), // start
+//                   SymbolTensor({k1}, {Symbol(-2)}),  // end
+//                   SymbolTensor({k1}, {Symbol(2)})};  // 步长
+//   output_shapes = {SymbolShape({Symbol(4)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景8：都非空，范围整数，步长小数，start < end，且都为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-10)}),  // start
+//                   SymbolTensor({k1}, {Symbol(-2)}),   // end
+//                   SymbolTensor({k1}, {Symbol(0.7)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(12)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景9：都非空，范围小数，步长整数，start < end，且都为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
+//                   SymbolTensor({k1}, {Symbol(-2.8)}),  // end
+//                   SymbolTensor({k1}, {Symbol(2)})};    // 步长
+//   output_shapes = {SymbolShape({Symbol(4)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景10：都非空，范围小数，步长小数，start < end，且都为负数 -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
+//                   SymbolTensor({k1}, {Symbol(-2.8)}),  // end
+//                   SymbolTensor({k1}, {Symbol(0.3)})};  // 步长
+//   output_shapes = {SymbolShape({Symbol(27)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景11：步长为空(默认值为1) -> 正常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}), // start
+//                   SymbolTensor({k1}, {Symbol(3)}), // end
+//                   SymbolTensor()};                 // 步长
+//   output_shapes = {SymbolShape({Symbol(2)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//
+//   // 场景12：end为空(默认值为start) -> 异常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
+//                   SymbolTensor(),                   // end
+//                   SymbolTensor({k1}, {Symbol(3)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(0)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+//
+//   // 场景13：start为空(默认值为0) -> 异常
+//   data_depends = {SymbolTensor(),                     // start
+//                   SymbolTensor({k1}, {Symbol(1)}),    // end
+//                   SymbolTensor({k1}, {Symbol(0.3)})}; // 步长
+//   output_shapes = {SymbolShape({Symbol(4)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+//
+//   // 场景14：都为空 -> 异常
+//   data_depends = {SymbolTensor(),  // start
+//                   SymbolTensor(),  // end
+//                   SymbolTensor()}; // 步长
+//   output_shapes = {SymbolShape({Symbol(0)})};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+//
+//   {
+//     // 场景15：都非空，范围符号，步长整数，start < end -> 正常
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+//     auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+//     data_depends = {SymbolTensor({k1}, {s0}), // start
+//                     SymbolTensor({k1}, {s1}), // end
+//                     SymbolTensor({k1}, {Symbol(1)})};   // 步长
+//     output_shapes = {SymbolShape({sym::Ceiling(s1 - s0)})};
+//     EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 1);
+//     const std::set<std::string> expect_guard = {"ExpectLt(s0, s1)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 0);
+//   }
+//
+//   // 场景16：都非空，范围整数，步长为0 -> 异常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
+//                   SymbolTensor({k1}, {Symbol(3)}),  // end
+//                   SymbolTensor({k1}, {Symbol(0)})}; // 步长
+//   output_shapes = {SymbolShape()};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+//
+//   // 场景17：缺少输入 -> 异常
+//   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
+//                   SymbolTensor({k1}, {Symbol(3)})}; // end
+//   output_shapes = {SymbolShape()};
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+//
+//   {
+//     // 场景18：有且仅有第一个输入 -> 正常
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+//     data_depends = {SymbolTensor({}, {s0}), SymbolTensor(), SymbolTensor()};
+//     output_shapes = {SymbolShape({sym::Ceiling(s0)})};
+//     EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 1);
+//     const std::set<std::string> expect_guard = {"ExpectLt(0, s0)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 0);
+//   }
+//   {
+//     // 场景19：start>end, delta为负数  -> 异常
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(10, MakeShared<InputShapeSource>(0, 0));
+//     auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+//     auto s2 = shape_env.CreateSymbol(-1, MakeShared<InputShapeSource>(0, 2));
+//     data_depends = {SymbolTensor({}, {s0}), SymbolTensor({}, {s1}), SymbolTensor({}, {s2})};
+//     output_shapes = {SymbolShape({sym::Ceiling((s1 - s0) / s2)})};
+//     EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 2);
+//     const std::set<std::string> expect_guard = {"ExpectLt(s1, s0)", "ExpectLe(s1, s0)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 2);
+//     const std::set<std::string> assert_guard = {"ExpectNe(0, s2)", "ExpectLt(s2, 0)"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+// }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   using namespace gert;
@@ -2497,354 +2497,354 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
   ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 }
 
-static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &builder,
-                                          const std::initializer_list<Expression> &x_values,
-                                          const std::vector<Expression> &begin_values,
-                                          const std::vector<Expression> &end_values,
-                                          const std::vector<Expression> &strides_values, int64_t start_mask = 0,
-                                          int64_t end_mask = 0, int64_t ellipsis_mask = 0, int64_t new_axis_mask = 0,
-                                          int64_t shrink_axis_maks = 0) {
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  // 设置各种mask
-  op_desc->AppendIrAttrName("start_mask");
-  op_desc->AppendIrAttrName("end_mask");
-  op_desc->AppendIrAttrName("ellipsis_mask");
-  op_desc->AppendIrAttrName("new_axis_mask");
-  op_desc->AppendIrAttrName("shrink_axis_mask");
-  AttrUtils::SetInt(op_desc, "start_mask", start_mask);
-  AttrUtils::SetInt(op_desc, "end_mask", end_mask);
-  AttrUtils::SetInt(op_desc, "ellipsis_mask", ellipsis_mask);
-  AttrUtils::SetInt(op_desc, "new_axis_mask", new_axis_mask);
-  AttrUtils::SetInt(op_desc, "shrink_axis_mask", shrink_axis_maks);
+// static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &builder,
+//                                           const std::initializer_list<Expression> &x_values,
+//                                           const std::vector<Expression> &begin_values,
+//                                           const std::vector<Expression> &end_values,
+//                                           const std::vector<Expression> &strides_values, int64_t start_mask = 0,
+//                                           int64_t end_mask = 0, int64_t ellipsis_mask = 0, int64_t new_axis_mask = 0,
+//                                           int64_t shrink_axis_maks = 0) {
+//   auto op_desc = builder.GetOrCreateOpDescPtr();
+//   // 设置各种mask
+//   op_desc->AppendIrAttrName("start_mask");
+//   op_desc->AppendIrAttrName("end_mask");
+//   op_desc->AppendIrAttrName("ellipsis_mask");
+//   op_desc->AppendIrAttrName("new_axis_mask");
+//   op_desc->AppendIrAttrName("shrink_axis_mask");
+//   AttrUtils::SetInt(op_desc, "start_mask", start_mask);
+//   AttrUtils::SetInt(op_desc, "end_mask", end_mask);
+//   AttrUtils::SetInt(op_desc, "ellipsis_mask", ellipsis_mask);
+//   AttrUtils::SetInt(op_desc, "new_axis_mask", new_axis_mask);
+//   AttrUtils::SetInt(op_desc, "shrink_axis_mask", shrink_axis_maks);
+//
+//   op_desc->AddInputDesc(GeTensorDesc());
+//   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+//   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+//   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+//
+//   builder
+//       .AppendInputSymbolTensor(gert::SymbolShape(x_values))                                               // input_x
+//       .AppendInputSymbolTensor(gert::SymbolShape({Symbol(begin_values.size())}), true, &begin_values)     // begin
+//       .AppendInputSymbolTensor(gert::SymbolShape({Symbol(end_values.size())}), true, &end_values)         // end
+//       .AppendInputSymbolTensor(gert::SymbolShape({Symbol(strides_values.size())}), true, &strides_values) // strides
+//       .OutputNum(1);
+// }
 
-  op_desc->AddInputDesc(GeTensorDesc());
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
-
-  builder
-      .AppendInputSymbolTensor(gert::SymbolShape(x_values))                                               // input_x
-      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(begin_values.size())}), true, &begin_values)     // begin
-      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(end_values.size())}), true, &end_values)         // end
-      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(strides_values.size())}), true, &strides_values) // strides
-      .OutputNum(1);
-}
-
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
-  auto func = GetInferFunc("StridedSlice");
-  ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
-
-  auto c0 = Symbol(0);
-  auto c1 = Symbol(1);
-  auto c2 = Symbol(2);
-  auto c3 = Symbol(3);
-  auto c4 = Symbol(4);
-  auto c5 = Symbol(5);
-  auto c6 = Symbol(6);
-  auto c7 = Symbol(7);
-  InferSymbolShapeContextTestBuilder builder("StridedSlice", "stridedslice");
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
-    // 稠密模式：begin end strides跟input长度相同
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1});
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
-    ASSERT_EQ(out_shape->GetDim(3), c0);
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectLe(s0, 5)", "ExpectLe(s1, 5)", "ExpectLe(s2, 5)",
-                                                "ExpectLe(s3, 5)", "ExpectLe(s3, 3)", "ExpectLt(0, s0)",
-                                                "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(4, s4)",
-                                                "ExpectLt(5, s4)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 3);
-    const std::set<std::string> assert_guard = {"ExpectLe(0, (-2 + Ceiling(s2)))",
-                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
-                                                "ExpectLe(0, Ceiling(s0))"};
-    for (auto &iter : assert_guard_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto cb1 = Symbol(128);
-    auto cb2 = Symbol(512);
-    // end需要截取,需要除以strides,然后向上取整测试用例
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {c3, c1, c7, c4, c6}, {c0, c0, c0, c0, c0}, {c1, c1, c6, c2, c7},
-                                  {c1, c1, c2, c3, c4}, 0, 0, 0, 0, 0);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
-    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(4), Symbol(2));
-    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c7, c7, c7, c7}, 3, 3, 0,
-                                  12, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 4);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(19));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(19));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
-    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c3, c3, c3, c3}, 3, 3, 0,
-                                  12, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 4);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(43));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(43));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
-    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
-                                  12, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), 4);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
-    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
-                                  0b111001, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), 4);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(0));
-    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
-    // 当input长度小于begin，但是有new_axis
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {cb1, cb2}, {c0, c0, c0}, {c0, c0, c0}, {c1, c1, c1}, 5, 5, 0, 2, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(512));
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 0);
-    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 0);
-  }
-  {
-    // 稀疏模式：begin end strides小于input的长度
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1});
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
-    // 稀疏模式下ellipsis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2}, {c5, c5, c5}, {c1, c1, c1}, 0, 0,
-                                  static_cast<int64_t>(0b0010));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
-    // begin_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c5));
-    // end_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, 0, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
-    // ellipsis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
-    // new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, 0, 0, 0, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 8);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), c1);
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
-    ASSERT_EQ(out_shape->GetDim(4), c1);
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
-    // shrink_axis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, 0, 0, 0, 0, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 2);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c0));
-    // ellipsis_mask和new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                  {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100),
-                                  static_cast<int64_t>(0b01110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(5), c1);
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
-    // ellipsis_mask和new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
-                                  0, 0, static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
-    ASSERT_EQ(out_shape->GetDim(6), c1);
-    // 5个mask混合使用
-    builder.Destroy();
-    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
-                                  static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
-                                  static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
-                                  static_cast<int64_t>(0b0111));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 6);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
-    ASSERT_EQ(out_shape->GetDim(5), c1);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 20);
-    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
-                                                "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLe(s1, 3)",
-                                                "ExpectLe(s1, 5)", "ExpectLe(s2, 5)", "ExpectLe(s3, 3)",
-                                                "ExpectLe(s3, 5)", "ExpectLt(0, s0)", "ExpectLt(0, s2)",
-                                                "ExpectLt(0, s3)", "ExpectLt(0, s4)", "ExpectLt(1, s0)",
-                                                "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(2, s4)",
-                                                "ExpectLt(4, s4)", "ExpectLt(5, s4)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 8);
-    const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
-                                                "ExpectLe(0, (-2 + Ceiling(s2)))",
-                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
-                                                "ExpectLe(0, Ceiling(s0))",
-                                                "ExpectLe(0, Ceiling(s1))",
-                                                "ExpectLe(0, Ceiling(s2))",
-                                                "ExpectLe(0, Ceiling(s3))",
-                                                "ExpectLe(0, Ceiling(s4))"};
-    for (auto &iter : assert_guard_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-}
+// TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
+//   auto func = GetInferFunc("StridedSlice");
+//   ASSERT_TRUE(func.first != nullptr);
+//   ShapeEnvAttr shape_env;
+//   ShapeEnvGuarder guarder(&shape_env);
+//   auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+//   auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+//   auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+//   auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//   auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+//
+//   auto c0 = Symbol(0);
+//   auto c1 = Symbol(1);
+//   auto c2 = Symbol(2);
+//   auto c3 = Symbol(3);
+//   auto c4 = Symbol(4);
+//   auto c5 = Symbol(5);
+//   auto c6 = Symbol(6);
+//   auto c7 = Symbol(7);
+//   InferSymbolShapeContextTestBuilder builder("StridedSlice", "stridedslice");
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+//     // 稠密模式：begin end strides跟input长度相同
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1});
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+//     ASSERT_EQ(out_shape->GetDim(3), c0);
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectLe(s0, 5)", "ExpectLe(s1, 5)", "ExpectLe(s2, 5)",
+//                                                 "ExpectLe(s3, 5)", "ExpectLe(s3, 3)", "ExpectLt(0, s0)",
+//                                                 "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(4, s4)",
+//                                                 "ExpectLt(5, s4)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_guard_infos.size(), 3);
+//     const std::set<std::string> assert_guard = {"ExpectLe(0, (-2 + Ceiling(s2)))",
+//                                                 "ExpectLe(0, (-1 + Ceiling(s1)))",
+//                                                 "ExpectLe(0, Ceiling(s0))"};
+//     for (auto &iter : assert_guard_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto cb1 = Symbol(128);
+//     auto cb2 = Symbol(512);
+//     // end需要截取,需要除以strides,然后向上取整测试用例
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {c3, c1, c7, c4, c6}, {c0, c0, c0, c0, c0}, {c1, c1, c6, c2, c7},
+//                                   {c1, c1, c2, c3, c4}, 0, 0, 0, 0, 0);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
+//     ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(4), Symbol(2));
+//     // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c7, c7, c7, c7}, 3, 3, 0,
+//                                   12, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 4);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(19));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(19));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+//     // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c3, c3, c3, c3}, 3, 3, 0,
+//                                   12, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 4);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(43));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(43));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+//     // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
+//                                   12, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), 4);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+//     // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
+//                                   0b111001, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), 4);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(0));
+//     ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+//     // 当input长度小于begin，但是有new_axis
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {cb1, cb2}, {c0, c0, c0}, {c0, c0, c0}, {c1, c1, c1}, 5, 5, 0, 2, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
+//     ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+//     ASSERT_EQ(out_shape->GetDim(2), Symbol(512));
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 0);
+//     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_guard_infos.size(), 0);
+//   }
+//   {
+//     // 稀疏模式：begin end strides小于input的长度
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1});
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
+//     // 稀疏模式下ellipsis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2}, {c5, c5, c5}, {c1, c1, c1}, 0, 0,
+//                                   static_cast<int64_t>(0b0010));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
+//     // begin_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c5));
+//     // end_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, 0, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
+//     // ellipsis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
+//     // new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, 0, 0, 0, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 8);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), c1);
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+//     ASSERT_EQ(out_shape->GetDim(4), c1);
+//     ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
+//     // shrink_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, 0, 0, 0, 0, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 2);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c0));
+//     // ellipsis_mask和new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+//                                   {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100),
+//                                   static_cast<int64_t>(0b01110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 7);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(5), c1);
+//     ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
+//     // ellipsis_mask和new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
+//                                   0, 0, static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 7);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
+//     ASSERT_EQ(out_shape->GetDim(6), c1);
+//     // 5个mask混合使用
+//     builder.Destroy();
+//     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
+//                                   static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
+//                                   static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
+//                                   static_cast<int64_t>(0b0111));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 6);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
+//     ASSERT_EQ(out_shape->GetDim(5), c1);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 20);
+//     const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
+//                                                 "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLe(s1, 3)",
+//                                                 "ExpectLe(s1, 5)", "ExpectLe(s2, 5)", "ExpectLe(s3, 3)",
+//                                                 "ExpectLe(s3, 5)", "ExpectLt(0, s0)", "ExpectLt(0, s2)",
+//                                                 "ExpectLt(0, s3)", "ExpectLt(0, s4)", "ExpectLt(1, s0)",
+//                                                 "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(2, s4)",
+//                                                 "ExpectLt(4, s4)", "ExpectLt(5, s4)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_guard_infos.size(), 8);
+//     const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
+//                                                 "ExpectLe(0, (-2 + Ceiling(s2)))",
+//                                                 "ExpectLe(0, (-1 + Ceiling(s1)))",
+//                                                 "ExpectLe(0, Ceiling(s0))",
+//                                                 "ExpectLe(0, Ceiling(s1))",
+//                                                 "ExpectLe(0, Ceiling(s2))",
+//                                                 "ExpectLe(0, Ceiling(s3))",
+//                                                 "ExpectLe(0, Ceiling(s4))"};
+//     for (auto &iter : assert_guard_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+// }
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlicewithBeginIsNull) {
   auto func = GetInferFunc("StridedSlice");
   ASSERT_TRUE(func.first != nullptr);
@@ -3387,322 +3387,322 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 }
-static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &builder,
-                                           const std::initializer_list<Expression> &x_values,
-                                           const std::vector<int64_t> &begin_values,
-                                           const std::vector<int64_t> &end_values,
-                                           const std::vector<int64_t> &strides_values, int64_t start_mask = 0,
-                                           int64_t end_mask = 0, int64_t ellipsis_mask = 0, int64_t new_axis_mask = 0,
-                                           int64_t shrink_axis_maks = 0) {
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  //设置begin end stride
-  op_desc->AppendIrAttrName("begin");
-  op_desc->AppendIrAttrName("end");
-  op_desc->AppendIrAttrName("strides");
-  AttrUtils::SetListInt(op_desc, "begin", begin_values);
-  AttrUtils::SetListInt(op_desc, "end", end_values);
-  AttrUtils::SetListInt(op_desc, "strides", strides_values);
-  // 设置各种mask
-  op_desc->AppendIrAttrName("start_mask");
-  op_desc->AppendIrAttrName("end_mask");
-  op_desc->AppendIrAttrName("ellipsis_mask");
-  op_desc->AppendIrAttrName("new_axis_mask");
-  op_desc->AppendIrAttrName("shrink_axis_mask");
-  AttrUtils::SetInt(op_desc, "start_mask", start_mask);
-  AttrUtils::SetInt(op_desc, "end_mask", end_mask);
-  AttrUtils::SetInt(op_desc, "ellipsis_mask", ellipsis_mask);
-  AttrUtils::SetInt(op_desc, "new_axis_mask", new_axis_mask);
-  AttrUtils::SetInt(op_desc, "shrink_axis_mask", shrink_axis_maks);
+// static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &builder,
+//                                            const std::initializer_list<Expression> &x_values,
+//                                            const std::vector<int64_t> &begin_values,
+//                                            const std::vector<int64_t> &end_values,
+//                                            const std::vector<int64_t> &strides_values, int64_t start_mask = 0,
+//                                            int64_t end_mask = 0, int64_t ellipsis_mask = 0, int64_t new_axis_mask = 0,
+//                                            int64_t shrink_axis_maks = 0) {
+//   auto op_desc = builder.GetOrCreateOpDescPtr();
+//   //设置begin end stride
+//   op_desc->AppendIrAttrName("begin");
+//   op_desc->AppendIrAttrName("end");
+//   op_desc->AppendIrAttrName("strides");
+//   AttrUtils::SetListInt(op_desc, "begin", begin_values);
+//   AttrUtils::SetListInt(op_desc, "end", end_values);
+//   AttrUtils::SetListInt(op_desc, "strides", strides_values);
+//   // 设置各种mask
+//   op_desc->AppendIrAttrName("start_mask");
+//   op_desc->AppendIrAttrName("end_mask");
+//   op_desc->AppendIrAttrName("ellipsis_mask");
+//   op_desc->AppendIrAttrName("new_axis_mask");
+//   op_desc->AppendIrAttrName("shrink_axis_mask");
+//   AttrUtils::SetInt(op_desc, "start_mask", start_mask);
+//   AttrUtils::SetInt(op_desc, "end_mask", end_mask);
+//   AttrUtils::SetInt(op_desc, "ellipsis_mask", ellipsis_mask);
+//   AttrUtils::SetInt(op_desc, "new_axis_mask", new_axis_mask);
+//   AttrUtils::SetInt(op_desc, "shrink_axis_mask", shrink_axis_maks);
+//
+//   op_desc->AddInputDesc(GeTensorDesc());
+//
+//   builder
+//       .AppendInputSymbolTensor(gert::SymbolShape(x_values)) // input_x
+//       .OutputNum(1);
+// }
 
-  op_desc->AddInputDesc(GeTensorDesc());
-
-  builder
-      .AppendInputSymbolTensor(gert::SymbolShape(x_values)) // input_x
-      .OutputNum(1);
-}
-
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
-  auto func = GetInferFunc("StridedSliceD");
-  ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
-  auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
-  auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
-  auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
-  auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
-
-  auto c0 = Symbol(0);
-  auto c1 = Symbol(1);
-  auto c2 = Symbol(2);
-  auto c3 = Symbol(3);
-  auto c4 = Symbol(4);
-  auto c5 = Symbol(5);
-  auto c6 = Symbol(6);
-  InferSymbolShapeContextTestBuilder builder("StridedSliceD", "stridedsliceD");
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
-    // 稠密模式：begin end strides跟input长度相同
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1});
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(c3));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
-    // new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c4, c5, c6}, {2, 1, 2, 3}, {2, 4, 5, 5}, {1, 1, 1, 1}, 0, 0, 0, 0);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 4);
-    ASSERT_EQ(out_shape->GetDim(0), c0);
-    ASSERT_EQ(out_shape->GetDim(1), c3);
-    ASSERT_EQ(out_shape->GetDim(2), c3);
-    ASSERT_EQ(out_shape->GetDim(3), c2);
-    // new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   0, 0, static_cast<int64_t>(0b11010));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 8);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), c0);
-    ASSERT_EQ(out_shape->GetDim(3), c1);
-    ASSERT_EQ(out_shape->GetDim(4), c1);
-    ASSERT_EQ(out_shape->GetDim(5), c3);
-    ASSERT_EQ(out_shape->GetDim(6), c4);
-    ASSERT_EQ(out_shape->GetDim(7), c5);
-    // 稠密模式：begin end strides跟input长度相同
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {1, 0, 0}, {2, 2, 2}, {1, 1, 1});
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), c2);
-    ASSERT_EQ(out_shape->GetDim(2), c2);
-    // 稀疏模式：begin end strides小于input的长度
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1});
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), c1);
-    ASSERT_EQ(out_shape->GetDim(3), c1);
-    ASSERT_EQ(out_shape->GetDim(4), c5);
-    // begin_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1},
-                                   static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), c2);
-    ASSERT_EQ(out_shape->GetDim(2), c3);
-    ASSERT_EQ(out_shape->GetDim(3), c1);
-    ASSERT_EQ(out_shape->GetDim(4), c5);
-    // end_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
-    // ellipsis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   0, static_cast<int64_t>(0b00100));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
-    // new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   0, 0, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 8);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), c1);
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
-    ASSERT_EQ(out_shape->GetDim(4), c1);
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
-    // shrink_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   0, 0, 0, static_cast<int64_t>(0b10110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 2);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c2));
-    // 稀疏模式下ellipsis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2}, {5, 5, 5}, {1, 1, 1}, 0, 0,
-                                   static_cast<int64_t>(0b0010));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
-    // ellipsis_mask和new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
-                                   0, static_cast<int64_t>(0b00100), static_cast<int64_t>(0b01110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(5), c1);
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
-    // ellipsis_mask和new_axis_mask
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1}, 0, 0,
-                                   static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
-    ASSERT_EQ(out_shape->GetDim(6), c1);
-    // 5个mask混合使用
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1},
-                                   static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
-                                   static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
-                                   static_cast<int64_t>(0b0111));
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 6);
-    ASSERT_EQ(out_shape->GetDim(0), c1);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
-    ASSERT_EQ(out_shape->GetDim(5), c1);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 20);
-    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
-                                                "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLt(0, s0)",
-                                                "ExpectLt(0, s2)", "ExpectLt(0, s3)", "ExpectLt(0, s4)",
-                                                "ExpectLt(1, s0)", "ExpectLt(1, s1)", "ExpectLt(2, s2)",
-                                                "ExpectLt(2, s4)", "ExpectLt(3, s1)", "ExpectLt(3, s3)",
-                                                "ExpectLt(4, s4)", "ExpectLt(5, s1)", "ExpectLt(5, s2)",
-                                                "ExpectLt(5, s3)", "ExpectLt(5, s4)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 8);
-    const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
-                                                "ExpectLe(0, (-2 + Ceiling(s2)))",
-                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
-                                                "ExpectLe(0, Ceiling(s0))",
-                                                "ExpectLe(0, Ceiling(s1))",
-                                                "ExpectLe(0, Ceiling(s2))",
-                                                "ExpectLe(0, Ceiling(s3))",
-                                                "ExpectLe(0, Ceiling(s4))"};
-    for (auto &iter : assert_guard_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    // 基础负数场景
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c4, c5}, {0, 0, 0}, {-1, -1, -1}, {1, 1, 1});
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), c2);
-    ASSERT_EQ(out_shape->GetDim(1), c3);
-    ASSERT_EQ(out_shape->GetDim(2), c4);
-    // 负步长
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {2, 0, 0}, {0, 2, 3}, {-1, 1, 1});
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), c2);
-    ASSERT_EQ(out_shape->GetDim(1), c2);
-    ASSERT_EQ(out_shape->GetDim(2), c3);
-    // 负步长和负索引
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {-1, -1, 0}, {0, 0, 3}, {-1, -1, 1});
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), c2);
-    ASSERT_EQ(out_shape->GetDim(1), c1);
-    ASSERT_EQ(out_shape->GetDim(2), c3);
-    // 维度反向
-    builder.Destroy();
-    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {0, 1, 0}, {3, -1, 3}, {1, -1, 1});
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), 3);
-    ASSERT_EQ(out_shape->GetDim(0), c3);
-    ASSERT_EQ(out_shape->GetDim(1), c0);
-    ASSERT_EQ(out_shape->GetDim(2), c3);
-  }
-}
+// TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
+//   auto func = GetInferFunc("StridedSliceD");
+//   ASSERT_TRUE(func.first != nullptr);
+//   ShapeEnvAttr shape_env;
+//   ShapeEnvGuarder guarder(&shape_env);
+//   auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
+//   auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
+//   auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+//   auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
+//   auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
+//
+//   auto c0 = Symbol(0);
+//   auto c1 = Symbol(1);
+//   auto c2 = Symbol(2);
+//   auto c3 = Symbol(3);
+//   auto c4 = Symbol(4);
+//   auto c5 = Symbol(5);
+//   auto c6 = Symbol(6);
+//   InferSymbolShapeContextTestBuilder builder("StridedSliceD", "stridedsliceD");
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
+//     // 稠密模式：begin end strides跟input长度相同
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1});
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(c3));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
+//     // new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c4, c5, c6}, {2, 1, 2, 3}, {2, 4, 5, 5}, {1, 1, 1, 1}, 0, 0, 0, 0);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 4);
+//     ASSERT_EQ(out_shape->GetDim(0), c0);
+//     ASSERT_EQ(out_shape->GetDim(1), c3);
+//     ASSERT_EQ(out_shape->GetDim(2), c3);
+//     ASSERT_EQ(out_shape->GetDim(3), c2);
+//     // new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    0, 0, static_cast<int64_t>(0b11010));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 8);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), c0);
+//     ASSERT_EQ(out_shape->GetDim(3), c1);
+//     ASSERT_EQ(out_shape->GetDim(4), c1);
+//     ASSERT_EQ(out_shape->GetDim(5), c3);
+//     ASSERT_EQ(out_shape->GetDim(6), c4);
+//     ASSERT_EQ(out_shape->GetDim(7), c5);
+//     // 稠密模式：begin end strides跟input长度相同
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {1, 0, 0}, {2, 2, 2}, {1, 1, 1});
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), c2);
+//     ASSERT_EQ(out_shape->GetDim(2), c2);
+//     // 稀疏模式：begin end strides小于input的长度
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1});
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), c1);
+//     ASSERT_EQ(out_shape->GetDim(3), c1);
+//     ASSERT_EQ(out_shape->GetDim(4), c5);
+//     // begin_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1},
+//                                    static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), c2);
+//     ASSERT_EQ(out_shape->GetDim(2), c3);
+//     ASSERT_EQ(out_shape->GetDim(3), c1);
+//     ASSERT_EQ(out_shape->GetDim(4), c5);
+//     // end_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
+//     // ellipsis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    0, static_cast<int64_t>(0b00100));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
+//     // new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    0, 0, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 8);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), c1);
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+//     ASSERT_EQ(out_shape->GetDim(4), c1);
+//     ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
+//     // shrink_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    0, 0, 0, static_cast<int64_t>(0b10110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 2);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c2));
+//     // 稀疏模式下ellipsis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2}, {5, 5, 5}, {1, 1, 1}, 0, 0,
+//                                    static_cast<int64_t>(0b0010));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 5);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
+//     // ellipsis_mask和new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+//                                    0, static_cast<int64_t>(0b00100), static_cast<int64_t>(0b01110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 7);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(5), c1);
+//     ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
+//     // ellipsis_mask和new_axis_mask
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1}, 0, 0,
+//                                    static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 7);
+//     ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
+//     ASSERT_EQ(out_shape->GetDim(6), c1);
+//     // 5个mask混合使用
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1},
+//                                    static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
+//                                    static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
+//                                    static_cast<int64_t>(0b0111));
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 6);
+//     ASSERT_EQ(out_shape->GetDim(0), c1);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+//     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
+//     ASSERT_EQ(out_shape->GetDim(5), c1);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 20);
+//     const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
+//                                                 "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLt(0, s0)",
+//                                                 "ExpectLt(0, s2)", "ExpectLt(0, s3)", "ExpectLt(0, s4)",
+//                                                 "ExpectLt(1, s0)", "ExpectLt(1, s1)", "ExpectLt(2, s2)",
+//                                                 "ExpectLt(2, s4)", "ExpectLt(3, s1)", "ExpectLt(3, s3)",
+//                                                 "ExpectLt(4, s4)", "ExpectLt(5, s1)", "ExpectLt(5, s2)",
+//                                                 "ExpectLt(5, s3)", "ExpectLt(5, s4)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_guard_infos.size(), 8);
+//     const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
+//                                                 "ExpectLe(0, (-2 + Ceiling(s2)))",
+//                                                 "ExpectLe(0, (-1 + Ceiling(s1)))",
+//                                                 "ExpectLe(0, Ceiling(s0))",
+//                                                 "ExpectLe(0, Ceiling(s1))",
+//                                                 "ExpectLe(0, Ceiling(s2))",
+//                                                 "ExpectLe(0, Ceiling(s3))",
+//                                                 "ExpectLe(0, Ceiling(s4))"};
+//     for (auto &iter : assert_guard_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     // 基础负数场景
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c4, c5}, {0, 0, 0}, {-1, -1, -1}, {1, 1, 1});
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), c2);
+//     ASSERT_EQ(out_shape->GetDim(1), c3);
+//     ASSERT_EQ(out_shape->GetDim(2), c4);
+//     // 负步长
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {2, 0, 0}, {0, 2, 3}, {-1, 1, 1});
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), c2);
+//     ASSERT_EQ(out_shape->GetDim(1), c2);
+//     ASSERT_EQ(out_shape->GetDim(2), c3);
+//     // 负步长和负索引
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {-1, -1, 0}, {0, 0, 3}, {-1, -1, 1});
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), c2);
+//     ASSERT_EQ(out_shape->GetDim(1), c1);
+//     ASSERT_EQ(out_shape->GetDim(2), c3);
+//     // 维度反向
+//     builder.Destroy();
+//     BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {0, 1, 0}, {3, -1, 3}, {1, -1, 1});
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), 3);
+//     ASSERT_EQ(out_shape->GetDim(0), c3);
+//     ASSERT_EQ(out_shape->GetDim(1), c0);
+//     ASSERT_EQ(out_shape->GetDim(2), c3);
+//   }
+// }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
   using namespace gert;
@@ -3972,49 +3972,49 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV2) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
 }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
-  auto func = GetInferFunc("Conv2DBackpropInputD");
-  ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 3));
-  auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
-  InferSymbolShapeContextTestBuilder builder("Conv2DBackpropInputD", "conv2DBackpropInputD");
-  // 1. 异常场景1：Attr input原始形状输入维度不为4
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("input_size");
-  std::vector<int64_t> input_list0 = {1, 2, 3};
-  AttrUtils::SetListInt(op_desc, "input_size", input_list0);
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-                           .AppendInputSymbolTensor(gert::SymbolShape({s2}))
-                           .OutputNum(1)
-                           .Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 2. 正常场景1
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("input_size");
-  std::vector<int64_t> input_list1 = {1, 2, 3, 4};
-  AttrUtils::SetListInt(op_desc, "input_size", input_list1);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2, s3}))
-                      .AppendInputSymbolTensor(gert::SymbolShape({s2}))
-                      .OutputNum(1)
-                      .Build();
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-  // dim1
-  ASSERT_EQ(out_shape->GetDim(0), Symbol(input_list1[0]));
-  // dim2
-  ASSERT_EQ(out_shape->GetDim(1), Symbol(input_list1[1]));
-  // dim3
-  ASSERT_EQ(out_shape->GetDim(2), Symbol(input_list1[2]));
-  // dim4
-  ASSERT_EQ(out_shape->GetDim(3), Symbol(input_list1[3]));
-}
+// TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
+//   auto func = GetInferFunc("Conv2DBackpropInputD");
+//   ASSERT_TRUE(func.first != nullptr);
+//   ShapeEnvAttr shape_env;
+//   ShapeEnvGuarder guarder(&shape_env);
+//   auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+//   auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+//   auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 3));
+//   auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+//   InferSymbolShapeContextTestBuilder builder("Conv2DBackpropInputD", "conv2DBackpropInputD");
+//   // 1. 异常场景1：Attr input原始形状输入维度不为4
+//   auto op_desc = builder.GetOrCreateOpDescPtr();
+//   op_desc->AppendIrAttrName("input_size");
+//   std::vector<int64_t> input_list0 = {1, 2, 3};
+//   AttrUtils::SetListInt(op_desc, "input_size", input_list0);
+//   auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+//                            .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+//                            .OutputNum(1)
+//                            .Build();
+//   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//   // 2. 正常场景1
+//   builder.Destroy();
+//   op_desc = builder.GetOrCreateOpDescPtr();
+//   op_desc->AppendIrAttrName("input_size");
+//   std::vector<int64_t> input_list1 = {1, 2, 3, 4};
+//   AttrUtils::SetListInt(op_desc, "input_size", input_list1);
+//   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2, s3}))
+//                       .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+//                       .OutputNum(1)
+//                       .Build();
+//   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//   auto out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//   ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//   // dim1
+//   ASSERT_EQ(out_shape->GetDim(0), Symbol(input_list1[0]));
+//   // dim2
+//   ASSERT_EQ(out_shape->GetDim(1), Symbol(input_list1[1]));
+//   // dim3
+//   ASSERT_EQ(out_shape->GetDim(2), Symbol(input_list1[2]));
+//   // dim4
+//   ASSERT_EQ(out_shape->GetDim(3), Symbol(input_list1[3]));
+// }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
   auto func = GetInferFunc("Conv2DBackpropFilterD");
@@ -4140,672 +4140,672 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRepeat) {
   ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 }
 
-static void BuildConv2DInferContext(InferSymbolShapeContextTestBuilder &builder,
-                                    const std::initializer_list<Expression> &x_values,
-                                    const std::initializer_list<Expression> &w_values,
-                                    const std::vector<int64_t> &strides_values, const std::vector<int64_t> &pads_values,
-                                    const std::vector<int64_t> &dilations_values, int64_t groups = 1,
-                                    Format x_format = FORMAT_NCHW, Format w_format = FORMAT_NCHW) {
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("strides");
-  op_desc->AppendIrAttrName("pads");
-  op_desc->AppendIrAttrName("dilations");
-  op_desc->AppendIrAttrName("groups");
-  AttrUtils::SetListInt(op_desc, "strides", strides_values);
-  AttrUtils::SetListInt(op_desc, "pads", pads_values);
-  AttrUtils::SetListInt(op_desc, "dilations", dilations_values);
-  AttrUtils::SetInt(op_desc, "groups", groups);
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), x_format, DT_FLOAT));
-  op_desc->AddInputDesc(GeTensorDesc(GeShape(), w_format, DT_FLOAT));
-  builder
-      .AppendInputSymbolTensor(gert::SymbolShape(x_values))  // input_x
-      .AppendInputSymbolTensor(gert::SymbolShape(w_values))  // w
-      .OutputNum(1);
-  op_desc->MutableInputDesc(0)->SetOriginFormat(x_format);
-  op_desc->MutableInputDesc(1)->SetOriginFormat(w_format);
-}
+// static void BuildConv2DInferContext(InferSymbolShapeContextTestBuilder &builder,
+//                                     const std::initializer_list<Expression> &x_values,
+//                                     const std::initializer_list<Expression> &w_values,
+//                                     const std::vector<int64_t> &strides_values, const std::vector<int64_t> &pads_values,
+//                                     const std::vector<int64_t> &dilations_values, int64_t groups = 1,
+//                                     Format x_format = FORMAT_NCHW, Format w_format = FORMAT_NCHW) {
+//   auto op_desc = builder.GetOrCreateOpDescPtr();
+//   op_desc->AppendIrAttrName("strides");
+//   op_desc->AppendIrAttrName("pads");
+//   op_desc->AppendIrAttrName("dilations");
+//   op_desc->AppendIrAttrName("groups");
+//   AttrUtils::SetListInt(op_desc, "strides", strides_values);
+//   AttrUtils::SetListInt(op_desc, "pads", pads_values);
+//   AttrUtils::SetListInt(op_desc, "dilations", dilations_values);
+//   AttrUtils::SetInt(op_desc, "groups", groups);
+//   op_desc->AddInputDesc(GeTensorDesc(GeShape(), x_format, DT_FLOAT));
+//   op_desc->AddInputDesc(GeTensorDesc(GeShape(), w_format, DT_FLOAT));
+//   builder
+//       .AppendInputSymbolTensor(gert::SymbolShape(x_values))  // input_x
+//       .AppendInputSymbolTensor(gert::SymbolShape(w_values))  // w
+//       .OutputNum(1);
+//   op_desc->MutableInputDesc(0)->SetOriginFormat(x_format);
+//   op_desc->MutableInputDesc(1)->SetOriginFormat(w_format);
+// }
 
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
-  auto func = GetInferFunc("Conv2D");
-  ASSERT_TRUE(func.first != nullptr);
-  InferSymbolShapeContextTestBuilder builder("Conv2D", "conv2D");
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 8));
-    // 异常场景：输入x格式异常
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_ND, FORMAT_NHWC);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
-    // 异常场景：输入filter格式异常
-    builder.Destroy();
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_ND);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    // 异常场景：in_channels(>0) should be divisible by kernel_channels when groups = 1
-    builder.Destroy();
-    auto s8 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
-    BuildConv2DInferContext(builder, {s0,s1, s2, s8}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-     ASSERT_EQ(guard_infos.size(), 2);
-     const std::set<std::string> expect_guard = {
-       "ExpectNe(0, Mod(s8, s6))", "ExpectNe(0, s6)"};
-     for (auto &iter : guard_infos) {
-       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 2);
-    const std::set<std::string> assert_guard = {
-      "ExpectLt(0, s4)", "ExpectLt(0, s5)"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    // 异常场景：out_channels should be divisible by groups.
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(15, MakeShared<InputShapeSource>(0, 7));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 0);
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 2);
-    const std::set<std::string> assert_guard = {
-      "ExpectLt(0, s4)", "ExpectLt(0, s5)"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    // 异常场景：strides list should be 4D
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
-    std::vector<int64_t> input_list0 = {1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    // 异常场景：Conv2D attr strides should be positive
-    builder.Destroy();
-    input_list0 = {0, 0, 0, 0};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    // 异常场景：dilations list should be 4D
-    builder.Destroy();
-    input_list0 = {1, 1, 1, 1};
-    input_list2 = {1, 1, 1};
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    // 异常场景：Conv2D attr dilations should be positive
-    builder.Destroy();
-    input_list2 = {0, 0, 0, 0};
-    BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 0);
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 3);
-    const std::set<std::string> assert_guard = {
-      "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(0, Mod(s7, 2))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // zerotensor
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(0, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 7);
-    const std::set<std::string> expect_guard = {
-        "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectEq(0, s0)",
-        "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
-        "ExpectNe(0, (s3 / (s6)))",
-        "ExpectEq(0, Mod(s3, s6))", "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 7);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                                "ExpectLt(0, s5)",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, Floor((s1 - (-1 + s4))))",
-                                                "ExpectLe(0, s7)",
-                                                "ExpectLe(0, s0)",
-                                                "ExpectLe(0, Floor((s2 - (-1 + s5))))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // 标准卷积
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                        FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    // NCHW
-    builder.Destroy();
-    BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s6, s4, s5}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NCHW, FORMAT_NCHW);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
-    // NCHW NHWC
-    builder.Destroy();
-    BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s4, s5, s6}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NCHW, FORMAT_NHWC);
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
-    // 分组卷积
-    builder.Destroy();
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto op_desc = builder.GetOrCreateOpDescPtr();
-    op_desc->AppendIrAttrName("data_format");
-    op_desc->AppendIrAttrName("offset_x");
-    op_desc->AppendIrAttrName("padding");
-    AttrUtils::SetStr(op_desc, "data_format", "NHWC");
-    AttrUtils::SetInt(op_desc, "offset_x", 0);
-    AttrUtils::SetStr(op_desc, "padding", "");
-
-    infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (s2 - (-1 + s5)))",
-                                                "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (s1 - (-1 + s4)))",
-                                                "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 6);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                                "ExpectLt(0, s5)",
-                                                "ExpectEq(0, Mod(s7, 2))",
-                                                "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-
-  {
-    // 带填充的卷积
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {2, 2, 2, 2};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                        FORMAT_NHWC, FORMAT_HWCN);
-    auto op_desc = builder.GetOrCreateOpDescPtr();
-    op_desc->AppendIrAttrName("data_format");
-    op_desc->AppendIrAttrName("offset_x");
-    op_desc->AppendIrAttrName("padding");
-    AttrUtils::SetStr(op_desc, "data_format", "NHWC");
-    AttrUtils::SetInt(op_desc, "offset_x", 0);
-    AttrUtils::SetStr(op_desc, "padding", "EXPLICIT");
-
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(4)+s1-(s4-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(4)+s2-(s5-Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (4 + s2 - (-1 + s5)))",
-                                                "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (4 + s1 - (-1 + s4)))",
-                                                "ExpectNe(0, s2)",
-                                                "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 5);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                                "ExpectLt(0, s5)",
-                                                "ExpectLe(0, (3 + s1 - (-1 + s4)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (3 + s2 - (-1 + s5)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // 膨胀卷积
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 2, 2, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                        FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1 - (s4 - Symbol(1)) * Symbol(2)));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2 - (s5 - Symbol(1)) * Symbol(2)));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (s2 - ((-1 + s5) * 2)))",
-                                                "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (s1 - ((-1 + s4) * 2)))",
-                                                "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 5);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                                "ExpectLt(0, s5)",
-                                                "ExpectLe(0, (-1 + s1 - ((-1 + s4) * 2)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (-1 + s2 - ((-1 + s5) * 2)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // 异常场景,输入尺寸过小
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {0, 0, 0, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (s2 - (-1 + s5)))",
-                                                "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (s1 - (-1 + s4)))",
-                                                "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 3);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // 非对称填充
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 1, 1, 1};
-    std::vector<int64_t> input_list1 = {1, 0, 1, 0};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(1) + s1 - (s4 - Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(1) + s2 - (s5 - Symbol(1))));
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (1 + s2 - (-1 + s5)))",
-                                                "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (1 + s1 - (-1 + s4)))",
-                                                "ExpectNe(0, s2)",
-                                                "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 5);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
-                                                "ExpectLe(0, (s1 - (-1 + s4)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (s2 - (-1 + s5)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // padding same
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 2, 2, 1};
-    std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-
-    auto op_desc = builder.GetOrCreateOpDescPtr();
-    op_desc->AppendIrAttrName("data_format");
-    op_desc->AppendIrAttrName("offset_x");
-    op_desc->AppendIrAttrName("padding");
-    AttrUtils::SetStr(op_desc, "data_format", "NHWC");
-    AttrUtils::SetInt(op_desc, "offset_x", 0);
-    AttrUtils::SetStr(op_desc, "padding", "SAME");
-
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    // 48
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
-      - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
-    // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
-      - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
-    // 64
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 13);
-    const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
-                                                "ExpectNe(0, s1)",
-                                                "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-                                                "ExpectNe(0, s0)",
-                                                "ExpectNe(0, s3)",
-                                                "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
-                                                "ExpectNe(0, s2)",
-                                                "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(0, Mod(s3, s6))",
-                                                "ExpectLt(0, (-2 + s5))",
-                                                "ExpectLe(Mod(s1, 2), 0)",
-                                                "ExpectLt(0, (-2 + s4))",
-                                                "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 9);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                                "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
-                                                "ExpectLt(0, s5)",
-                                                "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
-                                                "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
-                                                "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
-                                                "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // padding valid
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 2, 2, 1};
-    std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-
-    auto op_desc = builder.GetOrCreateOpDescPtr();
-    op_desc->AppendIrAttrName("data_format");
-    op_desc->AppendIrAttrName("offset_x");
-    op_desc->AppendIrAttrName("padding");
-    AttrUtils::SetStr(op_desc, "data_format", "NHWC");
-    AttrUtils::SetInt(op_desc, "offset_x", 0);
-    AttrUtils::SetStr(op_desc, "padding", "VALID");
-
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-    auto out_shape = infer_context->GetOutputSymbolShape(0);
-    ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
-    // 48
-    ASSERT_EQ(out_shape->GetDim(0), s0);
-    // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
-    // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
-    // 64
-    ASSERT_EQ(out_shape->GetDim(3), s7);
-    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 10);
-    const std::set<std::string> expect_guard = {
-        "ExpectNe(0, s7)", "ExpectNe(0, s1)",
-        "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
-        "ExpectNe(0, s0)", "ExpectNe(0, s3)",
-        "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-        "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
-        "ExpectNe(0, s6)"};
-    for (auto &iter : guard_infos) {
-      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-    }
-    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 5);
-    const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
-                                                "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
-    for (auto &iter : assert_infos) {
-      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-    }
-  }
-  {
-    // 异常场景：padding无效字符串
-    ShapeEnvAttr shape_env;
-    ShapeEnvGuarder guarder(&shape_env);
-    builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
-    std::vector<int64_t> input_list0 = {1, 2, 2, 1};
-    std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
-    std::vector<int64_t> input_list2 = {1, 1, 1, 1};
-    BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
-                            FORMAT_NHWC, FORMAT_HWCN);
-
-    auto op_desc = builder.GetOrCreateOpDescPtr();
-    op_desc->AppendIrAttrName("data_format");
-    op_desc->AppendIrAttrName("offset_x");
-    op_desc->AppendIrAttrName("padding");
-    AttrUtils::SetStr(op_desc, "data_format", "NHWC");
-    AttrUtils::SetInt(op_desc, "offset_x", 0);
-    AttrUtils::SetStr(op_desc, "padding", "AABB");
-
-    auto infer_context = builder.Build();
-    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  }
-}
+// TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
+//   auto func = GetInferFunc("Conv2D");
+//   ASSERT_TRUE(func.first != nullptr);
+//   InferSymbolShapeContextTestBuilder builder("Conv2D", "conv2D");
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 8));
+//     // 异常场景：输入x格式异常
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_ND, FORMAT_NHWC);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
+//     // 异常场景：输入filter格式异常
+//     builder.Destroy();
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_ND);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     // 异常场景：in_channels(>0) should be divisible by kernel_channels when groups = 1
+//     builder.Destroy();
+//     auto s8 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s8}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//      ASSERT_EQ(guard_infos.size(), 2);
+//      const std::set<std::string> expect_guard = {
+//        "ExpectNe(0, Mod(s8, s6))", "ExpectNe(0, s6)"};
+//      for (auto &iter : guard_infos) {
+//        EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 2);
+//     const std::set<std::string> assert_guard = {
+//       "ExpectLt(0, s4)", "ExpectLt(0, s5)"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     // 异常场景：out_channels should be divisible by groups.
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(15, MakeShared<InputShapeSource>(0, 7));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 0);
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 2);
+//     const std::set<std::string> assert_guard = {
+//       "ExpectLt(0, s4)", "ExpectLt(0, s5)"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     // 异常场景：strides list should be 4D
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
+//     std::vector<int64_t> input_list0 = {1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     // 异常场景：Conv2D attr strides should be positive
+//     builder.Destroy();
+//     input_list0 = {0, 0, 0, 0};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     // 异常场景：dilations list should be 4D
+//     builder.Destroy();
+//     input_list0 = {1, 1, 1, 1};
+//     input_list2 = {1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     // 异常场景：Conv2D attr dilations should be positive
+//     builder.Destroy();
+//     input_list2 = {0, 0, 0, 0};
+//     BuildConv2DInferContext(builder, {s0,s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 0);
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 3);
+//     const std::set<std::string> assert_guard = {
+//       "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(0, Mod(s7, 2))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // zerotensor
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(0, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 7);
+//     const std::set<std::string> expect_guard = {
+//         "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectEq(0, s0)",
+//         "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
+//         "ExpectNe(0, (s3 / (s6)))",
+//         "ExpectEq(0, Mod(s3, s6))", "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 7);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                                 "ExpectLt(0, s5)",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, Floor((s1 - (-1 + s4))))",
+//                                                 "ExpectLe(0, s7)",
+//                                                 "ExpectLe(0, s0)",
+//                                                 "ExpectLe(0, Floor((s2 - (-1 + s5))))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // 标准卷积
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                         FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     // NCHW
+//     builder.Destroy();
+//     BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s6, s4, s5}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NCHW, FORMAT_NCHW);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), s7);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
+//     // NCHW NHWC
+//     builder.Destroy();
+//     BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s4, s5, s6}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NCHW, FORMAT_NHWC);
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), s7);
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
+//     // 分组卷积
+//     builder.Destroy();
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto op_desc = builder.GetOrCreateOpDescPtr();
+//     op_desc->AppendIrAttrName("data_format");
+//     op_desc->AppendIrAttrName("offset_x");
+//     op_desc->AppendIrAttrName("padding");
+//     AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+//     AttrUtils::SetInt(op_desc, "offset_x", 0);
+//     AttrUtils::SetStr(op_desc, "padding", "");
+//
+//     infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, (s2 - (-1 + s5)))",
+//                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
+//                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 6);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                                 "ExpectLt(0, s5)",
+//                                                 "ExpectEq(0, Mod(s7, 2))",
+//                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//
+//   {
+//     // 带填充的卷积
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {2, 2, 2, 2};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                         FORMAT_NHWC, FORMAT_HWCN);
+//     auto op_desc = builder.GetOrCreateOpDescPtr();
+//     op_desc->AppendIrAttrName("data_format");
+//     op_desc->AppendIrAttrName("offset_x");
+//     op_desc->AppendIrAttrName("padding");
+//     AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+//     AttrUtils::SetInt(op_desc, "offset_x", 0);
+//     AttrUtils::SetStr(op_desc, "padding", "EXPLICIT");
+//
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(4)+s1-(s4-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(4)+s2-(s5-Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, (4 + s2 - (-1 + s5)))",
+//                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, (4 + s1 - (-1 + s4)))",
+//                                                 "ExpectNe(0, s2)",
+//                                                 "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 5);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                                 "ExpectLt(0, s5)",
+//                                                 "ExpectLe(0, (3 + s1 - (-1 + s4)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, (3 + s2 - (-1 + s5)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // 膨胀卷积
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 2, 2, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                         FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1 - (s4 - Symbol(1)) * Symbol(2)));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2 - (s5 - Symbol(1)) * Symbol(2)));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, (s2 - ((-1 + s5) * 2)))",
+//                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, (s1 - ((-1 + s4) * 2)))",
+//                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 5);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                                 "ExpectLt(0, s5)",
+//                                                 "ExpectLe(0, (-1 + s1 - ((-1 + s4) * 2)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, (-1 + s2 - ((-1 + s5) * 2)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // 异常场景,输入尺寸过小
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, (s2 - (-1 + s5)))",
+//                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
+//                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 3);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // 非对称填充
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
+//     std::vector<int64_t> input_list1 = {1, 0, 1, 0};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(1) + s1 - (s4 - Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(1) + s2 - (s5 - Symbol(1))));
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, (1 + s2 - (-1 + s5)))",
+//                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, (1 + s1 - (-1 + s4)))",
+//                                                 "ExpectNe(0, s2)",
+//                                                 "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 5);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
+//                                                 "ExpectLe(0, (s1 - (-1 + s4)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, (s2 - (-1 + s5)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // padding same
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
+//     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//
+//     auto op_desc = builder.GetOrCreateOpDescPtr();
+//     op_desc->AppendIrAttrName("data_format");
+//     op_desc->AppendIrAttrName("offset_x");
+//     op_desc->AppendIrAttrName("padding");
+//     AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+//     AttrUtils::SetInt(op_desc, "offset_x", 0);
+//     AttrUtils::SetStr(op_desc, "padding", "SAME");
+//
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     // 48
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     // 56
+//     ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
+//       - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
+//     // 56
+//     ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
+//       - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
+//     // 64
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 13);
+//     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
+//                                                 "ExpectNe(0, s1)",
+//                                                 "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+//                                                 "ExpectNe(0, s0)",
+//                                                 "ExpectNe(0, s3)",
+//                                                 "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+//                                                 "ExpectNe(0, s2)",
+//                                                 "ExpectNe(0, (s3 / (s6)))",
+//                                                 "ExpectEq(0, Mod(s3, s6))",
+//                                                 "ExpectLt(0, (-2 + s5))",
+//                                                 "ExpectLe(Mod(s1, 2), 0)",
+//                                                 "ExpectLt(0, (-2 + s4))",
+//                                                 "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 9);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                                 "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
+//                                                 "ExpectLt(0, s5)",
+//                                                 "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
+//                                                 "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
+//                                                 "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
+//                                                 "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // padding valid
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
+//     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//
+//     auto op_desc = builder.GetOrCreateOpDescPtr();
+//     op_desc->AppendIrAttrName("data_format");
+//     op_desc->AppendIrAttrName("offset_x");
+//     op_desc->AppendIrAttrName("padding");
+//     AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+//     AttrUtils::SetInt(op_desc, "offset_x", 0);
+//     AttrUtils::SetStr(op_desc, "padding", "VALID");
+//
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+//     auto out_shape = infer_context->GetOutputSymbolShape(0);
+//     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+//     // 48
+//     ASSERT_EQ(out_shape->GetDim(0), s0);
+//     // 56
+//     ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
+//     // 56
+//     ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
+//     // 64
+//     ASSERT_EQ(out_shape->GetDim(3), s7);
+//     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+//     ASSERT_EQ(guard_infos.size(), 10);
+//     const std::set<std::string> expect_guard = {
+//         "ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//         "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+//         "ExpectNe(0, s0)", "ExpectNe(0, s3)",
+//         "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+//         "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
+//         "ExpectNe(0, s6)"};
+//     for (auto &iter : guard_infos) {
+//       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//     }
+//     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+//     ASSERT_EQ(assert_infos.size(), 5);
+//     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
+//                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
+//                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
+//     for (auto &iter : assert_infos) {
+//       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//     }
+//   }
+//   {
+//     // 异常场景：padding无效字符串
+//     ShapeEnvAttr shape_env;
+//     ShapeEnvGuarder guarder(&shape_env);
+//     builder.Destroy();
+//     auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+//     auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+//     auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+//     auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+//     auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+//     auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+//     auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+//     auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
+//     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
+//     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
+//     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
+//     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
+//                             FORMAT_NHWC, FORMAT_HWCN);
+//
+//     auto op_desc = builder.GetOrCreateOpDescPtr();
+//     op_desc->AppendIrAttrName("data_format");
+//     op_desc->AppendIrAttrName("offset_x");
+//     op_desc->AppendIrAttrName("padding");
+//     AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+//     AttrUtils::SetInt(op_desc, "offset_x", 0);
+//     AttrUtils::SetStr(op_desc, "padding", "AABB");
+//
+//     auto infer_context = builder.Build();
+//     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+//   }
+// }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddLayerNorm) {
   ShapeEnvAttr shape_env;

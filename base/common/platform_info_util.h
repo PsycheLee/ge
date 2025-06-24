@@ -21,7 +21,6 @@ class PlatformInfoUtil {
   static size_t GetMemorySize();
   static std::string ParseShortSocVersion(const std::string &soc_version);
   static Status parseAicoreNumOption(std::map<std::string, std::string> &options);
-  static Status CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num);
 };
 } // namespace ge
 #endif  // GE_GRAPH_COMMON_PLATFORM_INFO_UTIL_H_
