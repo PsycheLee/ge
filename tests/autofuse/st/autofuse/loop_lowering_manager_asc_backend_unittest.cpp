@@ -1957,11 +1957,11 @@ tmp2 = ascir.Data(Data_1, [])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Sqrt(Sqrt_0, [tmp1])
-tmp5 = ascir.Scalar(Scalar_0, [])
-tmp6 = ascir.Mul(Mul_0, [tmp1, tmp4])
-tmp7 = ascir.Mul(Mul_1, [tmp5, tmp6])
-tmp8 = ascir.Mul(Mul_2, [tmp3, tmp7])
+tmp4 = ascir.Scalar(Scalar_0, [])
+tmp5 = ascir.Mul(Mul_0, [tmp1, tmp1])
+tmp6 = ascir.Mul(Mul_1, [tmp1, tmp5])
+tmp7 = ascir.Mul(Mul_2, [tmp3, tmp6])
+tmp8 = ascir.Mul(Mul_3, [tmp4, tmp7])
 tmp9 = ascir.Store(Store_0, [tmp8])
 tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp10 = ascir.Output(Output_0, [tmp9])

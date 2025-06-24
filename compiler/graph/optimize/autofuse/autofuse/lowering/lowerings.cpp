@@ -1892,12 +1892,11 @@ REGISTER_LOWERING(RsqrtGrad) {
   vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
 
-  auto sqrt_y = loop::Sqrt(y);
   auto scalar_num = loop::Scalar("-0.5", DT_FLOAT);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   scalar_num = loop::Broadcast(scalar_num, status);
-  auto z = loop::Mul(dy, loop::Mul(scalar_num, loop::Mul(y, sqrt_y)));
+  auto z = loop::Mul(scalar_num, loop::Mul(dy, loop::Mul(y, loop::Mul(y, y))));
   loop::Store(node->GetOutDataAnchor(0), z);
   return GRAPH_SUCCESS;
 }

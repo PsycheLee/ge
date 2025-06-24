@@ -1429,6 +1429,7 @@ TEST_F(LoopNodeLoweringUT, LoweringReluGrad) {
             "tmp11 = ops.Store(\"ReluGrad_0:0\", tmp10)\n");
 }
 
+
 TEST_F(LoopNodeLoweringUT, LoweringRsqrtGrad) {
   [this]() {
     auto y = es_graph_->CreateInput(0, "y", nullptr);
@@ -1451,14 +1452,15 @@ TEST_F(LoopNodeLoweringUT, LoweringRsqrtGrad) {
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"y:0\")\n"
             "tmp1 = ops.Load(\"y:0\")\n"
-            "tmp2 = ops.Load(\"dy:0\")\n"
-            "tmp3 = ops.Sqrt(tmp1)\n"
+            "tmp2 = ops.Load(\"y:0\")\n"
+            "tmp3 = ops.Load(\"dy:0\")\n"
             "tmp4 = ops.Scalar(\"DT_FLOAT(-0.5)\")\n"
             "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
-            "tmp6 = ops.Mul(tmp1, tmp3)\n"
-            "tmp7 = ops.Mul(tmp5, tmp6)\n"
-            "tmp8 = ops.Mul(tmp2, tmp7)\n"
-            "tmp9 = ops.Store(\"RsqrtGrad_0:0\", tmp8)\n");
+            "tmp6 = ops.Mul(tmp2, tmp2)\n"
+            "tmp7 = ops.Mul(tmp2, tmp6)\n"
+            "tmp8 = ops.Mul(tmp3, tmp7)\n"
+            "tmp9 = ops.Mul(tmp5, tmp8)\n"
+            "tmp10 = ops.Store(\"RsqrtGrad_0:0\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringMuls) {
