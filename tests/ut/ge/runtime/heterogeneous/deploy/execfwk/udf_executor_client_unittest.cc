@@ -541,8 +541,12 @@ TEST_F(UdfExecutorClientTest, LoadModel_builtin_udf) {
 }
 
 TEST_F(UdfExecutorClientTest, batch_untar_success_with_all_builtin_udf) {
+  std::vector<deployer::SubmodelDesc> model_descs;
+  std::string base_dir = "./local_context_999/0/1/builtin.om";
+  UdfExecutorClient client(0);
+  EXPECT_EQ(client.PreProcess(model_descs, base_dir), SUCCESS);
   std::set<std::string> local_udf_saved_path = {};
-  EXPECT_EQ(UdfExecutorClient::PreprocessUdfTarPackage(local_udf_saved_path, "./local_context_999/0/1/builtin.om"), SUCCESS);
+  EXPECT_EQ(UdfExecutorClient::PreprocessUdfTarPackage(local_udf_saved_path, base_dir), SUCCESS);
   (void)system("rm -rf ./local_context_999");
 }
 

@@ -12,7 +12,7 @@
 #include "graph/utils/node_adapter.h"
 #include "register/custom_pass_helper.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "init/gelib.h"

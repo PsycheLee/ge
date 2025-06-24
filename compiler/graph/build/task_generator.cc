@@ -24,7 +24,7 @@
 #include "graph/utils/graph_utils.h"
 #include "common/preload/model/pre_model_utils.h"
 #include "framework/common/tlv/pre_model_desc.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 using domi::LogTimeStampDef;
 using domi::ModelTaskDef;

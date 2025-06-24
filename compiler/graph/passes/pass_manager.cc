@@ -14,7 +14,7 @@
 #include "graph/ge_context.h"
 #include "graph/passes/pass_utils.h"
 #include "graph/utils/node_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "framework/omg/omg_inner_types.h"
 #include "common/util/trace_manager/trace_manager.h"
 

@@ -22,7 +22,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "mmpa/mmpa_api.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {

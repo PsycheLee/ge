@@ -13,7 +13,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/debug/log.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "pne/partition/parallel_partition/parallel_pipeline_partitioner.h"
 #include "pne/partition/pipeline_partition/pipeline_partitioner.h"

@@ -110,7 +110,8 @@ Status ProxyEventManager::SubmitEventSync(int32_t device_id,
 
 Status ProxyEventManager::CreateGroup(int32_t device_id, const std::string &group_name, uint64_t mem_size,
                                       bool alloc_when_create) {
-  GELOGI("CreateGroup begin, device_id = %d, group_name = %s, mem_size = %lu.", device_id, group_name.c_str(), mem_size);
+  GELOGI("CreateGroup begin, device_id = %d, group_name = %s, mem_size = %lu kb.",
+         device_id, group_name.c_str(), mem_size);
   ProxyMsgCreateGroup group_msg = {};
   auto ret = memcpy_s(group_msg.groupName, sizeof(group_msg.groupName), group_name.c_str(), group_name.length());
   GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "Failed to copy group name.");
@@ -129,7 +130,7 @@ Status ProxyEventManager::CreateGroup(int32_t device_id, const std::string &grou
                     "Failed to submit create group event.");
   GE_CHK_STATUS_RET(static_cast<uint32_t>(rsp.retCode),
                     "Failed to process create group event, ret = %u.", rsp.retCode);
-  GEEVENT("CreateGroup success, device_id = %d, group_name = %s, mem_size = %lu, alloc_when_create = %d.",
+  GEEVENT("CreateGroup success, device_id = %d, group_name = %s, mem_size = %lu kb, alloc_when_create = %d.",
          device_id, group_name.c_str(), mem_size, static_cast<int32_t>(alloc_when_create));
   return SUCCESS;
 }
@@ -139,13 +140,14 @@ Status ProxyEventManager::CreateGroup(int32_t device_id, const std::string &grou
   // just one pool and limit is 0, alloc cache pool when create group.
   if (pool_list.empty() || (pool_list.size() == 1 && pool_list.front().second == 0)) {
     GE_CHK_STATUS_RET(CreateGroup(device_id, group_name, mem_size, true),
-                      "Failed to create group and alloc cache pool, device_id = %d, group_name = %s, mem_size = %lu",
+                      "Failed to create group and alloc cache pool, device_id = %d, "
+                      "group_name = %s, mem_size = %lu kb",
                       device_id, group_name.c_str(), mem_size);
     return SUCCESS;
   }
   GE_CHK_STATUS_RET(CreateGroup(device_id, group_name, mem_size, false),
-                    "Failed to create group, device_id = %d, group_name = %s, mem_size = %lu", device_id,
-                    group_name.c_str(), mem_size);
+                    "Failed to create group, device_id = %d, group_name = %s, mem_size = %lu kb",
+                    device_id, group_name.c_str(), mem_size);
   size_t idx = 0;
   for (const auto &pool : pool_list) {
     ProxyMsgAllocCache alloc_msg = {};
@@ -161,13 +163,14 @@ Status ProxyEventManager::CreateGroup(int32_t device_id, const std::string &grou
                       kProxySubEventAllocCache);
     GE_CHK_STATUS_RET(
         static_cast<uint32_t>(rsp.retCode),
-        "Failed to process alloc cache event, ret = %u, device_id = %d, mem_size = %lu, alloc_max_size = %u.",
+        "Failed to process alloc cache event, ret = %u, device_id = %d, mem_size = %lu kb, alloc_max_size = %u kb.",
         rsp.retCode, device_id, pool.first, pool.second);
-    GEEVENT("alloc cache pool[%zu] success, device_id = %d, mem_size = %lu, alloc_max_size = %u.", idx, device_id,
-            pool.first, pool.second);
+    GEEVENT("alloc cache pool[%zu] success, device_id = %d, mem_size = %lu kb, "
+            "alloc_max_size = %u kb.", idx, device_id, pool.first, pool.second);
     ++idx;
   }
-  GEEVENT("CreateGroup with cache pool success, device_id = %d, group_name = %s, mem_size = %lu, cache pool num = %zu.",
+  GEEVENT("CreateGroup with cache pool success, device_id = %d, group_name = %s, "
+          "mem_size = %lu kb, cache pool num = %zu.",
           device_id, group_name.c_str(), mem_size, pool_list.size());
   return SUCCESS;
 }

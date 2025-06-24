@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <openssl/sha.h>
 #include <sstream>
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/util/mem_utils.h"
 #include "common/checker.h"
 #include "framework/pne/pne_model.h"

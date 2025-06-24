@@ -137,11 +137,13 @@ Status FlowModelReceiver::AppendToFile(const std::string &path, const char_t *fi
                          path.c_str(), size, kMaxTransferSize, total_size_);
   output_file->write(file_content, static_cast<std::streamsize>(size));
   GE_CHK_BOOL_RET_STATUS(!output_file->fail(), FAILED,
-                         "Failed to write to file[%s], size = %zu, current file size = %ld, error msg = %s. If there "
-                         "is not enough space, you can specify another path through the configuration file.",
+                         "Failed to write to file[%s], size = %zu bytes, current file size = %ld bytes, "
+                         "error msg = %s. If there  is not enough space, "
+                         "you can specify another path through the configuration file.",
                          path.c_str(), size, static_cast<int64_t>(output_file->tellp()), strerror(errno));
   total_size_ += size;
-  GELOGD("[TransferFile] success, path = %s, block_size = %zu, current_size = %ld, is_eof = %d, used size = %lu",
+  GELOGD("[TransferFile] success, path = %s, block_size = %zu bytes, current_size = %ld bytes, "
+         "is_eof = %d, used size = %lu bytes",
          path.c_str(),
          size,
          static_cast<int64_t>(output_file->tellp()),
@@ -149,7 +151,8 @@ Status FlowModelReceiver::AppendToFile(const std::string &path, const char_t *fi
          total_size_);
   if (is_eof) {
     // auto flush and close
-    GEEVENT("[TransferFile] success, path = %s, file_size = %ld, total max transfer size = %lu, total used size = %lu.",
+    GEEVENT("[TransferFile] success, path = %s, file_size = %ld bytes, total max transfer size = %lu bytes, "
+            "total used size = %lu bytes.",
             path.c_str(),
             static_cast<int64_t>(output_file->tellp()),
             kMaxTransferSize,

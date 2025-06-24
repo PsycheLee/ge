@@ -540,7 +540,7 @@ Status ExecutorContext::ParseModel(const deployer::ExecutorRequest_LoadModelRequ
     // can use compile cache
     model_path = real_path;
   }
-  std::string trace_log = "Parse model[" + model_ins_name + "] from path[" + model_path + "] cost";
+  std::string trace_log = "Parse model[" + model_ins_name + "] from path[" + model_path + "]";
   GE_CHK_STATUS_RET(ParseModel(root_model_id, sub_model_id, model_path), "Failed to parse model");
   GE_TIMESTAMP_EVENT_END(ParseModel, trace_log.c_str());
   return SUCCESS;
