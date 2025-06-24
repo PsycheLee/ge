@@ -133,7 +133,7 @@ void TracingRecorder::Report() {
       Report(&records_[offset], loop_record_num);
       records_num -= loop_record_num;
       offset += loop_record_num;
-      GELOGI("%d msgs have been recorded, and the next step is to persist them to disk of of module[%s].",
+      GELOGI("%d msgs have been recorded, and the next step is to persist them to disk of module[%s].",
              loop_record_num, GetHandleName().c_str());
       is_ready_ = false;
     } else {
@@ -158,7 +158,7 @@ void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg
     record->start = start;
     record->duration = duration;
   }
-  GELOGD("Record tracing record %s", record->Debug().c_str());
+  GELOGD("%s has been recorded to atrace log.", record->Debug().c_str());
 }
 
 TracingRecord *TracingRecorder::RecordMsgs(const std::vector<std::string> &tracing_msg, const TracingEvent ev) {

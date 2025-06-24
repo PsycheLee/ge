@@ -35,8 +35,8 @@ struct TracingRecord {
     for (const auto &msg : tracing_msgs) {
       ss << msg << ",";
     }
-    ss << "start:" << start << ", duration:" << duration << "ns, pid=" << pid << ", tid=" << thread
-       << ", event=" << std::to_string(event) << "]";
+    ss << "start=" << start << ",duration=" << duration << "ns,pid=" << pid << ",tid=" << thread
+       << ",event=" << std::to_string(event) << "]";
     return ss.str();
   }
 };
