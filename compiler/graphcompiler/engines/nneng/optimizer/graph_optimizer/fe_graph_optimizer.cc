@@ -725,13 +725,6 @@ Status FEGraphOptimizer::OptimizeAfterGraphNormalization(const ge::ComputeGraphP
   }
   FE_LOGI("Optimize graph[%s] after multi dims successfully.", graph->GetName().c_str());
 
-  // (O1 level || CheckPassIsEnable : off)  will close pass of BUILT_IN_AFTER_MULTI_DIMS_PASS
-  std::string opt_val;
-  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
-  if (opt_val == kStrFalse) {
-    FE_LOGI("The pass of type BUILT_IN_AFTER_MULTI_DIMS_PASS is not allowed in current level.");
-    return SUCCESS;
-  }
   ret = graph_fusion_ptr_->RunGraphFusionPassByType(kStageAfterMultiDims, *graph, BUILT_IN_AFTER_MULTI_DIMS_PASS);
   if (ret != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][Prepare] Failed to run after-multi-dims for graph[%s].", graph->GetName().c_str());

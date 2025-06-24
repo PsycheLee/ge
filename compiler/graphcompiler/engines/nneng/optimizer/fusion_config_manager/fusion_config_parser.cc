@@ -198,7 +198,7 @@ Status FusionConfigParser::GetFusionSwitchByOptimizationOption(const std::string
                                                               const std::string &pass_type,
                                                               const uint64_t pass_attr) {
   if (ge::PassOptionUtils::CheckIsPassEnabledByOption(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
-    FE_LOGI("This pass[%s] is configured by optimization switch.", pass_name.c_str());
+    FE_LOGI("Pass[%s] switch [%d] is configured by optimization switch.", pass_name.c_str(), enable_flag);
     return SUCCESS;
   }
   // white list (temporary plan)

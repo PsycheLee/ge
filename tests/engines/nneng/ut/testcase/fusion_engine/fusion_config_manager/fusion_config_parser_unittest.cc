@@ -221,11 +221,15 @@ TEST_F(UTestFusionConfigParser, fusion_switch_05) {
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS3", "UBFusion", 0x1234E);
   EXPECT_EQ(ret, false);
 
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_["UB_PASS4"] = "on";
+  ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS4", "UBFusion");
+  EXPECT_EQ(ret, true);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
+
   BufferFusionPassRegistry instance;
   FusionPassRegistry instance2;
   BufferFusionPassRegistry::GetInstance().impl_.swap(instance.impl_);
   FusionPassRegistry::GetInstance().impl_.swap(instance2.impl_);
-  EXPECT_EQ(ret, false);
 }
 
 TEST_F(UTestFusionConfigParser, fusion_switch_fail1) {
