@@ -13,10 +13,9 @@
 
 namespace ge {
 // todo refactor func name to AddAndCompile
-Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs,
-  const std::map<std::string, std::string> &options) {
+Status CompileContext::Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs) {
   Graph graph_to_add = GraphUtilsEx::CreateGraphFromComputeGraph(graph);  // todo check if need more info in graph
-  GE_ASSERT_SUCCESS(inner_session_.AddGraph(graph_id, graph_to_add, options));
+  GE_ASSERT_SUCCESS(inner_session_.AddGraph(graph_id, graph_to_add));
   GELOGI("[Session: ][AddGraph] success to add slice graph id: %ld", graph_id);
   std::vector<Tensor> inputs_to_ge;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(inputs, inputs_to_ge, false));

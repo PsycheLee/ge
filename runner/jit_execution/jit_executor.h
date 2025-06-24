@@ -19,7 +19,6 @@
 #include "external/ge/ge_api_types.h"
 
 #include "exe_points/execution_order.h"
-#include "cache/compiled_model_cache.h"
 #include "compile_context.h"
 #include "runner/session/inner_session.h"
 #include "graph/utils/tensor_adapter.h"
@@ -48,8 +47,7 @@ using UserGraphExecutionQueue = std::queue<std::unique_ptr<UserGraphExecution>>;
 class JitExecutor {
  public:
   static std::unique_ptr<JitExecutor> Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
-                                             ExecutionOrder &order, CompileContext &compile_context,
-                                             CompiledModelCache &cmc, std::mutex &mutex);                              
+                                             ExecutionOrder &order, CompileContext &compile_context, std::mutex &mutex);
 
   Status RunWithCallback(UserGraphExecution &&task);
 
@@ -64,7 +62,7 @@ class JitExecutor {
   Status Execute(UserGraphExecution &&task);
  private:
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
-              CompileContext &compile_context, CompiledModelCache &cmc, std::mutex &mutex);
+              CompileContext &compile_context, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
                         rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
@@ -83,7 +81,6 @@ class JitExecutor {
   UserGraphExecutionQueue &task_queue_;
   ExecutionOrder &order_;
   CompileContext &compile_context_;
-  CompiledModelCache &cmc_; 
   std::mutex &mutex_;
   std::map<const GuardedExecutionPoint *, uint32_t> geps_to_inner_ge_graph_id_;
   rtStream_t stream_{nullptr};
