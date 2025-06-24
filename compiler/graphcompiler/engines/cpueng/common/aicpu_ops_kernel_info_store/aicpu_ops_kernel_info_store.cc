@@ -235,6 +235,10 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
       ((output_format == FORMAT_NCDHW) || (output_format == FORMAT_DHWCN) || (output_format == FORMAT_NDHWC)) &&
       input_format == FORMAT_FRACTAL_Z_3D;
   const bool fzc04_to_hwcn = ((input_format == FORMAT_FRACTAL_Z_C04) && (output_format == FORMAT_HWCN));
+  const bool nd_to_nz_c0_16 = ((input_format == FORMAT_ND) && (output_format == FORMAT_FRACTAL_NZ_C0_16) && 
+      (engine_name_ == kHostCpuEngine));
+  const bool nd_to_nz_c0_32 = ((input_format == FORMAT_ND) && (output_format == FORMAT_FRACTAL_NZ_C0_32) && 
+      (engine_name_ == kHostCpuEngine));
   if (output_format_fz) {
     supported = true;
   }
@@ -252,6 +256,10 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
   }
 
   if (fzc04_to_hwcn) {
+    supported = true;
+  }
+  
+  if (nd_to_nz_c0_16 || nd_to_nz_c0_32) {
     supported = true;
   }
 
