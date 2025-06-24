@@ -37,11 +37,16 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
   }
 }
 
-ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const {
+ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr,
+                                              const Expr &align) const {
   for (const auto &tensors : co_tensors) {
     Expr total_size;
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
+      if (IsValid(align) && !(align == 1)) {
+        tensor_size_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(tensor_size_expr, align)), align);
+      }
+      GELOGD("Get tensor [%s] size : [%s]", tensor->name.c_str(), tensor_size_expr.Serialize().get());
       GE_ASSERT_TRUE(IsValid(tensor_size_expr), "Tensor [%s] has no expr.", tensor->name.c_str());
       if (IsValid(total_size)) {
         total_size = ge::sym::Add(total_size, tensor_size_expr);
@@ -67,13 +72,17 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &con
     }
   }
   // 获取共存tensor size total
-  GE_ASSERT_SUCCESS(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr), "Get tensor size failed.");
+  GE_ASSERT_SUCCESS(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr, container->align), "Get tensor size failed.");
   for (const auto &tensor : container->allocated_tensors) {
     if (co_tensors.find(tensor) != co_tensors.end()) {
       continue;
     }
     // 对于单个container内的占用，取max
     Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
+    if (IsValid(container->align) && !(container->align == 1)) {
+      tensor_size_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(tensor_size_expr, container->align)), container->align);
+    }
+    GELOGD("Get tensor [%s] size : [%s]", tensor->name.c_str(), tensor_size_expr.Serialize().get());
     GE_ASSERT_TRUE(IsValid(tensor_size_expr), "Tensor [%s] has no expr.", tensor->name.c_str());
     if (IsValid(container_occup_expr)) {
       container_occup_expr = ge::sym::Max(container_occup_expr, tensor_size_expr);
@@ -87,9 +96,6 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &con
     container_occup_expr = ge::sym::Mul(container_occup_expr, buffer_num_expr);
   }
   GELOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
-  if (IsValid(container->align) && !(container->align == 1)) {
-    container_occup_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(container_occup_expr, container->align)), container->align);
-  }
   return ge::SUCCESS;
 }
 

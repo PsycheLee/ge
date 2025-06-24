@@ -37,7 +37,8 @@ private:
                           const HardwareDef scope, Expr &new_occup) const;
 
   // 共存tensor的size
-  ge::Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const;
+  ge::Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr,
+                                                const Expr &align) const;
 
   // 获取container的占用size信息
   ge::Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) const;

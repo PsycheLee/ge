@@ -346,6 +346,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
       }
       out_schedule_groups.asc_graph_id = asc_graph_id;
       out_schedule_groups.impl_graph_id = impl_graph_id;
+      out_schedule_groups.var_relations = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id].var_relations;
       // 第三层表示schedule_group_id
       for (size_t schedule_group_id = 0UL; schedule_group_id < schedule_groups.size(); schedule_group_id++) {
         auto &model_info_list = out_schedule_groups.groups_tiling_model_info[schedule_group_id];

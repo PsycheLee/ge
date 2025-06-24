@@ -51,9 +51,6 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
  */
 bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                              std::map<std::string, std::string> &options, std::string &tiling_func);
-// 为了兼容旧版本，保留GenTilingImplAutoFuseV2接口
-bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results,
-                             std::map<std::string, std::string> &options, std::string &tiling_func);
 }  // extern C
 }  // namespace att
 #endif

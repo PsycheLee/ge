@@ -181,23 +181,6 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
   }
 }
 
-bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results,
-                             std::map<std::string, std::string> &options, std::string &tiling_func) {
-  std::vector<ascir::ScheduledResult> scheduled_results;
-  ascir::FusedScheduledResult fused_schedule_result;
-  for (const auto &scheduled_result : schedule_results) {
-    ascir::ScheduledResult scheduled_result_tmp{scheduled_result.schedule_groups, scheduled_result.score_func};
-    scheduled_results.emplace_back(scheduled_result_tmp);
-    if (fused_schedule_result.fused_graph_name.GetLength() == 0UL) {
-      fused_schedule_result.fused_graph_name = scheduled_result.fused_graph_name;
-      fused_schedule_result.input_nodes = scheduled_result.input_nodes;
-      fused_schedule_result.output_nodes = scheduled_result.output_nodes;
-    }
-  }
-  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
-  return GenTilingImplAutoFuseV3(op_name, fused_schedule_result, options, tiling_func);
-}
-
 bool GenTilingImplAutoFuseV3(const std::string &op_name, const ascir::FusedScheduledResult &fused_schedule_result,
                              std::map<std::string, std::string> &options, std::string &tiling_func) {
   TRACING_PERF_SCOPE(ge::TracingModule::kModelCompile, "GenTilingImpl", op_name);

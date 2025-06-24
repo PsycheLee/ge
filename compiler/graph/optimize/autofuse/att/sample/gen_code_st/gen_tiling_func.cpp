@@ -113,17 +113,19 @@ int main(int32_t argc, char *argv[]) {
     options.emplace(kGenTilingDataDef, "1");
     GE_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
     // for gen tiling func
-    std::vector<ascir::ScheduleResult> schedule_results;
-    ascir::ScheduleGroup schedule_group;
-    ascir::ScheduleResult schedule_result;
+    ascir::FusedScheduledResult fused_schedule_result;
+    std::vector<ascir::ScheduledResult> scheduled_results;
     for (const auto &graph : graphs) {
+      ascir::ScheduleGroup schedule_group;
       schedule_group.impl_graphs.emplace_back(graph);
-      schedule_result.schedule_groups.emplace_back(schedule_group);
-      schedule_results.emplace_back(schedule_result);
+      ascir::ScheduledResult scheduled_result;
+      scheduled_result.schedule_groups.emplace_back(schedule_group);
+      scheduled_results.emplace_back(scheduled_result);
     }
+    fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
     std::ofstream oss;
     std::string tiling_func;
-    GE_ASSERT_TRUE(GenTilingImplAutoFuseV2(input_args.op_name, schedule_results, options, tiling_func),
+    GE_ASSERT_TRUE(GenTilingImplAutoFuseV3(input_args.op_name, fused_schedule_result, options, tiling_func),
                    "Gen tiling implement for autofuse failed.");
     oss.open(input_args.op_name + "_tiling_func.cpp", std::ios::out);
     oss << "#include \"" << input_args.op_name << "_tiling_data.h\"\n";

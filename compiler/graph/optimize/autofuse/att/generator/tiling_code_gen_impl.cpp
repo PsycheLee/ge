@@ -230,7 +230,7 @@
        break;
      }
    }
-   std::string tiling = schedule_result_prefix + "::GetTiling(" + first_param + second_param + "tiling_case_id" + cache_param + ")";
+   std::string tiling = "(" + schedule_result_prefix + "::GetTiling(" + first_param + second_param + "tiling_case_id" + cache_param + "))";
    return tiling_hyphens + tiling;
  }
 
@@ -2639,10 +2639,61 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
      }
    }
  }
- 
+
+ inline ge::Expression GetInputVarFromSrcVarExpr(const ge::Expression &src_var_expr, const std::string &src_tiling_data_name) {
+    std::unordered_set<std::string> contain_vars;
+    for (const auto &arg : src_var_expr.FreeSymbols()) {
+      if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+        contain_vars.insert(Str(arg));
+      }
+    }
+    std::vector<std::pair<Expr, Expr>> var_replacement;
+    for (auto &var : contain_vars) {
+      var_replacement.emplace_back(std::make_pair(CreateExpr(var.c_str()), CreateExpr(("static_cast<double>(" + src_tiling_data_name + "_tiling_data.get_" + var +"())").c_str())));
+    }
+    return src_var_expr.Replace(var_replacement);
+ }
+
+  inline std::pair<std::string, bool> ProcessVarRelations(const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+      const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation, size_t group_id) {
+    std::string input_vars_set_code;
+    bool need_update = false;
+    auto it = var_relation.find(group_id);
+    if (it != var_relation.end()) {
+      for (const auto &var_expr_pair : it->second) {
+        size_t src_id = var_expr_pair.first;
+        for (const auto &pair : var_expr_pair.second) {
+          need_update = true;
+          auto src_it = graph_info.find(src_id);
+          auto dst_it = graph_info.find(group_id);
+          if (src_it != graph_info.end() && dst_it != graph_info.end()) {
+            auto dst_expr = GetInputVarFromSrcVarExpr(pair.second, src_it->second.second);
+            input_vars_set_code += dst_it->second.second + "_tiling_data.set_" + pair.first + "(" +
+            Str(dst_expr) + "), ";
+          }
+        }
+      }
+    }
+    return {input_vars_set_code, need_update};
+  }
+
+  void TilingCodeGenImpl::GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names,
+    const std::string& tiling_data_type_name) {
+    for (const auto& hardware_name : hardware_names) {
+      std::string set_code("  ");
+      set_code.append(group_prefix).append("_tiling_data.set_").append(hardware_name);
+      bool is_block_dim = (hardware_name == "block_dim");
+      std::string hardware_val = is_block_dim
+                                 ? "(ori_block_dim);"
+                                 : "(tiling_data.get_" + hardware_name + "());";
+      tiling_func_.AddLine(set_code.append(hardware_val));
+    }
+  }
+
  void TilingCodeGenImpl::GenGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                                               const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
-                                              const std::map<std::string, std::set<std::string>> &hardware_map) {
+                                              const std::map<std::string, std::set<std::string>> &hardware_map,
+                                              const std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> &var_relation) {
    std::string check_cond;
    std::string cal_perf;
    std::vector<std::string> block_num;
@@ -2655,17 +2706,16 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine(func_define);
    GenCacheInit();
    for (const auto &group_info : graph_info) {
+    auto [input_vars_set_code, need_update_second_group_input_vars] = ProcessVarRelations(graph_info, var_relation, group_info.first);
     std::string cur_block;
     tiling_func_.AddLine("  auto &" + group_info.second.second + "_tiling_data = tiling_data." +
                          group_info.second.second + "_tiling_data;");
     const auto &hardware_iter = hardware_map.find(group_info.second.second);
     if (hardware_iter != hardware_map.cend()) {
-      for (const auto &hardware_name : hardware_iter->second) {
-        std::string set_hardware_code("  ");
-        set_hardware_code.append(group_info.second.second).append("_tiling_data.set_").append(hardware_name);
-        bool is_block_dim = (hardware_name == "block_dim");
-        std::string hardware_val = is_block_dim ? "(ori_block_dim);" : "(tiling_data.get_" + hardware_name + "());";
-        tiling_func_.AddLine(set_hardware_code.append(hardware_val));
+      GenSetHardwareCodes(group_info.second.second, hardware_iter->second, config_.tiling_data_type_name);
+      if (need_update_second_group_input_vars) {
+        std::string tiling_hyphens = check_cond.empty() ? "" : "&&";
+        check_cond += (tiling_hyphens + "(" + input_vars_set_code + "true)");
       }
       check_cond += GenScheduleGroupDoTiling(check_cond, group_info.second.second, group_info.second.first,
                                              config_.with_tiling_ctx, cache_reuse_info_);
@@ -2921,7 +2971,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
                        "Gen GetResultSummary failed, asc_graph_id = %zu, tiling data name = %s.",
                        asc_graph_id, config_.tiling_data_type_name.c_str());
      for (const auto &graph_info : asc_graph_map) {
-       GenGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map);
+       GenGetScheduleResult(asc_graph_id, graph_info.first, graph_info.second, hardware_map, var_relations_[graph_info.first]);
      }
      tiling_func_.AddLine(GenScheduleResultFuncTypeDefine(config_.tiling_data_type_name));
      tiling_func_.AddLine(GenScheduleResultFuncsDefine(asc_graph_map));
@@ -3079,7 +3129,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  }
  
  ge::Status TilingCodeGenImpl::GenTilingTail(std::map<std::string, std::string> &tiling_res,
-                                             std::unordered_map<std::string, std::string> cache_reuse_info) {
+                                             std::unordered_map<std::string, std::string> cache_reuse_info,
+                                             VarRelations var_relations) {
+   var_relations_ = var_relations;
    if (!(cache_reuse_info.empty())) {
      cache_reuse_info_ = cache_reuse_info;
      with_reuse_info_ = true;

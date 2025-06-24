@@ -36,6 +36,8 @@ struct ScheduleResult {
 
 struct ScheduledResult {
   std::vector<ScheduleGroup> schedule_groups;
+  // dst -> src, <dst_groupid, <src_groupid, <dst_var_name, src_var>>>;
+  std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> var_relations;
   ge::AscendString score_func;
 };
 

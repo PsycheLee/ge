@@ -17,6 +17,7 @@ att/sample/examples/flash_attention/user_src/custom_api_perf.cpp
 att/sample/gen_data_st/tiling_func_main.cpp
 att/sample/gen_code_st/utils/code_printer.cpp
 att/sample/gen_code_st/utils/gen_exec_tiling_utils.cpp
+att/sample/gen_code_st/gen_tiling_func.cpp
 att/sample/user_src/custom_ascir.cpp
 att/sample/depends/common/user_input_parser.cpp
 att/generator/decision_tree/cache_gen/cache_gen.cpp

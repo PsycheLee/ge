@@ -53,7 +53,7 @@ class TilingCodeGenerator {
   ge::Status GenTilingBody(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
                            const bool is_uniq_group, uint32_t cache_capacity);
   ge::Status GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
-                           const ScoreFuncs &score_funcs);
+                           const ScoreFuncs &score_funcs, VarRelations var_relations);
 };
 }  // namespace att
 #endif

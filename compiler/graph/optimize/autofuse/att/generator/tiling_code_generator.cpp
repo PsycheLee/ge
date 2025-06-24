@@ -95,6 +95,30 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
   return impl;
 }
 
+inline std::unordered_map<std::string, std::string> GetCacheReuseInfo(
+    const FusedParsedScheduleResult &fused_parsed_schedule_result) {
+  std::unordered_map<std::string, std::string> cache_reuse_info;
+  for (const auto &asc_graph_groups : fused_parsed_schedule_result) {
+    for (const auto &schedule_results_groups : asc_graph_groups.second) {
+      for (const auto &group_graphs : schedule_results_groups.second.groups_tiling_model_info) {
+        const auto &model_infos = group_graphs.second;
+        if (model_infos.empty()) {
+          continue;
+        }
+        const auto &cur_ident = model_infos[0].schedule_group_ident;
+        const auto &cur_prefix = cur_ident.GetGroupPrefix();
+        const auto &reuse_schedule_group = model_infos[0].reuse_schedule_group;
+        if (reuse_schedule_group && reuse_schedule_group->IsReuseGroup(cur_ident)) {
+          const auto &reuse_ident = reuse_schedule_group->reuse_group_ident;
+          const auto &reuse_prefix = reuse_ident.GetGroupPrefix();
+          cache_reuse_info[cur_prefix] = reuse_prefix;
+        }
+      }
+    }
+  }
+  return cache_reuse_info;
+}
+
 ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
                                               const FusedParsedScheduleResult &fused_parsed_schedule_result,
                                               const TilingCodeGenConfig &config,
@@ -102,6 +126,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   TilingCodeGenConfig cur_config = config;
   TilingModelInfo all_model_infos;
   ScoreFuncs schedule_result_score_func;
+  VarRelations var_relations;
   size_t group_num = 0UL;
   for (const auto &asc_graph_models : fused_parsed_schedule_result) {
     for (const auto &impl_graph_groups : asc_graph_models.second) {
@@ -111,6 +136,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
       }
       schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_models.first]
                                 [impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.score_func;
+      var_relations[impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.var_relations;
     }
   }
   GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());
@@ -120,20 +146,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   }
   GenTilingHead(op_type, all_model_infos, config, tiling_res);
   GELOGD("Got model infos size %zu of op type = %s.", all_model_infos.size(), op_type.c_str());
-  std::unordered_map<std::string, std::string> cache_reuse_info = {};
-  for (auto &asc_graph_groups : fused_parsed_schedule_result) {
-    for (auto &schedule_results_groups : asc_graph_groups.second) {
-      for (auto &group_graphs : schedule_results_groups.second.groups_tiling_model_info) {
-        const auto &cur_ident = group_graphs.second[0].schedule_group_ident;
-        const auto &cur_prefix = cur_ident.GetGroupPrefix();
-        if(group_graphs.second[0].reuse_schedule_group->IsReuseGroup(cur_ident)){
-          const auto &reuse_ident = group_graphs.second[0].reuse_schedule_group->reuse_group_ident;
-          const auto &reuse_prefix = reuse_ident.GetGroupPrefix();
-          cache_reuse_info[cur_prefix] = reuse_prefix;
-        }
-      }
-    }
-  }
+  std::unordered_map<std::string, std::string> cache_reuse_info = GetCacheReuseInfo(fused_parsed_schedule_result);
   uint32_t cache_capacity = static_cast<uint32_t>(all_model_infos.size()) * 2;
   for (auto &asc_graph_models : fused_parsed_schedule_result) {
     for (auto &graph_groups : asc_graph_models.second) {
@@ -146,7 +159,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
     }
   }
   GenTilingParams params = {op_type, all_model_infos, config, cache_reuse_info};
-  GenTilingTail(params, tiling_res, schedule_result_score_func);
+  GenTilingTail(params, tiling_res, schedule_result_score_func, var_relations);
   return ge::SUCCESS;
 }
 
@@ -174,13 +187,13 @@ ge::Status TilingCodeGenerator::GenTilingBody(const GenTilingParams& params, std
 }
 
 ge::Status TilingCodeGenerator::GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
-                                              const ScoreFuncs &score_funcs) {
+                                              const ScoreFuncs &score_funcs, VarRelations var_relations) {
   GELOGI("Start to gen tiling tail for %s.", params.op_type.c_str());
   TilingCodeGenImplPtr impl =
       CreateTilingCodeGenImpl(params.op_type, params.config, params.all_model_infos, score_funcs, IsUniqueGroups(params.all_model_infos));
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(params.config.type));
-  GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res, params.cache_reuse_info), "Gen tiling tail impl failed, type[%d].",
-                    static_cast<int32_t>(params.config.type)); //在这里传进去复用名称的map
+  GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res, params.cache_reuse_info, var_relations), "Gen tiling tail impl failed, type[%d].",
+                    static_cast<int32_t>(params.config.type));
   return ge::SUCCESS;
 }
 }  // namespace att
