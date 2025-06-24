@@ -23,7 +23,6 @@ static const int64_t MAX_GUARD_CACHE_COUNT = 10;
  */
 class ExecutionPoint {
  public:
-  friend class CompiledModelCache;
   ExecutionPoint() = delete;
   ExecutionPoint(int64_t id, const ComputeGraphPtr &sliced_graph, const ComputeGraphPtr &remaining_graph)
       : sliced_graph_id_(id), sliced_graph_(sliced_graph), remaining_graph_(remaining_graph) {

@@ -110,13 +110,11 @@ Status UserGraphControl::Finalize() {
   StopQueue();
   lock.unlock();
   GE_ASSERT_SUCCESS(jit_executor_pool_.Finalize());
-  GE_ASSERT_SUCCESS(cmc_.SaveCache(order_));
   return SUCCESS;
 }
 
 Status UserGraphControl::AddGraphInstance() {
-  auto jit_executor = JitExecutor::Create(inner_session_, executions_,
-    order_, compile_context_, cmc_, compile_mutex_);
+  auto jit_executor = JitExecutor::Create(inner_session_, executions_, order_, compile_context_, compile_mutex_);
   JIT_CTRL_ASSERT_NOTNULL(jit_executor, "[Session:%lu][UserGraph:%u]Failed to create jit executor instance.",
                           inner_session_.GetSessionId(), user_graph_id_);
   JIT_CTRL_ASSERT_SUCCESS(jit_executor_pool_.AddJitExecutor(jit_executor));

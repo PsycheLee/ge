@@ -22,8 +22,7 @@ public:
   uint32_t GenNewGraphId() {
     return inner_ge_graph_id_generator_++;
   }
-  Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph,
-    const std::vector<gert::Tensor> &inputs, const std::map<std::string, std::string> &options);
+  Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs);
   Status Compile(uint32_t graph_id, const ComputeGraphPtr &graph, const std::vector<ge::Tensor> &inputs);
   Status Fork(uint32_t origin_graph_id, uint32_t forked_graph_id);
   Status Load(uint32_t graph_id,  rtStream_t stream);
