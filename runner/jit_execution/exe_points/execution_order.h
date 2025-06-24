@@ -25,6 +25,7 @@ struct UserGraph {
  */
 class ExecutionOrder {
  public:
+  friend class CompiledModelCache;
   ExecutionOrder() = delete;
   explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(user_graph) {}
 

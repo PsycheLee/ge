@@ -38,6 +38,7 @@ class GuardCheckFuncCaller {
 class ExecutionPoint;
 class GuardedExecutionPoint {
  public:
+  friend class CompiledModelCache;
   GuardedExecutionPoint() = delete;
   GuardedExecutionPoint(ExecutionPoint *owner_point) : owner_point_(owner_point){};
 

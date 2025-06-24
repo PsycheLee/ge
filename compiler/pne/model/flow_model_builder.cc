@@ -1061,6 +1061,18 @@ void FlowModelBuilder::Finalize() {
   }
 }
 
+Status FlowModelBuilder::TryLoadCompiledGraphFromCache(const ComputeGraphPtr &root_graph, ComputeGraphPtr &compiled_graph_cached) {
+  FlowModelCache flow_model_cache;
+  FlowModelPtr flow_model;
+  GraphRebuildStateCtrl ctrl;
+  GE_CHK_STATUS_RET(flow_model_cache.Init(root_graph, &ctrl));
+  GE_CHK_STATUS_RET(flow_model_cache.TryLoadFlowModelFromCache(root_graph, flow_model),
+                    "Failed to load flow model from cache.");
+  GE_ASSERT_NOTNULL(flow_model);
+  compiled_graph_cached = flow_model->GetRootGraph();
+  return SUCCESS;
+}
+
 Status FlowModelBuilder::BuildWithPartitions(const ComputeGraphPtr &root_graph,
                                              const std::map<std::string, std::string> &options,
                                              const FlowModelPtr &flow_model) {
