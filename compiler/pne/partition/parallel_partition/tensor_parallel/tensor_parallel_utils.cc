@@ -11,7 +11,7 @@
 #include <algorithm>
 #include "common/ge_inner_error_codes.h"
 #include "common/debug/log.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/checker.h"
 #include "common/plugin/ge_util.h"
 #include "common/string_util.h"

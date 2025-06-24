@@ -32,7 +32,7 @@
 #include "pne/flow_model_helper.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "common/file_constant_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/thread_pool.h"
 
 namespace ge {

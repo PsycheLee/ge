@@ -12,7 +12,7 @@
 #include "init/gelib.h"
 #include "proto/optimizer_priority.pb.h"
 #include "common/proto_util.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "external/graph/types.h"
 

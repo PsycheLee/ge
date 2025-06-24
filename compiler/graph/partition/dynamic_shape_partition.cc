@@ -794,7 +794,7 @@ Status DynamicShapePartitioner::ChangeSmallClusterType(const size_t threshold) c
         nodes_name.append(node->GetName()).append(" ");
       }
       GELOGI("Cluster size[%zu] is less than threshold[%zu], change small cluster[%zu] to unknown, nodes(%s)",
-             cluster->Id(), dynamic_cluster->Nodes().size(), threshold, nodes_name.c_str());
+             dynamic_cluster->Nodes().size(), threshold, cluster->Id(), nodes_name.c_str());
     }
   }
   return SUCCESS;

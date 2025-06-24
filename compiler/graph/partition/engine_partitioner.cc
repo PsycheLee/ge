@@ -17,7 +17,7 @@
 #include "analyzer/analyzer.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/op/ge_op_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"

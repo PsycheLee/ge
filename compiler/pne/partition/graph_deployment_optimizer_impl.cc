@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "pne/partition/graph_deployment_optimizer_impl.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "debug/ge_attr_define.h"
 #include "exec_runtime/execution_runtime.h"
 #include "external/ge/ge_api_error_codes.h"

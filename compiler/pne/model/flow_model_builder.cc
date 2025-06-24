@@ -11,7 +11,7 @@
 #include "common/debug/log.h"
 #include "common/model/model_relation.h"
 #include "common/file_constant_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/context/local_context.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/ge_global_options.h"

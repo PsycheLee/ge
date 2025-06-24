@@ -19,7 +19,7 @@
 #include "common/math/math_util.h"
 #include "common/file_constant_utils.h"
 #include "ir_build/option_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/context/local_context.h"
 #include "common/op/transop_util.h"
 #include "graph/common/trans_op_creator.h"

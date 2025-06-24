@@ -14,7 +14,7 @@
 #include <string>
 
 #include "analyzer/analyzer.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/plugin/ge_util.h"
 #include "platform/platform_info.h"
 #include "common/platform_info_util.h"
