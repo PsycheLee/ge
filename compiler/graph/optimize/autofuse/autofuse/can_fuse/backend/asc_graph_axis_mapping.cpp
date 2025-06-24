@@ -1045,16 +1045,16 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
   node1_map_.clear();
   node2_map_.clear();
   pre_node_is_reduction_ = false;
+  // 垂直融合轴映射
+  if (ProcessSubGraphVerticalMapInfo(node1, node2, fuse_info, node1_map_, node2_map_) != SUCCESS) {
+    return FAILED;
+  }
+
   if (!fuse_info.GetHasSliceVertical()) {
     // 水平融合轴映射
     if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
       return FAILED;
     }
-  }
-
-  // 垂直融合轴映射
-  if (ProcessSubGraphVerticalMapInfo(node1, node2, fuse_info, node1_map_, node2_map_) != SUCCESS) {
-    return FAILED;
   }
 
   // 把axis id刷成连续的id
