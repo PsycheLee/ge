@@ -80,15 +80,27 @@ class ScheduleUtils {
     return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
   }
 
-  static bool GetGatherParams(const ge::AscGraph &graph, int64_t &attr_axis, int64_t &params_size) {
+  static bool GetGatherParams(ge::AscGraph &graph, int64_t &attr_axis, int64_t &params_size) {
     bool has_gather = false;
     for (const auto &node : graph.GetAllNodes()) {
-      if (IsGather(node)) {
-        has_gather = true;
-        GetNodeIrAttrValue(node, "axis", attr_axis);
-        params_size = node->inputs[0].attr.repeats.size();
-        break;
+      if (!IsGather(node)) {
+        continue;
       }
+      has_gather = true;
+      auto input_axis = node->inputs[1].attr.axis;
+      GE_ASSERT_TRUE(!input_axis.empty(), "input attr is invalid.");
+      auto output_axis = node->outputs[0].attr.axis;
+      for (auto iter = output_axis.begin(); iter != output_axis.end(); ++iter) {
+        auto axis = graph.FindAxis(*iter);
+        GE_ASSERT_NOTNULL(axis);
+        if (axis->id == input_axis[0] ||
+            std::find(axis->from.begin(), axis->from.end(), input_axis[0]) != axis->from.end()) {
+          attr_axis = std::distance(output_axis.begin(), iter);
+          GELOGD("Axis index:[%ld], axis_id:[%ld].", attr_axis, axis->id);
+        }
+      }
+      params_size = node->inputs[0].attr.repeats.size();
+      break;
     }
     return has_gather;
   }
