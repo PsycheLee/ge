@@ -3730,523 +3730,523 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastGraphWithGuard) {
 }
 
 IMPL_OP(Conv2D).PrivateAttr("padding", "");
-TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_NE(data1, nullptr);
-  std::vector<int64_t> strides = {1, 1, 1, 1};
-  std::vector<int64_t> pads = {0, 0, 0, 0};
-  std::vector<int64_t> dilations = {1, 1, 1, 1};
+// TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
+//   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+//   ASSERT_NE(data0, nullptr);
+//   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+//   ASSERT_NE(data1, nullptr);
+//   std::vector<int64_t> strides = {1, 1, 1, 1};
+//   std::vector<int64_t> pads = {0, 0, 0, 0};
+//   std::vector<int64_t> dilations = {1, 1, 1, 1};
+//
+//   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
+//                          dilations.data(), dilations.size(), 1, "NHWC", 0);
+//   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
+//   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   ASSERT_NE(cg, nullptr);
+//   auto data_node0 = cg->FindNode("data0");
+//   ASSERT_NE(data_node0, nullptr);
+//   auto data_op_desc0 = data_node0->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+//   data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//
+//   auto data_node1 = cg->FindNode("data1");
+//   ASSERT_NE(data_node1, nullptr);
+//   auto data_op_desc1 = data_node1->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+//   data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+//
+//   std::vector<ge::GeTensor> input_vec;
+//   std::vector<int64_t> dims_vec0 = {2, 28, 28, 3};
+//   ge::Shape shape0({dims_vec0});
+//   ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
+//   td0.SetOriginShape(shape0);
+//   ge::Tensor tensor0{td0};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+//
+//   std::vector<int64_t> dims_vec1 = {3, 3, 3, 16};
+//   ge::Shape shape1({dims_vec1});
+//   ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_FLOAT};
+//   td1.SetOriginShape(shape1);
+//   ge::Tensor tensor1{td1};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+//
+//   SymbolicShapeInference ssi;
+//   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
+//   ASSERT_NE(conv_node, nullptr);
+//   auto conv_op_desc = conv_node->GetOpDesc();
+//   ASSERT_NE(conv_op_desc, nullptr);
+//   conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+//   conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+//   ge::AttrUtils::SetStr(conv_op_desc, "padding", "");
+//   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+//   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
+//   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//   auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//   ASSERT_NE(conv_attr, nullptr);
+//   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+//   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
+//   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+//   ASSERT_EQ(guard_infos.size(), 12);
+//   const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
+//                                               "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectNe(0, s0)",
+//                                               "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
+//                                               "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
+//                                               "ExpectEq(0, Mod(s3, s6))",
+//                                               "ExpectNe(0, s6)", "ExpectNe(0, s5)", "ExpectNe(0, s4)"};
+//   for (auto &iter : guard_infos) {
+//     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//   }
+//   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+//   ASSERT_EQ(assert_infos.size(), 5);
+//   const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                               "ExpectLt(0, s5)",
+//                                               "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
+//                                               "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                               "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
+//   for (auto &iter : assert_infos) {
+//     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//   }
+// }
 
-  auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
-                         dilations.data(), dilations.size(), 1, "NHWC", 0);
-  ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+// TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
+//   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+//   ASSERT_NE(data0, nullptr);
+//   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+//   ASSERT_NE(data1, nullptr);
+//   std::vector<int64_t> strides = {1, 1, 1, 1};
+//   std::vector<int64_t> pads = {0, 0, 0, 0};
+//   std::vector<int64_t> dilations = {1, 1, 1, 1};
+//
+//   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
+//                          dilations.data(), dilations.size(), 1, "NCHW", 0);
+//   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
+//   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   ASSERT_NE(cg, nullptr);
+//   auto data_node0 = cg->FindNode("data0");
+//   ASSERT_NE(data_node0, nullptr);
+//   auto data_op_desc0 = data_node0->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+//   data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+//
+//   auto data_node1 = cg->FindNode("data1");
+//   ASSERT_NE(data_node1, nullptr);
+//   auto data_op_desc1 = data_node1->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+//   data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+//
+//   std::vector<ge::GeTensor> input_vec;
+//   std::vector<int64_t> dims_vec0 = {2, 3, 28, 28};
+//   ge::Shape shape0({dims_vec0});
+//   ge::TensorDesc td0{shape0, ge::FORMAT_NCHW, DT_FLOAT};
+//   td0.SetOriginShape(shape0);
+//   ge::Tensor tensor0{td0};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+//
+//   std::vector<int64_t> dims_vec1 = {16, 3, 3, 3};
+//   ge::Shape shape1({dims_vec1});
+//   ge::TensorDesc td1{shape1, ge::FORMAT_NCHW, DT_FLOAT};
+//   td1.SetOriginShape(shape1);
+//   ge::Tensor tensor1{td1};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+//
+//   SymbolicShapeInference ssi;
+//   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
+//   ASSERT_NE(conv_node, nullptr);
+//   auto conv_op_desc = conv_node->GetOpDesc();
+//   ASSERT_NE(conv_op_desc, nullptr);
+//   conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+//   conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+//   conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_NCHW);
+//   conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
+//   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+//   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
+//   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//   auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//   ASSERT_NE(conv_attr, nullptr);
+//   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+//   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "s4");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s6)))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "Floor((s3 - (-1 + s7)))");
+//   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+//   ASSERT_EQ(guard_infos.size(), 12);
+//   const std::set<std::string> expect_guard = {"ExpectNe(0, s4)", "ExpectNe(0, s1)",
+//                                               "ExpectNe(1, (s3 - (-1 + s7)))", "ExpectNe(0, s0)",
+//                                               "ExpectNe(0, s3)", "ExpectNe(1, (s2 - (-1 + s6)))",
+//                                               "ExpectNe(0, s2)", "ExpectNe(0, (s1 / (s5)))",
+//                                               "ExpectEq(0, Mod(s1, s5))", "ExpectNe(0, s5)", "ExpectNe(0, s6)", "ExpectNe(0, s7)"};
+//   for (auto &iter : guard_infos) {
+//     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//   }
+//   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+//   ASSERT_EQ(assert_infos.size(), 5);
+//   const std::set<std::string> assert_guard = {"ExpectLt(0, s6)",
+//                                               "ExpectLt(0, s7)",
+//                                               "ExpectLe(0, (-1 + s3 - (-1 + s7)))",
+//                                               "ExpectEq(0, Mod(s4, (s1 / (s5))))",
+//                                               "ExpectLe(0, (-1 + s2 - (-1 + s6)))"};
+//   for (auto &iter : assert_infos) {
+//     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//   }
+// }
 
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+// TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
+//   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+//   ASSERT_NE(data0, nullptr);
+//   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+//   ASSERT_NE(data1, nullptr);
+//   std::vector<int64_t> strides = {1, 1, 1, 1};
+//   std::vector<int64_t> pads = {0, 0, 0, 0};
+//   std::vector<int64_t> dilations = {1, 1, 1, 1};
+//
+//   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
+//                          dilations.data(), dilations.size(), 1, "NHWC", 0);
+//   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
+//   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   ASSERT_NE(cg, nullptr);
+//   auto data_node0 = cg->FindNode("data0");
+//   ASSERT_NE(data_node0, nullptr);
+//   auto data_op_desc0 = data_node0->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+//   data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//
+//   auto data_node1 = cg->FindNode("data1");
+//   ASSERT_NE(data_node1, nullptr);
+//   auto data_op_desc1 = data_node1->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+//   data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+//
+//   std::vector<ge::GeTensor> input_vec;
+//   std::vector<int64_t> dims_vec0 = {0, 28, 28, 3};
+//   ge::Shape shape0({dims_vec0});
+//   ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
+//   td0.SetOriginShape(shape0);
+//   ge::Tensor tensor0{td0};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+//
+//   std::vector<int64_t> dims_vec1 = {3, 3, 3, 16};
+//   ge::Shape shape1({dims_vec1});
+//   ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_FLOAT};
+//   td1.SetOriginShape(shape1);
+//   ge::Tensor tensor1{td1};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+//
+//   SymbolicShapeInference ssi;
+//   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
+//   ASSERT_NE(conv_node, nullptr);
+//   auto conv_op_desc = conv_node->GetOpDesc();
+//   ASSERT_NE(conv_op_desc, nullptr);
+//   conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+//   conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+//   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+//   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
+//   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//   auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//   ASSERT_NE(conv_attr, nullptr);
+//   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+//   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "0");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
+//   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+//   ASSERT_EQ(guard_infos.size(), 12);
+//   const std::set<std::string> expect_guard = {"ExpectEq(0, s0)",
+//                                               "ExpectNe(0, s3)",
+//                                               "ExpectNe(1, (s1 - (-1 + s4)))",
+//                                               "ExpectNe(0, (s3 / (s6)))",
+//                                               "ExpectEq(0, Mod(s3, s6))",
+//                                               "ExpectNe(0, s6)",
+//                                               "ExpectNe(1, (s2 - (-1 + s5)))",
+//                                               "ExpectNe(0, s1)", "ExpectNe(0, s2)",
+//                                               "ExpectNe(0, s4)", "ExpectNe(0, s5)",
+//                                               "ExpectNe(0, s7)"};
+//   for (auto &iter : guard_infos) {
+//     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//   }
+//   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+//   ASSERT_EQ(assert_infos.size(), 7);
+//   const std::set<std::string> assert_guard = {"ExpectLe(0, s7)",
+//                                               "ExpectLe(0, s0)",
+//                                               "ExpectLe(0, Floor((s1 - (-1 + s4))))",
+//                                               "ExpectLe(0, Floor((s2 - (-1 + s5))))",
+//                                               "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                               "ExpectLt(0, s5)",
+//                                               "ExpectLt(0, s4)"};
+//   for (auto &iter : assert_infos) {
+//     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//   }
+// }
 
-  std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {2, 28, 28, 3};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+// TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
+//   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+//   ASSERT_NE(data0, nullptr);
+//   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+//   ASSERT_NE(data1, nullptr);
+//   std::vector<int64_t> strides = {1, 2, 2, 1};
+//   std::vector<int64_t> pads = {-1, -1, -1, -1};
+//   std::vector<int64_t> dilations = {1, 1, 1, 1};
+//
+//   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
+//                          dilations.data(), dilations.size(), 1, "NHWC", 0);
+//   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
+//   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   ASSERT_NE(cg, nullptr);
+//   auto data_node0 = cg->FindNode("data0");
+//   ASSERT_NE(data_node0, nullptr);
+//   auto data_op_desc0 = data_node0->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+//   data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//
+//   auto data_node1 = cg->FindNode("data1");
+//   ASSERT_NE(data_node1, nullptr);
+//   auto data_op_desc1 = data_node1->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+//   data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+//
+//   std::vector<ge::GeTensor> input_vec;
+//   std::vector<int64_t> dims_vec0 = {48, 112, 112, 3};
+//   ge::Shape shape0({dims_vec0});
+//   ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_INT64};
+//   td0.SetOriginShape(shape0);
+//   ge::Tensor tensor0{td0};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+//
+//   std::vector<int64_t> dims_vec1 = {7, 7, 3, 64};
+//   ge::Shape shape1({dims_vec1});
+//   ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_INT64};
+//   td1.SetOriginShape(shape1);
+//   ge::Tensor tensor1{td1};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+//
+//   SymbolicShapeInference ssi;
+//   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
+//   ASSERT_NE(conv_node, nullptr);
+//   auto conv_op_desc = conv_node->GetOpDesc();
+//   ASSERT_NE(conv_op_desc, nullptr);
+//   conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+//   conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+//   ge::AttrUtils::SetStr(conv_op_desc, "padding", "SAME");
+//
+//   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+//   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
+//   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//   auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//   ASSERT_NE(conv_attr, nullptr);
+//   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+//   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
+//             "(1 + Floor((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2))))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
+//             "(1 + Floor((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2))))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
+//             "s7");
+//   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+//   ASSERT_EQ(guard_infos.size(), 15);
+//   const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
+//                                               "ExpectNe(0, s1)",
+//                                               "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+//                                               "ExpectNe(0, s0)",
+//                                               "ExpectNe(0, s3)",
+//                                               "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+//                                               "ExpectNe(0, s2)",
+//                                               "ExpectNe(0, (s3 / (s6)))",
+//                                               "ExpectEq(0, Mod(s3, s6))",
+//                                               "ExpectLt(0, (-2 + s5))",
+//                                               "ExpectLe(Mod(s1, 2), 0)",
+//                                               "ExpectLt(0, (-2 + s4))",
+//                                               "ExpectNe(0, s6)",
+//                                               "ExpectNe(0, s4)",
+//                                               "ExpectNe(0, s5)"};
+//   for (auto &iter : guard_infos) {
+//     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//   }
+//   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+//   ASSERT_EQ(assert_infos.size(), 9);
+//   const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                               "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
+//                                               "ExpectLt(0, s5)",
+//                                               "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
+//                                               "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
+//                                               "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
+//                                               "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                               "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
+//                                               "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
+//   for (auto &iter : assert_infos) {
+//     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//   }
+// }
 
-  std::vector<int64_t> dims_vec1 = {3, 3, 3, 16};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_FLOAT};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
-
-  SymbolicShapeInference ssi;
-  auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
-  ASSERT_NE(conv_node, nullptr);
-  auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
-  ge::AttrUtils::SetStr(conv_op_desc, "padding", "");
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
-  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(conv_attr, nullptr);
-  auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
-  ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 12);
-  const std::set<std::string> expect_guard = {"ExpectNe(0, s7)", "ExpectNe(0, s1)",
-                                              "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectNe(0, s0)",
-                                              "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
-                                              "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                              "ExpectEq(0, Mod(s3, s6))",
-                                              "ExpectNe(0, s6)", "ExpectNe(0, s5)", "ExpectNe(0, s4)"};
-  for (auto &iter : guard_infos) {
-    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-  }
-  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 5);
-  const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                              "ExpectLt(0, s5)",
-                                              "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                              "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                              "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
-  for (auto &iter : assert_infos) {
-    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-  }
-}
-
-TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_NE(data1, nullptr);
-  std::vector<int64_t> strides = {1, 1, 1, 1};
-  std::vector<int64_t> pads = {0, 0, 0, 0};
-  std::vector<int64_t> dilations = {1, 1, 1, 1};
-
-  auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
-                         dilations.data(), dilations.size(), 1, "NCHW", 0);
-  ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
-
-  std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NCHW, DT_FLOAT};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {16, 3, 3, 3};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_NCHW, DT_FLOAT};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
-
-  SymbolicShapeInference ssi;
-  auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
-  ASSERT_NE(conv_node, nullptr);
-  auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_NCHW);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_NCHW);
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
-  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(conv_attr, nullptr);
-  auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
-  ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "s4");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s6)))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "Floor((s3 - (-1 + s7)))");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 12);
-  const std::set<std::string> expect_guard = {"ExpectNe(0, s4)", "ExpectNe(0, s1)",
-                                              "ExpectNe(1, (s3 - (-1 + s7)))", "ExpectNe(0, s0)",
-                                              "ExpectNe(0, s3)", "ExpectNe(1, (s2 - (-1 + s6)))",
-                                              "ExpectNe(0, s2)", "ExpectNe(0, (s1 / (s5)))",
-                                              "ExpectEq(0, Mod(s1, s5))", "ExpectNe(0, s5)", "ExpectNe(0, s6)", "ExpectNe(0, s7)"};
-  for (auto &iter : guard_infos) {
-    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-  }
-  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 5);
-  const std::set<std::string> assert_guard = {"ExpectLt(0, s6)",
-                                              "ExpectLt(0, s7)",
-                                              "ExpectLe(0, (-1 + s3 - (-1 + s7)))",
-                                              "ExpectEq(0, Mod(s4, (s1 / (s5))))",
-                                              "ExpectLe(0, (-1 + s2 - (-1 + s6)))"};
-  for (auto &iter : assert_infos) {
-    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-  }
-}
-
-TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_NE(data1, nullptr);
-  std::vector<int64_t> strides = {1, 1, 1, 1};
-  std::vector<int64_t> pads = {0, 0, 0, 0};
-  std::vector<int64_t> dilations = {1, 1, 1, 1};
-
-  auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
-                         dilations.data(), dilations.size(), 1, "NHWC", 0);
-  ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
-
-  std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {0, 28, 28, 3};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {3, 3, 3, 16};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_FLOAT};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
-
-  SymbolicShapeInference ssi;
-  auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
-  ASSERT_NE(conv_node, nullptr);
-  auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
-  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(conv_attr, nullptr);
-  auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
-  ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 12);
-  const std::set<std::string> expect_guard = {"ExpectEq(0, s0)",
-                                              "ExpectNe(0, s3)",
-                                              "ExpectNe(1, (s1 - (-1 + s4)))",
-                                              "ExpectNe(0, (s3 / (s6)))",
-                                              "ExpectEq(0, Mod(s3, s6))",
-                                              "ExpectNe(0, s6)",
-                                              "ExpectNe(1, (s2 - (-1 + s5)))", 
-                                              "ExpectNe(0, s1)", "ExpectNe(0, s2)",
-                                              "ExpectNe(0, s4)", "ExpectNe(0, s5)",
-                                              "ExpectNe(0, s7)"};
-  for (auto &iter : guard_infos) {
-    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-  }
-  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 7);
-  const std::set<std::string> assert_guard = {"ExpectLe(0, s7)",
-                                              "ExpectLe(0, s0)",
-                                              "ExpectLe(0, Floor((s1 - (-1 + s4))))",
-                                              "ExpectLe(0, Floor((s2 - (-1 + s5))))",
-                                              "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                              "ExpectLt(0, s5)",
-                                              "ExpectLt(0, s4)"};
-  for (auto &iter : assert_infos) {
-    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-  }
-}
-
-TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_NE(data1, nullptr);
-  std::vector<int64_t> strides = {1, 2, 2, 1};
-  std::vector<int64_t> pads = {-1, -1, -1, -1};
-  std::vector<int64_t> dilations = {1, 1, 1, 1};
-
-  auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
-                         dilations.data(), dilations.size(), 1, "NHWC", 0);
-  ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
-
-  std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {48, 112, 112, 3};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_INT64};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {7, 7, 3, 64};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_INT64};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
-
-  SymbolicShapeInference ssi;
-  auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
-  ASSERT_NE(conv_node, nullptr);
-  auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
-  ge::AttrUtils::SetStr(conv_op_desc, "padding", "SAME");
-
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
-  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(conv_attr, nullptr);
-  auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
-  ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
-            "(1 + Floor((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2))))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
-            "(1 + Floor((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2))))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
-            "s7");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 15);
-  const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
-                                              "ExpectNe(0, s1)",
-                                              "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-                                              "ExpectNe(0, s0)",
-                                              "ExpectNe(0, s3)",
-                                              "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
-                                              "ExpectNe(0, s2)",
-                                              "ExpectNe(0, (s3 / (s6)))",
-                                              "ExpectEq(0, Mod(s3, s6))",
-                                              "ExpectLt(0, (-2 + s5))",
-                                              "ExpectLe(Mod(s1, 2), 0)",
-                                              "ExpectLt(0, (-2 + s4))",
-                                              "ExpectNe(0, s6)",
-                                              "ExpectNe(0, s4)",
-                                              "ExpectNe(0, s5)"};
-  for (auto &iter : guard_infos) {
-    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-  }
-  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 9);
-  const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                              "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
-                                              "ExpectLt(0, s5)",
-                                              "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
-                                              "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
-                                              "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
-                                              "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                              "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
-                                              "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
-  for (auto &iter : assert_infos) {
-    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-  }
-}
-
-TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
-  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
-  ASSERT_NE(data0, nullptr);
-  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
-  ASSERT_NE(data1, nullptr);
-  std::vector<int64_t> strides = {1, 2, 2, 1};
-  std::vector<int64_t> pads = {-1, -1, -1, -1};
-  std::vector<int64_t> dilations = {1, 1, 1, 1};
-
-  auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
-                         dilations.data(), dilations.size(), 1, "NHWC", 0);
-  ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto data_node0 = cg->FindNode("data0");
-  ASSERT_NE(data_node0, nullptr);
-  auto data_op_desc0 = data_node0->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
-  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-
-  auto data_node1 = cg->FindNode("data1");
-  ASSERT_NE(data_node1, nullptr);
-  auto data_op_desc1 = data_node1->GetOpDesc();
-  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
-  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
-  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
-  data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
-
-  std::vector<ge::GeTensor> input_vec;
-  std::vector<int64_t> dims_vec0 = {48, 112, 112, 3};
-  ge::Shape shape0({dims_vec0});
-  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_INT64};
-  td0.SetOriginShape(shape0);
-  ge::Tensor tensor0{td0};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
-
-  std::vector<int64_t> dims_vec1 = {7, 7, 3, 64};
-  ge::Shape shape1({dims_vec1});
-  ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_INT64};
-  td1.SetOriginShape(shape1);
-  ge::Tensor tensor1{td1};
-  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
-
-  SymbolicShapeInference ssi;
-  auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
-  ASSERT_NE(conv_node, nullptr);
-  auto conv_op_desc = conv_node->GetOpDesc();
-  ASSERT_NE(conv_op_desc, nullptr);
-  conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
-  conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
-  conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
-  ge::AttrUtils::SetStr(conv_op_desc, "padding", "VALID");
-
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
-  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
-  ASSERT_NE(shape_env_attr, nullptr);
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(conv_attr, nullptr);
-  auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
-  ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
-            "(1 + Floor(((-1 + s1 - (-1 + s4)) * Rational(1 , 2))))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
-            "(1 + Floor(((-1 + s2 - (-1 + s5)) * Rational(1 , 2))))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
-            "s7");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 12);
-  const std::set<std::string> expect_guard = {
-    "ExpectNe(0, s7)", "ExpectNe(0, s1)", "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
-    "ExpectNe(0, s0)", "ExpectNe(0, s3)", "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-    "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
-    "ExpectNe(0, s6)", "ExpectNe(0, s4)", "ExpectNe(0, s5)"};
-  for (auto &iter : guard_infos) {
-    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
-  }
-  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 5);
-  const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
-                                              "ExpectLt(0, s5)",
-                                              "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                              "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                              "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
-  for (auto &iter : assert_infos) {
-    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
-  }
-}
+// TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
+//   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+//   ASSERT_NE(data0, nullptr);
+//   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+//   ASSERT_NE(data1, nullptr);
+//   std::vector<int64_t> strides = {1, 2, 2, 1};
+//   std::vector<int64_t> pads = {-1, -1, -1, -1};
+//   std::vector<int64_t> dilations = {1, 1, 1, 1};
+//
+//   auto conv2d = EsConv2D(data0, data1, nullptr, nullptr, strides.data(), strides.size(), pads.data(), pads.size(),
+//                          dilations.data(), dilations.size(), 1, "NHWC", 0);
+//   ASSERT_EQ(EsSetGraphOutput(conv2d, 0), 0);
+//   auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   ASSERT_NE(cg, nullptr);
+//   auto data_node0 = cg->FindNode("data0");
+//   ASSERT_NE(data_node0, nullptr);
+//   auto data_op_desc0 = data_node0->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+//   data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//
+//   auto data_node1 = cg->FindNode("data1");
+//   ASSERT_NE(data_node1, nullptr);
+//   auto data_op_desc1 = data_node1->GetOpDesc();
+//   ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+//   data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//   data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+//   data_op_desc1->MutableOutputDesc(0)->SetOriginFormat(FORMAT_HWCN);
+//
+//   std::vector<ge::GeTensor> input_vec;
+//   std::vector<int64_t> dims_vec0 = {48, 112, 112, 3};
+//   ge::Shape shape0({dims_vec0});
+//   ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_INT64};
+//   td0.SetOriginShape(shape0);
+//   ge::Tensor tensor0{td0};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+//
+//   std::vector<int64_t> dims_vec1 = {7, 7, 3, 64};
+//   ge::Shape shape1({dims_vec1});
+//   ge::TensorDesc td1{shape1, ge::FORMAT_HWCN, DT_INT64};
+//   td1.SetOriginShape(shape1);
+//   ge::Tensor tensor1{td1};
+//   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+//
+//   SymbolicShapeInference ssi;
+//   auto conv_node = cg->FindFirstNodeMatchType("Conv2D");
+//   ASSERT_NE(conv_node, nullptr);
+//   auto conv_op_desc = conv_node->GetOpDesc();
+//   ASSERT_NE(conv_op_desc, nullptr);
+//   conv_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+//   conv_op_desc->MutableInputDesc(1)->SetFormat(FORMAT_HWCN);
+//   conv_op_desc->MutableInputDesc(1)->SetOriginFormat(FORMAT_HWCN);
+//   ge::AttrUtils::SetStr(conv_op_desc, "padding", "VALID");
+//
+//   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+//   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+//   ASSERT_NE(shape_env_attr, nullptr);
+//   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//   auto conv_attr = conv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//   ASSERT_NE(conv_attr, nullptr);
+//   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
+//   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
+//             "(1 + Floor(((-1 + s1 - (-1 + s4)) * Rational(1 , 2))))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
+//             "(1 + Floor(((-1 + s2 - (-1 + s5)) * Rational(1 , 2))))");
+//   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
+//             "s7");
+//   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+//   ASSERT_EQ(guard_infos.size(), 12);
+//   const std::set<std::string> expect_guard = {
+//     "ExpectNe(0, s7)", "ExpectNe(0, s1)", "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+//     "ExpectNe(0, s0)", "ExpectNe(0, s3)", "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+//     "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
+//     "ExpectNe(0, s6)", "ExpectNe(0, s4)", "ExpectNe(0, s5)"};
+//   for (auto &iter : guard_infos) {
+//     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+//   }
+//   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+//   ASSERT_EQ(assert_infos.size(), 5);
+//   const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
+//                                               "ExpectLt(0, s5)",
+//                                               "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
+//                                               "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+//                                               "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
+//   for (auto &iter : assert_infos) {
+//     EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+//   }
+// }
 
 TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_invalid) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);

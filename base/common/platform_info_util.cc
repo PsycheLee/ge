@@ -151,14 +151,4 @@ Status PlatformInfoUtil::parseAicoreNumOption(std::map<std::string, std::string>
   }
   return SUCCESS;
 }
-
-Status PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(const std::string &key, const std::string &core_num_str, int32_t &core_num) {
-  if (ge::ConvertToInt32(core_num_str, core_num) != ge::SUCCESS || std::to_string(core_num) != core_num_str) {
-    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
-                       std::vector<std::string>({key, core_num_str, "invalid core num"}));
-    GELOGE(ge::PARAM_INVALID, "Invalid %s: %s", key.c_str(), core_num_str.c_str());
-    return ge::PARAM_INVALID;
-  }
-  return ge::SUCCESS;
-}
 } // namespace ge
