@@ -230,7 +230,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
 }
 
 graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
-  if (!ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false)) {
+  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
     GELOGD("EXPERIMENTAL_LOWERING_CONCAT is not enabled");
     return ge::GRAPH_SUCCESS;
   }

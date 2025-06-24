@@ -12,13 +12,21 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <vector>
 #include <sstream>
 #include <unordered_set>
 #include <limits>
+#include <unordered_map>
+#include <algorithm>
+#include "base/base_types.h"
+#include "common/checker.h"
+#include "external/graph/types.h"
+#include "mmpa/mmpa_api.h"
 
 #include "common/autofuse_base_type.h"
 
 namespace ge {
+constexpr int AUTOFUSE_FLAGS_ENV_VALUES = 2;
 inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
   const char *env_value = std::getenv(env_name);
   if (env_value == nullptr) {
@@ -27,12 +35,59 @@ inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
   return std::string(env_value) == "1";
 }
 
+inline std::vector<std::string> Split(const std::string &s, char delimeter) {
+  std::vector<std::string> tokens;
+  std::string token;
+  std::istringstream token_stream(s);
+  while(std::getline(token_stream, token, delimeter)) {
+    tokens.push_back(token);
+  }
+  return tokens;
+}
+
+inline void ReadAutoFuseEnv(std::unordered_map<std::string, std::string> &all_flags) {
+  const char_t *autofuse_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_FLAGS, autofuse_env);
+  if ((autofuse_env == nullptr) || (strlen(autofuse_env) == 0U)) {
+    return;
+  }
+  auto flag_parts = Split(autofuse_env, ';');
+  for (const auto &part : flag_parts) {
+    auto kv = Split(part, '=');
+    if (kv.size() == AUTOFUSE_FLAGS_ENV_VALUES) {
+      all_flags[kv[0]] = kv[1];
+    }
+  }
+  return;
+}
+
 inline std::string ReadStringEnv(const char *env_name, const std::string default_value) {
   const char *env_value = std::getenv(env_name);
   if (env_value == nullptr) {
     return default_value;
   }
   return std::string(env_value);
+}
+
+inline std::unordered_set<std::string> ReadImprovePrecisionBlacklist(std::string &input) {
+  std::unordered_set<std::string> tokens;
+  // 移除末尾的标点符号（如果存在）
+  if (!input.empty() && std::ispunct(input.back())) {
+    input.pop_back();
+  }
+
+  // 使用 stringstream 分割字符串
+  size_t start = 0U;
+  size_t end = input.find(',');
+  while (end != std::string::npos) {
+    std::string token = input.substr(start, end - start);
+    tokens.insert(token); // 直接插入，无空格处理
+    start = end + 1U;
+    end = input.find(',', start);
+  }
+  // 添加最后一个token
+  tokens.insert(input.substr(start));
+  return tokens;
 }
 
 inline std::unordered_set<std::string> ReadImprovePrecisionBlacklist(const char *env_name) {
@@ -67,8 +122,7 @@ class AutoFuseConfig {
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
     uint32_t max_op_name_len = 140U;          // ascbackend和fusedascbackend节点名最大长度
     AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
-    std::unordered_set<std::string> improve_precision_blacklist =
-        ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+    std::unordered_set<std::string> improve_precision_blacklist;
   };
 
   struct LoweringStrategyConfig {
@@ -76,9 +130,9 @@ class AutoFuseConfig {
     size_t max_fused_loop_loads{4U};     // loop融合循环节点的最大load数
     size_t max_buffer_readers{4U};       // kernel box最大允许的读取node数量，超过该数量则会终止融合
     size_t max_k_for_vectorize_mm{32U};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
-    bool experimental_lowering_reduce = ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
-    bool experimental_lowering_concat = ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
-    bool experimental_lowering_slice = ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
+    bool experimental_lowering_reduce{false};
+    bool experimental_lowering_concat{false};
+    bool experimental_lowering_slice{false};
   };
 
  public:
@@ -107,8 +161,74 @@ class AutoFuseConfig {
   }
 
  private:
-  AutoFuseConfig() {}
+  AutoFuseConfig() {
+    (void)UpdateAutoFuseConfigByEnv();
+  }
   static AutoFuseConfig &Instance();
+
+  void UpdateImprovePrecisionBlacklist(std::unordered_map<std::string, std::string> &all_flags) {
+    auto precision_blacklist = all_flags.find("--autofuse_enchance_precision_blacklist");
+    std::unordered_set<std::string> improve_precision_blacklist;
+    if (precision_blacklist != all_flags.end()) {
+      improve_precision_blacklist = ReadImprovePrecisionBlacklist(precision_blacklist->second);
+    }
+    // remove old env soon
+    this->fusion_strategy_solver_.improve_precision_blacklist =
+        ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+    this->fusion_strategy_solver_.improve_precision_blacklist.insert(improve_precision_blacklist.begin(),
+                                                                     improve_precision_blacklist.end());
+  }
+
+  void UpdateAutoFuseConfigByEnv() {
+    std::unordered_map<std::string, std::string> all_flags;
+    (void)ReadAutoFuseEnv(all_flags);
+    auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
+    bool enable_lowering_concat = false;
+    bool enable_lowering_reduce = false;
+    bool enable_lowering_slice = false;
+    if (enable_lowering_node_types != all_flags.end()) {
+      std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
+      enable_lowering_concat = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                         "concat") != autofuse_lowering_node_types.end();
+      enable_lowering_reduce = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                         "reduce") != autofuse_lowering_node_types.end();
+      enable_lowering_slice = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                        "slice") != autofuse_lowering_node_types.end();
+
+      auto disable_lowering_node_types = all_flags.find("--autofuse_disable_pass");
+      if (disable_lowering_node_types != all_flags.end()) {
+        autofuse_lowering_node_types = Split(disable_lowering_node_types->second, ',');
+        bool disable_lowering_concat = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                                 "concat") != autofuse_lowering_node_types.end();
+        bool disable_lowering_reduce = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                                 "reduce") != autofuse_lowering_node_types.end();
+        bool disable_lowering_slice = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                                "slice") != autofuse_lowering_node_types.end();
+        if (disable_lowering_concat && enable_lowering_concat) {
+            GELOGW("Concat for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
+          enable_lowering_concat = false;
+        }
+        if (disable_lowering_reduce && enable_lowering_reduce) {
+          GELOGW("Reduce for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
+          enable_lowering_reduce = false;
+        }
+        if (disable_lowering_slice && enable_lowering_slice) {
+          GELOGW("Slice for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
+          enable_lowering_slice = false;
+        }
+      }
+    }
+    // remove old env soon
+    this->lowering_strategy_config_.experimental_lowering_concat =
+        enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
+    this->lowering_strategy_config_.experimental_lowering_reduce =
+        enable_lowering_reduce|| ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);;
+    this->lowering_strategy_config_.experimental_lowering_slice =
+        enable_lowering_slice|| ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
+    UpdateImprovePrecisionBlacklist(all_flags);
+    return;
+  }
+
   LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
 };
