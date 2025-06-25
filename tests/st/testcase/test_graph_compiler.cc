@@ -6223,7 +6223,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   ge::GetThreadLocalContext().SetSessionOption({});
   std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   auto graph = cg::BuildAbsAddReluReluGraph({4, 5, 6});
@@ -6260,7 +6260,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
 
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  unsetenv("AUTOFUSE_FLAGS");
   mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
   unsetenv("LD_LIBRARY_PATH");
@@ -6285,7 +6285,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
   ge::GetThreadLocalContext().SetSessionOption({});
   std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
@@ -6311,7 +6311,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
 
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  unsetenv("AUTOFUSE_FLAGS");
   mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
   unsetenv("LD_LIBRARY_PATH");
@@ -6336,7 +6336,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious_with_subgraph) 
   ge::GetThreadLocalContext().SetSessionOption({});
   std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
@@ -6373,7 +6373,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious_with_subgraph) 
   }
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  unsetenv("AUTOFUSE_FLAGS");
   mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
   unsetenv("LD_LIBRARY_PATH");
@@ -6398,7 +6398,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
   ge::GetThreadLocalContext().SetSessionOption({});
   std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
@@ -6429,7 +6429,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
   };
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  unsetenv("AUTOFUSE_FLAGS");
   mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
   unsetenv("LD_LIBRARY_PATH");
@@ -6454,7 +6454,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
   ge::GetThreadLocalContext().SetSessionOption({});
   std::map<std::string, std::string> options;
   GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   auto session_0_var_manager = VarManager::Instance(0);
   session_0_var_manager->Init(0,0,0,0);
   auto graph = gert::ShareGraph::IfGraph();
@@ -6498,7 +6498,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
 
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  unsetenv("AUTOFUSE_FLAGS");
   mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
   mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
   unsetenv("LD_LIBRARY_PATH");
@@ -6508,6 +6508,48 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
 }
 
 TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = cg::BuildAbsAddReluReluGraph({-1, -1, -1});
+  ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
+
+  auto data_node = graph->FindFirstNodeMatchType(DATA);
+  EXPECT_NE(data_node, nullptr);
+  auto op_desc = data_node->GetOpDesc();
+  EXPECT_NE(op_desc, nullptr);
+  auto out_desc = op_desc->GetOutputDescPtr(0);
+  EXPECT_NE(out_desc, nullptr);
+  EXPECT_EQ(out_desc->GetAttrsGroup<SymbolicDescAttr>(), nullptr);
+
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("AUTOFUSE_FLAGS");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
+// 兼容用户，待原环境变量删除后，删除
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op_with_old_env) {
   auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();

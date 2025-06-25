@@ -52,6 +52,7 @@
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
 #include "runtime/local_execution_runtime.h"
+#include "common/ge_common/string_util.h"
 
 
 namespace {
@@ -71,6 +72,8 @@ constexpr size_t kGesizeuint64 = sizeof(uint64_t);
 constexpr size_t kGesizeuint16 = sizeof(uint16_t);
 constexpr size_t kGesizeuint32 = sizeof(uint32_t);
 constexpr const char_t *kAutoFuseEnable = "EXPERIMENTAL_ENABLE_AUTOFUSE";
+constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
+constexpr char const *kSliceScheduleOption = "--experimental_enable_jit_executor_v2";
 constexpr const char_t *kSliceSchedulerEnable = "EXPERIMENTAL_ENABLE_SLICE_SCHEDULER";
 
 std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
@@ -111,7 +114,9 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
   }
   GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
-bool EnableSliceSchedule() {
+
+// 老的环境变量，暂时保留兼容性
+bool EnableSliceScheduleOld() {
   char_t enable_auto_fuse[MMPA_MAX_PATH]{};
   bool auto_fuse_enabled = (mmGetEnv(kAutoFuseEnable, &enable_auto_fuse[0], MMPA_MAX_PATH) == EN_OK)
                            && (std::string(enable_auto_fuse) == "1");
@@ -119,6 +124,12 @@ bool EnableSliceSchedule() {
   bool slice_scheduler_enabled = (mmGetEnv(kSliceSchedulerEnable, &enable_slice_scheduler[0], MMPA_MAX_PATH) == EN_OK)
                            && (std::string(enable_slice_scheduler) == "1");
   return auto_fuse_enabled && slice_scheduler_enabled;
+}
+
+bool EnableSliceSchedule() {
+  static const bool kSliceSheduleEnable = (((ge::GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") &&
+      (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true")) || EnableSliceScheduleOld());
+  return kSliceSheduleEnable;
 }
 }  // namespace
 
@@ -581,8 +592,8 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<s
   GELOGD("Adding graph to session, graph_id: %u", graph_id);
 
   Status ret = FAILED;
-  auto isEnableSliceSchedule = EnableSliceSchedule();
-  if (isEnableSliceSchedule) {
+  const bool is_enable_slice_schedule = EnableSliceSchedule();
+  if (is_enable_slice_schedule) {
     ret = user_graphs_manager->AddGraph(graph_id, graph, options);
   } else {
     ret = inner_session->AddGraph(graph_id, graph, options);
@@ -590,7 +601,7 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<s
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Add graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
                          sessionId_, graph_id);
 
-  GELOGD("AddGraph finished in Session, graph_id: %u, isEnableSliceSchedule:%u", graph_id, isEnableSliceSchedule);
+  GELOGD("AddGraph finished in Session, graph_id: %u, is_enable_slice_schedule:%u", graph_id, is_enable_slice_schedule);
   return ret;
 }
 

@@ -274,7 +274,7 @@ struct CommonSetupUtil {
     auto work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
 
-    mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1); // 开启自动融合
+    mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1); // 开启自动融合
   }
   static void inline CommonTearDown() {
     GEFinalize();
@@ -283,7 +283,7 @@ struct CommonSetupUtil {
 
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("LD_LIBRARY_PATH");
-    unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+    unsetenv("AUTOFUSE_FLAGS");
     ge::OperatorFactoryImpl::operator_creators_v2_ = std::move(backup_operator_creators_v2_);
     ge::OperatorFactoryImpl::operator_creators_ = std::move(backup_operator_creators_);
   }
