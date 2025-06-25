@@ -48,7 +48,7 @@ class KernelInfo {
   ge::Status GetOpInfos(
       std::map<std::string, aicpu::OpFullInfo> &op_infos) const;
 
-  ge::Status GetOpInfo(std::string &op_type, OpFullInfo &op_info) const;
+  ge::Status GetOpInfo(const std::string &op_type, OpFullInfo &op_info) const;
 
   ge::Status GetCustUserInfo(std::map<std::string, std::string> &cust_user_info) const;
 

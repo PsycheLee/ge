@@ -460,9 +460,9 @@ Status KernelBuilder::MakeBaseExtInfo(const ge::OpDescPtr &op_desc_ptr,
     type_value |= task_priority_value;
   }
 
-  std::string kernel_lib_name = "";
-  if (ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib", kernel_lib_name) &&
-      kernel_lib_name == kHostCpuKernelInfoChoice) {
+  const std::string *kernel_lib_name = ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib");
+  if ((kernel_lib_name != nullptr) &&
+      (*kernel_lib_name == kHostCpuKernelInfoChoice)) {
     uint32_t task_host_value = (kTopicTypeDeviceTypeHost << kTopicTypeDeviceTypePostion) & kTopicTypeDeviceTypeMask;
     type_value |= task_host_value;
   }
@@ -570,14 +570,14 @@ Status KernelBuilder::SetAttrQueueResource(
                                   kResourceType.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
 
-  std::string queue_name;
+  const std::string *queue_name = ge::AttrUtils::GetStr(op_desc_ptr, kQueueName);
   AICPU_CHECK_FALSE_EXEC(
-      ge::AttrUtils::GetStr(op_desc_ptr, kQueueName, queue_name),
+      (queue_name != nullptr),
       AICPU_REPORT_INNER_ERROR("Get attr[%s] failed, op[%s]",
                                   kQueueName.c_str(), node_name.c_str());
       return ErrorCode::GET_ATTR_FAILED)
   AICPU_CHECK_FALSE_EXEC(
-      ge::AttrUtils::SetStr(resource_queue, kQueueName, queue_name),
+      ge::AttrUtils::SetStr(resource_queue, kQueueName, *queue_name),
       AICPU_REPORT_INNER_ERROR("Set attr[%s] failed, op[%s]",
                                   kQueueName.c_str(), node_name.c_str());
       return ErrorCode::ADD_ATTR_FAILED)
@@ -606,15 +606,14 @@ Status KernelBuilder::SetAttrQueueResource(
 Status KernelBuilder::SetAttrResource(
     const std::string &node_name,
     std::shared_ptr<ge::OpDesc> &op_desc_ptr) const {
-  std::string resourceValue;
-  (void)ge::AttrUtils::GetStr(op_desc_ptr, kResource, resourceValue);
-  AICPUE_LOGI("Op[%s] get attr resource is %s", node_name.c_str(),
-              resourceValue.c_str());
-  if (resourceValue.empty()) {
+  const std::string *resourceValue = ge::AttrUtils::GetStr(op_desc_ptr, kResource);
+  AICPU_CHECK_FALSE_EXEC((resourceValue == nullptr), AICPUE_LOGI("Op[%s] get attr resource is %s",
+     node_name.c_str(), resourceValue->c_str()))
+  if ((resourceValue == nullptr) || (resourceValue->empty())) {
     return ge::SUCCESS;
   }
 
-  std::vector<std::string> resouceList = SplitString(resourceValue, ",");
+  std::vector<std::string> resouceList = SplitString(*resourceValue, ",");
   std::vector<ge::GeAttrValue::NAMED_ATTRS> resource_list;
   for (std::string const& resource: resouceList) {
     if (resource == kResourceQueue) {

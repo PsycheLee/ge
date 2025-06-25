@@ -42,15 +42,15 @@ using AttrValueMap = google::protobuf::Map<string, aicpuops::AttrValue>;
 ge::Status SetValueTypeString(const ge::OpDescPtr &op_desc_ptr,
                               const std::string &attr_name,
                               aicpuops::AttrValue &attr_value) {
-  string string_value;
-  CHECK_RES_BOOL(ge::AttrUtils::GetStr(op_desc_ptr, attr_name, string_value),
+  const string *string_value = ge::AttrUtils::GetStr(op_desc_ptr, attr_name);
+  CHECK_RES_BOOL((string_value != nullptr),
                  ErrorCode::DATA_TYPE_UNDEFILED,
                  AICPU_REPORT_CALL_ERROR(
                      "Call ge::AttrUtils::GetStr function failed to get"
                      " attr[%s], op[%s].",
                      attr_name.c_str(), op_desc_ptr->GetName().c_str()))
 
-  attr_value.set_s(string_value);
+  attr_value.set_s(*string_value);
   return ge::SUCCESS;
 }
 

@@ -777,14 +777,15 @@ ge::Status GetOriginalType(const ge::OpDescPtr &op_desc_ptr, std::string &type) 
   AICPU_CHECK_NOTNULL(op_desc_ptr)
   type = op_desc_ptr->GetType();
   AICPU_IF_BOOL_EXEC(type != kFrameworkOp, return SUCCESS)
-  const bool ret = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType, type);
-  if (!ret) {
+  const std::string *type_ptr = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+  if (type_ptr == nullptr) {
     AICPU_REPORT_INNER_ERROR("Get Attr:%s fail from op:%s(%s)",
                              kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     AICPUE_LOGE("[Get][Attr] %s fail from op:%s(%s)",
                 kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return GET_ATTR_FAILED;
   }
+  type = *type_ptr;
   AICPUE_LOGD("Get FrameWorkOp original type [%s]", type.c_str());
   return SUCCESS;
 }

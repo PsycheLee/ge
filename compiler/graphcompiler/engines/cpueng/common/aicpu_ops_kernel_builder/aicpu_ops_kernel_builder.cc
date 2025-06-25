@@ -76,20 +76,20 @@ Status AicpuOpsKernelBuilder::CalcOpRunningParam(Node &node) {
   AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL)
   string op_type = op_desc_ptr->GetType();
   if (op_type == kFrameworkOp) {
-    string original_type;
+    const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC(
-        (!AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+        (original_type == nullptr),
         AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), node.GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
-    if (original_type.empty()) {
+    if (original_type->empty()) {
       AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].",
           kOriginalType.c_str(), node.GetName().c_str());
       return STR_IS_EMPTY;
     }
-    ge::OpDescUtilsEx::SetType(op_desc_ptr, original_type);
-    op_type = original_type;
+    ge::OpDescUtilsEx::SetType(op_desc_ptr, *original_type);
+    op_type = *original_type;
   }
   map<string, OpFullInfo> all_op_info;
   AICPU_CHECK_RES(GetOpsInfo(all_op_info));
@@ -107,14 +107,14 @@ Status AicpuOpsKernelBuilder::GenerateTask(const Node &node, RunContext &context
   // get original type
   string op_type = op_desc_ptr->GetType();
   if (op_type == kFrameworkOp) {
-    string original_type;
+    const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
     AICPU_IF_BOOL_EXEC(
-        (!AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+        (original_type == nullptr),
         AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), node.GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
-    op_type = original_type;
+    op_type = *original_type;
   }
   map<string, OpFullInfo> all_op_info;
   AICPU_CHECK_RES(GetOpsInfo(all_op_info));
@@ -129,12 +129,12 @@ ge::Status AicpuOpsKernelBuilder::UpdateTask(const ge::Node &node, std::vector<d
   AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL);
   string op_type = op_desc_ptr->GetType();
   if (op_type == kFrameworkOp) {
-    string original_type;
-    AICPU_IF_BOOL_EXEC((!AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+    const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+    AICPU_IF_BOOL_EXEC((original_type == nullptr),
         AICPU_REPORT_CALL_ERROR("failed to get attr[%s], op[%s].", kOriginalType.c_str(),
           node.GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
-    op_type = original_type;
+    op_type = *original_type;
   }
 
   map<string, OpFullInfo> all_op_info;

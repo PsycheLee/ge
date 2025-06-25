@@ -547,11 +547,11 @@ ge::Status TfFunctionBuilder::GetTfNodeDef(const ge::NodePtr &node, NodeDef &tf_
 ge::Status TfFunctionBuilder::GetTfOutputNameRangeMap(const ge::NodePtr &node, NodeDef &tf_node_def,
                                                       NameRangeMap &outputs, bool &node_def_from_ir_mapping) const {
   const std::string node_name = node->GetName();
-  std::string op_def_str;
+  const std::string *op_def_str = ge::AttrUtils::GetStr(node->GetOpDesc(), kTfOpDef);
   // only opdef and nodedef both from tensorflow
-  if (ge::AttrUtils::GetStr(node->GetOpDesc(), kTfOpDef, op_def_str) && (!node_def_from_ir_mapping)) {
+  if ((op_def_str != nullptr) && (!node_def_from_ir_mapping)) {
     OpDef op_def;
-    if (!op_def.ParseFromString(op_def_str)) {
+    if (!op_def.ParseFromString(*op_def_str)) {
       AICPU_REPORT_INNER_ERROR(
           "Parse op def from string failed. op[%s], op type[%s].",
           node_name.c_str(), node->GetType().c_str());

@@ -268,27 +268,25 @@ bool ConstructAicpuArgsInput(const ge::NodePtr &node, const FFTSLowerInput &lowe
                              std::vector<bg::ValueHolderPtr> &inputs) {
   GELOGI("Begin ConstructAicpuArgsInput");
   const auto &session_id = bg::GetSessionId(*lower_input.global_data);
-  std::string ext_info;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_ext_info", ext_info);
-  if (ext_info.empty()) {
+  const std::string *ext_info = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_ext_info");
+  if ((ext_info == nullptr) || (ext_info->empty())) {
     GELOGE(ge::PARAM_INVALID, "Aicpu update args failed result of empty ext_info.");
     return false;
   }
-  const size_t ext_size = ext_info.size();
-  std::string args_info;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args", args_info);
-  if (args_info.empty()) {
+  const size_t ext_size = ext_info->size();
+  const std::string *args_info = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args");
+  if ((args_info == nullptr) || (args_info->empty())) {
     GELOGE(ge::PARAM_INVALID, "Aicpu update args failed result of empty args_info.");
     return false;
   }
-  const size_t arg_size = args_info.size();
+  const size_t arg_size = args_info->size();
   const auto &node_name = node->GetName();
   int32_t unknown_shape_type_val = 0;
   (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, unknown_shape_type_val);
   inputs.emplace_back(session_id);
-  inputs.emplace_back(bg::ValueHolder::CreateConst(ext_info.c_str(), ext_info.size(), true));
+  inputs.emplace_back(bg::ValueHolder::CreateConst(ext_info->c_str(), ext_info->size(), true));
   inputs.emplace_back(bg::ValueHolder::CreateConst(&ext_size, sizeof(ext_size)));
-  inputs.emplace_back(bg::ValueHolder::CreateConst(args_info.c_str(), args_info.size(), true));
+  inputs.emplace_back(bg::ValueHolder::CreateConst(args_info->c_str(), args_info->size(), true));
   inputs.emplace_back(bg::ValueHolder::CreateConst(&arg_size, sizeof(arg_size)));
   inputs.emplace_back(bg::ValueHolder::CreateConst(node_name.c_str(), node_name.size() + 1, true));
   inputs.emplace_back(bg::ValueHolder::CreateConst(&unknown_shape_type_val, sizeof(unknown_shape_type_val)));
@@ -351,9 +349,12 @@ std::vector<bg::ValueHolderPtr> AicpuTfUpdateArgs(const ge::NodePtr &node, const
 }
 
 ge::graphStatus CalcAICpuCommonArgsMem(const ge::NodePtr &node, size_t &ext_total_byte) {
-  std::string ext_info;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_ext_info", ext_info);
-  const size_t ext_size = ext_info.size();
+  const std::string *ext_info = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_ext_info");
+  if (ext_info == nullptr) {
+    GELOGE(ge::PARAM_INVALID, "Aicpu calc failed result of null ext_info.");
+    return ge::GRAPH_FAILED;
+  }
+  const size_t ext_size = ext_info->size();
   if (ext_size == 0UL) {
     GELOGE(ge::PARAM_INVALID, "Aicpu calc failed result of empty ext_info.");
     return ge::GRAPH_FAILED;
@@ -369,13 +370,16 @@ ge::graphStatus CalcAICpuCCArgsMem(const ge::NodePtr &node, const LoweringGlobal
   (void)global_data;
   (void)pre_data_size;
   (void)pre_data_ptr;
-  std::string args_info;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args", args_info);
-  if (args_info.empty()) {
+  const std::string *args_info = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args");
+  if (args_info == nullptr) {
+    GELOGE(ge::PARAM_INVALID, "Aicpu update args failed result of null args_info.");
+    return ge::GRAPH_FAILED;
+  }
+  if (args_info->empty()) {
     GELOGE(ge::PARAM_INVALID, "Aicpu update args failed result of empty args_info.");
     return ge::GRAPH_FAILED;
   }
-  const size_t arg_size = args_info.size();
+  const size_t arg_size = args_info->size();
   FMK_SIZET_MULCHECK(arg_size, MAX_THREAD_DIM);
   const size_t arg_total_byte = arg_size * MAX_THREAD_DIM;
 
@@ -400,13 +404,12 @@ ge::graphStatus CalcAICpuTfArgsMem(const ge::NodePtr &node, const LoweringGlobal
   (void)pre_data_size;
   (void)pre_data_ptr;
 
-  std::string args_info;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args", args_info);
-  if (args_info.empty()) {
+  const std::string *args_info = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), "_aicpu_ffts_args");
+  if ((args_info == nullptr) || (args_info->empty())) {
     GELOGE(ge::PARAM_INVALID, "Aicpu update args failed result of empty args_info.");
     return ge::GRAPH_FAILED;
   }
-  const size_t arg_size = args_info.size();
+  const size_t arg_size = args_info->size();
   FMK_SIZET_MULCHECK(ge::MemSizeAlign(arg_size * MAX_THREAD_DIM), 1);
   const size_t arg_total_byte = ge::MemSizeAlign(arg_size * MAX_THREAD_DIM);
 

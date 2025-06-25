@@ -46,19 +46,19 @@ ge::Status AicpuTfOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL);
   std::string op_type = op_desc_ptr->GetType();
   if (op_type == kFrameworkOp) {
-    std::string original_type;
-    AICPU_IF_BOOL_EXEC((!ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+    const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+    AICPU_IF_BOOL_EXEC((original_type == nullptr),
       AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), node.GetName().c_str());
       return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
-    if (original_type.empty()) {
+    if (original_type->empty()) {
       AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].",
           kOriginalType.c_str(), node.GetName().c_str());
       return STR_IS_EMPTY;
     }
-    ge::OpDescUtilsEx::SetType(op_desc_ptr, original_type);
-    op_type = original_type;
+    ge::OpDescUtilsEx::SetType(op_desc_ptr, *original_type);
+    op_type = *original_type;
   }
   const KernelBuilderPtr &kernel_builder = kernel_builder_map_["TFBuilder"];
   AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER)
@@ -72,13 +72,13 @@ ge::Status AicpuTfOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunCo
   // get original type
   std::string op_type = op_desc_ptr->GetType();
   if (op_type == kFrameworkOp) {
-    std::string original_type;
-    AICPU_IF_BOOL_EXEC((!ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+    const std::string *original_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+    AICPU_IF_BOOL_EXEC((original_type == nullptr),
         AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), op_desc_ptr->GetName().c_str());
         return ErrorCode::GET_ORIGINAL_TYPE_FAILED);
-    op_type = original_type;
+    op_type = *original_type;
   }
   const KernelBuilderPtr &kernel_builder = kernel_builder_map_["TFBuilder"];
   AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER);

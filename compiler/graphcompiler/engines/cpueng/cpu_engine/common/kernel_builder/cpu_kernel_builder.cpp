@@ -244,16 +244,16 @@ ge::Status CpuKernelBuilder::GenerateMemCopyTask(
 
 ge::Status GetAicpuFftsPlusKerneLType(const ge::OpDescPtr op_desc_ptr,
                                       uint32_t &kernel_type) {
-  std::string kernel_lib_name;
-  (void)ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib", kernel_lib_name);
-  if (kernel_lib_name == kCustAicpuKernelInfoChoice) {
+  const std::string *kernel_lib_name = ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib");
+  AICPU_CHECK_NOTNULL(kernel_lib_name);
+  if (*kernel_lib_name == kCustAicpuKernelInfoChoice) {
     kernel_type = kFftsCustAiCpuKernelType;
-  } else if (kernel_lib_name == kAicpuKernelInfoChoice) {
+  } else if (*kernel_lib_name == kAicpuKernelInfoChoice) {
     kernel_type = kFftsAiCpuKernelType;
   } else {
     AICPU_REPORT_INNER_ERROR(
         "Get kernel type failed, node[%s], kernel type[%s].",
-        op_desc_ptr->GetName().c_str(), kernel_lib_name.c_str());
+        op_desc_ptr->GetName().c_str(), kernel_lib_name->c_str());
     return ErrorCode::KERNEL_TYPE_INVALID;
   }
   // aicpu node which in libcpu_kernels.v0.1.so need run with
@@ -268,18 +268,18 @@ ge::Status GetAicpuFftsPlusKerneLType(const ge::OpDescPtr op_desc_ptr,
 
 ge::Status GetAicpuKernelType(const ge::OpDescPtr op_desc_ptr,
                               uint32_t &kernel_type) {
-  std::string kernel_lib_name = "";
-  (void)ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib", kernel_lib_name);
-  if (kernel_lib_name == kCustAicpuKernelInfoChoice) {
+  const std::string *kernel_lib_name = ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib");
+  AICPU_CHECK_NOTNULL(kernel_lib_name);
+  if (*kernel_lib_name == kCustAicpuKernelInfoChoice) {
     kernel_type = kCustAiCpuKernelType;
-  } else if (kernel_lib_name == kHostCpuKernelInfoChoice) {
+  } else if (*kernel_lib_name == kHostCpuKernelInfoChoice) {
     kernel_type = kHostAiCpuKernelType;
-  } else if (kernel_lib_name == kAicpuKernelInfoChoice) {
+  } else if (*kernel_lib_name == kAicpuKernelInfoChoice) {
     kernel_type = kAiCpuKernelType;
   } else {
     AICPU_REPORT_INNER_ERROR(
         "Get kernel type failed, node[%s], kernel type[%s].",
-        op_desc_ptr->GetName().c_str(), kernel_lib_name.c_str());
+        op_desc_ptr->GetName().c_str(), kernel_lib_name->c_str());
     return ErrorCode::KERNEL_TYPE_INVALID;
   }
   // aicpu node which in libcpu_kernels.v0.1.so need run with
@@ -368,8 +368,7 @@ ge::Status CpuKernelBuilder::UpdateTask(const ge::Node &node,
 ge::Status CpuKernelBuilder::MakeAicpuKernelExtInfo(
     const ge::OpDescPtr &op_desc_ptr, vector<char> &task_ext_info,
     const FftsPlusInfo &ffts_info) const {
-  std::string kernel_lib_name;
-  (void)ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib", kernel_lib_name);
+  const std::string *kernel_lib_name = ge::AttrUtils::GetStr(op_desc_ptr, "opKernelLib");
   AICPU_CHECK_RES_WITH_LOG(
       MakeBaseExtInfo(op_desc_ptr, task_ext_info, ffts_info),
       "Call MakeTaskExtInfo funtion failed, op[%s].",
@@ -377,7 +376,7 @@ ge::Status CpuKernelBuilder::MakeAicpuKernelExtInfo(
   AICPU_CHECK_RES_WITH_LOG(MakeNoTilingExtInfo(op_desc_ptr, task_ext_info),
                            "Call MakeNoTilingExtInfo funtion failed, op[%s].",
                            op_desc_ptr->GetName().c_str())
-  if (kernel_lib_name != kCustAicpuKernelInfoChoice) {
+  if ((kernel_lib_name == nullptr) || (*kernel_lib_name != kCustAicpuKernelInfoChoice)) {
     uint64_t extend_info_len = task_ext_info.size();
 
         extend_info_len += aicpu::FWKAdapter::kExtInfoHeadSize;
