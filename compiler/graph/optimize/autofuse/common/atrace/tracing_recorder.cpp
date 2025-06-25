@@ -140,6 +140,7 @@ void TracingRecorder::Report() {
       break;
     }
   }
+  std::lock_guard guard(mu_);
   records_.clear();
 }
 
@@ -150,6 +151,7 @@ TracingRecorder::~TracingRecorder() {
 }
 
 void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg, uint64_t start, uint64_t duration) {
+  std::lock_guard guard(mu_);
   if (module_ >= TracingModule::kTracingModuleEnd) {
     GELOGW("Record tracing record failed, as module id is %u", module_);
   }
@@ -162,7 +164,6 @@ void TracingRecorder::RecordDuration(const std::vector<std::string> &tracing_msg
 }
 
 TracingRecord *TracingRecorder::RecordMsgs(const std::vector<std::string> &tracing_msg, const TracingEvent ev) {
-  std::lock_guard guard(mu_);
   TracingRecord record;
   record.pid = mmGetPid();
   record.thread = mmGetTid();
