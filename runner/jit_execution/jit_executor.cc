@@ -108,7 +108,6 @@ Status JitExecutor::Finalize() {
   device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
-
   return SUCCESS;
 }
 
@@ -165,7 +164,10 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()), task);
+  GE_MAKE_GUARD(free_input_mem, [&task]() { (void)FreeInputsAllocByJit(task.inputs_memblocks); });
+
   std::vector<GeTensor> ge_tensors;
+  ge_tensors.reserve(task.external_inputs.size());
   for (auto &input_tensor : task.external_inputs) {
     ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
   }
@@ -193,7 +195,6 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
   JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*outputs, final_outputs, true), task);
   GE_CHECK_NOTNULL(task.callback);
   task.callback(SUCCESS, final_outputs);
-  GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
   return SUCCESS;
 }
 

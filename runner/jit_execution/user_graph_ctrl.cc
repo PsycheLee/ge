@@ -91,24 +91,20 @@ bool JitExecutorPool::IsGraphNeedRebuild() {
 }
 
 Status UserGraphControl::Finalize() {
-  GELOGD("Start to finalize user graph ctrl");
-  std::unique_lock<std::mutex> lock(add_execution_mutex_);
-  while (!jit_futures_.empty()) {
-    try {
+  GELOGD("Start to finalize user graph ctrl of %d", user_graph_id_);
+  {
+    std::unique_lock<std::mutex> lock(jit_futures_mutex_);
+    while (!jit_futures_.empty()) {
       GELOGI("Wait jit thread to finish.");
       const Status ret_status = jit_futures_.front().get();
       if (ret_status != SUCCESS) {
         REPORT_CALL_ERROR("E19999", "UserGraph %u run failed", user_graph_id_);
         GELOGE(ret_status, "[UserGraphCtrl][RunGraphAsync] UserGraph %u run failed", user_graph_id_);
       }
-    } catch (std::runtime_error &e) {
-      GELOGE(INTERNAL_ERROR, "Got an exception, reason[%s].", e.what());
+      jit_futures_.pop();
     }
-    jit_futures_.pop();
   }
-
   StopQueue();
-  lock.unlock();
   GE_ASSERT_SUCCESS(jit_executor_pool_.Finalize());
   return SUCCESS;
 }
@@ -240,12 +236,12 @@ void UserGraphControl::ExecuteUserGraph() {
     if (executions_.empty()) {
       continue;
     }
-    std::unique_lock<std::mutex> lock(add_execution_mutex_);
     auto jit_executor = jit_executor_pool_.GetIdleExecutor();
     if (jit_executor == nullptr) {
       // 当前没有可用执行器，task要等等
-      return;
+      continue;
     }
+    std::unique_lock<std::mutex> lock(add_execution_mutex_);
     std::shared_ptr<UserGraphExecution> exe_task = std::move(executions_.front());
     executions_.pop();
     GELOGD("Start to commit user graph execution task");
