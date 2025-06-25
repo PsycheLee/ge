@@ -212,26 +212,8 @@ Status ConcatApiCall::CalcTiling(size_t concat_dim,
       concat_tiling.dst_dim_size *= dim_size;
     }
   }
-  concat_tiling.dst_row_num_unit = concat_tiling.dst_dim_size * kScaleToB16;
-  concat_tiling.max_repeat_times = (concat_tiling.tmp_buf_size >> 10U) / concat_tiling.dst_dim_size;
-  concat_tiling.max_element_num =
-      concat_tiling.max_repeat_times * concat_tiling.dst_dim_size * kEltNumPerBlock; // 非尾块, 每次loop的结果元素个数
-  concat_tiling.max_orig_row_num = concat_tiling.max_element_num / concat_tiling.dst_dim_size; // 非尾块, 每次loop的原始行数
-
-  CalcTilingForInputs(concat_dim, inputs, kEltNumPerBlock, concat_tiling);
-  GELOGI("ConcatTiling: gcd=%u, tmp_buf_size=%u, max_repeat_times=%u, max_element_num=%u, max_orig_row_num=%u",
-         concat_tiling.gcd, concat_tiling.tmp_buf_size, concat_tiling.max_repeat_times, concat_tiling.max_element_num,
-         concat_tiling.max_orig_row_num);
-  return ge::SUCCESS;
-}
-
-Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
-                                          const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                          size_t block_size,
-                                          ConcatApiCall::ConcatTiling &concat_tiling) {
-  concat_tiling.src_dim_sizes.resize(inputs.size());
-  uint32_t buffer_offset = 0;
   concat_tiling.gcd = kAddrListSize;
+  concat_tiling.src_dim_sizes.resize(inputs.size());
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
     auto &x = inputs[input_index].get();
     concat_tiling.src_dim_sizes[input_index] = 1;
@@ -244,6 +226,31 @@ Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
       concat_tiling.src_dim_sizes[input_index] *= dim_size;
       concat_tiling.gcd = ascgen_utils::Gcd(concat_tiling.gcd, static_cast<uint32_t>(dim_size));
     }
+  }
+
+  concat_tiling.dst_row_num_unit = concat_tiling.dst_dim_size * kScaleToB16;
+  concat_tiling.max_repeat_times =
+      (concat_tiling.tmp_buf_size >> 10U) / (concat_tiling.dst_dim_size / concat_tiling.gcd);
+  // 非尾块, 每次loop的结果元素个数
+  concat_tiling.max_element_num =
+      concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock;
+  // 非尾块, 每次loop的原始行数
+  concat_tiling.max_orig_row_num = concat_tiling.max_element_num / concat_tiling.dst_dim_size;
+
+  CalcTilingForInputs(concat_dim, inputs, kEltNumPerBlock, concat_tiling);
+  GELOGI("ConcatTiling: gcd=%u, tmp_buf_size=%u, max_repeat_times=%u, max_element_num=%u, max_orig_row_num=%u",
+         concat_tiling.gcd, concat_tiling.tmp_buf_size, concat_tiling.max_repeat_times, concat_tiling.max_element_num,
+         concat_tiling.max_orig_row_num);
+  return ge::SUCCESS;
+}
+
+Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
+                                          const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                          size_t block_size,
+                                          ConcatApiCall::ConcatTiling &concat_tiling) {
+  uint32_t buffer_offset = 0;
+  for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
+    auto &x = inputs[input_index].get();
     auto pre_concat_dim_stride_expr = x.vectorized_strides[concat_dim - 1];
     int64_t stride = -1;
     GE_ASSERT_TRUE(pre_concat_dim_stride_expr.GetConstValue(stride));
@@ -251,7 +258,8 @@ Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
     concat_tiling.src_strides.emplace_back(concat_tiling.max_orig_row_num * stride);
     concat_tiling.pre_concat_dim_strides.emplace_back(stride);
     concat_tiling.src_buffer_offsets.emplace_back(buffer_offset);
-    buffer_offset += (concat_tiling.max_repeat_times * concat_tiling.src_dim_sizes[input_index] * block_size);
+    buffer_offset +=
+        (concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[input_index] / concat_tiling.gcd) * block_size);
     GE_CHK_BOOL_ONLY_LOG(concat_tiling.is_padded[input_index],
                          "Input[%zu] tensor is not continuous, axes = %s, strides = %s",
                          input_index,
