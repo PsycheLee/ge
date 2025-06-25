@@ -14,7 +14,7 @@
   do {                                          \
     bool tmp_ret = (exp);                       \
     if (!tmp_ret) {                             \
-      Finalize();                                \
+      (void)Finalize();                         \
       GE_ASSERT_TRUE(tmp_ret, __VA_ARGS__);     \
       return ::ErrorResult();                   \
     }                                           \

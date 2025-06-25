@@ -9,7 +9,6 @@
 
 #ifndef JIT_EXECUTOR_H
 #define JIT_EXECUTOR_H
-#include <utility>
 #include <vector>
 #include <queue>
 #include <mutex>
