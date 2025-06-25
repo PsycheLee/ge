@@ -176,7 +176,7 @@ TEST_F(UtestAtomicCleanChecker, AtomicCleanInputCheckFailed) {
   auto tensor_desc = hcom_1->GetOpDescBarePtr()->MutableInputDesc(0);
   int64_t origin_mem_size = 0;
   TensorUtils::GetSize(*tensor_desc, origin_mem_size);
-  TensorUtils::SetSize(*tensor_desc, 2 * origin_mem_size);
+  TensorUtils::SetSize(*tensor_desc, 1000 * origin_mem_size);
   AtomicCleanChecker checker4(mem_assigner.GetGraphMemoryAssigner().get());
   ret = checker4.Check(root_graph);
   EXPECT_NE(ret, SUCCESS);
@@ -308,6 +308,11 @@ TEST_F(UtestAtomicCleanChecker, AtomicCleanOutput_MemsetOffsetOverlap) {
   fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
   mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes);
 
+  std::vector<int32_t> data_type_list{ge::DataType::DT_INT16, ge::DataType::DT_INT16, ge::DataType::DT_INT16};
+  (void) AttrUtils::SetListInt(mem_set_node->GetOpDesc(), ATTR_NAME_ATOMIC_MEMSET_DTYPES, data_type_list);
+  std::vector<int32_t> int_list = {0x1, 2, 3};
+  (void) AttrUtils::SetListInt(mem_set_node->GetOpDesc(), ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, int_list);
+
   AtomicCleanChecker checker1(mem_assigner.GetGraphMemoryAssigner().get());
   auto ret = checker1.Check(root_graph);
   EXPECT_EQ(ret, SUCCESS);
@@ -320,6 +325,11 @@ TEST_F(UtestAtomicCleanChecker, AtomicCleanOutput_MemsetOffsetOverlap) {
   auto fake_sizes2 = memset_origin_workspace_sizes;
   fake_sizes2.emplace_back(memset_origin_workspace_sizes.back() / 2);
   mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes2);
+
+  std::vector<int32_t> data_type_list2{ge::DataType::DT_INT16, ge::DataType::DT_INT16};
+  (void) AttrUtils::SetListInt(mem_set_node->GetOpDesc(), ATTR_NAME_ATOMIC_MEMSET_DTYPES, data_type_list2);
+  std::vector<int32_t> int_list3 = {0x1, 2};
+  (void) AttrUtils::SetListInt(mem_set_node->GetOpDesc(), ge::ATTR_NAME_ATOMIC_MEMSET_VALUES_INT, int_list3);
 
   AtomicCleanChecker checker2(mem_assigner.GetGraphMemoryAssigner().get());
   auto ret2 = checker2.Check(root_graph);

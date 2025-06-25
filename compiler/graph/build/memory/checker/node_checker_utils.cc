@@ -489,7 +489,7 @@ Status NodeCheckerUtils::GetOutputSize(const Node *const node, const int32_t ind
   const auto out_anchor_ptr = node->GetOutDataAnchor(index).get();
   GE_ASSERT_NOTNULL(out_anchor_ptr);
 
-  GE_ASSERT_SUCCESS(BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size),
+  GE_ASSERT_SUCCESS(MemReuseUtils::GetTensorSize(*output_tensor_desc, mem_size),
                     "get node %s output[%d] tensor size failed", node->GetNamePtr(), index);
   GE_ASSERT_SUCCESS(ChangeToNoAlignSizeIfNeed(out_anchor_ptr, mem_size));
   return SUCCESS;
@@ -505,7 +505,11 @@ Status NodeCheckerUtils::GetInputSize(const Node *const node, const int32_t inde
   const auto in_anchor_ptr = node->GetInDataAnchor(index).get();
   GE_ASSERT_NOTNULL(in_anchor_ptr);
 
-  GE_ASSERT_SUCCESS(BlockMemAssigner::GetTensorSize(*in_tensor_desc, mem_size),
+  const auto peer_out_anchor = in_anchor_ptr->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(peer_out_anchor);
+  const auto in_node = peer_out_anchor->GetOwnerNode();
+  GE_ASSERT_NOTNULL(in_node);
+  GE_ASSERT_SUCCESS(MemReuseUtils::GetTensorSize(*in_tensor_desc, mem_size),
                     "node %s get %d input tensor size failed", node->GetNamePtr(), index);
 
   InDataAnchor *continous_node_in_anchor = nullptr;

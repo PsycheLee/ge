@@ -48,6 +48,9 @@ class GraphMemSplitter {
 
   void AddMemoryInfo(const std::map<uint64_t, size_t> &mem_offset, bool is_fixed_addr_prior = false, bool io = false);
 
+  const std::vector<SubMemoryInfo> &GetSubMemInfo() const {
+    return sub_memory_infos_;
+  }
   std::vector<std::vector<int64_t>> GetSubMemOffsets() const;
 
  private:
