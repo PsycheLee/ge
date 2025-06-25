@@ -212,9 +212,9 @@ Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &o
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to LoadGraph");
-  GE_ASSERT_SUCCESS(jit_executor->LoadGraph(std::move(*load_task)));
+  auto ret = jit_executor->LoadGraph(std::move(*load_task));
   jit_executor_pool_.BackToIdle(jit_executor);
-  return SUCCESS;
+  return ret;
 }
 
 Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task) {
@@ -222,9 +222,9 @@ Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphEx
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to ExecuteGraphWithStreamAsync");
-  GE_ASSERT_SUCCESS(jit_executor->Execute(std::move(*task)));
+  auto ret = jit_executor->Execute(std::move(*task));
   jit_executor_pool_.BackToIdle(jit_executor);
-  return SUCCESS;
+  return ret;
 }
 
 void UserGraphControl::StopQueue() {

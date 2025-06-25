@@ -22,7 +22,9 @@
     bool tmp_ret = (exp);                       \
     if (!tmp_ret) {                             \
       std::vector<Tensor> error_outputs;        \
-      tsk.callback(ge::FAILED, error_outputs); \
+      if (tsk.callback != nullptr) {            \
+        tsk.callback(ge::FAILED, error_outputs); \
+      }                                         \
       GE_ASSERT_TRUE(tmp_ret, __VA_ARGS__);     \
       return ::ErrorResult();                   \
     }                                           \
@@ -91,7 +93,11 @@ std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, Us
 }
 
 Status JitExecutor::Finalize() {
-  for (const auto &gep_2_id : geps_to_inner_ge_graph_id_) {
+  // remove每张子图的时候需要降序进行remove，因为前一张图中的内存会给下一张内存复用，例如输出tensor，如果前一张先释放，后一张释放的时候会出现heap-use-after-free
+  // 通过给jit挂外置allocator的方法必须在load graph之前，因为LoadGraph接口中会默认create一个allocator，而在execute阶段会优先使用默认create的allocator
+  // 在load graph之前外置allocator会导致load过程中去申请const、feature等内存，这就强制要求这个外置allocator的生命周期大于整个GE的生命周期，否则会在remove的时候释放const内存失败。所以不在JIT中外置allocator
+  auto sorted_geps_to_inner_graph_id = SortMapByValue(geps_to_inner_ge_graph_id_, false);
+  for (const auto &gep_2_id : sorted_geps_to_inner_graph_id) {
     GELOGI("[Jit]RemoveGraph %u from session %u", gep_2_id.second, inner_session_.GetSessionId());
     GE_ASSERT_SUCCESS(inner_session_.RemoveGraph(gep_2_id.second));
   }
@@ -99,9 +105,6 @@ Status JitExecutor::Finalize() {
   compiled_ge_graph_id_.clear();
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream_));
-  if (ex_stream_ != nullptr) {
-    GE_ASSERT_SUCCESS(UnRegExternalAllocator(ex_stream_));
-  }
   device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
@@ -130,36 +133,10 @@ Status JitExecutor::CompileGraph(UserGraphExecution &&task) {
   return SUCCESS;
 }
 
-AllocatorPtr JitExecutor::RegExternalAllocator(const void *const stream) const {
-  auto device_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
-  GE_ASSERT_NOTNULL(device_allocator);
-  AllocatorPtr ret_ptr = std::move(device_allocator);
-  GE_ASSERT_SUCCESS(inner_session_.RegisterExternalAllocator(stream, ret_ptr));  
-  GELOGD("RegisterExternalAllocator Success stream:%p, allocator:%p", stream, ret_ptr.get());
-  return ret_ptr;
-}
-
-Status JitExecutor::UnRegExternalAllocator(const void *const stream) const {
-  GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream));
-  GELOGD("UnRegisterExternalAllocator Success stream:%p", stream);
-  return SUCCESS;
-}
-
-Status JitExecutor::SetExternalStream(const rtStream_t ex_stream) {
-  GELOGD("SetExternalStream ex_stream_:%p, ex_stream:%p", ex_stream_, ex_stream);
-  ex_stream_ = ex_stream_ == nullptr ? ex_stream : ex_stream_;
-  return SUCCESS;
-}
-
 Status JitExecutor::LoadGraph(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
-  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (allocator == nullptr) {
-    allocator = RegExternalAllocator(stream);
-    GE_ASSERT_SUCCESS(SetExternalStream(stream));
-  }
   std::vector<GeTensor> ge_tensors;
   for (size_t i = 0U; i < task.external_inputs.size(); ++i) {
     GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(task.external_inputs[i], task.rt_inputs[i]));
@@ -227,11 +204,6 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
-  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
-  if (allocator == nullptr) {
-    allocator = RegExternalAllocator(stream);
-    GE_ASSERT_SUCCESS(SetExternalStream(stream));
-  }
 
   std::vector<GeTensor> ge_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*task.external_rt_inputs, task.external_inputs, true));
