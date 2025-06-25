@@ -3841,7 +3841,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
   ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
   auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-  auto input_shape = gert::SymbolShape({s0});
+  auto input_shape = gert::SymbolShape({s1});
   InferSymbolShapeContextTestBuilder builder("BroadcastTo", "BroadcastTo");
   std::vector<ge::Expression> symbol_value = {s0, s1};
   auto infer_context = builder.AppendInputSymbolTensor(input_shape)
@@ -3851,6 +3851,26 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
   ASSERT_TRUE(func.first != nullptr);
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), symbol_value);
+
+  // 异常场景1 shape小于input_shape
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, s1});
+  symbol_value = {s1};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor({Symbol(1)}, true, &symbol_value)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  // 异常场景2 input_shape无法广播到shape
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, s1});
+  symbol_value = {s1, s0};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor({s0}, true, &symbol_value)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
