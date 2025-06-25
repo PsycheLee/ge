@@ -2638,15 +2638,17 @@ tmp2 = ascir.Scalar(Scalar_0, [])
 tmp3 = ascir.Scalar(Scalar_1, [])
 tmp4 = ascir.Scalar(Scalar_2, [])
 tmp5 = ascir.Scalar(Scalar_3, [])
-tmp6 = ascir.Mul(Mul_0, [tmp1, tmp5])
-tmp7 = ascir.Exp(Exp_0, [tmp6])
-tmp8 = ascir.Sub(Sub_0, [tmp7, tmp3])
-tmp9 = ascir.Mul(Mul_1, [tmp4, tmp8])
-tmp10 = ascir.Le(Le_0, [tmp1, tmp2])
-tmp11 = ascir.Where(Where_0, [tmp10, tmp9, tmp6])
-tmp12 = ascir.Store(Store_0, [tmp11])
-tmp12.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp13 = ascir.Output(Output_0, [tmp12])
+tmp6 = ascir.Minimum(Minimum_0, [tmp1, tmp2])
+tmp7 = ascir.Mul(Mul_0, [tmp6, tmp5])
+tmp8 = ascir.Exp(Exp_0, [tmp7])
+tmp9 = ascir.Sub(Sub_0, [tmp8, tmp3])
+tmp10 = ascir.Maximum(Maximum_0, [tmp1, tmp2])
+tmp11 = ascir.Mul(Mul_1, [tmp9, tmp4])
+tmp12 = ascir.Add(Add_0, [tmp11, tmp10])
+tmp13 = ascir.Mul(Mul_2, [tmp12, tmp5])
+tmp14 = ascir.Store(Store_0, [tmp13])
+tmp14.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp15 = ascir.Output(Output_0, [tmp14])
 )");
 }
 

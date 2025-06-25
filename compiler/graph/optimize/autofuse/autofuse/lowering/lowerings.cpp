@@ -2559,10 +2559,9 @@ REGISTER_LOWERING(Elu) {
   auto scale_var = loop::Broadcast(scalar_scale_var, status);
   auto input_scale_var = loop::Broadcast(scalar_input_scale_var, status);
 
-  const auto output = node->GetOutDataAnchor(0);
-  const auto y = loop::Where(loop::Le(x, zero),
-    loop::Mul(alpha_var, loop::Sub(loop::Exp(loop::Mul(x, input_scale_var)), one)), loop::Mul(x, scale_var));
-  loop::Store(output, y);
+  auto negRes = loop::Sub(loop::Exp(loop::Mul(loop::Minimum(x, zero), input_scale_var)), one);
+  const auto y = loop::Mul(loop::Add(loop::Mul(negRes, alpha_var), loop::Maximum(x, zero)), scale_var);
+  loop::Store(node->GetOutDataAnchor(0), y);
   return GRAPH_SUCCESS;
 }
 
