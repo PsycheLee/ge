@@ -52,6 +52,15 @@ Status DoCopyAscNodeTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &d
   return ge::SUCCESS;
 }
 
+Status DoCopyWorkspaceTensorAttr(const ge::AscNodePtr &src_node, ge::AscNodePtr &workspace_node) {
+  GE_ASSERT_NOTNULL(src_node);
+  GE_ASSERT_NOTNULL(workspace_node);
+  GE_ASSERT_TRUE(src_node->outputs().size() > 0UL);
+  GE_ASSERT_TRUE(workspace_node->outputs().size() > 0UL);
+  workspace_node->outputs[0].attr.dtype = src_node->outputs[0].attr.dtype;
+  return ge::SUCCESS;
+}
+
 const std::unordered_map<std::string, std::function<ReduceType(const char*)>> reducers = {
   {"Max",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Max>{}, n}; }},
   {"Sum",  [](const char* n) { return ReduceType{std::in_place_type_t<ge::ascir_op::Sum>{}, n}; }},
@@ -244,6 +253,8 @@ Status ReducePartitionCaseGenerator::PartitionByNode(ge::AscNodePtr &src_node, g
   auto store_node = impl_graph.AddNode(store);
   GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, load_node));
   GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(src_node, store_node));
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_pre_node));
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_post_node));
 
   for (const auto &out_anchor : src_node->GetAllOutDataAnchors()) {
     GE_CHK_BOOL_EXEC(out_anchor != nullptr,
@@ -481,6 +492,7 @@ Status RMulticorePhase2Graph::ModifyPhase1Graph() {
   auto store_node = phase1graph.AddNode(store);
   auto workspace_node = phase1graph.AddNode(workspace);
   GE_CHK_STATUS_RET(DoCopyAscNodeTensorAttr(reduce_node, store_node));
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(reduce_node, workspace_node));
 
   std::list next_nodes{reduce_node->GetOutNodes().at(0UL)};
   while (!next_nodes.empty()) {
@@ -541,11 +553,12 @@ Status RMulticorePhase2Graph::CompletePhase2GraphPre(ReduceType &phase2graph_red
   auto load_node = phase2graph.FindNode((phase2graph.GetName() + "_load").c_str());
   GE_ASSERT_NOTNULL(load_node);
   CompleteNodeAttr(load_node, true, reduce_node->outputs[0].attr.dtype);
+  GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(load_node, workspace_node));
   return ge::GRAPH_SUCCESS;
 }
 
 Status RMulticorePhase2Graph::CompletePhase2GraphPost(ReduceType &phase2graph_reduce) {
-  // 按条件创建 redcue->xx->xx
+  // 按条件创建 reduce->xx->xx
   const std::shared_ptr<ge::Node> reduce_output_node = reduce_node->GetOutNodes().at(0UL);
   const auto reduce_output_asc_node = std::dynamic_pointer_cast<ge::AscNode>(reduce_output_node);
   ge::ascir_op::Store store((phase2graph.GetName() + "_" + reduce_output_asc_node->GetName() + "_store").c_str());
@@ -583,6 +596,8 @@ Status RMulticorePhase2Graph::CompletePhase2GraphPost(ReduceType &phase2graph_re
   } else {
     ge::ascir_op::Workspace workspace(store_output_node->GetName().c_str());
     workspace.x = store.y;
+    auto workspace_node = phase2graph.FindNode(store_output_node->GetName().c_str());
+    GE_CHK_STATUS_RET(DoCopyWorkspaceTensorAttr(store_node, workspace_node));
   }
   return ge::GRAPH_SUCCESS;
 }
