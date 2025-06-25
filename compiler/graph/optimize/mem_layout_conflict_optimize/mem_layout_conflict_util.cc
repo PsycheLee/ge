@@ -39,6 +39,30 @@ std::vector<OutDataAnchorPtr> GetAllInAnchorsPeer(const NodePtr &node) {
   }
   return peer_out_anchors;
 };
+
+std::vector<OutDataAnchorPtr> GetAllOutAnchors(const NodePtr &node) {
+  std::vector<OutDataAnchorPtr> out_anchors;
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    out_anchors.emplace_back(out_anchor);
+  }
+  return out_anchors;
+};
+
+// 如果out_anchor引用某个in_anchor, 再获取in_anchor的对端
+OutDataAnchorPtr GetRealOutAnchor(const OutDataAnchorPtr &out_anchor) {
+  auto real_out_anchor = out_anchor;
+  int32_t reuse_in_index = 0;
+  while (GraphUtils::IsRefFromInput(real_out_anchor, reuse_in_index)) {
+    const auto in_node = real_out_anchor->GetOwnerNodeBarePtr();
+    if ((in_node == nullptr) || (in_node->GetInDataAnchor(reuse_in_index) == nullptr) ||
+        (in_node->GetInDataAnchor(reuse_in_index)->GetPeerOutAnchor() == nullptr)) {
+      break;
+    }
+    real_out_anchor = in_node->GetInDataAnchor(reuse_in_index)->GetPeerOutAnchor();
+  }
+  return real_out_anchor;
+}
+
 // 找到第一个相同的index，如果没有找到，返回size_t最大值
 std::pair<size_t, size_t> GetFirstSameIndex(const std::vector<OutDataAnchorPtr> &a_in_peer_anchors,
                                             const std::vector<OutDataAnchorPtr> &b_in_peer_anchors) {
@@ -62,6 +86,43 @@ bool IsSubVector(const std::vector<OutDataAnchorPtr> &vec, const std::vector<Out
     }
   }
   return i == sub_vec.size();
+}
+
+bool IsSameOrPartialSame(const std::vector<OutDataAnchorPtr> &lh, const std::vector<OutDataAnchorPtr> &rh) {
+  const auto same_index_pair = GetFirstSameIndex(lh, rh);
+  size_t lh_index = same_index_pair.first;
+  size_t rh_index = same_index_pair.second;
+  if ((lh_index != 0) && (rh_index != 0U)) {
+    return false;
+  }
+  for (; rh_index < rh.size() && lh_index < lh.size(); ++rh_index, ++lh_index) {
+    if (rh[rh_index] != lh[lh_index]) {
+      return false;
+    }
+  }
+  if ((lh_index != lh.size()) && (rh_index != rh.size())) {
+    return false;
+  }
+  /*
+   * 存在交叉
+   * node_a所有输出anchor     ： anchor1 anchor2
+   * node_b所有输入anchor的对端：         anchor2 anchor1
+   */
+  if (lh_index != lh.size()) {
+    for (; lh_index < lh.size(); ++lh_index) {
+      if (std::find(rh.begin(), rh.end(), lh[lh_index]) != rh.end()) {
+        return false;
+      }
+    }
+  }
+  if (rh_index < rh.size()) {
+    for (; rh_index < rh.size(); ++rh_index) {
+      if (std::find(lh.begin(), lh.end(), rh[rh_index]) != lh.end()) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 bool IsRefFromRefData(const Node &node) {
@@ -480,6 +541,34 @@ bool MemLayoutConflictUtil::IsContinuousInputThroughRefNode(InDataAnchor *const 
   return (continuous_node_in_anchor != nullptr);
 }
 
+bool MemLayoutConflictUtil::IsContinuousOutputThroughRefNode(ge::OutDataAnchor *const out_data_anchor,
+    const bool no_padding, ge::OutDataAnchor *&continuous_node_out_anchor) {
+  GE_ASSERT_NOTNULL(out_data_anchor);
+  std::stack<OutDataAnchor *> out_data_anchor_stack;
+  out_data_anchor_stack.push(out_data_anchor);
+  continuous_node_out_anchor = nullptr;
+
+  while (!out_data_anchor_stack.empty()) {
+    const auto out_anchor = out_data_anchor_stack.top();
+    out_data_anchor_stack.pop();
+    GE_ASSERT_NOTNULL(out_anchor);
+    const auto cur_node = out_anchor->GetOwnerNodeBarePtr();
+    const auto is_continuous = no_padding ? MemLayoutConflictUtil::IsNoPaddingContinuousOutput(cur_node) :
+        MemLayoutConflictUtil::IsContinuousOutput(cur_node);
+    if (is_continuous) {
+      continuous_node_out_anchor = out_anchor;
+    }
+    int32_t reuse_in_index;
+    if (GraphUtils::IsRefFromInput(cur_node->GetOutDataAnchor(out_anchor->GetIdx()), reuse_in_index)) {
+      const auto in_anchor = cur_node->GetInDataAnchor(reuse_in_index);
+      if ((in_anchor != nullptr) && (in_anchor->GetPeerOutAnchor() != nullptr)) {
+        out_data_anchor_stack.push(in_anchor->GetPeerOutAnchor().get());
+      }
+    }
+  }
+  return (continuous_node_out_anchor != nullptr);
+}
+
 bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const Node *node) {
   GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDescBarePtr();
@@ -660,7 +749,7 @@ Status MemLayoutConflictUtil::AssignVarInsertIdentity(CheckFuncContext &context,
  *
  * 不冲突场景3：完全不一样
  * node_a所有输入anchor的对端： anchor1 anchor2 anchor3
- * node_b所有输入anchor的对端：                         anchor4 anhcor5 anhcor6
+ * node_b所有输入anchor的对端：                         anchor4 anchor5 anchor6
  *
  * 冲突的举例：
  * node_a所有输入anchor的对端： anchor1 anchor2
@@ -670,10 +759,10 @@ Status MemLayoutConflictUtil::AssignVarInsertIdentity(CheckFuncContext &context,
  * node_b所有输入anchor的对端：         anchor2         anchor4
  *
  * node_a所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：         anchor2                 anhcor5
+ * node_b所有输入anchor的对端：         anchor2                 anchor5
  *
  * node_a所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：                                 anhcor5  anchor2
+ * node_b所有输入anchor的对端：                                 anchor5  anchor2
  *
  * node_a所有输入anchor的对端：                anchor1 anchor2 anchor3 anchor4
  * node_b所有输入anchor的对端： anchor5 anchor6                anchor3 anchor4
@@ -682,9 +771,9 @@ Status MemLayoutConflictUtil::AssignVarInsertIdentity(CheckFuncContext &context,
  * 理论上并不冲突，但是当前内存分配模块只会给anchor1分配内存，长度为anchor1+anchor2, anchor3, anchor4, 并不包含anchor5。
  * 所以当前按照冲突处理
  * node_a所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
- * node_b所有输入anchor的对端：         anchor2 anchor3 anchor4 anhcor5
+ * node_b所有输入anchor的对端：         anchor2 anchor3 anchor4 anchor5
  */
-Status MemLayoutConflictUtil::IsContinuousNodeConflict(const CheckFuncContext &context, bool &has_conflict) {
+Status MemLayoutConflictUtil::IsNoPaddingContinuousNodeConflict(const CheckFuncContext &context, bool &has_conflict) {
   GE_ASSERT_NOTNULL(context.node_a.node_);
   GE_ASSERT_NOTNULL(context.node_b.node_);
   const auto a_in_peer_anchors = GetAllInAnchorsPeer(context.node_a.node_);
@@ -709,6 +798,87 @@ Status MemLayoutConflictUtil::IsContinuousNodeConflict(const CheckFuncContext &c
   }
   has_conflict = true;
   GELOGI("[MemConflict][Conflict] partial same inputs, node_a: %s, node_b:%s",
+         CheckerLog::ToStr(context.node_a).c_str(), CheckerLog::ToStr(context.node_b).c_str());
+  return SUCCESS;
+}
+
+// 如果输入是RefNode，则获取RefNode的输入
+std::vector<OutDataAnchorPtr> MemLayoutConflictUtil::GetAllRealInPeer(const NodePtr &node) {
+  std::vector<OutDataAnchorPtr> peer_out_anchors;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    if ((in_anchor != nullptr) && (in_anchor->GetPeerOutAnchor() != nullptr)) {
+      peer_out_anchors.emplace_back(GetRealOutAnchor(in_anchor->GetPeerOutAnchor()));
+    }
+  }
+  return peer_out_anchors;
+};
+/*
+ * 1 anchor1, anchor2, anchorN代表任意节点的anchor，结尾数字相同表示是同一个anchor。
+ * 2 node_a连续输出， 和node_b需要连续输入
+ * 3 node_a的输出如果连接到node_b，
+ *   需要将node_a的输出，node_b所有输入对端列表做个校验，满足以下排列的才不冲突。
+ *
+ * 不冲突的排列组合:
+ * 不冲突场景1：子集
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2 anchor3
+ *
+ * or:
+ * node_a所有输出anchor     ：         anchor2 anchor3
+ * node_b所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
+ *
+ * 不冲突场景2：完全一样
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3
+ * node_b所有输入anchor的对端： anchor1 anchor2 anchor3
+ *
+ * 不冲突场景3：部分一样
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2 anchor3 anchor4 anchor5
+ *
+ * or:
+ * node_a所有输出anchor     ：         anchor2 anchor3 anchor4 anchor5
+ * node_b所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
+ *
+ * 冲突的举例：
+ * node_a所有输出anchor     ： anchor1 anchor2
+ * node_b所有输入anchor的对端：         anchor2 anchor1
+ *
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2         anchor4
+ *
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2                 anchor5
+ *
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：                                 anchor5  anchor2
+ *
+ * node_a所有输出anchor     ：                anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端： anchor5 anchor6                anchor3 anchor4
+ */
+Status MemLayoutConflictUtil::IsContinuousOutAndInConflict(const CheckFuncContext &context, bool &has_conflict) {
+  GE_ASSERT_NOTNULL(context.node_a.node_);
+  GE_ASSERT_NOTNULL(context.node_b.node_);
+  auto continuous_out_node = context.node_a;
+  auto continuous_in_node = context.node_b;
+  if (IsContainTargetType(context.type_a, ANCHOR_ATTR_CONTINUOUS_INPUT)) {
+    continuous_out_node = context.node_b;
+    continuous_in_node = context.node_a;
+  }
+  const auto out_anchors = GetAllOutAnchors(continuous_out_node.node_);
+  const auto peer_anchors = GetAllRealInPeer(continuous_in_node.node_);
+  /*
+  * 不冲突场景1：子集
+  * 不冲突场景2：完全一样
+  * 不冲突场景3：部分一样
+  */
+  if (IsSameOrPartialSame(out_anchors, peer_anchors)) {
+    has_conflict = false;
+    GELOGI("[MemConflict] continuous subsets of continuous in/out are the same, not conflict. node_a: %s, "
+           "node_b:%s", CheckerLog::ToStr(context.node_a).c_str(), CheckerLog::ToStr(context.node_b).c_str());
+    return SUCCESS;
+  }
+  has_conflict = true;
+  GELOGI("[MemConflict][Conflict] continuous in/out are partial same, node_a: %s, node_b:%s",
          CheckerLog::ToStr(context.node_a).c_str(), CheckerLog::ToStr(context.node_b).c_str());
   return SUCCESS;
 }

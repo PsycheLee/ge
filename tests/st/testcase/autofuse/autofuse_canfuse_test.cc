@@ -50,7 +50,7 @@ class TestCanfusePass : public testing::Test {
 
     work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
-    setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+    setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env_, MMPA_MAX_PATH);
     (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env_, MMPA_MAX_PATH);
@@ -67,7 +67,7 @@ class TestCanfusePass : public testing::Test {
     ge::GetThreadLocalContext().SetSessionOption(session_options);
     gert::UnLoadDefaultSpaceRegistry();
     unsetenv("ASCEND_WORK_PATH");
-    unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+    unsetenv("AUTOFUSE_FLAGS");
     mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
     mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
   }

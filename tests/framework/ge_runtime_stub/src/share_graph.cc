@@ -10700,6 +10700,70 @@ Graph ShareGraph::BuildSwitchMergeGraphWithTwoOutputs() {
   return ToGeGraph(g1);
 }
 
+/*
+ *     data_1 data_2
+ *        \  /
+ *        scatternd
+ *           | |
+ *        netoutput
+ */
+Graph ShareGraph::BuildAtomicNodeConnectNetoutput() {
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, shape).InCnt(1).OutCnt(1).Build("data_1");
+  auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, {1}).InCnt(1).OutCnt(1).Build("data_2");
+  vector<int32_t> data_value(1 * 2 * 3 * 4, 0);
+  GeTensorDesc data_tensor_desc(GeShape(shape), FORMAT_NCHW, DT_INT32);
+  GeTensorPtr tensor = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value.data(), sizeof(int32_t));
+
+  auto scatter_nd = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+          .InCnt(2).OutCnt(2).Build("add_1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(scatter_nd)->NODE("output_1", NETOUTPUT));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(scatter_nd)->NODE("output_1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  auto node = root_graph->FindNode("add_1");
+  std::vector<int64_t> atomic_output_index{0, 1};
+  (void) ge::AttrUtils::SetListInt(node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  return graph;
+}
+
+/*
+ *     data_1 data_2
+ *        \  /
+ *        scatternd
+ *           |
+ *         ref_node
+ *           |
+ *        netoutput
+ */
+Graph ShareGraph::BuildAtomicNodeConnectNetoutputThroughRefNode() {
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, shape).InCnt(1).OutCnt(1).Build("data_1");
+  auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_BOOL, {1}).InCnt(1).OutCnt(1).Build("data_2");
+  vector<int32_t> data_value(1 * 2 * 3 * 4, 0);
+  GeTensorDesc data_tensor_desc(GeShape(shape), FORMAT_NCHW, DT_INT32);
+  GeTensorPtr tensor = make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value.data(), sizeof(int32_t));
+
+  auto scatter_nd = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+          .InCnt(2).OutCnt(2).Build("add_1");
+  auto ref_node = OP_CFG(RELU).TensorDesc(FORMAT_ND, DT_FLOAT, shape).InCnt(1).OutCnt(1).InNames({"ref"})
+                     .OutNames({"ref"}).Attr(ATTR_NAME_REFERENCE, true).Build("ref_node");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(scatter_nd)->NODE(ref_node)->NODE("output_1", NETOUTPUT));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(scatter_nd)->NODE("output_1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto root_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  auto node = root_graph->FindNode("add_1");
+  std::vector<int64_t> atomic_output_index{0, 1};
+  (void) ge::AttrUtils::SetListInt(node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  return graph;
+}
+
 ///
 ///    NetOutput
 ///         |

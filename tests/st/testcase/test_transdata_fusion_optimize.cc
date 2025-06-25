@@ -769,7 +769,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw) {
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");
@@ -830,7 +830,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw_c_pad
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");
@@ -891,7 +891,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nhwc) {
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");

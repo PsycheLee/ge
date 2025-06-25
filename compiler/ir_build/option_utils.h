@@ -21,6 +21,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/omg/omg_inner_types.h"
 #include "graph/preprocess/multi_batch_options.h"
+#include "framework/common/string_util.h"
 
 namespace ge {
 static std::set<std::string> caffe_support_input_format = {"NCHW", "ND"};
@@ -44,6 +45,14 @@ static const std::unordered_set<std::string> kConstLifecycleOptions = {"graph", 
 static const std::unordered_set<std::string> kFeatureMapRefreshOptions = {"0", "1"};
 static const std::unordered_set<std::string> kBoolOptions = {"", "true", "false"};
 static const std::unordered_set<std::string> kStateOptions = {"", "0", "1"};
+
+/*
+* @brief 获取环境变量AUTOFUSE_FLAGS中对应option的值，比如AUTOFUSE_FLAGS="--enable_autofuse=true", 
+* 那么调用GetAutofuseFlagValue("--enable_autofuse"),便会返回true字符串
+* @param option 需要解析的option的名字
+* @return 返回对应字符串的值
+*/
+std::string GetAutofuseFlagValue(const std::string &option);
 
 bool CheckDynamicBatchSizeInputShapeValid(std::map<std::string, std::vector<int64_t>> shape_map,
                                           std::string &dynamic_batch_size);

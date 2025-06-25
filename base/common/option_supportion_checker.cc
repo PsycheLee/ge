@@ -188,7 +188,8 @@ const std::set<std::string> ir_builder_global_options = {CORE_TYPE,
   OO_DEAD_CODE_ELIMINATION,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
-  configure_option::INPUT_BATCH_CPY
+  configure_option::INPUT_BATCH_CPY,
+  OPTIMIZATION_SWITCH
 };
 }  // namespace ir_option
 
@@ -461,7 +462,8 @@ const std::set<std::string> ge_init_global_options = {OPTION_GRAPH_RUN_MODE,
   OO_DEAD_CODE_ELIMINATION,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
-  configure_option::INPUT_BATCH_CPY
+  configure_option::INPUT_BATCH_CPY,
+  OPTIMIZATION_SWITCH
 };
 
 const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
@@ -694,7 +696,8 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OO_DEAD_CODE_ELIMINATION,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_VARIABLE_USE_1G_HUGE_PAGE,
-  configure_option::INPUT_BATCH_CPY
+  configure_option::INPUT_BATCH_CPY,
+  OPTIMIZATION_SWITCH
 };
 
 const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,

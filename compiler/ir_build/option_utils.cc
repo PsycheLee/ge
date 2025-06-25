@@ -907,6 +907,32 @@ int32_t CheckLogParamValidAndSetLogLevel(const std::string &log) {
   return ret;
 }
 
+std::string GetAutofuseFlagValue(const std::string &option) {
+  // 自动融合新的环境变量
+  const char_t *auto_fuse_options = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_FLAGS, auto_fuse_options);
+  if (auto_fuse_options == nullptr) {
+    GELOGI("Env variable AUTOFUSE_FLAGS is not set.");
+    return "";
+  }
+  std::vector<std::string> option_strs = ge::StringUtils::Split(std::string(auto_fuse_options), ';');
+  for (const auto &opt : option_strs) {
+    if (opt.find(option) != std::string::npos) {
+      std::vector<std::string> key_and_values = ge::StringUtils::Split(std::string(opt), '=');
+      constexpr const size_t options_key_and_value_num = 2UL;
+      GE_ASSERT_TRUE(key_and_values.size() == options_key_and_value_num,
+          "Options in env AUTOFUSE_FLAGS is invalid, which is %s", opt.c_str());
+      if (key_and_values.front() == option) {
+        GELOGI("Find option: %s in env AUTOFUSE_FLAGS, value: %s.",
+            key_and_values.front().c_str(), key_and_values.back().c_str());
+        return key_and_values.back();
+      }
+    }
+  }
+  GELOGI("Option %s is not set in env AUTOFUSE_FLAGS", option.c_str());
+  return "";
+}
+
 Status CheckInsertOpConfParamValid(const std::string &insert_op_conf) {
   if ((!insert_op_conf.empty()) &&
       (!CheckInputPathValid(insert_op_conf, "--insert_op_conf"))) {

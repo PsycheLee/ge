@@ -17,16 +17,15 @@
 
 namespace ge {
 struct CleanAddrSizeType {
+  bool operator<(const CleanAddrSizeType *other) const {
+    return mem_info < other->mem_info;
+  }
   OpMemoryType iow_type;
   int64_t index;
-  int64_t size;
-  int64_t offset;
-  uint32_t type;
-
+  CleanMemInfo mem_info;
   std::string ToString() const {
     std::stringstream ss;
-    ss << NodeTypeIndex::GetMemType(iow_type) << "[" << index << "], offset: " << offset
-        << ", size: " << size  << ", type: " << type;
+    ss << NodeTypeIndex::GetMemType(iow_type) << "[" << index << "], " << mem_info.ToStr();
     return ss.str();
   }
 };
@@ -39,14 +38,16 @@ class AtomicCleanChecker {
  private:
   Status GetMemSetAddrs(const Node *const node);
   Status GetCleanAddrs(const Node *const node, std::vector<CleanAddrSizeType> &clean_addrs) const;
-  Status GetInputCleanAddrs(const Node *const node, std::vector<CleanAddrSizeType> &clean_addrs) const;
-  Status GetOutputCleanAddrs(const Node *const node, std::vector<CleanAddrSizeType> &clean_addrs) const;
-  bool FindInMemSetOffsets(const CleanAddrSizeType &addr_size_type) const;
+  Status GetInputCleanAddrs(const Node *const node,
+                            std::vector<CleanAddrSizeType> &clean_addrs) const;
+  Status GetOutputCleanAddrs(const Node *const node, AtomicNodeCleanTypeVals &type_vals,
+                             std::vector<CleanAddrSizeType> &clean_addrs) const;
+  bool FindInMemSetOffsets(const std::vector<Node *> &memset_nodes, const CleanAddrSizeType &addr_size_type) const;
   Status GetMemType(const Node *const node, const IOType &io_type, const uint32_t index, uint32_t &mem_type) const;
-  void PrintMemSet() const;
+  void PrintMemSet(const std::vector<Node *> &memset_nodes) const;
  private:
   const GraphMemoryAssigner *const graph_memory_assigner_;
-  std::map<const Node *const, std::map<int64_t, CleanAddrSizeType>> memset_to_offset_to_clean_addr_info_;
+  std::map<const Node *const, std::set<CleanMemInfo>> memset_to_clean_infos_;
 };
 }  // namespace ge
 

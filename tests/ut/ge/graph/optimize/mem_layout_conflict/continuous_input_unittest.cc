@@ -52,20 +52,155 @@ TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousInByRef_Inse
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat2", 1}}), GRAPH_SUCCESS);
 }
+
 /*
- *  a  split              split
- *  \   / \  ==>         /     \
- *  concat  b      a identity  b
- *                  \   |    /
- *                    concat
+ *  a  split
+ *  \   / \
+ *  concat  b
  */
-TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOut_InsertIdentity_Success) {
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOut_NotInsertIdentity_Success) {
   auto graph = MemConflictShareGraph::BuildContinuousInAndContinuousOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ *  split
+ *  /   \  |  /
+ *       concat
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInHeadSameWithContinuousOutHeadGraph_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInHeadSameWithContinuousOutTailGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ *          split
+ *    \  |  /  \
+ *      concat
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInTailSameWithContinuousOutHead_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInTailSameWithContinuousOutHeadGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ * 不冲突场景1：子集
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2 anchor3
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInIsSubSetOfContinuousOut_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInIsSubSetOfContinuousOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ * 不冲突场景1：子集
+ * node_a所有输出anchor     ：         anchor2 anchor3
+ * node_b所有输入anchor的对端： anchor1 anchor2 anchor3 anchor4
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousOutIsSubSetOfContinuousIn_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousOutIsSubSetOfContinuousInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ * 不冲突场景2：完全一样
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3
+ * node_b所有输入anchor的对端： anchor1 anchor2 anchor3
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInIsTheSameAsContinuousIn_NotInsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInIsTheSameAsContinuousOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0), GRAPH_SUCCESS);
+}
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ： anchor1 anchor2
+ * node_b所有输入anchor的对端：         anchor2 anchor1
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInReverseWithContinuousOut_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInReverseWithContinuousOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+}
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ：                  anchor1 anchor2
+ * node_b所有输入anchor的对端：  anchor3 anchor2 anchor1
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInReverseWithContinuousOut2_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInReverseWithContinuousOut2Graph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+}
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2         anchor4
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOutPartialSame1_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame1Graph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat", 0}, {"concat", 1}}), GRAPH_SUCCESS);
+}
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：         anchor2                 anchor5
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOutPartialSame2_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame2Graph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat", 0}}), GRAPH_SUCCESS);
+}
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ： anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端：                                 anchor5  anchor2
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOutPartialSame3_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame3Graph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat", 1}}), GRAPH_SUCCESS);
 }
+
+/*
+ * 冲突
+ * node_a所有输出anchor     ：                anchor1 anchor2 anchor3 anchor4
+ * node_b所有输入anchor的对端： anchor5 anchor6                anchor3 anchor4
+ */
+TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInAndContinuousOutPartialSame4_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildContinuousInAndContinuousOutPartialSame4Graph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"concat", 2}, {"concat", 3}}), GRAPH_SUCCESS);
+}
+
 /*
  *   a       b          a       b
  *   /\      /\         /\      /\
