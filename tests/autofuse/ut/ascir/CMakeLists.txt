@@ -26,6 +26,7 @@ add_library(test_ascir_ut OBJECT
     reg_func/test_reg_func_isfinite.cpp
     reg_func/test_reg_func_reduce.cpp
     reg_func/test_reg_func_gather.cpp
+    reg_func/test_reg_func_erf.cpp
     code_dumper_unittest.cc
     ascir_utils_unittest.cc
 )

@@ -25,6 +25,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/cast.cpp
         ../reg_func/isfinite.cpp
         ../reg_func/default_reg_func.cpp
+        ../reg_func/erf.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE
@@ -82,6 +83,7 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/cast.cpp
     ../reg_func/isfinite.cpp
     ../reg_func/default_reg_func.cpp
+    ../reg_func/erf.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE

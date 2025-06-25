@@ -22,6 +22,7 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_cast.cpp
     reg_func/test_reg_func_isfinite.cpp
     reg_func/test_reg_func_gather.cpp
+    reg_func/test_reg_func_erf.cpp
     code_dumper/code_dumper_unittest.cc
 )
 
