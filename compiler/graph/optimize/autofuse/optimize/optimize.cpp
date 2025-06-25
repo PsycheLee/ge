@@ -489,6 +489,14 @@ static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_
   if (!has_reduce) {
     return;
   }
+  ge::AxisPtr block_axis = nullptr;
+  for (auto axis : impl_graph.GetAllAxis()) {
+    if (axis != nullptr && axis->type == ascir::Axis::Type::kAxisTypeBlockOuter) {
+      block_axis = axis;
+      break;
+    }
+  }
+
   // find reduce axis of input
   for (auto input : node->inputs()) {
     for (size_t i = 0; i < input->attr.repeats.size(); i++) {
@@ -496,11 +504,19 @@ static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_
         continue;
       }
       auto r = impl_graph.FindAxis(input->attr.axis[i]);
-      if (r != nullptr && !is_reduce_first_stage &&
-          (r->type == ascir::Axis::Type::kAxisTypeBlockOuter || r->type == ascir::Axis::Type::kAxisTypeBlockInner)) {
+      if (r == nullptr) {
         continue;
       }
-
+      if (is_reduce_first_stage) {
+        if (block_axis != nullptr &&
+            std::find(block_axis->from.begin(), block_axis->from.end(), r->id) != block_axis->from.end()) {
+          continue;
+        }
+      } else {
+        if (r->type == ascir::Axis::Type::kAxisTypeBlockOuter || r->type == ascir::Axis::Type::kAxisTypeBlockInner) {
+          continue;
+        }
+      }
       not_loop_axis.push_back(input->attr.axis[i]);
     }
   }

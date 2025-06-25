@@ -307,4 +307,19 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion) {
   EXPECT_EQ(impl_graphs.size(), 4);
   EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs), 0);
 }
+
+TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion_rcore) {
+  ge::AscGraph graph("Reduce_ARAR");
+  Construct_Reduce_ARAR(graph);
+
+  ge::AscGraph except_graph("Reduce_ARAR_1");
+  except_graph.CopyFrom(graph);
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoschedule(graph, impl_graphs, true);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 4);
+  EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs, true), 0);
+}
+
 }  // namespace optimize
