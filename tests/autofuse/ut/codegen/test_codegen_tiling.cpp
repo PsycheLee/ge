@@ -33,7 +33,17 @@ TEST_F(TestCodegenTiling, NoWorkspaceTest) {
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
 
-  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "0");
+  EXPECT_EQ(this->GenGetWorkspaceSizeFunc("AutofuseTilingData", fused_schedule_result), std::string{
+    "uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {\n"
+    "  using namespace optiling;\n"
+    "  uint32_t ws_size = 0;\n"
+    "    if (t.tiling_key == 0) {\n"
+    "      ws_size += 0;\n"
+    "    }\n"
+    "\n"
+    "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
+    "  return ws_size;\n"
+    "}\n"});
 }
 
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
@@ -78,7 +88,17 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceSymbolTest) {
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.workspace_nodes.push_back(workspace_node);
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "(512 * Ceiling((Max(0, (2 * tiling->s0 * tiling->s1)) * Rational(1 , 512))))");
+  EXPECT_EQ(this->GenGetWorkspaceSizeFunc("AutofuseTilingData", fused_schedule_result), std::string{
+    "uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {\n"
+    "  using namespace optiling;\n"
+    "  uint32_t ws_size = 0;\n"
+    "    if (t.tiling_key == 0) {\n"
+    "      ws_size += Max(0, (2 * t.s0 * t.s1));\n"
+    "    }\n"
+    "\n"
+    "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
+    "  return ws_size;\n"
+    "}\n"});
 }
 
 TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
@@ -123,7 +143,17 @@ TEST_F(TestCodegenTiling, SingleGroupWorkspaceValueTest) {
   ascir::FusedScheduledResult fused_schedule_result;
   fused_schedule_result.workspace_nodes.push_back(workspace_node);
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "1024");
+  EXPECT_EQ(this->GenGetWorkspaceSizeFunc("AutofuseTilingData", fused_schedule_result), std::string{
+    "uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {\n"
+    "  using namespace optiling;\n"
+    "  uint32_t ws_size = 0;\n"
+    "    if (t.tiling_key == 0) {\n"
+    "      ws_size += 600;\n"
+    "    }\n"
+    "\n"
+    "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
+    "  return ws_size;\n"
+    "}\n"});
 }
 
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
@@ -197,7 +227,21 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
   fused_schedule_result.workspace_nodes.push_back(workspace_node);
   fused_schedule_result.workspace_nodes.push_back(workspace1_node);
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "(512 * Ceiling((Max(0, (2 * tiling->graph0_result0_g1_tiling_data.s0 * tiling->graph0_result0_g1_tiling_data.s1)) * Rational(1 , 256))))");
+  EXPECT_EQ(this->GenGetWorkspaceSizeFunc("AutofuseTilingData", fused_schedule_result), std::string{
+    "uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {\n"
+    "  using namespace optiling;\n"
+    "  uint32_t ws_size = 0;\n"
+    "  if (t.graph0_tiling_key == 0) {\n"
+    "    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {\n"
+    "      ws_size += Max(0, (2 * t.graph0_result0_g1_tiling_data.s0 * t.graph0_result0_g1_tiling_data.s1));\n"
+    "    }\n"
+    "    if (t.graph0_result0_g1_tiling_data.tiling_key == 0) {\n"
+    "      ws_size += Max(0, (2 * t.graph0_result0_g1_tiling_data.s0 * t.graph0_result0_g1_tiling_data.s1));\n"
+    "    }\n"
+    "  }\n"
+    "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
+    "  return ws_size;\n"
+    "}\n"});
 }
 
 TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
@@ -271,7 +315,21 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceValueTest) {
   fused_schedule_result.workspace_nodes.push_back(workspace_node);
   fused_schedule_result.workspace_nodes.push_back(workspace1_node);
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
-  EXPECT_EQ(this->TilingGenWorkspaceSize(fused_schedule_result), "2048");
+  EXPECT_EQ(this->GenGetWorkspaceSizeFunc("AutofuseTilingData", fused_schedule_result), std::string{
+    "uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {\n"
+    "  using namespace optiling;\n"
+    "  uint32_t ws_size = 0;\n"
+    "  if (t.graph0_tiling_key == 0) {\n"
+    "    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {\n"
+    "      ws_size += 1024;\n"
+    "    }\n"
+    "    if (t.graph0_result0_g1_tiling_data.tiling_key == 0) {\n"
+    "      ws_size += 1000;\n"
+    "    }\n"
+    "  }\n"
+    "  ws_size = (ws_size + 512 - 1) / 512 * 512;\n"
+    "  return ws_size;\n"
+    "}\n"});
 }
 
 TEST_F(TestCodegenTiling, GenSavePGOProcess_MultiGroup) {

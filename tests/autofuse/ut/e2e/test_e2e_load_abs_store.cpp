@@ -186,6 +186,14 @@ extern "C" size_t GetTilingDataSize()
   return sizeof(AutofuseTilingData);
 }
 
+uint32_t GetWorkspaceSize(const AutofuseTilingData &t) {
+  using namespace optiling;
+  uint32_t ws_size = 0;
+
+  ws_size = (ws_size + 512 - 1) / 512 * 512;
+  return ws_size;
+}
+
 extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size)
 {
   tiling->set_block_dim(aiv_num);
@@ -194,7 +202,8 @@ extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspac
       return -1;
   }
   *blockDim = tiling->get_block_dim();
-  *workspaceSize = 17 * 1024 * 1024;
+  *workspaceSize = GetWorkspaceSize(*tiling);
+  *workspaceSize += 16 * 1024 * 1024;
 
   return 0;
 }

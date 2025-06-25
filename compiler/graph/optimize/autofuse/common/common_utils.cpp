@@ -172,7 +172,7 @@ ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspa
   }
   GELOGD("[AscgenCommon][CalculateWorkspaceSize] workspace total size[%s]",
       ge::SymbolicUtils::ToString(total_workspace_size).c_str());
-  return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
+  return total_workspace_size;
 }
 
 bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result) {

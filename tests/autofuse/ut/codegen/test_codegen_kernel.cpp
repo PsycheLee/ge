@@ -6124,8 +6124,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
 
   std::vector<ge::AscNodePtr> workspace_nodes = {workspace1, workspace2};
   auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-  EXPECT_EQ(ToString(ws_size), "(512 * Ceiling(((Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 *"
-" s3)), (2 * s0 * s1 * s2 * s3))) * Rational(1 , 512))))");
+  EXPECT_EQ(ToString(ws_size), "(Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 * s3)), (2 * s0 * s1 * s2 * s3)))");
 }
 
 TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
