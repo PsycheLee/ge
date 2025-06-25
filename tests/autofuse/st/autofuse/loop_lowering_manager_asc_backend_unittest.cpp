@@ -5046,8 +5046,8 @@ tmp4 = ascir.Data(Data_2, [])
 tmp4.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
 tmp5.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp6 = ascir.Mul(Mul_0, [tmp1, tmp3])
-tmp7 = ascir.Add(Add_0, [tmp6, tmp5])
+tmp6 = ascir.Mul(Mul_0, [tmp1, tmp5])
+tmp7 = ascir.Add(Add_0, [tmp6, tmp3])
 tmp8 = ascir.Store(Store_0, [tmp7])
 tmp8.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp9 = ascir.Output(Output_0, [tmp8])

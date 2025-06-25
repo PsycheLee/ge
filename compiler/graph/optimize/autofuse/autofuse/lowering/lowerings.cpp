@@ -2692,8 +2692,8 @@ REGISTER_LOWERING(FusedMulAddN) {
   auto x1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
   auto x2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   auto x3 = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
-  auto mul_res = loop::Mul(x1, x2);
-  auto add_res = loop::Add(mul_res, x3);
+  auto mul_res = loop::Mul(x1, x3);
+  auto add_res = loop::Add(mul_res, x2);
   loop::Store(node->GetOutDataAnchor(0), add_res);
   return GRAPH_SUCCESS;
 }

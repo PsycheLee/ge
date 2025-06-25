@@ -3043,8 +3043,8 @@ TEST_F(LoopNodeLoweringUT, FusedMulAddNLowering) {
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Load(\"data1:0\")\n"
             "tmp2 = ops.Load(\"data2:0\")\n"
-            "tmp3 = ops.Mul(tmp0, tmp1)\n"
-            "tmp4 = ops.Add(tmp3, tmp2)\n"
+            "tmp3 = ops.Mul(tmp0, tmp2)\n"
+            "tmp4 = ops.Add(tmp3, tmp1)\n"
             "tmp5 = ops.Store(\"FusedMulAddN_0:0\", tmp4)\n");
 }
 
