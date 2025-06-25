@@ -26,7 +26,20 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   }
   auto shape = shape_tensor->GetSymbolicValue();
   GE_ASSERT_NOTNULL(shape);
-
+  auto shape_size = shape->size();
+  auto in_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(in_shape);
+  auto in_dims_num = in_shape->GetDimNum();
+  GE_ASSERT_TRUE(shape_size >= in_dims_num, "tensor shape size %zu should greater than or equal input shape dim"
+                 " num %zu.", shape_size, in_dims_num);
+  auto diff = shape_size - in_dims_num;
+  for (size_t i = 0UL; i < shape_size; i++) {
+    if (i < diff) {
+      continue;
+    }
+    GE_ASSERT_TRUE(EXPECT_SYMBOL_EQ(shape->at(i), in_shape->GetDim(i - diff)) ||
+                   EXPECT_SYMBOL_EQ(in_shape->GetDim(i - diff), Symbol(1)));
+  }
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   out_shape->MutableDims() = *shape;
