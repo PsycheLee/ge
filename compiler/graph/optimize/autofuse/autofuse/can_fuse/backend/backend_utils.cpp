@@ -2271,9 +2271,8 @@ Status BackendUtils::UpdateBroadcastBeforeMerge(const NodePtr &node1, const Node
   return SUCCESS;
 }
 
-Status BackendUtils::UpdateTransposeBeforeMerge(const NodePtr &node1, const NodePtr &node2,
-                                                const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
-                                                const NodeFuseInfo &fuse_info) {
+Status BackendUtils::UpdateTransposeBeforeMerge(const NodePtr &node2, const ComputeGraphPtr &graph1,
+                                                const ComputeGraphPtr &graph2, const NodeFuseInfo &fuse_info) {
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
   NodePtr load_node;
   NodePtr store_node;
@@ -2351,7 +2350,7 @@ Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodeP
   // 为了broadcast水平和垂直合并，融合前把broadcast消除
   GE_ASSERT_SUCCESS(UpdateBroadcastBeforeMerge(node1, node2));
 
-  GE_ASSERT_SUCCESS(UpdateTransposeBeforeMerge(node1, node2, graph1, graph2, fuse_info));
+  GE_ASSERT_SUCCESS(UpdateTransposeBeforeMerge(node2, graph1, graph2, fuse_info));
 
   return SUCCESS;
 }

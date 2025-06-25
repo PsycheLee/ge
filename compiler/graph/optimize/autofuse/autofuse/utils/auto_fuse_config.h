@@ -167,7 +167,7 @@ class AutoFuseConfig {
   static AutoFuseConfig &Instance();
 
   void UpdateImprovePrecisionBlacklist(std::unordered_map<std::string, std::string> &all_flags) {
-    auto precision_blacklist = all_flags.find("--autofuse_enchance_precision_blacklist");
+    auto precision_blacklist = all_flags.find("--autofuse_enhance_precision_blacklist");
     std::unordered_set<std::string> improve_precision_blacklist;
     if (precision_blacklist != all_flags.end()) {
       improve_precision_blacklist = ReadImprovePrecisionBlacklist(precision_blacklist->second);
