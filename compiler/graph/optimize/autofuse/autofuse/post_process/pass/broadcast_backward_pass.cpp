@@ -11,6 +11,7 @@
 #include "ge_common/ge_api_error_codes.h"
 #include "post_process/post_process_util.h"
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
+#include "post_process/scheduler_adapter/adaption_fallback_load.h"
 
 namespace ge {
 namespace {
@@ -30,11 +31,15 @@ Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   return SUCCESS;
 }
 
-bool IsSingleInAndOutNode(const NodePtr &node) {
-  // 判断单输入单输出
-  auto in_data_anchor_size = node->GetAllInDataAnchorsSize();
+bool IsSingleInNode(const NodePtr &node) {
+  // 判断单输入
+  return node->GetAllInDataAnchorsSize() == 1U;
+}
+
+bool IsSingleOutNode(const NodePtr &node) {
+  // 判断单输出
   auto out_data_anchor_size = node->GetAllOutDataAnchorsSize();
-  if (in_data_anchor_size != 1U || out_data_anchor_size != 1U) {
+  if (out_data_anchor_size != 1U) {
     return false;
   }
   // 判断输出单引用
@@ -43,13 +48,266 @@ bool IsSingleInAndOutNode(const NodePtr &node) {
   return peer_in_nodes.size() == 1U;
 }
 
+bool IsSingleInAndOutNode(const NodePtr &node) {
+  // 判断单输入且单输出且输出单引用
+  return IsSingleInNode(node) && IsSingleOutNode(node);
+}
+
 bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
   // 通过判断当前节点的类型进行判断
   std::string type = next_node->GetType();
   return std::find(view_op_type.begin(), view_op_type.end(), type) != view_op_type.end();
 }
 
-bool CanBackward(const NodePtr &cur_node, const NodePtr &next_node) {
+Status ReverseCollectBrcNodes(const NodePtr &node, vector<NodePtr> &bro_nodes) {
+  NodePtr cur_node = node;
+  while (cur_node->GetType() == kBroadcastType && IsSingleInAndOutNode(cur_node)) {
+    bro_nodes.push_back(cur_node);
+    // 获取前驱节点
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
+  }
+  return SUCCESS;
+}
+
+Status GetBroAxisFromNode(const NodePtr &bro_node, int64_t &bro_axis) {
+  bro_axis = -1;
+  NodePtr pre_bro_node;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(bro_node, pre_bro_node, 0));
+  AscTensorAttr *pre_bro_output_attr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(pre_bro_node, pre_bro_output_attr));
+  auto pre_bro_repeats = pre_bro_output_attr->repeats;
+  auto pre_bro_strides = pre_bro_output_attr->strides;
+  auto pre_bro_axis = pre_bro_output_attr->axis;
+
+  AscTensorAttr *bro_output_attr;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(bro_node, bro_output_attr));
+  auto bro_repeats = bro_output_attr->repeats;
+  auto bro_strides = bro_output_attr->strides;
+  auto bro_attr_axis = bro_output_attr->axis;
+  GE_ASSERT_TRUE(pre_bro_repeats.size() == pre_bro_strides.size());
+  GE_ASSERT_TRUE(bro_attr_axis.size() == pre_bro_axis.size());
+  for (auto index = 0U; index < bro_attr_axis.size(); index++) {
+    if ((pre_bro_repeats[index] == kSymbolOne) && (pre_bro_strides[index] == kSymbolZero)) {
+      if (bro_repeats[index] != kSymbolOne) {
+        bro_axis = bro_attr_axis[index];
+        return SUCCESS;
+      }
+    }
+  }
+  GELOGW(
+      "GetBroAxisFromNode failed bro_node %s(%s), axis:%s, repeats:%s stride:%s. pre_bro_node %s(%s), axis:%s, "
+      "repeats:%s stride:%s",
+      bro_node->GetName().c_str(), bro_node->GetType().c_str(), AutofuseUtils::VectorToStr(bro_attr_axis).c_str(),
+      AutofuseUtils::VectorToStr(bro_repeats).c_str(), AutofuseUtils::VectorToStr(bro_strides).c_str(),
+      pre_bro_node->GetName().c_str(), pre_bro_node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(pre_bro_axis).c_str(), AutofuseUtils::VectorToStr(pre_bro_repeats).c_str(),
+      AutofuseUtils::VectorToStr(pre_bro_strides).c_str());
+  return FAILED;
+}
+
+Status GetBroAxises(const vector<NodePtr> &bro_nodes, vector<int64_t> &bro_axis_idx) {
+  for (const auto &bro_node : bro_nodes) {
+    int64_t bro_axis;
+    GE_ASSERT_SUCCESS(GetBroAxisFromNode(bro_node, bro_axis));
+    if (bro_axis >= 0) {
+      bro_axis_idx.push_back(bro_axis);
+    }
+  }
+  return SUCCESS;
+}
+
+Status GetBroAxisesIndex(vector<size_t> &bro_axis_idx, const vector<ge::Expression> &pre_bro_repeats,
+                         const vector<ge::Expression> &pre_bro_strides,
+                         const vector<ge::Expression> &last_bro_repeats) {
+  GE_ASSERT_TRUE(pre_bro_repeats.size() == pre_bro_strides.size());
+  GE_ASSERT_TRUE(pre_bro_repeats.size() == last_bro_repeats.size());
+  for (auto index = 0U; index < pre_bro_repeats.size(); index++) {
+    if ((pre_bro_repeats[index] == kSymbolOne) && (pre_bro_strides[index] == kSymbolZero)) {
+      if (last_bro_repeats[index] == kSymbolOne) {
+        continue;
+      }
+      bro_axis_idx.push_back(index);
+    }
+  }
+  return SUCCESS;
+}
+
+bool IsSameBroNodes(const vector<NodePtr> &bro_nodes1, const vector<NodePtr> &bro_nodes2) {
+  // 判断两个Brc列表进行的Brc动作整体是否一致
+  if (bro_nodes1.size() != bro_nodes2.size()) {
+    return false;
+  }
+  // 比较两个bro链前后是否相同
+  std::vector<int64_t> bro_axis_idx1;  // 存储Broadcast轴信息
+  std::vector<int64_t> bro_axis_idx2;
+  GetBroAxises(bro_nodes1, bro_axis_idx1);
+  GetBroAxises(bro_nodes2, bro_axis_idx2);
+  return bro_axis_idx1 == bro_axis_idx2;
+}
+
+Status RemoveAndRelinkNodeEdge(InDataAnchorPtr &bro_in_anchor, OutDataAnchorPtr &bro_out_anchor) {
+  GE_ASSERT_NOTNULL(bro_in_anchor);
+  GE_ASSERT_NOTNULL(bro_out_anchor);
+  GE_ASSERT_TRUE(!bro_out_anchor->GetPeerInDataAnchors().empty());
+  auto before_bro_out_anchor = bro_in_anchor->GetPeerOutAnchor();
+  auto after_bro_in_anchor = bro_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_ASSERT_NOTNULL(before_bro_out_anchor);
+  GE_ASSERT_NOTNULL(after_bro_in_anchor);
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(before_bro_out_anchor, bro_in_anchor));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(bro_out_anchor, after_bro_in_anchor));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(before_bro_out_anchor, after_bro_in_anchor));
+  return SUCCESS;
+}
+
+Status RemoveBroadcastOneByOne(vector<NodePtr> &bro_nodes, AscGraph &graph) {
+  for (auto &node : bro_nodes) {
+    auto bro_in_anchor = node->GetInDataAnchor(0);
+    auto bro_out_anchor = node->GetOutDataAnchor(0);
+    GE_ASSERT_SUCCESS(RemoveAndRelinkNodeEdge(bro_in_anchor, bro_out_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph), node));
+    NodeUtils::UnlinkAll(*node);
+  }
+  return SUCCESS;
+}
+
+Status RemoveBroadcasts(vector<NodePtr> &bro_nodes, AscGraph &graph) {
+  // 删除当前的Brc列表
+  auto bro_in_anchor = bro_nodes.front()->GetInDataAnchor(0);
+  auto bro_out_anchor = bro_nodes.back()->GetOutDataAnchor(0);
+  GE_ASSERT_SUCCESS(RemoveAndRelinkNodeEdge(bro_in_anchor, bro_out_anchor));
+  for (auto &node : bro_nodes) {
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(AscGraphUtils::GetComputeGraph(graph), node));
+    NodeUtils::UnlinkAll(*node);
+  }
+  return SUCCESS;
+}
+
+std::set<int64_t> FindSubSet(vector<int64_t> &bro_axis_idx1, vector<int64_t> &bro_axis_idx2) {
+  std::set<int64_t> common_elements;
+  if (bro_axis_idx1.empty() || bro_axis_idx2.empty()) {
+    return common_elements;
+  }
+  // 对两个向量进行降序排序
+  std::sort(bro_axis_idx1.begin(), bro_axis_idx1.end(), std::greater<int64_t>());
+  std::sort(bro_axis_idx2.begin(), bro_axis_idx2.end(), std::greater<int64_t>());
+  auto it1 = bro_axis_idx1.begin();
+  auto it2 = bro_axis_idx2.begin();
+  while (it1 != bro_axis_idx1.end() && it2 != bro_axis_idx2.end()) {
+    if (*it1 == *it2) {
+      common_elements.insert(*it1);
+      ++it1;
+      ++it2;
+    } else if (*it1 > *it2) {
+      ++it1;
+    } else {
+      ++it2;
+    }
+  }
+  return common_elements;
+}
+
+bool CollectSameBrcAxis(NodePtr &cur_node, NodePtr &next_node, std::vector<std::vector<NodePtr>> &bro_nodes_list,
+                        std::set<int64_t> &common_axes, std::vector<NodePtr> &origin_bro_nodes) {
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(next_node, peer_out_nodes));
+  // 判定存在可部分后移的Brc
+  for (const auto &node : peer_out_nodes) {
+    if ((cur_node != nullptr) && (node == cur_node)) {
+      // 当前分支还未后移，Brc节点没有链接到多输入节点，相关信息已经在函数外面做了维护
+      continue;
+    }
+    if (node->GetType() != kBroadcastType) {
+      // 不存在Brc节点不用判断
+      bro_nodes_list.clear();
+      common_axes.clear();
+      return false;
+    }
+    if (origin_bro_nodes.empty()) {
+      // 先收集一个基础的比较标准
+      ReverseCollectBrcNodes(node, origin_bro_nodes);
+      std::reverse(origin_bro_nodes.begin(), origin_bro_nodes.end());
+      bro_nodes_list.push_back(origin_bro_nodes);
+      continue;
+    }
+    // 存在Brc，需要比较Brc链是否子集关系
+    std::vector<NodePtr> temp_bro_nodes;
+    ReverseCollectBrcNodes(node, temp_bro_nodes);
+    std::reverse(temp_bro_nodes.begin(), temp_bro_nodes.end());
+    bro_nodes_list.push_back(temp_bro_nodes);
+
+    // 比较两个bro链前后是否包含关系
+    vector<int64_t> bro_axis_idx1;
+    vector<int64_t> bro_axis_idx2;
+    if (common_axes.empty()) {
+      GetBroAxises(origin_bro_nodes, bro_axis_idx1);
+    } else {
+      bro_axis_idx1.assign(common_axes.begin(), common_axes.end());
+    }
+    GetBroAxises(temp_bro_nodes, bro_axis_idx2);
+    std::set<int64_t> temp_common_axes = FindSubSet(bro_axis_idx1, bro_axis_idx2);
+
+    if (temp_common_axes.empty()) {
+      // 没有公共子集，证明无需后移处理
+      bro_nodes_list.clear();
+      common_axes.clear();
+      return false;
+    }
+    common_axes = temp_common_axes;
+    origin_bro_nodes =
+        origin_bro_nodes.size() < temp_bro_nodes.size() ? origin_bro_nodes : temp_bro_nodes;  // bro_nodes保持最小子集
+  }
+  return true;
+}
+
+bool IsMulInputsCanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
+                            std::set<NodePtr> &mul_input_nodes) {
+  auto in_data_anchor_size = next_node->GetAllInDataAnchorsSize();
+  if (in_data_anchor_size == 1U) {
+    // 单输入场景
+    return false;
+  }
+
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(next_node, peer_out_nodes));
+  std::vector<std::vector<NodePtr>> remove_bro_nodes_list;
+  for (const auto &node : peer_out_nodes) {
+    if (node == cur_node) {
+      // 当前节点不比较
+      continue;
+    }
+    if (node->GetType() != kBroadcastType) {
+      // 不存在Brc节点不用判断
+      return false;
+    }
+
+    // 存在Brc，需要比较Brc链是否一致
+    std::vector<NodePtr> temp_bro_nodes;
+    ReverseCollectBrcNodes(node, temp_bro_nodes);
+    std::reverse(temp_bro_nodes.begin(), temp_bro_nodes.end());
+    if (!IsSameBroNodes(bro_nodes, temp_bro_nodes)) {
+      // 记录多输入节点，用于后续部分Brc场景继续后移
+      std::vector<std::vector<NodePtr>> bro_nodes_list;
+      std::set<int64_t> common_axes;
+      std::vector<NodePtr> origin_bro_nodes;
+      origin_bro_nodes.assign(bro_nodes.begin(), bro_nodes.end());
+      bro_nodes_list.push_back(origin_bro_nodes);
+      if (CollectSameBrcAxis(cur_node, next_node, bro_nodes_list, common_axes, origin_bro_nodes)) {
+        mul_input_nodes.insert(next_node);
+      }
+      return false;
+    }
+    remove_bro_nodes_list.push_back(temp_bro_nodes);
+  }
+
+  // 循环完成证明需要删除其他分支上的bro列表
+  for (std::vector<NodePtr> &remove_nodes : remove_bro_nodes_list) {
+    RemoveBroadcasts(remove_nodes, graph);
+  }
+  return true;
+}
+
+bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nodes, AscGraph &graph,
+                 std::set<NodePtr> &mul_input_nodes) {
   if (next_node->GetType() == kStoreType) {
     // 当前节点是Store节点时不在后移
     return false;
@@ -58,13 +316,42 @@ bool CanBackward(const NodePtr &cur_node, const NodePtr &next_node) {
     // 下一节点是View类算子时不在后移
     return false;
   }
-  return IsSingleInAndOutNode(next_node);
+  if (!IsSingleOutNode(next_node)) {
+    // 下一节点多输出或者输出多引用时不在后移
+    return false;
+  }
+
+  if (!IsSingleInNode(next_node) && !IsMulInputsCanBackward(cur_node, next_node, bro_nodes, graph, mul_input_nodes)) {
+    // 多输入场景若且不存在同样的Brc节点能支持后移
+    return false;
+  }
+  return true;
 }
 
-template <typename Predicate>
-Status CollectNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> &nodes, std::vector<int64_t> &topo_list,
-                    Predicate condition) {
-  while (condition(cur_node, next_node)) {
+Status CollectBroNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> &nodes,
+                       std::vector<int64_t> &topo_list) {
+  if (IsSingleInAndOutNode(cur_node) && (cur_node->GetType() == kBroadcastType)) {
+    // Scalar场景，没有Load节点，cur_node可能已经是Brc
+    nodes.push_back(cur_node);
+    const auto &op_desc = cur_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    topo_list.push_back(op_desc->GetId());
+  }
+  while (IsSingleInAndOutNode(next_node) && (next_node->GetType() == kBroadcastType)) {
+    nodes.push_back(next_node);
+    const auto &op_desc = next_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    topo_list.push_back(op_desc->GetId());
+    cur_node = next_node;
+    GE_ASSERT_SUCCESS(GetSingleNextNode(cur_node, next_node));
+  }
+  return SUCCESS;
+}
+
+Status CollectCmpNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> &nodes,
+                       std::vector<int64_t> &topo_list, std::vector<NodePtr> &bro_nodes, AscGraph &graph,
+                       std::set<NodePtr> &mul_input_nodes) {
+  while (CanBackward(cur_node, next_node, bro_nodes, graph, mul_input_nodes)) {
     nodes.push_back(next_node);
     const auto &op_desc = next_node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -85,12 +372,20 @@ Status CollectNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> 
  * @return SUCCESS/FAILED
  */
 Status ReorderBroadcasts(std::vector<NodePtr> &compute_nodes, std::vector<NodePtr> &bro_nodes) {
-  auto before_bro_out_anchor = bro_nodes.front()->GetInDataAnchor(0)->GetPeerOutAnchor();
   auto bro_in_anchor = bro_nodes.front()->GetInDataAnchor(0);
   auto bro_out_anchor = bro_nodes.back()->GetOutDataAnchor(0);
-  auto after_comp_in_anchor = compute_nodes.back()->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0);
-  auto comp_in_anchor = compute_nodes.front()->GetInDataAnchor(0);
   auto comp_out_anchor = compute_nodes.back()->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(bro_in_anchor);
+  GE_ASSERT_NOTNULL(bro_out_anchor);
+  GE_ASSERT_NOTNULL(comp_out_anchor);
+  GE_ASSERT_TRUE(!comp_out_anchor->GetPeerInDataAnchors().empty());
+  GE_ASSERT_TRUE(!bro_out_anchor->GetPeerInDataAnchors().empty());
+  auto before_bro_out_anchor = bro_in_anchor->GetPeerOutAnchor();
+  auto after_comp_in_anchor = comp_out_anchor->GetPeerInDataAnchors().at(0);
+  auto comp_in_anchor = bro_out_anchor->GetPeerInDataAnchors().at(0);
+  GE_ASSERT_NOTNULL(before_bro_out_anchor);
+  GE_ASSERT_NOTNULL(after_comp_in_anchor);
+  GE_ASSERT_NOTNULL(comp_in_anchor);
 
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(before_bro_out_anchor, bro_in_anchor));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(bro_out_anchor, comp_in_anchor));
@@ -147,31 +442,29 @@ Status UpdateComputeNodesAscTensorAttr(std::vector<NodePtr> &bro_nodes, std::vec
   auto pre_bro_repeats = pre_bro_output_attr->repeats;
   auto pre_bro_strides = pre_bro_output_attr->strides;
   auto last_bro_repeats = last_bro_output_attr->repeats;
-
-  for (auto index = 0U; index < pre_bro_repeats.size(); index++) {
-    if ((pre_bro_repeats[index] == kSymbolOne) && (pre_bro_strides[index] == kSymbolZero)) {
-      if (last_bro_repeats[index] == kSymbolOne) {
-        continue;
-      }
-      bro_axis_idx.push_back(index);
-    }
-  }
+  GE_ASSERT_SUCCESS(GetBroAxisesIndex(bro_axis_idx, pre_bro_repeats, pre_bro_strides, last_bro_repeats));
   GELOGD("broadcast axis id:%s.", AutofuseUtils::VectorToStr(bro_axis_idx).c_str());
-
   for (const auto &compute_node : compute_nodes) {
     // 更新输出描述
     AscTensorAttr *compute_output_attr = nullptr;
     GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(compute_node, compute_output_attr));
     compute_output_attr->axis = pre_bro_axis;        // axis使用Broadcast前驱节点
     compute_output_attr->repeats = pre_bro_repeats;  // repeats使用Broadcast前驱节点
-
-    // strides需要重新计算，不可使用前驱节点（Slice场景load不连续，计算节点应为连续)
-    GE_ASSERT_SUCCESS(asc_adapt::CalculateStrides(compute_output_attr, bro_axis_idx));
+    compute_output_attr->strides = pre_bro_strides;  // Scalar场景补repeats=1，strides=0 当前补属性已补过可以直接使用
+    GE_ASSERT_TRUE(compute_output_attr->strides.size() > 0U);
+    auto it = std::find(bro_axis_idx.begin(), bro_axis_idx.end(), pre_bro_strides.size() - 1U);
+    if (it != bro_axis_idx.end()) {
+      compute_output_attr->strides[compute_output_attr->strides.size() - 1U] = kSymbolZero;
+    }
+    if (pre_bro_node->GetType() != kScalarType) {
+      // strides需要重新计算，不可使用前驱节点（Slice场景load不连续，计算节点应为连续)
+      GE_ASSERT_SUCCESS(asc_adapt::CalculateStrides(compute_output_attr, bro_axis_idx));
+    }
   }
   return SUCCESS;
 }
 
-Status UpdateBroadcastNodesDataType(vector<NodePtr> &bro_nodes, const NodePtr &last_comp_node) {
+Status UpdateBroadcastNodesDataType(std::vector<NodePtr> &bro_nodes, const NodePtr &last_comp_node) {
   const auto last_comp_opdesc = last_comp_node->GetOpDesc();
   GE_ASSERT_NOTNULL(last_comp_opdesc);
   const auto comp_output_tensor_desc = last_comp_opdesc->MutableOutputDesc(0);
@@ -214,6 +507,173 @@ Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<
 }
 
 /**
+ * 收集图上输入信息，顺序为先Data后Scalar
+ */
+void CollectInputNodes(const AscGraph &graph, std::vector<NodePtr> &input_nodes) {
+  for (const auto &input_node : graph.GetInputNodes()) {
+    input_nodes.push_back(input_node);
+  }
+  // Scalar场景需要判断其后的计算节点是否支持Scalar运算，需要后端给出支持白名单，暂不后移
+}
+
+Status RemoveBroadcasts(AscGraph &graph, std::vector<std::vector<NodePtr>> &bro_nodes_list,
+                        const std::set<int64_t> &common_axises) {
+  // 根据bro axis信息删除其中的broadcast节点
+  for (std::vector<NodePtr> &bro_nodes : bro_nodes_list) {
+    // 这里不能全部删除，得保留不可后移的部分
+    std::vector<NodePtr> remove_nodes;
+    for (auto it = bro_nodes.begin(); it != bro_nodes.end();) {
+      int64_t bro_axis;
+      GE_ASSERT_SUCCESS(GetBroAxisFromNode(*it, bro_axis));
+      if ((bro_axis != -1) && common_axises.count(bro_axis)) {
+        remove_nodes.push_back(*it);
+        it = bro_nodes.erase(it);  // 原brc列表存储剩余需要更新属性的
+      } else {
+        ++it;
+      }
+    }
+    GE_ASSERT_SUCCESS(RemoveBroadcastOneByOne(remove_nodes, graph));
+  }
+  return SUCCESS;
+}
+
+Status GetBackwardBrcNodes(const std::vector<NodePtr> &origin_bro_nodes,
+                           std::vector<NodePtr> &origin_need_move_bro_nodes, const std::set<int64_t> &common_axises) {
+  for (auto &bro_node : origin_bro_nodes) {
+    int64_t bro_axis;
+    GE_ASSERT_SUCCESS(GetBroAxisFromNode(bro_node, bro_axis));
+    if ((bro_axis != -1) && common_axises.count(bro_axis)) {
+      origin_need_move_bro_nodes.push_back(bro_node);
+    }
+  }
+  return SUCCESS;
+}
+
+Status CreateAndUpdateBroadcastNode(AscGraph &asc_graph, const NodePtr &node, NodePtr &connect_node,
+                                    asc_adapt::TensorInfo &tensor_info) {
+  const std::vector<int64_t> &broadcast_info = tensor_info.broadcast_info;
+  GE_ASSERT_TRUE(broadcast_info.size() > 0U);
+  for (auto index = 0U; index < broadcast_info.size(); index++) {
+    const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index);
+    GE_ASSERT_NOTNULL(b_node);
+
+    int32_t anchor_idx = 0;
+    GE_ASSERT_TRUE(node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size() == 1U);
+    anchor_idx = node->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetIdx();
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(b_node, connect_node, {anchor_idx}, {}));
+    GE_ASSERT_GRAPH_SUCCESS(
+        GraphUtils::AddEdge(b_node->GetOutDataAnchor(0), connect_node->GetInDataAnchor(anchor_idx)));
+
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, tensor_info.axis, tensor_info.repeats,
+                                                          tensor_info.strides, broadcast_info[index]));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, tensor_info.sched_axis));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateNodeTopoInfo(b_node, tensor_info.current_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, tensor_info.dtype));
+    tensor_info.current_topo_id--;
+    connect_node = b_node;
+  }
+  return SUCCESS;
+}
+
+Status InsertBroadcastNode(NodePtr &pre_bro_node, AscGraph &graph, std::set<int64_t> &broadcast_axis) {
+  std::vector<int64_t> broadcast_info(broadcast_axis.begin(), broadcast_axis.end());
+  asc_adapt::TensorInfo tensor_info;
+  GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(pre_bro_node, tensor_info));
+  const auto pre_bro_node_opdesc = pre_bro_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(pre_bro_node_opdesc);
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(graph, pre_bro_node, broadcast_info.size()));
+  tensor_info.current_topo_id = pre_bro_node_opdesc->GetId() + broadcast_info.size();
+  tensor_info.broadcast_info = broadcast_info;
+  NodePtr connect_node;
+  GE_ASSERT_SUCCESS(GetSingleNextNode(pre_bro_node, connect_node));
+  GE_ASSERT_SUCCESS(CreateAndUpdateBroadcastNode(graph, pre_bro_node, connect_node, tensor_info));
+  return SUCCESS;
+}
+
+Status UpdateOutputTensor(std::vector<NodePtr> &nodes, std::set<int64_t> &common_axises) {
+  for (auto &node : nodes) {
+    AscTensorAttr *compute_output_attr = nullptr;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(node, compute_output_attr));
+    auto &repeats = compute_output_attr->repeats;
+    auto &strides = compute_output_attr->strides;
+    auto &attr_axis = compute_output_attr->axis;
+    for (auto common_axis : common_axises) {
+      auto it = std::find(attr_axis.begin(), attr_axis.end(), common_axis);
+      GE_ASSERT_TRUE(it != attr_axis.end());
+      auto index = std::distance(attr_axis.begin(), it);
+      repeats[index] = kSymbolOne;
+      strides[index] = kSymbolZero;
+    }
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, attr_axis, repeats, compute_output_attr));
+  }
+  return SUCCESS;
+}
+
+/**
+ * 1.找到对应可后移的Broadcast axis轴信息集合
+ * 2.计算出后移到的位置，记录后移要更新的计算节点，记录下一次判定需要的多输入节点
+ * 3.删除各个分支上对应的Broadcast节点
+ * 4.插入Broadcast节点（包含更新Broadcast节点的outputTensor和datatype),更新插入Broadcast后的相关节点相应的topoId
+ * 5.更新计算节点outputTensor(直接刷新对应轴的strides、repeats同时刷新Bro列表 可以不考虑Brc之间的位置关系)
+ * 6.继续迭代更新下一轮可后移节点
+ */
+Status JudgePartBackward(std::set<NodePtr> &mul_input_nodes, bool &is_changed, AscGraph &graph) {
+  std::set<NodePtr> next_mul_input_nodes;
+  for (auto mul_input_node : mul_input_nodes) {
+    std::vector<std::vector<NodePtr>> bro_nodes_list;  // 记录多输入，每个输入的全量broadcast链
+    std::vector<NodePtr> origin_bro_nodes;             // 记录多输入的来源链中全量的broadcast
+    std::vector<NodePtr> origin_need_move_bro_nodes;   // 记录多输入的来源链中需要后移的broadcast
+    std::vector<NodePtr> compute_nodes;                // 记录多输入的来源链中需要后移的计算节点
+    std::set<int64_t> common_axises;                   // 存储可后移的Brc轴
+    std::vector<int64_t> topo_list;                    // 复用方法保持结构，实际无需使用
+    NodePtr peer_out_node;                             // 复用方法保持结构，实际无需使用
+    if (!CollectSameBrcAxis(peer_out_node, mul_input_node, bro_nodes_list, common_axises, origin_bro_nodes)) {
+      continue;
+    }
+    if (bro_nodes_list.empty() || origin_bro_nodes.size() > 1U) {
+      // 没有可后移的公共Brc,当前仅针对多输入中只有单个Brc场景后移动
+      GELOGI("bro_nodes_list size %zu, and same broadcast axis axis size: %zu.", bro_nodes_list.size(),
+             origin_bro_nodes.size());
+      continue;
+    }
+
+    // 收集所有可后移的Broadcast节点以及广播轴信息
+    GE_ASSERT_SUCCESS(GetBackwardBrcNodes(origin_bro_nodes, origin_need_move_bro_nodes, common_axises));
+
+    // 收集所有可后移的计算节点
+    auto cur_node = mul_input_node;
+    auto next_node = mul_input_node;
+    GE_ASSERT_SUCCESS(GetSingleNextNode(cur_node, next_node));
+    compute_nodes.push_back(mul_input_node);
+    GE_ASSERT_SUCCESS(
+        CollectCmpNodes(cur_node, next_node, compute_nodes, topo_list, origin_bro_nodes, graph, next_mul_input_nodes));
+    GELOGD("node:%s(%s), common_axes:%s, compute_nodes:%s, origin_bro_nodes:%s", mul_input_node->GetName().c_str(),
+           mul_input_node->GetType().c_str(), AutofuseUtils::SetToStr(common_axises).c_str(),
+           AutofuseUtils::VectorToStr(compute_nodes).c_str(), AutofuseUtils::VectorToStr(origin_bro_nodes).c_str());
+
+    is_changed = true;
+    // 删除所有broadcast节点
+    GE_ASSERT_SUCCESS(RemoveBroadcasts(graph, bro_nodes_list, common_axises));
+
+    // 插入Broadcast节点
+    GE_ASSERT_SUCCESS(InsertBroadcastNode(compute_nodes.back(), graph, common_axises));
+
+    // 更新brc列表和计算节点的outputTensor包含bro_nodes_list和compute_nodes
+    std::vector<NodePtr> merged_nodes;
+    for (const auto &row : bro_nodes_list) {
+      merged_nodes.insert(merged_nodes.end(), row.begin(), row.end());
+    }
+    merged_nodes.insert(merged_nodes.end(), compute_nodes.begin(), compute_nodes.end());
+    GE_ASSERT_SUCCESS(UpdateOutputTensor(merged_nodes, common_axises));
+  }
+  // 迭代下一次
+  if (!next_mul_input_nodes.empty()) {
+    return JudgePartBackward(next_mul_input_nodes, is_changed, graph);
+  }
+  return SUCCESS;
+}
+
+/**
  * Broadcast节点位置后移，目的是性能优化，减少算子计算成本：
  * 1.找到Broadcast节点链列表，如果后续节点是Store证明已经是循环外提后无需操作
  * 2.通过判断后续节点是是单输入单输出且单引用且非Store节点记录Broadcast节点列表和可后移的节点列表
@@ -222,17 +682,14 @@ Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<
  */
 Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
   bool is_changed = false;  // 记录是否产生变化，用于决定最后是否调用整图排序
-  for (const auto &input_node : graph.GetInputNodes()) {
-    if (input_node->GetType() != kDataType) {
-      // 非Data节点的Broadcast不进行后移（Scalar、Const）
-      continue;
-    }
-    std::vector<NodePtr> load_nodes;  // 获取输入节点的所有输出分支，此处列表存储Load节点列表
+  std::vector<NodePtr> input_nodes;
+  std::set<NodePtr> mul_input_nodes;  // 记录多输入节点，用于再次判断能否后移部分Brc节点
+  CollectInputNodes(graph, input_nodes);
+  for (const auto &input_node : input_nodes) {
+    std::vector<NodePtr> load_nodes;  // 获取输入节点的所有输出分支，此处列表存储Load节点列表（Scalar无Load节点）
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(input_node, load_nodes, 0));
     for (const auto &load_node : load_nodes) {
-      GE_ASSERT_TRUE(load_node->GetType() == kLoadType || load_node->GetType() == kGatherType,
-                     "node:%s(%s) is not Load or Gather node", load_node->GetName().c_str(),
-                     load_node->GetType().c_str());
+      // 注意Scalar无Load节点
       NodePtr cur_node = load_node;
       NodePtr next_node = load_node;
 
@@ -247,7 +704,7 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
         GE_ASSERT_SUCCESS(GetSingleNextNode(cur_node, next_node));
       }
 
-      // 当前节点多引用、没有Broadcast节点不做处理
+      // 当前节点多引用或没有Broadcast节点不做处理
       if (!IsSingleInAndOutNode(cur_node) || (next_node->GetType() != kBroadcastType)) {
         GELOGD("cur_node:%s(%s)`s out anchor size is %u ,next_node:%s(%s) no need backward.",
                cur_node->GetName().c_str(), cur_node->GetType().c_str(), cur_node->GetAllOutDataAnchorsSize(),
@@ -258,18 +715,16 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
       std::vector<int64_t> topo_list;      // 记录原始的Broadcast+可后移计算节点的topo id 列表
       std::vector<NodePtr> bro_nodes;      // 记录Broadcast节点列表
       std::vector<NodePtr> compute_nodes;  // 记录Broadcast可后移的计算节点列表
-      NodePtr pre_bro_node = cur_node;     // 记录后移前Broadcast的前驱节点，用于属性更新
-
+      // 记录后移前Broadcast的前驱节点，用于属性更新（Scalar场景可能无repeats等信息）
+      NodePtr pre_bro_node = (input_node->GetType() == kScalarType) ? input_node : cur_node;
       // 收集 Broadcast 节点, 当前多引用的Broadcast节点不处理
-      CollectNodes(cur_node, next_node, bro_nodes, topo_list, [](NodePtr &cur_node, NodePtr &next_node) {
-        return IsSingleInAndOutNode(next_node) && next_node->GetType() == kBroadcastType;
-      });
+      GE_ASSERT_SUCCESS(CollectBroNodes(cur_node, next_node, bro_nodes, topo_list));
 
       // 收集可后移的计算节点
-      CollectNodes(cur_node, next_node, compute_nodes, topo_list,
-                   [](NodePtr &cur_node, NodePtr &next_node) { return CanBackward(cur_node, next_node); });
+      GE_ASSERT_SUCCESS(
+          CollectCmpNodes(cur_node, next_node, compute_nodes, topo_list, bro_nodes, graph, mul_input_nodes));
 
-      GELOGI("Processing node %s(%s) with %zu Broadcast nodes and %zu compute nodes.", load_node->GetName().c_str(),
+      GELOGI("Processing node %s(%s) with %zu broadcast nodes and %zu compute nodes.", load_node->GetName().c_str(),
              load_node->GetType().c_str(), bro_nodes.size(), compute_nodes.size());
 
       // 当存在broadcast节点且后续存在可后移节点时 进行调序
@@ -279,6 +734,11 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
       is_changed = true;
       GE_ASSERT_SUCCESS(BroadcastBackwardReally(compute_nodes, bro_nodes, topo_list, pre_bro_node));
     }
+  }
+
+  if (!mul_input_nodes.empty()) {
+    // 针对Brc多输入场景，需要再判断是否存在部分Brc后移可能
+    GE_ASSERT_SUCCESS(JudgePartBackward(mul_input_nodes, is_changed, graph));
   }
   if (is_changed) {
     asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(graph));

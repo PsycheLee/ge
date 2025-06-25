@@ -73,6 +73,20 @@ class AutofuseUtils {
     return VectorToStr(*vec);
   }
 
+  template <typename T>
+  static std::string SetToStr(const std::set<T> &s) {
+    std::ostringstream oss;
+    oss << "[";
+    for (auto it = s.begin(); it != s.end(); ++it) {
+      oss << *it;
+      if (std::next(it) != s.end()) {
+        oss << ", ";
+      }
+    }
+    oss << "]";
+    return oss.str();
+  }
+
   static bool IsAutoFuseNode(const ge::OpDescPtr &op_desc) {
     // op_desc外部保证非空
     return OpTypeUtils::IsAutofuseNode(op_desc);
