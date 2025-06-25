@@ -2690,6 +2690,14 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     }
   }
 
+  void TilingCodeGenImpl::GenGetScheduleResultTail(const std::map<size_t, std::pair<std::string, std::string>> &graph_info) {
+    for (const auto &group_info : graph_info) {
+      tiling_func_.AddLine("  " + group_info.second.second + "_tiling_data.set_block_dim(0);");
+    }
+    tiling_func_.AddLine("  return false;");
+    tiling_func_.AddLine("}");
+  }
+
  void TilingCodeGenImpl::GenGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                                               const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                                               const std::map<std::string, std::set<std::string>> &hardware_map,
@@ -2740,8 +2748,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine("    }");
    tiling_func_.AddLine("    return true;");
    tiling_func_.AddLine("  }");
-   tiling_func_.AddLine("  return false;");
-   tiling_func_.AddLine("}");
+   GenGetScheduleResultTail(graph_info);
  }
 
  void TilingCodeGenImpl::GenPGOGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
