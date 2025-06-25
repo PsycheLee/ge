@@ -28,6 +28,35 @@ def generate_file(dst_dir, file_name, text):
         file.write(text)
 
 
+def get_dfx_env_result():
+    result = {}
+    # 获取环境变量AUTOFUSE_DFX_FLAGS的值
+    dfx_flags = os.getenv('AUTOFUSE_DFX_FLAGS')
+    if not dfx_flags:
+        return result
+
+    params = dfx_flags.split(';')
+    for param in params:
+        # 检查包含等号
+        if '=' in param:
+            # 分割键值对 只分割一次 避免值存在等号场景
+            key_part, value_part = param.split('=', 1)
+            # 去除key前面的--
+            key = key_part.lstrip('-')
+            result[key] = value_part
+
+    return result
+
+def get_debug_flag():
+    dfx_dict = get_dfx_env_result()
+    debug_flag = dfx_dict.get('codegen_compile_debug', "false")
+    flg = debug_flag.lower()
+    if flg == 'true':
+        return True
+    else:
+        return False
+
+
 def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str]):
     print("创建临时目录路径：", temp_dir)
     args = parse_compile_args(argv)
@@ -55,8 +84,8 @@ def jit_compile(tiling_def, host_tiling, op_kernel, argv: List[str]):
         return
 
     # 使用上下文管理器确保临时目录在结束时被删除
-    compile_debug = os.getenv('EXPERIMENTAL_AUTOFUSE_COMPILE_DEBUG', '0')
-    if compile_debug == '0':
+    compile_debug = get_debug_flag()
+    if not compile_debug:
         with tempfile.TemporaryDirectory() as temp_dir:
             compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv)
     else:

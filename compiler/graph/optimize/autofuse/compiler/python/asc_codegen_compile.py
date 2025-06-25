@@ -323,8 +323,9 @@ def asc_codegen_compile(*args, **kwargs):
         raise Exception("An error occurred autofuse compile for check kernel_meta path")
 
     kernel_name = args[-1]
-    compile_debug = os.getenv('EXPERIMENTAL_AUTOFUSE_COMPILE_DEBUG', '0')
-    if compile_debug == '0':
+    from autofuse.compile_adapter import get_debug_flag
+    compile_debug = get_debug_flag()
+    if not compile_debug:
         with tempfile.TemporaryDirectory(prefix=kernel_name, dir=kernel_meta_dir) as temp_dir:
             msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
             CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
