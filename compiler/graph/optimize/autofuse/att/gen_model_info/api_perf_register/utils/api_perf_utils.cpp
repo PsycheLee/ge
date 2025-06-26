@@ -76,9 +76,9 @@ ge::Status StoreFunc(const std::map<std::string, float> &param_map,
     Expr bk = CreateExpr(param_map.at("bk"));
     Expr bb = CreateExpr(param_map.at("bb"));
     Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
-    Expr blocklen = ge::sym::Ceiling(ge::sym::Div(dims[dims.size() - 1UL], data_type_size));
-    Expr blockcount = ge::sym::Ceiling(ge::sym::Div(accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; }), data_type_size));
-    GELOGD("Special case for store. Blocklen = [%s], Blockcount = [%s].", Str(blocklen).c_str(), Str(blockcount).c_str());
+    Expr blocklen = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size);
+    Expr blockcount = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+    GELOGD("Special case for store. Blocklen = [%s]Byte, Blockcount = [%s].", Str(blocklen).c_str(), Str(blockcount).c_str());
     Expr blockdim = CreateExpr("block_dim");
     Expr a = ak * blockdim + ab;
     Expr b = bk * blockdim + bb;

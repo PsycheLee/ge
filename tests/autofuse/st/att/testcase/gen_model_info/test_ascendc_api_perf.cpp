@@ -6043,7 +6043,7 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   auto iter = tenary_ops.find(res);
   EXPECT_TRUE(iter != tenary_ops.end());
   EXPECT_EQ(iter->second.GetTenaryOpStr(), 
-            "TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * Ceiling((Rational(17 , 4) * z6t_size))) + (8.89000034332275 * block_dim) + 96.2399978637695) * Ceiling((Rational(7 , 8) * z0z1t_size))) + 12.0900001525879), ((((((0.0189999993890524 * block_dim) + 0.100000001490116) * Ceiling((Rational(17 , 4) * z6t_size))) + (4.3600001335144 * block_dim) + 40.6180000305176) * Ceiling((Rational(7 , 8) * z0z1t_size))) + 12.0900001525879)))");
+            "TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7 * z0z1t_size) + 12.0900001525879), ((((((0.0189999993890524 * block_dim) + 0.100000001490116) * 272 * z6t_size) + (4.3600001335144 * block_dim) + 40.6180000305176) * 7 * z0z1t_size) + 12.0900001525879)))");
 }
 
 // 测试 StoreApi API 边界条件
