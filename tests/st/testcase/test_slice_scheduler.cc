@@ -178,8 +178,7 @@ void SetUp() {
   (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env_, MMPA_MAX_PATH);
   setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
   setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-  mmSetEnv("EXPERIMENTAL_ENABLE_SLICE_SCHEDULER", "1", 1); // 开启断图调度
-  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1); // 开启自动融合
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true;--experimental_enable_jit_executor_v2=true", 1); // 开启自动融合
 
 
   /*    MockForGenerateTask("AIcoreEngine", GenerateTaskForTaskWithHandle);
@@ -198,8 +197,7 @@ void TearDown() {
     mmSetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
     unsetenv("ASCEND_OPP_PATH");
     unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
-    unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
-    unsetenv("EXPERIMENTAL_ENABLE_SLICE_SCHEDULER");
+    unsetenv("AUTOFUSE_FLAGS");
 
     runtime_stub_.GetSlogStub().Clear();
     MockRuntime::Reset();

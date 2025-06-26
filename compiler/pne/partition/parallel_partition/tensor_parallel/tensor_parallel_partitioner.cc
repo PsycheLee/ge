@@ -26,7 +26,7 @@
 #include "pne/partition/parallel_partition/tensor_parallel/node_deployer.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "pne/partition/parallel_partition/parallel_option_parser.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 namespace ge {
 namespace tp {

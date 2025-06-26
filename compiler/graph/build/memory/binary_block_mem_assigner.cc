@@ -11,6 +11,7 @@
 #include <algorithm>
 #include "framework/common/debug/ge_log.h"
 #include "graph/utils/type_utils.h"
+#include "common/checker.h"
 
 namespace {
 const uint32_t kRangeCeilInterval = 2;
@@ -56,7 +57,7 @@ void BinaryBlockMemAssigner::PlanRanges(size_t range_number_limit, std::vector<s
 ///
 Status BinaryBlockMemAssigner::GetMemoryRanges(std::vector<int64_t> &range_ceils) {
   std::vector<int64_t> all_memory_size;
-  GetOutAndWorkSpaceMem(all_memory_size);
+  GE_ASSERT_SUCCESS(GetOutAndWorkSpaceMem(all_memory_size));
   if (all_memory_size.empty()) {
     GELOGW("Vector all_memory_size is empty!");
     return SUCCESS;

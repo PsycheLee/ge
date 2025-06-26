@@ -53,19 +53,19 @@ namespace aicpu {
 Status Optimizer::GetFrameworkOpType(const OpDescPtr &op_desc_ptr,
                                      string &op_type) const {
   // op_desc_ptr already check not null
-  string original_type;
-  CHECK_RES_BOOL(AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type),
+  const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+  CHECK_RES_BOOL((original_type != nullptr),
       ErrorCode::GET_ATTR_FAILED,
       AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), op_desc_ptr->GetName().c_str()))
-  if (original_type.empty()) {
+  if (original_type->empty()) {
     AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
         op_desc_ptr->GetName().c_str());
     return STR_IS_EMPTY;
   }
-  ge::OpDescUtilsEx::SetType(const_cast<OpDescPtr &>(op_desc_ptr), original_type);
-  op_type = original_type;
+  ge::OpDescUtilsEx::SetType(const_cast<OpDescPtr &>(op_desc_ptr), *original_type);
+  op_type = *original_type;
   return SUCCESS;
 }
 
@@ -152,11 +152,10 @@ Status Optimizer::OptimizeOriginalGraphJudgeInsert(
       continue;
     }
 
-    string op_attr_engine_name = "", op_attr_kernel_name = "";
-    (void) AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_ENGINE_NAME, op_attr_engine_name);
-    (void) AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_KERNEL_LIB_NAME, op_attr_kernel_name);
-    if (op_attr_engine_name == "DNN_VM_DVPP" &&
-        op_attr_kernel_name == "dvpp_ops_kernel") {
+    const string *op_attr_engine_name = AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_ENGINE_NAME);
+    const string *op_attr_kernel_name = AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_OP_SPECIFIED_KERNEL_LIB_NAME);
+    if (((op_attr_engine_name != nullptr) && (*op_attr_engine_name == "DNN_VM_DVPP")) &&
+        ((op_attr_kernel_name != nullptr) && (*op_attr_kernel_name == "dvpp_ops_kernel"))) {
       continue;
     }
 

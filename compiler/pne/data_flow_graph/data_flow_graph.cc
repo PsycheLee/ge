@@ -9,7 +9,7 @@
 
 #include "pne/data_flow_graph/data_flow_graph.h"
 #include "nlohmann/json.hpp"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/flow_graph/data_flow_attr_define.h"

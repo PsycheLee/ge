@@ -24,7 +24,7 @@
 #include "common/ge_types.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/plugin/ge_util.h"
 
 namespace ge {

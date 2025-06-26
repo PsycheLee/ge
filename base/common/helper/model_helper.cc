@@ -31,7 +31,6 @@
 #include "common/model/model_compress_manager.h"
 #include "common/host_resource_center/host_resource_serializer.h"
 #include "graph/utils/math_util.h"
-#include "common/platform_info_util.h"
 
 namespace {
 constexpr uint32_t kOriginalOmPartitionNum = 1U;
@@ -1749,7 +1748,7 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
 
   int32_t core_num = 0;
   if (!core_num_str.empty()) {
-    GE_CHK_STATUS_RET(PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(key, core_num_str, core_num));
+    GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(key, core_num_str, core_num));
   }
   if (core_num > 0 && std::to_string(core_num) == core_num_str && static_cast<uint32_t>(core_num) <= core_num_ini) {
     GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);

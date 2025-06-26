@@ -34,7 +34,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
 #include "graph/passes/feature/super_kernel_pass.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 using domi::BuildMode;
 

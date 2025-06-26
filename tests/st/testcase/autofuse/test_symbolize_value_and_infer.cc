@@ -53,7 +53,7 @@ class SymbolizeValueST : public testing::Test {
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
     MM_SYS_SET_ENV(MM_ENV_ASCEND_OPP_PATH, (ascend_install_path + "/opp").c_str(), 1, ret_);
     MM_SYS_SET_ENV(MM_ENV_LD_LIBRARY_PATH, (ascend_install_path + "/runtime/lib64").c_str(), 1, ret_);
-    MM_SYS_SET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse_, true, ret_);
+    mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
     ori_global_options_ = ge::GetThreadLocalContext().GetAllGlobalOptions();
     ori_graph_options_ = ge::GetThreadLocalContext().GetAllGraphOptions();
     ori_session_options_ = ge::GetThreadLocalContext().GetAllSessionOptions();
@@ -64,7 +64,7 @@ class SymbolizeValueST : public testing::Test {
     GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
   }
   void TearDown() override {
-    MM_SYS_UNSET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, ret_);
+    unsetenv("AUTOFUSE_FLAGS");
     if (ori_ld_path_env_ != nullptr) {
       MM_SYS_SET_ENV(MM_ENV_ASCEND_OPP_PATH, ori_opp_path_env_, 1, ret_);
     } else {

@@ -13,7 +13,6 @@
 #include "exe_graph/lowering/lowering_global_data.h"
 #include "graph/debug/ge_attr_define.h"
 #include "ge_common/util.h"
-#include "common/platform_info_util.h"
 
 namespace gert {
 namespace bg {
@@ -46,13 +45,13 @@ ValueHolderPtr AppendCoreTypeToPlatform(const ge::NodePtr &node, LoweringGlobalD
     }
 
     if (ge::AttrUtils::GetStr(op_desc, kAiCoreNum, aicore_num_str) && !aicore_num_str.empty()) {
-      if (ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(kAiCoreNum, aicore_num_str, aicore_num) != ge::SUCCESS) {
+      if (ge::CheckCoreNumValidAndConvertToInt32(kAiCoreNum, aicore_num_str, aicore_num) != ge::SUCCESS) {
         return nullptr;
       }
     }
 
     if (ge::AttrUtils::GetStr(op_desc, kVectorCoreNum, vec_core_num_str) && !vec_core_num_str.empty()) {
-      if (ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(kVectorCoreNum, vec_core_num_str, vec_core_num) != ge::SUCCESS) {
+      if (ge::CheckCoreNumValidAndConvertToInt32(kVectorCoreNum, vec_core_num_str, vec_core_num) != ge::SUCCESS) {
         return nullptr;
       }
     }

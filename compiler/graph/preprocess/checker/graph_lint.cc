@@ -10,7 +10,7 @@
 #include "graph_lint.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/omg_util.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/optimize/graph_optimize.h"
 #include "graph/debug/ge_attr_define.h"

@@ -478,15 +478,15 @@ bool TfOptimizer::IsTfDebugFusion(ge::OpDescPtr &op_desc) const {
   (void)ge::AttrUtils::GetBool(op_desc, kAttrNameTfDebug, is_tfdebug);
   AICPUE_LOGI("tfdebug get op:%s attribute, value:%d", op_desc->GetName().c_str(), is_tfdebug);
   if (is_tfdebug) {
-    string original_type;
-    if (ge::AttrUtils::GetStr(op_desc, kOriginalType, original_type) && (!original_type.empty())) {
+    const string *original_type = ge::AttrUtils::GetStr(op_desc, kOriginalType);
+    if ((original_type != nullptr) && (!(original_type->empty()))) {
       KernelInfoPtr kernel_info_ptr = TfKernelInfo::Instance();
       if (kernel_info_ptr == nullptr) {
         AICPUE_LOGE("kernel_info_ptr is nullptr");
         return false;
       }
-      if (kernel_info_ptr->IsSupportedOps(original_type)) {
-        AICPUE_LOGI("tfdebug npu support op:[%s], op type:[%s].", op_desc->GetName().c_str(), original_type.c_str());
+      if (kernel_info_ptr->IsSupportedOps(*original_type)) {
+        AICPUE_LOGI("tfdebug npu support op:[%s], op type:[%s].", op_desc->GetName().c_str(), original_type->c_str());
         return true;
       }
     }

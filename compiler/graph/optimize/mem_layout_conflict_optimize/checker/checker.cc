@@ -48,7 +48,6 @@ std::set<std::pair<AnchorAttribute, AnchorAttribute>> RegAllAbsoluteConflict() {
   RegAbsoluteSet(ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT, ANCHOR_ATTR_RTS_SPECIAL_TYPE_INPUT, absolute_conflict_set);
   RegAbsoluteSet(ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT, ANCHOR_ATTR_CONTINUOUS_INPUT, absolute_conflict_set);
 
-  RegAbsoluteSet(ANCHOR_ATTR_CONTINUOUS_INPUT, ANCHOR_ATTR_CONTINUOUS_OUTPUT, absolute_conflict_set);
   RegAbsoluteSet(ANCHOR_ATTR_CONTINUOUS_INPUT, ANCHOR_ATTR_NOPADDING_CONTINUOUS_OUTPUT, absolute_conflict_set);
 
   RegAbsoluteSet(ANCHOR_ATTR_CONTINUOUS_OUTPUT, ANCHOR_ATTR_NOPADDING_CONTINUOUS_INPUT, absolute_conflict_set);

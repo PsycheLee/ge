@@ -9,7 +9,7 @@
 
 #include "pne/data_flow_graph/convert_batch_attr_to_udf_pass.h"
 
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"

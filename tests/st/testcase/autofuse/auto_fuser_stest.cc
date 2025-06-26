@@ -32,11 +32,11 @@ namespace ge {
 class AutofuserUT : public testing::Test {
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
-    setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+    setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
   }
   void TearDown() override {
     gert::UnLoadDefaultSpaceRegistry();
-    unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+    unsetenv("AUTOFUSE_FLAGS");
   }
 };
 /*

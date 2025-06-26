@@ -608,8 +608,9 @@ TEST_F(TransopFusionOptimizeTest, test_framework_dim1_transpose_replace_squeeze_
   EXPECT_EQ(graph->GetDirectNode().size(), 7);
   auto squeeze = graph->FindNode("transpose2_replaced_Squeeze");
   auto unsqueeze = graph->FindNode("transpose2_replaced_Unsqueeze");
-  EXPECT_NE(squeeze, nullptr);
-  EXPECT_NE(unsqueeze, nullptr);
+  // 替换逻辑修改，所以该场景预期不会替换
+  EXPECT_EQ(squeeze, nullptr);
+  EXPECT_EQ(unsqueeze, nullptr);
 }
 
 /**
@@ -769,7 +770,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw) {
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");
@@ -830,7 +831,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nchw_c_pad
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");
@@ -891,7 +892,7 @@ TEST_F(TransopFusionOptimizeTest, test_transdata_transdata_fusion_5hd_nhwc) {
   std::vector<InputTensorInfo> inputs;
 
   (void)session.BuildGraph(99, inputs);
-  dlog_setlevel(3,3,3);
+  dlog_setlevel(3,3,0);
 
   CHECK_GRAPH(OptimizeStage1_2) {
     auto reshape_end = graph->FindNode("reshape1");

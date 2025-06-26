@@ -316,7 +316,7 @@ void BindStatusCodes(py::module &m) {
   m.attr("kLLMLinkBusy") = py::int_(ge::LLM_LINK_BUSY);
   m.attr("kLLMOutOfMemory") = py::int_(ge::LLM_OUT_OF_MEMORY);
   m.attr("kLLMDeviceMemError") = py::int_(ACL_ERROR_RT_DEVICE_MEM_ERROR);
-  m.attr("kLLMSuspectDeviceMemError") = py::int_(ACL_ERROR_RT_SUSPECT_DEVICE_MEM_ERROR);
+  m.attr("kLLMSuspectRemoteError") = py::int_(ACL_ERROR_RT_SUSPECT_REMOTE_ERROR);
 }
 
 void BindTensorFuncs(py::module &m) {

@@ -241,6 +241,12 @@ Status Dim1TransposeToSqueezePass::SetShapeForSymbolic(const GeTensorDescPtr &in
   return SUCCESS;
 }
 
+bool IsAllMinusOne(const std::vector<int64_t> &dims) {
+  return std::all_of(dims.begin(), dims.end(),[](int value) {
+    return value == -1;
+  });
+}
+
 bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
   // 非transpose/transposeD算子，不作处理 或
   // nano芯片上会拦截消除transpose后输入直接送给输出（无task）的场景，因此对于nano芯片暂时不做该PASS
@@ -252,7 +258,8 @@ bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
   // FE插入的transpose会存在output format和output origin format不一致情况，如NHWC和NCHW
   // 该情况下transpose不直接依赖perm进行转置，而是将输入origin shape透传至输出origin shape，在运行时根据format推导出预期的shape
   // 此时若将此类transpose替换为squeeze/unsqueeze并对shape为1的维度进行增删修改会破坏此类tranpose的运行逻辑导致最终shape不符预期，
-  // 故不作处理
+  // 存在transpose输出全-1的场景，该场景下替换为squeeze/unsqueeze会导致shape不符合预期
+  // 这些场景不作处理
   const auto op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
   auto output_tensor_desc = op_desc->GetOutputDescPtr(kTransposeOutputY);
@@ -260,7 +267,8 @@ bool Dim1TransposeToSqueezePass::ShouldIgnoreOp(const NodePtr &node) {
   GELOGD("Node %s[%s] has output origin format %s and output format %s",
         node->GetNamePtr(), node->GetTypePtr(), ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetOriginFormat()).c_str(),
         ge::TypeUtils::FormatToSerialString(output_tensor_desc->GetFormat()).c_str());
-  if (output_tensor_desc->GetFormat() != output_tensor_desc->GetOriginFormat()) {
+  const auto dims = output_tensor_desc->GetShape().GetDims();
+  if ((output_tensor_desc->GetFormat() != output_tensor_desc->GetOriginFormat()) || IsAllMinusOne(dims)) {
     return true;
   }
 

@@ -99,6 +99,42 @@ TEST(AicpuKernelInfo, CheckSupportedTransData_failed_group)
         false);
 }
 
+TEST(AicpuKernelInfo, CheckSupportedTransData_fail_01)
+{
+    OpDescPtr opDescPtr = make_shared<OpDesc>("TransData", "TransData");
+    vector<int64_t> tensorShape1 = {1, 1, 4, 68};
+    vector<int64_t> tensorShape2 = {10, 1, 16, 16};
+    GeTensorDesc tensor1(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensor2(GeShape(tensorShape2), FORMAT_FRACTAL_NZ_C0_16, DT_INT32);
+    opDescPtr->AddInputDesc("src", tensor1);
+    opDescPtr->AddOutputDesc("dst", tensor2);
+    AttrUtils::SetInt(opDescPtr, "groups", 2);
+    string unSupportedReason;
+    const map<string, string> data_types;
+    AicpuOpsKernelInfoStore aicpuOpsKernelInfoStore("DNN_VM_HOST_CPU");
+    ASSERT_EQ(
+        aicpuOpsKernelInfoStore.CheckTransDataSupported(opDescPtr, data_types, unSupportedReason),
+        false);
+}
+
+TEST(AicpuKernelInfo, CheckSupportedTransData_fail_02)
+{
+    OpDescPtr opDescPtr = make_shared<OpDesc>("TransData", "TransData");
+    vector<int64_t> tensorShape1 = {1, 1, 4, 68};
+    vector<int64_t> tensorShape2 = {10, 1, 16, 16};
+    GeTensorDesc tensor1(GeShape(tensorShape1), FORMAT_ND, DT_INT32);
+    GeTensorDesc tensor2(GeShape(tensorShape2), FORMAT_FRACTAL_NZ_C0_32, DT_INT32);
+    opDescPtr->AddInputDesc("src", tensor1);
+    opDescPtr->AddOutputDesc("dst", tensor2);
+    AttrUtils::SetInt(opDescPtr, "groups", 2);
+    string unSupportedReason;
+    const map<string, string> data_types;
+    AicpuOpsKernelInfoStore aicpuOpsKernelInfoStore("DNN_VM_HOST_CPU");
+    ASSERT_EQ(
+        aicpuOpsKernelInfoStore.CheckTransDataSupported(opDescPtr, data_types, unSupportedReason),
+        false);
+}
+
 TEST(AicpuKernelInfo, CheckSupportedTransData_failed_group_num)
 {
     OpDescPtr opDescPtr = make_shared<OpDesc>("TransData", "TransData");

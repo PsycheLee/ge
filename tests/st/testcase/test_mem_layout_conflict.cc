@@ -52,22 +52,6 @@ class MemLayoutConflictTest : public testing::Test {
   const char_t * const kEnvValue = "SET_CAPA_VALUE";
 };
 
-struct DebugLog {
-  DebugLog () {
-    dlog_setlevel(GE_MODULE_NAME, 0, 0);
-  }
-  ~DebugLog() {
-    dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  }
-};
-struct InfoLog {
-  InfoLog () {
-    dlog_setlevel(GE_MODULE_NAME, 1, 0);
-  }
-  ~InfoLog() {
-    dlog_setlevel(GE_MODULE_NAME, 3, 0);
-  }
-};
 namespace ge {
 /*
  *             data1    data2                                            data11   partitioned_call1 ┌──────────┐
@@ -1895,10 +1879,10 @@ TEST_F(MemLayoutConflictTest, ContinuousInAndContinuousOut_InsertIdentity) {
         identity_cnt++;
       }
     }
-    EXPECT_EQ(identity_cnt, 1U);
+    EXPECT_EQ(identity_cnt, 0U);
     ASSERT_NE(name_to_node["concat"], nullptr);
     ASSERT_NE(name_to_node["concat"]->GetInDataAnchor(1), nullptr);
-    EXPECT_EQ(name_to_node["concat"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    EXPECT_EQ(name_to_node["concat"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), "Split");
 
     EXPECT_EQ(name_to_node["concat"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "a");
   };
@@ -2723,7 +2707,6 @@ TEST_F(MemLayoutConflictTest, Inplace_tensor_size_not_equal) {
 * while循环可以inpalce
 */
 TEST_F(MemLayoutConflictTest, Inplace_While_Success) {
-  DebugLog log;
   auto graph = ge::MemConflictShareGraph::BuildWhileSplitGraph();
   map<AscendString, AscendString> options;
   Session session(options);

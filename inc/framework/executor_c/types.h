@@ -147,6 +147,8 @@ typedef enum {
   FORMAT_NYUV = 45,
   FORMAT_NYUV_A,
   FORMAT_NCL,
+  FORMAT_FRACTAL_NZ_C0_16,
+  FORMAT_FRACTAL_NZ_C0_32,
   // Add new formats definition here
   FORMAT_END,
   // FORMAT_MAX defines the max value of Format.

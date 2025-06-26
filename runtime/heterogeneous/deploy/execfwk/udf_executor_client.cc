@@ -83,7 +83,7 @@ Status UdfExecutorClient::PreProcess(const std::vector<deployer::SubmodelDesc> &
   GE_TIMESTAMP_START(HostUdfUntarProcess);
   GE_CHK_STATUS_RET(UdfExecutorClient::PreprocessUdfTarPackage(local_udf_saved_path, local_udf_load_path),
                     "[PreLoad][Model] Failed to pre process host udf.");
-  GE_TIMESTAMP_EVENT_END(HostUdfUntarProcess, "host udf do untar process cost");
+  GE_TIMESTAMP_EVENT_END(HostUdfUntarProcess, "host udf do untar process");
   return SUCCESS;
 }
 

@@ -241,6 +241,7 @@ const uint32_t kAicpuManualSliceNum = 1;
 
 const std::string kAicpuOpsKernelInfo = "aicpu_ascend_kernel";
 const std::string kAicpuEngine = "DNN_VM_AICPU_ASCEND";
+const std::string kHostCpuEngine = "DNN_VM_HOST_CPU";
 const std::string kTfKernelSo = "libtf_kernel.so";
 const std::string kTfFunctionName = "Run";
 const std::string kAttrNameFftsPlusCtxDef = "_ffts_plus_aicpu_ctx_def";

@@ -26,7 +26,7 @@
 #include "common/model/external_allocator_manager.h"
 #include "opt_info/ge_opt_info.h"
 #include "analyzer/analyzer.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/op/transop_util.h"
 #include "graph/ge_context.h"
 #include "graph/ge_global_options.h"

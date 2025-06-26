@@ -13,7 +13,7 @@
 #include "inc/graph/ge_context.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {

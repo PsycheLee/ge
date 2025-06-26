@@ -17,16 +17,18 @@
 #include "graph/operator_factory.h"
 #include "common/plugin/ge_util.h"
 #include "common/checker.h"
+#include "ir_build/option_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "mmpa/mmpa_api.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 
 namespace ge {
 namespace {
 constexpr char const *kCastInsertBeforeAutoFuse = "_is_insert_before_autofuse";
+constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
 
 Status InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
   size_t insert_cast_op_count = 0UL;
@@ -149,6 +151,22 @@ Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
   }
   return GRAPH_SUCCESS;
 }
+bool IsEnableAutofuse() {
+  // 兼容修改，暂时保留
+  const char_t *enable_auto_fuse = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
+  if (enable_auto_fuse != nullptr) {
+    GELOGI("Auto fuse env is enable.");
+    return true;
+  }
+
+  // 新的自动融合配置选项
+  if (GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
+    return true;
+  }
+  GELOGI("Option --enable_autofuse=true is not set in env AUTOFUSE_FLAGS, skip autofuse.");
+  return false;
+}
 }
 
 Status AutofuseOptimize::PreProcess(const ge::ComputeGraphPtr &compute_graph) const {
@@ -171,18 +189,18 @@ Status AutofuseOptimize::PostProcess(const ge::ComputeGraphPtr &compute_graph) c
 }
 
 Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) const {
-  const char_t *enable_auto_fuse = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
-  if (enable_auto_fuse == nullptr) {
-    GELOGI("Auto fuse env is not enabled, skip it.");
-    return SUCCESS;
+  if (!IsEnableAutofuse()) {
+    GELOGI("Auto fuse env is disable, skip it.");
+    return GRAPH_SUCCESS;
   }
+
   bool is_single_op_scene = false;
   ge::AttrUtils::GetBool(compute_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
   if (is_single_op_scene) {
     GELOGI("Skip auto fuse for single op scene.");
-    return SUCCESS;
+    return GRAPH_SUCCESS;
   }
+
   GE_ASSERT_SUCCESS(PreProcess(compute_graph));
   PassManager graph_pass_for_autofuse;
   GE_TRACE_START(Symbolize);
@@ -194,6 +212,6 @@ Status AutofuseOptimize::Run(const ge::ComputeGraphPtr &compute_graph, const std
 
   GE_ASSERT_SUCCESS(PostProcess(compute_graph));
   GE_DUMP(compute_graph, "After_AutoFusePass");
-  return SUCCESS;
+  return GRAPH_SUCCESS;
 }
 }

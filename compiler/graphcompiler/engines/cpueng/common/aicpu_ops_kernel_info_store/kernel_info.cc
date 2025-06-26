@@ -136,7 +136,7 @@ Status KernelInfo::GetOpInfos(map<string, aicpu::OpFullInfo> &op_infos) const {
   return SUCCESS;
 }
 
-Status KernelInfo::GetOpInfo(string &op_type, OpFullInfo &op_info) const {
+Status KernelInfo::GetOpInfo(const string &op_type, OpFullInfo &op_info) const {
   auto iter = infos_.find(op_type);
   if (iter != infos_.end()) {
     op_info = iter->second;

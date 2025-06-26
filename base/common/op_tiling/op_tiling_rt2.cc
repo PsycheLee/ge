@@ -41,9 +41,7 @@
 #include "graph/op_kernel_bin.h"
 #include "common/tbe_handle_store/kernel_store.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
-#include "common/util.h"
 #include "graph/utils/attr_utils.h"
-#include "common/platform_info_util.h"
 
 namespace optiling {
 class TilingSymbolEvalContext;
@@ -508,7 +506,7 @@ ge::graphStatus UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& re
   }
   auto core_num_str = ge::AttrUtils::GetStr(op_desc, key_op);
   if (core_num_str != nullptr && !core_num_str->empty()) {
-    GE_CHK_STATUS_RET(ge::PlatformInfoUtil::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
+    GE_CHK_STATUS_RET(ge::CheckCoreNumValidAndConvertToInt32(key_ini, *core_num_str, core_num));
     if (core_num > 0 && core_num < core_num_ini) {
       GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
       res[key_ini] = *core_num_str;

@@ -16,7 +16,7 @@
 namespace ge {
 Status NoPaddingContinuousInputAndNoPaddingContinuousInputChecker(CheckFuncContext &context) {
   bool has_conflict = false;
-  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::IsContinuousNodeConflict(context, has_conflict));
+  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::IsNoPaddingContinuousNodeConflict(context, has_conflict));
   if (!has_conflict) {
     GELOGI("[MemConflict] [%s, %s] not conflict",
            CheckerLog::ToStr(context.type_a[context.type_a_index]).c_str(),

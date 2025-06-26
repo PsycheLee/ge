@@ -237,4 +237,56 @@ TEST_F(UtestMemLayoutConflictUtil, IsConnectToContinuousInputNode_Success) {
       b->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), false, continuous_input_node));
   (void)continuous_input_node;
 }
+/*
+ *         hcom
+ *        /   \
+ *   refnode   a
+ *        \
+ *         b
+ */
+TEST_F(UtestMemLayoutConflictUtil, IsConnectToContinuousOutputNode_Success) {
+  auto graph = MemConflictShareGraph::BuildContinousOutConnectRefNodeGraph();
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  OutDataAnchor *continuous_output_node = nullptr;
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousOutputThroughRefNode(
+      b->GetInDataAnchor(0)->GetPeerOutAnchor().get(), false, continuous_output_node));
+  EXPECT_STRCASEEQ(continuous_output_node->GetOwnerNodeBarePtr()->GetName().c_str(), "hcom");
+}
+/*
+ *         split
+ *        /   \
+ *   refnode   a
+ *        \
+ *         b
+ */
+TEST_F(UtestMemLayoutConflictUtil, IsConnectToContinuousOutputNode_Success_NopaddingOut) {
+  auto graph = MemConflictShareGraph::BuildNopaddingContinousOutConnectRefNodeGraph();
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  OutDataAnchor *continuous_output_node = nullptr;
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousOutputThroughRefNode(
+      b->GetInDataAnchor(0)->GetPeerOutAnchor().get(), true, continuous_output_node));
+  EXPECT_STRCASEEQ(continuous_output_node->GetOwnerNodeBarePtr()->GetName().c_str(), "split");
+}
+
+/*
+ *    var  const
+ *     \    /
+ *     assign
+ *       |
+ *   hcombroadcast
+ *       |
+ *       a
+ *       |
+ *     netoutput
+ */
+TEST_F(UtestMemLayoutConflictUtil, GetRealInputs_Success) {
+  auto graph = MemConflictShareGraph::BuildImmutableOutAndRtsSpecailInByAssignGraph();
+  auto hcombroadcast = graph->FindNode("hcombroadcast");
+  ASSERT_NE(hcombroadcast, nullptr);
+
+  auto in_nodes = MemLayoutConflictUtil::GetAllRealInPeer(hcombroadcast);
+  ASSERT_EQ(in_nodes.size(), 1U);
+}
 } // namespace ge

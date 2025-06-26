@@ -203,7 +203,7 @@ ge::Status LLMDataDist::Impl::PullCache(int64_t cache_id,
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
     GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
-                         "[PullKvBlocks] is only supported by Decoder, current_role is %s, ",
+                         "[PullKvCache] is only supported by Decoder, current_role is %s.",
                          role_.c_str());
   return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
 }
@@ -215,7 +215,7 @@ ge::Status LLMDataDist::Impl::PullBlocks(int64_t cache_id,
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
   GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
-                         "[PullKvBlocks] is only supported by Decoder, current_role is %s, ",
+                         "[PullKvBlocks] is only supported by Decoder, current_role is %s.",
                          role_.c_str());
   GE_CHK_BOOL_RET_STATUS((pull_cache_param.src_tensor_indices.empty()) &&
                          (pull_cache_param.dst_tensor_indices.empty()),

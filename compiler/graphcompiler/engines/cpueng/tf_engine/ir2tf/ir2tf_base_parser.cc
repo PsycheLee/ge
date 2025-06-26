@@ -563,13 +563,13 @@ ge::Status Ir2tfBaseParser::GetAttrValueFromGe(const ge::Node &node,
   AICPU_CHECK_NOTNULL(op_desc_ptr);
   switch (ge_value_type) {
     case ge::GeAttrValue::ValueType::VT_STRING: {
-      std::string string_value;
-      CHECK_RES_BOOL(ge::AttrUtils::GetStr(op_desc_ptr, attr_name, string_value),
+      const std::string *string_value = ge::AttrUtils::GetStr(op_desc_ptr, attr_name);
+      CHECK_RES_BOOL((string_value != nullptr),
           ErrorCode::DATA_TYPE_UNDEFILED,
           AICPU_REPORT_CALL_ERROR(
               "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
               attr_name.c_str(), node.GetName().c_str()))
-      attr_value.set_s(string_value);
+      attr_value.set_s(*string_value);
       break;
     }
     case ge::GeAttrValue::ValueType::VT_FLOAT: {

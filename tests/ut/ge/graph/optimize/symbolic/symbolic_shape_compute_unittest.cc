@@ -35,7 +35,7 @@ class SymbolicShapeComputeUT : public testing::Test {
  public:
  protected:
   static void SetUpTestSuite() {
-    setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+    setenv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
     setenv("ASCEND_OPP_PATH", "/usr/local/Ascend/latest/opp", 1);
     dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
     auto work_path = EnvPath().GetAirBasePath() + "/output";

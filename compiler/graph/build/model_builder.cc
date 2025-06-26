@@ -18,7 +18,7 @@
 #include "graph/build/stream/dynamic_stream_allocator.h"
 #include "graph/build/stream_graph_optimizer.h"
 #include "common/omg_util.h"
-#include "common/ge_trace_wrapper.h"
+#include "common/compile_profiling/ge_trace_wrapper.h"
 #include "graph/ge_context.h"
 #include "graph/optimize/params.h"
 #include "graph/unfold/graph_unfolder.h"
