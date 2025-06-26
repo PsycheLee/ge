@@ -92,8 +92,7 @@ class AutofuseUtils {
     return OpTypeUtils::IsAutofuseNode(op_desc);
   }
 
-  static Status SerilizeAscBackend(Node *node_ptr, std::string &output, bool isHash = false,
-                                   const CounterPtr &counter = nullptr);
+  static Status SerilizeAscBackend(Node *node_ptr, std::string &output, bool isHash = false);
 
   static Status CopyGraphAndRenameNode(const ComputeGraphPtr &graph, ComputeGraphPtr &copy_graph,
                                        const CounterPtr &counter);
@@ -113,8 +112,7 @@ class AutofuseUtils {
 
   static Status GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index);
 
-  static Status RenameInputAndOutputForGraph(ComputeGraphPtr &compute_graph, const NodePtr &node,
-                                             const CounterPtr &counter);
+  static Status RenameInputAndOutputForGraph(ComputeGraphPtr &compute_graph, const NodePtr &node);
 };
 }  // namespace ge
 

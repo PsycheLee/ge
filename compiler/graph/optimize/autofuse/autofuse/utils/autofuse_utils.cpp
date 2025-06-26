@@ -27,6 +27,7 @@
 #include "ascend_graph_code_dumper.h"
 #include "graph/ge_context.h"
 #include "post_process/post_process_util.h"
+#include "autofuser.h"
 
 namespace ge {
 namespace {
@@ -203,8 +204,7 @@ NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr
   return new_node;
 }
 
-Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output, bool isHash,
-                                         const CounterPtr &counter) {
+Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output, bool isHash) {
   NodePtr node(node_ptr, [](ge::Node *) {});
   ComputeGraphPtr compute_graph;
   // 给ascbackend node创建子图
@@ -222,7 +222,7 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     GE_ASSERT_SUCCESS(
         BackendUtils::CreateSubGraphOutput(compute_graph, new_node, node->GetOutDataNodesSize(), node_output_index));
     if (isHash) {
-      GE_ASSERT_SUCCESS(RenameInputAndOutputForGraph(compute_graph, new_node, counter));
+      GE_ASSERT_SUCCESS(RenameInputAndOutputForGraph(compute_graph, new_node));
     }
   } else if (node->GetType() == kFusedAscBackendType) {
     auto fused_compute_graph = BackendUtils::GetNodeFusedComputeGraph(node);
@@ -381,11 +381,7 @@ Status ReplaceNodeNameWithTypeForAscGraph(NodePtr &node, const ComputeGraphPtr &
   GE_ASSERT_NOTNULL(origin_node);
   auto asc_graph = BackendUtils::GetNodeFusedAscGraph(origin_node);
   GE_ASSERT_NOTNULL(asc_graph);
-  // 保证名字唯一
   std::string temp_graph_shared_name = "HashCopyAscGraph";
-  if (counter) {
-    temp_graph_shared_name += "_" + std::to_string(counter->NextId());
-  }
   auto temp_graph_shared = ComGraphMakeShared<AscGraph>(temp_graph_shared_name.c_str());
   GE_ASSERT_NOTNULL(temp_graph_shared);
   temp_graph_shared->CopyFrom(*asc_graph);
@@ -409,9 +405,17 @@ Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, Compu
   copy_graph->CopyAttrsFrom(*graph);
   for (auto &node : copy_graph->GetDirectNode()) {
     if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
-      GE_ASSERT_SUCCESS(ReplaceNodeNameWithTypeForAscGraph(node, graph, counter));
-      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node,graph));
+      // AscGraph内部节点使用新的counter计数保证生成node场景复用
+      auto new_counter = ComGraphMakeShared<DefaultCounter>();
+      GE_ASSERT_NOTNULL(new_counter);
+      CounterPtr new_counter_ptr = new_counter.get();
+      GE_ASSERT_SUCCESS(ReplaceNodeNameWithTypeForAscGraph(node, graph, new_counter_ptr));
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph));
     } else if (node->GetType() == kFusedAscBackendType) {
+      // AscGraph内部节点使用新的counter计数保证生成node场景复用
+      auto new_counter = ComGraphMakeShared<DefaultCounter>();
+      GE_ASSERT_NOTNULL(new_counter);
+      CounterPtr new_counter_ptr = new_counter.get();
       auto origin_node = graph->FindNode(node->GetName());
       GE_ASSERT_NOTNULL(origin_node);
       auto fused_compute_graph = BackendUtils::GetNodeFusedComputeGraph(origin_node);
@@ -419,14 +423,11 @@ Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, Compu
       GE_ASSERT_NOTNULL(node->GetOpDesc());
       GE_ASSERT_NOTNULL(origin_node->GetOpDesc());
       node->GetOpDesc()->CopyAttrsFrom(*(origin_node->GetOpDesc()));
-      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node,graph));
-      std::string copy_fused_graph_name = "HashCopyFusedGraph";
-      if (counter) {
-        copy_fused_graph_name += "_" + std::to_string(counter->NextId());
-      }
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph));
+      std::string copy_fused_graph_name = "HashCopyFusedAscGraph";
       ComputeGraphPtr copy_fused_graph = ComGraphMakeShared<ComputeGraph>(copy_fused_graph_name.c_str());
       GE_ASSERT_NOTNULL(copy_fused_graph);
-      GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(fused_compute_graph, copy_fused_graph, counter));
+      GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(fused_compute_graph, copy_fused_graph, new_counter_ptr));
       auto fuse_attrs = BackendUtils::GetNodeAutoFuseAttr(node);
       GE_ASSERT_NOTNULL(fuse_attrs);
       fuse_attrs->SetFuseComputeGraph(copy_fused_graph);
@@ -436,19 +437,22 @@ Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, Compu
   return SUCCESS;
 }
 
-Status AutofuseUtils::RenameInputAndOutputForGraph(ComputeGraphPtr &graph, const NodePtr &node,
-                                                   const CounterPtr &counter) {
+Status AutofuseUtils::RenameInputAndOutputForGraph(ComputeGraphPtr &graph, const NodePtr &node) {
   /**
    * 找到图中输入节点和NetOutput节点，分别进行改名
    */
+  // AscGraph内部节点使用新的counter计数保证生成node场景复用
+  auto new_counter = ComGraphMakeShared<DefaultCounter>();
+  GE_ASSERT_NOTNULL(new_counter);
+  CounterPtr new_counter_ptr = new_counter.get();
   std::vector<NodePtr> peer_out_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(node, peer_out_nodes));
   for (auto &data_node : peer_out_nodes) {
-    GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(data_node, graph, counter));
+    GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(data_node, graph, new_counter_ptr));
   }
   auto netoutput_node = graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netoutput_node);
-  GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(netoutput_node, graph, counter));
+  GE_ASSERT_SUCCESS(ReplaceNodeNameWithType(netoutput_node, graph, new_counter_ptr));
   return SUCCESS;
 }
 }  // namespace ge

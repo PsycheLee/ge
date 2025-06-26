@@ -17,9 +17,6 @@
 namespace ge {
 namespace asc_adapt {
 inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
-  auto default_counter = ComGraphMakeShared<DefaultCounter>();
-  GE_ASSERT_NOTNULL(default_counter);
-  CounterPtr counter_ptr = default_counter.get();
   ComputeGraphPtr copy_graph;
   int32_t index = -1;
   for (const auto &node : graph->GetAllNodes()) {
@@ -32,7 +29,7 @@ inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
       copy_graph = ComGraphMakeShared<ComputeGraph>("HashCopyGraph");
       GE_ASSERT_NOTNULL(copy_graph);
       // hash表示需要先拷贝图替换掉名字
-      GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(graph, copy_graph, counter_ptr));
+      GE_ASSERT_SUCCESS(AutofuseUtils::CopyGraphAndRenameNode(graph, copy_graph, nullptr));
     }
     auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -52,7 +49,7 @@ inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
     auto copy_node = copy_graph->GetAllNodes().at(index);
     auto copy_node_ptr = copy_node.get();
     std::string output;
-    if (AutofuseUtils::SerilizeAscBackend(copy_node_ptr, output, true, default_counter.get()) != SUCCESS) {
+    if (AutofuseUtils::SerilizeAscBackend(copy_node_ptr, output, true) != SUCCESS) {
       GELOGE(FAILED, "node:%s(%s) hash failed.", copy_node_ptr->GetName().c_str(), copy_node_ptr->GetType().c_str());
       output = "";
     }
