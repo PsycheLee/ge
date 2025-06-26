@@ -141,36 +141,6 @@ bool FusionConfigParser::IsForbiddenClosedPass(const std::string &pass_name, con
   return false;
 }
 
-bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_name) {
-  // o3 do not need check again
-  std::string o3_opt_val = kStrTrue;
-  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO3Opt, o3_opt_val);
-  if (o3_opt_val == kStrTrue) {
-    return true;
-  }
-  // 1. if configure open, just return
-  const std::lock_guard<std::mutex> lock(default_open_mutex_);
-  if (default_open_pass_set_.count(pass_name) == 0) {
-    FE_LOGI("The fusion_pass[%s] is config on.", pass_name.c_str());
-    return true;
-  }
-  // 2. ge.option check if is open
-  bool enable_flag = true;
-  if (ge::PassOptionUtils::CheckIsPassEnabled(pass_name, enable_flag) == ge::GRAPH_SUCCESS) {
-    FE_LOGI("The fusion_pass[%s] switch is [%d] in current level.", pass_name.c_str(), enable_flag);
-    return enable_flag;
-  }
-
-  // 3. check global level
-  std::string opt_val;
-  (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
-  if (opt_val == kStrFalse) {
-    FE_LOGI("The fusion_pass[%s] is not allowed in current O1 level.", pass_name.c_str());
-    return false;
-  }
-  return true;
-}
-
 bool FusionConfigParser::CheckPassIsWhiteListControl(const std::string &pass_name,
                                                      const GraphFusionPassType &pass_type) const {
   std::string config_name = "fusion config or fusion switch file";
@@ -260,8 +230,6 @@ bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, con
 
   // 5. default pass switch is on
   FE_LOGD("The pass switch of [%s] will be on by default.", pass_name.c_str());
-  const std::lock_guard<std::mutex> lock(default_open_mutex_);
-  default_open_pass_set_.insert(pass_name);
   return true;
 }
 

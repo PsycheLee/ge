@@ -289,23 +289,3 @@ TEST_F(STestFusionConfigParser, fusion_switch_07) {
   vector<string> expect_ub_fusion_vec = {"TbeDxFixpipeFusionPass", "TbeMatmulFixPipeFusionPass"};
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
 }
-
-TEST_F(STestFusionConfigParser, fusion_switch_with_compile_level_1) {
-  FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
-  fusionConfigParserPtr->ParseFusionConfigFile();
-
-  bool ret = false;
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, true);
-
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO3Opt] = fe::kStrFalse;
-
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, true);
-
-  fusionConfigParserPtr->default_open_pass_set_.insert("DEFAULT_OPEN_PASS1");
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, false);
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
-}

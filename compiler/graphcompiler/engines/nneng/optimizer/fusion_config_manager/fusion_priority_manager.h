@@ -24,6 +24,9 @@
 #include "register/graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 
 namespace fe {
+struct FusionPassOrRule;
+struct BufferFusionInfo;
+
 const string PASS_METHOD = "PASS_METHOD";
 const string RULE_METHOD = "RULE_METHOD";
 
@@ -58,6 +61,8 @@ const std::vector<GraphFusionPassType> GRAPH_FUSION_QUANT_PASS_VEC = {
 using FusionConfigParserPtr = std::unique_ptr<FusionConfigParser>;
 using BufferFusionPassBasePtr = std::unique_ptr<BufferFusionPassBase>;
 using StringToBoolMap = std::unordered_map<std::string, bool>;
+using FusionPassOrRuleDict = std::map<size_t, std::vector<FusionPassOrRule>>;
+using BufferFusionInfoDict = std::map<size_t, std::vector<BufferFusionInfo>>;
 
 struct FusionPassOrRule {
   std::string name;
@@ -131,16 +136,14 @@ class FusionPriorityManager {
 
   BufferFusionPassBasePtr GetBufferFusionByPassName(const std::string &pass_name) const;
 
-  const std::vector<FusionPassOrRule>& GetSortedGraphFusionList(const bool is_single_scene = false) const;
-  const std::vector<BufferFusionInfo>& GetSortedBufferFusionList(const ge::ComputeGraph &graph) const;
+  const std::vector<FusionPassOrRule>& GetSortedGraphFusionList(const bool is_single_scene = false);
+  const std::vector<BufferFusionInfo>& GetSortedBufferFusionList(const ge::ComputeGraph &graph);
 
   bool GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
                              const uint64_t pass_attr = 0, const bool can_close_fusion = false) const;
 
   void GetFusionPassNameBySwitch(const std::string &pass_type, const bool &is_switch_on,
                                  std::vector<std::string> &pass_name_vec) const;
-
-  bool GetFusionSwitchInCompileLevel(const std::string &pass_name) const;
 
  private:
   Status SortGraphFusionForScene(const bool &is_single_op_scene,
@@ -181,15 +184,16 @@ class FusionPriorityManager {
 
   bool CanCloseBufferFusion(const ge::ComputeGraph& graph) const;
 
+  static size_t GetCurrentHashedKey();
+
   std::string engine_name_;
+  std::mutex fusion_pass_lock_;
   FusionRuleManagerPtr rule_manager_ptr_{nullptr};
   FusionConfigParserPtr fusion_config_parser_ptr_{nullptr};
-  bool has_graph_fusion_inited_;
-  bool has_buffer_fusion_inited_;
-  std::vector<FusionPassOrRule> sorted_graph_fusion_vec_;
-  std::vector<BufferFusionInfo> sorted_buffer_fusion_vec_;
-  std::vector<FusionPassOrRule> sorted_graph_fusion_single_scene_vec_;
-  std::vector<BufferFusionInfo> sorted_buffer_fusion_single_scene_vec_;
+  FusionPassOrRuleDict sorted_graph_fusion_vec_;
+  BufferFusionInfoDict sorted_buffer_fusion_vec_;
+  FusionPassOrRuleDict sorted_graph_fusion_single_scene_vec_;
+  BufferFusionInfoDict sorted_buffer_fusion_single_scene_vec_;
 };
 using FusionPriorityMgrPtr = std::shared_ptr<FusionPriorityManager>;
 }  // namespace fe
