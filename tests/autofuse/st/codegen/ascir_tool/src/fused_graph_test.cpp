@@ -217,13 +217,13 @@ int32_t AutofuseKernelInfo::SetKernelConfig(std::map<std::string, std::string> &
   graph_name_snake_ = src_kernel_config["graph_name"];
   kernel_config_.input_num = std::stoi(src_kernel_config["input_num"]);
   kernel_config_.output_num = std::stoi(src_kernel_config["output_num"]);
-  kernel_config_.input_shape = ParseDataShape(src_kernel_config["input_shape"]);
-  kernel_config_.output_shape = ParseDataShape(src_kernel_config["output_shape"]);
-  kernel_config_.input_data_type = ParseDataType(src_kernel_config["input_data_type"]);
-  kernel_config_.output_data_type = ParseDataType(src_kernel_config["output_data_type"]);
+  kernel_config_.input_shape = ParseDataShape(src_kernel_config["input_shapes"]);
+  kernel_config_.output_shape = ParseDataShape(src_kernel_config["output_shapes"]);
+  kernel_config_.input_data_type = ParseDataType(src_kernel_config["input_data_types"]);
+  kernel_config_.output_data_type = ParseDataType(src_kernel_config["output_data_types"]);
 
   if (kernel_config_.input_num != kernel_config_.input_shape.size()) {
-    LOG_PRINT("ERROR: imput_num[%d] != input_shape size[%d]\n.", kernel_config_.input_num, kernel_config_.input_shape.size());
+    LOG_PRINT("ERROR: input_num[%d] != input_shape size[%d]\n.", kernel_config_.input_num, kernel_config_.input_shape.size());
     return FAILED;
   }
   return SUCCESS;
