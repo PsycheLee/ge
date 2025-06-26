@@ -651,7 +651,7 @@ TEST_F(UB_FUSION_ST_AUTO_FUSION_PASS_RUNNER, multiple_reduce_fusion_03) {
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
       std::make_shared<FusionPriorityManager>(fe::AI_CORE_NAME, nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferAutoFusionFun();
-  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_ = sorted_buffer_fusion_vec;
+  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr = 
     std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, op_compiler_ptr_);
   sub_graph_optimizer_ptr->cycle_detector_ = cycle_detector;

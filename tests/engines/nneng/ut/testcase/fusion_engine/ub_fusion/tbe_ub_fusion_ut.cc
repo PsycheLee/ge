@@ -81,7 +81,7 @@ void RunUbFusion(ComputeGraphPtr model_graph, string engine_name = fe::AI_CORE_N
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
       std::make_shared<FusionPriorityManager>(engine_name, nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferFusionFun();
-  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_ = sorted_buffer_fusion_vec;
+  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   shared_ptr <BufferFusion> graph_builder(new BufferFusion(graph_comm_ptr,
                                                            fusion_priority_mgr_ptr, nullptr));
   graph_builder->SetEngineName(engine_name);

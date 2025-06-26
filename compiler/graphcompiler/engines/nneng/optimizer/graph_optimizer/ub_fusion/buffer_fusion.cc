@@ -112,9 +112,6 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
   FE_MAKE_SHARED(buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>(), return FAILED);
   buffer_fusion_optimizer->Initialize(graph);
   for (const auto &sorted_buffer_fusion_info : sorted_buffer_fusion_vec) {
-    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(sorted_buffer_fusion_info.name)) {
-      continue;
-    }
     FE_LOGD("Start buffer Fusion:%s Priority:%d.", sorted_buffer_fusion_info.name.c_str(),
             FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority));
     int32_t priority = FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority);

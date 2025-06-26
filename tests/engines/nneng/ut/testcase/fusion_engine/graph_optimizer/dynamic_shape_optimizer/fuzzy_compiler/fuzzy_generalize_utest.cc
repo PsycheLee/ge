@@ -318,7 +318,7 @@ protected:
     fusion_attr_mgr_ = std::make_shared<FusionAttrManager>(fusion_priority_mgr_ptr_);
     fe::FusionPassRegistry::PassDesc pass_desc = {SINGLE_SCENE_OPEN | FE_PASS | ALWAYS_GENERALIZE,
                                                   []() -> ::fe::GraphPass * { return new (std::nothrow) TestGeneralizationPass(); }};
-    fusion_priority_mgr_ptr_->sorted_graph_fusion_single_scene_vec_.emplace_back(
+    fusion_priority_mgr_ptr_->sorted_graph_fusion_single_scene_vec_[FusionPriorityManager::GetCurrentHashedKey()].emplace_back(
         "TestGeneralizationPass", BUILT_IN_GRAPH_PASS, "", 1, pass_desc);
     fusion_attr_mgr_->Initialize();
   }
