@@ -197,6 +197,56 @@ ComputeGraphPtr BuildGraph_mul_1To2_ScopeWrite() {
   builder.AddDataEdge(mul,0,allreduce,1);
   return builder.GetGraph();
 }
+/*                                             foo1
+ *                                              /
+ *         foo1                            identity
+ *          /                                 /
+ * const ---------           ===>    const -----------
+ *                \                               \
+ *               foo2                          identity
+ *                                                  \
+ *                                                 foo2
+ */
+ ComputeGraphPtr BuildGraph_fifo_without_subgraph() {
+   auto builder = ut::GraphBuilder("test");
+   auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
+   auto foo1 = builder.AddNode("foo1", RELU, 1,1);
+   auto foo2 = builder.AddNode("foo2", RELU, 1,1);
+   AttrUtils::SetInt(foo1->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_SPECIAL_INPUT_SIZE, 1);
+   AttrUtils::SetInt(foo2->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_SPECIAL_INPUT_SIZE, 1);
+   builder.AddDataEdge(const1, 0, foo1, 0);
+   builder.AddDataEdge(const1, 0, foo2, 0);
+   return builder.GetGraph();
+}
+/*                                             foo1
+ *                                              /
+ *         foo1                            identity
+ *          /                                 /
+ * const ---------           ===>    const -----------
+ *                \                               \
+ *                if                              if
+ */
+ComputeGraphPtr BuildGraph_fifo_with_subgraph() {
+  auto builder = ut::GraphBuilder("test");
+  auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
+  auto foo1 = builder.AddNode("foo1", RELU, 1, 1);
+  auto if_node = builder.AddNode("if", IF, 1, 0);
+
+  AttrUtils::SetInt(foo1->GetOpDesc()->MutableInputDesc(0), ATTR_NAME_SPECIAL_INPUT_SIZE, 1);
+
+  builder.AddDataEdge(const1, 0, foo1, 0);
+  builder.AddDataEdge(const1, 0, if_node, 0);
+
+  auto root_graph = builder.GetGraph();
+  string subgraph_name = "then_branch";
+  ComputeGraphPtr then_branch_graph = BuildGraph_Readonly_Subgraph(subgraph_name);
+  then_branch_graph->SetParentNode(if_node);
+  then_branch_graph->SetParentGraph(root_graph);
+  if_node->GetOpDesc()->AddSubgraphName(subgraph_name);
+  if_node->GetOpDesc()->SetSubgraphInstanceName(0, subgraph_name);
+  root_graph->AddSubgraph(subgraph_name, then_branch_graph);
+  return root_graph;
+}
 /**  
  *         partitioncall
  *        +--------------------------+
@@ -348,6 +398,30 @@ TEST(UtestGraphPassesHcclMemcpyPass, testMul_1To2_ScopeWrite) {
   auto ret = graph_optimizer.HandleMemoryRWConflict(graph);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+}
+
+TEST(UtestGraphPassesHcclMemcpyPass, testRWConflictOfFIFOWithoutSubgraph) {
+  ComputeGraphPtr graph = BuildGraph_fifo_without_subgraph();
+  EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+  GraphOptimize graph_optimizer;
+  auto ret = graph_optimizer.HandleMemoryRWConflict(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 5);
+  auto assign1 = graph->FindNode("foo1");
+  EXPECT_EQ(assign1->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  auto assign2 = graph->FindNode("foo2");
+  EXPECT_EQ(assign2->GetInDataNodes().at(0)->GetType(), IDENTITY);
+}
+
+TEST(UtestGraphPassesHcclMemcpyPass, testRWConflictOfFIFOWithSubgraph) {
+  ComputeGraphPtr graph = BuildGraph_fifo_with_subgraph();
+  EXPECT_EQ(graph->GetDirectNodesSize(), 3);
+  GraphOptimize graph_optimizer;
+  auto ret = graph_optimizer.HandleMemoryRWConflict(graph);
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 4);
+  auto assign1 = graph->FindNode("foo1");
+  EXPECT_EQ(assign1->GetInDataNodes().at(0)->GetType(), IDENTITY);
 }
 
 /*
