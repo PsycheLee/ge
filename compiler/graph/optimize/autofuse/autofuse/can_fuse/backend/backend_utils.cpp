@@ -1569,7 +1569,7 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
                                           const AxisPairSet &axis_map) {
   auto attr = GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(attr);
-  if (GetInterAttrs(attr).axis_group.y_group.empty()) {
+  if (GetInterAttrs(attr).axis_group.IsEmpty()) {
     if ((node->GetType() != kAscBackendType)) {
       GELOGD("node(%s) fusedascbackend node no axis group info.", node->GetNamePtr());
       return FAILED;
