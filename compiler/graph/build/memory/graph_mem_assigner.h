@@ -59,8 +59,10 @@ struct CleanMemInfo {
     if (memory_type != other.memory_type) {
       return memory_type < other.memory_type;
     }
-    // memory_type相同的再按offset排序
-    return offset < other.offset;
+    if (offset != other.offset) {
+      return offset < other.offset;
+    }
+    return size < other.offset;
   }
 
   bool CanMerge(const CleanMemInfo &other) const {
@@ -76,7 +78,7 @@ struct CleanMemInfo {
     size = std::max(size, other.size + other.offset - offset);
   }
   bool Contain(const CleanMemInfo &other) const {
-    if ((memory_type == other.memory_type) && (type_val == other.type_val)){
+    if ((memory_type == other.memory_type) && (type_val == other.type_val)) {
       if ((offset <= other.offset) && ((offset + size) >= (other.offset + other.size))) {
         return true;
       }
