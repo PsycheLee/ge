@@ -346,6 +346,17 @@ void RunGraphFailThenSuccess(const TaskProducerType &producer_type) {
   ASSERT_EQ(ess->GetExecuteCountByNodeNameAndKernelType("add0", "LaunchKernelWithHandle"), 1);
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+
+  auto new_model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
+  ASSERT_NE(new_model_executor, nullptr);
+  EXPECT_EQ(new_model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  g_fake_flag = 0U;
+  ASSERT_NE(new_model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(new_model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(new_model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }
 
