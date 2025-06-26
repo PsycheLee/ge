@@ -711,7 +711,7 @@ Status ConcatCOptimizeFusionPass::FeedToOpStructInfo(ge::OpDescPtr& op_desc, con
   optimize_info->slice_output_shape = concat_outputs_shape;
   SetStridedInfoToNode(op_desc, optimize_info, kConcatCOptimizeInfoPtr, kConcatCOptimizeInfoStr);
   (void)ge::AttrUtils::SetBool(op_desc, NEED_RE_PRECOMPILE, true);
-  FE_LOGD("Op[%s] set ext_attr ATTR_NAME_CONCAT_C_OPTIMIZE successfully.", op_desc->GetName().c_str());
+  FE_LOGD("Op[%s] set ext_attr ATTR_NAME_CONCAT_C_OPTIMIZE successfully", op_desc->GetName().c_str());
   return fe::SUCCESS;
 }
 
@@ -719,10 +719,10 @@ Status ConcatCOptimizeFusionPass::SetStrideWriteInfoForInputs(const ge::NodePtr 
                                                               bool &concat_c_optimize_flag) const {
   std::string node_name = concat_node->GetName();
   if (!concat_c_optimize_flag) {
-    FE_LOGD("Node:[%s] cannot do c-axis optimize, turn to next one.", node_name.c_str());
+    FE_LOGD("Node:[%s] cannot do c-axis optimize, turn to next one", node_name.c_str());
     return fe::FAILED;
   }
-  FE_LOGD("Node:[%s] begin to set slice info.", node_name.c_str());
+  FE_LOGD("Node:[%s] begin to set slice info", node_name.c_str());
 
   ge::NodePtr peer_node = nullptr;
   ge::OpDescPtr peer_op_desc = nullptr;
@@ -750,9 +750,9 @@ Status ConcatCOptimizeFusionPass::SetStrideWriteInfoForInputs(const ge::NodePtr 
       return fe::FAILED;
     }
   }
-  FE_LOGD("Concat node[%s] set strideWrite info successfully.", node_name.c_str());
+  FE_LOGD("Concat node[%s] set strideWrite info successfully", node_name.c_str());
   return fe::SUCCESS;
 }
-REG_PASS("ConcatCOptimizeFusionPass", BUILT_IN_AFTER_BUFFER_OPTIMIZE,
+REG_PASS("ConcatCOptimize", BUILT_IN_AFTER_BUFFER_OPTIMIZE,
          ConcatCOptimizeFusionPass, FE_PASS);
 }
