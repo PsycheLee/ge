@@ -44,7 +44,7 @@ Status ExecutionOrder::FirstPoint(const std::vector<GeTensor> &inputs, Execution
 ExecutionPoint* ExecutionOrder::GetFirstPoint() {
   std::lock_guard<std::mutex> locker(mutex_);
   if (!slice_graphs_.empty()) {
-    return slice_graphs_[0].get();;
+    return slice_graphs_[0].get();
   }
   return nullptr;
 }
