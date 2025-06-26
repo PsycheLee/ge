@@ -68,25 +68,21 @@ Status TransposeApiCall::CodeGenGetTransposeType(const Tensor &inputs, const Ten
   }
 
   /* 将permute Tensor转化为TransposeType */
-  if (IsTranposeType10(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY;
-  } else if (IsTranposeType102(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_102;
-  } else if (IsTranposeType210(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_210;
-  } else if (IsTranposeType0213(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_0213;
-  } else if (IsTranposeType2103(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_2103;
-  } else if (IsTranposeType0321(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_0321;
-  } else if (IsTranposeType021(output_vectorized_axis)) {
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_ND2ND_021;
-  } else{
-      transpose_type = AutoFuseTransposeType::TRANSPOSE_INVALID;
-      GELOGE(ge::FAILED, "Transpose convert permute to transposetype failed, sizes = %d, %d_%d_%d_%d\n",
+  PermuteParam permute_param;
+  auto it = PERMUTATION_TABLE.find(output_vectorized_axis);
+  if (it != PERMUTATION_TABLE.end()) {
+    permute_param = it->second;
+    transpose_type = permute_param.true_transpose_type;
+  } else {
+    transpose_type = AutoFuseTransposeType::TRANSPOSE_INVALID;
+    std::ostringstream oss;
+    for (size_t i = 0; i < output_vectorized_axis.size(); ++i) {
+      if (i != 0) oss << ", ";
+      oss << output_vectorized_axis[i];
+    }
+    GELOGE(ge::FAILED, "Transpose convert permute to transposetype failed, sizes = %d, %d_%d_%d_%d\n",
            output_vectorized_axis.size(), output_vectorized_axis[Axis_0], output_vectorized_axis[Axis_1], output_vectorized_axis[Axis_2], output_vectorized_axis[Axis_3]);
-      return ge::FAILED;
+    return ge::FAILED;
   }
   return ge::SUCCESS;
 }

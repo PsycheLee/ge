@@ -287,7 +287,7 @@ ge::Status GetConfusionTransposeTilingDefine([[maybe_unused]] const std::string 
 }
 
 AutoFuseTransposeType ConvertPermuteToTransposeType(ge::AscTensorAttr &input_tensor_attr,
-                                                    ge::AscTensorAttr &output_tensor_attr) {
+                                                    ge::AscTensorAttr &output_tensor_attr, PermuteParam &permute_param) {
   std::vector<uint32_t> output_vectorized_axis;
   const auto &input_axes = input_tensor_attr.vectorized_axis;
   const auto &output_axes = output_tensor_attr.vectorized_axis;
@@ -299,80 +299,81 @@ AutoFuseTransposeType ConvertPermuteToTransposeType(ge::AscTensorAttr &input_ten
       output_vectorized_axis.emplace_back(static_cast<uint32_t>(pos - input_axes.begin()));
     }
   }
-
-  /* 定义轴排列模式匹配常量 */
-  const std::vector<uint32_t> kTranspose2D = {1, 0};
-  const std::vector<uint32_t> kTranspose102 = {1, 0, 2};
-  const std::vector<uint32_t> kTranspose021 = {0, 2, 1};
-  const std::vector<uint32_t> kTranspose210 = {2, 1, 0};
-  const std::vector<uint32_t> kTranspose0213 = {0, 2, 1, 3};
-  const std::vector<uint32_t> kTranspose2103 = {2, 1, 0, 3};
-  const std::vector<uint32_t> kTranspose0321 = {0, 3, 2, 1};
-
-  /* 模式匹配 */
-    if (output_vectorized_axis == kTranspose2D) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY;
-    } else if (output_vectorized_axis == kTranspose102) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_102;
-    } else if (output_vectorized_axis == kTranspose021) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_021;
-    } else if (output_vectorized_axis == kTranspose210) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_210;
-    } else if (output_vectorized_axis == kTranspose0213) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_0213;
-    } else if (output_vectorized_axis == kTranspose2103) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_2103;
-    } else if (output_vectorized_axis == kTranspose0321) {
-      return AutoFuseTransposeType::TRANSPOSE_ND2ND_0321;
-    } else {
-      std::ostringstream oss;
-      for (size_t i = 0; i < output_vectorized_axis.size(); ++i) {
-        if (i != 0) oss << ", ";
-        oss << output_vectorized_axis[i];
-      }
-      GELOGI("Unsupported transpose pattern. Axes count: %zu, pattern: [%s]",
-             output_vectorized_axis.size(), oss.str().c_str());
-      return AutoFuseTransposeType::TRANSPOSE_INVALID;
+  auto it = PERMUTATION_TABLE.find(output_vectorized_axis);
+  if (it != PERMUTATION_TABLE.end()) {
+    permute_param = it->second;
+    return permute_param.true_transpose_type;
+  } else {
+    std::ostringstream oss;
+    for (size_t i = 0; i < output_vectorized_axis.size(); ++i) {
+      if (i != 0) oss << ", ";
+      oss << output_vectorized_axis[i];
     }
+    GELOGI("Unsupported transpose pattern. Axes count: %zu, pattern: [%s]",
+           output_vectorized_axis.size(), oss.str().c_str());
+    return AutoFuseTransposeType::TRANSPOSE_INVALID;
+  }
 }
 
-ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::string &shape_code) {
-  std::vector<size_t> indices;
-  indices.reserve(input_tensor_attr.vectorized_axis.size());
+std::vector<string> CreateShapeString(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::vector<size_t> indices) {
+  std::map<ge::AxisId, ge::AxisPtr> axis_id_to_axis;
+  std::vector<ge::AxisPtr> asis_ptrs;
+  std::vector<string> shapeString;
+  asis_ptrs = graph.GetAllAxis();
+  for (const auto &axis_ptr: asis_ptrs) {
+    axis_id_to_axis[axis_ptr->id] = axis_ptr;
+  }
+  for (size_t index : indices) {
+    auto &aixs_id = input_tensor_attr.axis[index];
+    auto axis_ptr = axis_id_to_axis[aixs_id];
+    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal) {
+      shapeString.emplace_back(std::string(axis_ptr->size.Str().get()));
+    } else {
+      shapeString.emplace_back("tiling_data.get_" + std::string(input_tensor_attr.repeats[index].Serialize().get()) + "()");
+    }
+  }
+  return shapeString;
+}
 
-  for (int64_t val : input_tensor_attr.vectorized_axis) {
+ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::string &shape_code, PermuteParam &permute_param) {
+  std::vector<size_t> indices;
+  std::vector<int32_t> merge_flags;
+  size_t axis_num = input_tensor_attr.vectorized_axis.size();
+  indices.reserve(axis_num);
+  merge_flags.reserve(axis_num);
+  for (size_t i = 0; i < axis_num; i++) {
+    merge_flags.push_back(-1); // 初始化merge_flags = -1, -1表示该axis未参与合轴
+  }
+  auto merge_axis = permute_param.potential_axis_idx;
+  for (size_t i = 0; i < axis_num; i++) {
+    int64_t val = input_tensor_attr.vectorized_axis[i];
     auto it = std::find(input_tensor_attr.axis.begin(), input_tensor_attr.axis.end(), val);
     if (it == input_tensor_attr.axis.end()) {
       return ge::FAILED;
     }
     indices.push_back(std::distance(input_tensor_attr.axis.begin(), it));
+    for (size_t group_idx = 0; group_idx < merge_axis.size(); group_idx++) {
+      auto axis_it = std::find(merge_axis[group_idx].begin(), merge_axis[group_idx].end(), val);
+      if (axis_it != merge_axis[group_idx].end()) {
+        merge_flags[i] = group_idx;
+      }
+    }
   }
-
-  std::map<ge::AxisId, ge::AxisPtr> axis_id_to_axis;
-  std::vector<ge::AxisPtr> asis_ptrs;
-  asis_ptrs = graph.GetAllAxis();
-  for (const auto &axis_ptr: asis_ptrs) {
-    axis_id_to_axis[axis_ptr->id] = axis_ptr;
-  }
-
+  vector<string> shapeString = CreateShapeString(input_tensor_attr, graph, indices);
   std::string dims_str = "const std::vector<int64_t> dims{";
-  bool first = true;
-  for (size_t index : indices) {
-    auto &aixs_id = input_tensor_attr.axis[index];
-    auto axis_ptr = axis_id_to_axis[aixs_id];
-
-    if (!first) {
+  for (size_t i = 0; i < indices.size(); i++) {
+    if (i == 0) {
+      dims_str += shapeString[i];
+      continue;
+    }
+    if(merge_flags[i] != -1 && merge_flags[i] == merge_flags[i - 1]) {
+      dims_str += " * ";
+    } else {
       dims_str += ", ";
     }
-    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal) {
-      dims_str += std::string(axis_ptr->size.Str().get());
-    } else {
-      dims_str += "tiling_data.get_" + std::string(input_tensor_attr.repeats[index].Serialize().get()) + "()";
-    }
-    first = false;
+    dims_str += shapeString[i];
   }
   dims_str += "};\nge::Shape srcShape{dims};\n";
-
   shape_code = std::move(dims_str);
   return ge::SUCCESS;
 }
@@ -385,7 +386,8 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   /* 计算TransposeType */
   ge::AscTensorAttr input_tensor_attr = node->inputs[0].attr;
   ge::AscTensorAttr output_tensor_attr = node->outputs[0].attr;
-  AutoFuseTransposeType transpose_type = ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr);
+  PermuteParam permuteParam;
+  AutoFuseTransposeType transpose_type = ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr, permuteParam);
   if (transpose_type == AutoFuseTransposeType::TRANSPOSE_INVALID) {
     return ge::FAILED;
   }
@@ -400,7 +402,7 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   oss << "AutoFuseTransposeType transpose_type = " << kTransTypeValue[static_cast<uint8_t>(transpose_type)] << ";\n";
 
   std::string shape_code;
-  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, graph, shape_code),
+  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, graph, shape_code, permuteParam),
                     "GenSrcShapeCode failed, graph[%s], node[%s] tiling data type[%s]",
                     graph.GetName().c_str(), node->GetName().c_str(), tiling_data_type.c_str());
   oss << shape_code;
