@@ -608,8 +608,9 @@ TEST_F(TransopFusionOptimizeTest, test_framework_dim1_transpose_replace_squeeze_
   EXPECT_EQ(graph->GetDirectNode().size(), 7);
   auto squeeze = graph->FindNode("transpose2_replaced_Squeeze");
   auto unsqueeze = graph->FindNode("transpose2_replaced_Unsqueeze");
-  EXPECT_NE(squeeze, nullptr);
-  EXPECT_NE(unsqueeze, nullptr);
+  // 替换逻辑修改，所以该场景预期不会替换
+  EXPECT_EQ(squeeze, nullptr);
+  EXPECT_EQ(unsqueeze, nullptr);
 }
 
 /**
