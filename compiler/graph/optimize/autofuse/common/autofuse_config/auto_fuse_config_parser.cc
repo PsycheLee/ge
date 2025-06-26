@@ -132,15 +132,17 @@ inline void ParseFlags(const std::string &input, const std::vector<std::string> 
 
 std::unordered_map<std::string, std::string> AutoFuseEnvConfigParser::Parse() {
   std::unordered_map<std::string, std::string> res;
+  const char_t *env_value = nullptr;
   // 解析AUTOFUSE_FLAGS
-  const char *envValue = std::getenv("AUTOFUSE_FLAGS");
-  if (envValue) {
-    ParseFlags(envValue, flags_config_keys_, res);
+  MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_FLAGS, env_value);
+  if ((env_value != nullptr) && (strlen(env_value) > 0U)) {
+    ParseFlags(env_value, flags_config_keys_, res);
   }
   // 解析AUTOFUSE_DFX_FLAGS
-  envValue = std::getenv("AUTOFUSE_DFX_FLAGS");
-  if (envValue) {
-    ParseFlags(envValue, dfx_flags_config_keys_, res);
+  env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_AUTOFUSE_DFX_FLAGS, env_value);
+  if ((env_value != nullptr) && (strlen(env_value) > 0U)) {
+    ParseFlags(env_value, dfx_flags_config_keys_, res);
   }
   return res;
 }
