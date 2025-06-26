@@ -42,13 +42,23 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
   }
 }
 
-ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) {
+  Expr cur_expr;
+  std::string annotation;
+  std::vector<std::pair<Expr, Expr>> replace_vars;
+  if (tail_shape) {
+    annotation = "_tail";
+  }
   for (const auto &pair : perf_res.tenary_ops) {
-    tenary_ops[pair.first] = pair.second;
+    cur_expr = CreateExpr((Str(pair.first) + annotation).c_str());
+    tenary_ops[cur_expr] = pair.second;
+    tenary_ops[cur_expr].SetVariable(cur_expr);
+    replace_vars.emplace_back(std::make_pair(pair.first, cur_expr));
   }
   for (const auto &pair : perf_res.pipe_res) {
-    node_perf[pair.first] = pair.second;
-    std::string perf_name = node.node_ptr->GetName() + "_" + PipeType2Str.at(pair.first) + "_perf";
+    auto it = PipeType2Str.find(pair.first);
+    GE_ASSERT_TRUE(it != PipeType2Str.end());
+    std::string perf_name = node.node_ptr->GetName() + annotation + "_" + it->second + "_perf";
     Expr perf_expr = CreateExpr(perf_name.c_str());
     auto iter = perf_res.tenary_ops.find(pair.second);
     if (iter != perf_res.tenary_ops.end()) {
@@ -56,18 +66,147 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
     } else {
       tenary_ops[perf_expr] = TenaryOp(pair.second);
     }
+    node_perf[pair.first] = pair.second.Replace(replace_vars);
+    tenary_ops[perf_expr].Replace(replace_vars);
     tenary_ops[perf_expr].SetVariable(perf_expr);
   }
   return ge::SUCCESS;
 }
+
+ge::Status CheckOuterAxis(const SubAxis *cut_axis, const std::vector<SubAxis *> from_axes, bool &outer_inside_loop, Expr &outer_axis) {
+  for (const auto &axis : from_axes) {
+    if (axis->axis_type == AxisPosition::ORIGIN || axis->axis_type == AxisPosition::POSERR) {
+      continue;
+    } else if (axis->axis_type == AxisPosition::OUTER) {
+      GE_ASSERT_TRUE(axis->parent_axis.size() == 1);
+      if (cut_axis->parent_axis[0] == axis->parent_axis[0]) {
+        GELOGD("Found outer axis of vectorized axis [%s] in [%s].", ge::SymbolicUtils::ToString(cut_axis->repeat).c_str(), ge::SymbolicUtils::ToString(axis->repeat).c_str());
+        outer_inside_loop = true;
+        outer_axis = axis->repeat;
+        break;
+      }
+    } else {
+      GELOGD("Check outer axis from [%s] (in [%zu] axes).", axis->name.c_str(), axis->parent_axis.size());
+      GE_ASSERT_SUCCESS(CheckOuterAxis(cut_axis, axis->parent_axis, outer_inside_loop, outer_axis));
+      if (outer_inside_loop) {
+        break;
+      }
+    }
+  }
+  return ge::SUCCESS;
 }
 
-ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
+Expr GetTailSize(const Expr &a, const Expr &b, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  Expr tail_size;
+  if (a.IsConstExpr() && b.IsConstExpr()) {
+    int32_t a_value;
+    int32_t b_value;
+    a.GetConstValue(a_value);
+    b.GetConstValue(b_value);
+    if (a_value % b_value == 0) {
+      tail_size = b;
+    } else {
+      tail_size = CreateExpr(a_value % b_value);
+    }
+  } else {
+    tail_size = CreateExpr((Str(b) + "_tail").c_str());
+    Expr status = ge::sym::Mod(a, b);
+    TenaryOp tenary_op = TenaryOp(CondType::K_EQ, status, CreateExpr(0), b, status);
+    tenary_op.SetVariable(tail_size);
+    tenary_ops[tail_size] = tenary_op;
+    GELOGD("The value of [%s] is [%s]", Str(tail_size).c_str(), tenary_op.GetTenaryOpStr().c_str());
+  }
+  return tail_size;
+}
+
+bool CheckInclude(const std::vector<std::string> &cur_orig, 
+                  const std::vector<std::string> &check_orig) {
+  std::map<std::string, int32_t> rec_num;
+  if (check_orig.size() <= cur_orig.size()) {
+    return false;
+  }
+  for (const auto &name : cur_orig) {
+    rec_num[name]++;
+  }
+  for (const auto &name : check_orig) {
+    rec_num[name]--;
+  }
+  for (const auto &pair : rec_num) {
+    if (pair.second > 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
+此函数用于检测是否触发尾块计算逻辑：
+1) 向量化轴中只存在一根切分轴
+2) 存在某根循环轴，他的原始轴包含了这根切分轴所有的原始轴
+注：
+1. 对于同时切block和tile的场景，只会存在一个尾块
+2. 存在一个尾块的场景，仅在核数为1的时候性能公式估计不准
+3. 多核切分策略保证优先分核，而不会分出尾块，所以保证了不会出现上述情况
+*/
+bool CheckSingleCut(const NodeInfo &node) {
+  std::set<const SubAxis*> cut_axes;
+  for (const auto &input : node.inputs) {
+    for (const auto &dim : input->dim_info) {
+      if (dim->axis_type == AxisPosition::INNER) {
+        cut_axes.insert(dim);
+      }
+    }
+  }
+  for (const auto &output : node.outputs) {
+    for (const auto &dim : output->dim_info) {
+      if (dim->axis_type == AxisPosition::INNER) {
+        cut_axes.insert(dim);
+      }
+    }
+  }
+  GELOGD("Node [%s] has [%zu] cut.", node.name.c_str(), cut_axes.size());
+  if (cut_axes.size() != 1) {
+    GELOGD("Single cut unsatisfied for node[%s].", node.name.c_str());
+    return false;
+  }
+  const SubAxis* cut_axis = *cut_axes.begin();
+  for (const auto &axis : node.loop_axes) {
+    if (CheckInclude(cut_axis->orig_axis_name, axis->orig_axis_name)) {
+      GELOGD("The merged axis [%s] has the outer axis of [%s].", axis->name.c_str(), cut_axis->name.c_str());
+      return true;
+    }
+  }
+  GELOGD("Cannot find merged outer axis for [%s] within loop axes.", cut_axis->name.c_str());
+  return false;
+}
+}
+
+std::vector<Expr> GetTensorTailRepeat(const TensorPtr &tensor, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  std::vector<Expr> ret;
+  for (const auto &dim: tensor->dim_info) {
+    if (dim->axis_type != AxisPosition::INNER) {
+      ret.emplace_back(dim->repeat);
+    } else {
+      GE_ASSERT_TRUE(dim->parent_axis.size() == 1);
+      Expr parent_size = dim->parent_axis[0]->repeat;
+      ret.emplace_back(GetTailSize(parent_size, dim->repeat, tenary_ops));
+    }
+  }
+  return ret;
+}
+
+ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info,
+                              std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) {
   Expr axis_size;
   GE_ASSERT_TRUE(tensor->repeat.size() == tensor->stride.size());
   size_t vectorized_size = tensor->repeat.size();
-  for (size_t i = 0UL; i < vectorized_size; ++i) {
-    tensor_shape_info.dims.emplace_back(tensor->repeat[i]);
+  if (tail_shape) {
+    auto tail_repeat = GetTensorTailRepeat(tensor, tenary_ops);
+    tensor_shape_info.repeats = tail_repeat;
+    tensor_shape_info.dims = tail_repeat;
+  } else {
+    tensor_shape_info.repeats = tensor->repeat;
+    tensor_shape_info.dims = tensor->repeat;
   }
   if (tensor_shape_info.dims.empty()) {
     tensor_shape_info.dims.emplace_back(ge::sym::kSymbolOne);
@@ -77,42 +216,45 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;
   tensor_shape_info.data_type_size = tensor->data_type_size;
-  tensor_shape_info.repeats = tensor->repeat;
   tensor_shape_info.strides = tensor->stride;
   tensor_shape_info.input_strides = tensor->input_stride;
   return ge::SUCCESS;
 }
 
 ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                                     std::vector<TensorShapeInfo> &output_dims) const {
+                                     std::vector<TensorShapeInfo> &output_dims, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) const {
   for (const auto &tensor : node.inputs) {
     TensorShapeInfo tensor_shape_info;
-    GE_ASSERT_SUCCESS(GetTensorShapeInfo(tensor, tensor_shape_info),
+    GE_ASSERT_SUCCESS(GetTensorShapeInfo(tensor, tensor_shape_info, tenary_ops, tail_shape),
                        "Get node [%s] in tensor shape[%s] failed.", node.name.c_str(), tensor->name.c_str());
     input_dims.emplace_back(tensor_shape_info);
   }
   for (const auto &tensor : node.outputs) {
     TensorShapeInfo tensor_shape_info;
-    GE_ASSERT_SUCCESS(GetTensorShapeInfo(tensor, tensor_shape_info),
+    GE_ASSERT_SUCCESS(GetTensorShapeInfo(tensor, tensor_shape_info, tenary_ops, tail_shape),
                        "Get node [%s] out tensor shape[%s] failed.", node.name.c_str(), tensor->name.c_str());
     output_dims.emplace_back(tensor_shape_info);
   }
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) {
+  std::string tail_annotation;
+  if (tail_shape) {
+    tail_annotation = "tail ";
+  }
   const auto &node_type = node.node_type;
   const auto &node_unit = node.node_unit;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
+  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs, tenary_ops, tail_shape), "Get tensor shape failed!");
   for (size_t i = 0; i < inputs.size(); i++) {
-    GELOGD("node[%s, %s] input[%zu] shape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
-           inputs[i].GetDimExpr().c_str());
+    GELOGD("node[%s, %s] input[%zu] %sshape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
+           tail_annotation.c_str(), inputs[i].GetDimExpr().c_str());
   }
   for (size_t i = 0; i < outputs.size(); i++) {
-    GELOGD("node[%s, %s] output[%zu] shape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
-           outputs[i].GetDimExpr().c_str());
+    GELOGD("node[%s, %s] output[%zu] %sshape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
+           tail_annotation.c_str(), outputs[i].GetDimExpr().c_str());
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   if (perf_func == nullptr) {
@@ -124,7 +266,7 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
   if (perf_func(inputs, outputs, node.node_ptr, perf_res) != ge::SUCCESS) {
     node_perf.clear();
   }
-  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops));
+  GE_ASSERT_SUCCESS(UpdatePerfRes(node, perf_res, node_perf, tenary_ops, tail_shape));
   return ge::SUCCESS;
 }
 
@@ -133,7 +275,7 @@ ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeTy
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
+  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs, tenary_ops), "Get tensor shape failed!");
   for (size_t i = 0U; i < inputs.size(); i++) {
     if (buffer_map.find(i) != buffer_map.end()) {
       HardwareDef loc = buffer_map[i];
@@ -186,6 +328,15 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
   GELOGD("%s", ss.str().c_str());
 }
 
+ge::Status PipePerfExpr::AddTailPerf(const Expr &tail_exe_time, const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, const std::map<PipeType, Expr> &node_tail_perf, std::map<PipeType, Expr> &pipe_costs) const {
+  Expr pipe_cost;
+  Expr core_exe_time = node_exe_times - tail_exe_time;
+  GELOGD("The exe time of the tail block is [%s], the exe time of the other block is [%s].", ge::SymbolicUtils::ToString(tail_exe_time).c_str(), ge::SymbolicUtils::ToString(core_exe_time).c_str());
+  GE_ASSERT_SUCCESS(AddPerf(core_exe_time, node_perf, pipe_costs));
+  GE_ASSERT_SUCCESS(AddPerf(tail_exe_time, node_tail_perf, pipe_costs));
+  return ge::SUCCESS;
+}
+
 ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const {
   Expr pipe_cost;
   for (const auto &pair : node_perf) {
@@ -198,6 +349,43 @@ ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<Pipe
       pipe_costs[pair.first] = pipe_cost + pipe_costs[pair.first];
     }
   }
+  return ge::SUCCESS;
+}
+
+ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_exe_times, Expr &tail_exe_times) const {
+  Expr outer_axis;
+  const SubAxis *cut_axis = nullptr;
+  bool found_cut_axis = false;
+  bool outer_inside_loop = false;
+  for (const auto &input : node.inputs) {
+    for (const auto &dim : input->dim_info) {
+      if (dim->axis_type == AxisPosition::INNER) {
+        GE_ASSERT_TRUE(dim->parent_axis.size() == 1);
+        GE_ASSERT_TRUE(cut_axis == nullptr || cut_axis == dim);
+        cut_axis = dim;
+      }
+    }
+  }
+  for (const auto &output : node.outputs) {
+    for (const auto &dim : output->dim_info) {
+      if (dim->axis_type == AxisPosition::INNER) {
+        GE_ASSERT_TRUE(dim->parent_axis.size() == 1);
+        GE_ASSERT_TRUE(cut_axis == nullptr || cut_axis == dim);
+        cut_axis = dim;
+      }
+    }
+  }
+  if (cut_axis != nullptr) {
+    for (const auto &loop_axis : node.loop_axes) {
+      GE_ASSERT_SUCCESS(CheckOuterAxis(cut_axis, loop_axis->parent_axis, outer_inside_loop, outer_axis));
+    }
+  }
+  if (outer_inside_loop) {
+    tail_exe_times = ge::sym::Ceiling(node_exe_times / outer_axis);
+  } else {
+    tail_exe_times = ge::sym::kSymbolOne;
+  }
+  GELOGD("Exe Time of tail block is [%s].", ge::SymbolicUtils::ToString(tail_exe_times).c_str());
   return ge::SUCCESS;
 }
 
@@ -225,7 +413,17 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::
       std::map<PipeType, Expr> node_perf;
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf, tenary_ops),
                          "Get node [%s] perf failed.", node.name.c_str());
-      GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
+      if (CheckSingleCut(node)) {
+        GELOGD("Node with single cut, add tail perf.");
+        Expr tail_exe_time;
+        std::map<PipeType, Expr> node_tail_perf;
+        GE_ASSERT_SUCCESS(GetNodePerf(node, node_tail_perf, tenary_ops, true),
+                         "Get node [%s] tail perf failed.", node.name.c_str());
+        GE_ASSERT_SUCCESS(GetTailExeTime(node, exe_var, tail_exe_time));
+        GE_ASSERT_SUCCESS(AddTailPerf(tail_exe_time, exe_var, node_perf, node_tail_perf, pipe_costs));
+      } else {
+        GE_ASSERT_SUCCESS(AddPerf(exe_var, node_perf, pipe_costs));
+      }
     }
   }
   auto iter = pipe_costs.find(PipeType::AIV_MTE2);

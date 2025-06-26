@@ -187,4 +187,136 @@ TEST_F(TestPipePerfExpr, case1)
   // 当前构图不涉及L2，后续适配
   EXPECT_FALSE(match_input_from_l2);
 }
+
+TEST_F(TestPipePerfExpr, TestTailExeTimeCase1) {
+  SubAxis z1;
+  auto z1_size = std::make_unique<SubAxis>(z1);
+  SubAxis z1t;
+  z1t.axis_type = AxisPosition::INNER;
+  z1t.parent_axis = {z1_size.get()};
+  auto z1t_size = std::make_unique<SubAxis>(z1t);
+  SubAxis z1T;
+  z1T.axis_type = AxisPosition::OUTER;
+  z1T.parent_axis = {z1_size.get()};
+  auto z1T_size = std::make_unique<SubAxis>(z1T);
+
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->dim_info = {z1t_size.get()};
+
+  NodeInfo node;
+  node.inputs.emplace_back(tensor); 
+  node.loop_axes = {z1T_size.get()};
+
+  Expr tail_exe_times;
+  Expr node_exe_times = CreateExpr("node_exe_time");
+  PipePerfExpr pipe_perf(tuning_space);
+  pipe_perf.GetTailExeTime(node, node_exe_times, tail_exe_times);
+  EXPECT_EQ(Str(tail_exe_times), "1");
+}
+
+TEST_F(TestPipePerfExpr, TestTailExeTimeCase2) {
+  auto z1size = ge::Symbol("z1_size");
+  auto z1tsize = ge::Symbol("z1t_size");
+  auto z1Tsize = ge::Symbol("z1T_size");
+  auto z0size = ge::Symbol("z0_size");
+  auto z0z1Tsize = ge::Symbol("z0z1T_size");
+  auto z0z1Tbsize = ge::Symbol("z0z1Tb_size");
+
+  SubAxis z1;
+  z1.repeat = z1size;
+  auto z1_size = std::make_unique<SubAxis>(z1);
+  SubAxis z1t;
+  z1t.repeat = z1tsize;
+  z1t.axis_type = AxisPosition::INNER;
+  z1t.parent_axis = {z1_size.get()};
+  auto z1t_size = std::make_unique<SubAxis>(z1t);
+  SubAxis z1T;
+  z1T.repeat = z1Tsize;
+  z1T.axis_type = AxisPosition::OUTER;
+  z1T.parent_axis = {z1_size.get()};
+  auto z1T_size = std::make_unique<SubAxis>(z1T);
+  SubAxis z0;
+  z0.repeat = z0size;
+  auto z0_size = std::make_unique<SubAxis>(z0);
+  SubAxis z0z1T;
+  z0z1T.repeat = z0z1Tsize;
+  z0z1T.axis_type = AxisPosition::MERGED;
+  z0z1T.parent_axis = {z0_size.get(), z1T_size.get()};
+  auto z0z1T_size = std::make_unique<SubAxis>(z0z1T);
+  SubAxis z0z1Tb;
+  z0z1Tb.repeat = z0z1Tbsize;
+  z0z1Tb.axis_type = AxisPosition::INNER;
+  z0z1Tb.parent_axis = {z0z1T_size.get()};
+  auto z0z1Tb_size = std::make_unique<SubAxis>(z0z1Tb);
+
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->dim_info = {z1t_size.get()};
+
+  NodeInfo node;
+  node.inputs.emplace_back(tensor); 
+  node.loop_axes = {z0z1Tb_size.get()};
+
+  Expr tail_exe_times;
+  Expr node_exe_times = CreateExpr("node_exe_time");
+  PipePerfExpr pipe_perf(tuning_space);
+  pipe_perf.GetTailExeTime(node, node_exe_times, tail_exe_times);
+  EXPECT_EQ(Str(tail_exe_times), "Ceiling((node_exe_time / (z1T_size)))");
+}
+
+TEST_F(TestPipePerfExpr, TestTailRepeatCase1) {
+  auto z1size = ge::Symbol("z1_size");
+  auto z1tsize = ge::Symbol("z1t_size");
+  auto z0size = ge::Symbol("z0_size");
+
+  SubAxis z1;
+  z1.repeat = z1size;
+  auto z1_size = std::make_unique<SubAxis>(z1);
+  SubAxis z1t;
+  z1t.repeat = z1tsize;
+  z1t.axis_type = AxisPosition::INNER;
+  z1t.parent_axis = {z1_size.get()};
+  auto z1t_size = std::make_unique<SubAxis>(z1t);
+  SubAxis z0;
+  z0.repeat = z0size;
+  auto z0_size = std::make_unique<SubAxis>(z0);
+
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->dim_info = {z0_size.get(), z1t_size.get()};
+
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  auto ret = GetTensorTailRepeat(tensor, tenary_ops);
+  EXPECT_TRUE(ret.size() == 2);
+  EXPECT_EQ(Str(ret[0]), "z0_size");
+  EXPECT_EQ(Str(ret[1]), "z1t_size_tail");
+  auto iter = tenary_ops.find(ret[1]);
+  EXPECT_TRUE(iter != tenary_ops.end());
+  EXPECT_EQ(iter->second.GetTenaryOpStr(), "TenaryOp(IsEqual(Mod(z1_size, z1t_size), 0), z1t_size, Mod(z1_size, z1t_size))");
+}
+
+TEST_F(TestPipePerfExpr, TestTailRepeatCase2) {
+  auto z1size = ge::Symbol(9, "z1_size");
+  auto z1tsize = ge::Symbol(8, "z1t_size");
+  auto z0size = ge::Symbol("z0_size");
+
+  SubAxis z1;
+  z1.repeat = z1size;
+  auto z1_size = std::make_unique<SubAxis>(z1);
+  SubAxis z1t;
+  z1t.repeat = z1tsize;
+  z1t.axis_type = AxisPosition::INNER;
+  z1t.parent_axis = {z1_size.get()};
+  auto z1t_size = std::make_unique<SubAxis>(z1t);
+  SubAxis z0;
+  z0.repeat = z0size;
+  auto z0_size = std::make_unique<SubAxis>(z0);
+
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->dim_info = {z0_size.get(), z1t_size.get()};
+
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  auto ret = GetTensorTailRepeat(tensor, tenary_ops);
+  EXPECT_TRUE(ret.size() == 2);
+  EXPECT_EQ(Str(ret[0]), "z0_size");
+  EXPECT_EQ(Str(ret[1]), "1");
+}
 }

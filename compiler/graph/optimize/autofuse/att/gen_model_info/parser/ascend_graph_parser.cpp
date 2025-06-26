@@ -741,12 +741,9 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
     node_info.node_unit = kUnitMap.at(ge_node->attr.api.unit);
   }
   node_info.trans_config = "";
-
   int64_t loop_axis = attrs.loop_axis_id;
-
   GE_ASSERT_SUCCESS(ParserNodeOutputInfos(ge_node, graph, node_info), "Parser node output info failed.");
   GE_ASSERT_SUCCESS(ParserNodeInputInfos(ge_node, graph, node_info), "Parser node input info failed.");
-
   for (const auto &axis_info : attrs.sched_axis_info) {
     if (sub_axes_info_.find(axis_info->id) != sub_axes_info_.end()) {
       node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id].get());
