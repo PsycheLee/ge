@@ -3274,6 +3274,87 @@ TEST_F(GraphCompilerTest, test_build_memory_continuous_broadcast) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *     a  scatter_nd   /
+ *      \  /          /
+ *      Reshape+-----+
+ *        |
+ *     netoutput
+ *     异常分支覆盖
+ */
+TEST_F(GraphCompilerTest, AtomicCleanOutputCheckFailed) {
+  DEF_GRAPH(graph) {
+    auto atomic_memset = OP_CFG(MEMSET)
+                             .InCnt(0)
+                             .OutCnt(0);
+
+    auto scatter_nd = OP_CFG("AtomicNode")
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 448});
+
+    auto reshape = OP_CFG(RESHAPE)
+                       .InCnt(2)
+                       .OutCnt(1)
+                       .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(0)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("scatter_nd", scatter_nd)->NODE("reshape", reshape)->NODE("netoutput", net_output));
+    CHAIN(NODE("a", RELU)->NODE("reshape", reshape));
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("reshape", reshape));
+  };
+  auto root_graph = ToComputeGraph(graph);
+
+  auto atomic_node = root_graph->FindNode("scatter_nd");
+  std::vector<int32_t> data_list = {ge::DataType::DT_INT16};
+  std::vector<int32_t> int_list = {0x1};
+  std::vector<float32_t> float_list = {};
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_dtypes", data_list);
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_int64_values", int_list);
+  (void) AttrUtils::SetListFloat(atomic_node->GetOpDesc(), "tbe_op_atomic_float_values", float_list);
+
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0}), true);
+  for (auto &node : root_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  root_graph->TopologicalSorting();
+
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+
+  // 构造memset中的地址错误
+  auto mem_set_node = root_graph->FindNode("mem_set");
+  ASSERT_NE(mem_set_node, nullptr);
+  const auto memset_origin_workspace = mem_set_node->GetOpDescBarePtr()->GetWorkspace();
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace({10000000});
+
+  AtomicCleanChecker checker1(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret = checker1.Check(root_graph);
+  EXPECT_NE(ret, SUCCESS);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(memset_origin_workspace);
+}
+
 /**
  *      data  data
  *        \   /

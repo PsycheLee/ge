@@ -344,6 +344,25 @@ TEST_F(UtestGraphMemAssigner, AssignContinuousInputMemory_multi_output_continuou
   EXPECT_EQ(graph_mem_assigner.AssignContinuousInputMemory(node_hcom2, 0, true), SUCCESS);
 }
 
+TEST_F(UtestGraphMemAssigner, CleanMemInfo_Success_MergeCleanMemInfos) {
+  std::set<CleanMemInfo> info_set;
+  CleanMemInfo mem1;
+  mem1.offset = 112708094;
+  mem1.size = 3584;
+  info_set.insert(mem1);
+
+  CleanMemInfo mem2;
+  mem2.offset = 112708094;
+  mem2.size = 12800;
+  info_set.insert(mem2);
+
+  ASSERT_TRUE(info_set.size() == 2U);
+  GraphMemoryAssigner assigner(nullptr);
+  const auto mem_vec = assigner.MergeCleanMemInfos(info_set, {});
+  ASSERT_TRUE(mem_vec.size() == 1U);
+  ASSERT_TRUE(mem_vec.front().size == 12800);
+}
+
 /*
  * data_1 data_2
  *   |  \  /

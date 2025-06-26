@@ -42,7 +42,9 @@ class AtomicCleanChecker {
                             std::vector<CleanAddrSizeType> &clean_addrs) const;
   Status GetOutputCleanAddrs(const Node *const node, AtomicNodeCleanTypeVals &type_vals,
                              std::vector<CleanAddrSizeType> &clean_addrs) const;
-  bool FindInMemSetOffsets(const std::vector<Node *> &memset_nodes, const CleanAddrSizeType &addr_size_type) const;
+  bool FindInMemSetOffsets(const std::vector<Node *> &memset_nodes,
+                           const CleanAddrSizeType &addr_size_type,
+                           const bool error_mode = false) const;
   Status GetMemType(const Node *const node, const IOType &io_type, const uint32_t index, uint32_t &mem_type) const;
   void PrintMemSet(const std::vector<Node *> &memset_nodes) const;
  private:
