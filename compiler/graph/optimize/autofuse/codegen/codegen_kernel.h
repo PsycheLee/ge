@@ -392,6 +392,7 @@ struct Loop {
   std::string GetReduceType() const;
   std::string GetReduceOpFunc(const TPipe &tpipe) const;
   bool IsNumericReduction(std::string reduce_type) const;
+  bool IsBodyContainLoop() const;
 };
 
 // Load/Store参数数据结构，最内层for循环作为burstlen

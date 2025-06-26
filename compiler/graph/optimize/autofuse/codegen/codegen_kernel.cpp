@@ -27,6 +27,7 @@ constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr size_t kAxisIndex2 = 2U;
 constexpr size_t kAxisIndex3 = 3U;
+constexpr size_t kDoubleTileAxisSize = 2;
 constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
@@ -3587,23 +3588,36 @@ bool Loop::IsNumericReduction(std::string reduce_type) const {
   return ((reduce_type == Sum::Type) || (reduce_type == Mean::Type) || (reduce_type == Prod::Type));
 }
 
+bool Loop::IsBodyContainLoop() const {
+  size_t loop_count = 0;
+  for (auto &body: bodys) {
+    if (body.type == LoopType::LOOP) {
+      loop_count++;
+    }
+  }
+  return loop_count != 0;
+}
+
 static const bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, bool has_reduce_node) {
   size_t tile_inner_size = 0;
-  constexpr size_t kDoubleTileAxisSize = 2;
   for (const auto &tensor : tpipe.tensors) {
+    size_t tile_inner_size = 0;
     for (auto axis_id : tensor.second.vectorized_axis) {
       auto &axis = tpipe.tiler.GetAxis(axis_id);
       if (axis.type == ascir::Axis::Type::kAxisTypeTileInner) {
         tile_inner_size += 1;
       }
     }
-    return tile_inner_size >= kDoubleTileAxisSize;
+    if (tile_inner_size < kDoubleAxisSize) {
+      continue;
+    }
+    return has_reduce_node;
   }
   return false;
 }
 
 Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                     std::stringstream &ss, bool api_call_mask = false) {
+                          std::stringstream &ss, bool api_call_mask = false) {
   bool need_collect = this->bodys.size() > 1;
   std::map<ascir::AxisId, std::vector<ApiCall *>> api_calls_cross_loop;
   if (need_collect) {
@@ -3611,14 +3625,13 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   }
   auto target_calls = api_calls_cross_loop[this->axis_id];
 
-  for (const auto& body : this->bodys) {
+  for (const auto &body : this->bodys) {
     if (body.type == LoopType::LOOP) {
       for (auto call : target_calls) {
         GE_CHK_STATUS_RET(call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
         used_calls.insert(call);
       }
-      GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss),
-        "Generate loop for body failed");
+      GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss), "Generate loop for body failed");
       for (auto call : target_calls) {
         call->SyncOutputs(tpipe, ss);
       }
@@ -3628,16 +3641,19 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         continue;
       }
       body.call->WaitInputs(tpipe, ss);
-      if (!IsFindInUsedCalls(body.call)){
+      if (!IsFindInUsedCalls(body.call)) {
         GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
       }
 
       std::string call;
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
-        if (axis.is_split_b && body.call->enable_cache && IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node)) {
+        bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
+        bool is_double_tile = IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node) &&
+                              current_axis.size() > kDoubleTileAxisSize;
+        if (is_enable_cache && is_double_tile) {
           ss << "if (" << body.call->enable_cache_with_condition << ") {" << std::endl;
-        } else if (axis.is_split_b && body.call->enable_cache) {
+        } else if (is_enable_cache) {
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
       }
@@ -3663,7 +3679,6 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
 
   return ge::SUCCESS;
 }
-
 std::string Loop::GetReduceType() const {
   std::vector<std::string> reduce_map = {Max::Type, Sum::Type, Min::Type, Mean::Type, Prod::Type};
   for (auto body : this->bodys) {
@@ -3907,7 +3922,7 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
     return;
   }
   ge::Expression block_in_size = Zero;
-  for (auto& [id, cur_axis] : tiler.axis_map) {
+  for (auto &[id, cur_axis] : tiler.axis_map) {
     (void)id;
     if (cur_axis.type == ascir::Axis::Type::kAxisTypeBlockInner) {
       block_in_size = ge::Symbol(cur_axis.axis_size.name.c_str());
@@ -3915,9 +3930,12 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
     }
   }
   Axis tile_out_axis = GetTileOutAxis(tiler, axis);
-  if (IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node)) {
+  bool is_double_tile = IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node);
+  bool is_cache_valid = this->IsBodyContainLoop() || axis.type == ascir::Axis::Type::kAxisTypeTileOuter ||
+                        axis.type == ascir::Axis::Type::kAxisTypeMerged;
+  if (is_double_tile && is_cache_valid) {
     Axis thile_out_axis_another = GetTileOutAxisAnother(tiler, axis);
-    for (auto body: this->bodys) {
+    for (auto body : this->bodys) {
       if (body.type == LoopType::LOOP) {
         ss << "bool " << kEnCacheA << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * "
            << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
