@@ -10,14 +10,15 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShapeSparseSoftmaxCrossEntropyWithLogits(gert::InferSymbolShapeContext* context) {
   const auto features = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(features);
+  GE_UNSUPPORTED_IF_NULL(features);
   const auto labels = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(labels);
+  GE_UNSUPPORTED_IF_NULL(labels);
   auto loss = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(loss);
   auto lback_prop = context->GetOutputSymbolShape(1);

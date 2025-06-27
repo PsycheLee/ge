@@ -12,13 +12,13 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4L2Loss(gert::InferSymbolShapeContext *context) {
   auto out_shape = context->GetOutputSymbolShape(0);
-  GE_ASSERT_NOTNULL(out_shape);
+  GE_UNSUPPORTED_IF_NULL(out_shape);
   out_shape->Clear();
   return ge::GRAPH_SUCCESS;
 }

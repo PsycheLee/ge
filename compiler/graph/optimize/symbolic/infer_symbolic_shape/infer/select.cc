@@ -14,7 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
 /**
@@ -26,11 +26,11 @@ namespace {
  */
 graphStatus InferShape4Select(gert::InferSymbolShapeContext *context) {
   const auto condition_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(condition_shape);
+  GE_UNSUPPORTED_IF_NULL(condition_shape);
   const auto in_shape1 = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(in_shape1);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
   const auto in_shape2 = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(in_shape2);
+  GE_UNSUPPORTED_IF_NULL(in_shape2);
   // 添加guard校验in_shape1和in_shape2相等
   GE_ASSERT_TRUE(in_shape1->GetDimNum() == in_shape2->GetDimNum(),
                  "Input1 dim num %zu shpuld equal to Input2 dim num: %zu of Select node", in_shape1->GetDimNum(),

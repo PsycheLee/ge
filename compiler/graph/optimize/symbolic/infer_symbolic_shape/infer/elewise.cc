@@ -13,12 +13,13 @@
 #include "common/checker.h"
 #include "common/types.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4ElementWise(gert::InferSymbolShapeContext *context) {
   auto in_shape1 = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape1);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
 

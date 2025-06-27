@@ -10,7 +10,7 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "register/op_impl_register_v2_impl.h"
-
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
 
@@ -19,9 +19,9 @@ constexpr size_t EVEN = 2UL;
 
 graphStatus InferShape4DiagPartD(gert::InferSymbolShapeContext* context) {
   const auto input_x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(input_x_shape);
+  GE_UNSUPPORTED_IF_NULL(input_x_shape);
   const auto assist_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(assist_shape);
+  GE_UNSUPPORTED_IF_NULL(assist_shape);
   GE_ASSERT_EQ(input_x_shape->GetDimNum(), assist_shape->GetDimNum());
   for (size_t i = 0UL; i < input_x_shape->GetDims().size(); ++i) {
     ASSERT_SYMBOL_EQ(input_x_shape->GetDim(i), assist_shape->GetDim(i));

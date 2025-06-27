@@ -12,18 +12,17 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4ApplyAdamD(gert::InferSymbolShapeContext *context) {
   auto var_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(var_shape);
+  GE_UNSUPPORTED_IF_NULL(var_shape);
   auto m_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(m_shape);
+  GE_UNSUPPORTED_IF_NULL(m_shape);
   auto v_shape = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(v_shape);
+  GE_UNSUPPORTED_IF_NULL(v_shape);
 
   auto varout_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(varout_shape);

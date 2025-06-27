@@ -10,7 +10,7 @@
 #include "common/checker.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -23,7 +23,7 @@ graphStatus GetInputSymbolsValue(const gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
     auto symbol_tensor = context->GetInputSymbolTensor(i);
-    GE_ASSERT_NOTNULL(symbol_tensor);
+    GE_UNSUPPORTED_IF_NULL(symbol_tensor);
     auto symbolic_value = symbol_tensor->GetSymbolicValue();
     if (symbolic_value == nullptr) {
       GELOGW("SymbolicKernel compute unsupported, reason: Get input symbolic value failed, node %s[%s].",
@@ -124,7 +124,7 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   CalcOutputShapeSymbols(input_dims, axis_dim, static_cast<int64_t>(input_symbols_value.size()), output_symbols_shape);
   output_symbol_tensor->MutableOriginSymbolShape().MutableDims() = output_symbols_shape;
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*output_symbol_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*output_symbol_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Pack, PackSymbolicKernelCompute);

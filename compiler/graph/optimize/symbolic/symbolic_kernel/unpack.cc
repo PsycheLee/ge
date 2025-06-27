@@ -13,7 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
@@ -104,7 +104,7 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
 
     symbolic_tensor->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
     GELOGD("%s[%s] kernel success, output[%zu] %s", context->GetNodeName(), context->GetNodeType(), i,
-           SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+           SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   }
 
   return SUCCESS;

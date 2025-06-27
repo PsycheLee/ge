@@ -13,7 +13,7 @@
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
@@ -64,7 +64,7 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
   }
 
   auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
-  GE_ASSERT_NOTNULL(symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(symbol_tensor);
   if (symbol_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
            context->GetNodeName(), context->GetNodeType());
@@ -80,7 +80,7 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
   }
   out_symbol_tensor->MutableOriginSymbolShape().MutableDims() = output_shape;
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*out_symbol_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*out_symbol_tensor).c_str());
 
   return SUCCESS;
 }

@@ -9,7 +9,7 @@
 #include "graph/compute_graph.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
@@ -88,7 +88,7 @@ ge::graphStatus GetConv2DXShapeDim(const gert::InferSymbolShapeContext *context,
   const ge::Format x_format = x_desc_ptr->GetOriginFormat();
   // Get x shape
   const auto x_shape = context->GetInputSymbolShape(kXIdxConv2d);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   GE_ASSERT_TRUE(x_shape->GetDimNum() == kSupportedDimNumConv2d, "input x_shape dim num should be %lu but is %lu.",
                  kSupportedDimNumConv2d, x_shape->GetDimNum());
   // Set shapes
@@ -117,7 +117,7 @@ ge::graphStatus GetConv2DWShapeDim(const gert::InferSymbolShapeContext *context,
   const ge::Format w_format = w_desc_ptr->GetOriginFormat();
   // Get w shape
   const auto w_shape = context->GetInputSymbolShape(kWIdxConv2d);
-  GE_ASSERT_NOTNULL(w_shape);
+  GE_UNSUPPORTED_IF_NULL(w_shape);
   GE_ASSERT_TRUE(w_shape->GetDimNum() == kSupportedDimNumConv2d, "Not support input x_shape dim num %lu.",
                  w_shape->GetDimNum());
   // Set shapes
@@ -410,9 +410,9 @@ ge::graphStatus CheckFcKcEqualInZeroTensor(const Conv2DInputShapes &x_shapes, co
 
 graphStatus InferShape4Conv2D(gert::InferSymbolShapeContext *context) {
   auto x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   auto filter_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(filter_shape);
+  GE_UNSUPPORTED_IF_NULL(filter_shape);
   // 可选输入中的bias和offset_w,不影响符号推导，所以不取出来
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);

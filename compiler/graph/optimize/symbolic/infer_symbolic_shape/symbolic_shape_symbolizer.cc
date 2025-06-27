@@ -16,7 +16,7 @@
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
-#include "symbolic_utils.h"
+#include "symbolic_infer_util.h"
 #include "symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 
@@ -103,7 +103,7 @@ Status SymbolizeInputValueForRepeat(const GeTensor &tensor, SymbolicDescAttr *at
       return FAILED;
   }
   GELOGI("Symbolize value success, %s",
-         SymbolicInfoUtils::VectorExpressionToStr(*attr->symbolic_tensor.GetSymbolicValue()).c_str());
+         SymbolicInferUtil::VectorExpressionToStr(*attr->symbolic_tensor.GetSymbolicValue()).c_str());
   return GRAPH_SUCCESS;
 }
 

@@ -15,12 +15,13 @@
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/utils/type_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4Repeat(gert::InferSymbolShapeContext* context) {
   auto input_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(input_shape);
+  GE_UNSUPPORTED_IF_NULL(input_shape);
   if (input_shape->IsScalar()) {
     GELOGW("Symbol Infer unsupported, reason get: input_shape is scalar, node %s[%s]", 
       context->GetNodeName(),
@@ -29,7 +30,7 @@ graphStatus InferShape4Repeat(gert::InferSymbolShapeContext* context) {
     return ge::UNSUPPORTED;
   }
   auto repeat_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(repeat_tensor);
+  GE_UNSUPPORTED_IF_NULL(repeat_tensor);
   auto repeat_num_values = repeat_tensor->GetSymbolicValue();
   if (repeat_num_values == nullptr) {
     GELOGW("Symbol Infer unsupported, reason get: symbolic_value_is_nullptr, node %s[%s]", 

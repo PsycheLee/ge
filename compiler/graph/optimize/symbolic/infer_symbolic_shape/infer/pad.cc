@@ -15,6 +15,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -33,11 +34,11 @@ constexpr size_t kPadDimNum = 2U;
  */
 graphStatus InferShape4Pad(gert::InferSymbolShapeContext *context) {
   const auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
 
   // paddings不能为空
   const auto paddings_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(paddings_tensor);
+  GE_UNSUPPORTED_IF_NULL(paddings_tensor);
   if (paddings_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
@@ -75,7 +76,7 @@ graphStatus InferShape4Pad(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4PadD(gert::InferSymbolShapeContext *context) {
   const auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
 

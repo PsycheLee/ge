@@ -10,7 +10,7 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -23,14 +23,14 @@ namespace {
  */
 graphStatus InferShape4SelectV2(gert::InferSymbolShapeContext *context) {
   const auto condition_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(condition_shape);
+  GE_UNSUPPORTED_IF_NULL(condition_shape);
   const auto in_shape1 = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(in_shape1);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
   const auto in_shape2 = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(in_shape2);
+  GE_UNSUPPORTED_IF_NULL(in_shape2);
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({in_shape1->GetDims(),
+  GE_ASSERT_SUCCESS(SymbolicInferUtil::Broadcast({in_shape1->GetDims(),
      in_shape2->GetDims(), condition_shape->GetDims()}, out_shape->MutableDims()));
   return ge::GRAPH_SUCCESS;
 }

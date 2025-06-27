@@ -44,13 +44,13 @@ graphStatus InferShape4Pack(gert::InferSymbolShapeContext *context) {
   const auto num = context->GetComputeNodeInputNum();
   GE_ASSERT(*N == static_cast<long int>(num) || *N == 1, "The N should be equal to input_size or default value 1.");
   auto fst_in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(fst_in_shape);
+  GE_UNSUPPORTED_IF_NULL(fst_in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   *out_shape = *fst_in_shape;
   for (size_t relative_index = 1; relative_index < num; ++relative_index) {
     auto input_i_shape = context->GetInputSymbolShape(relative_index);
-    GE_ASSERT_NOTNULL(input_i_shape);
+    GE_UNSUPPORTED_IF_NULL(input_i_shape);
     // input shape i is not equal input shape 0
     // 如果输入和输出(第一个输入)的维度不同，直接报错
     GE_ASSERT_TRUE(input_i_shape->GetDimNum() == fst_in_shape->GetDimNum(),

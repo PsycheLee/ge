@@ -24,7 +24,7 @@ namespace {
  */
 graphStatus InferShape4SquareSumV1(gert::InferSymbolShapeContext *context) {
   auto input_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(input_shape);
+  GE_UNSUPPORTED_IF_NULL(input_shape);
 
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);

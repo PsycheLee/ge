@@ -10,11 +10,11 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "inc/common/util/mem_utils.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "common/plugin/ge_util.h"
 #include "common/ge_common/util.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -115,8 +115,8 @@ bool Broadcast(const vector<Expression> &src_data, const vector<int64_t> &src_sh
 }  // namespace
 
 static graphStatus SelectSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Select Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Select Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_EQ(context->GetComputeNodeInputNum(), kSelectInputNum);
   GE_ASSERT_EQ(context->GetComputeNodeOutputNum(), kSelectOutputNum);
 
@@ -131,13 +131,13 @@ static graphStatus SelectSymbolicKernelCompute(gert::InferSymbolComputeContext *
   auto condition_shape = context->GetInputSymbolShape(0U);
   auto x1_shape = context->GetInputSymbolShape(1U);
   auto x2_shape = context->GetInputSymbolShape(2U);
-  GE_ASSERT_NOTNULL(condition_shape);
-  GE_ASSERT_NOTNULL(x1_shape);
-  GE_ASSERT_NOTNULL(x2_shape);
+  GE_UNSUPPORTED_IF_NULL(condition_shape);
+  GE_UNSUPPORTED_IF_NULL(x1_shape);
+  GE_UNSUPPORTED_IF_NULL(x2_shape);
   if (*x1_shape != *x2_shape) {
     GELOGW("Select not support, check inputs shape failed, x1_shape: %s, x2_shape: %s.",
-           SymbolicInfoUtils::VectorExpressionToStr(x1_shape->GetDims()).c_str(),
-           SymbolicInfoUtils::VectorExpressionToStr(x2_shape->GetDims()).c_str());
+           SymbolicInferUtil::VectorExpressionToStr(x1_shape->GetDims()).c_str(),
+           SymbolicInferUtil::VectorExpressionToStr(x2_shape->GetDims()).c_str());
     return UNSUPPORTED;
   }
 
@@ -146,8 +146,8 @@ static graphStatus SelectSymbolicKernelCompute(gert::InferSymbolComputeContext *
   if (!(GetShapeValue(condition_shape->GetDims(), cond_shape_value)) ||
       !(GetShapeValue(x1_shape->GetDims(), x1_shape_value))) {
     GELOGW("Select not support, get condition_shape value: %s or x1_shape value: %s failed.",
-           SymbolicInfoUtils::VectorExpressionToStr(condition_shape->GetDims()).c_str(),
-           SymbolicInfoUtils::VectorExpressionToStr(x1_shape->GetDims()).c_str());
+           SymbolicInferUtil::VectorExpressionToStr(condition_shape->GetDims()).c_str(),
+           SymbolicInferUtil::VectorExpressionToStr(x1_shape->GetDims()).c_str());
     return UNSUPPORTED;
   }
   std::vector<Expression> after_bc_condition;
@@ -171,8 +171,8 @@ static graphStatus SelectSymbolicKernelCompute(gert::InferSymbolComputeContext *
   output_desc->MutableOriginSymbolShape().MutableDims() = x1_shape->GetDims();
 
   GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(output_desc->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*output_desc->GetSymbolicValue()).c_str());
+         SymbolicInferUtil::VectorExpressionToStr(output_desc->GetOriginSymbolShape().GetDims()).c_str(),
+         SymbolicInferUtil::VectorExpressionToStr(*output_desc->GetSymbolicValue()).c_str());
 
   return SUCCESS;
 }
