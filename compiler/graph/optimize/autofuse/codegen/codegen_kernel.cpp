@@ -1448,7 +1448,7 @@ std::string TPipe::SyncMte2ToMte3(const Tensor in_tensor) const {
 
 void TPipe::ParseQueBindings(const ascir::ImplGraph &graph) {
   for (auto node : graph.GetAllNodes()) {
-    if (IsOps<Load>(node)) {
+    if (IsOps<Load>(node) || IsOps<Gather>(node)) {
       std::set<std::string> peer_node_types;
       for (const auto &out_data_node : node->GetOutDataNodes()) {
         peer_node_types.emplace(out_data_node->GetType());
