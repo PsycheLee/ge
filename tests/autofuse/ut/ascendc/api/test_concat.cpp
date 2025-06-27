@@ -202,6 +202,7 @@ TEST(TestApiConcat, Test_concat_last_axis) {
     {{23, 1}, {23, 127}, {23, 128}},
     {{48, 10}, {48, 1}, {48, 11}},
     {{33, 13}, {33, 17}, {33, 30}},
+    {{2, 2}, {2, 246}, {2, 248}},
     };
   for (auto idx = 0; idx < shape.size(); idx++) {
     TestConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1], shape[idx][2]);

@@ -58,7 +58,7 @@ void LoadConcatStore_BeforeAutofuse(ge::AscGraph &graph) {
     *concat.y.axis = {z0.id, zo.id};
     *concat.y.repeats = {s0, s1 + s2};
     *concat.y.strides = {s1+s2, One};
-    concat.attr.tmp_buffers = {{{ge::Symbol(32768), -1}, MemAttr()}};
+    concat.attr.tmp_buffers = {{{ge::Symbol(65536), -1}, MemAttr()}};
 
     store.x = concat.y;
     store.attr.sched.axis = {z0.id, zo.id};
