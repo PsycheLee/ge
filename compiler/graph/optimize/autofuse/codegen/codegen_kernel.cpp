@@ -120,9 +120,9 @@ Status Tensor::DtypeName(ge::DataType dtype, std::string &dtype_name) {
     [ge::DT_STRING_REF] = "" ,
     [ge::DT_DUAL] = "" ,
     [ge::DT_VARIANT] = "" ,
-    [ge::DT_BF16] = "" ,
+    [ge::DT_BF16] = "bfloat16" ,
     [ge::DT_UNDEFINED] = "" ,
-    [ge::DT_INT4] = "" ,
+    [ge::DT_INT4] = "int4_t" ,
     [ge::DT_UINT1] = "" ,
     [ge::DT_INT2] = "" ,
     [ge::DT_UINT2] = "" ,
@@ -1738,8 +1738,37 @@ static void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std:
 }
 
 static bool EnableCastMaskModeOptimize(const std::string &input_dtype, const std::string &output_dtype) {
-  std::set<std::string> candidates = {"float", "half"};
-  return candidates.count(input_dtype) && candidates.count(output_dtype);
+  std::vector<std::pair<std::string, std::string>> src_cast_dst_lists = {
+      //first is input dtype, second is output dtype
+    {"uint8_t", "half"},
+    {"int64_t", "float"}, {"int64_t", "int32_t"},
+    {"half", "float"}, {"half", "int32_t"}, {"half", "int16_t"}, {"half", "int8_t"}, {"half", "uint8_t"}, {"half", "int4_t"},
+    {"float", "half"},  {"float", "int64_t"}, {"float", "int32_t"}, {"float", "int16_t"}, {"float", "bfloat16"},
+    {"int4_t", "half"},
+    {"int16_t", "half"}, {"int16_t", "float"},
+    {"int32_t", "float"}, {"int32_t", "int64_t"}, {"int32_t", "int16_t"}, {"int32_t", "half"},
+    {"bfloat16", "int32_t"}
+  };
+  std::pair<std::string, std::string> src_cast_dst = {input_dtype, output_dtype};
+  GELOGD("current cast from %s to %s", input_dtype.c_str(), output_dtype.c_str());
+  return std::find(src_cast_dst_lists.begin(), src_cast_dst_lists.end(), src_cast_dst) != src_cast_dst_lists.end();
+}
+
+static bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_put_data_type,
+  std::string &dtype_size) {
+  const int32_t input_dtype_size = GetSizeByDataType(input_data_type);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(input_dtype_size > 0, false);
+  const int32_t output_dtype_size = GetSizeByDataType(out_put_data_type);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(output_dtype_size > 0, false);
+  int32_t max_dtype_size;
+  // DT_INT4类型的dtype size会超过kDataTypeSizeBitOffset，当DT_INT4与其他类型之间的转换时，取与它进行转换的dtype size
+  if (input_dtype_size >= ge::kDataTypeSizeBitOffset || output_dtype_size >= ge::kDataTypeSizeBitOffset) {
+    max_dtype_size = input_dtype_size >= ge::kDataTypeSizeBitOffset ? output_dtype_size : input_dtype_size;
+  } else {
+    max_dtype_size = std::max(input_dtype_size, output_dtype_size);
+  }
+  dtype_size = std::to_string(max_dtype_size);
+  return true;
 }
 
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1748,7 +1777,6 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
                    std::string &result) {
   (void)unaryname;
   (void)api_attr;
-
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   GELOGI("cast x_dtype:%d, y.dtype:%d.", static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype));
@@ -1769,12 +1797,17 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   stringstream ss;
   size_t outer_repeats_size = param.outer_repeats.size();
   if (outer_repeats_size == 0) {
+    GELOGD("outer_repeats_size is 0, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
     ss << "CastExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
        << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << x.actual_size << ", " << tpipe.tmp_buf << ");"
        << std::endl;
   } else {
     if (EnableCastMaskModeOptimize(x_dtype, y_dtype)) {
-      // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
+      GELOGD("enable cast mask mode optimize, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
+      // 获取输入输出中最大的数据类型max_dtype_size
+      std::string dtype_size;
+      GE_CHK_BOOL_RET_STATUS(GetMaxDtypeSize(x.dtype, y.dtype, dtype_size) == true, ge::FAILED,
+        "get max data type size failed, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
       size_t input_strides_size = param.inputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_input_strides(param.inputs_strides[0].begin(),
                                                        param.inputs_strides[0].begin() + input_strides_size - 1);
@@ -1785,12 +1818,11 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
       std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
 
-      std::string dtype_size = "4";
       std::stringstream ss1;
       ss1 << "CastExtend(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], "
           << param.outer_repeats[outer_repeats_size - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << dtype_size << ", " 
+          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << dtype_size << ", "
           << tpipe.tmp_buf << ");" << std::endl;
       if (outer_repeats_size == 1) {
         ss << ss1.str();
@@ -1800,6 +1832,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
         CreateComputeNodeOuterFor(tpipe, inner_outer_repeats, ss1, ss, 0);
       }
     } else {
+      GELOGD("not enable cast mask mode optimize, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
       std::string input_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
       std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
       std::stringstream ss1;

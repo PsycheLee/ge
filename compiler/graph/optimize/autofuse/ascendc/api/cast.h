@@ -152,46 +152,53 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
   }
 }
 
+template <typename InT, typename OutT>
+inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &dst,
+                                                                 const AscendC::LocalTensor<InT> &src, const uint32_t first_dim, const uint32_t last_dim,
+                                                                 const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
+                                                                 const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
+  if (input_last_dim_stride == output_last_dim_stride) {
+    AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), output_last_dim_stride * first_dim);
+    return;
+  }
+  uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / dtype_size;
+  uint32_t repeat_times = first_dim;
+  if (last_dim <= elem_in_one_repeat) {
+    // 尾轴小于一个repeat的数据量，则将倒数第二根轴作为repeat, 其余轴作为for循环外抛
+    CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride,
+                                      last_dim);
+  } else {
+    uint32_t element_extent = last_dim / elem_in_one_repeat;
+    uint32_t element_reminder = last_dim - element_extent * elem_in_one_repeat;
+    if (element_extent <= repeat_times) {
+      // 尾轴大于一个repeat的数据量，并且尾轴切分后的值小于repeat层，则将尾轴切分的系数外抛
+      for (uint32_t outer_for = 0; outer_for < element_extent; outer_for++) {
+        CastExtendWithMaskMode<InT, OutT>(dst[outer_for * elem_in_one_repeat], src[outer_for * elem_in_one_repeat],
+                                          repeat_times, input_last_dim_stride, output_last_dim_stride,
+                                          elem_in_one_repeat);
+      }
+      if (element_reminder != 0) {
+        CastExtendWithMaskMode<InT, OutT>(dst[element_extent * elem_in_one_repeat],
+                                          src[element_extent * elem_in_one_repeat], repeat_times,
+                                          input_last_dim_stride, output_last_dim_stride, element_reminder);
+      }
+    } else {
+      for (uint32_t outer_for = 0; outer_for < repeat_times; outer_for++) {
+        AscendC::Cast(dst[outer_for * output_last_dim_stride], src[outer_for * input_last_dim_stride],
+                      GetRoundMode<InT, OutT>(), last_dim);
+      }
+    }
+  }
+}
+
 // mask模式优化目前只支持float16和float32之间的相互转换, dtype_size为输入输出中最大的数据类型
 template <typename InT, typename OutT>
 inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
                                   const uint32_t first_dim, const uint32_t last_dim,
                                   const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                   const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (AscendC::SupportType<InT, half, float>() && AscendC::SupportType<OutT, half, float>()) {
-    if (input_last_dim_stride == output_last_dim_stride) {
-      AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), output_last_dim_stride * first_dim);
-      return;
-    }
-    uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / dtype_size;
-    uint32_t repeat_times = first_dim;
-    if (last_dim <= elem_in_one_repeat) {
-      // 尾轴小于一个repeat的数据量，则将倒数第二根轴作为repeat, 其余轴作为for循环外抛
-      CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride,
-                                        last_dim);
-    } else {
-      uint32_t element_extent = last_dim / elem_in_one_repeat;
-      uint32_t element_reminder = last_dim - element_extent * elem_in_one_repeat;
-      if (element_extent <= repeat_times) {
-        // 尾轴大于一个repeat的数据量，并且尾轴切分后的值小于repeat层，则将尾轴切分的系数外抛
-        for (uint32_t outer_for = 0; outer_for < element_extent; outer_for++) {
-          CastExtendWithMaskMode<InT, OutT>(dst[outer_for * elem_in_one_repeat], src[outer_for * elem_in_one_repeat],
-                                            repeat_times, input_last_dim_stride, output_last_dim_stride,
-                                            elem_in_one_repeat);
-        }
-        if (element_reminder != 0) {
-          CastExtendWithMaskMode<InT, OutT>(dst[element_extent * elem_in_one_repeat],
-                                            src[element_extent * elem_in_one_repeat], repeat_times,
-                                            input_last_dim_stride, output_last_dim_stride, element_reminder);
-        }
-      } else {
-        for (uint32_t outer_for = 0; outer_for < repeat_times; outer_for++) {
-          AscendC::Cast(dst[outer_for * output_last_dim_stride], src[outer_for * input_last_dim_stride],
-                        GetRoundMode<InT, OutT>(), last_dim);
-        }
-      }
-    }
-  }
+  CastExtendWithMaskMode<InT, OutT>(dst, src, first_dim, last_dim, input_last_dim_stride,
+    output_last_dim_stride, dtype_size, tmp_buf);
 }
 
 #endif  // __ASCEND_API_CAST_H__
