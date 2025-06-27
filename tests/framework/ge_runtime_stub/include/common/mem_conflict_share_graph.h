@@ -67,6 +67,7 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUserOutAndNoPaddingContinuousInputGraph();
   static ComputeGraphPtr BuildUserOutAndNoPaddingAndContinuousInputGraph();
   static ComputeGraphPtr BuildUserOutAndContinuousOutputGraph();
+  static ComputeGraphPtr BuildUserOutAndALotOfContinuousOutputGraph();
   static ComputeGraphPtr BuildUserOutAndNoPaddingContinuousOutputGraph();
   static ComputeGraphPtr BuildUserOutAndNoPaddingContinuousInputByReferenceGraph();
   static ComputeGraphPtr BuildUserOutAndContinuousInputByReferenceGraph();

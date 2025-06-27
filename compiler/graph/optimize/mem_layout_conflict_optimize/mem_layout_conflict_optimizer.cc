@@ -20,6 +20,17 @@
 #include "graph/manager/graph_var_manager.h"
 
 namespace ge {
+namespace {
+std::map<std::string, AnchorPtr> GetOrderedAnchors(const AnchorSet &anchors) {
+  std::map<std::string, AnchorPtr> name_to_anchor;
+  for (const auto &anchor : anchors) {
+    const auto io_type = anchor->IsTypeIdOf<ge::InDataAnchor>() ? IOType::kIn : IOType::kOut;
+    NodeIndexIO node_index_io(anchor->GetOwnerNode(), anchor->GetIdx(), io_type);
+    name_to_anchor[node_index_io.ToString()] = anchor;
+  }
+  return name_to_anchor;
+}
+}
 Status GraphOptimize::HandleMemoryLayoutConflict(ComputeGraphPtr &compute_graph) const {
   MemLayoutConflictOptimizer mem_layout_conflict_optimizer;
   return mem_layout_conflict_optimizer.Run(compute_graph);
@@ -86,7 +97,9 @@ Status MemLayoutConflictOptimizer::Process(ge::ComputeGraphPtr &graph) {
 
   MarkAllAttribute(graph);
 
-  for (const auto &anchor_iter : symbol_to_anchors_) {
+  const std::map<std::string, std::list<NodeIndexIO>> ordered_symbol_to_anchors(symbol_to_anchors_.begin(),
+                                                                                symbol_to_anchors_.end());
+  for (const auto &anchor_iter : ordered_symbol_to_anchors) {
     NodeIndexIOVector all_nodes(anchor_iter.second.cbegin(), anchor_iter.second.cend());
     for (const auto &node_index_io : all_nodes) {
       GE_ASSERT_NOTNULL(MemLayoutConflictUtil::GetAnchorFromIndexIo(node_index_io), "node_index_io, %s",
@@ -121,8 +134,9 @@ Status MemLayoutConflictOptimizer::SolveConflict(ComputeGraphPtr &graph, AnchorS
   if (anchors.empty()) {
     return SUCCESS;
   }
-
-  for (const ge::AnchorPtr &anchor : anchors) {
+  const auto name_to_anchors = GetOrderedAnchors(anchors);
+  for (const auto &iter : name_to_anchors) {
+    const ge::AnchorPtr &anchor = iter.second;
     if (anchor->IsTypeIdOf<ge::InDataAnchor>()) {
       auto in_data_anchor = std::static_pointer_cast<InDataAnchor>(anchor);
       if (MemLayoutConflictUtil::IsSkipInsert(in_data_anchor)) {

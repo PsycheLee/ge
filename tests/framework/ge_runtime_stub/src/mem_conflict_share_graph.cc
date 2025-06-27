@@ -2103,6 +2103,33 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndContinuousOutputGraph() {
   return graph;
 }
 /*
+ *      hcom
+ *       ||...
+ *      netoutput
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndALotOfContinuousOutputGraph() {
+  auto hcom = OP_CFG(HCOMALLREDUCE)
+                    .OutCnt(2000)
+                    .Build("HcomReduceScatter_55_abcdefghijklmnopqrstuvwxwzdddddddddddddddddddddddddddddddddddddddddddaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafffffffffffffffffff");
+  auto netoutput = OP_CFG(NETOUTPUT)
+                    .InCnt(2000)
+                    .Build("HcomReduceScatter_54_aaaaaaaddddddddjjjjjjjjdddddddddddllllllzjjjjjjjjjjjjjjeeeeeeeeezzzzzzzzzzzzzzzzzzzzzjjjjjjjjjjjjiiiiiiiallllllldd");
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE(hcom)->NODE(netoutput));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetContinuousOutput(graph, "hcom");
+  auto hcom_node = graph->FindFirstNodeMatchType(HCOMALLREDUCE);
+  auto netoutput_node = graph->FindFirstNodeMatchType(NETOUTPUT);
+
+  for (size_t i = 1U; i < hcom_node->GetOpDesc()->GetOutputsSize(); ++i) {
+    GraphUtils::AddEdge(hcom_node->GetOutDataAnchor(i), netoutput_node->GetInDataAnchor(i));
+  }
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+/*
  *       a
  *       |
  *  phony_split
