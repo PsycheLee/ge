@@ -27,6 +27,7 @@
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "external/runtime/rt_error_codes.h"
+#include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
 
 using namespace std;
 using namespace ge;
@@ -119,10 +120,14 @@ class LlmDataDistUTest : public ::testing::Test {
     backup_operator_creators_v2_ = ge::OperatorFactoryImpl::operator_creators_v2_;
     RegisterOpCreatorV2("FlowNode", {"x"}, {"y"}, {});
     RegisterOpCreatorV2("Data", {"x"}, {"y"}, {});
+    llm::MockMmpaForHcclApi::Install();
+    llm::HcclAdapter::GetInstance().Initialize();
   }
   // 在测试类中进行清理工作，如果需要的话
   void TearDown() override {
     ge::OperatorFactoryImpl::operator_creators_v2_ = std::move(backup_operator_creators_v2_);
+    llm::HcclAdapter::GetInstance().Finalize();
+    llm::MockMmpaForHcclApi::Reset();
   }
 
   static void RegisterOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
@@ -216,6 +221,377 @@ TEST_F(LlmDataDistUTest, TestIgnoreTransId) {
                                       pull_cache_param.prompt_blocks,
                                       pull_cache_param.decoder_blocks), ge::SUCCESS);
   llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, TestLocalCommResA2) {
+  LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // register d kv cache
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  std::vector<uint64_t> d_tensor_addrs;
+  auto d_buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    d_tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(d_buffers[i].data())));
+  }
+
+  std::iota(d_buffers[0].begin(), d_buffers[0].end(), 0);
+  RegisterCfg cfg{};
+  int64_t d_cache_id = 0;
+  EXPECT_EQ(llm_datadist_d.RegisterKvCache(kv_desc, d_tensor_addrs, cfg, d_cache_id), ge::SUCCESS);
+
+  std::vector<uint64_t> p_tensor_addrs;
+  auto p_buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    p_tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p_buffers[i].data())));
+  }
+
+  std::iota(p_buffers[0].begin(), p_buffers[0].end(), 0);
+  int64_t p_cache_id = 0;
+  EXPECT_EQ(llm_datadist_p.RegisterKvCache(kv_desc, p_tensor_addrs, cfg, p_cache_id), ge::SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+
+  // pull cache
+  CacheIndex cache_index{};
+  cache_index.cluster_id = 1U;
+  cache_index.cache_id = p_cache_id;
+  Cache dst_cache{};
+  dst_cache.cache_id = d_cache_id;
+  EXPECT_EQ(llm_datadist_d.PullKvCache(cache_index, dst_cache), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist_d.UnlinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_p.UnregisterKvCache(p_cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_d.UnregisterKvCache(d_cache_id), ge::SUCCESS);
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, TestLocalCommResA3) {
+  LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "super_device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "super_pod_list": [
+      {
+          "super_pod_id": "0",
+          "server_list": [
+          {"server_id": "127.0.0.1"}]
+      }],
+      "status": "completed",
+      "version": "1.2"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "super_device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "super_pod_list": [
+      {
+          "super_pod_id": "0",
+          "server_list": [
+          {"server_id": "127.0.0.1"}]
+      }],
+      "status": "completed",
+      "version": "1.2"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // register d kv cache
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 10;
+  kv_desc.data_type = DT_INT32;
+  kv_desc.shape = {4, 16};
+  std::vector<uint64_t> d_tensor_addrs;
+  auto d_buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    d_tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(d_buffers[i].data())));
+  }
+
+  std::iota(d_buffers[0].begin(), d_buffers[0].end(), 0);
+  RegisterCfg cfg{};
+  int64_t d_cache_id = 0;
+  EXPECT_EQ(llm_datadist_d.RegisterKvCache(kv_desc, d_tensor_addrs, cfg, d_cache_id), ge::SUCCESS);
+
+  std::vector<uint64_t> p_tensor_addrs;
+  auto p_buffers = std::vector<std::vector<int32_t>>(10, std::vector<int32_t>(4 * 16));
+  for (uint32_t i = 0; i < kv_desc.num_tensors; ++i) {
+    p_tensor_addrs.emplace_back(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p_buffers[i].data())));
+  }
+
+  std::iota(p_buffers[0].begin(), p_buffers[0].end(), 0);
+  int64_t p_cache_id = 0;
+  EXPECT_EQ(llm_datadist_p.RegisterKvCache(kv_desc, p_tensor_addrs, cfg, p_cache_id), ge::SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+
+  // pull cache
+  CacheIndex cache_index{};
+  cache_index.cluster_id = 1U;
+  cache_index.cache_id = p_cache_id;
+  Cache dst_cache{};
+  dst_cache.cache_id = d_cache_id;
+  EXPECT_EQ(llm_datadist_d.PullKvCache(cache_index, dst_cache), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist_d.UnlinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_p.UnregisterKvCache(p_cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_d.UnregisterKvCache(d_cache_id), ge::SUCCESS);
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, TestLocalCommResInvalidJson) {
+  LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  // invalid json
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",xxxxxxxxxxxxxxx
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_NE(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, TestLocalCommResInvalidVersion) {
+  LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  // invalid version d != p
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.2"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_NE(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
+}
+
+TEST_F(LlmDataDistUTest, TestLocalCommResInvalidVersion2) {
+  LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  // invalid version != 1.0 && != 1.2
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.9"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.9"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_NE(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
 }
 
 TEST_F(LlmDataDistUTest, InitializeSuccess) {

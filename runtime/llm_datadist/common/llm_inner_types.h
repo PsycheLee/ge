@@ -90,13 +90,15 @@ struct CacheKey {
 
 enum class CachePlacement : uint32_t { HOST = 0U, DEVICE = 1U };
 
+enum class CacheMemType : uint32_t { CACHE = 0U, BLOCKS = 1U, MIX = 2U };
+
 struct CacheDesc {
   uint32_t num_tensors;
   ge::DataType data_type;
   int32_t seq_len_dim_index = -1;
   std::vector<int64_t> shape;
   uint32_t placement = 1U;
-  uint32_t is_blocks = 0U;
+  CacheMemType cache_mem_type = CacheMemType::CACHE;
   bool remote_accessible = true;
 };
 

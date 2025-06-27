@@ -57,8 +57,8 @@ class CommEntity {
  public:
   CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id, uint32_t local_rank_id,
              HcclComm comm);
-  ge::Status Initialize(bool remote_cache_accessible = false);
-  ~CommEntity();
+  ge::Status Initialize(bool remote_cache_accessible, bool mem_register);
+  virtual ~CommEntity();
   void ClearReqFlag() const;
   ge::Status SetInfo();
   bool CheckEntityInfo() const;
@@ -112,6 +112,10 @@ class CommEntity {
 
   CacheAccessTable &GetCacheAccessTable();
 
+ protected:
+  CacheAccessTable cache_access_table_;
+  HcclComm comm_;
+
  private:
   std::mutex process_mutex_;
   FsmState cur_state_ = FsmState::FSM_INIT_STATE;
@@ -123,7 +127,6 @@ class CommEntity {
   std::string desc_;
   rtStream_t stream_;
   rtContext_t rt_context_{nullptr};
-  HcclComm comm_;
   EntityInfo info_{};
   void *req_ = nullptr;
   void *transfer_buffer_ = nullptr;
@@ -140,7 +143,6 @@ class CommEntity {
   std::unique_ptr<DataTransferJob> data_transfer_job_;
   std::chrono::steady_clock::time_point timeout_point_;
   std::pair<uint64_t, uint64_t> cache_key_to_remove_;
-  CacheAccessTable cache_access_table_;
   bool is_exchanged_mem_{false};
   std::mutex pull_mutex_;
 };

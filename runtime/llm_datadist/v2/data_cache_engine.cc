@@ -81,22 +81,27 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                     "Failed to calc tensor size, shape = %s, dtype = %d", ge::ToString(cache_desc.shape).c_str(),
                     static_cast<int32_t>(cache_desc.data_type));
   GELOGI("[Register] start, placement:%u", static_cast<uint32_t>(cache_desc.placement));
-  if (cache_desc.remote_accessible) {
-    auto addrs = cache.per_device_tensor_addrs[0LU];
-    for (const auto &addr : addrs) {
-      GE_CHK_BOOL_RET_STATUS(addr != 0U, ge::LLM_PARAM_INVALID, "The addr of cache can not be zero.");
-      void *mem_ptr = ge::ValueToPtr(addr);
-      HcclMemType mem_type = (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))
-                             ? HcclMemType::HCCL_MEM_TYPE_DEVICE : HcclMemType::HCCL_MEM_TYPE_HOST;
-      GE_CHK_STATUS_RET(comm_entity_manager_->RegisterCommMemAddr(mem_ptr, tensor_size, mem_type));
-    }
-  }
+  GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCacheMem(cache_id, cache_desc,
+                                                        cache.per_device_tensor_addrs[0U], tensor_size),
+                    "Register cache addr failed, cache_id = %ld.", cache_id);
   GE_CHK_STATUS_RET(cache_manager_->RegisterCacheEntry(cache_id, cache_keys, cache_desc,
                                                        cache.per_device_tensor_addrs[0U], tensor_size),
                     "Register cache entry failed.");
   cache.cache_id = cache_id;
   GELOGI("[cache_id:%ld][Register] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
          ge::ToString(cache_desc.shape).c_str());
+  return ge::SUCCESS;
+}
+
+ge::Status DataCacheEngine::Unregister(int64_t cache_id) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_STATUS_RET(comm_mem_manager_->UnregisterCacheMem(cache_id),
+                    "Unregister cache addr failed, cache_id = %ld.", cache_id);
+  GE_CHK_STATUS_RET(cache_manager_->UnregisterCacheEntry(cache_id),
+                    "Unregister cache entry failed, cache_id = %ld.", cache_id);
+  GELOGI("[cache_id:%ld][Unregister] success, cost = %ld ms",
+         cache_id,
+         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
   return ge::SUCCESS;
 }
 
@@ -163,38 +168,43 @@ ge::Status DataCacheEngine::SwapBlocks(const Cache &src, const Cache &dst, const
 }
 
 ge::Status DataCacheEngine::Initialize(const std::map<ge::AscendString, ge::AscendString> &options) {
+  int32_t device_id;
+  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
+  GE_ASSERT_RT_OK(rtSetDevice(device_id));
+  device_id_ = device_id;
+  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   GE_CHK_STATUS_RET(LLMUtils::ParseFlag(kLlmOptionEnableRemoteCacheAccessible, options, access_remote_cache_),
                     "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
   GE_CHK_STATUS_RET(cache_manager_->Initialize(access_remote_cache_));
   DecoderWaitTimeInfo wait_time_info{};
   GE_CHK_STATUS_RET(LLMUtils::ParserWaitTimeInfo(options, wait_time_info), "parser wait time info failed");
   sync_cache_timeout_ = wait_time_info.sync_kv_wait_time;
-  int32_t device_id;
-  GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
   GE_CHK_STATUS_RET(InitializeMemoryPool(options), "Failed to initialize memory pool");
-  GE_ASSERT_RT_OK(rtSetDevice(device_id));
-  device_id_ = device_id;
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
   // create stream
   GE_ASSERT_RT_OK(
       rtStreamCreateWithFlags(&req_stream_, RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_FAST_LAUNCH | RT_STREAM_FAST_SYNC));
+  GE_CHECK_NOTNULL(comm_entity_manager_);
+  GE_CHECK_NOTNULL(comm_mem_manager_);
+  GE_CHECK_NOTNULL(cache_manager_);
   return ge::SUCCESS;
 }
 
 void DataCacheEngine::Finalize() const{
-  TemporaryRtContext with_context(rt_context_);
-  cache_manager_->Finalize();
-  if (npu_pool_memory_ != nullptr) {
-    GE_CHK_RT(rtFree(npu_pool_memory_));
-  }
-  if (host_pool_memory_ != nullptr) {
-    GE_CHK_RT(rtFreeHost(host_pool_memory_));
-  }
-  if (req_stream_ != nullptr) {
-    GE_CHK_RT(rtStreamDestroy(req_stream_));
-  }
-  if (transfer_stream_ != nullptr) {
-    GE_CHK_RT(rtStreamDestroy(transfer_stream_));
+  {
+    TemporaryRtContext with_context(rt_context_);
+    cache_manager_->Finalize();
+    if (npu_pool_memory_ != nullptr) {
+      GE_CHK_RT(rtFree(npu_pool_memory_));
+    }
+    if (host_pool_memory_ != nullptr) {
+      GE_CHK_RT(rtFreeHost(host_pool_memory_));
+    }
+    if (req_stream_ != nullptr) {
+      GE_CHK_RT(rtStreamDestroy(req_stream_));
+    }
+    if (transfer_stream_ != nullptr) {
+      GE_CHK_RT(rtStreamDestroy(transfer_stream_));
+    }
   }
   if (device_id_ != -1) {
     GE_CHK_RT(rtDeviceReset(device_id_));
@@ -203,6 +213,10 @@ void DataCacheEngine::Finalize() const{
 
 void DataCacheEngine::SetCommEntityManager(CommEntityManager *comm_entity_manager) {
   comm_entity_manager_ = comm_entity_manager;
+}
+
+void DataCacheEngine::SetCommMemManager(CommMemManager *comm_mem_manager) {
+  comm_mem_manager_ = comm_mem_manager;
 }
 
 void DataCacheEngine::SetCacheManager(CacheManager *cache_manager) {
@@ -230,7 +244,7 @@ ge::Status DataCacheEngine::InitializeDeviceMemoryPool(const std::map<ge::Ascend
   GE_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size_),
                     "Failed to initialize memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS(
-      comm_entity_manager_->RegisterCommMemAddr(npu_pool_memory_, npu_pool_size_, HcclMemType::HCCL_MEM_TYPE_DEVICE));
+      comm_mem_manager_->RegisterCommMemAddr(npu_pool_memory_, npu_pool_size_, HcclMemType::HCCL_MEM_TYPE_DEVICE));
   cache_manager_->SetNpuMemPool(npu_mem_pool_.get());
   GELOGI("npu memory_size = %lu B, page_shift = %zu, page_size = %lu B", npu_pool_size_, page_shift,
          (1UL << page_shift));
@@ -257,7 +271,7 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
                     "Failed to initialize host memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(
-      comm_entity_manager_->RegisterCommMemAddr(host_pool_memory_, host_pool_size, HCCL_MEM_TYPE_HOST));
+      comm_mem_manager_->RegisterCommMemAddr(host_pool_memory_, host_pool_size, HCCL_MEM_TYPE_HOST));
   cache_manager_->SetHostMemPool(host_mem_pool_.get());
   GELOGI("host memory_size = %lu B, page_shift = %zu, page_size = %lu B", host_pool_size, page_shift,
          (1UL << page_shift));
@@ -317,7 +331,7 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                          "dst_batch_index:%u out of range [0, %u)", pull_cache_param.batch_index,
                          cache_entry.batch_size);
   if (pull_cache_param.decoder_blocks.empty()) {
-    GE_CHK_BOOL_RET_STATUS(cache_entry.num_blocks == 0,
+    GE_CHK_BOOL_RET_STATUS(cache_entry.num_blocks == 0 || cache_entry.cache_mem_type == CacheMemType::MIX,
                            ge::LLM_PARAM_INVALID,
                            "check failed, request expect local cache is non-blocks");
     GE_CHK_BOOL_RET_STATUS((pull_cache_param.size < 0) ||
@@ -330,7 +344,7 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
                            ge::LLM_PARAM_INVALID,
                            "check failed, request expect local cache is blocks");
   }
-  if ((cache_entry.placement == CachePlacement::HOST) && (cache_entry.num_blocks > 0U)) {
+  if ((cache_entry.placement == CachePlacement::HOST) && (cache_entry.cache_mem_type == CacheMemType::BLOCKS)) {
     for (const auto block_index : pull_cache_param.decoder_blocks) {
       GE_CHK_BOOL_RET_STATUS(block_index < cache_entry.num_blocks,
                              ge::LLM_PARAM_INVALID,

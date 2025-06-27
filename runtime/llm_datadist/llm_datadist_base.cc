@@ -13,9 +13,9 @@
 #include "llm_datadist_v3.h"
 
 namespace llm {
-std::unique_ptr<LLMDataDistBase> LLMDataDistFactory::Create(const ge::AscendString &local_rank_info,
+std::unique_ptr<LLMDataDistBase> LLMDataDistFactory::Create(const ge::AscendString &local_comm_res,
                                                             uint64_t cluster_id) {
-  if (local_rank_info.GetLength() != 0U) {
+  if (local_comm_res.GetLength() != 0U) {
     GELOGI("Create LLMDataDistV3, cluster_id = %ld", cluster_id);
     return ge::MakeUnique<LLMDataDistV3>(cluster_id);
   } else {

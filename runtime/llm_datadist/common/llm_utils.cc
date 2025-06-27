@@ -733,6 +733,21 @@ ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
   return ge::SUCCESS;
 }
 
+ge::Status LLMUtils::IntToIp(uint32_t ip_int, std::string &ip_str) {
+  constexpr uint32_t kNumBits = 8U;
+  constexpr uint32_t kNumBytes = 4U;
+  constexpr uint32_t kByteMask = 0xFFU;
+  ip_str.clear();
+  for (uint32_t i = 0; i < kNumBytes; ++i) {
+    uint8_t byte = (ip_int >> (i * kNumBits)) & kByteMask;
+    ip_str += std::to_string(byte);
+    if (i < kNumBytes - 1) {
+      ip_str += ".";
+    }
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendString> &options,
                                    std::vector<int32_t> &device_ids, const char *option) {
   const auto it = options.find(option);
