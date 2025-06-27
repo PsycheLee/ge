@@ -667,29 +667,30 @@ TEST_F(GRAPH_FUSION_ST, converage_20) {
 
   RegisterPassFunc(CreateFunc);
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  size_t hash_key = FusionPriorityManager::GetCurrentHashedKey();
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 23);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 23);
 
-  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  fusion_priority_mgr_->sorted_graph_fusion_vec_.erase(hash_key);
   string soc_version = "Ascend910";
   PlatformUtils::Instance().short_soc_version_ = soc_version;
   fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 19);
-  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 19);
+  fusion_priority_mgr_->sorted_graph_fusion_vec_.erase(hash_key);
   soc_version = "Ascend310";
   PlatformUtils::Instance().short_soc_version_ = soc_version;
   fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 34);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 34);
   system(("rm -rf " + current_dir + "plugin").c_str());
 }
 }

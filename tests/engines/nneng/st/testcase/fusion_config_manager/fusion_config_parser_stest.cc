@@ -243,12 +243,17 @@ TEST_F(STestFusionConfigParser, fusion_switch_05) {
   BufferFusionPassRegistry::GetInstance().RegisterPass(
       CUSTOM_AI_CORE_BUFFER_FUSION_PASS, "UB_PASS3", nullptr, 0x1234E);
   ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS3", "UBFusion", 0x1234E);
+  EXPECT_EQ(ret, false);
+
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_["UB_PASS4"] = "on";
+  ret = fusionConfigParserPtr->GetFusionSwitchByName("UB_PASS4", "UBFusion");
+  EXPECT_EQ(ret, true);
+  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 
   BufferFusionPassRegistry instance;
   FusionPassRegistry instance2;
   BufferFusionPassRegistry::GetInstance().impl_.swap(instance.impl_);
   FusionPassRegistry::GetInstance().impl_.swap(instance2.impl_);
-  EXPECT_EQ(ret, false);
 }
 
 TEST_F(STestFusionConfigParser, fusion_switch_06) {
@@ -283,24 +288,4 @@ TEST_F(STestFusionConfigParser, fusion_switch_07) {
   fusionConfigParserPtr->GetFusionPassNameBySwitch("UBFusion", false, close_ub_fusion_vec);
   vector<string> expect_ub_fusion_vec = {"TbeDxFixpipeFusionPass", "TbeMatmulFixPipeFusionPass"};
   EXPECT_EQ(close_ub_fusion_vec, expect_ub_fusion_vec);
-}
-
-TEST_F(STestFusionConfigParser, fusion_switch_with_compile_level_1) {
-  FusionConfigParserPtr fusionConfigParserPtr = std::make_unique<FusionConfigParser>(fe::AI_CORE_NAME);
-  fusionConfigParserPtr->ParseFusionConfigFile();
-
-  bool ret = false;
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, true);
-
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO3Opt] = fe::kStrFalse;
-
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_[fe::kComLevelO1Opt] = fe::kStrFalse;
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, true);
-
-  fusionConfigParserPtr->default_open_pass_set_.insert("DEFAULT_OPEN_PASS1");
-  ret = fusionConfigParserPtr->GetFusionSwitchInCompileLevel("DEFAULT_OPEN_PASS1");
-  EXPECT_EQ(ret, false);
-  ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
 }

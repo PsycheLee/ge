@@ -45,8 +45,6 @@ class FusionConfigParser {
 
   void ParseSupportFusionPassFile();
 
-  bool GetFusionSwitchInCompileLevel(const std::string &pass_name);
-
   bool GetPassSwitchByExceptionalCfg(const std::string &pass_name) const;
 
   bool GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
@@ -120,8 +118,6 @@ class FusionConfigParser {
   FusionSwitchMap fusion_switch_map_;
   FusionPriorityMap fusion_priority_map_;
   std::set<std::string> exceptional_pass_;
-  std::mutex default_open_mutex_;
-  std::unordered_set<std::string> default_open_pass_set_;
   std::vector<std::string> support_fusion_pass_vec_;
 };
 }  // namespace fe

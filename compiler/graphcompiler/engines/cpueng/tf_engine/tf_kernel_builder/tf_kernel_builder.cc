@@ -712,12 +712,12 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
     KernelInfoPtr kernel_info_ptr = TfKernelInfo::Instance();
     AICPU_CHECK_NOTNULL(kernel_info_ptr);
     OpFullInfo op_full_info;
-    string op_type;
-    (void)ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType, op_type);
-    status = kernel_info_ptr->GetOpInfo(op_type, op_full_info);
+    const string *op_type = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+    AICPU_CHECK_NOTNULL(op_type);
+    status = kernel_info_ptr->GetOpInfo(*op_type, op_full_info);
     AICPU_CHECK_FALSE_EXEC(status == ge::SUCCESS,
         AICPU_REPORT_INNER_ERROR("op type[%s] not support,op[%s].",
-            op_type.c_str(), op_desc_ptr->GetName().c_str());
+            op_type->c_str(), op_desc_ptr->GetName().c_str());
         return status;)
     int32_t shape_type = 0;
     if (!IsUnknowShape(op_desc_ptr) && (op_full_info.shapeType == OP_TYPE_FOUR)) {
@@ -729,7 +729,7 @@ ge::Status TfKernelBuilder::MakeTaskExtInfo(const ge::Node &node,
         AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::SetInt failed to set attr[%s],op[%s],op type[%s].",
           ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE.c_str(), op_desc_ptr->GetName().c_str(),
-          op_type.c_str());
+          op_type->c_str());
         return ErrorCode::ADD_ATTR_FAILED)
   }
 

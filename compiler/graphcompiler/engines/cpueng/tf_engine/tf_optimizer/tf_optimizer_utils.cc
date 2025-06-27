@@ -503,9 +503,8 @@ ge::Status TfTransposeGraph::GenerateTfTransposeGraph(ge::ComputeGraph &graph) {
     if ((type != kDecodeJpegOp) && (type != kDecodeAndCropJpegOp)) {
       continue;
     }
-    std::string format = "";
-    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), kImgFormat, format);
-    if (format != "CHW") {
+    const std::string *format = ge::AttrUtils::GetStr(node->GetOpDesc(), kImgFormat);
+    if ((format == nullptr) || (*format != "CHW")) {
       continue;
     }
     AICPUE_LOGD("insert transpose for [%s]", type.c_str());

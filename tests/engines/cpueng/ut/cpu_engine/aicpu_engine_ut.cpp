@@ -106,3 +106,73 @@ TEST(AicpuEngine, TestHifloat8)
     ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_HIFLOAT8), true);
     ASSERT_EQ(elem, "DT_HIFLOAT8");
 }
+
+TEST(AicpuEngine, Testfloat8_e4m3fn)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_FLOAT8_E4M3FN), 1);
+
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_FLOAT8_E4M3FN), true);
+    ASSERT_EQ(elem, "DT_FLOAT8_E4M3FN");
+
+    std::vector<ge::DataType> data_type;
+    GetDataType({{"DT_FLOAT8_E4M3FN", "DT_FLOAT8_E4M3FN"}}, "DT_FLOAT8_E4M3FN", data_type);
+    ASSERT_EQ(data_type.size(), 1);
+    ASSERT_EQ(data_type[0], DataType::DT_FLOAT8_E4M3FN);
+}
+
+TEST(AicpuEngine, Testfloat8_e5m2)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_FLOAT8_E5M2), 1);
+
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_FLOAT8_E5M2), true);
+    ASSERT_EQ(elem, "DT_FLOAT8_E5M2");
+
+    std::vector<ge::DataType> data_type;
+    GetDataType({{"DT_FLOAT8_E5M2", "DT_FLOAT8_E5M2"}}, "DT_FLOAT8_E5M2", data_type);
+    ASSERT_EQ(data_type.size(), 1);
+    ASSERT_EQ(data_type[0], DataType::DT_FLOAT8_E5M2);
+}
+
+TEST(AicpuEngine, Testfloat8_e8m0)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_FLOAT8_E8M0), 1);
+
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_FLOAT8_E8M0), true);
+    ASSERT_EQ(elem, "DT_FLOAT8_E8M0");
+
+    std::vector<ge::DataType> data_type;
+    GetDataType({{"DT_FLOAT8_E8M0", "DT_FLOAT8_E8M0"}}, "DT_FLOAT8_E8M0", data_type);
+    ASSERT_EQ(data_type.size(), 1);
+    ASSERT_EQ(data_type[0], DataType::DT_FLOAT8_E8M0);
+}
+
+TEST(AicpuEngine, Testfloat4_e2m1)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_FLOAT4_E2M1), 1);
+
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_FLOAT4_E2M1), true);
+    ASSERT_EQ(elem, "DT_FLOAT4_E2M1");
+
+    std::vector<ge::DataType> data_type;
+    GetDataType({{"DT_FLOAT4_E2M1", "DT_FLOAT4_E2M1"}}, "DT_FLOAT4_E2M1", data_type);
+    ASSERT_EQ(data_type.size(), 1);
+    ASSERT_EQ(data_type[0], DataType::DT_FLOAT4_E2M1);
+}
+
+TEST(AicpuEngine, Testfloat4_e1m2)
+{
+    ASSERT_EQ(GetDataTypeSize(DataType::DT_FLOAT4_E1M2), 1);
+
+    string elem;
+    ASSERT_EQ(ConvertDataType2String(elem, DataType::DT_FLOAT4_E1M2), true);
+    ASSERT_EQ(elem, "DT_FLOAT4_E1M2");
+
+    std::vector<ge::DataType> data_type;
+    GetDataType({{"DT_FLOAT4_E1M2", "DT_FLOAT4_E1M2"}}, "DT_FLOAT4_E1M2", data_type);
+    ASSERT_EQ(data_type.size(), 1);
+    ASSERT_EQ(data_type[0], DataType::DT_FLOAT4_E1M2);
+}

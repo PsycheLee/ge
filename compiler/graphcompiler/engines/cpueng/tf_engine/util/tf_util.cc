@@ -281,14 +281,14 @@ ge::Status CreateNodeDef(const ge::Node &node) {
     return ErrorCode::NODE_DEF_NOT_EXIST;
   }
   if (op_type == kFrameworkOp) {
-    std::string original_type;
-    CHECK_RES_BOOL(ge::AttrUtils::GetStr(op_desc, kOriginalType, original_type),
+    const std::string *original_type = ge::AttrUtils::GetStr(op_desc, kOriginalType);
+    CHECK_RES_BOOL((original_type != nullptr),
         ErrorCode::GET_ORIGINAL_TYPE_FAILED,
         AICPU_REPORT_CALL_ERROR(
             "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
             kOriginalType.c_str(), node_name.c_str()))
-    ge::OpDescUtilsEx::SetType(op_desc, original_type);
-    op_type = original_type;
+    ge::OpDescUtilsEx::SetType(op_desc, *original_type);
+    op_type = *original_type;
   }
 
   // IR -> tf

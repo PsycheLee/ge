@@ -26,15 +26,15 @@ inline uint64_t FFTSGetTid() {
   return tid;
 }
 
-#define D_FFTS_LOGD(MOD_NAME, fmt, ...) dlog_debug(static_cast<int32_t>(FFTS), "%lu %s:" #fmt "\n", FFTSGetTid(), \
+#define D_FFTS_LOGD(MOD_NAME, fmt, ...) dlog_debug(static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", FFTSGetTid(), \
                                                    __FUNCTION__, ##__VA_ARGS__)
-#define D_FFTS_LOGI(MOD_NAME, fmt, ...) dlog_info(static_cast<int32_t>(FFTS), "%lu %s:" #fmt "\n", FFTSGetTid(), \
+#define D_FFTS_LOGI(MOD_NAME, fmt, ...) dlog_info(static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", FFTSGetTid(), \
                                                   __FUNCTION__, ##__VA_ARGS__)
-#define D_FFTS_LOGW(MOD_NAME, fmt, ...) dlog_warn(static_cast<int32_t>(FFTS), "%lu %s:" #fmt "\n", FFTSGetTid(), \
+#define D_FFTS_LOGW(MOD_NAME, fmt, ...) dlog_warn(static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", FFTSGetTid(), \
                                                   __FUNCTION__, ##__VA_ARGS__)
-#define D_FFTS_LOGE(MOD_NAME, fmt, ...) dlog_error(static_cast<int32_t>(FFTS), "%lu %s:" #fmt "\n", FFTSGetTid(), \
+#define D_FFTS_LOGE(MOD_NAME, fmt, ...) dlog_error(static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", FFTSGetTid(), \
                                                    __FUNCTION__, ##__VA_ARGS__)
-#define D_FFTS_LOGV(MOD_NAME, fmt, ...) dlog_event(RUN_LOG_MASK | static_cast<int32_t>(FFTS), "%lu %s:" #fmt "\n", \
+#define D_FFTS_LOGV(MOD_NAME, fmt, ...) dlog_event(RUN_LOG_MASK | static_cast<int32_t>(FFTS), "%lu %s:" fmt "\n", \
                                                    FFTSGetTid(), __FUNCTION__, ##__VA_ARGS__)
 
 #define FFTS_LOGDEBUG(...) D_FFTS_LOGD(FFTS_MODULE_NAME, __VA_ARGS__)

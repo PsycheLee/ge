@@ -371,7 +371,7 @@ TEST_F(GRAPH_FUSION_UT, converage_05) {
 TEST_F(GRAPH_FUSION_UT, converage_06) {
   std::vector<FusionPassOrRule> sorted_quant_pass_vec;
   sorted_quant_pass_vec = SortGraphFusionFun();
-  fusion_priority_mgr_->sorted_graph_fusion_vec_ = sorted_quant_pass_vec;
+  fusion_priority_mgr_->sorted_graph_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_quant_pass_vec;
 
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test");
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::IsaArchVersion)] = static_cast<int64_t>(ISAArchVersion::EN_ISA_ARCH_V100);
@@ -771,29 +771,30 @@ TEST_F(GRAPH_FUSION_UT, converage_20) {
 
   RegisterPassFunc(CreateFunc);
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  size_t hash_key = FusionPriorityManager::GetCurrentHashedKey();
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 23);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 23);
 
-  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  fusion_priority_mgr_->sorted_graph_fusion_vec_.erase(hash_key);
   soc_version = "Ascend910";
   PlatformUtils::Instance().short_soc_version_ = soc_version;
   fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 19);
-  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 19);
+  fusion_priority_mgr_->sorted_graph_fusion_vec_.erase(hash_key);
   soc_version = "Ascend310";
   PlatformUtils::Instance().short_soc_version_ = soc_version;
   fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
   EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
-  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key]) {
     std::cout << "pass " << pass.name << " is on." << std::endl;
   }
-  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 36);
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_[hash_key].size(), 35);
   system(("rm -rf " + current_dir + "plugin").c_str());
 }
 }

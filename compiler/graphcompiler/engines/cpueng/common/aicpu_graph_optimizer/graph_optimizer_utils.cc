@@ -170,9 +170,9 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
     string op_type = curr_op_desc_ptr->GetType();
     // if op type is variable, replace it with assign and variable
     if (op_type == kPlaceHolderOpType) {
-      string pld_front_node_engine;
+      const string *pld_front_node_engine = AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME);
       CHECK_RES_BOOL(
-          AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME, pld_front_node_engine),
+          (pld_front_node_engine != nullptr),
           ErrorCode::GET_ATTR_FAILED,
           AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetStr faield to get attr[%s], op[%s].",
                                   ge::ATTR_NAME_PLD_FRONT_NODE_ENGINE_NAME.c_str(),
@@ -180,8 +180,8 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
 
       // if front name engine is aicore enginge or vector engine, insert cache
       // update op
-      if (pld_front_node_engine == "AIcoreEngine" ||
-          pld_front_node_engine == "VectorEngine") {
+      if ((*pld_front_node_engine == "AIcoreEngine") ||
+          (*pld_front_node_engine == "VectorEngine")) {
         // placeholder op just have one output edge
         OutDataAnchorPtr src_anchor = curr_node->GetOutDataAnchor(0);
         AICPU_CHECK_NOTNULL(src_anchor)
@@ -206,17 +206,17 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
       }
     }
     if (op_type == kEndOpType) {
-      string end_rear_node_engine;
-      CHECK_RES_BOOL(AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_END_REAR_NODE_ENGINE_NAME, end_rear_node_engine),
+      const string *end_rear_node_engine = AttrUtils::GetStr(curr_op_desc_ptr, ge::ATTR_NAME_END_REAR_NODE_ENGINE_NAME);
+      CHECK_RES_BOOL((end_rear_node_engine != nullptr),
                      ErrorCode::GET_ATTR_FAILED,
                      AICPU_REPORT_CALL_ERROR("Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
                                              ge::ATTR_NAME_END_REAR_NODE_ENGINE_NAME.c_str(),
                                              curr_op_desc_ptr->GetName().c_str()));
 
-      string parent_op_type;
+      const string *parent_op_type = AttrUtils::GetStr(curr_op_desc_ptr, "parentOpType");
       // get attr parentOpType
       CHECK_RES_BOOL(
-          AttrUtils::GetStr(curr_op_desc_ptr, "parentOpType", parent_op_type),
+          (parent_op_type != nullptr),
           ErrorCode::GET_ATTR_FAILED,
           AICPU_REPORT_CALL_ERROR(
               "Call ge::AttrUtils::GetStr failed to get attr[parentOpType], op[%s].",
@@ -224,7 +224,7 @@ Status CacheGraph::GenerateNoCacheGraph(ComputeGraph &graph) {
 
       // if rear name engine is aicore enginge or parent op is End, insert cache
       // update op
-      if (end_rear_node_engine == "AIcoreEngine" || parent_op_type == "NetOutput") {
+      if (*end_rear_node_engine == "AIcoreEngine" || *parent_op_type == "NetOutput") {
         auto nodes_and_anchors = curr_node->GetInDataNodesAndAnchors();
         AICPU_IF_BOOL_EXEC(nodes_and_anchors.empty(),
             AICPUE_LOGI("no in data adge, op[%s]",
@@ -465,19 +465,19 @@ ge::Status AutoCastGraph::InsertCastForOutput(
 
 ge::Status AutoCastGraph::GetFrameworkOpType(const OpDescPtr &op_desc_ptr, string &op_type) {
   // op_desc_ptr already check not null
-  string original_type;
-  CHECK_RES_BOOL(AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type),
+  const string *original_type = AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+  CHECK_RES_BOOL((original_type != nullptr),
       ErrorCode::GET_ATTR_FAILED,
       AICPU_REPORT_CALL_ERROR(
           "Call ge::AttrUtils::GetStr failed to get attr[%s], op[%s].",
           kOriginalType.c_str(), op_desc_ptr->GetName().c_str()))
-  if (original_type.empty()) {
+  if (original_type->empty()) {
     AICPU_REPORT_INNER_ERROR("Attr[%s] is empty, op[%s].", kOriginalType.c_str(),
         op_desc_ptr->GetName().c_str());
     return ErrorCode::STR_IS_EMPTY;
   }
-  ge::OpDescUtilsEx::SetType(const_cast<OpDescPtr &>(op_desc_ptr), original_type);
-  op_type = original_type;
+  ge::OpDescUtilsEx::SetType(const_cast<OpDescPtr &>(op_desc_ptr), *original_type);
+  op_type = *original_type;
   return ge::SUCCESS;
 }
 }  // namespace aicpu

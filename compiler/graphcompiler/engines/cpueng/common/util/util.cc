@@ -66,7 +66,12 @@ const map<string, DataType> DataTypeMap = {
     {"DT_RESOURCE", DataType::DT_RESOURCE},
     {"DT_VARIANT", DataType::DT_VARIANT},
     {"DT_UINT1", DataType::DT_UINT1},
-    {"DT_HIFLOAT8", DataType::DT_HIFLOAT8}};
+    {"DT_HIFLOAT8", DataType::DT_HIFLOAT8},
+    {"DT_FLOAT8_E4M3FN", DataType::DT_FLOAT8_E4M3FN},
+    {"DT_FLOAT8_E5M2", DataType::DT_FLOAT8_E5M2},
+    {"DT_FLOAT8_E8M0", DataType::DT_FLOAT8_E8M0},
+    {"DT_FLOAT4_E2M1", DataType::DT_FLOAT4_E2M1},
+    {"DT_FLOAT4_E1M2", DataType::DT_FLOAT4_E1M2}};
 
 // need delete when update libgraph.so in blue zone
 const std::string AICPU_ATTR_NAME_TENSOR_MAX_SHAPE = "_tensor_max_shape";
@@ -89,13 +94,13 @@ const string GetSoPath(const void *instance) {
           so_path.c_str(), strerror(errno));
       return real_file_path);
   string so_file_path = resoved_path;
-  string::size_type pos = so_file_path.rfind('/');
+  string::size_type pos_so = so_file_path.rfind('/');
   AICPU_IF_BOOL_EXEC(
-      pos == string::npos,
+      pos_so == string::npos,
       AICPU_REPORT_INNER_ERROR("Invalid path[%s] not contain /.",
           so_file_path.c_str());
       return real_file_path);
-  real_file_path = so_file_path.substr(0, pos + 1);
+  real_file_path = so_file_path.substr(0, pos_so + 1);
 
   AICPUE_LOGI("Real config File path is %s", real_file_path.c_str());
   return real_file_path;
@@ -205,9 +210,9 @@ void SplitSequence(const string &str, const string &pattern,
 
 void GetDataType(const map<string, string> &data_types,
                  const string &data_type_name, set<DataType> &data_type) {
-  auto iter = data_types.find(data_type_name);
-  if (iter != data_types.end()) {
-    string data_type_str = iter->second;
+  auto type_iter = data_types.find(data_type_name);
+  if (type_iter != data_types.end()) {
+    string data_type_str = type_iter->second;
     set<string> data_type_set;
     SplitSequence(data_type_str, kConfigItemSeparator, data_type_set);
 
@@ -226,9 +231,9 @@ void GetDataType(const map<string, string> &data_types,
 
 void GetDataType(const map<string, string> &data_types,
                  const string &data_type_name, vector<DataType> &data_type) {
-  auto iter = data_types.find(data_type_name);
-  if (iter != data_types.end()) {
-    string data_type_str = iter->second;
+  auto type_iter = data_types.find(data_type_name);
+  if (type_iter != data_types.end()) {
+    string data_type_str = type_iter->second;
     vector<string> data_type_set;
     SplitSequence(data_type_str, kConfigItemSeparator, data_type_set);
 
@@ -244,7 +249,7 @@ void GetDataType(const map<string, string> &data_types,
 }
 
 bool ConvertDataType2String(string &elem, DataType data_type) {
-  static const map<DataType, string> DataTypeMapConvert = {
+  static const map<DataType, string> DataTypeConvertMap = {
       {DataType::DT_FLOAT, "DT_FLOAT"},
       {DataType::DT_FLOAT16, "DT_FLOAT16"},
       {DataType::DT_BF16, "DT_BF16"},
@@ -274,11 +279,12 @@ bool ConvertDataType2String(string &elem, DataType data_type) {
       {DataType::DT_DUAL, "DT_DUAL"},
       {DataType::DT_VARIANT, "DT_VARIANT"},
       {DataType::DT_UINT1, "DT_UINT1"},
-      {DataType::DT_HIFLOAT8, "DT_HIFLOAT8"}};
-
-  auto it = DataTypeMapConvert.find(data_type);
+      {DataType::DT_HIFLOAT8, "DT_HIFLOAT8"}, {DataType::DT_FLOAT8_E4M3FN, "DT_FLOAT8_E4M3FN"}, 
+      {DataType::DT_FLOAT8_E5M2, "DT_FLOAT8_E5M2"}, {DataType::DT_FLOAT8_E8M0, "DT_FLOAT8_E8M0"}, 
+      {DataType::DT_FLOAT4_E2M1, "DT_FLOAT4_E2M1"}, {DataType::DT_FLOAT4_E1M2, "DT_FLOAT4_E1M2"}};
+  auto it = DataTypeConvertMap.find(data_type);
   // only data_type in configure file exists in DataTypeMap_convert, save it and return
-  if (it != DataTypeMapConvert.end()) {
+  if (it != DataTypeConvertMap.end()) {
     elem = it->second;
     return true;
   }
@@ -301,7 +307,7 @@ int32_t GetDataTypeSize(DataType data_type) {
   constexpr int32_t kSizeOfComplex128 = 16;
   constexpr int32_t kSizeOfVariant = 8;
 
-  static const map<DataType, int32_t> DataTypeSizeMap = {
+  static const map<DataType, int32_t> DataTypeSizeConvertMap = {
       {DataType::DT_FLOAT16, kSizeOfFloat16},
       {DataType::DT_BF16, kSizeOfFloat16},
       {DataType::DT_FLOAT, sizeof(float)},
@@ -328,10 +334,15 @@ int32_t GetDataTypeSize(DataType data_type) {
       {DataType::DT_QINT32, sizeof(int32_t)},
       {DataType::DT_VARIANT, kSizeOfVariant},
       {DataType::DT_UINT1, sizeof(uint8_t)},
-      {DataType::DT_HIFLOAT8, sizeof(int8_t)}};
+      {DataType::DT_HIFLOAT8, sizeof(int8_t)},
+      {DataType::DT_FLOAT8_E4M3FN, sizeof(int8_t)},
+      {DataType::DT_FLOAT8_E5M2, sizeof(int8_t)},
+      {DataType::DT_FLOAT8_E8M0, sizeof(int8_t)},
+      {DataType::DT_FLOAT4_E2M1, sizeof(int8_t)},
+      {DataType::DT_FLOAT4_E1M2, sizeof(int8_t)}};
 
-  map<DataType, int32_t>::const_iterator iter = DataTypeSizeMap.find(data_type);
-  if (iter != DataTypeSizeMap.end()) {
+  map<DataType, int32_t>::const_iterator iter = DataTypeSizeConvertMap.find(data_type);
+  if (iter != DataTypeSizeConvertMap.end()) {
     return iter->second;
   } else {
     return 0;
@@ -766,14 +777,15 @@ ge::Status GetOriginalType(const ge::OpDescPtr &op_desc_ptr, std::string &type) 
   AICPU_CHECK_NOTNULL(op_desc_ptr)
   type = op_desc_ptr->GetType();
   AICPU_IF_BOOL_EXEC(type != kFrameworkOp, return SUCCESS)
-  const bool ret = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType, type);
-  if (!ret) {
+  const std::string *type_ptr = ge::AttrUtils::GetStr(op_desc_ptr, kOriginalType);
+  if (type_ptr == nullptr) {
     AICPU_REPORT_INNER_ERROR("Get Attr:%s fail from op:%s(%s)",
                              kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     AICPUE_LOGE("[Get][Attr] %s fail from op:%s(%s)",
                 kOriginalType.c_str(), op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return GET_ATTR_FAILED;
   }
+  type = *type_ptr;
   AICPUE_LOGD("Get FrameWorkOp original type [%s]", type.c_str());
   return SUCCESS;
 }

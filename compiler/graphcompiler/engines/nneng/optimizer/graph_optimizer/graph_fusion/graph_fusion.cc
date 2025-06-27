@@ -861,10 +861,6 @@ Status GraphFusion::FusionEachGraph(ge::ComputeGraph &graph) {
   }
   int64_t run_count = 0;
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
-    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
-      continue;
-    }
     FE_TIMECOST_START(RunOnePassFusion);
     FE_LOGD("Start Graph Fusion:%s Owner:%s Method:%s Priority:%d.", pass_or_rule.name.c_str(),
             GetPassTypeString(static_cast<GraphFusionPassType>(pass_or_rule.type)).c_str(),
@@ -913,10 +909,6 @@ Status GraphFusion::FusionEachPruningPass(ge::ComputeGraph &graph) {
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
     if (pass_or_rule.method != PASS_METHOD ||
         !IsPassAttrTypeOn(pass_or_rule.pass_desc.attr, PassAttrType::PRUNING_FLAG)) {
-      continue;
-    }
-    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Prun Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
       continue;
     }
     FE_TIMECOST_START(RunOnePassFusion);
@@ -1222,9 +1214,6 @@ Status GraphFusion::RunBuiltInFusionByType(ge::ComputeGraph &graph, GraphFusionP
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
     Status ret = SUCCESS;
     if (pass_or_rule.method == PASS_METHOD && pass_type_curr == pass_type) {
-      if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-        continue;
-      }
       // 2. run each pass
       int32_t priority = FusionPriorityManager::GetRealPriority(pass_or_rule.priority);
       if (priority < CUSTOM_PASS_PRIORITY_MIN) {
@@ -1337,10 +1326,6 @@ void GraphFusion::MapPassByType(std::map<GraphFusionPassType, std::vector<Fusion
   }
   // map quant pass by type
   for (const FusionPassOrRule &pass_or_rule : sorted_graph_fusion_vec) {
-    if (!fusion_priority_mgr_ptr_->GetFusionSwitchInCompileLevel(pass_or_rule.name)) {
-      FE_LOGI("Graph fusion Pass[%s] is close in current oo level.", pass_or_rule.name.c_str());
-      continue;
-    }
     auto pass_type_curr = static_cast<GraphFusionPassType>(pass_or_rule.type);
     auto it = quant_pass_map.find(pass_type_curr);
     if (it != quant_pass_map.end()) {

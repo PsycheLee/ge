@@ -347,7 +347,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
  * 2. 对齐时需要保证UpdateMergedCopyInfo跟UpdateHostInputArgs已经执行完成（逻辑已保证）
  * */
 ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
-  GELOGD("Before aligin host input data size, host input data size is %zu, merged copy size is %zu",
+  GELOGD("Before align host input data size, host input data size is %zu, merged copy size is %zu",
          host_input_data_size_, merged_copy_size_);
   FE_ASSERT(host_input_data_size_ >= GetMergedCopySize());
   auto copy_flow_size = host_input_data_size_ - GetMergedCopySize();

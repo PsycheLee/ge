@@ -42,7 +42,7 @@ std::vector<uint32_t> ConstructMemoryTypes(const ge::NodePtr &node) {
       input_mem_pool_types.emplace_back((*mem_pool_types)[out_index]);
     } else {
       // only pre node is data, it will be level 1 mem pool, others should have this attr
-      GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as frist memory pool.", peer_node->GetName().c_str());
+      GELOGD("Peer node[%s] has no kFtfsMemoryPoolType attr, as first memory pool.", peer_node->GetName().c_str());
       input_mem_pool_types.emplace_back(0);
     }
     GELOGD("Node[%s]'s input index[%zu] memory type[%u].",
