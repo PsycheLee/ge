@@ -774,10 +774,13 @@ struct ConcatTiling {
   uint32_t max_repeat_times;
   uint32_t max_element_num;
   uint32_t max_orig_row_num;
+  uint32_t per_repeat_size;
+  uint16_t first_copy_repeat_times;  // for diff dim
+  uint8_t last_trans_repeat_times;  // for diff dim
   uint32_t src_dim_sizes[INPUT_NUM];
   uint32_t src_strides[INPUT_NUM];
   uint32_t src_buffer_offsets[INPUT_NUM];
-  uint32_t pre_concat_dim_strides[INPUT_NUM];
+  uint16_t gather_mask_repeat_strides[INPUT_NUM];
 };
 
 template<typename T, int INPUT_NUM>
@@ -794,7 +797,6 @@ struct ConcatContext {
   using DataType = T;
 
   uint32_t total_row_num;
-  uint32_t max_orig_row_num;
   uint32_t loop_times;
   uint32_t tail_element_num;
 
@@ -809,9 +811,11 @@ struct ConcatContext {
   ConcatInputList<T, INPUT_NUM> *input_list;
 };
 
-template<typename T, int INPUT_NUM>
+template<typename T, int INPUT_NUM, uint32_t SRC_DIM_SIZE>
 struct ConcatContextSameDim : ConcatContext<T, INPUT_NUM> {
   static constexpr bool is_same_dim = true;
+  static constexpr uint32_t kSrcDimSize = SRC_DIM_SIZE;
+  static constexpr uint32_t kDstDimSize = SRC_DIM_SIZE * INPUT_NUM;
 };
 
 template<typename T, int INPUT_NUM>
@@ -819,9 +823,8 @@ struct ConcatContextDiffDim : ConcatContext<T, INPUT_NUM> {
   static constexpr bool is_same_dim = false;
 };
 
-template<typename T, int INPUT_NUM>
-struct ConcatContextSameDimPadded : ConcatContextSameDim<T, INPUT_NUM> {
-  static constexpr bool is_same_dim = true;
+template<typename T, int INPUT_NUM, uint32_t SRC_DIM_SIZE>
+struct ConcatContextSameDimPadded : ConcatContextSameDim<T, INPUT_NUM, SRC_DIM_SIZE> {
   static constexpr bool kIsPadded = true;
 };
 
@@ -838,103 +841,6 @@ inline __aicore__ constexpr bool IsSameDim() {
 
 template<bool B, class T = void>
 using enable_if_t = typename std::enable_if<B, T>::type;
-
-template<typename ConcatContextType>
-inline __aicore__ typename ConcatContextType::DataType *ConcatPrepareInputPadded(
-    ConcatContextType &context,
-    const ConcatTiling<ConcatContextType::kInputNum> &tiling,
-    uint32_t index,
-    uint32_t loop_index) {
-  if (tiling.src_dim_sizes[index] == tiling.pre_concat_dim_strides[index]) {
-    return context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
-  }
-  GatherMaskParams gather_mask_params
-      {
-          1,
-          static_cast<uint16_t>(context.orig_row_num),
-          static_cast<uint16_t>(
-              tiling.pre_concat_dim_strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
-          0
-      };
-
-  uint64_t rsvd_cnt = 0;
-  constexpr uint8_t kSrcPattern = 7;
-  GatherMask(context.tmp_buf_high,
-             (*context.input_list->src_tensors[index])[loop_index * tiling.src_strides[index]],
-             kSrcPattern,
-             true,
-             tiling.src_dim_sizes[index],
-             gather_mask_params,
-             rsvd_cnt);
-  return reinterpret_cast<typename ConcatContextType::DataType *>(context.tmp_buf_high.GetPhyAddr());
-}
-
-template<typename ConcatContextType>
-inline __aicore__ typename ConcatContextType::DataType *ConcatPrepareInput(ConcatContextType &context,
-                                                                           const ConcatTiling<ConcatContextType::kInputNum> &tiling,
-                                                                           uint32_t index,
-                                                                           uint32_t loop_index) {
-  if constexpr (!ConcatContextType::kIsPadded) {
-    return context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
-  } else {
-    return ConcatPrepareInputPadded(context, tiling, index, loop_index);
-  }
-}
-
-template<typename ConcatContextType>
-inline __aicore__ static void ConcatSameDimFirstTranspose(ConcatContextType &context,
-                                                          const ConcatTiling<ConcatContextType::kInputNum> &tiling,
-                                                          typename ConcatContextType::DataType *src_addr,
-                                                          uint32_t index,
-                                                          const TransDataTo5HDParams &first_trans_params) {
-  using T = typename ConcatContextType::DataType;
-  constexpr uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
-  constexpr uint32_t kStride = 16U;
-  constexpr uint32_t kEltNumPerRow = 16U / kScaleToB16;
-  uint64_t dst_addr_list[kAddrListSize];
-  uint64_t src_addr_list[kAddrListSize];
-  auto *dst_addr = reinterpret_cast<T *>(context.tmp_buf_low[tiling.src_buffer_offsets[index]].GetPhyAddr());
-  if constexpr (sizeof(typename ConcatContextType::DataType) == sizeof(int32_t)) {
-    for (uint32_t i = 0U; i < kAddrListSize; i += 2) {
-      dst_addr_list[i] = reinterpret_cast<uint64_t>(dst_addr);
-      dst_addr_list[i + 1] = reinterpret_cast<uint64_t>(dst_addr + kEltNumPerRow);
-      dst_addr += kEltNumPerRow * 2U * tiling.dst_dim_size;
-      src_addr_list[i] = reinterpret_cast<uint64_t>(src_addr);
-      src_addr += kEltNumPerRow;
-      src_addr_list[i + 1] = reinterpret_cast<uint64_t>(src_addr);
-      src_addr += kEltNumPerRow;
-    }
-  } else {
-    FillTransDataAddrList(dst_addr_list,
-                          src_addr_list,
-                          dst_addr,
-                          src_addr,
-                          kStride * tiling.dst_dim_size,
-                          kStride);
-  }
-  TransDataTo5HD<uint16_t>(dst_addr_list, src_addr_list, first_trans_params);
-}
-
-template<typename ConcatContextType>
-inline __aicore__ void ConcatSameDimFirstTranspose(ConcatContextType &context,
-                                                 const ConcatTiling<ConcatContextType::kInputNum> &tiling,
-                                                 uint32_t loop_index) {
-  TransDataTo5HDParams first_trans_params
-      {
-          false, false,
-          static_cast<uint8_t>(context.repeat_times * tiling.src_dim_sizes[0U]),
-          static_cast<uint16_t>(kAddrListSize * (tiling.dst_dim_size / tiling.src_dim_sizes[0U])),
-          kAddrListSize
-      };
-  if (first_trans_params.repeatTimes == 1) {
-    first_trans_params.srcRepStride = 0;
-    first_trans_params.dstRepStride = 0;
-  }
-  for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
-    auto src_addr = ConcatPrepareInput(context, tiling, index, loop_index);
-    ConcatSameDimFirstTranspose(context, tiling, src_addr, index, first_trans_params);
-  }
-}
 
 template<typename ConcatContextType>
 inline __aicore__ static void InitConcatContext(ConcatContextType &context,
@@ -961,14 +867,140 @@ template<typename ConcatContextType>
 inline __aicore__ static void UpdateConcatContext(ConcatContextType &context,
                                                   const ConcatTiling<ConcatContextType::kInputNum> &tiling,
                                                   uint32_t loop_index) {
-  constexpr uint32_t kEltNumPerBlock = kAddrListSize * kDataBlockSize / ConcatContextType::kDataTypeSize;
   context.num_elements = context.tail_element_num;
-  auto per_repeat_size = (tiling.dst_dim_size / tiling.gcd) * kEltNumPerBlock;
-  context.repeat_times = context.tail_element_num / per_repeat_size;
-  if (context.repeat_times * per_repeat_size != context.tail_element_num) {
+  context.repeat_times = context.tail_element_num / tiling.per_repeat_size;
+  if (context.repeat_times * tiling.per_repeat_size != context.tail_element_num) {
     context.repeat_times += 1;
   }
   context.orig_row_num = context.total_row_num - tiling.max_orig_row_num * loop_index;
+}
+
+template<typename ConcatContextType>
+inline __aicore__ void RemoveInputPaddings(
+    ConcatContextType &context,
+    const ConcatTiling<ConcatContextType::kInputNum> &tiling,
+    uint32_t loop_index,
+    typename ConcatContextType::DataType **src_addrs,
+    size_t num_addrs) {
+  for (int index = 0; index < num_addrs; ++index) {
+    if (tiling.gather_mask_repeat_strides[index] == 0) {
+      src_addrs[index] = context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
+    } else {
+      GatherMaskParams gather_mask_params
+          {
+              1,
+              static_cast<uint16_t>(context.orig_row_num),
+              tiling.gather_mask_repeat_strides[index],
+              0
+          };
+      uint64_t rsvd_cnt = 0;
+      constexpr uint8_t kSrcPattern = 7;
+      auto gather_dst = context.tmp_buf_high[tiling.src_buffer_offsets[index]];
+      GatherMask(gather_dst,
+                 (*context.input_list->src_tensors[index])[loop_index * tiling.src_strides[index]],
+                 kSrcPattern,
+                 true,
+                 tiling.src_dim_sizes[index],
+                 gather_mask_params,
+                 rsvd_cnt);
+      src_addrs[index] = reinterpret_cast<typename ConcatContextType::DataType *>(gather_dst.GetPhyAddr());
+    }
+  }
+}
+
+template<typename ConcatContextType>
+inline __aicore__ static void ConcatSameDimFirstTranspose(ConcatContextType &context,
+                                                          typename ConcatContextType::DataType *src_addr,
+                                                          uint32_t index,
+                                                          const TransDataTo5HDParams &first_trans_params) {
+  using T = typename ConcatContextType::DataType;
+  constexpr uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
+  constexpr uint32_t kStride = 16U;
+  constexpr uint32_t kEltNumPerRow = 16U / kScaleToB16;
+  constexpr uint32_t kBufferStride = kStride * ConcatContextType::kSrcDimSize;
+  uint64_t dst_addr_list[kAddrListSize];
+  uint64_t src_addr_list[kAddrListSize];
+  auto *dst_addr = reinterpret_cast<T *>(context.tmp_buf_low[index * kBufferStride].GetPhyAddr());
+  if constexpr (sizeof(typename ConcatContextType::DataType) == sizeof(int32_t)) {
+    constexpr auto kDstAddrStride = kEltNumPerRow * 2U * ConcatContextType::kDstDimSize;
+    for (uint32_t i = 0U; i < kAddrListSize; i += 2) {
+      dst_addr_list[i] = reinterpret_cast<uint64_t>(dst_addr);
+      dst_addr_list[i + 1] = reinterpret_cast<uint64_t>(dst_addr + kEltNumPerRow);
+      dst_addr += kDstAddrStride;
+      src_addr_list[i] = reinterpret_cast<uint64_t>(src_addr);
+      src_addr += kEltNumPerRow;
+      src_addr_list[i + 1] = reinterpret_cast<uint64_t>(src_addr);
+      src_addr += kEltNumPerRow;
+    }
+  } else {
+    FillTransDataAddrList(dst_addr_list,
+                          src_addr_list,
+                          dst_addr,
+                          src_addr,
+                          kStride * ConcatContextType::kDstDimSize,
+                          kStride);
+  }
+  TransDataTo5HD<uint16_t>(dst_addr_list, src_addr_list, first_trans_params);
+}
+
+template<typename ConcatContextType>
+inline __aicore__ void ConcatSameDimFirstTranspose(ConcatContextType &context,
+                                                 const ConcatTiling<ConcatContextType::kInputNum> &tiling,
+                                                 uint32_t loop_index) {
+  using T = typename ConcatContextType::DataType;
+  TransDataTo5HDParams first_trans_params
+      {
+          false, false,
+          static_cast<uint8_t>(context.repeat_times * ConcatContextType::kSrcDimSize),
+          static_cast<uint16_t>(kAddrListSize * ConcatContextType::kInputNum),
+          kAddrListSize
+      };
+  if (first_trans_params.repeatTimes == 1) {
+    first_trans_params.srcRepStride = 0;
+    first_trans_params.dstRepStride = 0;
+  }
+
+  if constexpr (ConcatContextType::kIsPadded) {
+    // 存在需要RemovePad的
+    T *src_addrs[ConcatContextType::kInputNum];
+    RemoveInputPaddings(context, tiling, loop_index, src_addrs, ConcatContextType::kInputNum);
+    AscendC::PipeBarrier<PIPE_V>();
+    for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
+      auto src_addr = src_addrs[index];
+      ConcatSameDimFirstTranspose(context, src_addr, index, first_trans_params);
+    }
+  } else {
+    for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
+      auto src_addr = context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
+      ConcatSameDimFirstTranspose(context, src_addr, index, first_trans_params);
+    }
+  }
+}
+
+template<typename ConcatContextType>
+inline __aicore__ void ConcatDiffDimFirstTranspose(ConcatContextType &context,
+                                                   const ConcatTiling<ConcatContextType::kInputNum> &tiling,
+                                                   uint32_t index,
+                                                   typename ConcatContextType::DataType *src_addr) {
+  using T = typename ConcatContextType::DataType;
+  constexpr auto kRowNumPerTrans = kAddrListSize;
+  constexpr uint32_t kRowEltNum = kDataBlockSize / ConcatContextType::kDataTypeSize;
+  uint64_t first_trans_src_list[kAddrListSize];
+  uint64_t first_trans_dst_list[kAddrListSize];
+  TransDataTo5HDParams first_trans_params
+      {false, false, static_cast<uint8_t>(context.repeat_times * (tiling.src_dim_sizes[index] / tiling.gcd)),
+       kRowNumPerTrans, 1};
+  if (first_trans_params.repeatTimes == 1) {
+    first_trans_params.srcRepStride = 0;
+    first_trans_params.dstRepStride = 0;
+  }
+  FillTransDataAddrList(first_trans_dst_list,
+                        first_trans_src_list,
+                        reinterpret_cast<T *>(context.tmp_buf_low[tiling.src_buffer_offsets[index]].GetPhyAddr()),
+                        src_addr,
+                        kRowEltNum,
+                        kRowEltNum * first_trans_params.repeatTimes);
+  TransDataTo5HD<uint16_t>(first_trans_dst_list, first_trans_src_list, first_trans_params);
 }
 
 template<typename ConcatContextType>
@@ -976,26 +1008,19 @@ inline __aicore__ void ConcatDiffDimFirstTranspose(ConcatContextType &context,
                                                    const ConcatTiling<ConcatContextType::kInputNum> &tiling,
                                                    uint32_t loop_index) {
   using T = typename ConcatContextType::DataType;
-  const uint32_t kRowEltNum = kDataBlockSize / sizeof(T);
-  constexpr auto kRowNumPerTrans = kAddrListSize;
-  for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
-    auto src_buffer = ConcatPrepareInput(context, tiling, index, loop_index);
-    uint64_t first_trans_src_list[kAddrListSize];
-    uint64_t first_trans_dst_list[kAddrListSize];
-    TransDataTo5HDParams first_trans_params
-        {false, false, static_cast<uint8_t>(context.repeat_times * (tiling.src_dim_sizes[index] / tiling.gcd)),
-         kRowNumPerTrans, 1};
-    if (first_trans_params.repeatTimes == 1) {
-      first_trans_params.srcRepStride = 0;
-      first_trans_params.dstRepStride = 0;
+  if constexpr (ConcatContextType::kIsPadded) {
+    // 存在需要RemovePad的
+    T *src_addrs[ConcatContextType::kInputNum];
+    RemoveInputPaddings(context, tiling, loop_index, src_addrs, ConcatContextType::kInputNum);
+    AscendC::PipeBarrier<PIPE_V>();
+    for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
+      ConcatDiffDimFirstTranspose(context, tiling, index, src_addrs[index]);
     }
-    FillTransDataAddrList(first_trans_dst_list,
-                          first_trans_src_list,
-                          reinterpret_cast<T *>(context.tmp_buf_low[tiling.src_buffer_offsets[index]].GetPhyAddr()),
-                          src_buffer,
-                          kRowEltNum,
-                          kRowEltNum * first_trans_params.repeatTimes);
-    TransDataTo5HD<uint16_t>(first_trans_dst_list, first_trans_src_list, first_trans_params);
+  } else {
+    for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
+      auto src_addr = context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
+      ConcatDiffDimFirstTranspose(context, tiling, index, src_addr);
+    }
   }
 }
 
@@ -1008,17 +1033,11 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
   constexpr uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
   constexpr uint32_t kRowEltNum = kDataBlockSize / sizeof(T);
   constexpr auto kRowNumPerTrans = kAddrListSize;
-  const auto kFirstCopyRepeatTimes = static_cast<uint16_t>(tiling.max_repeat_times * kRowNumPerTrans / kScaleToB16 / tiling.gcd);
-  const auto kLastTransRepeatTimes = static_cast<uint8_t>(tiling.max_repeat_times * (tiling.dst_dim_size / tiling.gcd));
-//  constexpr auto kFirstCopyRepeatTimes = static_cast<uint16_t>(tiling.max_repeat_times * kRowNumPerTrans / kScaleToB16);
-//  constexpr auto kLastTransRepeatTimes = static_cast<uint8_t>(tiling.max_repeat_times * ConcatContextType::kInputNum);
 
   InitConcatContext(context, tiling, tmp_buf);
   TransDataTo5HDParams last_trans_params
-      {
-          false, false, kLastTransRepeatTimes, kRowNumPerTrans, kRowNumPerTrans
-      };
-  DataCopyParams first_copy_params{kFirstCopyRepeatTimes, 0, 0, 0};
+      {false, false, tiling.last_trans_repeat_times, kRowNumPerTrans, kRowNumPerTrans};
+  DataCopyParams first_copy_params{tiling.first_copy_repeat_times, 0, 0, 0};
   DataCopyParams last_copy_params{last_trans_params.repeatTimes, 1, kRowNumPerTrans - 1, 0};
 
   auto tmp_buf_low = context.tmp_buf_low;
@@ -1029,7 +1048,7 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
 
   uint32_t dst_offset = 0;
   for (uint32_t k = 0; k < context.loop_times; ++k) {
-    if (context.tail_element_num != 0 && k == context.loop_times - 1) {
+    if ((context.tail_element_num != 0) && (k == context.loop_times - 1)) {
       // tail
       UpdateConcatContext(context, tiling, k);
       first_copy_params.blockCount = context.repeat_times * kRowNumPerTrans / kScaleToB16 / tiling.gcd;
@@ -1038,6 +1057,7 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
     }
 
     ConcatDiffDimFirstTranspose(context, tiling, k);
+    AscendC::PipeBarrier<PIPE_V>();
     int dim_start = 0;
     for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
       first_copy_params.blockLen = tiling.src_dim_sizes[index] * kScaleToB16;
@@ -1050,11 +1070,13 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
       last_trans_params.srcRepStride = 0;
       last_trans_params.dstRepStride = 0;
     }
+    AscendC::PipeBarrier<PIPE_V>();
     TransDataTo5HD<uint16_t>(last_trans_dst_list, last_trans_src_list, last_trans_params);
 
     uint32_t src_elt_offset = 0;
     uint32_t dst_elt_offset = 0;
     uint32_t dst_elt_stride = kRowEltNum * last_copy_params.blockCount;
+    AscendC::PipeBarrier<PIPE_V>();
     if (context.num_elements == tiling.max_element_num) {
       // not tail block
       for (uint32_t i = 0; i < kRowNumPerTrans; ++i) {
@@ -1069,6 +1091,7 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
         src_elt_offset += kRowEltNum;
         dst_elt_offset += dst_elt_stride;
       }
+      AscendC::PipeBarrier<PIPE_V>();
       DataCopy(dst_tensor[dst_offset], tmp_buf_high, KernelUtils::BlkAlign<T>(context.num_elements));
     }
     dst_offset += tiling.max_element_num;
@@ -1089,19 +1112,20 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
   auto tmp_buf_low = context.tmp_buf_low;
   auto tmp_buf_high = context.tmp_buf_high;
   uint32_t dst_offset = 0;
-  const auto rep_stride = static_cast<uint16_t>(kRowNumPerTrans * (tiling.dst_dim_size / tiling.src_dim_sizes[0]));
-  const auto dst_addr_stride = kRowEltNum * tiling.dst_dim_size / tiling.src_dim_sizes[0];
+  constexpr auto rep_stride = static_cast<uint16_t>(kRowNumPerTrans * ConcatContextType::kInputNum);
+  constexpr auto dst_addr_stride = kRowEltNum * ConcatContextType::kInputNum;
   for (uint32_t k = 0U; k < context.loop_times; ++k) {
-    if (context.tail_element_num != 0 && k == context.loop_times - 1) {
+    if ((context.tail_element_num != 0) && (k == context.loop_times - 1)) {
       // tail
       UpdateConcatContext(context, tiling, k);
     }
-    ConcatSameDimFirstTranspose<ConcatContextType>(context, tiling,k);
-
+    // first transpose
+    ConcatSameDimFirstTranspose<ConcatContextType>(context, tiling, k);
+    // transpose back
     TransDataTo5HDParams last_trans_params
         {
             false, false,
-            static_cast<uint8_t>(context.repeat_times * tiling.src_dim_sizes[0]),
+            static_cast<uint8_t>(context.repeat_times * ConcatContextType::kSrcDimSize),
             rep_stride,
             rep_stride
         };
@@ -1110,6 +1134,7 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
       last_trans_params.dstRepStride = 0;
     }
     uint32_t offset = 0;
+    AscendC::PipeBarrier<PIPE_V>();
     for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
       uint64_t first_trans_src_list[kAddrListSize];
       uint64_t first_trans_dst_list[kAddrListSize];
@@ -1122,6 +1147,8 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
       TransDataTo5HD<uint16_t>(first_trans_dst_list, first_trans_src_list, last_trans_params);
       offset += kRowEltNum;
     }
+    // copy result
+    AscendC::PipeBarrier<PIPE_V>();
     DataCopy(dst_tensor[dst_offset], tmp_buf_high, KernelUtils::BlkAlign<T>(context.num_elements));
     dst_offset += tiling.max_element_num;
   }

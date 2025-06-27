@@ -625,18 +625,25 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
       if ((group_type_ != new_group_type) ||
           ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
           (i - index_start_ > kMaxInputNum)) {
-        GroupEnd(i);
-        GroupStart(static_cast<int64_t>(i), new_group_type, size);
+        SubmitGroup(i, size, new_group_type);
       } else {
-        cur_size_ += size;
+        UpdateStatus(i, size);
       }
     }
   }
   if (index_start_ != -1) {
-    GroupEnd(all_in_data_anchors.size());
+    SubmitGroup(all_in_data_anchors.size(), 0, kGroupTypeNone);
   }
   MergeSmallGroups(groups);
   return ge::SUCCESS;
+}
+
+void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
+  cur_size_ += size;
+  if ((group_type_ == kGroupTypeSmallTail) && (cur_size_ * dtype_size_ % kAlignment == 0)) {
+    last_aligned_index_ = index;
+    last_aligned_size_ = cur_size_;
+  }
 }
 
 void ConcatGroupPartitioner::GroupStart(int64_t index_start, int32_t group_type, int64_t size) {
@@ -646,8 +653,31 @@ void ConcatGroupPartitioner::GroupStart(int64_t index_start, int32_t group_type,
 }
 
 void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
-  groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
-  index_start_ = -1;
+  // 小尾轴时，因为输出需要跳写且暂时不支持pad, 所以如果ub不对齐，只能退化到默认的Concat实现
+  // 所以此处尽量对齐到32
+  if ((group_type_ == kGroupTypeSmallTail) && ((last_aligned_size_ > 0) && (last_aligned_size_ != cur_size_))) {
+      // 将small tail的先添加，剩下的作为Default
+    ConcatGroup group{static_cast<size_t>(index_start_), last_aligned_index_ + 1, group_type_, last_aligned_size_};
+    groups_.emplace_back(group);
+    group_type_ = kGroupTypeDefault;
+    cur_size_ -= last_aligned_size_;
+    index_start_ = static_cast<int64_t>(last_aligned_index_) + 1;
+    last_aligned_index_ = 0;
+    last_aligned_size_ = -1;
+  } else {
+    groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
+    index_start_ = -1;
+  }
+}
+
+void ConcatGroupPartitioner::SubmitGroup(size_t index, int64_t size, int32_t new_group_type) {
+  GroupEnd(index);
+  if ((index_start_ != -1) && (group_type_ != new_group_type)) {
+    GroupEnd(index);
+  }
+  if (index_start_ == -1) {
+    GroupStart(static_cast<int64_t>(index), new_group_type, size);
+  }
 }
 
 ge::Status ConcatGroupPartitioner::IndexIo() {

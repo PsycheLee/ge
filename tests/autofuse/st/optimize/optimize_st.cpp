@@ -28,6 +28,7 @@
 #include "autofuse/utils/autofuse_attrs.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
+#include "task_generator/concat_schedule_case_generator.h"
 
 using namespace std;
 using namespace ge;
@@ -4871,4 +4872,58 @@ TEST_F(OptimizerSt, ConcatTail_SplitConcat) {
   EXPECT_EQ(fused_scheduled_result.input_nodes[1]->GetName(), "x2");
   EXPECT_EQ(fused_scheduled_result.input_nodes[2]->GetName(), "x3");
   EXPECT_EQ(fused_scheduled_result.output_nodes[0]->GetName(), "y");
+}
+
+TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  std::vector<std::string> concat_dim_sizes(412, "1");
+  concat_dim_sizes.emplace_back("16");
+  concat_dim_sizes.emplace_back("16");
+  concat_dim_sizes.emplace_back("1");
+  concat_dim_sizes.emplace_back("2");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    if (concat_dim_sizes[i][0] == 's') {
+      s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    } else {
+      s_i = graph.CreateSizeVar(std::strtol(concat_dim_sizes[i].c_str(), nullptr, 10));
+    }
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  std::vector<std::vector<std::string>> results;
+  for (const auto &group : groups) {
+    std::cout << "start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::vector<std::string> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                                  concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
+    results.emplace_back(dims);
+  }
+  EXPECT_EQ(results.size(), 16);
+  EXPECT_EQ(results[13], (std::vector<std::string>{"1", "1", "1", "1"}));
+  EXPECT_EQ(results[14], (std::vector<std::string>{"16", "16"}));
+  EXPECT_EQ(results[15], (std::vector<std::string>{"1", "2"}));
 }

@@ -115,6 +115,8 @@ class ConcatGroupPartitioner {
   void MergeSmallGroups(std::vector<ConcatGroup> &groups);
   static bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs);
   void ConvertToDefaultIfTooSmall();
+  void UpdateStatus(size_t index, int64_t size);
+  void SubmitGroup(size_t index, int64_t size, int32_t new_group_type);
 
   static constexpr int32_t kGroupTypeDefault = 0;
   static constexpr int32_t kGroupTypeAligned = 1;
@@ -130,6 +132,8 @@ class ConcatGroupPartitioner {
   std::vector<ConcatGroup> groups_;
   int32_t group_type_ = -1;
   int64_t index_start_ = -1;
+  size_t last_aligned_index_ = 0U;
+  int64_t last_aligned_size_ = -1;
   int64_t cur_size_ = 0;
   int64_t dtype_size_ = 0;
   int64_t stride_ = 1;

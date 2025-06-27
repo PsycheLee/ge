@@ -688,14 +688,17 @@ void TestConcatSmallTailExtend(std::vector<uint32_t> &input1_shape,
         .src_dim_sizes = {x1_last_axis_size, x2_last_axis_size},
         .src_strides = {concat_tiling.max_orig_row_num * x1_stride, concat_tiling.max_orig_row_num * x2_stride},
         .src_buffer_offsets = {0, concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[0] / concat_tiling.gcd) * kEltNumPerBlock},
-        .pre_concat_dim_strides = {x1_stride, x2_stride}
+        // strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
+        .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32), static_cast<uint16_t>(x2_stride * sizeof(T) / 32)}
     };
 
-    if constexpr (IsSameDim<ConcatContextType>()) {
-      for (size_t i = 0; i < ConcatContextType::kInputNum; ++i) {
-        concat_tiling.src_buffer_offsets[i] = 16 * concat_tiling.src_dim_sizes[0] * i;
-      }
-    }
+    concat_tiling.first_copy_repeat_times =
+        concat_tiling.max_repeat_times * kAddrListSize / kScaleToB16 / concat_tiling.gcd;
+    concat_tiling.last_trans_repeat_times =
+        concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd);
+    concat_tiling.per_repeat_size = (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock;
+
+
     ConcatInputList<T, ConcatContextType::kInputNum> input_list {
         .src_tensor_base_addrs = {(T *)l_x1.GetPhyAddr(), (T *)l_x2.GetPhyAddr()},
         .src_tensors = {&l_x1, &l_x2}
@@ -840,14 +843,18 @@ void TestConcatSmallTailExtend3Inputs(std::vector<uint32_t> &input1_shape,
             concat_tiling.src_buffer_offsets[1] +
                 concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[1] / concat_tiling.gcd)
                     * kEltNumPerBlock},
-        .pre_concat_dim_strides = {x1_stride, x2_stride, x3_stride}
+        // strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
+        .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32),
+                                       static_cast<uint16_t>(x2_stride * sizeof(T) / 32),
+                                       static_cast<uint16_t>(x3_stride * sizeof(T) / 32)}
     };
 
-    if constexpr (IsSameDim<ConcatContextType>()) {
-      for (size_t i = 0; i < ConcatContextType::kInputNum; ++i) {
-        concat_tiling.src_buffer_offsets[i] = 16 * concat_tiling.src_dim_sizes[0] * i;
-      }
-    }
+    concat_tiling.first_copy_repeat_times =
+        concat_tiling.max_repeat_times * kAddrListSize / kScaleToB16 / concat_tiling.gcd;
+    concat_tiling.last_trans_repeat_times =
+        concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd);
+    concat_tiling.per_repeat_size = (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock;
+
     std::cout << "tmp_buf_size = " << concat_tiling.tmp_buf_size << std::endl;
     std::cout << "dst_dim_size = " << concat_tiling.dst_dim_size << std::endl;
     std::cout << "dst_row_num_unit = " << concat_tiling.dst_row_num_unit << std::endl;
@@ -928,9 +935,9 @@ TEST(TestApiConcat, Test_concat_small_tail_padded_s16) {
   std::vector<std::vector<uint32_t>> output_shape = {{128, 7}, {380, 7}, {192, 12}};
   for (size_t idx = 0; idx < input1_shape.size(); ++idx) {
     TestConcatSmallTailExtend<ConcatContextDiffDimPadded<int16_t, 2>>(input1_shape[idx],
-                                                                         input2_shape[idx],
-                                                                         output_shape[idx],
-                                                                         true);
+                                                                      input2_shape[idx],
+                                                                      output_shape[idx],
+                                                                      true);
   }
 }
 
@@ -939,10 +946,10 @@ TEST(TestApiConcat, Test_concat_same_tail_not_padded) {
   std::vector<std::vector<uint32_t>> input2_shape = {{128, 1}, {4097, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{128, 2}, {4097, 2}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend<ConcatContextSameDim<int32_t, 2>>(input1_shape[idx],
-                                                                 input2_shape[idx],
-                                                                 output_shape[idx],
-                                                                 false);
+    TestConcatSmallTailExtend<ConcatContextSameDim<int32_t, 2, 1>>(input1_shape[idx],
+                                                                   input2_shape[idx],
+                                                                   output_shape[idx],
+                                                                   false);
   }
 }
 
@@ -951,10 +958,10 @@ TEST(TestApiConcat, Test_concat_same_tail_padded) {
   std::vector<std::vector<uint32_t>> input2_shape = {{128, 1}, {511, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{128, 2}, {511, 2}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend<ConcatContextSameDimPadded<int32_t, 2>>(input1_shape[idx],
-                                                                       input2_shape[idx],
-                                                                       output_shape[idx],
-                                                                       true);
+    TestConcatSmallTailExtend<ConcatContextSameDimPadded<int32_t, 2, 1>>(input1_shape[idx],
+                                                                         input2_shape[idx],
+                                                                         output_shape[idx],
+                                                                         true);
   }
 }
 
@@ -966,7 +973,7 @@ TEST(TestApiConcat, Test_concat_same_tail_not_padded_s16) {
   std::vector<std::vector<uint32_t>> input2_shape = {{127, 1}, {128, 1}, {129, 1}, {2047, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{127, 2}, {128, 2}, {129, 2}, {2047, 2}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend<ConcatContextSameDim<int16_t, 2>>(input1_shape[idx],
+    TestConcatSmallTailExtend<ConcatContextSameDim<int16_t, 2, 1>>(input1_shape[idx],
                                                                    input2_shape[idx],
                                                                    output_shape[idx],
                                                                    false);
@@ -983,7 +990,7 @@ TEST(TestApiConcat, Test_concat_same_tail_not_padded_s16_3inputs) {
   std::vector<std::vector<uint32_t>> input3_shape = {{128, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{128, 3}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend3Inputs<ConcatContextSameDim<int16_t, 3>>(input1_shape[idx],
+    TestConcatSmallTailExtend3Inputs<ConcatContextSameDim<int16_t, 3, 1>>(input1_shape[idx],
                                                                           input2_shape[idx],
                                                                           input3_shape[idx],
                                                                           output_shape[idx],
@@ -1001,7 +1008,7 @@ TEST(TestApiConcat, Test_concat_same_tail_not_padded_s32_3inputs) {
   std::vector<std::vector<uint32_t>> input3_shape = {{128, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{128, 3}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend3Inputs<ConcatContextSameDim<int32_t, 3>>(input1_shape[idx],
+    TestConcatSmallTailExtend3Inputs<ConcatContextSameDim<int32_t, 3, 1>>(input1_shape[idx],
                                                                           input2_shape[idx],
                                                                           input3_shape[idx],
                                                                           output_shape[idx],
@@ -1014,7 +1021,7 @@ TEST(TestApiConcat, Test_concat_same_tail_padded_s16) {
   std::vector<std::vector<uint32_t>> input2_shape = {{128, 1}, {513, 1}};
   std::vector<std::vector<uint32_t>> output_shape = {{128, 2}, {513, 2}};
   for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatSmallTailExtend<ConcatContextSameDimPadded<int16_t, 2>>(input1_shape[idx],
+    TestConcatSmallTailExtend<ConcatContextSameDimPadded<int16_t, 2, 1>>(input1_shape[idx],
                                                                          input2_shape[idx],
                                                                          output_shape[idx],
                                                                          true);

@@ -30,12 +30,17 @@ class ConcatApiCall final : public ApiCall {
     uint32_t max_repeat_times = 0U;
     uint32_t max_element_num = 0U;
     uint32_t max_orig_row_num = 0U;
+    uint32_t per_repeat_size = 0U;
+    uint32_t first_copy_repeat_times = 0U;  // for diff dim
+    uint32_t last_trans_repeat_times = 0U;  // for diff dim
+    bool any_padded = false;
     std::vector<uint32_t> src_dim_sizes;
     std::vector<uint32_t> src_strides;
     std::vector<uint32_t> src_buffer_offsets;
     std::vector<uint32_t> is_padded;
     std::vector<uint32_t> pre_concat_dim_strides;
     ge::Expression total_rows_expr;
+    uint32_t data_type_size = 0;
   };
 
   static Status ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &concat_dim);
@@ -62,7 +67,8 @@ class ConcatApiCall final : public ApiCall {
                                   const std::string &dtype_name,
                                   const Tiler &tiler,
                                   std::stringstream &ss);
-  static void DefineInputList(const std::string &dtype_name,
+  static void DefineInputList(const ConcatTiling &tiling,
+                              const std::string &dtype_name,
                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                               std::stringstream &ss);
 
