@@ -3161,11 +3161,10 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
       return FAILED;
     }
     compute_graph_tmp->SetSessionID(session_id);
-    GE_TRACE_START(EngineOptimizeSubGraph);
+    GE_TIMESTAMP_START(EngineOptimizeSubGraph);
     Status ret = graph_manager->GetCompilerStages(root_graph_id).optimizer.OptimizeSubGraph(compute_graph_tmp,
                                                                                             engine_name);
-    GE_COMPILE_TRACE_TIMESTAMP_END(EngineOptimizeSubGraph, "EngineOptimizeSubGraph", "engine_name:" + engine_name,
-                                   root_graph_name);
+    GE_TIMESTAMP_END(EngineOptimizeSubGraph, engine_name.c_str());
     if (ret != SUCCESS) {
       GELOGE(ret, "[Optimize][SubGraph] Failed, engine:%s, graph:%s",
              engine_name.c_str(), compute_graph_tmp->GetName().c_str());

@@ -19,23 +19,22 @@
   const uint64_t startUsec_##stage = ge::GetCurrentTimestamp(); \
   TRACING_DURATION_START(stage)
 
-#define GE_TRACE_TIMESTAMP_END_INNER(stage, tag, ...)                                \
+#define GE_TRACE_TIMESTAMP_END_INNER(stage, tag, stage_name)                                    \
   do {                                                                               \
     const uint64_t endUsec_##tag = ge::GetCurrentTimestamp();                        \
-    TRACING_DURATION_END(stage, tag, __VA_ARGS__);                                   \
-    GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds.",              \
-           ge::ToString(std::vector<std::string>{__VA_ARGS__}).c_str(),              \
-           (endUsec_##tag - startUsec_##tag));                                       \
+    TRACING_DURATION_END(stage, tag, stage_name);                                    \
+    GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds.", (stage_name),\
+            (endUsec_##tag - startUsec_##tag));                                      \
   } while (false)
 
-#define GE_INIT_TRACE_TIMESTAMP_END(stage, ...) \
-    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kCANNInitialize, stage, __VA_ARGS__)
+#define GE_INIT_TRACE_TIMESTAMP_END(stage, stage_name) \
+    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kCANNInitialize, stage, stage_name)
 
-#define GE_LOAD_TRACE_TIMESTAMP_END(stage, ...) \
-    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kModelLoad, stage, __VA_ARGS__)
+#define GE_LOAD_TRACE_TIMESTAMP_END(stage, stage_name) \
+    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kModelLoad, stage, stage_name)
 
-#define GE_COMPILE_TRACE_TIMESTAMP_END(stage, ...) \
-    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kModelCompile, stage, __VA_ARGS__)
+#define GE_COMPILE_TRACE_TIMESTAMP_END(stage, stage_name) \
+    GE_TRACE_TIMESTAMP_END_INNER(ge::TracingModule::kModelCompile, stage, stage_name)
 
 #define RETURN_IF_ERROR_WITH_TRACE_TIMESTAMP_NAME(var_name, prefix, func, ...) \
   do {                                                                         \
