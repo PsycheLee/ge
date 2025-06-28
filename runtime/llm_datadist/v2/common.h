@@ -77,7 +77,7 @@ struct ResponseInfo {
 };
 
 struct CacheEntry {
-  uint64_t num_blocks = 0U; // > 0 means is blocks
+  uint64_t num_blocks = 0U; // > 0 means is blocks when cache_mem_type is not MIX
   uint32_t batch_size;
   int32_t seq_len_dim_index = -1;
   uint64_t tensor_size;
@@ -88,6 +88,7 @@ struct CacheEntry {
   std::map<uint64_t, std::pair<uint32_t, uint64_t>> id_to_batch_index_and_size;
   bool is_owned = false;
   bool remote_accessible = true;
+  CacheMemType cache_mem_type = CacheMemType::CACHE;
 };
 }  // namespace llm
 

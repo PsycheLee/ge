@@ -25,6 +25,7 @@ void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool
     EXPECT_EQ(comm_entity_manager_.CreateEntity(0, 0, 0, 0, 0, nullptr, comm_entity_), ge::SUCCESS);
     comm_entity_->SetCacheManager(&cache_manager_);
     cache_engine_.SetCommEntityManager(&comm_entity_manager_);
+    cache_engine_.SetCommMemManager(&comm_mem_manager_);
     cache_engine_.SetCacheManager(&cache_manager_);
     std::map<ge::AscendString, ge::AscendString> options;
     std::string config_value = "{\"memory_size\": " + std::to_string(pool_size) + ", \"page_shift\": 16}";
@@ -54,8 +55,8 @@ llm::DataCacheEngine &DataCacheEngineTestContext::CacheEngine() {
 void DataCacheEngineTestContext::LinkEntities(CommEntity &src_comm_entity,
                                               CommEntity &dst_comm_entity,
                                               bool remote_cache_accessible) {
-  src_comm_entity.Initialize(remote_cache_accessible);
-  dst_comm_entity.Initialize(remote_cache_accessible);
+  src_comm_entity.Initialize(remote_cache_accessible, false);
+  dst_comm_entity.Initialize(remote_cache_accessible, false);
   std::vector<HcclMem> src_remote_mems(3);
   src_remote_mems[0].addr = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().first;
   src_remote_mems[0].size = dst_comm_entity.GetCacheManager()->GetCacheTableBufferAndSize().second;
@@ -175,6 +176,27 @@ HcclResult HcclApiStub::HcclRemapRegistedMemory(HcclComm *comm,
   return HCCL_SUCCESS;
 }
 
+
+HcclResult HcclApiStub::HcclRegisterGlobalMem(HcclMem *mem, void **memHandle) {
+  return HcclResult::HCCL_SUCCESS;
+}
+
+HcclResult HcclApiStub::HcclDeregisterGlobalMem(void *memHandle) {
+  return HcclResult::HCCL_SUCCESS;
+}
+
+HcclResult HcclApiStub::HcclCommBindMem(HcclComm comm, void *memHandle) {
+  return HcclResult::HCCL_SUCCESS;
+}
+
+HcclResult HcclApiStub::HcclCommUnbindMem(HcclComm comm, void *memHandle) {
+  return HcclResult::HCCL_SUCCESS;
+}
+
+HcclResult HcclApiStub::HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout) {
+  return HcclResult::HCCL_SUCCESS;
+}
+
 HcclApiStub &HcclApiStub::GetInstance() {
   if (instance_ != nullptr) {
     return *instance_;
@@ -192,48 +214,28 @@ void *MockMmpaForHcclApi::DlOpen(const char *file_name, int32_t mode) {
 }
 
 void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
-  if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
-    auto ptr = &HcclCommInitClusterInfoMem;
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclRegisterMem") {
-    auto ptr = &HcclRegisterMem;
-    GELOGI("HcclRegisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclDeregisterMem") {
-    auto ptr = &HcclDeregisterMem;
-    GELOGI("HcclDeregisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclCommConfigInit") {
-    auto ptr = &HcclCommConfigInit;
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclExchangeMemDesc") {
-    auto ptr = &HcclExchangeMemDesc;
-    GELOGI("HcclExchangeMemDesc addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclEnableMemAccess") {
-    auto ptr = &HcclEnableMemAccess;
-    GELOGI("HcclEnableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclDisableMemAccess") {
-    auto ptr = &HcclDisableMemAccess;
-    GELOGI("HcclDisableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclCommDestroy") {
-    auto ptr = &HcclCommDestroy;
-    GELOGI("HcclCommDestroy addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclBatchPut") {
-    auto ptr = &HcclBatchPut;
-    GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclBatchGet") {
-    auto ptr = &HcclBatchGet;
-    GELOGI("HcclBatchGGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
-  } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
-    auto ptr = &HcclRemapRegistedMemory;
-    GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-    return reinterpret_cast<void *>(ptr);
+  static const std::map<std::string, void*> func_map = {
+      {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMem)},
+      {"HcclRegisterMem", reinterpret_cast<void*>(&HcclRegisterMem)},
+      {"HcclDeregisterMem", reinterpret_cast<void*>(&HcclDeregisterMem)},
+      {"HcclCommConfigInit", reinterpret_cast<void*>(&HcclCommConfigInit)},
+      {"HcclExchangeMemDesc", reinterpret_cast<void*>(&HcclExchangeMemDesc)},
+      {"HcclEnableMemAccess", reinterpret_cast<void*>(&HcclEnableMemAccess)},
+      {"HcclDisableMemAccess", reinterpret_cast<void*>(&HcclDisableMemAccess)},
+      {"HcclCommDestroy", reinterpret_cast<void*>(&HcclCommDestroy)},
+      {"HcclBatchPut", reinterpret_cast<void*>(&HcclBatchPut)},
+      {"HcclBatchGet", reinterpret_cast<void*>(&HcclBatchGet)},
+      {"HcclRemapRegistedMemory", reinterpret_cast<void*>(&HcclRemapRegistedMemory)},
+      {"HcclRegisterGlobalMem", reinterpret_cast<void*>(&HcclRegisterGlobalMem)},
+      {"HcclDeregisterGlobalMem", reinterpret_cast<void*>(&HcclDeregisterGlobalMem)},
+      {"HcclCommBindMem", reinterpret_cast<void*>(&HcclCommBindMem)},
+      {"HcclCommUnbindMem", reinterpret_cast<void*>(&HcclCommUnbindMem)},
+      {"HcclCommPrepare", reinterpret_cast<void*>(&HcclCommPrepare)},
+  };
+  auto it = func_map.find(func_name);
+  if (it != func_map.end()) {
+    GELOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+    return it->second;
   }
   return nullptr;
 }

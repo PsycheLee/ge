@@ -137,7 +137,7 @@ TEST_F(LLMDataDistV2STest, Prompt) {
   cache_keys.emplace_back(llm::CacheKey{0, 1, 0});
   EXPECT_EQ(llm_engine.AllocateCache(kv_desc, cached_tensors, cache_keys), ge::SUCCESS);
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
-  EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, 1), ge::SUCCESS);
 }
 
 TEST_F(LLMDataDistV2STest, Decoder) {
@@ -167,7 +167,7 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   cluster_info.local_ip_infos = {ip_info, ip_info};
   cluster_info.remote_ip_infos = {ip_info, ip_info};
   clusters.emplace_back(cluster_info);
-  EXPECT_EQ(llm_engine.LinkClusters(clusters, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_engine.LinkClusters(clusters, rets, 1), ge::SUCCESS);
 
   llm::CacheDesc tmp_kv_desc{};
   tmp_kv_desc.num_tensors = 80;
@@ -207,7 +207,7 @@ TEST_F(LLMDataDistV2STest, Decoder) {
   EXPECT_EQ(output_tensors.size(), 2U);
   EXPECT_EQ(llm_engine.DeallocateCache(tmp_cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_engine.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
-  EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, 1), ge::SUCCESS);
   unsetenv("HCCL_RDMA_TC");
   unsetenv("HCCL_RDMA_SL");
 }

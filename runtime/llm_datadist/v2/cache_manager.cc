@@ -139,14 +139,24 @@ bool CacheManager::GetCacheEntry(const DataCacheKey &cache_key, bool is_prefix, 
 ge::Status CacheManager::RegisterCacheEntry(int64_t cache_id, const std::vector<CacheKey> &cache_keys,
                                             const CacheDesc &cache_desc, std::vector<uintptr_t> &addrs,
                                             int64_t tensor_size) {
-  auto is_blocks = cache_desc.is_blocks;
-  CacheEntry cache_entry = CreateCacheEntry(cache_desc, addrs, tensor_size, is_blocks);
+  CacheEntry cache_entry = CreateCacheEntry(cache_desc, addrs, tensor_size);
   {
     std::lock_guard<std::mutex> lk(mu_);
     AddCacheIndices(cache_entry, cache_id, cache_keys);
     cache_id_to_entry_[cache_id] = std::move(cache_entry);
     GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   }
+  return ge::SUCCESS;
+}
+
+ge::Status CacheManager::UnregisterCacheEntry(int64_t cache_id) {
+  std::lock_guard<std::mutex> lk(mu_);
+  auto iter = cache_id_to_entry_.find(cache_id);
+  if (iter == cache_id_to_entry_.cend()) {
+    return ge::SUCCESS;
+  }
+  cache_id_to_entry_.erase(iter);
+  GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
 }
 
@@ -186,8 +196,7 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
     (void)cache_tensors.emplace_back(tensor_addr);
     (void)tensor_addresses.emplace_back(reinterpret_cast<uintptr_t>(tensor_addr.get()));
   }
-  auto is_blocks = cache_desc.is_blocks;
-  auto cache_entry = CreateCacheEntry(cache_desc, tensor_addresses, tensor_size, is_blocks);
+  auto cache_entry = CreateCacheEntry(cache_desc, tensor_addresses, tensor_size);
   cache_entry.is_owned = true; // allocated by llm datadist
   cache_entry.ext_ref_count = 1;
   cache_entry.cache_addrs = cache_tensors;
@@ -207,22 +216,26 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
 
 CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
                                           vector<uintptr_t> &addrs,
-                                          int64_t tensor_size,
-                                          bool is_blocks) {
+                                          int64_t tensor_size) {
   CacheEntry cache_entry{};
   cache_entry.cache_addrs.reserve(addrs.size());
   for (const auto addr : addrs) {
     cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(addr), &NoDelete));
   }
   cache_entry.tensor_size = static_cast<uint64_t>(tensor_size);
-  if (is_blocks) {
+  if (cache_desc.cache_mem_type == CacheMemType::BLOCKS) {
     cache_entry.batch_size = 1U;
     cache_entry.num_blocks = static_cast<uint64_t>(cache_desc.shape.front());
     cache_entry.stride = (cache_entry.tensor_size / cache_entry.num_blocks);
-  } else {
+  } else if (cache_desc.cache_mem_type == CacheMemType::CACHE) {
     cache_entry.batch_size = cache_desc.shape.empty() ? 1U : static_cast<uint32_t>(cache_desc.shape.front());
     cache_entry.stride = (cache_entry.tensor_size / cache_entry.batch_size);
+  } else {
+    cache_entry.batch_size = cache_desc.shape.empty() ? 1U : static_cast<uint32_t>(cache_desc.shape.front());
+    cache_entry.num_blocks = cache_entry.batch_size;
+    cache_entry.stride = (cache_entry.tensor_size / cache_entry.batch_size);
   }
+  cache_entry.cache_mem_type = cache_desc.cache_mem_type;
   cache_entry.seq_len_dim_index = cache_desc.seq_len_dim_index;
   cache_entry.placement = static_cast<CachePlacement>(cache_desc.placement);
   cache_entry.remote_accessible = cache_desc.remote_accessible;

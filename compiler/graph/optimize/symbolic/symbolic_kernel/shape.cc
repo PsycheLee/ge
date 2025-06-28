@@ -11,7 +11,7 @@
 #include "framework/common/types.h"
 #include "common/checker.h"
 #include "inc/common/util/mem_utils.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -26,7 +26,7 @@ static graphStatus ShapeSymbolicKernelCompute(gert::InferSymbolComputeContext *c
             context->GetComputeNodeOutputNum());
 
   auto input_tensor = context->GetInputSymbolTensor(0U);
-  GE_ASSERT_NOTNULL(input_tensor);
+  GE_UNSUPPORTED_IF_NULL(input_tensor);
   const auto dims = input_tensor->GetOriginSymbolShape();
   auto symbolic_tensor = context->GetOutputSymbolTensor(0U);
   GE_ASSERT_NOTNULL(symbolic_tensor);
@@ -37,7 +37,7 @@ static graphStatus ShapeSymbolicKernelCompute(gert::InferSymbolComputeContext *c
   symbolic_tensor->MutableOriginSymbolShape().MutableDims() = {ge::Symbol(dims.GetDimNum())};
 
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Shape, ShapeSymbolicKernelCompute);

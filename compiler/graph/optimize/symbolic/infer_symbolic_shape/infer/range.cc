@@ -14,7 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include <graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h>
+#include <graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h>
 
 namespace ge {
 namespace {
@@ -49,11 +49,11 @@ bool CheckValid(const gert::SymbolTensor *symbol_tensor) {
 
 graphStatus InferShape4Range(gert::InferSymbolShapeContext *context) {
   auto start_tensor = context->GetInputSymbolTensor(0);
-  GE_ASSERT_NOTNULL(start_tensor);
+  GE_UNSUPPORTED_IF_NULL(start_tensor);
   auto limit_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(limit_tensor);
+  GE_UNSUPPORTED_IF_NULL(limit_tensor);
   auto delta_tensor = context->GetInputSymbolTensor(2);
-  GE_ASSERT_NOTNULL(delta_tensor);
+  GE_UNSUPPORTED_IF_NULL(delta_tensor);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   Expression start{Symbol(0)};

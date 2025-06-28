@@ -4540,7 +4540,8 @@ Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph,
            tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
     GeTensorDesc tensor_desc_tmp(tensor_desc);
     if ((!support_unknown_shape) && tensor_desc.GetShape().IsUnknownShape()) {
-      tensor_desc_tmp.SetShape(GeShape());
+      const std::vector<int64_t> invalid_shape = {-3};
+      tensor_desc_tmp.SetShape(GeShape(invalid_shape));
     }
     inputs_temp.emplace_back(tensor_desc_tmp);
   }

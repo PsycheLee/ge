@@ -25,6 +25,65 @@ graphStatus SymbolicInferUtil::GetConstInt(const gert::SymbolTensor *tensor, Dat
   }
   return ge::GRAPH_SUCCESS;
 }
+Status SymbolicInferUtil::Broadcast(const std::vector<std::vector<Expression>> &shapes,
+                                    std::vector<Expression> &b_shape) {
+  if (shapes.empty()) {
+    b_shape.clear();
+    return SUCCESS;
+  }
+  // 1. 挑选rank最大值
+  size_t max_rank = 0;
+  for (const auto &shape : shapes) {
+    max_rank = std::max(max_rank, shape.size());
+  }
+  // 2. 初始化输出结果和广播标志
+  b_shape.clear();
+  // 3. 右对齐方式计算broadcast，比如[4, 2, 3]和[2, 3]，输出为[4, 2, 3]
+  for (size_t dim = 0U; dim < max_rank; ++dim) {
+    bool found = false;
+    for (const auto &shape : shapes) {
+      int32_t true_idx = dim + shape.size() - max_rank;
+      if (true_idx >= 0) {
+        const Expression &s = shape[true_idx];
+        if (!found) {
+          b_shape.emplace_back(s);
+          found = true;
+          continue;
+        }
+        if (EXPECT_SYMBOL_EQ(b_shape[dim], s)) {
+          if (s.IsConstExpr()) {
+            b_shape[dim] = s;
+          }
+          GELOGI("Symbol input0[%zu]:%s is equal to input1[%zu]:%s, no need broadcast.",
+                 true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
+        }  else if (EXPECT_SYMBOL_EQ(s, Symbol(1))) {
+          GELOGI("Symbol input1[%zu]:%s is equal to symbol(1), should broadcast to input0[%zu]:%s.",
+                 true_idx, s.Serialize().get(), true_idx, b_shape[dim].Serialize().get());
+        } else if (EXPECT_SYMBOL_EQ(b_shape[dim], Symbol(1))) {
+          GELOGI("Symbol input0[%zu]:%s is equal to symbol(1), should broadcast to input1[%zu]:%s.",
+                 true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
+          b_shape[dim] = s;
+        } else {
+          GELOGE(ge::FAILED, "Symbol input0[%zu]:%s is not equal to input1[%zu]:%s which cannot broadcast.",
+                 true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
+          return FAILED;
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
 
+std::string SymbolicInferUtil::DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor) {
+  std::string debug_msg = "origin symbol shape: ";
+  debug_msg += SymbolicInferUtil::VectorExpressionToStr(symbolic_tensor.GetOriginSymbolShape().GetDims());
+  debug_msg += ", symbolic value: ";
+  if (symbolic_tensor.GetSymbolicValue() != nullptr) {
+    debug_msg +=  SymbolicInferUtil::VectorExpressionToStr(*symbolic_tensor.GetSymbolicValue());
+  } else {
+    debug_msg += "None";
+  }
+  return debug_msg;
+}
 
 }  // namespace ge

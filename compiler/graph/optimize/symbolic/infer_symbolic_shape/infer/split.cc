@@ -15,6 +15,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
 /**
@@ -69,7 +70,7 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
     return UNSUPPORTED;
   }
   auto in_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   const auto *numSplit = attrs->GetAttrPointer<int64_t>(0);
@@ -132,7 +133,7 @@ graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < static_cast<int64_t>(dim_num), "split_dim wrong");
 
   auto in_tensor1 = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(in_tensor1);
+  GE_UNSUPPORTED_IF_NULL(in_tensor1);
   if (in_tensor1->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
            context->GetNodeType());
@@ -153,7 +154,7 @@ graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_
 }
 graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   int64_t num_split = 0L;
   int64_t split_dim = 0L;
   std::vector<int64_t> size_splits;
@@ -198,7 +199,7 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4SplitD(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
 
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
@@ -233,7 +234,7 @@ graphStatus InferShape4SplitD(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto numSplit = attrs->GetAttrPointer<int64_t>(2);

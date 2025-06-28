@@ -95,6 +95,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.assertEqual(self.has_exception, False)
 
     def test_remap_registed_memory(self):
+        self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
         mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 1234, 1)
         mem_infos = [mem_info]

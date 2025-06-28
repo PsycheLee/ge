@@ -12,16 +12,15 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4BNTrainingUpdate(gert::InferSymbolShapeContext *context) {
   auto x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   auto scale_shape = context->GetInputSymbolShape(3);
-  GE_ASSERT_NOTNULL(scale_shape);
+  GE_UNSUPPORTED_IF_NULL(scale_shape);
 
   constexpr size_t output_num = 5U;
   for (size_t i = 0U; i < output_num; ++i) {

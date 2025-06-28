@@ -132,7 +132,10 @@ class LLMUtils {
   static ge::Status ParseListenIpInfo(const std::map<ge::AscendString, ge::AscendString> &options,
                                       uint32_t &ip_int,
                                       uint32_t &port);
+
   static ge::Status IpToInt(const std::string &ip, uint32_t &ip_int);
+
+  static ge::Status IntToIp(uint32_t ip_int, std::string &ip_str);
 
   static ge::Status FindContiguousBlockIndexPair(const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
                                                  std::vector<std::vector<std::pair<int64_t, int64_t>>> &result);
@@ -143,6 +146,16 @@ class LLMUtils {
   static ge::Status ParseFlag(const std::string &option_name,
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               bool &enabled);
+
+  template <typename T>
+  inline static void AssignRequired(T &variable, const string &key, const nlohmann::json &json) {
+    try {
+      json.at(key).get_to(variable);
+    } catch (const nlohmann::json::exception &e) {
+      GELOGE(ge::LLM_PARAM_INVALID, "Failed to read %s, err msg:%s.", key.c_str(), e.what());
+      throw e;
+    }
+  }
  private:
   static ge::Status ParseListenIpInfo(const std::string &option,
                                       uint32_t &ip_int,

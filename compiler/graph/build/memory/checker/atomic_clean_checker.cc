@@ -241,6 +241,7 @@ Status AtomicCleanChecker::Check(const ge::ComputeGraphPtr &graph) {
     for (const auto &clean_addr : clean_addrs) {
       if (!FindInMemSetOffsets(memset_nodes, clean_addr)) {
         PrintMemSet(memset_nodes);
+        (void)FindInMemSetOffsets(memset_nodes, clean_addr, true);
         REPORT_INNER_ERROR("E19999", "graph %s node %s check atomic clean address failed, need to clean %s",
                            graph->GetName().c_str(), node->GetNamePtr(), clean_addr.ToString().c_str());
         GELOGE(FAILED, "graph %s node %s check atomic clean address failed, need to clean %s",
@@ -348,22 +349,27 @@ Status AtomicCleanChecker::GetMemType(const Node *const node, const IOType &io_t
 }
 
 bool AtomicCleanChecker::FindInMemSetOffsets(const std::vector<Node *> &memset_nodes,
-                                             const CleanAddrSizeType &addr_size_type) const {
+                                             const CleanAddrSizeType &addr_size_type,
+                                             const bool error_mode) const {
   for (const auto memset_node : memset_nodes) {
     const auto &memset_iter = memset_to_clean_infos_.find(memset_node);
-    if (memset_iter == memset_to_clean_infos_.end()) {
-      continue;
-    }
+    GE_ASSERT_TRUE(memset_iter != memset_to_clean_infos_.end(),
+                   "can not find %s in memset_to_clean_infos_", memset_node->GetNamePtr());
     const auto &memset_clean_infos = memset_iter->second;
     // 找到第一个大于等于被清理的offset的
     auto mem_info_iter = memset_clean_infos.lower_bound(addr_size_type.mem_info);
     if ((mem_info_iter != memset_clean_infos.end()) && (mem_info_iter->Contain(addr_size_type.mem_info))) {
       return true;
+    } else if (error_mode) {
+      GELOGE(FAILED, "%s", mem_info_iter != memset_clean_infos.end() ? mem_info_iter->ToStr().c_str() :
+                                                                     "mem_info_iter == memset_clean_infos.end()");
     }
     while (mem_info_iter != memset_clean_infos.begin()) {
       --mem_info_iter;
       if (mem_info_iter->Contain(addr_size_type.mem_info)) {
         return true;
+      } else if (error_mode) {
+        GELOGE(FAILED, "Contain return false, %s", mem_info_iter->ToStr().c_str());
       }
     }
   }

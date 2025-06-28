@@ -11,21 +11,16 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_INC_LLM_V3_DATADIST_H
 
 #include "llm_datadist_v2.h"
+#include "v2/llm_link_manager.h"
+#include "v2/link_entity_manager.h"
+#include "v2/reg_mem_manager.h"
 
 namespace llm {
 class LLMDataDistV3 : public LLMDataDistV2 {
  public:
   explicit LLMDataDistV3(uint64_t cluster_id) : LLMDataDistV2(cluster_id) {};
 
-  virtual ~LLMDataDistV3() = default;
-
-  ge::Status LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
-
-  void LLMDataDistFinalize() override;
-
-  bool IsInitialized() const override {
-    return true;
-  }
+  ~LLMDataDistV3() override;
 
   ge::Status Link(std::string &cluster_name,
       const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table, uint64_t &comm_id) override {
@@ -66,7 +61,7 @@ class LLMDataDistV3 : public LLMDataDistV2 {
   }
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param) override {
-     (void) copy_cache_param;
+    (void) copy_cache_param;
     return ge::UNSUPPORTED;
   }
 
@@ -85,12 +80,28 @@ class LLMDataDistV3 : public LLMDataDistV2 {
     return ge::UNSUPPORTED;
   }
 
+  ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+                          const int32_t timeout) override;
+
+  ge::Status UnlinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
+                            const int32_t timeout, bool force_flag = false) override;
+
   ge::Status UnregisterCache(int64_t cache_id) override;
 
-  ge::Status RegisterCache(const CacheDesc &cache_desc, Cache &cache,
-                           const std::vector<CacheKey> &cache_keys = {}) override;
+  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) override;
+
+  ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options) override;
 
  private:
+  ge::Status DoInitialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
+  void DoFinalize() override;
+  void DoInnerFinalize();
+
+  std::atomic<bool> inner_initialized_{false};
+  std::string role_;
+  std::unique_ptr<LLMLinkManager> llm_link_mgr_;
+  std::unique_ptr<RegMemManager> reg_mem_manager_;
+  std::unique_ptr<LinkEntityManager> link_entity_manager_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_INC_LLM_V3_DATADIST_H

@@ -33,7 +33,7 @@ namespace {
  */
 graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, int64_t concat_dim, bool is_d) {
   auto fst_in_shape = context->GetInputSymbolShape(0);  // 第一个输入的shape
-  GE_ASSERT_NOTNULL(fst_in_shape);
+  GE_UNSUPPORTED_IF_NULL(fst_in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
 
@@ -65,7 +65,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   auto total_concat_dim_size = out_shape->GetDim(concat_axis);
   for (int64_t i = 1; i < static_cast<int64_t>(concat_num); ++i) {
     auto input_i_shape = context->GetInputSymbolShape(i);
-    GE_ASSERT_NOTNULL(input_i_shape);
+    GE_UNSUPPORTED_IF_NULL(input_i_shape);
     // 输入和输出(第一个输入)的维度相同 且 都是标量，直接+1即可
     if (input_i_shape->IsScalar() && out_dim_num == 1) {
       total_concat_dim_size = total_concat_dim_size + Symbol(1);
@@ -107,7 +107,7 @@ graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
   const auto num = context->GetComputeNodeInputNum();
   auto dim_index = num - 1;
   auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
-  GE_ASSERT_NOTNULL(concat_dim_tensor);
+  GE_UNSUPPORTED_IF_NULL(concat_dim_tensor);
   auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
   if (concat_dim_value == nullptr) {
     GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());

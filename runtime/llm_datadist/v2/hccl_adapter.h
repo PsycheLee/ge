@@ -12,10 +12,8 @@
 
 #include <map>
 #include <mutex>
-
 #include "runtime/rt.h"
 #include "v2/hccl_mem_comm.h"
-
 #include "common.h"
 
 namespace llm {
@@ -36,10 +34,17 @@ using HcclBatchGetFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, Hcc
                                         rtStream_t stream);
 using HcclRemapRegistedMemoryFunc = HcclResult (*)(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                                    uint64_t arraySize);
+
+using HcclRegisterGlobalMemFunc = HcclResult (*)(HcclMem *mem, void **memHandle);
+using HcclDeregisterGlobalMemFunc = HcclResult (*)(void *memHandle);
+using HcclCommBindMemFunc = HcclResult (*)(HcclComm comm, void *memHandle);
+using HcclCommUnbindMemFunc = HcclResult (*)(HcclComm comm, void *memHandle);
+using HcclCommPrepareFunc = HcclResult (*)(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout);
+
 class HcclAdapter {
  public:
   static HcclAdapter &GetInstance();
-  ~HcclAdapter() = default;
+  ~HcclAdapter();
   ge::Status Initialize();
   void Finalize();
   HcclResult HcclRegisterMem(HcclComm comm, uint32_t remote_rank, int type, void *addr, uint64_t size,
@@ -59,6 +64,11 @@ class HcclAdapter {
                           rtStream_t stream) const;
   HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                      uint64_t arraySize) const;
+  HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);
+  HcclResult HcclDeregisterGlobalMem(void *memHandle);
+  HcclResult HcclCommBindMem(HcclComm comm, void *memHandle);
+  HcclResult HcclCommUnbindMem(HcclComm comm, void *memHandle);
+  HcclResult HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout);
   HcclAdapter(const HcclAdapter &) = delete;
   HcclAdapter(const HcclAdapter &&) = delete;
   HcclAdapter &operator=(const HcclAdapter &) = delete;
@@ -68,6 +78,8 @@ class HcclAdapter {
   ge::Status LoadSo();
   ge::Status UnloadSo();
   HcclAdapter() = default;
+
+  std::mutex mutex_;
   void *so_handle_ = nullptr;
   void *hetero_so_handle_ = nullptr;
   HcclRegisterMemFunc hccl_register_mem_func_{};
@@ -80,6 +92,11 @@ class HcclAdapter {
   HcclBatchPutFunc hccl_batch_put_func_{};
   HcclBatchGetFunc hccl_batch_get_func_{};
   HcclRemapRegistedMemoryFunc hccl_remap_registed_memory_func_{};
+  HcclRegisterGlobalMemFunc hccl_register_global_mem_func_{};
+  HcclDeregisterGlobalMemFunc hccl_deregister_global_mem_func_{};
+  HcclCommBindMemFunc hccl_comm_bind_mem_func_{};
+  HcclCommUnbindMemFunc hccl_comm_unbind_mem_func_{};
+  HcclCommPrepareFunc hccl_comm_prepare_func_{};
 };
 }  // namespace llm
 

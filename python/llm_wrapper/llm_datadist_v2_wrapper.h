@@ -28,12 +28,22 @@ class LLMDataDistV2Wrapper {
 
   static ge::Status Unlink(uint64_t comm_id);
 
+  static std::pair<ge::Status, std::vector<ge::Status>> LinkClusters(
+      const std::vector<ClusterInfoTuple> &clusters,
+      int32_t timeout);
+
+  static std::pair<ge::Status, std::vector<ge::Status>> UnlinkClusters(
+      const std::vector<ClusterInfoTuple> &clusters,
+      int32_t timeout, bool force_flag);
+
   static std::pair<ge::Status, uint32_t> QueryRegisterMemStatus(uint64_t comm_id);
 
   static std::pair<ge::Status, CacheTuple> RegisterCache(const CacheDescTuple &cache_desc,
                                                          const std::vector<uintptr_t> &tensor_addrs,
                                                          const std::vector<CacheKeyTuple> &cache_keys,
                                                          bool remote_accessible);
+
+  static ge::Status UnregisterCache(int64_t cache_id);
 
   static std::pair<ge::Status, CacheTuple> AllocateCache(const CacheDescTuple &cache_desc,
                                                          const std::vector<CacheKeyTuple> &cache_keys);
@@ -58,8 +68,10 @@ class LLMDataDistV2Wrapper {
                                   const TransferBlockConfigTuple &transfer_block_param =
                                       std::make_tuple(0, std::vector<uint64_t>{}, std::vector<uint64_t>{}));
 
+  static ge::Status SwitchRole(const std::string &role, std::map<std::string, std::string> &options);
+
  private:
-  static std::unique_ptr<LLMDataDistV2> llm_data_dist;
+  static std::unique_ptr<LLMDataDistBase> llm_data_dist;
 };
 }  // namespace llm
 

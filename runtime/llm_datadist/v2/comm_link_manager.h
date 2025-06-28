@@ -56,6 +56,8 @@ class CommLinkManager {
 
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
 
+  void SetCommMemManager(CommMemManager *comm_mem_manager);
+
   void SetCacheManager(CacheManager *cache_manager);
 
   static ge::Status PrepareMemTask(CommLinkManager *link_manager, PrepareMemArg request);
@@ -75,6 +77,7 @@ class CommLinkManager {
   std::atomic_uint64_t comm_id_gen_{1UL};
   uint64_t cluster_id_;
   CommEntityManager *comm_entity_manager_{};
+  CommMemManager *comm_mem_manager_{};
   CacheManager *cache_manager_{};
   std::map<uint64_t, CommStatus> comm_to_status_{};
   int32_t device_id_{-1};

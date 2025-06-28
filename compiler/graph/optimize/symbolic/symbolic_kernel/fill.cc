@@ -10,7 +10,7 @@
 #include "framework/common/types.h"
 #include "inc/common/util/mem_utils.h"
 #include "common/checker.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -28,7 +28,7 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
 
   // 获取dim的值
   const auto dim_input_shape = context->GetInputSymbolShape(kDimsInputIndex);
-  GE_ASSERT_NOTNULL(dim_input_shape);
+  GE_UNSUPPORTED_IF_NULL(dim_input_shape);
   if (dim_input_shape->GetDimNum() != 1) {
     GELOGW("SymbolicKernel compute unsupported, reason: dim num %zu not equal to 1, node %s[%s].",
            dim_input_shape->GetDimNum(), context->GetNodeName(), context->GetNodeType());
@@ -36,7 +36,7 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   }
 
   auto dims_input_tensor = context->GetInputSymbolTensor(kDimsInputIndex);
-  GE_ASSERT_NOTNULL(dims_input_tensor);
+  GE_UNSUPPORTED_IF_NULL(dims_input_tensor);
   auto dims_symbols = dims_input_tensor->GetSymbolicValue();
   if (dims_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
@@ -67,7 +67,7 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
 
   // 获取value的值
   auto value_input_tensor = context->GetInputSymbolTensor(kValueInputIndex);
-  GE_ASSERT_NOTNULL(value_input_tensor);
+  GE_UNSUPPORTED_IF_NULL(value_input_tensor);
   auto value_symbols = value_input_tensor->GetSymbolicValue();
   if (value_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu symbolic value failed, node %s[%s].", kValueInputIndex,
@@ -83,7 +83,7 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
     symbolic_tensor->SetSymbolicValue(std::move(symbol_value_unique));
   }
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Fill, FillSymbolicKernelCompute);

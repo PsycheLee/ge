@@ -12,7 +12,7 @@
 #include "common/util.h"
 #include "common/checker.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -21,7 +21,7 @@ namespace {
 graphStatus BuildOutWithOneInput(const gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
   std::vector<int64_t> input_dims;
   auto symbol_tensor = context->GetInputSymbolTensor(0);
-  GE_ASSERT_NOTNULL(symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(symbol_tensor);
   auto symbolic_value = symbol_tensor->GetSymbolicValue();
   if (symbolic_value == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
@@ -48,7 +48,7 @@ graphStatus GetInputsValueAndShape(const gert::InferSymbolComputeContext *contex
   size_t dim_num = 0;
   for (int64_t i = 0; i < N; ++i) {
     std::vector<int64_t> input_dims;
-    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i));
+    GE_UNSUPPORTED_IF_NULL(context->GetInputSymbolTensor(i));
     auto input_sym_values = context->GetInputSymbolTensor(i)->GetSymbolicValue();
     if (input_sym_values == nullptr) {
       GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
@@ -60,8 +60,8 @@ graphStatus GetInputsValueAndShape(const gert::InferSymbolComputeContext *contex
              context->GetNodeType());
       return UNSUPPORTED;
     }
-    GELOGD("input_dims = %s", SymbolicInfoUtils::VectorToStr(input_dims).c_str());
-    GELOGD("input_sym_values = %s", SymbolicInfoUtils::VectorExpressionToStr(*input_sym_values).c_str());
+    GELOGD("input_dims = %s", SymbolicInferUtil::VectorToStr(input_dims).c_str());
+    GELOGD("input_sym_values = %s", SymbolicInferUtil::VectorExpressionToStr(*input_sym_values).c_str());
     if (i == 0) {
       dim_num = input_dims.size();
     } else {
@@ -200,7 +200,7 @@ static graphStatus ConcatV2DSymbolicKernelCompute(gert::InferSymbolComputeContex
   }
   ret = CalOutValue(inputs_values, inputs_dims, concat_dim, *symbolic_tensor);
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   return ret;
 }
 

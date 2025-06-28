@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -24,9 +25,9 @@ constexpr size_t kOne = 1U;
 
 graphStatus InferShape4MatMul(gert::InferSymbolShapeContext *context) {
   auto in_shape1 = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape1);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
   auto in_shape2 = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(in_shape2);
+  GE_UNSUPPORTED_IF_NULL(in_shape2);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto attrs = context->GetAttrs();

@@ -46,8 +46,10 @@ class MockRuntime : public ge::RuntimeStub {
 
 TEST_F(DataCacheEngineTest, CacheOps) {
   CommEntityManager comm_entity_manager;
+  CommMemManager comm_mem_manager;
   DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -110,8 +112,10 @@ TEST_F(DataCacheEngineTest, CacheOps) {
 
 TEST_F(DataCacheEngineTest, CopyCache_C2C) {
   CommEntityManager comm_entity_manager;
+  CommMemManager comm_mem_manager;
   DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -169,8 +173,10 @@ TEST_F(DataCacheEngineTest, CopyCache_C2C) {
 
 TEST_F(DataCacheEngineTest, CopyCache_C2C_Big) {
   CommEntityManager comm_entity_manager;
+  CommMemManager comm_mem_manager;
   DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -207,8 +213,10 @@ TEST_F(DataCacheEngineTest, CopyCache_C2C_Big) {
 
 TEST_F(DataCacheEngineTest, CopyCache_B2B) {
   CommEntityManager comm_entity_manager;
+  CommMemManager comm_mem_manager;
   DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -221,7 +229,7 @@ TEST_F(DataCacheEngineTest, CopyCache_B2B) {
   src_cache_desc.placement = 1;
   src_cache_desc.shape = {128, 4};
   src_cache_desc.data_type = ge::DT_INT32;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
 
   CacheDesc dst_cache_desc = src_cache_desc;
@@ -408,7 +416,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_CheckFailed) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -480,7 +488,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -506,7 +514,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_with_layer_range) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -534,7 +542,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2H_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -572,7 +580,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_BigBlock) {
   src_cache_desc.shape = {1, 10L * 1024 * 1024};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -593,7 +601,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_B2B_MoreBlocks) {
   src_cache_desc.shape = {256, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -620,7 +628,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -645,7 +653,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2H_C2B_with_layer_range) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -672,7 +680,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2H_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
 
@@ -709,7 +717,7 @@ TEST_F(DataCacheEngineTest, PullDataCache_D2H_C2B_with_remaider) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -826,7 +834,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_C2B_CheckFailed) {
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {2, 128};
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
   dst_cache_desc.placement = 1;
 
   llm::PullCacheParam pull_cache_param{};
@@ -843,7 +851,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -870,7 +878,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_2) {
   src_cache_desc.shape = {2, 4};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -895,7 +903,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_with_layer_range) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -924,7 +932,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_MoreBlocks) {
   src_cache_desc.shape = {100, 128, 512};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -948,7 +956,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_BigBlock) {
   src_cache_desc.shape = {2, 10L * 1024 * 1024};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -969,7 +977,7 @@ TEST_F(DataCacheEngineTest, PullCache_H2D_B2B_CheckFailed) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1089,7 +1097,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1116,7 +1124,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_BatchGet) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1146,7 +1154,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_CheckFailed) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1175,7 +1183,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_over_1024_task) {
   src_cache_desc.shape = {2048, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1207,7 +1215,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_over_1024_task) {
   src_cache_desc.shape = {2048, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1250,7 +1258,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_B2B_REG) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1290,7 +1298,7 @@ TEST_F(DataCacheEngineTest, PullCache_D2D_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -1315,7 +1323,7 @@ TEST_F(DataCacheEngineTest, PullDataCache_D2D_C2B_with_remaider) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -1340,7 +1348,7 @@ TEST_F(DataCacheEngineTest, TransferDataCache_D2D_C2B_with_remaider) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
 
@@ -1541,7 +1549,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
 
@@ -1584,7 +1592,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_with_cache_key_by_index) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
 
@@ -1631,7 +1639,7 @@ TEST_F(DataCacheEngineTest, TransferCache_D2D_B2B_invalid_dst_layer_index) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = CacheMemType::BLOCKS;
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
 

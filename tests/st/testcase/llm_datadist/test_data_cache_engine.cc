@@ -36,6 +36,8 @@
 #include "v2/comm_entity_manager.h"
 #undef private
 #include "v2/fsm/send_state.h"
+#include "v2/hccl_adapter.h"
+#include "depends/llm_datadist/src/hccl_stub.h"
 
 using namespace std;
 using namespace ::testing;
@@ -193,9 +195,6 @@ HcclResult HcclRegisterMemLongTime(HcclComm comm, uint32_t remoteRank, int type,
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclDeregisterMem1(HcclComm comm, HcclMemDesc *desc) {
-  return HcclResult::HCCL_SUCCESS;
-}
 HcclResult HcclExchangeMemDesc1(HcclComm comm, uint32_t remoteRank, HcclMemDescs *local, int timeout,
                                 HcclMemDescs *remote, uint32_t *actualNum) {
   *actualNum = local->arrayLength;
@@ -209,27 +208,7 @@ HcclResult HcclEnableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc, HcclMem 
   remoteMem->type = HCCL_MEM_TYPE_HOST;
   return HcclResult::HCCL_SUCCESS;
 }
-HcclResult HcclDisableMemAccess1(HcclComm comm, HcclMemDesc *remoteDesc) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclCommConfig *config, HcclComm *comm) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclCommDestroy1(HcclComm comm) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclRemapRegistedMemory1(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize, uint64_t arraySize) {
-  return HcclResult::HCCL_SUCCESS;
-}
-HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                         rtStream_t stream) {
-  return HcclResult::HCCL_SUCCESS;
-}
 
-HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
-                        rtStream_t stream) {
-  return HcclResult::HCCL_SUCCESS;
-}
 class MockMmpaLongTimeRegister : public MmpaStubApiGe {
  public:
   void *DlOpen(const char *file_name, int32_t mode) override {
@@ -237,46 +216,27 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
   }
 
   void *DlSym(void *handle, const char *func_name) override {
-    if (std::string(func_name) == "HcclCommInitClusterInfoMemConfig") {
-      auto ptr = &HcclCommInitClusterInfoMem1;
-      GELOGI("HcclCommInitClusterInfoMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclRegisterMem") {
-      auto ptr = &HcclRegisterMemLongTime;
-      GELOGI("HcclRegisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclDeregisterMem") {
-      auto ptr = &HcclDeregisterMem1;
-      GELOGI("HcclDeregisterMem addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclExchangeMemDesc") {
-      auto ptr = &HcclExchangeMemDesc1;
-      GELOGI("HcclExchangeMemDesc addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclEnableMemAccess") {
-      auto ptr = &HcclEnableMemAccess1;
-      GELOGI("HcclEnableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclDisableMemAccess") {
-      auto ptr = &HcclDisableMemAccess1;
-      GELOGI("HcclDisableMemAccess addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclCommDestroy") {
-      auto ptr = &HcclCommDestroy1;
-      GELOGI("HcclCommDestroy addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclBatchPut") {
-      auto ptr = &HcclBatchPut1;
-      GELOGI("HcclBatchPut addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclBatchGet") {
-      auto ptr = &HcclBatchGet;
-      GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
-    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
-      auto ptr = &HcclRemapRegistedMemory1;
-      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
-      return reinterpret_cast<void *>(ptr);
+    static const std::map<std::string, void*> func_map = {
+        {"HcclCommInitClusterInfoMemConfig", reinterpret_cast<void*>(&HcclCommInitClusterInfoMemConfig)},
+        {"HcclRegisterMem", reinterpret_cast<void*>(&HcclRegisterMemLongTime)},
+        {"HcclDeregisterMem", reinterpret_cast<void*>(&HcclDeregisterMem)},
+        {"HcclExchangeMemDesc", reinterpret_cast<void*>(&HcclExchangeMemDesc1)},
+        {"HcclEnableMemAccess", reinterpret_cast<void*>(&HcclEnableMemAccess1)},
+        {"HcclDisableMemAccess", reinterpret_cast<void*>(&HcclDisableMemAccess)},
+        {"HcclCommDestroy", reinterpret_cast<void*>(&HcclCommDestroy)},
+        {"HcclBatchPut", reinterpret_cast<void*>(&HcclBatchPut)},
+        {"HcclBatchGet", reinterpret_cast<void*>(&HcclBatchGet)},
+        {"HcclRemapRegistedMemory", reinterpret_cast<void*>(&HcclRemapRegistedMemory)},
+        {"HcclRegisterGlobalMem", reinterpret_cast<void*>(&HcclRegisterGlobalMem)},
+        {"HcclDeregisterGlobalMem", reinterpret_cast<void*>(&HcclDeregisterGlobalMem)},
+        {"HcclCommBindMem", reinterpret_cast<void*>(&HcclCommBindMem)},
+        {"HcclCommUnbindMem", reinterpret_cast<void*>(&HcclCommUnbindMem)},
+        {"HcclCommPrepare", reinterpret_cast<void*>(&HcclCommPrepare)},
+    };
+    auto it = func_map.find(func_name);
+    if (it != func_map.end()) {
+      GELOGI("%s addr:%lu", func_name, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(it->second)));
+      return it->second;
     }
     return nullptr;
   }
@@ -304,6 +264,7 @@ class DataCacheEngineSTest : public ::testing::Test {
   }
   // 在测试类中进行清理工作，如果需要的话
   void TearDown() override {
+    llm::HcclAdapter::GetInstance().Finalize();
     llm::MockMmpaForHcclApi::Reset();
   }
 };
@@ -405,7 +366,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -431,7 +392,7 @@ TEST_F(DataCacheEngineSTest, PullCache_D2H_B2B_BigBlock) {
   src_cache_desc.shape = {1, 10L * 1024 * 1024};
   src_cache_desc.data_type = ge::DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -462,7 +423,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -510,7 +471,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_H2D_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -606,7 +567,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -632,7 +593,7 @@ TEST_F(DataCacheEngineSTest, PullCache_D2D_B2B_BatchGet) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -672,7 +633,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -698,7 +659,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B_with_remaider) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -716,8 +677,10 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B_with_remaider) {
 
 TEST_F(DataCacheEngineSTest, CopyCache_C2C_Big) {
   llm::CommEntityManager comm_entity_manager;
+  llm::CommMemManager comm_mem_manager;
   llm::DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   llm::CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -754,8 +717,10 @@ TEST_F(DataCacheEngineSTest, CopyCache_C2C_Big) {
 
 TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
   llm::CommEntityManager comm_entity_manager;
+  llm::CommMemManager comm_mem_manager;
   llm::DataCacheEngine cache_engine;
   cache_engine.SetCommEntityManager(&comm_entity_manager);
+  cache_engine.SetCommMemManager(&comm_mem_manager);
   llm::CacheManager cache_manager;
   cache_engine.SetCacheManager(&cache_manager);
   std::map<ge::AscendString, ge::AscendString> options;
@@ -768,7 +733,7 @@ TEST_F(DataCacheEngineSTest, CopyCache_B2B) {
   src_cache_desc.placement = 1;
   src_cache_desc.shape = {128, 4};
   src_cache_desc.data_type = ge::DT_INT32;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 4};
@@ -829,23 +794,6 @@ TEST_F(DataCacheEngineSTest, AllocateOutOfMemory) {
   llm_data_dist.LLMDataDistFinalize();
 }
 
-TEST_F(DataCacheEngineSTest, RemapRegistedMemorySuc) {
-  llm::HcclAdapter::GetInstance().Finalize();
-  llm::LLMDataDistV2 llm_data_dist(1);
-  std::map<ge::AscendString, ge::AscendString> default_options{
-      {llm::LLM_OPTION_ROLE, llm::kDecoder},
-      {ge::OPTION_EXEC_DEVICE_ID, "0"},
-      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "600000"},
-      {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 65536}"}
-  };
-
-  EXPECT_EQ(llm_data_dist.LLMDataDistInitialize(default_options), ge::SUCCESS);
-
-  llm::LLMMemInfo mem_info{};
-  EXPECT_EQ(llm_data_dist.RemapRegistedMemory({mem_info}), ge::SUCCESS);
-  llm_data_dist.LLMDataDistFinalize();
-}
-
 TEST_F(DataCacheEngineSTest, TransferDataCache_D2D_C2C) {
   llm::CacheDesc src_cache_desc{};
   src_cache_desc.num_tensors = 8;
@@ -885,7 +833,7 @@ TEST_F(DataCacheEngineSTest, TransferDataCache_D2D_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -927,7 +875,7 @@ TEST_F(DataCacheEngineSTest, TransferDataCache_D2D_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -965,7 +913,7 @@ TEST_F(DataCacheEngineSTest, TransferDataCache_D2D_C2B_remainder) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -1033,7 +981,7 @@ TEST_F(DataCacheEngineSTest, TransferDataCache_D2H_B2B) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;
@@ -1075,7 +1023,7 @@ TEST_F(DataCacheEngineSTest, TransferDataCache_D2H_C2B) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.size = -1;
@@ -1134,7 +1082,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_B2B_with_layer_range) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1166,7 +1114,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2D_C2B_with_layer_range) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 1;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
   dst_cache_desc.num_tensors = 8;
 
   llm::PullCacheParam pull_cache_param{};
@@ -1190,7 +1138,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_H2D_B2B_with_layer_range) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 0;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 1;
@@ -1252,7 +1200,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_C2B_with_layer_range) {
   auto dst_cache_desc = src_cache_desc;
   dst_cache_desc.shape = {64, 2};
   dst_cache_desc.placement = 0;
-  dst_cache_desc.is_blocks = 1;
+  dst_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
   dst_cache_desc.num_tensors = 4;
 
   llm::PullCacheParam pull_cache_param{};
@@ -1304,7 +1252,7 @@ TEST_F(DataCacheEngineSTest, PullDataCache_D2H_B2B_with_layer_range) {
   src_cache_desc.shape = {128, 128};
   src_cache_desc.data_type = DT_INT32;
   src_cache_desc.placement = 1;
-  src_cache_desc.is_blocks = 1;
+  src_cache_desc.cache_mem_type = llm::CacheMemType::BLOCKS;
 
   llm::CacheDesc dst_cache_desc = src_cache_desc;
   dst_cache_desc.placement = 0;

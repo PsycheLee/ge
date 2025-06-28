@@ -50,6 +50,17 @@ struct LinkStatisticInfo {
   uint64_t disable_mem_min_cost = UINT64_MAX;
   uint64_t disable_mem_total_cost = 0UL;
 
+  uint64_t register_global_mem_times = 0UL;
+  uint64_t deregister_global_mem_times = 0UL;
+
+  uint64_t comm_bind_mem_times = 0UL;
+  uint64_t comm_unbind_mem_times = 0UL;
+
+  uint64_t comm_prepare_times = 0UL;
+  uint64_t comm_prepare_max_cost = 0UL;
+  uint64_t comm_prepare_min_cost = UINT64_MAX;
+  uint64_t comm_prepare_total_cost = 0UL;
+
   void Reset() {
     comm_init_times = 0UL;
     comm_destroy_times = 0UL;
@@ -79,6 +90,17 @@ struct LinkStatisticInfo {
 
     enable_mem_times = 0UL;
     disable_mem_times = 0UL;
+
+    register_global_mem_times = 0UL;
+    deregister_global_mem_times = 0UL;
+
+    comm_bind_mem_times = 0UL;
+    comm_unbind_mem_times = 0UL;
+
+    comm_prepare_times = 0UL;
+    comm_prepare_max_cost = 0UL;
+    comm_prepare_min_cost = UINT64_MAX;
+    comm_prepare_total_cost = 0UL;
   }
 };
 
@@ -250,6 +272,11 @@ class StatisticManager {
   void AddCommInitCost(const uint64_t cost);
   void AddCommDestroyCost(const uint64_t cost);
   void AddBatchPutCost(const uint64_t cost);
+  void AddRegisterGlobalMemTimes();
+  void AddDeregisterGlobalMemTimes();
+  void AddCommBindMemTimes();
+  void AddCommUnbindMemTimes();
+  void AddCommPrepareCost(const uint64_t cost);
   MemoryStatisticInfo &GetMemoryStatisticInfo();
   FuncStatisticInfo &GetFuncStatisticInfo();
 

@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include <random>
 #include <gtest/gtest.h>
 #include "common/mem_conflict_share_graph.h"
 #include "result_checker.h"
@@ -488,6 +489,45 @@ TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndContinuouOutput_InserIdentity
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"netoutput"}}), GRAPH_SUCCESS);
+}
+/*
+ *   hcom             hcom
+ *   ||..    ==>      /    \ ..
+ * netoutput     identity  identity ..
+ *                     \   /
+ *                    netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserOutput, UserOutAndALotOfContinuouOutput_InserIdentityInOrder_Success) {
+  std::vector<NodePtr> identity1;
+  std::vector<NodePtr> identity2;
+  {
+    auto graph = MemConflictShareGraph::BuildUserOutAndALotOfContinuousOutputGraph();
+    graph->TopologicalSortingGraph(true);
+    // 设置不同的哈希种子
+    std::mt19937 rng2(67890);
+    MemLayoutConflictOptimizer mem_check_pass;
+    ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+    graph->TopologicalSortingGraph(true);
+    auto netoutput = graph->FindFirstNodeMatchType(NETOUTPUT);
+    const auto in_nodes = netoutput->GetInDataNodes();
+    identity1.insert(identity1.end(), in_nodes.begin(), in_nodes.end());
+  }
+  {
+    auto graph = MemConflictShareGraph::BuildUserOutAndALotOfContinuousOutputGraph();
+    graph->TopologicalSortingGraph(true);
+    // 设置不同的哈希种子
+    std::mt19937 rng2(123456);
+    MemLayoutConflictOptimizer mem_check_pass;
+    ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+    graph->TopologicalSortingGraph(true);
+    auto netoutput = graph->FindFirstNodeMatchType(NETOUTPUT);
+    const auto in_nodes = netoutput->GetInDataNodes();
+    identity2.insert(identity2.end(), in_nodes.begin(), in_nodes.end());
+  }
+  ASSERT_TRUE(identity1.size() == identity2.size());
+  for (size_t i = 0U; i < identity1.size(); ++i) {
+    EXPECT_EQ(identity1.at(i)->GetOpDesc()->GetId(), identity2.at(i)->GetOpDesc()->GetId());
+  }
 }
 /*
  *    phony_split      phony_split

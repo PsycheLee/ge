@@ -225,17 +225,18 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
     init_options[ge::OPTION_SESSION_DEVICE_ID] = to_string(device_ids_[0U]).c_str();
   }
   init_options[llm::LLM_OPTION_ROLE] = role_str.c_str();
-  ge::AscendString local_rank_info;
+  ge::AscendString local_comm_res;
   const auto &rank_it = init_options.find(llm_datadist::OPTION_LOCAL_COMM_RES);
   if (rank_it != init_options.cend()) {
-    local_rank_info = rank_it->second;
+    local_comm_res = rank_it->second;
   }
 
-  if (local_rank_info.GetLength() == 0U) {
+  if (local_comm_res.GetLength() == 0U) {
     const auto it_cluster_info = init_options.find(llm::LLM_OPTION_CLUSTER_INFO);
     if (it_cluster_info == init_options.cend()) {
       bool need_listen_ip = role_ == LlmRole::kPrompt;
-      GE_CHK_STATUS_RET(llm::LLMUtils::GenerateClusterInfo(cluster_id_, need_listen_ip, device_ids_.size(), init_options),
+      GE_CHK_STATUS_RET(llm::LLMUtils::GenerateClusterInfo(cluster_id_, need_listen_ip,
+                                                           device_ids_.size(), init_options),
                         "Failed to generate cluster info");
     }
     const auto it_numa_config = init_options.find(ge::RESOURCE_CONFIG_PATH);
@@ -243,8 +244,20 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
       GE_CHK_STATUS_RET(InitNumaConfig(init_options), "Failed to generate numa config");
     }
     GE_CHK_STATUS_RET(ParseBufConfig(init_options), "Failed to parse buf config");
+  } else {
+    uint32_t ip_int = 0U;
+    uint32_t port = 0U;
+    const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
+    if (iter != options.cend()) {
+      GELOGI("role:%s listen option %s=%s",
+             role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
+      GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip_int, port), "Failed to parse listen ip info");
+      init_options[llm::kLlmOptionListenIp] = std::to_string(ip_int).c_str();
+      init_options[llm::kLlmOptionListenPort] = std::to_string(port).c_str();
+    }
+    init_options[llm::kLlmOptionEnableRemoteCacheAccessible] = "1";
   }
-  llm_data_dist_ = llm::LLMDataDistFactory::Create(local_rank_info, cluster_id_);
+  llm_data_dist_ = llm::LLMDataDistFactory::Create(local_comm_res, cluster_id_);
   GE_CHECK_NOTNULL(llm_data_dist_);
   GE_CHK_STATUS_RET(llm_data_dist_->LLMDataDistInitialize(init_options), "Failed to initialize LLMDataDist.");
   GE_DISMISS_GUARD(clear_guard);
@@ -530,7 +543,10 @@ Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const map<AscendStrin
   }
   uint32_t ip_int = 0U;
   uint32_t port = 0U;
-  if (role == LlmRole::kPrompt) {
+  const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
+  if (iter != options.cend()) {
+    GELOGI("Target role:%s listen option %s=%s",
+           role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
     GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip_int, port), "Failed to parse listen ip info");
     switch_options[llm::kLlmOptionListenIp] = std::to_string(ip_int);
     switch_options[llm::kLlmOptionListenPort] = std::to_string(port);
@@ -589,8 +605,6 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                                                   const KvCacheExtParam &ext_param) {
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS(role_ == LlmRole::kPrompt, LLM_PARAM_INVALID,
-                         "[PushKvBlocks] is not supported by %s", RoleToString(role_).c_str());
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
   GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first == ext_param.src_layer_range.second) &&
@@ -613,7 +627,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                          LLM_PARAM_INVALID,
                          "invalid dst_cache_index.batch_index (%u), only 0 is supported in push block",
                          dst_cache_index.batch_index);
-  constexpr uint64_t kBlocksCacheKey = 1UL;
+  constexpr uint64_t kCacheKeyByIdType = 2UL;
   llm::TransferCacheConfig transfer_cache_config{};
   transfer_cache_config.src_cache_id = src_cache.cache_id;
   transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
@@ -621,7 +635,7 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
   transfer_cache_config.dst_cache_id = dst_cache_index.cache_id;
   transfer_cache_config.model_id_or_cache_id = dst_cache_index.cache_id;
   transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
-  transfer_cache_config.type = kBlocksCacheKey;
+  transfer_cache_config.type = kCacheKeyByIdType;
   transfer_cache_config.tensor_num_per_layer = ext_param.tensor_num_per_layer;
   llm::TransferBlockConfig transfer_block_config{};
   transfer_block_config.src_blocks = src_blocks;
@@ -650,6 +664,8 @@ Status LlmDataDist::LlmDataDistImpl::RegisterKvCache(const CacheDesc &cache_desc
   internal_cache_desc.shape = cache_desc.shape;
   internal_cache_desc.placement = static_cast<uint32_t>(cache_desc.placement);
   internal_cache_desc.seq_len_dim_index = 0;
+  internal_cache_desc.remote_accessible = true;
+  internal_cache_desc.cache_mem_type = llm::CacheMemType::MIX;
 
   llm::Cache internal_cache{};
   std::vector<uintptr_t> per_device_tensor_addrs;

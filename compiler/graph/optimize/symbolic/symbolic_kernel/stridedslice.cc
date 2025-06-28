@@ -12,7 +12,7 @@
 #include "common/checker.h"
 #include "framework/common/types.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
@@ -62,7 +62,7 @@ struct StrdedSliceIndexInputs {
 graphStatus GetValueFromInputConstData(const gert::InferSymbolComputeContext *context, const size_t index,
                                        std::vector<int64_t> &dims) {
   auto symbol_tensor = context->GetInputSymbolTensor(index);
-  GE_ASSERT_NOTNULL(symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(symbol_tensor);
   auto symbols = symbol_tensor->GetSymbolicValue();
   if (symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].", index,
@@ -151,7 +151,7 @@ Status AppendNewAxis(const std::pair<int64_t, int64_t> &ellipsis_mask_range, con
     input_append_axis_shape.emplace_back(1L);
     index_input.is_new_axis.emplace_back(true);
   }
-  GELOGI("Input shape after insert new axis: %s", SymbolicInfoUtils::VectorToStr(input_append_axis_shape).c_str());
+  GELOGI("Input shape after insert new axis: %s", SymbolicInferUtil::VectorToStr(input_append_axis_shape).c_str());
   return SUCCESS;
 }
 
@@ -191,11 +191,11 @@ Status HandleEllipsisMask(const int64_t ellipsis_mask_index, const std::vector<i
     }
   }
   GELOGD("start index after insert handle ellipsis_mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.start_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.start_indexes).c_str());
   GELOGD("end index after insert handle ellipsis_mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.end_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.end_indexes).c_str());
   GELOGD("strides index after insert handle ellipsis_mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.strides_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.strides_indexes).c_str());
   return SUCCESS;
 }
 
@@ -230,11 +230,11 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, 
   std::vector<int64_t> origin_end_indexes = index_input.end_indexes;
   std::vector<int64_t> origin_strides_indexes = index_input.strides_indexes;
   GELOGD("origin_start_indexes before insert fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(origin_start_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(origin_start_indexes).c_str());
   GELOGD("origin_end_indexes before insert fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(origin_end_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(origin_end_indexes).c_str());
   GELOGD("origin_strides_indexes before insert fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(origin_strides_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(origin_strides_indexes).c_str());
   auto ori_start_size = origin_start_indexes.size();
   for (size_t i = ori_start_size; i < input_dims.size(); i++) {
     origin_start_indexes.emplace_back(0L);
@@ -263,11 +263,11 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, 
     start_index_pos++;
   }
   GELOGD("start index after insert fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.start_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.start_indexes).c_str());
   GELOGD("end index after insert handle fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.end_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.end_indexes).c_str());
   GELOGD("strides index after insert handle fill missing: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.strides_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.strides_indexes).c_str());
   return SUCCESS;
 }
 
@@ -290,11 +290,11 @@ void HandleBeginEndMask(const StridedSliceAttr &strided_slice_attr, const std::v
     mask_pos++;
   }
   GELOGI("start index after insert handle begin end mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.start_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.start_indexes).c_str());
   GELOGI("end index after insert handle begin end mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.end_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.end_indexes).c_str());
   GELOGI("strides index after insert handle begin end mask: %s",
-         SymbolicInfoUtils::VectorToStr(index_input.strides_indexes).c_str());
+         SymbolicInferUtil::VectorToStr(index_input.strides_indexes).c_str());
 }
 
 Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, int64_t> &ellipsis_mask_range,
@@ -498,7 +498,7 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   GE_ASSERT_SUCCESS(
       StridedSliceOutputSymbolsValue(*input_x_symbols, input_append_axis_shape, index_input, *output_symbols_value));
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*out_symbols_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*out_symbols_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(StridedSlice, StridedSliceSymbolicKernelCompute);

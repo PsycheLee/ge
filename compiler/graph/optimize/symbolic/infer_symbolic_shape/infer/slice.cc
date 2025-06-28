@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
 /**
@@ -65,9 +66,9 @@ graphStatus CheckAndInfer4Slice(const gert::SymbolShape *in_shape, const gert::S
  */
 graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto offsets_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(offsets_tensor);
+  GE_UNSUPPORTED_IF_NULL(offsets_tensor);
   if (offsets_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get offset symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
            context->GetNodeType());
@@ -75,7 +76,7 @@ graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
   }
 
   auto size_tensor = context->GetInputSymbolTensor(2);
-  GE_ASSERT_NOTNULL(size_tensor);
+  GE_UNSUPPORTED_IF_NULL(size_tensor);
   if (size_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get size symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
            context->GetNodeType());
@@ -150,7 +151,7 @@ graphStatus CheckAndInfer4SliceD(const gert::SymbolShape *in_shape,
  */
 graphStatus InferShape4SliceD(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto offsets_list = attrs->GetListInt(0);

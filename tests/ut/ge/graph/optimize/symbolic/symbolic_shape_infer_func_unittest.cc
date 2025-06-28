@@ -561,6 +561,7 @@ static void TestForBroadCast(const std::string &op_name, const std::string &op_t
     ASSERT_TRUE(func.first != nullptr);
     // Test cases
     RUN_BROADCAST_TEST(gert::SymbolShape({s0, s0}), gert::SymbolShape({s0, s0}),
+
                        gert::SymbolShape({s0, s0}));  // {s0, s0} {s0, s0} -> {s0, s0}
 
     RUN_BROADCAST_TEST(gert::SymbolShape({kOne, s0}), gert::SymbolShape({s0, kOne}),
@@ -1356,7 +1357,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
 //   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
 //                   SymbolTensor({k1}, {Symbol(3)})}; // end
 //   output_shapes = {SymbolShape()};
-//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+//   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 //
 //   {
 //     // 场景18：有且仅有第一个输入 -> 正常
@@ -2465,7 +2466,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
   // 异常场景1：paddings为空
   builder.Destroy();
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 
   // 异常场景2：paddings的shape的维度一不等于input的维度数
   builder.Destroy();
@@ -3190,7 +3191,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
 
   InferSymbolShapeContextTestBuilder builder("SplitD", "splitd");
   auto infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
   // 2. 不存在attr
   builder.Destroy();
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))

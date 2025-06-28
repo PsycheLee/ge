@@ -13,13 +13,13 @@
 #include "register/op_impl_registry.h"
 #include "graph/utils/type_utils.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto shape_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(shape_tensor);
+  GE_UNSUPPORTED_IF_NULL(shape_tensor);
   if (shape_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return ge::UNSUPPORTED;

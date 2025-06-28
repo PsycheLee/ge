@@ -202,6 +202,105 @@ ComputeGraphPtr CaseGraphWithRwConflict() {
 
   return main_graph;
 }
+
+ComputeGraphPtr GraphWithSubgraphAndFIFORwConflict() {
+  auto main_graph = []() {
+    DEF_GRAPH(g) {
+      auto index = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1}).Build("index");
+      auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).Build("data");
+      auto case_node = OP_CFG(CASE).InCnt(2).OutCnt(1).Build("case");
+      auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1);
+      CHAIN(NODE(index)->NODE(case_node)->NODE("NetOutput", net_output));
+      CHAIN(NODE(case_node)->EDGE(1, 1)->NODE("NetOutput", net_output));
+      CHAIN(NODE(data)->EDGE(0, 1)->NODE(case_node));
+    };
+    return ToComputeGraph(g);
+  }();
+  main_graph->SetName("main");
+  ge::AttrUtils::SetInt(main_graph->FindNode("index")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(main_graph->FindNode("data")->GetOpDesc(), "index", 1);
+
+  auto case1_graph = []() {
+    DEF_GRAPH(g) {
+      auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1}).Build("data_case1");
+      std::vector<int64_t> shape = {1};
+      auto data_tensor = GenerateTensor(shape);
+      auto const_node = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).Weight(data_tensor).TensorDesc(FORMAT_ND, DT_INT32, {1}).Build("const_case1");
+      auto foo = OP_CFG(RELU).InCnt(1).OutCnt(1).Build("foo_case1");
+      auto net_output = OP_CFG(NETOUTPUT).InCnt(2).OutCnt(1);
+      auto cast = OP_CFG(CAST).InCnt(1).OutCnt(1).Build("cast_case1");
+      CHAIN(NODE(data)->CTRL_EDGE()->NODE(const_node)->NODE(foo)->NODE("NetOutput_case1", net_output));
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(cast)->EDGE(0, 1)->NODE("NetOutput_case1", net_output));
+    };
+    return ToComputeGraph(g);
+  }();
+  case1_graph->SetName("case1_graph");
+  ge::AttrUtils::SetInt(case1_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(case1_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  ge::AttrUtils::SetInt(case1_graph->FindFirstNodeMatchType("ReLU")->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_SPECIAL_INPUT_SIZE, 1);
+  auto net_out_op_desc = case1_graph->FindFirstNodeMatchType("NetOutput")->GetOpDesc();
+  ge::AttrUtils::SetInt(net_out_op_desc->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+  ge::AttrUtils::SetInt(net_out_op_desc->MutableInputDesc(1), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto case2_graph = []() {
+    DEF_GRAPH(g) {
+      auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {1}).Build("data_case2");
+      auto add = OP_CFG(ADD).InCnt(2).OutCnt(1).Build("add_case2");
+      auto net_output = OP_CFG(NETOUTPUT).InCnt(2).OutCnt(1);
+      std::vector<int64_t> shape = {1};
+      auto data_tensor = GenerateTensor(shape);
+      auto const_node = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).Weight(data_tensor).TensorDesc(FORMAT_ND, DT_INT32, {1}).Build("const_case2");
+      auto cast = OP_CFG(CAST).InCnt(1).OutCnt(1).Build("cast_case2");
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(add)->NODE("NetOutput_case2", net_output));
+      CHAIN(NODE(const_node)->EDGE(0, 1)->NODE(add));
+      CHAIN(NODE(data)->CTRL_EDGE()->NODE(const_node));
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(cast)->EDGE(0, 1)->NODE("NetOutput_case2", net_output));
+    };
+    return ToComputeGraph(g);
+  }();
+  case2_graph->SetName("case2_graph");
+  ge::AttrUtils::SetInt(case2_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), "index", 0);
+  ge::AttrUtils::SetInt(case2_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+  auto netout_op_desc = case2_graph->FindFirstNodeMatchType("NetOutput")->GetOpDesc();
+  ge::AttrUtils::SetInt(netout_op_desc->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+  ge::AttrUtils::SetInt(netout_op_desc->MutableInputDesc(1), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
+
+  auto case_node = main_graph->FindNode("case");
+  case_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(ge::DT_INT32);
+  case_node->GetOpDesc()->MutableInputDesc(0)->SetOriginDataType(ge::DT_INT32);
+  case_node->GetOpDesc()->MutableInputDesc(1)->SetDataType(ge::DT_INT32);
+  case_node->GetOpDesc()->MutableInputDesc(1)->SetOriginDataType(ge::DT_INT32);
+  case_node->GetOpDesc()->AppendIrInput("branch_index", kIrInputRequired);
+  case_node->GetOpDesc()->AppendIrInput("input", kIrInputDynamic);
+
+  main_graph->FindNode("NetOutput")->GetOpDesc()->SetSrcName({"case", "var"});
+  main_graph->FindNode("NetOutput")->GetOpDesc()->SetSrcIndex({0, 0});
+
+  auto &name_index = case_node->GetOpDesc()->MutableAllInputName();
+  name_index.clear();
+  name_index["branch_index"] = 0;
+  name_index["input0"] = 1;
+
+  case1_graph->SetParentGraph(main_graph);
+  case1_graph->SetParentNode(case_node);
+  case2_graph->SetParentGraph(main_graph);
+  case2_graph->SetParentNode(case_node);
+
+  main_graph->AddSubgraph(case1_graph);
+  main_graph->AddSubgraph(case2_graph);
+  case_node->GetOpDesc()->AddSubgraphName("case1_graph");
+  case_node->GetOpDesc()->AddSubgraphName("case2_graph");
+  case_node->GetOpDesc()->SetSubgraphInstanceName(0, "case1_graph");
+  case_node->GetOpDesc()->SetSubgraphInstanceName(1, "case2_graph");
+
+  auto net_output = main_graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"case"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+  main_graph->TopologicalSorting();
+
+  return main_graph;
+}
+
 }
 
 /**
@@ -317,4 +416,61 @@ TEST_F(STestMemOptRuleTest, TestImutableInput_NoSubgraph_CheckInsertIdentity) {
     EXPECT_EQ(name_to_node["allreduce"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
   };
   EXPECT_EQ(count, 2U);
+}
+
+TEST_F(STestMemOptRuleTest, TestFIFORwConflictWithoutSubgraph) {
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("const1", CONSTANT)->NODE("foo", RELU)->NODE("netoutput", NETOUTPUT));
+  };
+  auto computeGraph1 = ToComputeGraph(g1);
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(computeGraph1);
+  int64_t special_size = 64; // random value for test
+  auto foo_desc = computeGraph1->FindFirstNodeMatchType("ReLU")->GetOpDesc();
+  ge::AttrUtils::SetInt(foo_desc->MutableInputDesc(0), ATTR_NAME_SPECIAL_INPUT_SIZE, special_size);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+  size_t count = 0U;
+  std::map<std::string, NodePtr> name_to_node;
+  CHECK_GRAPH(PreRunAfterBuild) {
+    for (auto node : graph->GetAllNodes()) {
+      if (node->GetType() == IDENTITY) {
+        ++count;
+      }
+      name_to_node[node->GetName()] = node;
+    }
+    EXPECT_EQ(name_to_node["foo"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+  };
+  EXPECT_EQ(count, 1U);
+}
+
+TEST_F(STestMemOptRuleTest, TestFIFORwConflictWithSubgraph) {
+  DUMP_GRAPH_WHEN("PreRunAfterBuild");
+  auto compute_graph = GraphWithSubgraphAndFIFORwConflict();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+  size_t count = 0U;
+  std::map<std::string, NodePtr> name_to_node;
+  CHECK_GRAPH(PreRunAfterBuild) {
+    for (auto node : graph->GetAllNodes()) {
+      if (node->GetType() == IDENTITY) {
+        ++count;
+      }
+      name_to_node[node->GetName()] = node;
+    }
+    EXPECT_EQ(name_to_node["foo_case1"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+  };
+  EXPECT_EQ(count, 4U);
 }

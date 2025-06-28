@@ -90,13 +90,16 @@ TEST_F(KernelTaskProducerUnitTest, should_run_all_kernel_for_two_nodes_failed) {
 
 TEST_F(KernelTaskProducerUnitTest, run_two_node_end_of_sequence) {
   FakeExecutionData executionData(10);
-  executionData.Chain({0, 1}).StartNodes({0});
+  executionData.Chain({0, 1, 2}).StartNodes({0});
   executionData.FuncEndOfSequence(1, ge::END_OF_SEQUENCE);
   auto producer = TaskProducerFactory::GetInstance().Create(TaskProducerConfig{TaskProducerType::KERNEL, 10, kMaxProduceCount});
   producer->Prepare(executionData.Data());
   producer->StartUp();
   TaskPackage package = producer->Produce();
-  ASSERT_EQ(package.size(), 2);
+  ASSERT_EQ(package.size(), 3);
+  auto task = package.back();
+  bool force_quit = true;
+  task->SetForceQuit(&force_quit);
   TaskRun(package);
   ASSERT_EQ(producer->Recycle(package), ge::END_OF_SEQUENCE);
   producer->Dump();

@@ -16,15 +16,15 @@
 #include "register/op_impl_registry.h"
 #include "graph/utils/type_utils.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto axes_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(axes_tensor);
+  GE_UNSUPPORTED_IF_NULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
@@ -55,7 +55,7 @@ graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4ReduceDCommon(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto attrs = context->GetAttrs();
@@ -83,7 +83,7 @@ graphStatus InferShape4ReduceDCommon(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4BiasAddGrad(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto attrs = context->GetAttrs();
@@ -118,9 +118,9 @@ graphStatus InferShape4LayerNormBetaGammaBackpropV2(gert::InferSymbolShapeContex
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto dy_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(dy_shape);
+  GE_UNSUPPORTED_IF_NULL(dy_shape);
   auto res_for_gamma_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(res_for_gamma_shape);
+  GE_UNSUPPORTED_IF_NULL(res_for_gamma_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto out1_shape = context->GetOutputSymbolShape(1);
@@ -154,7 +154,7 @@ graphStatus InferShape4LayerNormBetaGammaBackpropV2(gert::InferSymbolShapeContex
       reduce_axes.emplace_back(i);
     }
   }
-  GE_ASSERT_GRAPH_SUCCESS(SymbolicInfoUtils::Broadcast({dy_shape->GetDims(), res_for_gamma_shape->GetDims()}, out_shape->MutableDims()));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::Broadcast({dy_shape->GetDims(), res_for_gamma_shape->GetDims()}, out_shape->MutableDims()));
   GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(out_shape, reduce_axes, reduce_axes.size(), out_shape));
   GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(dy_shape, reduce_axes, reduce_axes.size(), out1_shape));
   return ge::GRAPH_SUCCESS;
@@ -162,11 +162,11 @@ graphStatus InferShape4LayerNormBetaGammaBackpropV2(gert::InferSymbolShapeContex
 
 graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
   auto x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   auto gamma_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(gamma_shape);
+  GE_UNSUPPORTED_IF_NULL(gamma_shape);
   auto beta_shape = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(beta_shape);
+  GE_UNSUPPORTED_IF_NULL(beta_shape);
   auto out_y_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_y_shape);
   auto out_mean_shape = context->GetOutputSymbolShape(1);
@@ -203,7 +203,7 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShapeForBNTrainingUpdateGrad(gert::InferSymbolShapeContext *context) {
   const auto input_batch_mean_shape = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(input_batch_mean_shape);
+  GE_UNSUPPORTED_IF_NULL(input_batch_mean_shape);
   auto output_diff_scale_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(output_diff_scale_shape);
   auto output_diff_offset_shape = context->GetOutputSymbolShape(1);

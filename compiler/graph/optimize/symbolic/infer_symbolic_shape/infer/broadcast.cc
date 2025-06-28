@@ -12,20 +12,20 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "register/op_impl_register_v2_impl.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
   auto in_shape1 = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape1);
+  GE_UNSUPPORTED_IF_NULL(in_shape1);
   auto in_shape2 = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(in_shape2);
+  GE_UNSUPPORTED_IF_NULL(in_shape2);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
 
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({in_shape1->GetDims(),
+  GE_ASSERT_SUCCESS(SymbolicInferUtil::Broadcast({in_shape1->GetDims(),
       in_shape2->GetDims()}, out_shape->MutableDims()));
   return ge::GRAPH_SUCCESS;
 }

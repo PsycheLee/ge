@@ -16,7 +16,7 @@
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
@@ -127,7 +127,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForVariable) {
 
   auto attr = var_node->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  std::cout << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims()) <<
+  std::cout << SymbolicInferUtil::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims()) <<
       std::endl;
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(4), Symbol(5), Symbol(6)}));
 }
@@ -879,6 +879,40 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_infershape) {
   ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
   ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
+}
+
+//         ┌────────┐  ()
+//         │ data_0 │ ────────
+//         └────────┘         |
+//                            |
+// ┌────────┐(-1,-1,-1)┌─────────────┐ (s0,s1,s2)┌─────────────┐
+// │ data_1 │ ───────> │     Mul     │ ───────>  │ Node_Output │
+// └────────┘          └─────────────┘           └─────────────┘
+TEST_F(SymbolicShapeInferenceST, test_mul_input_tensor_scalar_infershape) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({}).data(), 0), 0);
+
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({ "s0", "s1", "s2"}).data(), 3), 0);
+
+  auto mul = EsMul(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(mul, 0), 0);
+
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto mul_node = cg->FindFirstNodeMatchType("Mul");
+  ASSERT_NE(mul_node, nullptr);
+  auto op_desc = mul_node->GetOpDesc();
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(out_shape.GetDimNum(), 3);
+  ASSERT_EQ(out_shape.GetDim(0), Symbol("s0"));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
 }
 
 TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_2) {

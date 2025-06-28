@@ -49,7 +49,7 @@ TEST_F(AutoFuseTestPass, test_auto_fuse_base) {
   AutoFusePass pass;
   EXPECT_EQ(pass.Run(graph), ge::SUCCESS);
 
-  // 动态shape，输入数据shape不匹配，结果pass
+  // 动态shape，输入数据shape不匹配，结果fail
   const auto graph2 = cg::BuildAddReluReluGraph({4, -1, 6}, {-1, 5, 6});
   std::vector<GeTensor> inputs2;
   GeTensorDesc td2;
@@ -57,7 +57,7 @@ TEST_F(AutoFuseTestPass, test_auto_fuse_base) {
   td2.SetOriginShape((GeShape()));
   inputs2.emplace_back(td2);
   inputs2.emplace_back(td2);
-  EXPECT_EQ(SymbolicShapeSymbolizer::Symbolize(graph2, inputs2), SUCCESS);
+  EXPECT_NE(SymbolicShapeSymbolizer::Symbolize(graph2, inputs2), SUCCESS);
 }
 }
 

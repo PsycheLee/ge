@@ -92,7 +92,7 @@ TEST_F(AutofuserUT, Symbolic_AllConstDimValue_AllConstSymbol) {
   EXPECT_EQ(std::string(input_symbol_shape1.GetDim(2).Serialize().get()), "s5");
 }
 
-TEST_F(AutofuserUT, Symbolic_DynamicShapeTest_InputNotMatch) {
+TEST_F(AutofuserUT, Symbolic_DynamicShapeTest_InputIsEmpty_Fail) {
   const auto graph = cg::BuildAddGraph({-1, -1, -1}, {1, -1, 3});
   ASSERT_NE(graph, nullptr);
 
@@ -102,6 +102,6 @@ TEST_F(AutofuserUT, Symbolic_DynamicShapeTest_InputNotMatch) {
   td.SetOriginShape((GeShape()));
   inputs.emplace_back(td);
   inputs.emplace_back(td);
-  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS); // test input not match
+  ASSERT_NE(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS); // test input not match
 }
 } // namespace ge

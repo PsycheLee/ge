@@ -36,15 +36,6 @@ ge::Status CommEntityManager::CreateEntity(uint64_t comm_id, uint64_t cluster_id
   return ge::SUCCESS;
 }
 
-ge::Status CommEntityManager::RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type) {
-  (void)comm_mem_addrs_.emplace_back(CommAddr{addr, size, type});
-  return ge::SUCCESS;
-}
-
-const vector<CommAddr> &CommEntityManager::GetCommMemAddrs() const {
-  return comm_mem_addrs_;
-}
-
 EntityPtr CommEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   for (const auto &entity_pair : entity_map_) {
@@ -107,6 +98,10 @@ void CommEntityManager::HandleCacheRequest() {
   }
 }
 
+void CommEntityManager::SetCommMemManager(CommMemManager *comm_mem_manager) {
+  comm_mem_manager_ = comm_mem_manager;
+}
+
 ge::Status CommEntityManager::Initialize(bool start_service) {
   if (!start_service) {
     GELOGI("No need to start FSM thread");
@@ -122,7 +117,9 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
   GE_CHECK_NOTNULL(host_buffer_);
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_buffer_->MutableGet(), kHostBufferSize),
                     "Failed to initialize host memory pool");
-  GE_CHK_STATUS_RET(RegisterCommMemAddr(host_buffer_->MutableGet(), kHostBufferSize, HCCL_MEM_TYPE_HOST));
+  GE_CHECK_NOTNULL(comm_mem_manager_);
+  GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCommMemAddr(host_buffer_->MutableGet(),
+                                                           kHostBufferSize, HCCL_MEM_TYPE_HOST));
   return ge::SUCCESS;
 }
 
