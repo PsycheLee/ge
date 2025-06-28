@@ -11,3 +11,5 @@ add_subdirectory(add_gelu_test)
 add_subdirectory(compare_test)
 add_subdirectory(compare_x2_tensor_test)
 add_subdirectory(add_neg_test)
+add_subdirectory(load_to_store_and_abs_test)
+

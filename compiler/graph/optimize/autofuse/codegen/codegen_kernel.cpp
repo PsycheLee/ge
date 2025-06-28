@@ -994,6 +994,24 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
       static_cast<int32_t>(t.need_gen_get_value_of_ub_scalar));
   }
 
+  // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
+  // 临时方案，从这里解析下是否该场景
+  if (IsOps<Load>(node)) {
+    bool link_to_store = false;
+    bool link_to_vec = false;
+    for (auto &out : node->outputs()) {
+      GE_CHK_BOOL_RET_STATUS_NOLOG(out != nullptr, ge::SUCCESS); // 节点悬空认为合法
+      for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+        auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        link_to_store = IsOps<Store>(next_node) ? true : link_to_store;
+        link_to_vec = IsOps<Store>(next_node) ? link_to_vec : true;
+      }
+    }
+    t.is_load_link_store_and_vec = link_to_store && link_to_vec;
+    GELOGD("node:%s, tensor_id:%d, is_load_link_store_and_vec:%d", node->GetNamePtr(), 
+      static_cast<int32_t>(id), static_cast<int32_t>(t.is_load_link_store_and_vec));
+  }
+
   return ge::SUCCESS;
 }
 
@@ -2510,6 +2528,24 @@ static Status StoreApiCall(const std::string &api_name, const TPipe &tpipe, cons
   } else {
     CreateDmaCall(tpipe, ub, gm, gm_offset, param, api_attr, ss, false);
   }
+
+  if (ub.is_load_link_store_and_vec) {
+    std::string offset = api_attr.offset.Str().get();
+    GELOGD("offset:%s", offset.c_str());
+    offset = GenValidName(offset);
+    std::hash<std::string> hasher;
+    size_t hasher_value = hasher(offset);
+    std::stringstream ss_event_id;
+    std::stringstream ss_sync_flag_id;
+    ss_event_id << ub << "_e_mte3_2_mte2_" << offset; 
+    ss_sync_flag_id << ub << "_s_mte3_2_mte2_" << offset; 
+    ss << "auto " << ss_event_id.str() << " = tpipe.AllocEventID<HardEvent::MTE3_MTE2>();" << std::endl;
+    ss << "TQueSync<PIPE_MTE3, PIPE_MTE2> " << ss_sync_flag_id.str() << ";" << std::endl;
+    ss << ss_sync_flag_id.str() << ".SetFlag(" << ss_event_id.str() << ");" << std::endl;
+    ss << ss_sync_flag_id.str() << ".WaitFlag(" << ss_event_id.str() << ");" << std::endl;
+    ss << "tpipe.ReleaseEventID<HardEvent::MTE3_MTE2>(" << ss_event_id.str() << ");" << std::endl;
+  }
+
   result = ss.str();
   return ge::SUCCESS;
 }

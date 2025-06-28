@@ -112,6 +112,7 @@ class Tensor : public Variable {
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
   bool is_ub_scalar{false};
+  bool is_load_link_store_and_vec{false}; // 该tensor 是load 直连store, load连vec的场景
   bool need_gen_get_value_of_ub_scalar{false};
   std::string ub_scalar_name;
   bool isAr{false};

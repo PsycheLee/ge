@@ -18,6 +18,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AddGeluFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr CompareFusedGraph(size_t dims_size, bool is_second_input_tensor);
   static ge::ComputeGraphPtr AddNegFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadToStoreAndAbsFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

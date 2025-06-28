@@ -142,6 +142,42 @@ static void CreateAddAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
 }
 
 /**
+ *         data0
+ *           |
+ *         load0
+ *         |    \
+ *       store  abs
+ *         |     |
+ *        ouput0 output1
+ */
+static void CreateLoadToStoreAndAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = x1Local.y;
+
+  ge::ascir_op::Store abs_store("store");
+  abs_store.x = abs.y;
+
+  ge::ascir_op::Store load_2_store("store2");
+  load_2_store.x = x1Local.y;
+
+  ge::ascir_op::Output y1("output");
+  y1.x = abs_store.y;
+  y1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Output y2("output2");
+  y2.x = load_2_store.y;
+  y2.ir_attr.SetIndex(1);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
  *      NetOutput
  *         |
  *       AscBc
@@ -168,6 +204,38 @@ ge::ComputeGraphPtr ShareGraph::AddAbsFusedGraph(size_t dims_size) {
   auto ascbc_node = compute_graph->FindNode("ascbc");
   ge::AscGraph sub_graph("add_abs");
   CreateAddAbsAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
+ *      data
+ *         |
+ *      AscBc
+ *         /     
+ *      netoutput
+ */
+ge::ComputeGraphPtr ShareGraph::LoadToStoreAndAbsFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("load_to_store_and_abs_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 2);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  builder.AddDataEdge(ascbc, 1, netoutput, 1);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("add_abs");
+  CreateLoadToStoreAndAbsAscGraph(sub_graph, dims_size);
 
   std::string sub_graph_str;
   ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
