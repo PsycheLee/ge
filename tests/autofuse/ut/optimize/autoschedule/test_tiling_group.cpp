@@ -41,8 +41,6 @@ using namespace ge;
 class TilingGroupUT : public testing::Test {
  protected:
   void SetUp() override {
-    setenv("ASCGEN_LOG_ENABLE", "1", 1);
-    setenv("DUMP_GE_GRAPH", "1", 1);
   }
 };
 TEST(TilingGroupUT, get_group_type) {

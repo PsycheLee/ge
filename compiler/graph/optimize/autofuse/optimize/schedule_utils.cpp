@@ -129,6 +129,21 @@ bool ScheduleUtils::IsContinuesVecStrides(const ascir::NodeView &node) {
   return IsContinuesStrides(vec_repeats, node->outputs[0].attr.vectorized_strides);
 }
 
+bool ScheduleUtils::IsLastAxisSliceLoad(const ge::AscNodePtr &node) {
+  if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
+    return false;
+  }
+
+  auto strides = node->outputs[0U].attr.strides;
+  for (int64_t i = static_cast<int64_t>(strides.size() - 1); i >= 0; --i) {
+    if (strides[i] == ge::sym::kSymbolZero) {
+      continue;
+    }
+    return ge::SymbolicUtils::StaticCheckNe(strides[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+  }
+  return false;
+}
+
 /**
  * 当前只支持对Elementwise、Broadcast、等效成Load的节点做不对齐，其中Data、Output节点没有VectorStride
  */
@@ -597,9 +612,9 @@ bool ScheduleUtils::IsReduceArFullLoad(const ascir::ImplGraph& implGraph) {
   return false;
 }
 
-bool ScheduleUtils::HasReduceNode(const ascir::ImplGraph &impl_graph) {
-  for (const auto& node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsReduce(node)) {
+bool ScheduleUtils::HasComputeType(const ascir::ImplGraph &impl_graph, const ge::ComputeType compute_type) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == compute_type) {
       return true;
     }
   }

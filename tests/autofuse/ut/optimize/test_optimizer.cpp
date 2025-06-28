@@ -2665,95 +2665,6 @@ TEST_F(TestOptimizer, MergeAxesConcat) {
   EXPECT_EQ(new_axis[1]->size, s4 * s3);
 }
 
-TEST_F(TestOptimizer, MakeNonReduceOrBrcStrideContinuous) {
-  auto ONE = Symbol(1);
-  auto ZERO = Symbol(0);
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar(10);
-  auto s2 = graph.CreateSizeVar(10);
-  auto s3 = graph.CreateSizeVar(10);
-  auto s4 = graph.CreateSizeVar(10);
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", ONE);
-  auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z3", s3);
-  auto z4 = graph.CreateAxis("z4", s4);
-
-  Data data("data", graph);
-  data.ir_attr.SetIndex(0);
-  data.y.dtype = ge::DT_FLOAT;
-
-  Load load("load");
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  load.x = data.y;
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  load.y.dtype = ge::DT_FLOAT;
-  *load.y.repeats = {s0, ONE, s2, ONE, s4};
-  *load.y.strides = {s2 * s4, ZERO, s4, ZERO, ZERO};
-  load.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  Max max("max");
-  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  max.x = load.y;
-  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  max.y.dtype = ge::DT_FLOAT;
-  *max.y.repeats = {s0, ONE, ONE, ONE, s4};
-  *max.y.strides = {s4, ZERO, ZERO, ZERO, ZERO};
-  max.attr.api.compute_type = ComputeType::kComputeReduce;
-
-  Abs abs("abs");
-  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  abs.x = max.y;
-  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  abs.y.dtype = ge::DT_FLOAT;
-  *abs.y.repeats = {s0, ONE, ONE, ONE, s4};
-  *abs.y.strides = {s4, ZERO, ZERO, ZERO, ZERO};
-  abs.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  Broadcast brc("brc");
-  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  brc.x = abs.y;
-  *brc.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  brc.y.dtype = ge::DT_FLOAT;
-  *brc.y.repeats = {s0, ONE, ONE, s3, s4};
-  *brc.y.strides = {s3 * s4, ZERO, ZERO, s4, ZERO};
-  brc.attr.api.compute_type = ComputeType::kComputeBroadcast;
-
-  Store store("store");
-  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  store.x = brc.y;
-  *store.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  store.y.dtype = ge::DT_FLOAT;
-  *store.y.repeats = {s0, ONE, ONE, s3, s4};
-  *store.y.strides = {s3 * s4, ZERO, ZERO, s4, ZERO};
-  store.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  Output output_op("output");
-  output_op.ir_attr.SetIndex(0);
-  output_op.x = store.y;
-  output_op.y.dtype = ge::DT_FLOAT;
-
-  EXPECT_EQ(optimize::AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(graph), 0);
-  auto load_op = graph.FindNode("load");
-  ASSERT_NE(load_op, nullptr);
-  std::vector<ge::Expression> golden_load{s2 * s4, s2 * s4, s4, ZERO, ONE};
-  EXPECT_EQ(load_op->outputs[0].attr.strides, golden_load);
-  auto max_op = graph.FindNode("max");
-  ASSERT_NE(max_op, nullptr);
-  std::vector<ge::Expression> golden_max{s4, s4, ZERO, ZERO, ONE};
-  EXPECT_EQ(max_op->outputs[0].attr.strides, golden_max);
-  auto abs_op = graph.FindNode("abs");
-  ASSERT_NE(abs_op, nullptr);
-  EXPECT_EQ(abs_op->outputs[0].attr.strides, golden_max);
-  auto brc_op = graph.FindNode("brc");
-  ASSERT_NE(brc_op, nullptr);
-  std::vector<ge::Expression> golden_brc{s3 * s4, s3 * s4, ZERO, s4, ONE};
-  EXPECT_EQ(brc_op->outputs[0].attr.strides, golden_brc);
-  auto store_op = graph.FindNode("store");
-  ASSERT_NE(store_op, nullptr);
-  EXPECT_EQ(store_op->outputs[0].attr.strides, golden_brc);
-}
-
 TEST_F(TestOptimizer, ScalarBroadcastOptimization_Size_Not_Equal_Failed) {
   ge::AscGraph graph("ScalarBroadcastOptimization_Size_Not_Equal_Failed");
 
@@ -4947,14 +4858,11 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Scalar) {
   auto &schedule_results = fused_scheduled_result.node_idx_to_scheduled_results[0];
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto const &impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
-
-  EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
-  EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
 }
 
 TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Output) {

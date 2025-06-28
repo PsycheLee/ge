@@ -1610,7 +1610,7 @@ TEST_F(OptimizerSt, TestSingleConcatGraph_OptimizeSuccess) {
   std::string load0_strides = StridesToStr(impl_graph, "concat_load0");
   std::string load0_axes = AxisToStr(impl_graph, "concat_load0");
   EXPECT_EQ(load0_repeats, "(32 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, ");
-  EXPECT_EQ(load0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 1, ");
+  EXPECT_EQ(load0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 0, ");
   EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1_0, ");
 
   // concat
@@ -2808,14 +2808,11 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Scalar) {
   auto &schedule_results = fused_scheduled_result.node_idx_to_scheduled_results[0];
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto const &impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
-
-  EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
-  EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
 }
 
 TEST_F(OptimizerSt, MultiBroadcastCancellation_All_One) {

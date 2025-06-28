@@ -73,83 +73,6 @@ void CompleteGatherApiInfo(ge::AscNodePtr &node) {
   node->attr.api.type = ge::ApiType::kAPITypeCompute;
   node->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
 }
-
-enum class TraversalDirection : int32_t {
-  OUTPUT_PATH = 0,
-  INPUT_PATH,
-};
-
-void FindAllNodesInPath(ge::Node *node, const std::set<int64_t> &zero_stride_axis_ids,
-                        std::unordered_map<ge::Node *, std::set<int64_t>> &node_to_zero_stride_axis_ids,
-                        TraversalDirection direct) {
-  std::queue<ge::Node *> node_queue;
-  std::unordered_set<ge::Node *> visited;
-  node_queue.push(node);
-  while (!node_queue.empty()) {
-    auto current = node_queue.front();
-    node_queue.pop();
-    if (visited.find(current) != visited.end()) {
-      continue;
-    }
-    visited.insert(current);
-    node_to_zero_stride_axis_ids[current].insert(zero_stride_axis_ids.begin(), zero_stride_axis_ids.end());
-    if (direct == TraversalDirection::INPUT_PATH) {
-      for (const auto &output : current->GetInAllNodes()) {
-        if (visited.find(output.get()) == visited.end()) {
-          node_queue.push(output.get());
-        }
-      }
-    } else {
-      for (const auto &output : current->GetOutDataNodes()) {
-        if (visited.find(output.get()) == visited.end()) {
-          node_queue.push(output.get());
-        }
-      }
-    }
-  }
-}
-
-Status AnalyzeZeroStrideAllowedIdsPerNode(
-    const ge::AscGraph &impl_graph, std::unordered_map<ge::Node *, std::set<int64_t>> &node_to_zero_stride_axis_ids) {
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBroadcast(node)) {
-      std::set<int64_t> broadcast_ids;
-      auto &axis = node->outputs[0].attr.axis;
-      auto &src_strides = node->inputs[0].attr.strides;
-      auto &dst_strides = node->outputs[0].attr.strides;
-      // scalar直连场景
-      if (src_strides.empty()) {
-        for (auto axis_id : axis) {
-          broadcast_ids.emplace(axis_id);
-        }
-        continue;
-      }
-      GE_ASSERT_TRUE(axis.size() == src_strides.size());
-      GE_ASSERT_TRUE(axis.size() == dst_strides.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && src_strides[i] == 0) {
-          broadcast_ids.emplace(axis[i]);
-        }
-      }
-      FindAllNodesInPath(node.get(), broadcast_ids, node_to_zero_stride_axis_ids, TraversalDirection::INPUT_PATH);
-    } else if (ScheduleUtils::IsReduce(node)) {
-      std::set<int64_t> reduce_ids;
-      auto &axis = node->outputs[0].attr.axis;
-      auto &src_strides = node->inputs[0].attr.strides;
-      auto &dst_strides = node->outputs[0].attr.strides;
-      GE_ASSERT_TRUE(axis.size() == src_strides.size());
-      GE_ASSERT_TRUE(axis.size() == dst_strides.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
-          reduce_ids.emplace(axis[i]);
-        }
-      }
-      FindAllNodesInPath(node.get(), reduce_ids, node_to_zero_stride_axis_ids, TraversalDirection::OUTPUT_PATH);
-    }
-  }
-  return ge::SUCCESS;
-}
-
 }  // namespace
 
 using CompleteApiInfoFunc = std::function<void(ge::AscNodePtr &)>;
@@ -243,42 +166,5 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet
       InsertFreeSymbolsIntoVarSet(exp, size_vars);
     }
   }
-}
-
-Status AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(const ge::AscGraph &impl_graph) {
-  std::unordered_map<ge::Node *, std::set<int64_t>> node_to_zero_stride_axis_ids;
-  AnalyzeZeroStrideAllowedIdsPerNode(impl_graph, node_to_zero_stride_axis_ids);
-
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    for (const auto &output : node->outputs()) {
-      auto &axis = output->attr.axis;
-      auto &strides = output->attr.strides;
-      const auto &repeats = output->attr.repeats;
-      GE_ASSERT_TRUE(strides.size() == axis.size());
-      GE_ASSERT_TRUE(strides.size() == repeats.size());
-
-      ascir::SizeExpr size_product = ge::sym::kSymbolOne;
-      const auto node_iter = node_to_zero_stride_axis_ids.find(node.get());
-      const bool has_zero_stride_axes = (node_iter != node_to_zero_stride_axis_ids.end());
-      for (auto i = static_cast<int64_t>(axis.size() - 1); i >= 0; --i) {
-        if (strides[i] != ge::sym::kSymbolZero) {
-          size_product = size_product * repeats[i];
-          continue;
-        }
-        bool should_update_stride = true;
-        if (has_zero_stride_axes) {
-          should_update_stride = (node_iter->second.count(axis[i]) == 0UL);
-        }
-        if (should_update_stride) {
-          strides[i] = size_product;
-        }
-        size_product = size_product * repeats[i];
-      }
-    }
-  }
-  return ge::SUCCESS;
 }
 }  // namespace optimize

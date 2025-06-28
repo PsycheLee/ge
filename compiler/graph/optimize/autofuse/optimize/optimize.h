@@ -86,6 +86,7 @@ class Optimizer {
   Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const;
 
   Status GraphPass(ascir::ImplGraph &impl_graph) const;
+  static Status RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph);
   Status MergeContinuousAxis(ascir::ImplGraph &impl_graph) const;
   Status AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) const;
   // 一些算子再内存是连续的，但是合轴时需要当成非连续去处理

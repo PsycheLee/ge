@@ -1032,7 +1032,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_DifferentAxis) {
   auto axis = unfolded_asc_graph.GetAllAxis();
 
   ASSERT_EQ(axis.size(), 3);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 15UL);
   std::vector<int64_t> golden_axis_concat = {axis[0]->id, axis[1]->id};
   std::vector<int64_t> golden_axis_schedule = {axis[2]->id, axis[1]->id};
 

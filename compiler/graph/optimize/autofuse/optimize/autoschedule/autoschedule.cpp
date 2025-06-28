@@ -9,7 +9,6 @@
 
 #include "autoschedule.h"
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <numeric>
 #include <list>
@@ -23,6 +22,7 @@
 #include "graph_utils.h"
 #include "node_utils.h"
 #include "ascendc_ir/core/ascendc_ir_impl.h"
+#include "alignment_handler.h"
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
@@ -467,6 +467,14 @@ Status Scheduler::DoScheduler() {
   GE_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
+  // TTODO 先只对concat开放, 后续陆续放开
+  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeConcat)) {
+    GELOGD("Graph [%s] use new aligned func.", graph_.GetName().c_str());
+    AlignmentHandler handler;
+    GE_ASSERT_SUCCESS(handler.AlignVectorizedStrides(graph_));
+  } else {
+    GE_ASSERT_SUCCESS(AlignVectorizedStrides());
+  }
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   return ge::SUCCESS;
 }
@@ -560,11 +568,11 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
     node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
     return ge::SUCCESS;
   }
-  bool is_concat_small_tail_kernel = (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) &&
-      ascir::utils::UseSmallTailConcatApi(*node);
+  bool is_concat_small_tail_kernel =
+      (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) && ascir::utils::UseSmallTailConcatApi(*node);
   GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
   // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
-  (void) ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", is_concat_small_tail_kernel);
+  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", is_concat_small_tail_kernel);
   for (auto &output : node->outputs()) {
     GE_ASSERT_NOTNULL(output);
     const auto &output_attr = output->attr;
@@ -717,7 +725,7 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                               const std::vector<ascir::AxisId> &vectorized_axes,
                               const std::vector<size_t> &vectorized_axes_order) {
   bool is_reduce_after = false;
-  bool has_reduce = ScheduleUtils::HasReduceNode(graph_);
+  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -732,7 +740,20 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     GE_ASSERT_SUCCESS(ApplyTilingOneNode(node, is_store_after_reduce));
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
     ReorderVectorizeAxes(node, has_reduce);
+  }
+  return ge::SUCCESS;
+}
 
+ge::Status Scheduler::AlignVectorizedStrides() const {
+  bool is_reduce_after = false;
+  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
+  for (auto node : graph_.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    if ((!is_reduce_after) && ScheduleUtils::IsReduce(node)) {
+      is_reduce_after = true;
+    }
     GE_CHK_STATUS_RET(AlignVectorizedStrides(node, has_reduce, is_reduce_after),
                       "Failed to apply vectorize stride for node :[%s].", node->GetNamePtr());
   }
@@ -1046,8 +1067,7 @@ Status AutoSchedule::DoAutoSchedule() {
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
-  GE_ASSERT_SUCCESS(PruneTilingCase(tiling_cases),
-    "Failed to prune tiling case graph:[%s].", graph_.GetName().c_str());
+  GE_ASSERT_SUCCESS(PruneTilingCase(tiling_cases), "Failed to prune tiling case graph:[%s].", graph_.GetName().c_str());
   int32_t zero_stride_num = GetZeroStrideAxesNum(this->graph_);
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
@@ -1071,7 +1091,7 @@ Status AutoSchedule::DoAutoSchedule() {
         IsUnalignedCaseAlwaysBetter(unaligned_graphs.back())) {
       // 如果成功生成非对齐模板并且非对齐模板性能一定比原模板好，则不生成原模板
       GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
-               unaligned_graphs.back().GetName().c_str(), optimize_graph.GetName().c_str());
+             unaligned_graphs.back().GetName().c_str(), optimize_graph.GetName().c_str());
     } else {
       // 否则需要生成原模板
       this->sch_graphs_.emplace_back(optimize_graph);

@@ -14,7 +14,6 @@
 #include "tiling_group.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascgen_log.h"
-#include "task_generator/schedule_task_generator.h"
 
 namespace optimize::autoschedule {
 constexpr int64_t kDefaultAxisId = -1;
@@ -82,6 +81,7 @@ class Scheduler {
   static bool NeedRemovePad(const ascir::NodeView &node);
 
   void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
+  ge::Status AlignVectorizedStrides() const;
   Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const;
   void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) const {
     if (tile_id != kDefaultAxisId) {

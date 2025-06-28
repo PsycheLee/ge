@@ -352,11 +352,11 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
     }
 
     // Remove all broadcast nodes.
-    for (size_t i = 0UL; i < continues_brc_nodes.size(); i++) {
-      GELOGD("Scalar Broadcast node [%s] can be optimized, remove it.", continues_brc_nodes[i]->GetNamePtr());
-      ge::NodeUtils::UnlinkAll(*continues_brc_nodes[i]);
-      GE_CHECK_NOTNULL(continues_brc_nodes[i]->GetOwnerComputeGraph());
-      ge::GraphUtils::RemoveNodeWithoutRelink(continues_brc_nodes[i]->GetOwnerComputeGraph(), continues_brc_nodes[i]);
+    for (const auto &continues_brc_node : continues_brc_nodes) {
+      GELOGD("Scalar Broadcast node [%s] can be optimized, remove it.", continues_brc_node->GetNamePtr());
+      ge::NodeUtils::UnlinkAll(*continues_brc_node);
+      GE_CHECK_NOTNULL(continues_brc_node->GetOwnerComputeGraph());
+      ge::GraphUtils::RemoveNodeWithoutRelink(continues_brc_node->GetOwnerComputeGraph(), continues_brc_node);
     }
   }
   utils::DumpGraph(owner_graph, "AfterOptimizeScalarBroadcast");
@@ -462,6 +462,59 @@ Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
     }
   }
   return ge::SUCCESS;
+}
+
+std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph &owner_graph) {
+  std::vector<bool> is_zero_stride_axis;
+  for (const auto &node : owner_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (!ScheduleUtils::IsBuffer(node)) {
+      is_zero_stride_axis.resize(node->attr.sched.axis.size(), true);
+      break;
+    }
+  }
+
+  for (const auto &node : owner_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+
+    const auto &loop_axes = node->attr.sched.axis;
+    for (size_t loop_idx = 0UL; loop_idx < loop_axes.size(); ++loop_idx) {
+      bool has_non_zero_stride = false;
+      for (const auto &output : node->outputs()) {
+        auto iter = std::find(output->attr.axis.begin(), output->attr.axis.end(), loop_axes[loop_idx]);
+        GE_ASSERT_TRUE(iter != output->attr.axis.end());
+
+        auto axis_index = static_cast<size_t>(std::distance(output->attr.axis.begin(), iter));
+        GE_ASSERT_TRUE(axis_index < output->attr.strides.size(), "axis index [%zu] is out of range, max_size:[%zu].",
+                       axis_index, output->attr.strides.size());
+
+        if (output->attr.strides[axis_index] != ge::sym::kSymbolZero) {
+          has_non_zero_stride = true;
+          break;
+        }
+      }
+
+      if (has_non_zero_stride) {
+        is_zero_stride_axis[loop_idx] = false;
+      }
+    }
+  }
+
+  std::unordered_set<size_t> zero_stride_axis_indices;
+  for (size_t i = 0UL; i < is_zero_stride_axis.size(); ++i) {
+    if (is_zero_stride_axis[i]) {
+      zero_stride_axis_indices.emplace(i);
+    }
+  }
+  // 全0场景,不需要删除
+  if (zero_stride_axis_indices.size() == is_zero_stride_axis.size()) {
+    return {};
+  }
+
+  return zero_stride_axis_indices;
 }
 
 using PassFunc = std::function<int32_t(ascir::ImplGraph &owner_graph)>;
@@ -752,6 +805,52 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
   return ge::SUCCESS;
 }
 
+Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
+  std::unordered_set<size_t> zero_stride_axis_indices = IdentifyZeroStrideAxisIndices(owner_graph);
+  if (zero_stride_axis_indices.empty()) {
+    return ge::SUCCESS;
+  }
+
+  for (const auto &node : owner_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+
+    std::vector<int64_t> valid_axis_ids;
+    const auto &original_axis_ids = node->attr.sched.axis;
+    for (size_t i = 0UL; i < original_axis_ids.size(); ++i) {
+      if (zero_stride_axis_indices.count(i) == 0UL) {
+        valid_axis_ids.push_back(original_axis_ids[i]);
+      }
+    }
+    node->attr.sched.axis = valid_axis_ids;
+
+    for (const auto &output : node->outputs()) {
+      std::vector<int64_t> new_axis_ids;
+      std::vector<ge::Expression> new_repeats;
+      std::vector<ge::Expression> new_strides;
+
+      for (size_t i = 0UL; i < output->attr.axis.size(); ++i) {
+        auto axis_id = output->attr.axis[i];
+        if (std::find(valid_axis_ids.begin(), valid_axis_ids.end(), axis_id) != valid_axis_ids.end()) {
+          new_axis_ids.push_back(axis_id);
+          GE_ASSERT_TRUE(i < output->attr.strides.size());
+          GE_ASSERT_TRUE(i < output->attr.repeats.size());
+          new_strides.push_back(output->attr.strides[i]);
+          new_repeats.push_back(output->attr.repeats[i]);
+        }
+      }
+
+      output->attr.axis = new_axis_ids;
+      output->attr.strides = new_strides;
+      output->attr.repeats = new_repeats;
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
 Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
   auto all_axis = impl_graph.GetAllAxis();
   if (all_axis.size() <= 1UL) {
@@ -837,14 +936,12 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
 Status Optimizer::AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) const {
   ConcatDimAxisMap repeat_to_axis_id;
   size_t concat_dim = 0UL;
-  bool has_concat = false;
 
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
       continue;
     }
-    has_concat = true;
     auto loop_axis = impl_graph.GetAllAxis();
     GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
     repeat_to_axis_id[node->outputs[0].attr.repeats[concat_dim]] = node->outputs[0].attr.axis[concat_dim];
@@ -862,10 +959,6 @@ Status Optimizer::AdapterForSingleConcatGraph(ascir::ImplGraph &impl_graph) cons
       load_node->outputs[0].attr.axis[concat_dim] = repeat_to_axis_id[cur_repeat];
     }
     break;
-  }
-  if (has_concat) {
-    GE_ASSERT_SUCCESS(AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(impl_graph),
-                      "Failed to change zero stride for graph:[%s].", impl_graph.GetName().c_str());
   }
   return ge::SUCCESS;
 }
@@ -887,6 +980,7 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
   // 这里concat已经打破了一套轴的约束
+  GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(optimize_graph), "Remove All zero stride axis failed.");
   GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
   ascir::utils::DumpGraph(optimize_graph, "AfterMergeAxis");
 

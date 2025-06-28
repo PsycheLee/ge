@@ -442,11 +442,6 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
                     fused_graph->GetName().c_str());
 
   GE_ASSERT_GRAPH_SUCCESS(ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph, unfolded_asc_graph));
-  // concat场景需要把stride=0的轴的改为连续
-  GE_ASSERT_SUCCESS(AscGraphInfoComplete::CompleteApiInfo(unfolded_asc_graph),
-                    "Failed to complete api info for graph:[%s].", unfolded_asc_graph.GetName().c_str());
-  GE_ASSERT_SUCCESS(AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(unfolded_asc_graph),
-                    "Failed to change zero stride for graph:[%s].", unfolded_asc_graph.GetName().c_str());
 
   return ge::SUCCESS;
 }
@@ -519,11 +514,10 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(std::map<ge::Node *, ge::AscGrap
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::MarkAllOutputAxisId(ge::Node *concat_ascbc_node,
-                                             std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
-                                             const ge::AxisId &axis_id,
-                                             std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
-                                             std::set<ge::Node *> &seen_node) {
+Status FusedGraphUnfolder::MarkAllOutputAxisId(
+    ge::Node *concat_ascbc_node, std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+    const ge::AxisId &axis_id, std::map<const ge::AscGraph *, ge::AxisId> &seen_graph_to_changed_axis_id,
+    std::set<ge::Node *> &seen_node) {
   std::queue<ge::Node *> que;
   que.emplace(concat_ascbc_node);
   while (!que.empty()) {
@@ -615,15 +609,15 @@ Status FusedGraphUnfolder::ApplyMergedLoopAxis(
       }
       if (concat_dim == output->attr.repeats.size()) {
         output->attr.repeats.push_back(ge::sym::kSymbolOne);
-        output->attr.strides.push_back(ge::sym::kSymbolOne);
+        output->attr.strides.push_back(ge::sym::kSymbolZero);
       } else {
         GE_ASSERT_TRUE(concat_dim < output->attr.repeats.size(), "concat dim:[%zu] is invalid, node name:[%s]",
                        concat_dim, node->GetNamePtr());
         GE_ASSERT_TRUE(concat_dim < output->attr.strides.size());
-        auto stride = output->attr.repeats[concat_dim] * output->attr.strides[concat_dim];
         output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(concat_dim),
                                     ge::sym::kSymbolOne);
-        output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(concat_dim), stride);
+        output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(concat_dim),
+                                    ge::sym::kSymbolZero);
       }
     }
   }

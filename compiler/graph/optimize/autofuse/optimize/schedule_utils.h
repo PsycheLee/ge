@@ -67,6 +67,8 @@ class ScheduleUtils {
     return node->attr.api.type == ge::ApiType::kAPITypeCompute;
   }
 
+  static bool HasComputeType(const ascir::ImplGraph &impl_graph, const ge::ComputeType compute_type);
+
   static bool IsIOBuffer(const ge::NodePtr &node) {
     return ge::ops::IsOps<ge::ascir_op::Scalar>(node) || ge::ops::IsOps<ge::ascir_op::Data>(node) ||
            ge::ops::IsOps<ge::ascir_op::Output>(node);
@@ -283,6 +285,8 @@ class ScheduleUtils {
 
   static bool IsContinuesVecStrides(const ascir::NodeView &node);
 
+  static bool IsLastAxisSliceLoad(const ge::AscNodePtr &node);
+
   static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
 
   static bool IsIntervalBroadcast(const std::vector<ge::Expression> &in_repeats,
@@ -313,7 +317,6 @@ class ScheduleUtils {
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
-  static bool HasReduceNode(const ascir::ImplGraph &impl_graph);
   static bool IsScalarInput(const std::vector<ge::Expression> &repeats);
   static bool IsScalarBroadcastNode(const ascir::NodeView &node);
   static Status SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2);
