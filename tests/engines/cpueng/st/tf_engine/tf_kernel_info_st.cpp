@@ -228,3 +228,41 @@ TEST(TfKernelInfo, NewOpp_Initialize_SUCCESS)
   ASSERT_EQ(opsKernelInfoStores["aicpu_tf_kernel"]->Initialize(options), SUCCESS);
   unsetenv("ASCEND_OPP_PATH");
 }
+
+TEST(TfKernelInfo, CheckSupported_StridedSliceGrad1)
+{
+    OpDescPtr opDescPtr = make_shared<OpDesc>("StridedSliceGrad", "StridedSliceGrad");
+    vector<int64_t> tensorShape = {1, 1, 3, 1};
+    GeTensorDesc tensor1(GeShape(tensorShape), FORMAT_NCHW, DT_INT32);
+    GeTensorDesc tensor2(GeShape(tensorShape), FORMAT_NCHW, DT_INT64);
+    opDescPtr->AddInputDesc("shape", tensor2);
+    opDescPtr->AddInputDesc("begin", tensor1);
+    opDescPtr->AddInputDesc("end", tensor1);
+    opDescPtr->AddInputDesc("strides", tensor1);
+    opDescPtr->AddInputDesc("dy", tensor2);
+    opDescPtr->AddOutputDesc("output", tensor2);
+    string unSupportedReason;
+    AicpuOpsKernelInfoStore aicpuOpsKernelInfoStore("DNN_VM_AICPU");
+    ASSERT_EQ(
+        aicpuOpsKernelInfoStore.CheckStridedSliceGradSupported(opDescPtr, unSupportedReason),
+        true);
+}
+
+TEST(TfKernelInfo, CheckSupported_StridedSliceGrad2)
+{
+    OpDescPtr opDescPtr = make_shared<OpDesc>("StridedSliceGrad", "StridedSliceGrad");
+    vector<int64_t> tensorShape = {1, 1, 3, 1};
+    GeTensorDesc tensor1(GeShape(tensorShape), FORMAT_NCHW, DT_INT32);
+    GeTensorDesc tensor2(GeShape(tensorShape), FORMAT_NCHW, DT_INT64);
+    opDescPtr->AddInputDesc("shape", tensor2);
+    opDescPtr->AddInputDesc("begin", tensor1);
+    opDescPtr->AddInputDesc("end", tensor2);
+    opDescPtr->AddInputDesc("strides", tensor1);
+    opDescPtr->AddInputDesc("dy", tensor2);
+    opDescPtr->AddOutputDesc("output", tensor2);
+    string unSupportedReason;
+    AicpuOpsKernelInfoStore aicpuOpsKernelInfoStore("DNN_VM_AICPU");
+    ASSERT_EQ(
+        aicpuOpsKernelInfoStore.CheckStridedSliceGradSupported(opDescPtr, unSupportedReason),
+        false);
+}
