@@ -96,7 +96,7 @@ ge::Status RegMemManager::UnregisterCacheMem(int64_t cache_id) {
 vector<void *> RegMemManager::GetAllRegisterMemHandles() {
   std::lock_guard<std::mutex> lock(mutex_);
   std::vector<void *> register_mem_handles = comm_register_mem_handles_;
-  for (const auto it : cache_id_to_mem_handles_) {
+  for (const auto &it : cache_id_to_mem_handles_) {
     register_mem_handles.insert(register_mem_handles.cend(), it.second.cbegin(), it.second.cend());
   }
   return register_mem_handles;
