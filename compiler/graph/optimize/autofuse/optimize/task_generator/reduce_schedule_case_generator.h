@@ -37,9 +37,13 @@ public:
   Status GenerateGeneralCase(ascir::HintGraph &graph,
                             std::vector<ascir::ImplGraph> &graphs,
                             std::vector<std::string> &score_functions);
+  Status GenerateAllLoadCase(ascir::HintGraph &graph,
+                            std::vector<ascir::ImplGraph> &graphs,
+                            std::vector<std::string> &score_functions);
 
 private:
   Status GeneratorGeneralTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
+  Status GeneratorAllLoadTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status GeneratorRCoreTask(ascir::HintGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
   Status ReducePartitionPostFusion(ascir::ImplGraph &impl_graph);
   bool IsReduceCastStore(const ge::AscNodePtr &reduce_node);
@@ -54,6 +58,9 @@ private:
   Status PartitionScalar(ge::AscNodePtr &src_node, ge::AscNodePtr &dst_node, ascir::ImplGraph &impl_graph);
   bool HasReduce(const ascir::ImplGraph &impl_graph);
   bool IsGroupGraphLegal(const ascir::ImplGraph &impl_graph);
+  bool CanReduceFuse(const ascir::ImplGraph &impl_graph);
+  Status ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph);
+  bool FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node);
 
   bool partition_{false};
   std::vector<ge::AscNodePtr> node_order_{};

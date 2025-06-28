@@ -1336,7 +1336,7 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 5UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
@@ -1882,7 +1882,7 @@ TEST_F(OptimizerSt, ReduceCanMergeMock) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res1));
 
   AxisGroup res2;
-  ASSERT_FALSE(CanMergeAxisGroup(rhs, lhs, res2));
+  ASSERT_TRUE(CanMergeAxisGroup(rhs, lhs, res2));
 
   AxisGroup lhs1;
   lhs1.y_group = {2, 1};
@@ -1893,7 +1893,7 @@ TEST_F(OptimizerSt, ReduceCanMergeMock) {
   rhs1.r_group = {3, 0};
   rhs1.axes_order = {0, 1, 2, 3};
   AxisGroup res3;
-  ASSERT_FALSE(CanMergeAxisGroup(lhs1, rhs1, res3));
+  ASSERT_TRUE(CanMergeAxisGroup(lhs1, rhs1, res3));
 }
 
 /**

@@ -266,10 +266,12 @@ void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
 
   auto axes = node->attr.sched.axis;
   const auto &n_group = this->axes_group_.n_group;
-  for (size_t i = 0UL; i < axes.size(); ++i) {
-    if (std::find(n_group.begin(), n_group.end(), axes[i]) != n_group.end()) {
-      node_vectorized_axes.push_back(axes[i]);
-      node_vectorized_axes_order.push_back(i);
+  if (!(reduce_template_ == optimize::ReduceTemplateType::kAllLoad)) {
+    for (size_t i = 0UL; i < axes.size(); ++i) {
+      if (std::find(n_group.begin(), n_group.end(), axes[i]) != n_group.end()) {
+        node_vectorized_axes.push_back(axes[i]);
+        node_vectorized_axes_order.push_back(i);
+      }
     }
   }
 
@@ -421,6 +423,30 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
         vectorized_axes_order[i] += vectorized_axes.size();
       }
     }
+  }
+
+  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
+  if (has_reduce && !this->HasRGroup()) {
+    group_axis_size += axes_group_.n_group.size();
+    for (const auto& axis : axes_group_.n_group) {
+      vectorized_axes.push_back(axis);
+    }
+    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
+    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
+
+    for (int64_t i = inner_axis_begin_idx; i < inner_axis_end_idx; ++i) {
+        vectorized_axes_order.push_back(i);
+    }
+
+    if (is_last_axis_reduce_) {
+      for (size_t i = last_ub_size; i < vectorized_axes.size(); i++) {
+        vectorized_axes_order[i] += vectorized_axes.size();
+      }
+    } else {
+      for (size_t i = 0; i < last_ub_size; i++) {
+        vectorized_axes_order[i] += vectorized_axes.size();
+      }
+    }    
   }
 }
 
@@ -1054,8 +1080,9 @@ bool AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph, c
 
 Status AutoSchedule::DoAutoSchedule() {
   ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
-  GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
-  bool is_last_axis_reduce = LastAxisIsReduce(axes_group_);
+  bool is_reduce_fullload = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
+  GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_, is_reduce_fullload), "Gen tiling group failed.");
+  bool is_last_axis_reduce = ScheduleUtils::IsLastAxisReduce(graph_);
   // 判断如果有gather，就不能走这里的merge
   int64_t attr_axis = -1L;
   int64_t params_size = -1L;
@@ -1078,7 +1105,7 @@ Status AutoSchedule::DoAutoSchedule() {
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     GE_ASSERT_TRUE(optimize_graph.CopyFrom(graph_));
-    Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce);
+    Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce, reduce_template_);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
     if (tiling_case.reduce_is_block) {
       (void)optimize_graph.BindBlock(tiling_case.block_tiling_id, tiling_case.reduce_block_tiling.second->id);

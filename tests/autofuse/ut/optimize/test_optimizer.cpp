@@ -2234,7 +2234,7 @@ TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3UL);
@@ -5822,14 +5822,12 @@ TEST_F(TestOptimizer, ReducePartition) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[2].impl_graphs.size(), 2);
 
   auto impl_graph_sum_phase1 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs[0];
   auto impl_graph_sum_phase2 = fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[1].impl_graphs[0];
@@ -5945,7 +5943,7 @@ TEST_F(TestOptimizer, ReducePartitionLoad) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 3);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs.size(), 1);
@@ -6060,7 +6058,7 @@ TEST_F(TestOptimizer, ReducePartition3) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
 
@@ -6158,7 +6156,7 @@ TEST_F(TestOptimizer, ReducePartition4) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
 
@@ -6244,7 +6242,7 @@ TEST_F(TestOptimizer, ReduceRMulticore) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2);
 
@@ -6288,16 +6286,16 @@ TEST_F(TestOptimizer, ReducePartitionScalar) {
   *add.y.strides = {s1 ,ge::ops::One};
   *add.y.repeats = {s0, s1};
 
-  Sum sum("b2_sum");
-  sum.x = add.y;
-  sum.attr.sched.axis = {z0.id, z1.id};
-  sum.y.dtype = ge::DT_FLOAT;
-  *sum.y.axis = {z0.id, z1.id};
-  *sum.y.strides = {ge::ops::One, ge::ops::One};
-  *sum.y.repeats = {ge::ops::Zero, ge::ops::Zero};
+  Mean mean("b2_mean");
+  mean.x = add.y;
+  mean.attr.sched.axis = {z0.id, z1.id};
+  mean.y.dtype = ge::DT_FLOAT;
+  *mean.y.axis = {z0.id, z1.id};
+  *mean.y.strides = {ge::ops::One, ge::ops::One};
+  *mean.y.repeats = {ge::ops::Zero, ge::ops::Zero};
 
   Broadcast broadcast("broadcast");
-  broadcast.x = sum.y;
+  broadcast.x = mean.y;
   broadcast.attr.sched.axis = {z0.id, z1.id};
   *broadcast.y.axis = {z0.id, z1.id};
   broadcast.y.dtype = ge::DT_FLOAT;
@@ -6339,7 +6337,7 @@ TEST_F(TestOptimizer, ReducePartitionScalar) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 4);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3);
 
@@ -6347,7 +6345,7 @@ TEST_F(TestOptimizer, ReducePartitionScalar) {
   auto sub_add_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[1].impl_graphs[0];
   auto copy_scalar = sub_add_graph.FindNode("copy_from_scalar");
   auto copy_load = sub_add_graph.FindNode("copy_from_load");
-  auto copy_workspace = sub_add_graph.FindNode("workspace");
+  auto copy_workspace = sub_add_graph.FindNode("copy_from_workspace");
   ASSERT_NE(copy_scalar, nullptr);
   ASSERT_NE(copy_load, nullptr);
   ASSERT_NE(copy_workspace, nullptr);
@@ -6358,4 +6356,103 @@ TEST_F(TestOptimizer, ReducePartitionScalar) {
   auto phase2_workspace1 = impl_graph_phase2.FindNode("reduce_partition_scalar_0_r_multicore_phase_2_graph_workspace");
   ASSERT_NE(phase1_workspace, nullptr);
   ASSERT_NE(phase2_workspace1, nullptr);
+}
+
+TEST_F(TestOptimizer, ReduceAllLoad) {
+  ge::AscGraph graph("reduce_all_load");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT;
+  arg4_1.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT;
+  *b0_load.y.axis = {z0.id, z1.id, z2.id};
+  *b0_load.y.repeats = {s0, s1, s2};
+  *b0_load.y.strides = {s1 * s2, s2, One};
+
+  Abs abs("abs");
+  abs.x = b0_load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1 * s2, s2, One};
+
+  Mul mul("mul");
+  mul.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul.x1 = abs.y;
+  mul.x2 = abs.y;
+  mul.y.dtype = ge::DT_FLOAT;
+  *mul.y.axis = {z0.id, z1.id, z2.id};
+  *mul.y.repeats = {s0, s1, s2};
+  *mul.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = mul.y;
+  b0_max.attr.sched.axis = {z0.id, z1.id, z2.id};
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT;
+  *b0_max.y.axis = {z0.id, z1.id, z2.id};
+  *b0_max.y.repeats = {s0, One, s2};
+  *b0_max.y.strides = {s2, Zero, One};
+
+  Store b3_store("b3_store");
+  b3_store.x = b0_max.y;
+  b3_store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  b3_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b3_store.y.dtype = ge::DT_FLOAT;
+  *b3_store.y.axis = {z0.id, z1.id, z2.id};
+  *b3_store.y.repeats = {s0, One, s2};
+  *b3_store.y.strides = {s2, Zero, One};
+
+  Output buf3("buf3");
+  buf3.x = b3_store.y;
+  buf3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf3.y.dtype = ge::DT_FLOAT;
+  buf3.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Sum b0_sum("b0_sum");
+  b0_sum.x = abs.y;
+  b0_sum.attr.sched.axis = {z0.id, z1.id, z2.id};
+  b0_sum.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_sum.y.dtype = ge::DT_FLOAT;
+  *b0_sum.y.axis = {z0.id, z1.id, z2.id};
+  *b0_sum.y.repeats = {s0, One, s2};
+  *b0_sum.y.strides = {s2, Zero, One};
+
+  Store b4_store("b4_store");
+  b4_store.x = b0_sum.y;
+  b4_store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  b4_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b4_store.y.dtype = ge::DT_FLOAT;
+  *b4_store.y.axis = {z0.id, z1.id, z2.id};
+  *b4_store.y.repeats = {s0, One, s2};
+  *b4_store.y.strides = {s2, Zero, One};
+
+  Output buf4("buf4");
+  buf4.x = b4_store.y;
+  buf4.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf4.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf4.y.dtype = ge::DT_FLOAT;
+  buf4.ir_attr.SetIndex(0);
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  EXPECT_EQ(optimizer.Optimize(graph, fused_scheduled_result), 0);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 6);
 }

@@ -14,6 +14,7 @@
 #include "tiling_group.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascgen_log.h"
+#include "optimize.h"
 
 namespace optimize::autoschedule {
 constexpr int64_t kDefaultAxisId = -1;
@@ -48,12 +49,14 @@ class Scheduler {
  public:
   Scheduler() = delete;
   explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase &tiling_case,
-                     int32_t zero_stride_num = 0, bool is_last_axis_reduce = false)
+                     int32_t zero_stride_num = 0, bool is_last_axis_reduce = false,
+                     optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault)
       : graph_(graph),
         axes_group_(axes_group),
         tiling_case_(tiling_case),
         zero_stride_num_(zero_stride_num),
-        is_last_axis_reduce_(is_last_axis_reduce) {};
+        is_last_axis_reduce_(is_last_axis_reduce),
+        reduce_template_(reduce_template) {};
 
   Status DoScheduler();
   Status ReduceBlockTiling(std::vector<ascir::AxisId> &tile_out_axes,
@@ -106,6 +109,7 @@ class Scheduler {
   ascir::ImplGraph &graph_;
   AxisGroup axes_group_;
   TilingCase &tiling_case_;
+  optimize::ReduceTemplateType reduce_template_;
   bool is_reuse_input_ = false;
   int32_t zero_stride_num_ = 0;
   bool is_last_axis_reduce_ = false;
@@ -115,8 +119,10 @@ class AutoSchedule {
  public:
   AutoSchedule() = delete;
   explicit AutoSchedule(ascir::ImplGraph &graph, std::vector<ascir::ImplGraph> &sch_graphs,
-    bool is_reduce_first_stage = false) : graph_(graph), sch_graphs_(sch_graphs),
-  is_reduce_first_stage_(is_reduce_first_stage) {};
+    bool is_reduce_first_stage = false,
+    optimize::ReduceTemplateType reduce_template = optimize::ReduceTemplateType::kDefault)
+    : graph_(graph), sch_graphs_(sch_graphs),
+    is_reduce_first_stage_(is_reduce_first_stage), reduce_template_(reduce_template) {};
 
   Status DoAutoSchedule();
   Status MergeContinuousAxis();
@@ -135,6 +141,7 @@ class AutoSchedule {
   std::vector<ascir::ImplGraph> &sch_graphs_;
   AxisGroup axes_group_;
   bool is_reduce_first_stage_;
+  optimize::ReduceTemplateType reduce_template_;
 };
 }  // namespace optimize::autoschedule
 

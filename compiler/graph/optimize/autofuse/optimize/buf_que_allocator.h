@@ -27,13 +27,14 @@ class BufQueAllocator {
   Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
 
  private:
-  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) const;
+  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, bool is_reduce_mem_reuse = false) const;
   Status AllocateForIoNodes(::ascir::FusedScheduledResult &fused_scheduled_result);
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
-  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums) const;
+  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
+                           bool is_reduce_mem_reuse = false) const;
   static void DoBufQueAllocate(const ge::AscGraph &graph,
                                std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
                                size_t &total_vecin_nums, size_t &total_vecout_nums);

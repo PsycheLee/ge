@@ -476,6 +476,19 @@ bool HasReduceNodeOnPath(const ge::AscNodePtr& b, const ge::AscNodePtr& a) {
   return DfsReduceNodeBetweenBA(b, a, false);
 }
 
+bool ScheduleUtils::IsLastAxisReduce(const ascir::ImplGraph &impl_graph) {
+  for (const auto& node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      std::vector<ascir::SizeExpr> src_strides;
+      ScheduleUtils::GetReduceInputStrides(*node, src_strides);
+      const std::vector<ascir::SizeExpr> &dst_strides = node->outputs[0].attr.strides;
+      auto last_index = src_strides.size() - 1;
+      return (src_strides[last_index] != dst_strides[last_index]) && (dst_strides[last_index] == ge::sym::kSymbolZero);
+    }
+  }
+  return false;
+}
+
 bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
   for (const auto& node : implGraph.GetAllNodes()) {
     auto parents = GetParentNodes(node);

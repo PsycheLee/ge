@@ -685,7 +685,6 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
       std::vector<::ascir::ScheduledResult> sub_results;
       GE_ASSERT_SUCCESS(OptimizeForHintGraph(it->second, sub_results), "optimize failed, graph:[%s].",
                         it->second.GetName().c_str());
-      GE_ASSERT_TRUE(sub_results.size() == 1UL, "Currently, ascbackend only supports generating one schedule result.");
       fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(std::move(sub_results));
     }
   }
@@ -1041,6 +1040,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   std::vector<ascir::ScheduledResult> scheduled_results_cur;
   ::ascir::ScheduledResult schedule_result;
   schedule_result.score_func = schedule_task.score_func.c_str();
+  schedule_result.is_reduce_mem_reuse = schedule_task.reduce_type == ReduceTemplateType::kAllLoad;
   scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
@@ -1048,7 +1048,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
     std::vector<ge::AscGraph> impl_graphs;
-    auto scheduler = autoschedule::AutoSchedule(grouped_graph, impl_graphs, is_reduce_first_stage);
+    auto scheduler = autoschedule::AutoSchedule(grouped_graph, impl_graphs, is_reduce_first_stage, schedule_task.reduce_type);
     GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
                       grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),

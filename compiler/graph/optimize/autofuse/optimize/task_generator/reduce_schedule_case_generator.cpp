@@ -25,6 +25,7 @@
 namespace optimize {
 namespace {
 size_t TWO = 2;
+size_t THREE = 3;
 std::string GetNewNodeName(const ge::AscNodePtr &src_node, const ge::AscNodePtr &dst_node, const std::string& type) {
   return src_node->GetName() + "_to_" + dst_node->GetName() + "_" + type;
 }
@@ -89,6 +90,25 @@ Status ReducePartitionCaseGenerator::GeneratorGeneralTask(ascir::HintGraph &opti
   return ge::GRAPH_SUCCESS;
 }
 
+Status ReducePartitionCaseGenerator::GeneratorAllLoadTask(ascir::HintGraph &optimize_graph,
+                                                          std::vector<ScheduleTask> &tasks) {
+  if (!CanReduceFuse(optimize_graph)) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::vector<ascir::ImplGraph> optimize_graphs;
+  std::vector<std::string> score_funcs;
+  GE_CHK_STATUS_RET(GenerateAllLoadCase(optimize_graph, optimize_graphs, score_funcs), "GenerateScheduleCases failed");
+  score_funcs.resize(optimize_graphs.size());
+  for (size_t i = 0U; i < optimize_graphs.size(); ++i) {
+    const auto &graph = optimize_graphs[i];
+    ScheduleTask task{graph, {}, score_funcs[i], {}, ReduceTemplateType::kAllLoad};
+    GE_CHK_STATUS_RET(ScheduleGroupGraphPartitioner::PartitionByConnectivity(graph, task.grouped_graphs, node_order_),
+                      "Failed to partition graph");
+    tasks.emplace_back(std::move(task));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 Status ReducePartitionCaseGenerator::GeneratorRCoreTask(ascir::HintGraph &optimize_graph,
                                                         std::vector<ScheduleTask> &tasks) {
   std::vector<ScheduleTask> new_tasks;
@@ -143,6 +163,7 @@ Status ReducePartitionCaseGenerator::GeneratorTask(ascir::HintGraph &optimize_gr
   if (options.graph_type != GraphType::kFusedAscBackend) {
     GE_CHK_STATUS_RET(GeneratorRCoreTask(optimize_graph, tasks));
   }
+  GE_CHK_STATUS_RET(GeneratorAllLoadTask(optimize_graph, tasks));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -187,6 +208,9 @@ Status ReducePartitionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph
   // 按照前面获取的环路起点、终点，进行norm的切分
   GE_CHK_STATUS_RET(PartitionNorm(optimize_graph, loop_start_end));
 
+  // reduce 多引用结构需要切分的，切分开
+  GE_CHK_STATUS_RET(ReducePartitionMultipleCitations(optimize_graph));
+
   if (partition_) {
     std::sort(node_order_.begin(), node_order_.end(), [](const ge::AscNodePtr &lhs, ge::AscNodePtr &rhs) {
       return lhs->GetOpDescBarePtr()->GetId() < rhs->GetOpDescBarePtr()->GetId();
@@ -201,6 +225,61 @@ Status ReducePartitionCaseGenerator::GenerateGeneralCase(ascir::HintGraph &graph
     graphs.emplace_back(graph);
   }
   return ge::GRAPH_SUCCESS;
+}
+
+Status ReducePartitionCaseGenerator::GenerateAllLoadCase(ascir::HintGraph &graph,
+                                                         std::vector<ascir::ImplGraph> &graphs,
+                                                         std::vector<std::string> &score_functions) {
+  if (!HasReduce(graph)) {
+    return ge::GRAPH_SUCCESS;
+  }
+  node_order_.clear();
+  graphs.emplace_back(graph);
+  return ge::GRAPH_SUCCESS;
+}
+
+Status ReducePartitionCaseGenerator::ReducePartitionMultipleCitations(ascir::ImplGraph &impl_graph) {
+  if (IsGroupGraphLegal(impl_graph)) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::vector<ge::AscNodePtr> multi_output_nodes;
+  for (auto node : impl_graph.GetAllNodes()) {
+    if (node->GetOutNodes().size() > 1UL) {
+      multi_output_nodes.emplace_back(node);
+    }
+  }
+  std::sort(multi_output_nodes.begin(), multi_output_nodes.end(), [](const ge::AscNodePtr &lhs, ge::AscNodePtr &rhs) {
+      return lhs->GetOpDescBarePtr()->GetId() > rhs->GetOpDescBarePtr()->GetId();
+  });
+  for (auto node : multi_output_nodes) {
+    std::set<ge::AscNodePtr> reduce_nodes;
+    for (auto output_node : node->GetOutNodes()) {
+      ge::AscNodePtr out_asc_node = std::dynamic_pointer_cast<ge::AscNode>(output_node);
+      if (ge::AscNodePtr reduce_node = nullptr; FindOutputReduce(out_asc_node, reduce_node)) {
+        if (reduce_nodes.size() >= 1UL && reduce_nodes.find(reduce_node) == reduce_nodes.end()) {
+          PartitionByNode(node, out_asc_node, impl_graph);
+        }
+        reduce_nodes.emplace(reduce_node);
+      }
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+bool ReducePartitionCaseGenerator::FindOutputReduce(const ge::AscNodePtr &node, ge::AscNodePtr &reduce_node) {
+  if (ScheduleUtils::IsReduce(node)) {
+    reduce_node = node;
+    return true;
+  }
+  bool output_has_reduce = false;
+  if (node->GetOutNodes().size() < 1UL) {
+    return output_has_reduce;
+  }
+  for (auto output_node : node->GetOutNodes()) {
+    auto output_asc_node = std::dynamic_pointer_cast<ge::AscNode>(output_node);
+    output_has_reduce = output_has_reduce || FindOutputReduce(output_asc_node, reduce_node);
+  }
+  return output_has_reduce;
 }
 
 Status ReducePartitionCaseGenerator::ReducePartitionPostFusion(ascir::ImplGraph &impl_graph) {
@@ -299,7 +378,7 @@ Status ReducePartitionCaseGenerator::PartitionLoad(ge::AscNodePtr &src_node, ge:
     ge::ascir_op::Data data(("copy_from_" + load_input_asc_node->GetName()).c_str());
     new_load_input_node = impl_graph.AddNode(data);
   } else {
-    ge::ascir_op::Workspace workspace((load_input_asc_node->GetName()).c_str());
+    ge::ascir_op::Workspace workspace(("copy_from_" + load_input_asc_node->GetName()).c_str());
     new_load_input_node = impl_graph.AddNode(workspace);
   }
   auto load_node = impl_graph.AddNode(load);
@@ -451,6 +530,34 @@ bool ReducePartitionCaseGenerator::HasReduce(const ascir::ImplGraph &impl_graph)
     }
   }
   return false;
+}
+
+//只支持reduce AR RA ARA RAR的后融合
+bool ReducePartitionCaseGenerator::CanReduceFuse(const ascir::ImplGraph &impl_graph) {
+  std::vector<ascir::SizeExpr> temp_strides;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      std::vector<ascir::SizeExpr> dst_strides = node->outputs[0].attr.strides;
+      if (temp_strides.empty()) {
+        temp_strides = dst_strides;
+      } else {
+        if (temp_strides != dst_strides) {
+          return false;
+        }
+      }
+      if (dst_strides.size() != TWO && dst_strides.size() != THREE) {
+        return false;
+      }
+      if (dst_strides.size() == THREE) {
+        bool is_can_fuse = (dst_strides[0] == 0 && dst_strides[TWO] == 0 && dst_strides[1] != 0) ||
+                           (dst_strides[0] != 0 && dst_strides[TWO] != 0 && dst_strides[1] == 0);
+        if (!is_can_fuse) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 bool ReducePartitionCaseGenerator::IsGroupGraphLegal(const ascir::ImplGraph &impl_graph) {

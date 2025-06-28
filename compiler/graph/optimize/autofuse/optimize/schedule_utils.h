@@ -318,6 +318,7 @@ class ScheduleUtils {
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
   static bool IsScalarInput(const std::vector<ge::Expression> &repeats);
+  static bool IsLastAxisReduce(const ascir::ImplGraph &impl_graph);
   static bool IsScalarBroadcastNode(const ascir::NodeView &node);
   static Status SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2);
   static Status GetInputForTranspose(ge::AscNode &node, std::vector<ascir::AxisId> &input_axis);

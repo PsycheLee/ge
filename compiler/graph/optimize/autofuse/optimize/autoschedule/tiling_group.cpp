@@ -171,14 +171,14 @@ static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
 }
 
 static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_canfuse_call) {
+  if (is_ge_call && is_canfuse_call) {
     return false;
   }
   return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_canfuse_call);
 }
 
 static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call, const bool is_ge_call) {
-  if (is_canfuse_call) {
+  if (is_ge_call && is_canfuse_call) {
     return false;
   }
   // y0 == y1, r0 == r1，可以做融合
@@ -298,7 +298,7 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
   return iter->second(target, src, is_canfuse_call, is_ge_call);
 }
 
-Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
+Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group, bool is_reduce_fullload) {
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
   std::set<ge::AxisId> n_groupset;
   for (const auto &node : impl_graph.GetAllNodes()) {
@@ -306,7 +306,7 @@ Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup
       continue;
     }
     AxisGroup single_node_axes_group;
-    GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group, false));
+    GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group, is_reduce_fullload));
     n_groupset.insert(single_node_axes_group.n_group.begin(), single_node_axes_group.n_group.end());
     node_name_to_tiling_group.emplace_back(node->GetName(), single_node_axes_group);
     GELOGD("GenTilingGroup node: %s, group: %s.", node->GetName().c_str(), single_node_axes_group.ToString().c_str());
@@ -370,31 +370,21 @@ Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   return ge::SUCCESS;
 }
 
-Status TilingGroup::GenReduceTilingGroupArFullLoad(ge::AscNode &node, AxisGroup &axes_group) {
+Status TilingGroup::GenReduceTilingGroupFullLoad(ge::AscNode &node, AxisGroup &axes_group) {
   std::vector<ascir::AxisId> axes;
   GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  axes_group.axes_order.resize(axes.size());
   std::vector<ascir::SizeExpr> src_strides;
   GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
-  const std::vector<ascir::SizeExpr> &dst_strides = node.outputs[0].attr.strides;  // 前端保证
-  GE_ASSERT_TRUE((src_strides.size() == dst_strides.size()),
-                 "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
-                 src_strides.size());
-
-  uint32_t reduce_dim{0U};
-  for (uint32_t i = 0U; i < src_strides.size(); ++i) {
-    if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
-      reduce_dim = i;
-      break;
-    }
-  }
-  GE_ASSERT_TRUE((reduce_dim < axes.size()), "reduce dim is unsupported for ub_reduce.");
-  axes_group.axes_order.reserve(axes.size());
-  for (size_t i = 0UL; i < axes.size(); ++i) {
-    if (i < reduce_dim) {
+  axes_group.n_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
+  int64_t y_order_index = 0;
+  int64_t r_order_index = axes.size() - axes_group.n_group.size();
+  for (size_t i = 0; i < axes.size(); ++i) {
+    if (std::find(axes_group.n_group.begin(), axes_group.n_group.end(), axes[i]) == axes_group.n_group.end()) {
       axes_group.y_group.push_back(axes[i]);
-      axes_group.axes_order.push_back(i);
+      axes_group.axes_order[y_order_index++] = i;
     } else {
-      axes_group.n_group.push_back(axes[i]);
+      axes_group.axes_order[r_order_index++] = i;
     }
   }
   return ge::SUCCESS;
@@ -527,7 +517,7 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
   };
 
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce && is_reduce_ar_fullLoad) {
-    GE_CHK_STATUS_RET(GenReduceTilingGroupArFullLoad(node, axes_group), "Gen tiling case failed, compute type [%u].",
+    GE_CHK_STATUS_RET(GenReduceTilingGroupFullLoad(node, axes_group), "Gen tiling case failed, compute type [%u].",
                       static_cast<uint32_t>(node.attr.api.compute_type));
     return ge::SUCCESS;
   }

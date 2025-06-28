@@ -1079,9 +1079,6 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node
         GELOGD(
             "data node: %s(%s) is view and pre graph have view node, transfer data output tensor to store peer node.",
             data_node->GetNamePtr(), data_node->GetType().c_str());
-        // 如果是reduction的输出需要把data输出Tensor更新到store_peer_node节点上
-        GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, store_peer_node));
-        continue;
       } else {
         // 如果load有多个只需用一个去刷新前序load，存在多个load场景说明合并过，view操作一定都是相同的
         if (!is_replaced) {
