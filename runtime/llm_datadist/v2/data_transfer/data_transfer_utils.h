@@ -19,6 +19,8 @@ class DataTransferUtils {
   static ge::Status QueryEventStatus(const rtEvent_t &event, rtEventStatus_t &status);
   static ge::Status SendCache(const rtStream_t stream, CommEntity &comm_entity,
                               std::list<HcclOneSideOpDesc> &transfer_tasks, rtEvent_t &event);
+  static ge::Status SendCache(const rtStream_t stream, CommEntity &comm_entity,
+                              std::list<HcclOneSideOpDesc> &transfer_tasks);
   static ge::Status SendBatchCache(const rtStream_t stream, const std::vector<HcclOneSideOpDesc> &desces,
                                    CommEntity &comm_entity);
 };

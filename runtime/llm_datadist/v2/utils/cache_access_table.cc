@@ -79,7 +79,7 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
 void *SharedDevBuffer::GetOrCreateBuffer(size_t size, bool mem_register) {
   std::lock_guard<std::mutex> lk(mu_);
   if (buffer_ == nullptr) {
-    GE_ASSERT_RT_OK(rtMalloc(&buffer_, size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_ASSERT_RT_OK(rtMalloc(&buffer_, size, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY, GE_MODULE_NAME_U16));
     if (mem_register) {
       GE_DISMISSABLE_GUARD(fail_guard, ([this]() { GE_CHK_RT(rtFree(buffer_)); }));
       HcclMem hccl_mem = {};
@@ -124,10 +124,12 @@ ge::Status CacheAccessTableUpdater::Initialize(bool enable) {
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dev_buffer_ != nullptr, ge::SUCCESS, "Already initialized");
   if (enable) {
     buffer_size_ = kCacheAccessTableBufferSize;
-    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
+                           GE_MODULE_NAME_U16));
   } else {
     buffer_size_ = sizeof(CacheTableHeader);
-    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
+                           GE_MODULE_NAME_U16));
     CacheTableHeader header{};
     header.version_num = UINT64_MAX;
     GE_CHK_RT_RET(rtMemcpy(dev_buffer_,

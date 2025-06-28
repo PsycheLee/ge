@@ -64,15 +64,15 @@ class LlmCacheManagerSt(unittest.TestCase):
         ret, rets = self.llm_datadist.unlink_clusters([cluster], 5000)
         self.assertEqual(ret, LLMStatusCode.LLM_SUCCESS)
 
-    def test_remap_registed_memory(self):
+    def test_remap_registered_memory(self):
         self.create_link_cluster()
         cache_mgr = self.llm_datadist.cache_manager
         mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 1234, 1)
         mem_infos = [mem_info]
         print(f"{mem_info=}")
         try:
-            cache_mgr.remap_registed_memory(mem_info)
-            cache_mgr.remap_registed_memory(mem_infos)
+            cache_mgr.remap_registered_memory(mem_info)
+            cache_mgr.remap_registered_memory(mem_infos)
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback
