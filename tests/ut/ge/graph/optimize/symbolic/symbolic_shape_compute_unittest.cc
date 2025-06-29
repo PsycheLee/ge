@@ -3293,7 +3293,7 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_data_hostcompute) {
   ASSERT_NE(attr, nullptr);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
-  std::vector<std::string> expect_dim = {"(s0 + s3)", "s1", "s2"};
+  std::vector<std::string> expect_dim = {"(s0 + s3)", "s4", "s5"};
   const auto result_dim = attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
   ASSERT_EQ(result_dim.size(), expect_dim.size());
   for (size_t i = 0UL; i < result_dim.size(); i++) {

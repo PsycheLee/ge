@@ -31,6 +31,9 @@ namespace optimize::autoschedule {
     }
     return oss.str();
   }
+  bool optimize::autoschedule::AxisGroup::IsEmpty() const {
+    return x_group.empty() && y_group.empty() && r_group.empty();
+  }
 }  // namespace optimize::autoschedule
 namespace ge {
   ScopeTracingRecorder::ScopeTracingRecorder([[maybe_unused]] const TracingModule stage,
