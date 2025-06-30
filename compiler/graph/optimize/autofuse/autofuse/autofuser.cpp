@@ -94,6 +94,7 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
   GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
 
+  GE_ASSERT_GRAPH_SUCCESS(graph->TopologicalSorting());
   ge::AscIrLowerer lowerer(counter_);
   auto start_lowering = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));

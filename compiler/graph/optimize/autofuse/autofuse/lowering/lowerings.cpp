@@ -1908,14 +1908,18 @@ REGISTER_LOWERING(Muls) {
   GE_ASSERT_NOTNULL(src);
   vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_WARN_ASSERT(desc != nullptr);
+  auto dtype = desc->GetDataType();
 
   float32_t value = 0;
   GE_WARN_ASSERT(AttrUtils::GetFloat(node->GetOpDesc(), "value", value));
+
   std::ostringstream oss;
   oss.precision(7);            // 设置小数点后位数
   oss << std::fixed << value;  // 固定小数格式
   std::string slope_str = oss.str();
-  auto scalar_value = loop::Scalar(slope_str, DT_FLOAT);
+  auto scalar_value = loop::Scalar(slope_str, dtype);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   scalar_value = loop::Broadcast(scalar_value, status);
