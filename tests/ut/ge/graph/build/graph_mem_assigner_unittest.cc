@@ -1695,7 +1695,7 @@ TEST_F(UtestGraphMemAssigner, static_graph_no_split) { // split默认打开了
   EXPECT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;
-  EXPECT_EQ(builder.BuildModelDefForMem(model), SUCCESS);
+  EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_EQ(sub_mem_offsets.size(), 4U);
@@ -1740,7 +1740,7 @@ TEST_F(UtestGraphMemAssigner, small_static_sub_graph_no_split) { // 静态子图
   EXPECT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;
-  EXPECT_EQ(builder.BuildModelDefForMem(model), SUCCESS);
+  EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_EQ(sub_mem_offsets.size(), 2U);
@@ -1785,7 +1785,7 @@ TEST_F(UtestGraphMemAssigner, large_static_sub_graph_split_no_atomic) {
   EXPECT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;
-  EXPECT_EQ(builder.BuildModelDefForMem(model), SUCCESS);
+  EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_EQ(sub_mem_offsets.size(), 4U);
@@ -1860,7 +1860,7 @@ TEST_F(UtestGraphMemAssigner, large_static_sub_graph_split) {
   ASSERT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;
-  ASSERT_EQ(builder.BuildModelDefForMem(model), SUCCESS);
+  ASSERT_EQ(builder.BuildModelDef(model), SUCCESS);
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_FALSE(sub_mem_offsets.empty());
@@ -1913,7 +1913,8 @@ TEST_F(UtestGraphMemAssigner, static_graph_split) {
   ge::Model model;
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().NoConsoleOut().SetLevelInfo();
-  EXPECT_EQ(builder.BuildModelDefForMem(model), SUCCESS);  EXPECT_NE(runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "weight_offset_:"), -1);  // logs for test case
+  EXPECT_EQ(builder.BuildModelDef(model), SUCCESS);
+  EXPECT_NE(runtime_stub.GetSlogStub().FindLog(DLOG_INFO, "weight_offset_:"), -1);  // logs for test case
   std::vector<std::vector<int64_t>> sub_mem_offsets;
   ge::AttrUtils::GetListListInt(&model, ATTR_MODEL_SUB_MEMORY_INFO, sub_mem_offsets);
   EXPECT_EQ(sub_mem_offsets.size(), 4U);
