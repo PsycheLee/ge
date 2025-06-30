@@ -44,7 +44,6 @@ TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
 
 SocVersion GetSocVersion(const std::string &sov_version) {
   static const std::map<std::string, SocVersion> kSocVersionMap = {
-      {"Ascend910D", SocVersion::ASCEND910D},
       {"Ascend910B4", SocVersion::ASCEND910B4},
   };
   const auto iter = kSocVersionMap.find(sov_version);

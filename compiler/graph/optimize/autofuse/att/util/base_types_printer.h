@@ -84,16 +84,6 @@ const std::map<SocVersion, std::map<std::string, uint64_t>> kHardwareDefaultSize
                              {"btbuf_size", 1 * 1024},
                              {"block_dim", 40},
                              {"Hardware_unknow", 0}}},
-  {SocVersion::ASCEND910D, {{"hbm_size", 1024 * 1024 * 1024},
-                            {"l1_size", 512 * 1024},
-                            {"l2_size", 180 * 1024 * 1024},
-                            {"l0a_size", 64 * 1024},
-                            {"l0b_size", 64 * 1024},
-                            {"l0c_size", 128 * 1024},
-                            {"ub_size", 240 * 1024},
-                            {"btbuf_size", 1 * 1024},
-                            {"block_dim", 64},
-                            {"Hardware_unknow", 0}}},
 };
 
 class BaseTypeUtils {

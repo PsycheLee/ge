@@ -123,7 +123,6 @@ TEST_F(TestBaselineOperators, add_layer_norm_davinci) {
   // 分三个模板 normal(0)  slice(1) welford(5)
   // 固定带bias，并且不需要broadcast 1
   BuildAddLayerNormGraph(graphs);
-  BuildOptions(options, "Ascend910D");
   auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";

@@ -149,7 +149,6 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case0) {
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
   options["solver_type"] = "HighPerf";
-  // options[kSocVersion] = "Ascend910D";
   auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";
@@ -210,7 +209,6 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case1) {
   options["solver_type"] = "HighPerf";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
-  // options[kSocVersion] = "Ascend910D";
 
   auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
@@ -308,7 +306,6 @@ TEST_F(TestDecisionTreeGen, addlayernorm_e2e_case2) {
   options["solver_type"] = "HighPerf";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
-  options[kSocVersion] = "Ascend910D";
   auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
   options[kDTConfigPath] = "./add_layer_norm_e2e.json";

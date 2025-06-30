@@ -50,7 +50,7 @@ inline std::string GenSocVersion() {
   std::string strs = "";
   strs += "enum class SocVersion {\n";
   strs += "    ASCEND910 = 0,  // Ascend910A, Ascend910B\n";
-  strs += "    ASCEND910B,    // Ascend910B1~4, Ascend910B2C, Ascend910C1~4\n";
+  strs += "    ASCEND910B,    // Ascend910B1~4, Ascend910B2C\n";
   strs += "    ASCEND310P,    // Ascend310P1, Ascend310P3\n";
   strs += "    ASCEND310B,    // Ascend310B1, Ascend310B2, Ascend310B3, Ascend310B4\n";
   strs += "    RESERVED_VERSION = 99999\n";

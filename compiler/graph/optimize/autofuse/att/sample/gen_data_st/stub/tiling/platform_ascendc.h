@@ -34,7 +34,7 @@ enum class CoreMemType { L0_A = 0, L0_B = 1, L0_C = 2, L1 = 3, L2 = 4, UB = 5, H
 
 enum class SocVersion {
   ASCEND910 = 0,  // Ascend910A, Ascend910B
-  ASCEND910B,     // Ascend910B1~4, Ascend910B2C, Ascend910C1~4
+  ASCEND910B,     // Ascend910B1~4, Ascend910B2C
   ASCEND310P,     // Ascend310P1, Ascend310P3
   ASCEND310B,     // Ascend310B1, Ascend310B2, Ascend310B3, Ascend310B4
   RESERVED_VERSION = 99999

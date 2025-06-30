@@ -77,7 +77,6 @@ enum class AxisPosition {
 enum class SocVersion {
   ASCEND910B2 = 0,
   ASCEND910B4,
-  ASCEND910D,
   UNKNOWN = -1
 };
 

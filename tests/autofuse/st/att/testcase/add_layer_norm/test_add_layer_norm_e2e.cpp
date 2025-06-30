@@ -414,7 +414,6 @@ TEST_F(TestGenAddLayerNormalModelInfoE2E, test_36_graphs_decision_tree) {
   options["solver_type"] = "HighPerf";
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
-  options[kSocVersion] = Ascend910D;
   options[kDumpDebugInfo] = "./";
   auto ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/decision_tree/config_files/add_layer_norm_e2e_36.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
