@@ -2338,8 +2338,6 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0GatherV2) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
   auto gather = cg->FindNode("GatherV2_1");
   ASSERT_NE(gather, nullptr);
   auto nodeptr = cg->FindNode("data1");
@@ -2347,6 +2345,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0GatherV2) {
   auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
   tmp_desc->SetDataType(DT_INT64);
   tmp_desc->SetOriginDataType(DT_INT64);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
@@ -2390,8 +2389,6 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
   auto gather = cg->FindNode("Gather_0");
   ASSERT_NE(gather, nullptr);
   auto nodeptr = cg->FindNode("data1");
@@ -2399,6 +2396,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
   auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
   tmp_desc->SetDataType(DT_INT64);
   tmp_desc->SetOriginDataType(DT_INT64);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 

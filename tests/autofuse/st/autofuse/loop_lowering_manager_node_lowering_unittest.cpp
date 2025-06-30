@@ -1026,4 +1026,29 @@ TEST_F(LoopNodeLoweringUT, LoweringDTypeUnsupported) {
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
   ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
+
+TEST_F(LoopNodeLoweringUT, LoweringLoadSupportAbsUnsupported) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_INT32);
+  input0_desc->SetOriginDataType(DT_INT32);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto abs = cg->FindNode("Abs_0");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_kernel.IsExternKernel(), true);
+}
 }  // namespace ge

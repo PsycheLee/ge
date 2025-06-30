@@ -72,7 +72,9 @@ class LoopOp {
   static graphStatus Dfs(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func);
   static graphStatus StrictTopoExecute(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func);
   static graphStatus InferLoadIndex(const Index &index, const LoopOp *start, LoopCtx &loop_ctx);
-
+  static graphStatus GetLoopOpsDataType(const std::vector<LoopOpPtr> &ops,
+                                        std::map<const LoopOp *, DataType> &op_2_dtype,
+                                        std::vector<DataType> &input_dtypes);
   [[nodiscard]] std::string Readable() const;
   [[nodiscard]] int64_t Id() const {
     return id_;
@@ -96,9 +98,8 @@ class LoopOp {
     return false;
   }
 
-  [[nodiscard]] virtual bool IsSupport() const {
-    return true;
-  }
+  [[nodiscard]] virtual bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                             std::vector<DataType> &expect_output_dtypes) const = 0;
 
   [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
@@ -155,8 +156,11 @@ class LoopVar {
 class PointwiseOp : public LoopOp {
  public:
   explicit PointwiseOp(LoopKernel kernel, std::vector<LoopOpPtr> inputs, const char *type,
-                       PrintKernel readable = nullptr)
-      : LoopOp(std::move(inputs)), kernel_(std::move(kernel)), readable_(std::move(readable)) {
+                       PrintKernel readable = nullptr, InferDtypeKernel inferdtype = nullptr)
+      : LoopOp(std::move(inputs)),
+        kernel_(std::move(kernel)),
+        readable_(std::move(readable)),
+        infer_dtype_((std::move(inferdtype))) {
     if (type != nullptr) {
       type_ = type;
     }
@@ -178,6 +182,10 @@ class PointwiseOp : public LoopOp {
   [[nodiscard]] LoopOpPtr CloneImpl() const override {
     return std::make_shared<PointwiseOp>(*this);
   };
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
  private:
   std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     if (readable_) {
@@ -188,6 +196,7 @@ class PointwiseOp : public LoopOp {
   std::string type_ = "UnknownPointwise";
   LoopKernel kernel_;
   PrintKernel readable_;
+  InferDtypeKernel infer_dtype_;
 };
 
 class LoadOp : public LoopOp {
@@ -196,7 +205,6 @@ class LoadOp : public LoopOp {
   explicit LoadOp(const ge::OutDataAnchorPtr &src, const ge::InDataAnchorPtr &dst) : LoadOp(src.get(), dst.get()) {}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
-  [[nodiscard]] bool IsSupport() const override;
 
   [[nodiscard]] const std::string &Type() const override {
     const static std::string kType = "ops.Load";
@@ -230,23 +238,24 @@ class LoadOp : public LoopOp {
   [[nodiscard]] LoopOpPtr CloneImpl() const override {
     return std::make_shared<LoadOp>(*this);
   };
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                         std::vector<DataType> &expect_output_dtypes) const override;
  private:
   const ge::OutDataAnchor *src_;
   const ge::InDataAnchor *dst_;
 };
 
+struct GatherInput {
+  InDataAnchorPtr input_anchor;
+  std::vector<Expression> input_dim;
+};
+
 class LoadGatherOp : public LoopOp {
  public:
-  explicit LoadGatherOp(const ge::OutDataAnchor *dst, 
-                      const std::vector<ge::OutDataAnchorPtr> &outputs, 
-                      std::vector<std::vector<Expression>> input_dims,
-                      std::vector<Expression> dims,
-                      int64_t axis)
-        : dst_(dst),
-          outputs_(outputs),
-          input_dims_(input_dims),
-          dims_(dims),
-          axis_(axis) {}
+  explicit LoadGatherOp(const ge::OutDataAnchor *dst, const std::vector<ge::OutDataAnchorPtr> &outputs,
+                        std::vector<GatherInput> inputs, std::vector<Expression> dims, int64_t axis)
+      : dst_(dst), outputs_(outputs), ginputs_(inputs), dims_(dims), axis_(axis) {}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
 
@@ -280,7 +289,10 @@ class LoadGatherOp : public LoopOp {
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
-  
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
 private:
   [[nodiscard]] std::string Buffer() const {
     if (!dst_ || !dst_->GetOwnerNode()) {
@@ -291,7 +303,7 @@ private:
 
   const ge::OutDataAnchor *dst_;
   std::vector<ge::OutDataAnchorPtr> outputs_;
-  std::vector<std::vector<Expression>> input_dims_;
+  std::vector<GatherInput> ginputs_;
   std::vector<Expression> dims_;
   int64_t axis_;
 };
@@ -332,6 +344,9 @@ class StoreOp : public LoopOp {
   }
 
   graphStatus RealizeImpl() override;
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
 
  private:
   ge::OutDataAnchor *dst_;
@@ -413,6 +428,9 @@ class StoreReductionOp : public ReductionBaseOp {
 
   graphStatus RealizeImpl() override;
 
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
  private:
   [[nodiscard]] std::string Buffer() const {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
@@ -470,6 +488,9 @@ class StoreConcatOp : public LoopOp {
 
   graphStatus RealizeImpl() override;
 
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
  private:
   [[nodiscard]] std::string Buffer() const {
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
@@ -509,6 +530,9 @@ class ReduceThenBroadcastOp : public ReductionBaseOp {
     return ss.str();
   }
 
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
+
  private:
   ReduceType reduce_type_;
   int64_t reduce_dim_;
@@ -537,6 +561,9 @@ class ScalarOp : public LoopOp {
     ss << Type() << "(\"" << TypeUtils::DataTypeToSerialString(dtype_) << "(" << face_ << ")\")";
     return ss.str();
   }
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
 
  private:
   std::string face_;
@@ -577,6 +604,9 @@ class BroadcastOp : public LoopOp {
   };
 
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override;
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override;
 
  private:
   std::vector<DimKind> broadcast_;
@@ -631,6 +661,14 @@ class PermuteOp : public LoopOp {
     return ss.str();
   }
 
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      expect_output_dtypes.emplace_back(input_dtypes[0]);
+    }
+    return true;
+  }
+
  private:
   std::vector<size_t> order_;
 };
@@ -657,6 +695,14 @@ class SqueezeOp : public LoopOp {
   [[nodiscard]] const std::string &Type() const override {
     const static std::string kType = "ops.Squeeze";
     return kType;
+  }
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      expect_output_dtypes.emplace_back(input_dtypes[0]);
+    }
+    return true;
   }
 
   [[nodiscard]] LoopOpPtr CloneImpl() const override {
@@ -700,6 +746,14 @@ class UnsqueezeOp : public LoopOp {
     return std::make_shared<UnsqueezeOp>(*this);
   };
 
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      expect_output_dtypes.emplace_back(input_dtypes[0]);
+    }
+    return true;
+  }
+
   [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
     std::stringstream ss;
     ss << Type() << "(" << var_names[0] << ", " << added_dim_ << ")";
@@ -709,7 +763,6 @@ class UnsqueezeOp : public LoopOp {
  private:
   int64_t added_dim_;
 };
-
 
 struct StrideSliceParam {
   StrideSliceParam(std::vector<Expression> starts, std::vector<Expression> strides) :
@@ -758,6 +811,14 @@ public:
 
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+
+  [[nodiscard]] bool InferDataType(const std::vector<DataType> &input_dtypes,
+                                     std::vector<DataType> &expect_output_dtypes) const override {
+    if (!input_dtypes.empty()) {
+      expect_output_dtypes.emplace_back(input_dtypes[0]);
+    }
+    return true;
   }
 
 private:

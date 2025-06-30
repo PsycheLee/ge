@@ -531,12 +531,13 @@ tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
 tmp3 = ge.Add(Add_0, [tmp0, tmp1])
 tmp4 = ge.IsNan(IsNan_1, [tmp3])
-tmp5 = ge.Cast(Cast_2, [tmp4])
-tmp6 = ge.Exp(Exp_3, [tmp5])
-tmp7 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan_Cast_Exp, [tmp0, tmp1])
-tmp8 = ge.LogicalAnd(LogicalAnd_4, [tmp4, tmp2])
-tmp9 = ge.Cast(Cast_5, [tmp8])
-[tmp10, tmp11] = ge.NetOutput(NetOutput, [tmp7, tmp9])
+tmp5 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan, [tmp0, tmp1])
+tmp6 = ge.Cast(Cast_2, [])
+tmp7 = ge.Exp(Exp_3, [tmp6])
+tmp8 = ge.AscBackend(autofuse_pointwise_1_Add_IsNan_Cast_Exp, [tmp0, tmp1], [autofuse_pointwise_0_Add_IsNan])
+tmp9 = ge.LogicalAnd(LogicalAnd_4, [tmp5, tmp2])
+tmp10 = ge.Cast(Cast_5, [tmp9])
+[tmp11, tmp12] = ge.NetOutput(NetOutput, [tmp8, tmp10])
 ununsed nodes: []
 )");
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
@@ -544,12 +545,11 @@ ununsed nodes: []
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
-tmp3 = ge.Add(Add_0, [tmp0, tmp1])
-tmp4 = ge.IsNan(IsNan_1, [tmp3])
-tmp5 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan_Cast_Exp, [tmp0, tmp1])
-tmp6 = ge.LogicalAnd(LogicalAnd_4, [tmp4, tmp2])
-tmp7 = ge.Cast(Cast_5, [tmp6])
-[tmp8, tmp9] = ge.NetOutput(NetOutput, [tmp5, tmp7])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan, [tmp0, tmp1])
+tmp4 = ge.AscBackend(autofuse_pointwise_1_Add_IsNan_Cast_Exp, [tmp0, tmp1], [autofuse_pointwise_0_Add_IsNan])
+tmp5 = ge.LogicalAnd(LogicalAnd_4, [tmp3, tmp2])
+tmp6 = ge.Cast(Cast_5, [tmp5])
+[tmp7, tmp8] = ge.NetOutput(NetOutput, [tmp4, tmp6])
 ununsed nodes: []
 )");
 }

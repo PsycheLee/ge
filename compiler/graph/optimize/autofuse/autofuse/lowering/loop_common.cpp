@@ -81,6 +81,7 @@ graphStatus GetBufferDataType(const InDataAnchor *buffer, DataType &data_type) {
   auto desc = out->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(out->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   data_type = desc->GetDataType();
+  data_type = (data_type == DT_BOOL ? DT_UINT8 : data_type);
   return GRAPH_SUCCESS;
 }
 

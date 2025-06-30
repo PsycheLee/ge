@@ -164,27 +164,27 @@ LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &p
     GELOGE(PARAM_INVALID, "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
   }
   
-  std::vector<InDataAnchorPtr> inputs;
+  std::vector<GatherInput> inputs;
   std::vector<std::vector<Expression>> input_dims;
-  inputs.emplace_back(params);
-  inputs.emplace_back(indices);
+  inputs.emplace_back(GatherInput{params, {}});
+  inputs.emplace_back(GatherInput{indices, {}});
   input_dims.resize(inputs.size());
 
   std::vector<ge::OutDataAnchorPtr> outputs;
   for (size_t i = 0U; i < inputs.size(); i++) {
-    if (inputs[i] == nullptr || inputs[i]->GetPeerOutAnchor() == nullptr) {
+    if (inputs[i].input_anchor == nullptr || inputs[i].input_anchor->GetPeerOutAnchor() == nullptr) {
       GELOGE(PARAM_INVALID, "Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
     }
 
-    outputs.emplace_back(inputs[i]->GetPeerOutAnchor());
+    outputs.emplace_back(inputs[i].input_anchor->GetPeerOutAnchor());
 
-    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
-    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+    const auto buffer = inputs[i].input_anchor->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, inputs[i].input_dim) != GRAPH_SUCCESS) {
       GELOGE(PARAM_INVALID, "Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
              BufferName(buffer).c_str());
     }
   }
-  auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, input_dims, dims, axis));
+  auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, inputs, dims, axis));
   return loop_var;
 }
 
@@ -360,7 +360,7 @@ LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
     return ss.str();
   };
   std::vector<LoopOpPtr> inputs = {offset.Op()};
-  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable)));
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable), UnimplementInferDatatype));
 }
 
 LoopVar ReduceThenBroadcast(ReduceType type, const LoopVar &op, int64_t dim) {
@@ -380,7 +380,8 @@ LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src
     return ss.str();
   };
   std::vector<LoopOpPtr> inputs = {x.Op()};
-  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable)));
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable),
+                                               UnimplementInferDatatype));
 }
 
 LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
@@ -393,8 +394,10 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
     ss << "ops.LeakyRelu(" << var_names[0] << ", " << negative_slope << ")";
     return ss.str();
   };
+
   std::vector<LoopOpPtr> inputs = {x.Op()};
-  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LeakyRelu", std::move(readable)));
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LeakyRelu", std::move(readable),
+                                               ASCIR_INFERDTYPE_2_OP_INFERDTYPE(LeakyRelu)));
 }
 
 LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,

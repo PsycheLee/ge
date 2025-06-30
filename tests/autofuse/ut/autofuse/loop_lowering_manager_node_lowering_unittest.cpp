@@ -399,31 +399,6 @@ TEST_F(LoopNodeLoweringUT, In1And2PointwiseAnd2use1ComplexLowering) {
             "tmp8 = ops.Store(\"Abs_3:0\", tmp7)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringReduceSumD) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto reduce = es::ReduceSumD(data0, {1}, false);
-    reduce.SetSymbolShape({"s0", "s2"});
-    es_graph_->SetOutput(reduce, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto reduce = cg->FindNode("ReduceSumD_0");
-  ASSERT_NE(reduce, nullptr);
-
-  for (auto &node : cg->GetAllNodes()) {
-    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
-  }
-
-  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n");
-}
-
 template <typename T>
 es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
   auto result = es::FileConstant(graph, dims, dtype);
@@ -3073,6 +3048,31 @@ TEST_F(LoopNodeLoweringUT, LoweringDTypeUnsupported) {
   ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringLoadSupportAbsUnsupported) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_INT32);
+  input0_desc->SetOriginDataType(DT_INT32);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto abs = cg->FindNode("Abs_0");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_kernel.IsExternKernel(), true);
+}
+
 TEST_F(LoopNodeLoweringUT, FloorModLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -3219,6 +3219,30 @@ TEST_F(LoopNodeLoweringUT, L2LossLowering) {
               "tmp4 = ops.Store(\"" #OP "_0:0\", tmp3)\n");         \
   }
 
+#define TEST_F_LOWER_REDUCE(BACKENDOP, OP)                                                                           \
+  TEST_F(LoopNodeLoweringUT, Lowering##OP) {                                                                         \
+    [this]() {                                                                                                       \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                                      \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                                      \
+      auto reduce = es::OP(data0, {1}, false);                                                                       \
+      reduce.SetSymbolShape({"s0", "s2"});                                                                           \
+      es_graph_->SetOutput(reduce, 0);                                                                               \
+    }();                                                                                                             \
+                                                                                                                     \
+    auto graph = es_graph_->Build();                                                                                 \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                                 \
+    auto reduce = cg->FindNode(#OP "_0");                                                                            \
+    ASSERT_NE(reduce, nullptr);                                                                                      \
+    for (auto &node : cg->GetAllNodes()) {                                                                           \
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);                                                     \
+    }                                                                                                                \
+    auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));                                               \
+    ASSERT_FALSE(kernel.IsExternKernel());                                                                           \
+    EXPECT_EQ(kernel.Readable(),                                                                                     \
+              "tmp0 = ops.Load(\"data0:0\")\n"                                                                       \
+              "tmp1 = ops.StoreReduction(\"" #OP "_0:0\", ops." #BACKENDOP "(tmp0, \"[d0, d1, d2]->[d0, d2]\"))\n"); \
+  }
+
 TEST_F_LOWER_INST1(Abs, Abs)
 TEST_F_LOWER_INST1(Erf, Erf)
 TEST_F_LOWER_INST1(Exp, Exp)
@@ -3254,4 +3278,10 @@ TEST_F_LOWER_INST2(TrueDiv, RealDiv)
 TEST_F_LOWER_INST2(FloorDiv, FloorDiv)
 
 TEST_F_LOWER_INST3(ClipByValue, ClipByValue)
+
+TEST_F_LOWER_REDUCE(Sum, ReduceSumD)
+TEST_F_LOWER_REDUCE(Max, ReduceMaxD)
+TEST_F_LOWER_REDUCE(Mean, ReduceMeanD)
+TEST_F_LOWER_REDUCE(Min, ReduceMinD)
+TEST_F_LOWER_REDUCE(Prod, ReduceProdD)
 }  // namespace ge

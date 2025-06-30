@@ -20,6 +20,28 @@
 #include "asc_overrides.h"
 
 namespace ge {
+namespace {
+Status ReduceInferDataType(loop::ReduceType reduce_type, const std::vector<DataType> &input_dtypes,
+                           std::vector<DataType> &expect_output_dtypes) {
+  if (reduce_type == loop::ReduceType::SUM) {
+    return ascir_op::Sum::InferDataType(input_dtypes, expect_output_dtypes);
+  }
+  if (reduce_type == loop::ReduceType::MAX) {
+    return ascir_op::Max::InferDataType(input_dtypes, expect_output_dtypes);
+  }
+  if (reduce_type == loop::ReduceType::MEAN) {
+    return ascir_op::Mean::InferDataType(input_dtypes, expect_output_dtypes);
+  }
+  if (reduce_type == loop::ReduceType::MIN) {
+    return ascir_op::Min::InferDataType(input_dtypes, expect_output_dtypes);
+  }
+  if (reduce_type == loop::ReduceType::PROD) {
+    return ascir_op::Prod::InferDataType(input_dtypes, expect_output_dtypes);
+  }
+  GELOGW("Unsupported reduce type %d", reduce_type);
+  return FAILED;
+}
+}
 namespace loop {
 std::atomic<int64_t> LoopOp::global_id_(0);
 graphStatus LoopOp::Dfs(const LoopOp *start, const std::function<graphStatus(const LoopOp *)> &func) {
@@ -104,6 +126,18 @@ graphStatus LoopOp::InferLoadIndex(const Index &index, const LoopOp *start, Loop
   });
 }
 
+graphStatus LoopOp::GetLoopOpsDataType(const std::vector<LoopOpPtr> &ops,
+                                       std::map<const LoopOp *, DataType> &op_2_dtype,
+                                       std::vector<DataType> &input_dtypes) {
+  for (const auto &input : ops) {
+    if (op_2_dtype.find(input.get()) == op_2_dtype.end()) {
+      return GRAPH_FAILED;
+    }
+    input_dtypes.emplace_back(op_2_dtype[input.get()]);
+  }
+  return GRAPH_SUCCESS;
+}
+
 [[nodiscard]] std::string LoopOp::ReadableLine(const std::vector<std::string> &var_names) const {
   std::stringstream ss;
   ss << Type() << "(";
@@ -136,6 +170,11 @@ graphStatus LoopOp::InferLoadIndex(const Index &index, const LoopOp *start, Loop
   }
   ss << StrJoin(src_dims) << "->" << StrJoin(dst_dims) << "\")";
   return ss.str();
+}
+
+bool PointwiseOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                  std::vector<DataType> &expect_output_dtypes) const {
+    return (infer_dtype_ && infer_dtype_(input_dtypes, expect_output_dtypes));
 }
 
 CseVar LoadOp::Compute(const LoopCtx &ctx) const {
@@ -179,20 +218,20 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   return Ops()->Load(buffer, TensorLoopDesc(axis_repeats, axis_strides), offset);
 }
 
-bool LoadOp::IsSupport() const {
+bool LoadOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                             std::vector<DataType> &expect_output_dtypes) const {
   DataType data_type;
-  GetBufferDataType(dst_, data_type);
-  data_type = (data_type == DT_BOOL ? DT_UINT8 : data_type);
-  std::vector<DataType> expect_output_dtypes;
-  GE_WARN_ASSERT(ascir_op::Load::InferDataType({data_type}, expect_output_dtypes) == SUCCESS);
-  return true;
+  if (GetBufferDataType(dst_, data_type) != GRAPH_SUCCESS) {
+    return false;
+  }
+  return (ascir_op::Load::InferDataType({data_type}, expect_output_dtypes) == SUCCESS);
 }
 
 CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
-  std::vector<Expression> params_repeats = input_dims_[0];
+  std::vector<Expression> params_repeats = ginputs_[0].input_dim;
   std::vector<Expression> params_strides = ContiguousStrides(params_repeats);
 
-  std::vector<Expression> indices_repeats = input_dims_[1];
+  std::vector<Expression> indices_repeats = ginputs_[1].input_dim;
   std::vector<Expression> indices_strides = ContiguousStrides(indices_repeats);
 
   std::string buffer_params = BufferName(outputs_[0]);
@@ -204,6 +243,17 @@ CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
   const TensorLoopDesc loop_desc_indices(indices_repeats, indices_strides);
 
   return Ops()->GatherLoad(buffer_params, buffer_indices, loop_desc_params, loop_desc_indices, axis_);
+}
+
+bool LoadGatherOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                   std::vector<DataType> &expect_output_dtypes) const {
+  vector<DataType> data_types;
+  for (const auto &input : ginputs_) {
+    DataType data_type;
+    GetBufferDataType(input.input_anchor.get(), data_type);
+    data_types.emplace_back(data_type);
+  }
+  return (ascir_op::Gather::InferDataType(data_types, expect_output_dtypes) == SUCCESS);
 }
 
 graphStatus StoreOp::RealizeImpl() {
@@ -229,6 +279,11 @@ graphStatus StoreOp::RealizeImpl() {
   return GRAPH_SUCCESS;
 }
 
+bool StoreOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                              std::vector<DataType> &expect_output_dtypes) const {
+  return (ascir_op::Store::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
+}
+
 graphStatus StoreReductionOp::RealizeImpl() {
   LoopCtx loop_ctx(src_dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);
@@ -244,6 +299,11 @@ graphStatus StoreReductionOp::RealizeImpl() {
   GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
+}
+
+bool StoreReductionOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                       std::vector<DataType> &expect_output_dtypes) const {
+  return (ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes) == SUCCESS);
 }
 
 graphStatus StoreConcatOp::RealizeImpl() {
@@ -265,6 +325,32 @@ graphStatus StoreConcatOp::RealizeImpl() {
   GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
+}
+
+bool StoreConcatOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                    std::vector<DataType> &expect_output_dtypes) const {
+  std::vector<DataType> concat_input_dtypes;
+  if (!input_dtypes.empty()) {
+    concat_input_dtypes.emplace_back(input_dtypes[0]);
+  }
+  return (ascir_op::Concat::InferDataType(concat_input_dtypes, expect_output_dtypes) == SUCCESS);
+}
+
+bool ReduceThenBroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                            std::vector<DataType> &expect_output_dtypes) const {
+  return (ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes) == SUCCESS);
+}
+
+bool ScalarOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                               std::vector<DataType> &expect_output_dtypes) const {
+  DataType data_type = dtype_ == DT_BOOL ? DT_UINT8 : dtype_;
+  expect_output_dtypes = {data_type};
+  return (ascir_op::Scalar::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
+}
+
+bool BroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
+                                  std::vector<DataType> &expect_output_dtypes) const {
+  return (ascir_op::Broadcast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
 }
 }  // namespace loop
 }  // namespace ge

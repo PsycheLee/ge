@@ -159,6 +159,7 @@ using LoopOpPtr = std::shared_ptr<LoopOp>;
  */
 using LoopKernel = std::function<CseVar(const std::vector<CseVar> &)>;
 using PrintKernel = std::function<std::string(const std::vector<std::string> &)>;
+using InferDtypeKernel = std::function<bool(const std::vector<DataType> &, std::vector<DataType> &)>;
 
 /**
  * LowerFunc用于表达一个Ascend IR的Lowering执行逻辑，其输入是一个NodePtr，输出是一个graphStatus。

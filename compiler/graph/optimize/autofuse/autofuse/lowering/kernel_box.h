@@ -42,10 +42,9 @@ struct ExtraKernelBoxMeta {
 
 struct KernelBoxMeta {
   explicit KernelBoxMeta(LoopVar result) : var(std::move(result)) {
-    LoopOp::StrictTopoExecute(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
-      if (!op->IsSupport()) {
-        is_support = false;
-      }
+    std::map<const LoopOp *, DataType> op_2_dtype;
+    LoopOp::StrictTopoExecute(var.Op().get(), [this, &op_2_dtype](const LoopOp *op) -> graphStatus {
+      is_support = this->InferDataType(op, op_2_dtype);
       return GRAPH_SUCCESS;
     });
     if (!var.IsValid()) {
@@ -83,9 +82,6 @@ struct KernelBoxMeta {
     extra = std::make_shared<ExtraKernelBoxMeta>();
     std::set<ge::NodePtr> seen_nodes;
     LoopOp::StrictTopoExecute(var.Op().get(), [this, &seen_nodes](const LoopOp *op) -> graphStatus {
-      if (!op->IsSupport()) {
-        is_support = false;
-      }
       if (op->Type() == "ops.Load") {
         const auto load = dynamic_cast<const LoadOp *>(op);
         extra->concrete_edges.insert(load->Edge());
@@ -135,6 +131,22 @@ struct KernelBoxMeta {
 
  private:
   std::shared_ptr<ExtraKernelBoxMeta> extra;
+  bool InferDataType(const LoopOp *op, std::map<const LoopOp *, DataType> &op_2_dtype) {
+    std::vector<DataType> input_dtypes;
+    std::vector<DataType> expect_output_dtypes;
+    if (LoopOp::GetLoopOpsDataType(op->Inputs(), op_2_dtype, input_dtypes) != SUCCESS) {
+      return false;
+    }
+    if (!op->InferDataType(input_dtypes, expect_output_dtypes)) {
+      GELOGI("Infer Op %s with input dtypes %s got outputs %s", op->Type().c_str(),
+             loop::StrJoin(input_dtypes).c_str(), loop::StrJoin(expect_output_dtypes).c_str());
+      return false;
+    }
+    if (!expect_output_dtypes.empty()) {
+      op_2_dtype[op] = expect_output_dtypes[0];
+    }
+    return true;
+  }
 };
 
 class KernelBox {

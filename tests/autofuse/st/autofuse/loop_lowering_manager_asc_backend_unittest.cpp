@@ -541,47 +541,6 @@ tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, FusePointwiseWithEndReductionKeepDim) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto abs = es::Abs(data0);
-    abs.SetSymbolShape({"s0", "s1", "s2"});
-    auto sum = es::ReduceSumD(abs, {1}, true);
-    sum.SetSymbolShape({"s0", "1", "s2"});
-    es_graph_->SetOutput(sum, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
-  auto sum = cg->FindNode("ReduceSumD_1");
-  ASSERT_NE(sum, nullptr);
-
-  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-
-  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
-  ASSERT_NE(asc_node, nullptr);
-  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-  ASSERT_NE(fused_attrs, nullptr);
-  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
-  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kReduction);
-
-  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(ReduceSumD_1_out0_graph, axis=[0:s0, 1:s1, 2:s2])
-tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Abs(Abs_0, [tmp1])
-tmp3 = ascir.Sum(Sum_0, [tmp2])
-tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
-tmp4 = ascir.Store(Store_0, [tmp3])
-tmp4.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
-tmp5 = ascir.Output(Output_0, [tmp4])
-)");
-}
-
 TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToStoreAsKeepDimAndSrcDimIsOne) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -4705,8 +4664,6 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0GatherV2) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
   auto gather = cg->FindNode("GatherV2_1");
   ASSERT_NE(gather, nullptr);
   auto nodeptr = cg->FindNode("data1");
@@ -4714,6 +4671,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0GatherV2) {
   auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
   tmp_desc->SetDataType(DT_INT64);
   tmp_desc->SetOriginDataType(DT_INT64);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
@@ -4757,8 +4715,6 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-
   auto gather = cg->FindNode("Gather_0");
   ASSERT_NE(gather, nullptr);
   auto nodeptr = cg->FindNode("data1");
@@ -4766,6 +4722,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
   auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
   tmp_desc->SetDataType(DT_INT64);
   tmp_desc->SetOriginDataType(DT_INT64);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
@@ -5454,6 +5411,43 @@ tmp6 = ascir.Output(Output_0, [tmp5])
     ASSERT_EQ(asc_graph, nullptr);                                                  \
   }
 
+#define TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(LOOPOP, ESOP)                                             \
+  TEST_F(LoopLoweringToAscBackendUT, FusePointwiseWithEndKeepDimReduction##ESOP) {                     \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto abs = es::Abs(data0);                                                                       \
+      abs.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      auto sum = es::ESOP(abs, {1}, true);                                                             \
+      sum.SetSymbolShape({"s0", "1", "s2"});                                                           \
+      es_graph_->SetOutput(sum, 0);                                                                    \
+    }();                                                                                               \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);                            \
+    auto asc_node = cg->FindFirstNodeMatchType("AscBackend");                                          \
+    ASSERT_NE(asc_node, nullptr);                                                                      \
+    auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();                          \
+    ASSERT_NE(fused_attrs, nullptr);                                                                   \
+    ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);                                                    \
+    EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kReduction);                                 \
+    EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()),                                           \
+              "AscGraph(" #ESOP                                                                        \
+              "_1_out0_graph, axis=[0:s0, 1:s1, 2:s2])\n"                                              \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir.Abs(Abs_0, [tmp1])\n"                                                      \
+              "tmp3 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp2])\n"                                                                          \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}\n"          \
+              "tmp4 = ascir.Store(Store_0, [tmp3])\n"                                                  \
+              "tmp4.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}\n"          \
+              "tmp5 = ascir.Output(Output_0, [tmp4])\n");                                              \
+  }
+
 TEST_F_LOWER_ASCBACKEND_INST1(Abs, Abs)
 TEST_F_LOWER_ASCBACKEND_INST1(Erf, Erf)
 TEST_F_LOWER_ASCBACKEND_INST1(Exp, Exp)
@@ -5520,4 +5514,9 @@ TEST_F_NOTIMPLEMENT_INST2(TruncDiv, TruncateDiv)
 TEST_F_NOTIMPLEMENT_INST3(Fma, FusedMulAdd)
 TEST_F_NOTIMPLEMENT_INST3(Masked, MaskedFill)
 
+TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(Sum, ReduceSumD)
+TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(Max, ReduceMaxD)
+TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(Mean, ReduceMeanD)
+TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(Min, ReduceMinD)
+TEST_F_LOWER_REDUCE_ASCBACKEND_INST1(Prod, ReduceProdD)
 }  // namespace ge

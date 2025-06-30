@@ -1248,7 +1248,7 @@ TEST_F(LoopGraphLoweringStrategyUT, DropLoweringResultAsUnsupportedDtype) {
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Cast(Cast_0, [tmp0])
-tmp2 = ge.Cast(Cast_1, [tmp1])
+tmp2 = ge.AscBackend(autofuse_pointwise_0_Cast, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -1400,6 +1400,58 @@ TEST_F(LoopGraphLoweringStrategyUT, LoweringEmptyTensor2) {
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.AscBackendNoKernelOp(autofuse_pointwise_0_Abs_Abs, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, LoweringCheckDType) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1"});
+    auto cast = es::Cast(abs1, DT_UINT8);
+    cast.SetSymbolShape({"s0", "s1"});
+    auto logicalnot = es::LogicalNot(cast);
+    logicalnot.SetSymbolShape({"s0", "s1"});
+    auto logicalnot1 = es::LogicalNot(logicalnot);
+    logicalnot1.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(logicalnot1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto cast = cg->FindNode("Cast_2");
+  ASSERT_NE(cast, nullptr);
+  auto cast_desc = cast->GetOpDesc()->MutableOutputDesc(0);
+  cast_desc->SetDataType(DT_UINT8);
+  cast_desc->SetOriginDataType(DT_UINT8);
+  auto logicalnot = cg->FindNode("LogicalNot_3");
+  ASSERT_NE(logicalnot, nullptr);
+  auto logicalnot_desc = logicalnot->GetOpDesc()->MutableOutputDesc(0);
+  logicalnot_desc->SetDataType(DT_UINT8);
+  logicalnot_desc->SetOriginDataType(DT_UINT8);
+  auto logicalnot_desc1 = logicalnot->GetOpDesc()->MutableInputDesc(0);
+  logicalnot_desc1->SetDataType(DT_UINT8);
+  logicalnot_desc1->SetOriginDataType(DT_UINT8);
+  auto logicalnot1 = cg->FindNode("LogicalNot_4");
+  ASSERT_NE(logicalnot1, nullptr);
+  auto logicalnot1_desc = logicalnot1->GetOpDesc()->MutableOutputDesc(0);
+  logicalnot1_desc->SetDataType(DT_UINT8);
+  logicalnot1_desc->SetOriginDataType(DT_UINT8);
+  auto logicalnot1_desc1 = logicalnot1->GetOpDesc()->MutableInputDesc(0);
+  logicalnot1_desc1->SetDataType(DT_UINT8);
+  logicalnot1_desc1->SetOriginDataType(DT_UINT8);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])
+tmp2 = ge.Cast(Cast_2, [tmp1])
+tmp3 = ge.AscBackend(autofuse_pointwise_1_LogicalNot_LogicalNot, [tmp2])
+tmp4 = ge.NetOutput(NetOutput, [tmp3])
 )");
 }
 }  // namespace ge
