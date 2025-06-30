@@ -107,7 +107,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -174,7 +174,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcEqTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcEqTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -241,7 +241,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcNeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcNeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -308,7 +308,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -375,7 +375,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcLeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -442,7 +442,74 @@ TEST_F(CalcCompareTmpSizeTest, CalcLtTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min((s1 * s1) * ge::Symbol(4) * s0 + ge::Symbol(32), MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
+
+/**
+ * @tc.name:CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
+ * @tc.number: CalcGTTmpSize_INT32
+ * @tc.desc: Test when node is valid then CalcLtTmpSize returns correct size
+ */
+TEST_F(CalcCompareTmpSizeTest, CalcGTTmpSize_INT32_ShouldReturnCorrectSize_WhenNodelsValid)
+{
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Lt lt("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_INT32;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_INT32;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    lt.x1 = load1.y;
+    lt.x2 = load1.y;
+    lt.attr.sched.axis = {z0.id, zo_s_0.id};
+    lt.y.dtype = ge::DT_INT32;
+    *lt.y.axis = {z0.id, zo_s_0.id};
+    *lt.y.repeats = {s0, s1};
+    *lt.y.strides = {s1, Symbol(1)};
+
+    store.x = lt.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_INT32;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_INT32;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * (s1 * s0), MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir

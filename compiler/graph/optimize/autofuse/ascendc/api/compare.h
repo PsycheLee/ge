@@ -26,7 +26,7 @@ inline __aicore__ void TmpDupInt64(int64_t src, AscendC::LocalTensor<uint8_t> &t
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 13], bit_16, TRANSPOSE_MIN_NUM);
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 14], bit_32, TRANSPOSE_MIN_NUM);
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 15], bit_48, TRANSPOSE_MIN_NUM);
-  pipe_barrier(PIPE_V);
+  PipeBarrier<PIPE_V>();
   Transpose(init_buf, init_buf);
 }
 
@@ -281,11 +281,11 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<OutT>& dst, const L
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     CompareScalar(compare_out[0], src[cnt], constant_y, mode, one_repeat_cnt_in, max_block_cnt / one_repeat_cnt_in, {1,1,8,8});
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], tensor_src1[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, one_repeat_cnt_half, max_block_cnt / one_repeat_cnt_half, {1,0,0,8,0,0});
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, cast_mask, max_block_cnt / cast_mask, cast_param);
     cnt += max_block_cnt;
   }
@@ -293,22 +293,22 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<OutT>& dst, const L
   int32_t left_cnt_num = cal_cnt % max_block_cnt;
   if (left_cnt_num >= one_repeat_cnt_in) {
     int32_t do_block_cnt = left_cnt_num / one_repeat_cnt_in * one_repeat_cnt_in;
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     CompareScalar(compare_out[0], src[cnt], constant_y, mode, one_repeat_cnt_in, do_block_cnt / one_repeat_cnt_in, {1,1,8,8});
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], tensor_src1[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, one_repeat_cnt_half, (do_block_cnt + one_repeat_cnt_half - 1) / one_repeat_cnt_half, binary_param);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, do_block_cnt);
     cnt += do_block_cnt;
   }
   int32_t block_cnt = DivCeil((int32_t)cal_cnt - cnt, one_block_cnt);
   if (block_cnt > 0) {
     const int32_t left_cnt = block_cnt * one_block_cnt;
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     CompareScalar(compare_out[0], src[cnt], constant_y, mode, left_cnt, 1, {1,1,8,8});
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], tensor_src1[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, left_cnt, 1, {1,0,0,8,0,0});
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, left_cnt, 1, cast_param);
   }
 }
@@ -330,9 +330,9 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<T>& dst, const Loca
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     CompareScalar(compare_out[0], src[cnt], constant_y, mode, max_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(dst[cnt], compare_out[0], dst[cnt], (T)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, max_block_cnt);
     cnt += max_block_cnt;
   }
@@ -340,15 +340,15 @@ inline __aicore__ void CompareScalarExtend(const LocalTensor<T>& dst, const Loca
   if (block_cnt > 0) {
     int32_t left_cnt = block_cnt * one_block_cnt;
     if (left_cnt * sizeof(T) < 256) {
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       DataCopy(src_tmp[0], src[cnt], left_cnt);
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       CompareScalar(compare_out[0], src_tmp[cnt], constant_y, mode, 256 / sizeof(T));
     } else {
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       CompareScalar(compare_out[0], src[cnt], constant_y, mode, left_cnt);
     }
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(dst[cnt], compare_out[0], dst[cnt], (T)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, left_cnt);
     cnt += left_cnt;
   }
@@ -549,12 +549,12 @@ inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Compare(compare_out[0], src0[cnt], src1[cnt], mode, max_block_cnt);
     Duplicate(select_out[0], (half)1.0, max_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, max_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, max_block_cnt);
     cnt += max_block_cnt;
   }
@@ -564,28 +564,28 @@ inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
   if (left_cnt_num >= one_repeat_cnt) {
     const int32_t repeat_times = left_cnt_num / one_repeat_cnt;
     const int32_t do_block_cnt = repeat_times * one_repeat_cnt;
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Compare(compare_out[0], src0[cnt], src1[cnt], mode, do_block_cnt);
     Duplicate(select_out[0], (half)1.0, do_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, do_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, do_block_cnt);
     cnt += do_block_cnt;
   }
   const int32_t block_cnt = DivCeil((int32_t)cal_cnt - cnt, one_block_cnt);
   if (block_cnt > 0) {
     int32_t left_cnt = block_cnt * one_block_cnt;
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     DataCopy(src_tmp[0], src0[cnt], left_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     DataCopy(src_tmp[one_repeat_cnt], src1[cnt], left_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Compare(compare_out[0], src_tmp[0], src_tmp[one_repeat_cnt], mode, one_repeat_cnt);
     Duplicate(select_out[0], (half)1.0, left_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, left_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, left_cnt);
   }
 }
@@ -612,11 +612,11 @@ inline __aicore__ void CompareExtend(const LocalTensor<T>& dst,
   int32_t cnt = 0;
   int loop = 0;
   for (loop = 0; loop < loop_num; loop++) {
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Compare(compare_out[0], src0[cnt], src1[cnt], mode, max_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Duplicate(dst[cnt], (T)1.0, max_block_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(dst[cnt], compare_out[0], dst[cnt], (T)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, max_block_cnt);
     cnt += max_block_cnt;
   }
@@ -624,19 +624,19 @@ inline __aicore__ void CompareExtend(const LocalTensor<T>& dst,
   if (block_cnt > 0) {
     int32_t left_cnt = block_cnt * one_block_cnt;
     if (left_cnt * sizeof(T) < 256) {
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       DataCopy(src_tmp[0], src0[cnt], left_cnt);
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       DataCopy(src_tmp[256 / sizeof(T)], src1[cnt], left_cnt);
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       Compare(compare_out[0], src_tmp[cnt], src_tmp[256 / sizeof(T)], mode, 256 / sizeof(T));
     } else {
-      pipe_barrier(PIPE_V);
+      PipeBarrier<PIPE_V>();
       Compare(compare_out[0], src0[cnt], src1[cnt], mode, left_cnt);
     }
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Duplicate(dst[cnt], (T)1.0, left_cnt);
-    pipe_barrier(PIPE_V);
+    PipeBarrier<PIPE_V>();
     Select(dst[cnt], compare_out[0], dst[cnt], (T)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, left_cnt);
     cnt += left_cnt;
   }

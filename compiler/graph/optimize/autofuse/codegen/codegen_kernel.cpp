@@ -2046,6 +2046,11 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   return ge::SUCCESS;
 }
 
+static bool EnableCompareMaskModeOptimize(const std::string &input_dtype) {
+  std::set<std::string> candidates = {"float", "half"};
+  return candidates.count(input_dtype);
+}
+
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                 const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -2099,7 +2104,8 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
       ub_outputs.push_back(y);
       bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
       GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-      if (param.outer_repeats.size() == 0) {
+      size_t outer_repeats_size = param.outer_repeats.size();
+      if (outer_repeats_size == 0) {
         ss << "CompareExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
         << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
@@ -2107,17 +2113,51 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
         << x1.actual_size << ", "
         << tpipe.tmp_buf << ");" << std::endl;
       } else {
-        std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
-        std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[1]);
-        std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
-        std::stringstream ss1;
-        ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], "
-        << x1 << "[" << x1_inner_offset << "], "
-        << x2 << "[" << x2_inner_offset << "], "
-        << "CMPMODE::" << compare_mode << ", "
-        << tpipe.tiler.ActualSize(param.cal_count) << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-        CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        if (EnableCompareMaskModeOptimize(dtype_name)) {
+          // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
+          size_t input0_strides_size = param.inputs_strides[0].size();
+          std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[0].begin(),
+                                                          param.inputs_strides[0].begin() + input0_strides_size - 1);
+          std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+
+          size_t input1_strides_size = param.inputs_strides[1].size();
+          std::vector<ascir::SizeExpr> inner1_input_strides(param.inputs_strides[1].begin(),
+                                                          param.inputs_strides[1].begin() + input1_strides_size - 1);
+          std::string input1_inner_offset = input1_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner1_input_strides);
+
+          size_t output_strides_size = param.outputs_strides[0].size();
+          std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
+                                                            param.outputs_strides[0].begin() + output_strides_size - 1);
+          std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+
+          std::string dtype_size = "4";
+          std::stringstream ss1;
+          ss1 << "CompareExtend<"<< dtype_name << ", CMPMODE::" << compare_mode << ">(" << y << "[" << output_inner_offset << "], "
+              << x1 << "[" << input0_inner_offset << "], " << x2 << "[" << input1_inner_offset << "], "
+              << param.outer_repeats[outer_repeats_size - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
+              << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
+              << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
+              << tpipe.tmp_buf << ");" << std::endl;
+          if (outer_repeats_size == 1) {
+            ss << ss1.str();
+          } else {
+            std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
+                                                        param.outer_repeats.begin() + outer_repeats_size - 1);
+            CreateComputeNodeOuterFor(tpipe, inner_outer_repeats, ss1, ss, 0);
+          }
+        } else {
+          std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
+          std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[1]);
+          std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
+          std::stringstream ss1;
+          ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], "
+          << x1 << "[" << x1_inner_offset << "], "
+          << x2 << "[" << x2_inner_offset << "], "
+          << "CMPMODE::" << compare_mode << ", "
+          << tpipe.tiler.ActualSize(param.cal_count) << ", "
+          << tpipe.tmp_buf << ");" << std::endl;
+          CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        }
       }
     }
 
@@ -4747,6 +4787,9 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   const string kAscendcCompareStr = {
     #include "compare_str.h"
   };
+  const string kAscendcCompareV2Str = {
+    #include "compare_v2_str.h"
+  };
   string kAscendcConcatStr = {
     #include "concat_str.h"
   };
@@ -4822,12 +4865,12 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {Broadcast::Type, {kAscendcDuplicateStr, kAscendcBroadcastStr}},
     {Cast::Type, {kAscendcCastStr}},
     {ClipByValue::Type, {kAscendcClipbyvalueStr}},
-    {Ge::Type, {kAscendcCompareStr}},
-    {Eq::Type, {kAscendcCompareStr}},
-    {Ne::Type, {kAscendcCompareStr}},
-    {Gt::Type, {kAscendcCompareStr}},
-    {Le::Type, {kAscendcCompareStr}},
-    {Lt::Type, {kAscendcCompareStr}},
+    {Ge::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
+    {Eq::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
+    {Ne::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
+    {Gt::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
+    {Le::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
+    {Lt::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
     {RemovePad::Type, {kAscendcRemovePadStr}},
     {Concat::Type, {kAscendcConcatStr}},
     {Load::Type, {kAscendcDatacopyStr}},

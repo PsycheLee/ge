@@ -27,7 +27,7 @@ class E2E_BackendCompareX2Tensor_Code : public testing::Test, public testing::Wi
 TEST_P(E2E_BackendCompareX2Tensor_Code, CalculateCorrect) {
   auto test_shape = GetParam();
 
-  uint64_t block_dim = 48;
+  uint64_t block_dim = 1;
   
   int test_size = test_shape[0] * test_shape[1];
 
@@ -56,7 +56,7 @@ TEST_P(E2E_BackendCompareX2Tensor_Code, CalculateCorrect) {
 
   // Launch
   uint32_t ws_size = 0;
-  AutofuseTiling(test_shape[0], test_shape[1], &tiling_data, &ws_size, &block_dim, 48, 192*1024);
+  AutofuseTiling(test_shape[0], test_shape[1], &tiling_data, &ws_size, &block_dim, 1, 192*1024);
   
 
   AscendC::SetKernelMode(KernelMode::AIV_MODE);
@@ -80,5 +80,6 @@ TEST_P(E2E_BackendCompareX2Tensor_Code, CalculateCorrect) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCompareX2Tensor_Code,
-    ::testing::Values(std::vector<int>{32, 7} // 用例输入的维度需要与构图接口的dims_size匹配
+    ::testing::Values(std::vector<int>{32, 7}, // 用例输入的维度需要与构图接口的dims_size匹配
+                      std::vector<int>{32, 144}
                       ));

@@ -5,6 +5,7 @@ set(ascendc_api_extend_src
     duplicate.h
     broadcast.h
     compare.h
+    compare_v2.h
     clipbyvalue.h
     pow.h
     where.h
