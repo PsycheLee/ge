@@ -65,7 +65,7 @@ inline __aicore__ void CastWithTwoTransfer(const AscendC::LocalTensor<OutT> &dst
   uint32_t buf_max_calc_size = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(FirstInterT) / 2;
   uint32_t calc_loop = size / buf_max_calc_size;
   LocalTensor<FirstInterT> inter_buf_1 = tmp_buf.ReinterpretCast<FirstInterT>();
-  LocalTensor<SecondInterT> inter_buf_2 = inter_buf_1[buf_max_calc_size].template ReinterpretCast<SecondInterT>();
+  LocalTensor<SecondInterT> inter_buf_2 = inter_buf_1.template ReinterpretCast<SecondInterT>();
   uint32_t offset = 0;
   for (uint32_t i = 0; i < calc_loop; i++) {
     AscendC::Cast(inter_buf_1, src[offset], GetRoundMode<InT, FirstInterT>(), buf_max_calc_size);
@@ -132,20 +132,24 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
   uint8_t dst_repeat_stride = output_last_dim_stride * sizeof(OutT) / ONE_BLK_SIZE;
   uint8_t src_repeat_stride = input_last_dim_stride * sizeof(InT) / ONE_BLK_SIZE;
   AscendC::SetMaskNorm();
-  if (sizeof(InT) > sizeof(OutT)) {
+  if constexpr (sizeof(InT) > sizeof(OutT)) {
     AscendC::SetVectorMask<InT, MaskMode::NORMAL>(last_dim);
   } else {
     AscendC::SetVectorMask<OutT, MaskMode::NORMAL>(last_dim);
   }
+  auto dst_scalar = MAX_REPEAT_TIMES * output_last_dim_stride;
+  auto src_scalar = MAX_REPEAT_TIMES * input_last_dim_stride;
+  uint32_t dst_offset = 0;
+  uint32_t src_offset = 0;
   for (uint32_t inner_for = 0; inner_for < repeat_throw_for_extent; inner_for++) {
-    AscendC::Cast<OutT, InT, false>(dst[inner_for * MAX_REPEAT_TIMES * output_last_dim_stride],
-                                    src[inner_for * MAX_REPEAT_TIMES * input_last_dim_stride],
+    AscendC::Cast<OutT, InT, false>(dst[dst_offset],
+                                    src[src_offset],
                                     GetRoundMode<InT, OutT>(), last_dim, MAX_REPEAT_TIMES,
                                     {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
+    dst_offset += dst_scalar;
+    src_offset += src_scalar;
   }
   if (repeat_reminder != 0) {
-    uint32_t dst_offset = repeat_throw_for_extent * MAX_REPEAT_TIMES * output_last_dim_stride;
-    uint32_t src_offset = repeat_throw_for_extent * MAX_REPEAT_TIMES * input_last_dim_stride;
     AscendC::Cast<OutT, InT, false>(dst[dst_offset], src[src_offset], GetRoundMode<InT, OutT>(), last_dim,
                                     repeat_reminder,
                                     {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
