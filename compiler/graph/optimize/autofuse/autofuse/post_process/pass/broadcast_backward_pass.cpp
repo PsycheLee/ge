@@ -61,7 +61,7 @@ bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
 
 Status ReverseCollectBrcNodes(const NodePtr &node, vector<NodePtr> &bro_nodes) {
   NodePtr cur_node = node;
-  while (cur_node->GetType() == kBroadcastType && IsSingleInAndOutNode(cur_node)) {
+  while ((cur_node->GetType() == kBroadcastType) && IsSingleInAndOutNode(cur_node)) {
     bro_nodes.push_back(cur_node);
     // 获取前驱节点
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
@@ -331,7 +331,6 @@ bool CanBackward(NodePtr &cur_node, NodePtr &next_node, vector<NodePtr> &bro_nod
 Status CollectBroNodes(NodePtr &cur_node, NodePtr &next_node, std::vector<NodePtr> &nodes,
                        std::vector<int64_t> &topo_list) {
   if (IsSingleInAndOutNode(cur_node) && (cur_node->GetType() == kBroadcastType)) {
-    // Scalar场景，没有Load节点，cur_node可能已经是Brc
     nodes.push_back(cur_node);
     const auto &op_desc = cur_node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -507,13 +506,38 @@ Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<
 }
 
 /**
- * 收集图上输入信息，顺序为先Data后Scalar
+ * 找到图上所有brc的前驱节点，作为后移判断开始的起点
  */
-void CollectInputNodes(const AscGraph &graph, std::vector<NodePtr> &input_nodes) {
-  for (const auto &input_node : graph.GetInputNodes()) {
-    input_nodes.push_back(input_node);
+Status CollectBackwardStartNodes(const AscGraph &graph, std::vector<NodePtr> &pre_brc_nodes) {
+  for (const auto &node : graph.GetAllNodes()) {
+    NodePtr cur_node = node;
+    while ((cur_node->GetType() == kBroadcastType) && IsSingleOutNode(cur_node)) {
+      // 循环经过单输出单引用的Brc节点链
+      GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(cur_node, cur_node, 0));
+    }
+    if ((cur_node != node) && (cur_node->GetType() != kScalarType)) {
+      // 至少存在单输出的Brc节点就把前驱节点当作输出(Scalar无法判断后续计算节点是否支持暂时不做后移)
+      pre_brc_nodes.push_back(cur_node);
+    }
   }
-  // Scalar场景需要判断其后的计算节点是否支持Scalar运算，需要后端给出支持白名单，暂不后移
+  return SUCCESS;
+}
+
+/**
+ * 找到满足判断后移条件的节点起点
+ */
+Status CollectBackwardSatisfyStartNodes(const NodePtr &node, vector<NodePtr> &peer_in_nodes) {
+  // 获取节点所有输出
+  auto output_size = node->GetAllOutDataAnchorsSize();
+  for (uint32_t idx = 0U; idx < output_size; ++idx) {
+    std::vector<NodePtr> temp_nodes;
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, temp_nodes, idx));
+    if (!temp_nodes.empty() && (temp_nodes.front()->GetType() == kBroadcastType)) {
+      // 找到对应的存在Brc的分支
+      peer_in_nodes.insert(peer_in_nodes.end(), temp_nodes.begin(), temp_nodes.end());
+    }
+  }
+  return SUCCESS;
 }
 
 Status RemoveBroadcasts(AscGraph &graph, std::vector<std::vector<NodePtr>> &bro_nodes_list,
@@ -681,42 +705,25 @@ Status JudgePartBackward(std::set<NodePtr> &mul_input_nodes, bool &is_changed, A
  * 4.递补更新后移后的topo id及更新计算节点的Tensor信息
  */
 Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
-  bool is_changed = false;  // 记录是否产生变化，用于决定最后是否调用整图排序
-  std::vector<NodePtr> input_nodes;
+  bool is_changed = false;            // 记录是否产生变化，用于决定最后是否调用整图排序
   std::set<NodePtr> mul_input_nodes;  // 记录多输入节点，用于再次判断能否后移部分Brc节点
-  CollectInputNodes(graph, input_nodes);
-  for (const auto &input_node : input_nodes) {
-    std::vector<NodePtr> load_nodes;  // 获取输入节点的所有输出分支，此处列表存储Load节点列表（Scalar无Load节点）
-    GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(input_node, load_nodes, 0));
-    for (const auto &load_node : load_nodes) {
+  std::vector<NodePtr> start_nodes;
+  GE_ASSERT_SUCCESS(CollectBackwardStartNodes(graph, start_nodes));  // 收集所有Brc前驱节点
+  asc_adapt::RemoveDuplicates(start_nodes);                          // 去重
+  for (const auto &start_node : start_nodes) {
+    // 获取该节点全部的后驱输出节点
+    std::vector<NodePtr> peer_in_nodes;  // 获取输入节点的所有输出分支，此处列表存储Load节点列表（Scalar无Load节点）
+    GE_ASSERT_SUCCESS(
+        CollectBackwardSatisfyStartNodes(start_node, peer_in_nodes));  // 收集真正存在Brc节点路径的起始节点
+    for (const auto &peer_in_node : peer_in_nodes) {
       // 注意Scalar无Load节点
-      NodePtr cur_node = load_node;
-      NodePtr next_node = load_node;
-
-      // Load节点多引用暂不处理, 反推后若有Broadcast节点会代替Load多引用，证明不存在Broadcast节点
-      if (GetSingleNextNode(cur_node, next_node) != SUCCESS) {
-        continue;
-      }
-
-      // 跳过 Cast 节点
-      while ((next_node->GetType() == kCastType) && IsSingleInAndOutNode(next_node)) {
-        cur_node = next_node;
-        GE_ASSERT_SUCCESS(GetSingleNextNode(cur_node, next_node));
-      }
-
-      // 当前节点多引用或没有Broadcast节点不做处理
-      if (!IsSingleInAndOutNode(cur_node) || (next_node->GetType() != kBroadcastType)) {
-        GELOGD("cur_node:%s(%s)`s out anchor size is %u ,next_node:%s(%s) no need backward.",
-               cur_node->GetName().c_str(), cur_node->GetType().c_str(), cur_node->GetAllOutDataAnchorsSize(),
-               next_node->GetName().c_str(), next_node->GetType().c_str());
-        continue;
-      }
+      NodePtr cur_node = start_node;
+      NodePtr next_node = peer_in_node;
 
       std::vector<int64_t> topo_list;      // 记录原始的Broadcast+可后移计算节点的topo id 列表
       std::vector<NodePtr> bro_nodes;      // 记录Broadcast节点列表
       std::vector<NodePtr> compute_nodes;  // 记录Broadcast可后移的计算节点列表
-      // 记录后移前Broadcast的前驱节点，用于属性更新（Scalar场景可能无repeats等信息）
-      NodePtr pre_bro_node = (input_node->GetType() == kScalarType) ? input_node : cur_node;
+      NodePtr pre_bro_node = start_node;   // 记录后移前Broadcast的前驱节点，用于属性更新
       // 收集 Broadcast 节点, 当前多引用的Broadcast节点不处理
       GE_ASSERT_SUCCESS(CollectBroNodes(cur_node, next_node, bro_nodes, topo_list));
 
@@ -724,8 +731,8 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
       GE_ASSERT_SUCCESS(
           CollectCmpNodes(cur_node, next_node, compute_nodes, topo_list, bro_nodes, graph, mul_input_nodes));
 
-      GELOGI("Processing node %s(%s) with %zu broadcast nodes and %zu compute nodes.", load_node->GetName().c_str(),
-             load_node->GetType().c_str(), bro_nodes.size(), compute_nodes.size());
+      GELOGI("Processing node %s(%s) with %zu broadcast nodes and %zu compute nodes.", peer_in_node->GetName().c_str(),
+             peer_in_node->GetType().c_str(), bro_nodes.size(), compute_nodes.size());
 
       // 当存在broadcast节点且后续存在可后移节点时 进行调序
       if (bro_nodes.empty() || compute_nodes.empty()) {
