@@ -365,7 +365,7 @@ void BuildDataDistV2Funcs(py::module &m) {
   (void)m.def("allocate_cache_v2", &LLMDataDistV2Wrapper::AllocateCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("deallocate_cache_v2", &LLMDataDistV2Wrapper::DeallocateCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("remove_cache_key_v2", &LLMDataDistV2Wrapper::RemoveCacheKey, py::call_guard<py::gil_scoped_release>());
-  (void)m.def("remap_registed_memory", &LLMDataDistV2Wrapper::RemapRegistedMemory,
+  (void)m.def("remap_registered_memory", &LLMDataDistV2Wrapper::RemapRegistedMemory,
               py::call_guard<py::gil_scoped_release>());
   (void)m.def("pull_cache_v2", &LLMDataDistV2Wrapper::PullCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("copy_cache_v2", &LLMDataDistV2Wrapper::CopyCache, py::call_guard<py::gil_scoped_release>());

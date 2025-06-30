@@ -376,7 +376,7 @@ class CacheManager(object):
         handle_llm_status(ret, '[remove_cache_key]', cache_key)
         log.info('[remove_cache_key] success')
 
-    def remap_registed_memory(self, mem_infos: Union[MemInfo, list[MemInfo]]) -> None:
+    def remap_registered_memory(self, mem_infos: Union[MemInfo, list[MemInfo]]) -> None:
         """
         内存发生故障后, 使用该接口重新映射物理地址
 
@@ -400,11 +400,11 @@ class CacheManager(object):
             raise_if_false(mem_info.size > 0,
                            f'check mem_info.size failed, size must be > 0, index={i}.')
 
-        log.info('[remap_registed_memory] start, mem_infos size = %s', len(mem_info_list))
+        log.info('[remap_registered_memory] start, mem_infos size = %s', len(mem_info_list))
         wrapped_mem_infos = [pack_mem_info(mem_info) for mem_info in mem_info_list]
-        ret = self._llm_datadist.remap_registed_memory(wrapped_mem_infos)
-        handle_llm_status(ret, '[remap_registed_memory]', mem_info_list)
-        log.info('[remap_registed_memory] success')
+        ret = self._llm_datadist.remap_registered_memory(wrapped_mem_infos)
+        handle_llm_status(ret, '[remap_registered_memory]', mem_info_list)
+        log.info('[remap_registered_memory] success')
 
     def set_is_call_linked(self):
         self._is_call_linked = True
