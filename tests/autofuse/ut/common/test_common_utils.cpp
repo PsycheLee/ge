@@ -301,4 +301,10 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
   EXPECT_EQ(input_idx_2_brc_inline[1], 0);
 }
 
+TEST_F(CommonUtilsTest, FormatExpressionTrue) {
+  EXPECT_EQ(FormatExpression("(s0 * s100 * s3)"), "tiling_data.get_s0() * tiling_data.get_s100() * tiling_data.get_s3()");
+  EXPECT_EQ(FormatExpression("size2"), "tiling_data.get_size2()");
+  EXPECT_EQ(FormatExpression("block_size"), "tiling_data.get_block_size()");
+}
+
 } //namespace

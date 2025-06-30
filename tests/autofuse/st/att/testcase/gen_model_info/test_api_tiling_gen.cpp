@@ -23,6 +23,7 @@
 #include "common/ascgen_log.h"
 #include "gen_tiling_impl.h"
 #include "ascendc_ir_dump_utils.h"
+#include "common_utils.h"
 
 using namespace ge::ascir_op;
 namespace ascir {
@@ -427,6 +428,32 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_success) {
   EXPECT_EQ(ret, 0);
   // 校验生成的TilingApi是否可以正常执行
   ret = std::system("./tiling_func_main_transpose");
+}
+
+TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(0u);
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph_normal), ge::SUCCESS);
+  ge::DumpAscirGraph::WriteOutToFile("Dump_Graph_Att_Transpose", graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduledResult schedule_result1;
+  std::vector<ascir::ScheduledResult> schedule_results;
+  schedule_group1.impl_graphs.emplace_back(graph_normal);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_results.emplace_back(schedule_result1);
+  std::string tiling_func;
+  ascir::FusedScheduledResult fused_scheduled_result;
+  fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
+  EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_func), true);
+  EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "tiling_data.get_s2() * tiling_data.get_s3()");
 }
 
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {

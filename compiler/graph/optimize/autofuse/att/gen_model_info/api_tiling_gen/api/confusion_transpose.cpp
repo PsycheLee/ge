@@ -326,10 +326,10 @@ std::vector<string> CreateShapeString(ge::AscTensorAttr &input_tensor_attr, cons
   for (size_t index : indices) {
     auto &aixs_id = input_tensor_attr.axis[index];
     auto axis_ptr = axis_id_to_axis[aixs_id];
-    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal) {
+    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal && axis_ptr->size.FreeSymbols().empty()) {
       shapeString.emplace_back(std::string(axis_ptr->size.Str().get()));
     } else {
-      shapeString.emplace_back("tiling_data.get_" + std::string(input_tensor_attr.repeats[index].Serialize().get()) + "()");
+      shapeString.emplace_back(ascgen_utils::FormatExpression(input_tensor_attr.repeats[index].Serialize().get()));
     }
   }
   return shapeString;

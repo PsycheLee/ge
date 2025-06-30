@@ -29,69 +29,6 @@
 using namespace att;
 using namespace ge::ascir_op;
 namespace {
-std::vector<string> CreateShapeString(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::vector<size_t> indices) {
-  std::map<ge::AxisId, ge::AxisPtr> axis_id_to_axis;
-  std::vector<ge::AxisPtr> asis_ptrs;
-  std::vector<string> shapeString;
-  asis_ptrs = graph.GetAllAxis();
-  for (const auto &axis_ptr: asis_ptrs) {
-    axis_id_to_axis[axis_ptr->id] = axis_ptr;
-  }
-  for (size_t index : indices) {
-    auto &aixs_id = input_tensor_attr.axis[index];
-    auto axis_ptr = axis_id_to_axis[aixs_id];
-    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal) {
-      shapeString.emplace_back(std::string(axis_ptr->size.Str().get()));
-    } else {
-      shapeString.emplace_back("tiling_data.get_" + std::string(input_tensor_attr.repeats[index].Serialize().get()) + "()");
-    }
-  }
-  return shapeString;
-}
-
-ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::string &shape_code, PermuteParam &permute_param) {
-  std::vector<size_t> indices;
-  std::vector<int32_t> merge_flags;
-  size_t axis_num = input_tensor_attr.vectorized_axis.size();
-  indices.reserve(axis_num);
-  merge_flags.reserve(axis_num);
-  for (size_t i = 0; i < axis_num; i++) {
-    merge_flags.push_back(-1); // 初始化merge_flags = -1, -1表示该axis未参与合轴
-  }
-  auto merge_axis = permute_param.potential_axis_idx;
-  for (size_t i = 0; i < axis_num; i++) {
-    int64_t val = input_tensor_attr.vectorized_axis[i];
-    auto it = std::find(input_tensor_attr.axis.begin(), input_tensor_attr.axis.end(), val);
-    if (it == input_tensor_attr.axis.end()) {
-      return ge::FAILED;
-    }
-    indices.push_back(std::distance(input_tensor_attr.axis.begin(), it));
-    for (size_t group_idx = 0; group_idx < merge_axis.size(); group_idx++) {
-      auto axis_it = std::find(merge_axis[group_idx].begin(), merge_axis[group_idx].end(), val);
-      if (axis_it != merge_axis[group_idx].end()) {
-        merge_flags[i] = group_idx;
-      }
-    }
-  }
-  vector<string> shapeString = CreateShapeString(input_tensor_attr, graph, indices);
-  std::string dims_str = "const std::vector<int64_t> dims{";
-  for (size_t i = 0; i < indices.size(); i++) {
-    if (i == 0) {
-      dims_str += shapeString[i];
-      continue;
-    }
-    if(merge_flags[i] != -1 && merge_flags[i] == merge_flags[i - 1]) {
-      dims_str += " * ";
-    } else {
-      dims_str += ", ";
-    }
-    dims_str += shapeString[i];
-  }
-  dims_str += "};\nge::Shape srcShape{dims};\n";
-  shape_code = std::move(dims_str);
-  return ge::SUCCESS;
-}
-
 ge::Status CreateFaAscGraphWithAllModelInfos(const ge::char_t *tiling_data_name, const ge::char_t *algorithm_type,
                                              ge::AscGraph &graph, FusedParsedScheduleResult &all_model_infos,
                                              std::map<std::string, std::string> &options) {
@@ -756,25 +693,6 @@ TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0123ApiTiling) {
   graphs.emplace_back(graph);
   const auto &tiling_data_name = graph.GetName() + "TilingData";
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::PARAM_INVALID);
-}
-
-TEST_F(TestGenModelInfo, ModelInfoParserForTranspose2301ApiTiling) {
-  std::string json_info;
-  std::vector<ge::AscGraph> graphs;
-  TilingModelInfo model_info_list;
-  ge::AscGraph graph("graph");
-  ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph, {2, 3, 0, 1}), ge::SUCCESS);
-  graphs.emplace_back(graph);
-  const auto &tiling_data_name = graph.GetName() + "TilingData";
-  string shape_code;
-  PermuteParam permute_param;
-  Permutation perm = {2,3,0,1};
-  auto it = PERMUTATION_TABLE.find(perm);
-  permute_param = it->second;
-  auto transpose_node = graph.FindNode("transpose");
-  ge::AscTensorAttr input_tensor_attr = transpose_node->inputs[0].attr;
-  auto status = GenSrcShapeCode(input_tensor_attr, graph, shape_code, permute_param);
-  EXPECT_EQ(status, ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, ModelInfoParserForFlashSoftmaxApiTiling) {

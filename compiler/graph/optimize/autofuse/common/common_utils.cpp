@@ -345,4 +345,17 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t>
   return false;
 }
 
+std::string FormatExpression(const std::string &expression) {
+  GE_ASSERT_TRUE(!expression.empty(), "Check expression failed, expression is empty!");
+  std::string formatted_expression;
+  if (expression.front() != '(') {
+    formatted_expression = "tiling_data.get_" + expression + "()";
+  } else {
+    const std::string sub_expression = expression.substr(1U, expression.size() - 2U);
+    const std::regex symbol_regex(R"(([a-zA-Z][a-zA-Z0-9]*))");
+    formatted_expression = std::regex_replace(sub_expression, symbol_regex, "tiling_data.get_$1()");
+  }
+  return formatted_expression;
+}
+
 }
