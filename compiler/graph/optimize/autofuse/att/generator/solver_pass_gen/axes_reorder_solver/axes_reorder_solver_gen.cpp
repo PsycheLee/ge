@@ -800,8 +800,9 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   std::string filed_name = tiling_data_sub_group_item_name_;
   code += "    auto tiling_data_tmp = solver.GetTilingDataList();\n";
   code += "    double costValue = DBL_MAX;\n";
-  code += "    AutofuseTilingData bestTilingData{};\n";
+  code += "    AutofuseTilingData best_tiling_data = *autofuse_tiling_data;\n";
   code += "    std::cerr << \" solver num: \" << tiling_data_tmp.size() << std::endl;\n";
+  code += "    std::vector<AutofuseTilingDataPerf> sub_tiling_data_list;\n";
   code += "    for (const auto &item : tiling_data_tmp) {\n";
   code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
   for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
@@ -812,6 +813,35 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
             std::to_string(i + local_buffer_tiling_vars_.size()) + "]);\n";
   }
   code += "      GeneralTiling(new_auto_tiling);\n";
+  code += GenPgoSetMaxBlockDim();
+  code += "      double costValueTmp = DBL_MAX;\n";
+  if (!is_uniq_group_) {
+    code += "      autofuse_tiling_data->" + filed_name + " = new_auto_tiling;\n";
+  } else {
+    code += "      *autofuse_tiling_data = new_auto_tiling;\n";
+  }
+  code += "      AutofuseTilingDataPerf tiling_perf;\n";
+  code += "      tiling_perf.tiling_data = *autofuse_tiling_data;\n";
+  code += "      tiling_perf.best_perf = costValueTmp;\n";
+  code += "      sub_tiling_data_list.push_back(tiling_perf);\n";
+  code += "    }\n";
+  code +=
+  "    g_prof_batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
+  code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
+  code += "      tiling_data_list.push_back(tiling_perf);\n";
+  code += "      if (costValue > tiling_perf.best_perf) {\n";
+  code += "        best_tiling_data = tiling_perf.tiling_data;\n";
+  code += "        costValue = tiling_perf.best_perf;\n";
+  code += "      }\n";
+  code += "    }\n";
+  code += "    *autofuse_tiling_data = best_tiling_data;\n";
+  code += "    OP_LOGI(OP_NAME, \"Get best tiling data, cost time: %f\", costValue);\n";
+  code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());\n";
+  return code;
+}
+
+std::string AxesReorderSolverGen::GenPgoSetMaxBlockDim() {
+  std::string code;
   code += "      if (!block_dim_vec.empty()) {\n";
   code += "        uint32_t temp_block_dim = 0;\n";
   code += "        for (auto block_dim : block_dim_vec) {\n";
@@ -823,26 +853,6 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   code += "        }\n";
   code += "        autofuse_tiling_data->set_block_dim(temp_block_dim);\n";
   code += "      }\n";
-  code += "      double costValueTmp = DBL_MAX;\n";
-  if (!is_uniq_group_) {
-    code += "      autofuse_tiling_data->" + filed_name + " = new_auto_tiling;\n";
-  } else {
-    code += "      *autofuse_tiling_data = new_auto_tiling;\n";
-  }
-  code +=
-      "      g_prof_callback(" + input_output_call_ + "stream, workspaceSize, autofuse_tiling_data, &costValueTmp);\n";
-  code += "      AutofuseTilingDataPerf tiling_perf;\n";
-  code += "      tiling_perf.tiling_data = *autofuse_tiling_data;\n";
-  code += "      tiling_perf.best_perf = costValueTmp;\n";
-  code += "      tiling_data_list.push_back(tiling_perf);\n";
-  code += "      if (costValue >= costValueTmp) {\n";
-  code += "        bestTilingData = *autofuse_tiling_data;\n";
-  code += "        costValue = costValueTmp;\n";
-  code += "      }\n";
-  code += "    }\n";
-  code += "    *autofuse_tiling_data = bestTilingData;\n";
-  code += "    OP_LOGI(OP_NAME, \"Get best tiling data, cost time: %f\", costValue);\n";
-  code += "    OP_LOGI(OP_NAME, \"tiling_data_list %d\", tiling_data_list.size());\n";
   return code;
 }
 

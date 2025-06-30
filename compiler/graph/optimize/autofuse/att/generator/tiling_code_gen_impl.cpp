@@ -523,6 +523,9 @@
       tiling_data_.AddLine("typedef long int (*ProfilingCallback)(" + GenLaunchLikeInputOutputDef());
       tiling_data_.AddLine("void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);");
       tiling_data_.AddLine("static ProfilingCallback g_prof_callback = nullptr;");
+      tiling_data_.AddLine("typedef long int (*ProfilingBatchCallback)(" + GenLaunchLikeInputOutputDef());
+      tiling_data_.AddLine("void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);");
+      tiling_data_.AddLine("static ProfilingBatchCallback g_prof_batch_callback = nullptr;");
    }
    GE_ASSERT_SUCCESS(GenExternFuncDef(), "Generate extern func definition failed.");
    tiling_data_.AddLine("} // namespace optiling");

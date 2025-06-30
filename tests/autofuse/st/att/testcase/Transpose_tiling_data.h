@@ -101,6 +101,9 @@ struct AutofuseTilingDataPerf {
 typedef long int (*ProfilingCallback)(
 void* stream, uint32_t workspaceSize, AutofuseTilingData* tiling_data, double* cost_time);
 static ProfilingCallback g_prof_callback = nullptr;
+typedef long int (*ProfilingBatchCallback)(
+  void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf>* profiles);
+  static ProfilingBatchCallback g_prof_batch_callback = nullptr;
 bool GetTiling(graph_normalTilingData &tiling_data, int32_t tilingCaseId = -1);
 }  // namespace optiling
 #endif

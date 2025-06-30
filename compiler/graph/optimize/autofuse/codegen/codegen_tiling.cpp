@@ -355,7 +355,9 @@ std::string TilingLib::GenPgoTilingSearch(const ascir::FusedScheduledResult& fus
   ss << tiling << "* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
   ss << " ResLimit *res_limit = nullptr, ";
   ss << PGOSearchFuncInputOutputDef(fused_schedule_result);
-  ss << "void* stream=nullptr, ProfilingCallback prof_callback=nullptr)" << std::endl;
+  ss << "void* stream=nullptr, ProfilingCallback prof_callback=nullptr, ProfilingBatchCallback "
+        "prof_batch_callback=nullptr)"
+     << std::endl;
   ss << "{" << std::endl;
 
   ss << " const ResLimit *limit = (res_limit == nullptr) ? &g_no_limit_res : res_limit;" << std::endl;
@@ -373,6 +375,7 @@ std::string TilingLib::GenPgoTilingSearch(const ascir::FusedScheduledResult& fus
   ss << shape_dim_use.str();
   ss << "tiling, workspaceSize, blockDim, res_limit);" << std::endl;
   ss << "  g_prof_callback = prof_callback;" << std::endl;
+  ss << "  g_prof_batch_callback = prof_batch_callback;" << std::endl;
   ss << "  g_prof_callback(";
   ss << PGOSearchFuncInputOutputCall(fused_schedule_result);
   ss << "stream, *workspaceSize, tiling, &best_perf);" << std::endl;
@@ -873,12 +876,17 @@ std::string TilingLib::PGOProfilingCallbackDef(const ascir::FusedScheduledResult
                                                const std::string tiling) const {
   std::stringstream ss;
 
+  ss << "#include <cfloat>" << std::endl;
+  ss << "#include <vector>" << std::endl;
+  ss << std::endl;
   ss << "typedef long int (*ProfilingCallback)(";
   ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
   ss << "void* stream, uint32_t workspaceSize, " << tiling << "* tiling_data, double* cost_time);" << std::endl;
   ss << "static ProfilingCallback g_prof_callback = nullptr;" << std::endl;
-  ss << std::endl;
-  ss << "#include <cfloat>" << std::endl;
+  ss << "typedef long int (*ProfilingBatchCallback)(";
+  ss << PGOSearchFuncInputOutputCallBackDef(fused_schedule_result);
+  ss << "void* stream, uint32_t workspaceSize, std::vector<AutofuseTilingDataPerf> *profiles);" << std::endl;
+  ss << "static ProfilingBatchCallback g_prof_batch_callback = nullptr;" << std::endl;
   ss << std::endl;
 
   return ss.str();
