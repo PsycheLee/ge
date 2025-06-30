@@ -1421,6 +1421,8 @@ Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const N
     input_desc->SetShape(node1_input_desc->GetShape());
     input_desc->SetDataType(node1_input_desc->GetDataType());
     input_desc->SetOriginDataType(node1_input_desc->GetOriginDataType());
+    input_desc->SetFormat(node1_input_desc->GetFormat());
+    input_desc->SetOriginFormat(node1_input_desc->GetOriginFormat());
     *input_attr = *node1_attr;
   }
   for (; input_idx < node2_input_map.size(); input_idx++) {
@@ -1441,6 +1443,8 @@ Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const N
     input_desc->SetShape(node2_input_desc->GetShape());
     input_desc->SetDataType(node2_input_desc->GetDataType());
     input_desc->SetOriginDataType(node2_input_desc->GetOriginDataType());
+    input_desc->SetFormat(node2_input_desc->GetFormat());
+    input_desc->SetOriginFormat(node2_input_desc->GetOriginFormat());
     *input_attr = *node2_attr;
   }
   return SUCCESS;
@@ -1468,6 +1472,8 @@ Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const 
     output_desc->SetShape(node1_output_desc->GetShape());
     output_desc->SetDataType(node1_output_desc->GetDataType());
     output_desc->SetOriginDataType(node1_output_desc->GetOriginDataType());
+    output_desc->SetFormat(node1_output_desc->GetFormat());
+    output_desc->SetOriginFormat(node1_output_desc->GetOriginFormat());
     *output_attr = *node1_attr;
   }
   for (; output_idx < node2_output_map.size(); output_idx++) {
@@ -1488,6 +1494,8 @@ Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const 
     output_desc->SetShape(node2_output_desc->GetShape());
     output_desc->SetDataType(node2_output_desc->GetDataType());
     output_desc->SetOriginDataType(node2_output_desc->GetOriginDataType());
+    output_desc->SetFormat(node2_output_desc->GetFormat());
+    output_desc->SetOriginFormat(node2_output_desc->GetOriginFormat());
     *output_attr = *node2_attr;
   }
   return SUCCESS;

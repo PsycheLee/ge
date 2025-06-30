@@ -2137,6 +2137,22 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
   auto node2 = graph->FindNode("BroadcastAbsAfterBroadcast");
   ASSERT_NE(node2, nullptr);
 
+  { // 测试format传递
+    auto node1_op_desc = node1->GetOpDescBarePtr();
+    const auto node1_input_desc0 = node1_op_desc->MutableInputDesc(0);
+    auto node1_attr0 = node1_input_desc0->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    const auto node1_input_desc1 = node1_op_desc->MutableInputDesc(1);
+    auto node1_attr1 = node1_input_desc1->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    node1_input_desc0->SetFormat(FORMAT_NC1HWC0);
+    node1_input_desc0->SetOriginFormat(FORMAT_NHWC);
+    node1_input_desc1->SetFormat(FORMAT_NHWC);
+    node1_input_desc1->SetOriginFormat(FORMAT_NC1HWC0);
+    auto node2_op_desc = node2->GetOpDescBarePtr();
+    auto node2_output_desc = node2_op_desc->MutableOutputDesc(0);
+    node2_output_desc->SetFormat(FORMAT_NHWC);
+    node2_output_desc->SetOriginFormat(FORMAT_NHWC);
+  }
+
   ASSERT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
   AscBackendFusionDecider decider;
   ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
@@ -2144,6 +2160,21 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge7_Ok) {
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
+
+  { // 测试format传递
+    auto fused_node_op_desc = fused_node->GetOpDescBarePtr();
+    const auto fused_node_input_desc0 = fused_node_op_desc->MutableInputDesc(0);
+    auto fused_node_attr0 = fused_node_input_desc0->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    const auto fused_node_input_desc1 = fused_node_op_desc->MutableInputDesc(1);
+    auto fused_node_attr1 = fused_node_input_desc1->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    ASSERT_EQ(fused_node_input_desc0->GetFormat(), FORMAT_NC1HWC0);
+    ASSERT_EQ(fused_node_input_desc0->GetOriginFormat(), FORMAT_NHWC);
+    ASSERT_EQ(fused_node_input_desc1->GetFormat(), FORMAT_NHWC);
+    ASSERT_EQ(fused_node_input_desc1->GetOriginFormat(), FORMAT_NC1HWC0);
+    auto fused_node_output_desc = fused_node_op_desc->MutableOutputDesc(0);
+    ASSERT_EQ(fused_node_output_desc->GetFormat(), FORMAT_NHWC);
+    ASSERT_EQ(fused_node_output_desc->GetOriginFormat(), FORMAT_NHWC);
+  }
 
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
