@@ -223,6 +223,15 @@ ge::Allocator *MemoryAllocator::GetAllocator(const uint32_t device_id) {
 void MemoryAllocator::ReleaseResource(const uint32_t device_id) {
   GELOGI("ReleaseResource success memory_type = %u device_id =%u.", memory_type_, device_id);
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
+  // free memory
+  for (auto &it_map : deviceid_2_memory_bases_map_) {
+    for (auto &it : it_map.second) {
+      if (FreeMemory(it.second.memory_addr, it_map.first) != ge::SUCCESS) {
+        GELOGW("Finalize: FreeMemory failed");
+      }
+    }
+    it_map.second.clear();
+  }
   device_to_allocator_.clear();
   mem_addr_to_block_addr_.clear();
 }
