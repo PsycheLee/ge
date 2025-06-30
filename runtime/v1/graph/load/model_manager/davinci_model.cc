@@ -1606,7 +1606,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   PrintHcclOps(hccl_ops);
   GE_CHK_STATUS_RET(SetDataDumperArgs(compute_graph, variable_by_name), "[Set][DataDumperArgs] failed, graph: %s",
                     compute_graph->GetName().c_str());
-  GE_TIMESTAMP_CALLNUM_EVENT_END(InitTbeHandle, "GraphLoader::InitTbeHandle.");
+  GE_TIMESTAMP_CALLNUM_EVENT_END(InitTbeHandle, "GraphLoader::InitTbeHandle");
   GE_TIMESTAMP_EVENT_END(InitNodes, "DavinciModel::InitNodes");
   return SUCCESS;
 }
