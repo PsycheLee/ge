@@ -44,20 +44,62 @@ protected:
  */
 TEST_F(CalcLogicalNotTmpSizeTest, CalcLogicalNotTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-    ge::SizeVar s0(ge::Symbol("s0"));
-    ge::SizeVar s1(ge::Symbol("s1"));
-    ge::SizeVar s2(ge::Symbol("s2"));
-
-    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
-
     ge::AscGraph graph("test");
-    ge::ascir_op::Data x("x", graph);
-    std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::LogicalNot logical_not("logical_not");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    logical_not.x = load1.y;
+    logical_not.attr.sched.axis = {z0.id, zo_s_0.id};
+    logical_not.y.dtype = ge::DT_FLOAT;
+    *logical_not.y.axis = {z0.id, zo_s_0.id};
+    *logical_not.y.repeats = {s0, s1};
+    *logical_not.y.strides = {s1, Symbol(1)};
+
+    store.x = logical_not.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("logical_not");
+    node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLogicalNotTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(2) * s1 * s0 + ge::Symbol(32), ge::Symbol(65312)));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir
