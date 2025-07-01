@@ -18,61 +18,20 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
                                   const AscendC::LocalTensor<T> &src_min, const AscendC::LocalTensor<T> &src_max, 
                                   const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
 {
-    const int maxTmpSize = (tmp_buf.GetSize() - calCount / 8) / sizeof(T);
-    BinaryRepeatParams repeatParams = {1, 1, 1, 8, 8, 8};
-    constexpr auto repeatSize = 256 / sizeof(T);
-    if (maxTmpSize >= calCount) {
-        auto tmp0 = tmp_buf[0];
-        auto tmp1 = tmp_buf[(calCount / 8 + 31) / 32 * 32].ReinterpretCast<T>();
-        auto repeatTime = calCount / repeatSize;
-        auto tailSize = calCount % repeatSize;
-        AscendC::Compare(tmp0, src_x, src_min, CMPMODE::GT, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        AscendC::Select(tmp1, tmp0, src_x, src_min, SELMODE::VSEL_TENSOR_TENSOR_MODE, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        AscendC::Compare(tmp0, tmp1, src_max, CMPMODE::LT, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        AscendC::Select(dst, tmp0, tmp1, src_max, SELMODE::VSEL_TENSOR_TENSOR_MODE, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        if (tailSize != 0) {
-            AscendC::Compare(tmp0, src_x[repeatTime * repeatSize], src_min[repeatTime * repeatSize], CMPMODE::GT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(tmp1, tmp0, src_x[repeatTime * repeatSize], src_min[repeatTime * repeatSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Compare(tmp0, tmp1, src_max[repeatTime * repeatSize], CMPMODE::LT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[repeatTime * repeatSize], tmp0, tmp1, src_max[repeatTime * repeatSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
-    } else {
-        const int maxTmpSize = (tmp_buf.GetSize() * 8 / (1 + sizeof(T) * 8));
-        const int repeatTime = calCount / repeatSize;
-        const int maxRepeatTime = maxTmpSize / repeatSize;
-        const int loopTime = (repeatTime + maxRepeatTime - 1) / maxRepeatTime;
-        const int loopSize = (repeatTime / loopTime) * repeatSize;
-        const int tailSize = calCount % repeatSize;
-        auto tmp0 = tmp_buf[0];
-        auto tmp1 = tmp_buf[(loopSize / 8 + 31) / 32 * 32].ReinterpretCast<T>();
-        for (int i = 0;i < loopTime;i++) {
-            AscendC::Compare(tmp0, src_x[loopSize * i], src_min[loopSize * i], CMPMODE::GT, loopSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(tmp1, tmp0, src_x[loopSize * i], src_min[loopSize * i], SELMODE::VSEL_TENSOR_TENSOR_MODE, loopSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Compare(tmp0, tmp1, src_max[loopSize * i], CMPMODE::LT, loopSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopSize * i], tmp0, tmp1, src_max[loopSize * i], SELMODE::VSEL_TENSOR_TENSOR_MODE, loopSize);
-            PipeBarrier<PIPE_V>();
-        }
-        if (tailSize != 0) {
-            AscendC::Compare(tmp0, src_x[loopTime * loopSize], src_min[loopTime * loopSize], CMPMODE::GT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(tmp1, tmp0, src_x[loopTime * loopSize], src_min[loopTime * loopSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Compare(tmp0, tmp1, src_max[loopTime * loopSize], CMPMODE::LT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopTime * loopSize], tmp0, tmp1, src_max[loopTime * loopSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
+    const uint32_t max_rpt_cnt = KernelUtils::MaxRptSize<T>();
+    const uint32_t loop_cnt = calCount / max_rpt_cnt;
+    uint32_t offset = 0;
+    for (uint32_t loop = 0; loop < loop_cnt; loop++) {
+        AscendC::Min(dst[offset], src_x[offset], src_max[offset], max_rpt_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Max(dst[offset], dst[offset], src_min[offset], max_rpt_cnt);
+        offset += max_rpt_cnt;
+    }
+    const uint32_t tail_cnt = calCount - offset;
+    if (tail_cnt != 0) {
+        AscendC::Min(dst[offset], src_x[offset], src_max[offset], tail_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Max(dst[offset], dst[offset], src_min[offset], tail_cnt);
     }
 }
 
@@ -116,52 +75,20 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
                                   const AscendC::LocalTensor<T> &src_min, const T &src_max, 
                                   const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
 {
-    constexpr auto minSize = sizeof(T) * 32;
-    const auto maxTmpSize = (tmp_buf.GetSize() - minSize - calCount / 8) / sizeof(T);
-    BinaryRepeatParams repeatParams = {1, 1, 1, 8, 8, 8};
-    constexpr auto repeatSize = 256 / sizeof(T);
-    const auto calsize = (calCount * sizeof(T) + 31) / 32 * 32;
-    if (maxTmpSize * sizeof(T) >= calsize) {
-        auto repeatTime = calCount / repeatSize;
-        auto tailSize = calCount % repeatSize;
-        auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[calsize];
-        auto sharedTmpBuffer = tmp_buf[calsize + (calCount / 8 + 31) / 32 * 32];
-        AscendC::ClampMax(tmp0, src_x, sharedTmpBuffer, src_max, calCount);
-        AscendC::Compare(tmp1, tmp0, src_min, CMPMODE::GT, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        AscendC::Select(dst, tmp1, tmp0, src_min, SELMODE::VSEL_TENSOR_TENSOR_MODE, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        if (tailSize != 0) {
-            AscendC::Compare(tmp1, tmp0[repeatTime * repeatSize], src_min[repeatTime * repeatSize], CMPMODE::GT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[repeatTime * repeatSize], tmp1, tmp0[repeatTime * repeatSize], src_min[repeatTime * repeatSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
-    } else {
-        const int repeatTime = calCount / repeatSize;
-        const int tailSize = calCount % repeatSize;
-        const int maxRepeatTime = maxTmpSize / repeatSize;
-        const int loopTime = (repeatTime + maxRepeatTime - 1) / maxRepeatTime;
-        const int loopSize = (repeatTime / loopTime) * repeatSize;
-
-        auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[loopSize * sizeof(T)];
-        auto sharedTmpBuffer = tmp_buf[loopSize * sizeof(T) + (loopSize / 8 + 31) / 32 * 32];
-        for (int i = 0;i < loopTime;i++) {
-            AscendC::ClampMax(tmp0, src_x[loopSize * i], sharedTmpBuffer, src_max, loopSize);
-            AscendC::Compare(tmp1, tmp0, src_min[loopSize * i], CMPMODE::GT, loopSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopSize * i], tmp1, src_x[loopSize * i], src_min[loopSize * i], SELMODE::VSEL_TENSOR_TENSOR_MODE, loopSize);
-            PipeBarrier<PIPE_V>();
-        }
-        if (tailSize != 0) {
-            AscendC::ClampMax(tmp0, src_x[loopTime * loopSize], sharedTmpBuffer, src_max, tailSize);
-            AscendC::Compare(tmp1, tmp0, src_min[loopTime * loopSize], CMPMODE::GT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopTime * loopSize], tmp1, tmp0, src_min[loopTime * loopSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
+    const uint32_t max_rpt_cnt = KernelUtils::MaxRptSize<T>();
+    const uint32_t loop_cnt = calCount / max_rpt_cnt;
+    uint32_t offset = 0;
+    for (uint32_t loop = 0; loop < loop_cnt; loop++) {
+        AscendC::Mins(dst[offset], src_x[offset], src_max, max_rpt_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Max(dst[offset], dst[offset], src_min[offset], max_rpt_cnt);
+        offset += max_rpt_cnt;
+    }
+    const uint32_t tail_cnt = calCount - offset;
+    if (tail_cnt != 0) {
+        AscendC::Mins(dst[offset], src_x[offset], src_max, tail_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Max(dst[offset], dst[offset], src_min[offset], tail_cnt);
     }
 }
 
@@ -171,52 +98,20 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
                                   const T &src_min, const AscendC::LocalTensor<T> &src_max, 
                                   const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
 {
-    constexpr auto minSize = sizeof(T) * 32;
-    const auto maxTmpSize = (tmp_buf.GetSize() - minSize - calCount / 8) / sizeof(T);
-    BinaryRepeatParams repeatParams = {1, 1, 1, 8, 8, 8};
-    constexpr auto repeatSize = 256 / sizeof(T);
-    const auto calsize = (calCount * sizeof(T) + 31) / 32 * 32;
-    if (maxTmpSize * sizeof(T) >= calsize) {
-        auto repeatTime = calCount / repeatSize;
-        auto tailSize = calCount % repeatSize;
-        auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[calsize];
-        auto sharedTmpBuffer = tmp_buf[calsize + (calCount / 8 + 31) / 32 * 32];
-        AscendC::ClampMin(tmp0, src_x, sharedTmpBuffer, src_min, calCount);
-        AscendC::Compare(tmp1, tmp0, src_max, CMPMODE::LT, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        AscendC::Select(dst, tmp1, tmp0, src_max, SELMODE::VSEL_TENSOR_TENSOR_MODE, repeatTime * repeatSize);
-        PipeBarrier<PIPE_V>();
-        if (tailSize != 0) {
-            AscendC::Compare(tmp1, tmp0[repeatTime * repeatSize], src_max[repeatTime * repeatSize], CMPMODE::LT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[repeatTime * repeatSize], tmp1, tmp0[repeatTime * repeatSize], src_max[repeatTime * repeatSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
-    } else {
-        const int repeatTime = calCount / repeatSize;
-        const int tailSize = calCount % repeatSize;
-        const int maxRepeatTime = maxTmpSize / repeatSize;
-        const int loopTime = (repeatTime + maxRepeatTime - 1) / maxRepeatTime;
-        const int loopSize = (repeatTime / loopTime) * repeatSize;
-
-        auto tmp0 = tmp_buf[0].ReinterpretCast<T>();
-        auto tmp1 = tmp_buf[loopSize * sizeof(T)];
-        auto sharedTmpBuffer = tmp_buf[loopSize * sizeof(T) + (loopSize / 8 + 31) / 32 * 32];
-        for (int i = 0;i < loopTime;i++) {
-            AscendC::ClampMin(tmp0, src_x[loopSize * i], sharedTmpBuffer, src_min, loopSize);
-            AscendC::Compare(tmp1, tmp0, src_max[loopSize * i], CMPMODE::LT, loopSize);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopSize * i], tmp1, src_x[loopSize * i], src_max[loopSize * i], SELMODE::VSEL_TENSOR_TENSOR_MODE, loopSize);
-            PipeBarrier<PIPE_V>();
-        }
-        if (tailSize != 0) {
-            AscendC::ClampMin(tmp0, src_x[loopTime * loopSize], sharedTmpBuffer, src_min, tailSize);
-            AscendC::Compare(tmp1, tmp0, src_max[loopTime * loopSize], CMPMODE::LT, tailSize, 1, repeatParams);
-            PipeBarrier<PIPE_V>();
-            AscendC::Select(dst[loopTime * loopSize], tmp1, tmp0, src_max[loopTime * loopSize], SELMODE::VSEL_TENSOR_TENSOR_MODE, tailSize);
-            PipeBarrier<PIPE_V>();
-        }
+    const uint32_t max_rpt_cnt = KernelUtils::MaxRptSize<T>();
+    const uint32_t loop_cnt = calCount / max_rpt_cnt;
+    uint32_t offset = 0;
+    for (uint32_t loop = 0; loop < loop_cnt; loop++) {
+        AscendC::Min(dst[offset], src_x[offset], src_max[offset], max_rpt_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Maxs(dst[offset], dst[offset], src_min, max_rpt_cnt);
+        offset += max_rpt_cnt;
+    }
+    const uint32_t tail_cnt = calCount - offset;
+    if (tail_cnt != 0) {
+        AscendC::Min(dst[offset], src_x[offset], src_max[offset], tail_cnt);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::Maxs(dst[offset], dst[offset], src_min, tail_cnt);
     }
 }
 

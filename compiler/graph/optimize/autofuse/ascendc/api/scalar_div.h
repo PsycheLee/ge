@@ -9,18 +9,25 @@ inline __aicore__ void Divs(const LocalTensor<T>& dst, const LocalTensor<T>& src
   LocalTensor<T> tmp = tmp_buf.template ReinterpretCast<T>();
   Duplicate(tmp, constant_x, one_blk_num);
   PipeBarrier<PIPE_V>();
-  uint32_t repeat_times = calc_cnt / one_blk_num;
-  BinaryRepeatParams binary_param(1, 1, 0, 1, 1, 0);
+  BinaryRepeatParams binary_param(1, 1, 0, 8, 8, 0);
+  if constexpr (!IS_SCALAR_LATTER) {
+    binary_param.src0BlkStride = 0;
+    binary_param.src1BlkStride = 1;
+    binary_param.src0RepStride = 0;
+    binary_param.src1RepStride = 8;
+  }
+  const uint32_t one_rpt_num = KernelUtils::RptSize<T>();
+  const uint32_t repeat_times = calc_cnt / one_rpt_num;
   uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_NUM;
   SetMaskNorm();
-  AscendC::SetVectorMask<T, MaskMode::NORMAL>(one_blk_num);
+  AscendC::SetVectorMask<T, MaskMode::NORMAL>(one_rpt_num);
   for (uint32_t idx = 0; idx < max_rpt_loop_cnt; idx++) {
     if constexpr (IS_SCALAR_LATTER) {
       AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
     } else {
       AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
     }
-    calc_size += MAX_REPEAT_NUM * one_blk_num;
+    calc_size += MAX_REPEAT_NUM * one_rpt_num;
   }
   uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_NUM;
   if (remain_rpt_times != 0) {
@@ -29,7 +36,7 @@ inline __aicore__ void Divs(const LocalTensor<T>& dst, const LocalTensor<T>& src
     } else {
       AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, remain_rpt_times, binary_param);
     }
-    calc_size += remain_rpt_times * one_blk_num;
+    calc_size += remain_rpt_times * one_rpt_num;
   }
   uint32_t calc_tail = calc_cnt - calc_size;
   if (calc_tail != 0) {

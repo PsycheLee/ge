@@ -278,6 +278,30 @@ inline __aicore__ void BroadcastWithStride(const LocalTensor<T> &dst, const Loca
 }
 
 template <typename T>
+inline __aicore__ void BroadcastMiddleDimWithCopy(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+    const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
+    const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
+  const uint32_t max_rpt_cnt = dst_m / MAX_REPEAT_NUM;
+  uint32_t calc_size = 0;
+  const uint32_t dst_inner_offset = dst_k * dst_z;
+  AscendC::SetMaskCount();
+  AscendC::SetVectorMask<T, MaskMode::COUNTER>(dst_inner_offset);
+  const uint16_t dst_rpt_stride = dst_inner_offset * sizeof(T) / ONE_BLK_SIZE;
+  const uint32_t max_rpt_calc_num = dst_inner_offset * MAX_REPEAT_NUM;
+  AscendC::CopyRepeatParams repeat_params {1, 0, dst_rpt_stride, 1};
+  for (uint32_t idx = 0; idx < max_rpt_cnt; idx++) {
+    AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, MAX_REPEAT_NUM, repeat_params);
+    calc_size += max_rpt_calc_num;
+  }
+  uint32_t tail_rpt_times = dst_m - max_rpt_cnt * MAX_REPEAT_NUM;
+  if (tail_rpt_times != 0) {
+    AscendC::Copy<T, false>(dst[calc_size], src, MASK_PLACEHOLDER, tail_rpt_times, repeat_params);
+  }
+  AscendC::SetMaskNorm();
+  AscendC::ResetMask();
+}
+
+template <typename T>
 inline __aicore__ void BroadcastCommon(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
     const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
     const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
@@ -299,8 +323,12 @@ inline __aicore__ void BroadcastCommon(const LocalTensor<T> &dst, const LocalTen
         AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
       }
     } else {  // (A,1,C) -> (A,B,C)
-      for (int i = 0; i < src_m; i++) {
-        BroadcastMiddleDim(dst[i * dst_inner_offset], src[i * src_z], src_k, src_z, 0,  dst_k, dst_z, 0, tmp_buf);
+      if (dst_z <= KernelUtils::BlkSize<T>()) {
+        BroadcastMiddleDimWithCopy(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf);
+      } else {
+        for (int i = 0; i < src_m; i++) {
+          BroadcastMiddleDim(dst[i * dst_inner_offset], src[i * src_z], src_k, src_z, 0,  dst_k, dst_z, 0, tmp_buf);
+        }
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
