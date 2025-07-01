@@ -115,7 +115,7 @@ bool ScheduleUtils::IsContinuesStrides(const std::vector<ge::Expression> &repeat
     }
     is_first_non_zero = false;
     // 非0时，应该等于累积
-    if (strides[i] != size_product) {
+    if (ge::SymbolicUtils::StaticCheckEq(strides[i], size_product) != ge::TriBool::kTrue) {
       return false;
     }
     size_product = size_product * repeats[i];
@@ -127,6 +127,31 @@ bool ScheduleUtils::IsContinuesVecStrides(const ascir::NodeView &node) {
   std::vector<ge::Expression> vec_repeats;
   GE_WARN_ASSERT(GetNodeOutVectorRepeats(node, vec_repeats) == ge::SUCCESS);
   return IsContinuesStrides(vec_repeats, node->outputs[0].attr.vectorized_strides);
+}
+
+bool ScheduleUtils::IsVectorizedAxisContinuousInGM(const ge::AscTensorAttr &output_tensor) {
+  auto &axis = output_tensor.axis;
+  auto &repeats = output_tensor.repeats;
+  auto &strides = output_tensor.strides;
+  GE_ASSERT_TRUE(axis.size() == repeats.size(), "axis size:[%zu] mis match with repeat size:[%zu].", axis.size(),
+                 repeats.size());
+  GE_ASSERT_TRUE(axis.size() == strides.size(), "axis size:[%zu] mis match with repeat size:[%zu].", axis.size(),
+                 strides.size());
+  std::map<int64_t, ge::Expression> id_2_repeat_map;
+  std::map<int64_t, ge::Expression> id_2_stride_map;
+  for (size_t i = 0UL; i < axis.size(); ++i) {
+    id_2_repeat_map[axis[i]] = repeats[i];
+    id_2_stride_map[axis[i]] = strides[i];
+  }
+
+  std::vector<ge::Expression> vectorized_axis_repeats;
+  std::vector<ge::Expression> vectorized_axis_strides;
+  for (const auto &axis_id : output_tensor.vectorized_axis) {
+    GE_ASSERT_TRUE(id_2_repeat_map.find(axis_id) != id_2_repeat_map.end(), "Not found axis=%ld", axis_id);
+    vectorized_axis_repeats.push_back(id_2_repeat_map[axis_id]);
+    vectorized_axis_strides.push_back(id_2_stride_map[axis_id]);
+  }
+  return IsContinuesStrides(vectorized_axis_repeats, vectorized_axis_strides);
 }
 
 bool ScheduleUtils::IsLastAxisSliceLoad(const ge::AscNodePtr &node) {

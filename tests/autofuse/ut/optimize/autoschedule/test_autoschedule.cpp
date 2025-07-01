@@ -1850,9 +1850,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
   auto [z_block_out, z_block_in] = except_graph.BlockSplit(block_axis->id);
 
   vector<AxisId> vectorize_axis = {z_ub_in->id, output->attr.sched.axis[2]};
-  vector<ge::Expression> vectorized_strides{One, One};
-  auto size = ge::GetSizeByDataType((ge::DataType)output->inputs[0].attr.dtype);
-  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(vectorize_axis[1])->size, 32 / size);
+  vector<ge::Expression> vectorized_strides{graph.FindAxis(vectorize_axis[1])->size, One};
 
   for (auto n : except_graph.GetAllNodes()) {
     if (n->attr.api.type == ge::ApiType::kAPITypeBuffer) {

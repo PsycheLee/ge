@@ -459,8 +459,8 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
     GE_CHECK_NOTNULL(in_data_anchor);
     auto pre_node_out_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(pre_node_out_anchor);
-    GE_CHECK_NOTNULL(pre_node_out_anchor->GetOwnerNode());
     auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(pre_node_out_anchor->GetOwnerNode());
+    GE_CHECK_NOTNULL(pre_node);
     auto pre_node_out_index = static_cast<uint32_t>(pre_node_out_anchor->GetIdx());
     GE_CHK_BOOL_RET_STATUS(pre_node_out_index < pre_node->GetAllOutDataAnchorsSize(), ge::FAILED,
                            "Broadcast input node %s[%s] output data anchor size is %u, but out anchor index is %u",
@@ -493,15 +493,15 @@ Status Scheduler::DoScheduler() {
   GE_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
-  // TTODO 先只对concat开放, 后续陆续放开
-  if (ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeConcat)) {
+  GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
+  // TTODO reduce场景待梳理后开放
+  if (!ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce)) {
     GELOGD("Graph [%s] use new aligned func.", graph_.GetName().c_str());
     AlignmentHandler handler;
     GE_ASSERT_SUCCESS(handler.AlignVectorizedStrides(graph_));
   } else {
     GE_ASSERT_SUCCESS(AlignVectorizedStrides());
   }
-  GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   return ge::SUCCESS;
 }
 

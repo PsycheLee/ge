@@ -43,6 +43,7 @@ class AlignmentHandler {
   ge::Status ConcatAlignmentInferFunc(const ge::AscNodePtr &node);
   ge::Status EleWiseAlignmentInferFunc(const ge::AscNodePtr &node);
   ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node);
+  ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node);
 
   std::unordered_map<const ge::AscTensorAttr *, AlignmentType> tensor_to_align_type_;
   std::map<ge::ComputeType, AlignInferFunc> compute_type_to_infer_func_;

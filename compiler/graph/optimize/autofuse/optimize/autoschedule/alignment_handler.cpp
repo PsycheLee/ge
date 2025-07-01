@@ -29,6 +29,9 @@ void AlignmentHandler::InitAlignmentInferFunc() {
   compute_type_to_infer_func_[ge::ComputeType::kComputeLoad] = [this](const std::shared_ptr<ge::AscNode> &node) {
     return this->LoadAlignmentInferFunc(node);
   };
+  compute_type_to_infer_func_[ge::ComputeType::kComputeStore] = [this](const std::shared_ptr<ge::AscNode> &node) {
+    return this->StoreAlignmentInferFunc(node);
+  };
 }
 
 // 默认输入/输出按照最小支持的对齐方式对齐, 如果输入中存在不同对齐方式,需要提升
@@ -74,16 +77,16 @@ ge::Status AlignmentHandler::DefaultAlignmentInferFunc(const ge::AscNodePtr &nod
 // 尾轴离散,输出也是对齐的?
 ge::Status AlignmentHandler::BroadcastAlignmentInferFunc(const ge::AscNodePtr &node) {
   auto &output_attr = node->outputs[0].attr;
-  tensor_to_align_type_[&output_attr] = AlignmentType::kAligned;
   auto &input_attr = node->inputs[0].attr;
   auto iter = tensor_to_align_type_.find(&input_attr);
   // 输入是scalar,可以不需要对齐
   if (iter == tensor_to_align_type_.end()) {
+    tensor_to_align_type_[&output_attr] = AlignmentType::kUnAligned;
     return ge::SUCCESS;
   }
   GE_ASSERT_TRUE(input_attr.repeats.size() == output_attr.repeats.size());
   GE_ASSERT_TRUE(output_attr.axis.size() == output_attr.repeats.size());
-
+  tensor_to_align_type_[&output_attr] = AlignmentType::kAligned;
   bool found_brc_axis = false;
   for (int64_t axis_id : output_attr.vectorized_axis) {
     auto it = std::find(output_attr.axis.begin(), output_attr.axis.end(), axis_id);
@@ -101,6 +104,9 @@ ge::Status AlignmentHandler::BroadcastAlignmentInferFunc(const ge::AscNodePtr &n
                output_attr.repeats[distance] != ge::sym::kSymbolOne) {
       found_brc_axis = true;
     }
+  }
+  if (!found_brc_axis) {
+    tensor_to_align_type_[&output_attr] = iter->second;
   }
 
   return ge::SUCCESS;
@@ -127,11 +133,27 @@ ge::Status AlignmentHandler::EleWiseAlignmentInferFunc(const ge::AscNodePtr &nod
 
 ge::Status AlignmentHandler::LoadAlignmentInferFunc(const ge::AscNodePtr &node) {
   auto &output_attr = node->outputs[0].attr;
-  GE_ASSERT_TRUE(!output_attr.strides.empty());
-  tensor_to_align_type_[&output_attr] = AlignmentType::kUnAligned;
-  // api实现引入尾轴非连续
+  // 尾轴非连续,引入尾轴离散
   if (ScheduleUtils::IsLastAxisSliceLoad(node)) {
+    GELOGD("Node[%s] is last axis discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
     tensor_to_align_type_[&output_attr] = AlignmentType::kDiscontinuous;
+  } else if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr)) {
+    // vectorized_axis 在gm上非连续,需要尾轴对齐搬运
+    GELOGD("Node[%s] is discontinuous loading, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = AlignmentType::kAligned;
+  } else {
+    // vectorized_axis连续则可以连续搬运
+    tensor_to_align_type_[&output_attr] = AlignmentType::kUnAligned;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status AlignmentHandler::StoreAlignmentInferFunc(const ge::AscNodePtr &node) {
+  auto &output_attr = node->outputs[0].attr;
+  if (!ScheduleUtils::IsVectorizedAxisContinuousInGM(output_attr)) {
+    GELOGD("Node[%s] is discontinuous writing, input tensor needs to be aligned.", node->GetNamePtr());
+    tensor_to_align_type_[&output_attr] = AlignmentType::kAligned;
+    GE_ASSERT_SUCCESS(BackPropagateAlignment(node, AlignmentType::kAligned));
   }
   return ge::SUCCESS;
 }
@@ -154,7 +176,7 @@ ge::Status AlignmentHandler::AlignVectorizedStrides(const ascir::ImplGraph &impl
 }
 
 ge::Status AlignmentHandler::InferAlignmentForOneNode(const ge::AscNodePtr &node) {
-  if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
+  if (ScheduleUtils::IsBuffer(node)) {
     return ge::SUCCESS;
   }
   ge::ComputeType compute_type = node->attr.api.compute_type;

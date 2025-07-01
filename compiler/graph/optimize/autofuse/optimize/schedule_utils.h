@@ -285,6 +285,8 @@ class ScheduleUtils {
 
   static bool IsContinuesVecStrides(const ascir::NodeView &node);
 
+  static bool IsVectorizedAxisContinuousInGM(const ge::AscTensorAttr &output_tensor);
+
   static bool IsLastAxisSliceLoad(const ge::AscNodePtr &node);
 
   static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
