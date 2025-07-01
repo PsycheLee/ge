@@ -36,6 +36,12 @@ struct WhereInputParam {
   uint32_t size{};
   uint32_t x2_size{};
   uint32_t x3_size{};
+  // normal
+  uint32_t m{};
+  uint32_t y_stride{};
+  uint32_t x1_stride{};
+  uint32_t x2_stride{};
+  uint32_t x3_stride{};
 };
 
 class TestApiWhereUT : public testing::Test {
@@ -134,6 +140,122 @@ class TestApiWhereUT : public testing::Test {
 
     // 验证结果
     uint32_t diff_count = Valid(param);
+    EXPECT_EQ(diff_count, 0);
+  }
+// normal
+  template <typename T>
+  static void CreateNormalInput(WhereInputParam<T> &param) {
+    // 构造测试输入和预期结果
+    uint32_t y_align = (param.size * sizeof(T) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE;
+    uint32_t x1_align = (param.size * sizeof(uint8_t) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE;
+    uint32_t x2_align = (param.x2_size * sizeof(T) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE;
+    uint32_t x3_align = (param.x3_size * sizeof(T) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE;
+
+    param.y_stride = y_align / sizeof(T);
+    param.x1_stride = x1_align / sizeof(uint8_t);
+    param.x2_stride = x2_align / sizeof(T);
+    param.x3_stride = x3_align / sizeof(T);
+
+    param.y = (T *)AscendC::GmAlloc(y_align * param.m);
+    param.x1 = (uint8_t *)AscendC::GmAlloc(x1_align * param.m);
+    param.x2 = (T *)AscendC::GmAlloc(x2_align * param.m);
+    param.x3 = (T *)AscendC::GmAlloc(x3_align * param.m);
+    param.exp = (T *)AscendC::GmAlloc(y_align * param.m);
+    int mask_value_range = 2;
+    int input_value_range = 20000;
+    int input_offset = 2;
+    for (int k = 0; k < param.m; k++) {
+      for (int i = 0; i < param.size; i++) {
+        param.x1[k * param.x1_stride + i] = static_cast<uint8_t>(i % mask_value_range);
+        if (param.x2_size > 1) {
+          param.x2[k * param.x2_stride + i] = static_cast<T>((i + input_offset) % input_value_range);
+          if constexpr (std::is_same_v<T, int64_t>) {
+            param.x2[k * param.x2_stride + i] += 20000001;
+          }
+        } else if (i == 0) {
+          param.x2[k] = static_cast<T>((i + input_offset) % input_value_range);
+          if constexpr (std::is_same_v<T, int64_t>) {
+            param.x2[k] += 20000001;
+          }
+        }
+        if (param.x3_size > 1) {
+          param.x3[k * param.x3_stride + i] = static_cast<T>((i + input_offset) % input_value_range);
+          if constexpr (std::is_same_v<T, int64_t>) {
+            param.x3[k * param.x3_stride + i] += 20000001;
+          }
+        } else if (i == 0) {
+          param.x3[k] = static_cast<T>((i + input_offset) % input_value_range);
+          if constexpr (std::is_same_v<T, int64_t>) {
+            param.x3[k] += 20000001;
+          }
+        }
+        uint32_t x2_index = param.x2_size > 1 ? k * param.x2_stride + i : k;
+        uint32_t x3_index = param.x3_size > 1 ? k * param.x3_stride + i : k;
+        param.exp[k * param.y_stride + i] = param.x1[k * param.x1_stride + i] == 1 ? param.x2[x2_index] : param.x3[x3_index];
+      }
+    }
+  }
+
+  template <typename T>
+  static uint32_t NormalValid(WhereInputParam<T> &param) {
+    uint32_t diff_count = 0;
+    for (uint32_t k = 0; k < param.m; k++) {
+      for (uint32_t i = 0; i < param.size; i++) {
+        if (!DefaultCompare(param.y[k * param.y_stride + i], param.exp[k * param.y_stride + i])) {
+          diff_count++;
+        }
+      }
+    }
+    return diff_count;
+  }
+
+  template <typename T>
+  static void InvokeNormalKernel(WhereInputParam<T> &param) {
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, x2buf, x3buf, ybuf, tmp;
+    tpipe.InitBuffer(x1buf, sizeof(uint8_t) * param.x1_stride * param.m);
+    tpipe.InitBuffer(x2buf, sizeof(T) * param.x2_stride * param.m);
+    tpipe.InitBuffer(x3buf, sizeof(T) * param.x3_stride * param.m);
+    tpipe.InitBuffer(ybuf, sizeof(T) * param.y_stride * param.m);
+    tpipe.InitBuffer(tmp, TMP_UB_SIZE);
+
+    LocalTensor<uint8_t> l_x1 = x1buf.Get<uint8_t>();
+    LocalTensor<T> l_x2 = x2buf.Get<T>();
+    LocalTensor<T> l_x3 = x3buf.Get<T>();
+    LocalTensor<T> l_y = ybuf.Get<T>();
+    LocalTensor<uint8_t> l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb<uint8_t>(l_x1, param.x1, param.x1_stride * param.m);
+    GmToUb(l_x2, param.x2, param.x2_stride * param.m);
+    GmToUb(l_x3, param.x3, param.x3_stride * param.m);
+    GmToUb(l_y, param.y, param.y_stride * param.m);
+
+    // 场景4：src0 is not scalar, src1 is not scalar
+    Where<T, T, T, false, false>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
+                                   param.y_stride, param.x1_stride, param.x2_stride, l_tmp);
+
+    UbToGm(param.y, l_y, param.y_stride * param.m);
+  }
+
+  template <typename T>
+  static void WhereNormalTest(uint32_t m, uint32_t n, uint32_t x2_n = 0, uint32_t x3_n = 0) {
+    WhereInputParam<T> param{};
+    param.m = m;
+    param.size = n;
+    param.x2_size = x2_n == 0 ? n : x2_n;
+    param.x3_size = x3_n == 0 ? n : x3_n;
+
+    CreateNormalInput(param);
+
+    // 构造Api调用函数
+    auto kernel = [&param]() { InvokeNormalKernel<T>(param); };
+
+    // 调用kernel
+    AscendC::SetKernelMode(KernelMode::AIV_MODE);
+    ICPU_RUN_KF(kernel, 1);
+
+    // 验证结果
+    uint32_t diff_count = NormalValid(param);
     EXPECT_EQ(diff_count, 0);
   }
 };
@@ -384,5 +506,112 @@ TEST_F(TestApiWhereUT, Where_int16) {
   //   WhereTest<int16_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                       (ONE_BLK_SIZE - sizeof(int16_t))) /
   //                          sizeof(int16_t));
+}
+
+// 场景Normal
+TEST_F(TestApiWhereUT, Where_float_normal) {
+  WhereNormalTest<float>(1, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<float>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<float>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<float>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<float>(3, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<float>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<float>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<float>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<float>(15, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<float>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<float>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<float>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<float>(63, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<float>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<float>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<float>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+}
+TEST_F(TestApiWhereUT, Where_half_normal) {
+  WhereNormalTest<half>(1, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<half>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<half>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<half>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<half>(3, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<half>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<half>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<half>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<half>(15, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<half>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<half>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<half>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<half>(63, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<half>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<half>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<half>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+}
+TEST_F(TestApiWhereUT, Where_int64_normal) {
+  WhereNormalTest<int64_t>(1, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int64_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int64_t>(3, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int64_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int64_t>(15, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int64_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int64_t>(63, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int64_t>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int64_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+}
+TEST_F(TestApiWhereUT, Where_int32_normal) {
+  WhereNormalTest<int32_t>(1, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int32_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int32_t>(3, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int32_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int32_t>(15, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int32_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int32_t>(63, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int32_t>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int32_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+}
+TEST_F(TestApiWhereUT, Where_int16_normal) {
+  WhereNormalTest<int16_t>(1, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int16_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int16_t>(3, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int16_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int16_t>(15, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int16_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+
+  WhereNormalTest<int16_t>(63, ONE_BLK_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
+  WhereNormalTest<int16_t>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
+  WhereNormalTest<int16_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
 }
 }  // namespace ge
