@@ -27,7 +27,7 @@ TEST_F(TestBackendCompareX2TensorInt32E2e, CompareX2TensorInt32E2eCodegen) {
   std::map<std::string, std::string> shape_info(
         { {"s0", "stub_s0"}, {"s1", "stub_s1"} }
     );
-  auto graph = ascir::ShareGraph::CompareFusedGraph(2, true, ge::DT_INT32);
+  auto graph = ascir::ShareGraph::CompareFusedGraph(2, true, ge::DT_INT32, "gt");
   std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // add_abs_test_tiling.cpp

@@ -509,7 +509,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGTTmpSize_INT32_ShouldReturnCorrectSize_WhenN
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * (s1 * s0), MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(256) * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir

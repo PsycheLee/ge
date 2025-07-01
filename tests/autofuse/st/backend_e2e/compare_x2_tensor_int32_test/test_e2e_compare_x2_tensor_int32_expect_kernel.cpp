@@ -16,6 +16,8 @@
 #include <gtest/gtest.h>
 #include <cmath>
 #include "tikicpulib.h"
+#include <random>
+#include <chrono>
 
 #include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void compare_test(GM_ADDR data0, GM_ADDR data1, GM_ADDR data2, GM_ADDR output, GM_ADDR workspace, GM_ADDR gm_tiling_data);
@@ -38,16 +40,24 @@ TEST_P(E2E_BackendCompareX2TensorInt32_Code, CalculateCorrect) {
   uint8_t *y = (uint8_t *)AscendC::GmAlloc(2 * test_size * sizeof(uint8_t));
   uint8_t *expect = (uint8_t *)AscendC::GmAlloc(2 * test_size * sizeof(uint8_t));
 
+  unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
+  std::mt19937 generator(seed);
+  std::uniform_int_distribution<int> distribution(1, 100);
+
   // Prepare test and expect data
   for (int i = 0; i < test_size; i++) {
-    x1[i] = 1;
+    x1[i] = distribution(generator);
     x2[i] = 100;
-    x3[i] = 1;
+    x3[i] = distribution(generator);
   }
   for (int i = 0; i < test_shape[0]; i++) {
     for (int j = 0; j < 2 * test_shape[1]; j++) {
       if (j < test_shape[1]) {
-        expect[i * 2 *test_shape[1] + j ] = 1;
+        if (x1[i * test_shape[1] + j] > x3[i * test_shape[1] + j]) {
+          expect[i * 2 *test_shape[1] + j ] = 1;
+        } else {
+          expect[i * 2 *test_shape[1] + j ] = 0;
+        }
       } else {
         expect[i * 2 * test_shape[1] + j ] = 100;
       }
@@ -81,5 +91,6 @@ TEST_P(E2E_BackendCompareX2TensorInt32_Code, CalculateCorrect) {
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCompareX2TensorInt32_Code,
     ::testing::Values(std::vector<int>{32, 7}, // 用例输入的维度需要与构图接口的dims_size匹配
-                      std::vector<int>{32, 144}
+                      std::vector<int>{32, 144},
+                      std::vector<int>{2, 272}
                       ));

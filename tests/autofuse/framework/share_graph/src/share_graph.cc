@@ -390,7 +390,7 @@ ge::ComputeGraphPtr ShareGraph::AddGeluFusedGraph(size_t dims_size) {
  *           |          
  *         data0      
  */
-static void CreateCompareAscGraph(ge::AscGraph &graph, size_t dims_size, bool is_second_input_tensor, ge::DataType dtype) {
+static void CreateCompareEqAscGraph(ge::AscGraph &graph, size_t dims_size, bool is_second_input_tensor, ge::DataType dtype) {
   ge::ascir_op::Data x1("compare_data0", graph);
   x1.ir_attr.SetIndex(0);
   x1.y.dtype = dtype;
@@ -419,6 +419,45 @@ static void CreateCompareAscGraph(ge::AscGraph &graph, size_t dims_size, bool is
 
   ge::ascir_op::Store x_out("store");
   x_out.x = eq.y;
+  x_out.y.dtype = ge::DT_UINT8;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_UINT8;
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+static void CreateCompareGtAscGraph(ge::AscGraph &graph, size_t dims_size, bool is_second_input_tensor, ge::DataType dtype) {
+  ge::ascir_op::Data x1("compare_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.y.dtype = dtype;
+
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x1.y;
+  x1Local.y.dtype = dtype;
+
+  ge::ascir_op::Gt gt("gt");
+  gt.x1 = x1Local.y;
+  if (is_second_input_tensor) {
+    ge::ascir_op::Data x2("compare_data1", graph);
+    x2.ir_attr.SetIndex(1);
+    x2.y.dtype = dtype;
+    ge::ascir_op::Load x2Local("load2");
+    x2Local.x = x2.y;
+    x2Local.y.dtype = dtype;
+    gt.x2 = x2Local.y;
+  } else {
+    ge::ascir_op::Scalar scalar0("scalar0", graph);
+    scalar0.ir_attr.SetValue("1");
+    gt.x2 = scalar0.y;
+  }
+  
+  gt.y.dtype =  ge::DT_UINT8;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = gt.y;
   x_out.y.dtype = ge::DT_UINT8;
 
   ge::ascir_op::Output y("output");
@@ -495,7 +534,8 @@ static void CreateConcatAscGraph(ge::AscGraph &graph, size_t dims_size) {
  *        |
  *      data0
  */
-ge::ComputeGraphPtr ShareGraph::CompareFusedGraph(size_t dims_size, bool is_second_input_tensor, ge::DataType dtype) {
+ge::ComputeGraphPtr ShareGraph::CompareFusedGraph(size_t dims_size, bool is_second_input_tensor, ge::DataType dtype,
+                                                  std::string mode) {
   auto builder = GraphBuilder("compare_test");
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
   ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
@@ -528,7 +568,11 @@ ge::ComputeGraphPtr ShareGraph::CompareFusedGraph(size_t dims_size, bool is_seco
   }
   auto ascbc_node0 = compute_graph->FindNode("ascbc0");
   ge::AscGraph sub_graph0("compare");
-  CreateCompareAscGraph(sub_graph0, dims_size, is_second_input_tensor, dtype);
+  if (mode == "eq") {
+    CreateCompareEqAscGraph(sub_graph0, dims_size, is_second_input_tensor, dtype);
+  } else if (mode == "gt") {
+    CreateCompareGtAscGraph(sub_graph0, dims_size, is_second_input_tensor, dtype);
+  }
 
   std::string sub_graph_str0;
   ge::AscGraphUtils::SerializeToReadable(sub_graph0, sub_graph_str0);

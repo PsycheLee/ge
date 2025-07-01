@@ -2047,7 +2047,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
 }
 
 static bool EnableCompareMaskModeOptimize(const std::string &input_dtype) {
-  std::set<std::string> candidates = {"float", "half"};
+  std::set<std::string> candidates = {"float", "half", "int32_t"};
   return candidates.count(input_dtype);
 }
 

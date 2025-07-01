@@ -2758,9 +2758,7 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\n"
-    "CompareExtend(local_3[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], local_0[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], local_1[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], CMPMODE::GT, t.s2, tmp_buf);\n"
-    "\n}\n"  });
+    "CompareExtend<int32_t, CMPMODE::GT>(local_3[0], local_0[0], local_1[0], t.s1, t.s2, ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), tmp_buf);\n"  });
 }
 
 // 测试compare api需要外抛for循环的场景
