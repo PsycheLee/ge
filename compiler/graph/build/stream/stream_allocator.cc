@@ -20,7 +20,6 @@
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "graph/build/task_generator_utils.h"
 #include "init/gelib.h"
 #include "assign_attached_notify_pass.h"
 #include "assign_attached_event_pass.h"
@@ -34,7 +33,6 @@ constexpr size_t kEventMultiplexingItemCount = 3;
 constexpr size_t kKeyWordIndex = 0;
 constexpr size_t kNodeNameIndex = 1;
 constexpr size_t kEventIdIndex = 2;
-constexpr size_t kDefaultEventWaitTaskNum = 2U;
 const char *const kSend = "SendTo";
 const char *const kRecv = "RecvFrom";
 constexpr char_t kNotify[] = "notify";
@@ -55,14 +53,6 @@ inline bool HasContinuousStreamLabel(const ge::OpDescPtr &op_desc, std::string &
     return true;
   }
   return false;
-}
-
-std::string PrintStreamIdToTaskSize(const std::map<int64_t, size_t> &stream_id_to_task_size) {
-  std::string log;
-  for (const auto &iter : stream_id_to_task_size) {
-    log += "stream id: " + std::to_string(iter.first) + " task size: " + std::to_string(iter.second) + ", ";
-  }
-  return log;
 }
 
 ge::Status ParseNodeEventMultiplexing(
@@ -280,9 +270,6 @@ ge::Status GetDependNodesByValueList(const ge::NodePtr &cur_node, const std::vec
 
 namespace ge {
 namespace {
-constexpr int64_t kDfxTaskNum = 7; // profiling 7点轨迹法
-constexpr int64_t kReservedTaskNum = kDfxTaskNum + 20;
-
 int64_t GetAttachedStreamId(const OpDescPtr &op_desc) {
   return StreamUtils::GetStreamId(op_desc, true);
 }
@@ -346,8 +333,14 @@ Status StreamAllocator::AssignLogicalStreams(const std::map<std::string, int32_t
   return SUCCESS;
 }
 
-Status StreamAllocator::PreProcessOfInsertSyncNodes() {
-  auto status = SetActiveStreamsByLabel();
+Status StreamAllocator::PreProcessOfRefreshRealStream() {
+  Status status = AssignSingleStream();
+  if (status != SUCCESS) {
+    GELOGE(status, "[Assign][SingleStream] failed! graph:%s", whole_graph_->GetName().c_str());
+    return status;
+  }
+
+  status = SetActiveStreamsByLabel();
   if (status != SUCCESS) {
     GELOGE(status, "[Set][ActiveStreams] By Label failed! graph:%s", whole_graph_->GetName().c_str());
     return status;
@@ -366,21 +359,10 @@ Status StreamAllocator::PreProcessOfInsertSyncNodes() {
 // 但是当一个节点有多个流的时候，需要处理一下附属流的同步
 Status StreamAllocator::CoverAllStreamByNetoutput() {
   GE_ASSERT_NOTNULL(whole_graph_);
-  std::set<int64_t> attached_stream;
-  std::map<int64_t, NodePtr> attached_stream_id_to_last_node;
-  for (const auto &cur_node : whole_graph_->GetNodes(whole_graph_->GetGraphUnknownFlag())) {
-    const auto op_desc = cur_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    if (op_desc->HasValidAttachedStreamId()) {
-      const auto attached_stream_id = StreamUtils::GetStreamId(op_desc, true);
-      attached_stream.emplace(attached_stream_id);
-      attached_stream_id_to_last_node[attached_stream_id] = cur_node;
-    }
-  }
-  for (const int64_t stream : attached_stream) {
-    const auto iter = attached_stream_id_to_last_node.find(stream);
-    GE_ASSERT_TRUE(iter != attached_stream_id_to_last_node.end());
-    const auto &last_node_of_this_stream = iter->second;
+  for (const int64_t stream : helper_.attached_stream_) {
+    const auto iter = helper_.stream_2_nodes_map.find(stream);
+    GE_ASSERT_TRUE(iter != helper_.stream_2_nodes_map.end());
+    const auto &last_node_of_this_stream = iter->second.back();
     GE_ASSERT_NOTNULL(last_node_of_this_stream);
     const auto &this_graph = last_node_of_this_stream->GetOwnerComputeGraph();
     GE_ASSERT_NOTNULL(this_graph);
@@ -426,7 +408,7 @@ Status StreamAllocator::AssignAttachedEventResource() {
   return SUCCESS;
 }
 
-Status StreamAllocator::PostProcessOfSplitStreams() {
+Status StreamAllocator::PostProcessOfRefreshRealStream() {
   DumpEvents(EventType::kEvent, node_to_send_events_, node_to_recv_events_);
   DumpEvents(EventType::kNotify, node_to_send_notifies_, node_to_recv_notifies_);
 
@@ -451,8 +433,8 @@ Status StreamAllocator::PostProcessOfSplitStreams() {
   return SUCCESS;
 }
 
-Status StreamAllocator::InserSyncNodesWithoutNotify() {
-  GELOGI("InserSyncNodesWithoutNotify.");
+Status StreamAllocator::RefreshRealStreamWithoutNotify() {
+  GELOGI("RefreshRealStreamWithoutNotify.");
   Status status = InsertSyncEvents(EventType::kEvent);
   if (status != SUCCESS) {
     GELOGE(status, "[Insert][SyncEventId] failed! graph:%s", whole_graph_->GetName().c_str());
@@ -468,8 +450,8 @@ Status StreamAllocator::InserSyncNodesWithoutNotify() {
   return SUCCESS;
 }
 
-Status StreamAllocator::InsertSyncNodesWithNotify() {
-  GELOGI("InsertSyncNodesWithNotify.");
+Status StreamAllocator::RefreshRealStreamWithNotify() {
+  GELOGI("RefreshRealStreamWithNotify.");
   Status status = InsertSyncEvents(EventType::kNotify);
   if (status != SUCCESS) {
     GELOGE(status, "[Insert][NotifyId] failed! graph:%s", whole_graph_->GetName().c_str());
@@ -543,7 +525,7 @@ Status StreamAllocator::InsertOneEventInTwoNodesWithAttachedStream(const EventTy
   }
   const auto src_desc = src_node->GetOpDesc();
   GE_CHECK_NOTNULL(src_desc);
-  if ((src_desc->GetType() == DATA) || OpTypeUtils::IsConstNode(src_desc->GetType())) {
+  if (src_desc->GetType() == DATA) {
     return SUCCESS;
   }
   const auto dst_desc = dst_node->GetOpDesc();
@@ -582,34 +564,29 @@ Status StreamAllocator::InsertOneEventInTwoNodesWithAttachedStream(const EventTy
   return SUCCESS;
 }
 
-Status StreamAllocator::UpdateStreamSwitchByLogicStream() {
-  for (auto &node : whole_graph_->GetNodes(whole_graph_->GetGraphUnknownFlag())) {
-    if (node->GetType() == STREAMSWITCH) {
-      GE_ASSERT_SUCCESS(UpdateActiveStreamsForSwitchNode(node), "[Update][ActiveStreams] for switch node: %s failed.",
-                        node->GetName().c_str());
-    }
-  }
-
-  GE_ASSERT_SUCCESS(SetActiveStreamsForLoop(), "[Set][ActiveStreams] For Loop failed! graph:%s",
-                    whole_graph_->GetName().c_str());
-  return SUCCESS;
-}
-
-// After allocating the logical stream in the graph, insert the synchronization node.
-Status StreamAllocator::InsertSyncNodesByLogicStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num) {
+// After allocating the logical stream in the graph, refresh the stream in the
+// graph and insert the synchronization node.
+Status StreamAllocator::RefreshRealStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num) {
   GE_ASSERT_NOTNULL(whole_graph_);
-  GE_ASSERT_SUCCESS(SetLogicStreamIdAttr(whole_graph_));
-  GE_DUMP(whole_graph_, "BeforeInsertSyncNodes");
+  GE_CHK_STATUS_RET(SetLogicStreamIdAttr(whole_graph_));
+  GE_DUMP(whole_graph_, "BeforeRefreshRealStream");
 
-  GE_ASSERT_SUCCESS(PreProcessOfInsertSyncNodes());
+  GE_CHK_STATUS_RET(PreProcessOfRefreshRealStream());
   std::string event_optimizer_option;
   (void)GetContext().GetOption(EVENT, event_optimizer_option);
   if ((!event_optimizer_option.empty()) && (event_optimizer_option == kNotify)) {
     event_type_ = ge::EventType::kNotify;
-    GE_ASSERT_SUCCESS(InsertSyncNodesWithNotify());
+    GE_CHK_STATUS_RET(RefreshRealStreamWithNotify());
   } else {
-    GE_ASSERT_SUCCESS(InserSyncNodesWithoutNotify());
+    GE_CHK_STATUS_RET(RefreshRealStreamWithoutNotify());
   }
+
+  std::vector<std::set<int64_t>> split_streams(stream_num_);
+  GE_ASSERT_SUCCESS(SplitStreams(split_streams), "[Split][Streams] failed! graph:%s",
+                    whole_graph_->GetName().c_str());
+
+  GE_ASSERT_SUCCESS(UpdateActiveStreams(split_streams), "[Update][ActiveStreams] failed! graph:%s",
+                    whole_graph_->GetName().c_str());
 
   GE_ASSERT_SUCCESS(RefreshContinuousNotifies(), "[Refresh][ContinuousNotifies] failed! graph:%s",
                     whole_graph_->GetName().c_str());
@@ -621,69 +598,26 @@ Status StreamAllocator::InsertSyncNodesByLogicStream(int64_t &stream_num, int64_
       "[Refresh][ContinuousEvents] attached stream failed! graph:%s", whole_graph_->GetName().c_str());
   GE_ASSERT_SUCCESS(RefreshEventsAndNotifiesWithReuse(), "[Refresh][EventsAndNotifies] With Reuse failed! graph:%s",
                     whole_graph_->GetName().c_str());
-  GE_ASSERT_SUCCESS(InsertSyncEventsWithAttachedStream(EventType::kEvent),
-                    "[InsertSyncEventsWithAttachedStream] failed! graph:%s", whole_graph_->GetName().c_str());
-
-  GE_ASSERT_SUCCESS(UpdateStreamSwitchByLogicStream(), "UpdateStreamSwitchByLogicStream failed! graph:%s",
-                    whole_graph_->GetName().c_str());
   GE_ASSERT_SUCCESS(CoverAllStreamByNetoutput());
-  GE_ASSERT_SUCCESS(GenerateSyncEventNodes(), "[GenerateSyncEventNodes] failed! graph:%s",
-                    whole_graph_->GetName().c_str());
+  GE_ASSERT_SUCCESS(InsertSyncEventsWithAttachedStream(EventType::kEvent),
+    "[InsertSyncEventsWithAttachedStream] failed! graph:%s", whole_graph_->GetName().c_str());
+  GE_CHK_STATUS_RET(InsertSyncEventNodes(), "[InsertSyncEventNodes] failed! graph:%s", whole_graph_->GetName().c_str());
   notify_types_.resize(notify_num_, RT_NOTIFY_DEFAULT);
   GE_ASSERT_SUCCESS(AssignAttachedNotifyResource());
   GE_ASSERT_SUCCESS(AssignAttachedEventResource());
-  GE_DUMP(whole_graph_, "AfterInsertSyncNodes");
+  GE_CHK_STATUS_RET(PostProcessOfRefreshRealStream());
+  GE_DUMP(whole_graph_, "AfterRefreshRealStream");
 
   stream_num = stream_num_;
   event_num = static_cast<int64_t>(event_num_);
   notify_num = static_cast<int64_t>(notify_num_);
 
-  GELOGI("After InsertSyncNodesByLogicStream, graph:%s, stream num:%ld, notify num:%u, event num:%u.",
-         whole_graph_->GetName().c_str(), stream_num_, notify_num_, event_num_);
+  GELOGI("graph:%s, stream num:%ld, notify num:%u, event num:%u.", whole_graph_->GetName().c_str(),
+         stream_num_, notify_num_, event_num_);
   return SUCCESS;
 }
 
-// 流拆分产生的新的节点的id要主动设置为图上最后的id，因为流拆分前已经GenTask了，对于已经GenTask的节点不能改变id，
-// task def里打上了op_index
-Status StreamAllocator::SplitStreamAndRefreshTaskDef(
-    std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks, int64_t &stream_num,
-    int64_t &event_num, int64_t &notify_num) {
-  GE_ASSERT_SUCCESS(AssignSingleStream(node_id_2_node_tasks), "[Assign][SingleStream] failed! graph:%s",
-                    whole_graph_->GetName().c_str());
-
-  ClearNodes2SyncEvents();
-  std::vector<std::set<int64_t>> split_streams(stream_num_);
-  GE_ASSERT_SUCCESS(SplitStreams(node_id_2_node_tasks, split_streams), "[Split][Streams] failed! graph:%s",
-                    whole_graph_->GetName().c_str());
-
-  GE_ASSERT_SUCCESS(UpdateActiveStreams(split_streams), "[Update][ActiveStreams] failed! graph:%s",
-                    whole_graph_->GetName().c_str());
-
-  // GenTask后不能改变原来节点的topo id，因为task def里打上了op_index
-  GE_ASSERT_SUCCESS(GenerateSyncEventNodes(false), "[GenerateSyncEventNodes] failed! graph:%s", whole_graph_->GetName().c_str());
-  GE_ASSERT_SUCCESS(PostProcessOfSplitStreams());
-  GE_DUMP(whole_graph_, "AfterSplitStream");
-  stream_num = stream_num_;
-  event_num = static_cast<int64_t>(event_num_);
-  notify_num = static_cast<int64_t>(notify_num_);
-  GELOGI("After SplitStreamAndRefreshTaskDef, graph:%s, stream num:%ld, notify num:%u, event num:%u.",
-         whole_graph_->GetName().c_str(), stream_num_, notify_num_, event_num_);
-  return SUCCESS;
-}
-
-void StreamAllocator::ClearNodes2SyncEvents() {
-  node_to_send_events_.clear();
-  node_to_recv_events_.clear();
-  attached_node_to_send_events_.clear();
-  attached_node_to_recv_events_.clear();
-  attached_node_to_stream_id_to_send_event_id_.clear();
-  attached_node_to_stream_id_to_recv_event_id_.clear();
-  node_to_send_notifies_.clear();
-  node_to_recv_notifies_.clear();
-}
-
-Status StreamAllocator::AssignSingleStream(
-    const std::unordered_map<int64_t , std::vector<domi::TaskDef>> &node_id_2_node_tasks) {
+Status StreamAllocator::AssignSingleStream() {
   if (!enable_single_stream_) {
     return SUCCESS;
   }
@@ -695,15 +629,13 @@ Status StreamAllocator::AssignSingleStream(
     return FAILED;
   }
 
+  // In some scenarios, an op carries multiple tasks. For example, cmo. An op may have 4~5 tasks.
+  bool is_multi_task_per_node = false;
+  (void) AttrUtils::GetBool(whole_graph_, ATTR_NAME_NODE_NEED_MULTI_TASK, is_multi_task_per_node);
   int64_t task_count = 0;
   for (const NodePtr &node : whole_graph_->GetNodes(whole_graph_->GetGraphUnknownFlag())) {
-    const auto &iter = node_id_2_node_tasks.find(node->GetOpDesc()->GetId());
-    if (iter == node_id_2_node_tasks.end()) {
-      continue;
-    }
-    AddTaskNum(node, task_count, iter->second.size());
+    task_count += StreamUtils::GetTaskNum(node, is_multi_task_per_node);
   }
-  task_count += kReservedTaskNum;
 
   uint32_t max_normal_stream_count = 0;
   uint32_t max_normal_task_count = 0;
@@ -1162,13 +1094,12 @@ bool StreamAllocator::IsActiveAfterNextIteration(const NodePtr &active_node_ptr)
 }
 
 Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_node_info, StreamSplitHelper &helper,
-                                              std::vector<std::set<int64_t>> &split_streams,
-                                              std::vector<domi::TaskDef> &task_defs) {
+                                              std::vector<std::set<int64_t>> &split_streams) {
   const auto &cur_node = stream_split_node_info.cur_node;
   GE_ASSERT_NOTNULL(cur_node);
   const auto &op_desc = cur_node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  const int64_t stream_id = stream_split_node_info.stream_id;
+  const int64_t stream_id = StreamUtils::GetStreamId(op_desc, stream_split_node_info.split_for_attached_stream);
   GELOGD("Try split stream for node {%s %s} with stream_id: %ld, is_split_for_attached_stream: %d",
          op_desc->GetNamePtr(), op_desc->GetTypePtr(), stream_id, stream_split_node_info.split_for_attached_stream);
   if (stream_id == kInvalidStream) {
@@ -1177,7 +1108,7 @@ Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_
   GE_ASSERT_TRUE(stream_id <= helper.last_stream_id, "stream_id(%ld) should <= last_stream_id(%ld)", stream_id,
                  helper.last_stream_id);
   stream_split_node_info.is_stream_first_node = (helper.stream_task_num_vec[stream_id] == 0);
-  AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+  AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.is_multi_task_per_node);
   helper.stream_2_nodes_map[stream_id].push_back(cur_node);
   if (stream_split_node_info.split_for_attached_stream) {
     (void)helper.attached_stream_.insert(stream_id);
@@ -1193,16 +1124,11 @@ Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_
 
   /// If the split stream num is greater than 1, the node behind the same
   /// stream must reset the new stream id.
-  bool has_attached_stream = (op_desc->HasValidAttachedStreamId()) || (op_desc->GetType() == "SuperKernel");
   if (helper.added_stream_num_vec[stream_id] >= 1) {
     StreamUtils::SetStreamId(op_desc, helper.latest_stream_id_vec[stream_id],
                              stream_split_node_info.split_for_attached_stream);
     GELOGI("op name [%s] is split to new stream id %lld, is attached stream: %zu", op_desc->GetName().c_str(),
            helper.latest_stream_id_vec[stream_id], static_cast<size_t>(stream_split_node_info.split_for_attached_stream));
-    RefreshTaskDefStreamId(has_attached_stream, stream_id,
-                           helper.latest_stream_id_vec[stream_id], task_defs);
-  } else {
-    RefreshTaskDefStreamId(has_attached_stream, stream_id, stream_id, task_defs);
   }
 
   helper.pre_node_vec[stream_id] = cur_node;
@@ -1210,9 +1136,7 @@ Status StreamAllocator::SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_
 }
 
 // Split the stream according to the maximum number of tasks in the stream.
-Status StreamAllocator::SplitStreams(
-    std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks,
-    std::vector<std::set<int64_t>> &split_streams) {
+Status StreamAllocator::SplitStreams(std::vector<std::set<int64_t>> &split_streams) {
   if (stream_num_ == 0) {
     GELOGI("The number of streams is 0, no need to split streams.");
     return SUCCESS;
@@ -1226,47 +1150,19 @@ Status StreamAllocator::SplitStreams(
     is_huge_stream = true;
     GELOGI("use huge stream");
   }
-  GE_ASSERT_SUCCESS(GetMaxStreamAndTask(is_huge_stream, helper.max_stream_count, helper.max_task_count),
+  GE_CHK_STATUS_RET(GetMaxStreamAndTask(is_huge_stream, helper.max_stream_count, helper.max_task_count),
                     "[Get][MaxCount] of stream and task failed.");
 
+  // In some scenarios, an op carries multiple tasks. For example, cmo. An op may have 4~5 tasks.
+  bool is_multi_task_per_node = false;
+  (void)AttrUtils::GetBool(whole_graph_, ATTR_NAME_NODE_NEED_MULTI_TASK, is_multi_task_per_node);
   for (const auto &cur_node : whole_graph_->GetNodes(whole_graph_->GetGraphUnknownFlag())) {
-    auto op_desc = cur_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    auto &task_defs = node_id_2_node_tasks[op_desc->GetId()];
-    if (task_defs.size() > 0U) {
-      // const或者data节点的stream是-1，所以可能导致在其后面插入的event的stream是-1，不过流拆分的最后会把所有-1刷成0，
-      // 所以这里计算task数量时针对有task的算子，需要将其stream id设置成0
-      if (op_desc->GetStreamId() == kInvalidStream) {
-        GELOGW("node %s task size %zu, stream id %ld is invalid, will set 0", op_desc->GetNamePtr(), task_defs.size(),
-               op_desc->GetStreamId());
-        op_desc->SetStreamId(0);
-      }
-    }
-    std::map<int64_t, size_t> stream_id_to_task_size;
-    stream_id_to_task_size[op_desc->GetStreamId()] = 0U;
-    for (const auto &task : task_defs) {
-      int64_t stream_id = static_cast<int64_t>(task.stream_id());
-      if (stream_id_to_task_size.find(stream_id) == stream_id_to_task_size.end()) {
-        stream_id_to_task_size[stream_id] = 1U;
-      } else {
-        stream_id_to_task_size[stream_id]++;
-      }
-      // event_wait在Distribute时下了wait和reset两个任务
-      if (static_cast<rtModelTaskType_t>(task.type()) == RT_MODEL_TASK_EVENT_WAIT) {
-        stream_id_to_task_size[stream_id]++;
-      }
-    }
-    GELOGI("node %s, logical stream id %ld, real stream size: %zu, stream id to task size: %s", op_desc->GetNamePtr(),
-           op_desc->GetStreamId(), stream_id_to_task_size.size(),
-           PrintStreamIdToTaskSize(stream_id_to_task_size).c_str());
-
-    for (const auto &iter : stream_id_to_task_size) {
-      auto stream_id = iter.first;
-      auto task_size = iter.second;
-      bool is_for_attached_stream = (op_desc->GetStreamId() != stream_id);
-      StreamSplitNodeInfo stream_split_node_info = {cur_node, false, is_for_attached_stream, task_size, stream_id};
-      GE_ASSERT_SUCCESS(SplitStreamForOneNode(stream_split_node_info, helper, split_streams, task_defs));
-    }
+    StreamSplitNodeInfo stream_split_node_info = {cur_node, false, false, is_multi_task_per_node};
+    // 尝试对非attached流进行拆分
+    GE_ASSERT_SUCCESS(SplitStreamForOneNode(stream_split_node_info, helper, split_streams));
+    stream_split_node_info.split_for_attached_stream = true;
+    // 尝试对attached流进行拆分
+    GE_ASSERT_SUCCESS(SplitStreamForOneNode(stream_split_node_info, helper, split_streams));
   }
 
   if (helper.last_stream_id >= 0) {
@@ -1283,21 +1179,18 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
   GE_ASSERT_NOTNULL(cur_node);
   const auto &op_desc = cur_node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  const int64_t stream_id = stream_split_node_info.stream_id;
-  GE_ASSERT_TRUE(stream_id >= 0);
+  const int64_t stream_id = StreamUtils::GetStreamId(op_desc, stream_split_node_info.split_for_attached_stream);
   // Split the stream if it exceeds the maximum number of tasks in the stream.
   if (NeedSpiltNewStream(helper.stream_task_num_vec[stream_id], helper.max_task_count, op_desc,
                          stream_split_node_info.is_stream_first_node)) {
     helper.last_stream_id++;
-    GELOGI(
-        "stream[%ld]'s task num[%ld] > max_task_num_one_stream[%u], split stream to %ld, first node[name: %s, "
-        "type: %s, owner graph: %s].",
-        stream_id, (helper.stream_task_num_vec[stream_id] + kReservedTaskNum), helper.max_task_count,
-        helper.last_stream_id, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
-        cur_node->GetOwnerComputeGraph()->GetName().c_str());
+    GELOGI("stream[%ld]'s task num[%ld] > max_task_num_one_stream[%u], split stream to %ld, first node[name: %s, "
+           "type: %s, owner graph: %s].", stream_id, helper.stream_task_num_vec[stream_id], helper.max_task_count,
+           helper.last_stream_id, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+           cur_node->GetOwnerComputeGraph()->GetName().c_str());
     NodePtr pre_node = helper.pre_node_vec[stream_id];
     helper.stream_task_num_vec[stream_id] = 0;
-    AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+    AddTaskNum(cur_node, helper.stream_task_num_vec[stream_id], stream_split_node_info.is_multi_task_per_node);
     // try spilt a new stream and move same continuous stream label nodes from this stream
     bool not_use_cur = false;
     NodePtr not_cur = nullptr;
@@ -1312,7 +1205,7 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
         GE_CHECK_NOTNULL(stored_op_desc);
         StreamUtils::SetStreamId(stored_op_desc, helper.last_stream_id,
                                  stream_split_node_info.split_for_attached_stream);
-        AddTaskNum(node, helper.stream_task_num_vec[stream_id], stream_split_node_info.assigned_task_num);
+        AddTaskNum(node, helper.stream_task_num_vec[stream_id], stream_split_node_info.is_multi_task_per_node);
       }
       not_use_cur = true;
       not_cur = nodes.front();
@@ -1330,7 +1223,6 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
     }
 
     helper.added_stream_num_vec[stream_id]++;
-    auto pre_stream_id = helper.latest_stream_id_vec[stream_id];
     helper.latest_stream_id_vec[stream_id] = helper.last_stream_id;
     split_streams[stream_id].emplace(helper.last_stream_id);
     split_ori_stream_map_[helper.last_stream_id] = stream_id;
@@ -1338,12 +1230,10 @@ Status StreamAllocator::SplitNodesToNewStream(const StreamSplitNodeInfo &stream_
 
     if (pre_node != nullptr) {
       // Add the send/recv event to the first and last nodes of the split stream.
-      auto next_stream_id = helper.last_stream_id;
-      GE_CHK_STATUS_RET(
-          AddEventIdWhenStreamSplit({pre_node, not_cur, cur_node, not_use_cur,
-                                     stream_split_node_info.split_for_attached_stream, pre_stream_id, next_stream_id}),
-          "[Add][EventId] failed, pre node:%s, not cur node:%s, cur node:%s.", pre_node->GetName().c_str(),
-          not_cur->GetName().c_str(), cur_node->GetName().c_str());
+      GE_CHK_STATUS_RET(AddEventIdWhenStreamSplit({pre_node, not_cur, cur_node, not_use_cur,
+                                                   stream_split_node_info.split_for_attached_stream}),
+                        "[Add][EventId] failed, pre node:%s, not cur node:%s, cur node:%s.",
+                        pre_node->GetName().c_str(), not_cur->GetName().c_str(), cur_node->GetName().c_str());
     }
   }
 
@@ -1359,8 +1249,8 @@ bool StreamAllocator::NeedSpiltNewStream(int64_t stream_node_num, int64_t max_no
   static const std::set<std::string> label_op_types({LABELSET, LABELGOTOEX, LABELSWITCHBYINDEX});
   bool is_first_active_node = false;
   (void)AttrUtils::GetBool(op_desc, ATTR_NAME_SUBGRAPH_FIRST_ACTIVE, is_first_active_node);
-  return (((stream_node_num + kReservedTaskNum) > max_node_num_one_stream) && op_desc->GetSubgraphInstanceNames().empty() &&
-          !is_first_active_node && (label_op_types.count(op_desc->GetType()) == 0));
+  return (stream_node_num > max_node_num_one_stream && op_desc->GetSubgraphInstanceNames().empty() &&
+          !is_first_active_node && label_op_types.count(op_desc->GetType()) == 0);
 }
 
 Status StreamAllocator::UpdateActiveStreams(const std::vector<std::set<int64_t>> &split_streams) {
@@ -1380,11 +1270,17 @@ Status StreamAllocator::UpdateActiveStreams(const std::vector<std::set<int64_t>>
     }
   }
 
-  GE_ASSERT_SUCCESS(UpdateActiveStreamsForSubgraphs(), "[Update][ActiveStreams] for subgraphs failed! graph:%s",
-                    whole_graph_->GetName().c_str());
+  Status status = UpdateActiveStreamsForSubgraphs();
+  if (status != SUCCESS) {
+    GELOGE(status, "[Update][ActiveStreams] for subgraphs failed! graph:%s", whole_graph_->GetName().c_str());
+    return status;
+  }
 
-  GE_ASSERT_SUCCESS(SetActiveStreamsForLoop(false, split_streams), "[Set][ActiveStreams] For Loop failed! graph:%s",
-                    whole_graph_->GetName().c_str());
+  status = SetActiveStreamsForLoop();
+  if (status != SUCCESS) {
+    GELOGE(status, "[Set][ActiveStreams] For Loop failed! graph:%s", whole_graph_->GetName().c_str());
+    return status;
+  }
 
   return CheckStreamActived();
 }
@@ -1607,8 +1503,7 @@ static NodePtr FindSwitchNodeBeforeLoopActiveNode(const NodePtr &active_node) {
   return nullptr;
 }
 
-Status StreamAllocator::SetActiveStreamsForLoop(bool is_before_split_stream,
-                                                const std::vector<std::set<int64_t>> &split_streams) {
+Status StreamAllocator::SetActiveStreamsForLoop() {
   std::vector<uint32_t> loop_active_streams;
   for (int64_t stream_id = 0; stream_id < stream_num_; stream_id++) {
     if (specific_activated_streams_.count(stream_id) == 0) {
@@ -1664,12 +1559,6 @@ Status StreamAllocator::SetActiveStreamsForLoop(bool is_before_split_stream,
         // add event between each last node and iterator switch node
         GELOGI("there are %zu next iterator target streams has streamswitch node.", streams_skip_iterator_event.size());
         for (auto iter : stream_id_to_last_node) {
-          auto stream_id = iter.first;
-          if (!is_before_split_stream && (static_cast<size_t>(stream_id) < split_streams.size()) &&
-              split_streams[stream_id].empty()) {
-            GELOGI("Skip stream %ld which has add event to next iterator active node before split stream", iter.first);
-            continue;
-          }
           if (streams_skip_iterator_event.find(iter.first) != streams_skip_iterator_event.end()) {
             GELOGI("Skip stream %ld which has streamswitch node when adding event to next iterator active node",
                    iter.first);
@@ -2017,7 +1906,7 @@ Status StreamAllocator::RefreshContinuousNotifies() {
 }
 
 Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list,
-                                                int64_t stream_id, int32_t &total_num,
+                                                const GetStreamIdFunc &get_stream_id_func, int32_t &total_num,
                                                 std::unordered_map<std::string, uint32_t> &sync_event_name) {
   GE_CHECK_NOTNULL(node->GetOpDesc());
   GE_CHECK_NOTNULL(node->GetInControlAnchor());
@@ -2031,11 +1920,10 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
       recv_node_name = recv_node_name.append("_Reuse_").append(to_string(iter->second));
       ++(iter->second);
     }
-    auto topo_id = whole_graph_->GetAllNodesSize();
     OpDescPtr op_desc_ptr = MakeShared<OpDesc>(recv_node_name, RECV);
     GE_CHECK_NOTNULL(op_desc_ptr);
 
-    const int64_t temp_stream_id = stream_id;
+    const int64_t temp_stream_id = get_stream_id_func(node->GetOpDesc());
     op_desc_ptr->SetStreamId(temp_stream_id);
     GE_CHK_BOOL_EXEC(AttrUtils::SetInt(op_desc_ptr, RECV_ATTR_EVENT_ID, event_id),
                      REPORT_INNER_ERROR("E19999", "Set Attr:%s for op:%s(%s) failed, event_id:%u,",
@@ -2057,8 +1945,6 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
              node->GetName().c_str());
       return status;
     }
-    // topo id设置为当前图的最后，后面插完所有event可能会调用topo排序重新排序
-    recv_node->GetOpDesc()->SetId(static_cast<int64_t>(topo_id));
 
     ++total_num;
     GELOGI("Insert recv event node %s event id %u before node: %s with stream %ld.", recv_node_name.c_str(), event_id,
@@ -2068,7 +1954,7 @@ Status StreamAllocator::InsertSyncSendEventNode(const NodePtr &node, const std::
 }
 
 Status StreamAllocator::InsertSyncRecvEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list,
-                                                int64_t stream_id, int32_t &total_num,
+                                                const GetStreamIdFunc &get_stream_id_func, int32_t &total_num,
                                                 std::unordered_map<std::string, uint32_t> &sync_event_name) {
   GE_ASSERT_NOTNULL(node);
   GE_CHECK_NOTNULL(node->GetOpDesc());
@@ -2081,11 +1967,10 @@ Status StreamAllocator::InsertSyncRecvEventNode(const NodePtr &node, const std::
       send_node_name = send_node_name.append("_Reuse_").append(to_string(iter->second));
       ++(iter->second);
     }
-    auto topo_id = whole_graph_->GetAllNodesSize();
     OpDescPtr op_desc_ptr = MakeShared<OpDesc>(send_node_name, SEND);
     GE_CHECK_NOTNULL(op_desc_ptr);
 
-    const int64_t temp_stream_id = stream_id;
+    const int64_t temp_stream_id = get_stream_id_func(node->GetOpDesc());
     op_desc_ptr->SetStreamId(temp_stream_id);
     GE_CHK_BOOL_EXEC(AttrUtils::SetInt(op_desc_ptr, SEND_ATTR_EVENT_ID, event_id), GELOGE(FAILED, "SetInt failed.");
         return FAILED);
@@ -2102,8 +1987,6 @@ Status StreamAllocator::InsertSyncRecvEventNode(const NodePtr &node, const std::
              send_node->GetName().c_str());
       return status;
     }
-    // topo id设置为当前图的最后，后面插完所有event可能会调用topo排序重新排序
-    send_node->GetOpDesc()->SetId(static_cast<int64_t>(topo_id));
 
     ++total_num;
     GELOGI("Insert send event node: %s event id %u after node: %s with stream: %ld.",
@@ -2126,7 +2009,6 @@ Status StreamAllocator::InsertSyncSendNotifyNode(const NodePtr &node, int32_t &t
       send_node_name = send_node_name.append("_Reuse_").append(to_string(iter->second));
       ++(iter->second);
     }
-    auto topo_id = whole_graph_->GetAllNodesSize();
     OpDescPtr op_desc_ptr = MakeShared<OpDesc>(send_node_name, SENDNOTIFY);
     GE_CHECK_NOTNULL(op_desc_ptr);
 
@@ -2152,8 +2034,6 @@ Status StreamAllocator::InsertSyncSendNotifyNode(const NodePtr &node, int32_t &t
              send_node->GetName().c_str());
       return status;
     }
-    // topo id设置为当前图的最后，后面插完所有event可能会调用topo排序重新排序
-    send_node->GetOpDesc()->SetId(static_cast<int64_t>(topo_id));
 
     ++total_num;
     GELOGI("Insert send notify %u after node: %s.", notify_id, node->GetName().c_str());
@@ -2177,7 +2057,6 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
       recv_node_name = recv_node_name.append("_Reuse_").append(to_string(iter->second));
       ++(iter->second);
     }
-    auto topo_id = whole_graph_->GetAllNodesSize();
     OpDescPtr op_desc_ptr = MakeShared<OpDesc>(recv_node_name, RECVNOTIFY);
     GE_CHECK_NOTNULL(op_desc_ptr);
 
@@ -2203,8 +2082,6 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
              node->GetName().c_str());
       return status;
     }
-    // topo id设置为当前图的最后，后面插完所有event可能会调用topo排序重新排序
-    recv_node->GetOpDesc()->SetId(static_cast<int64_t>(topo_id));
 
     ++total_num;
     GELOGI("Insert recv notify %u before node: %s.", notify_id, node->GetName().c_str());
@@ -2213,7 +2090,7 @@ Status StreamAllocator::InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &t
 }
 
 // Insert the real send/recv node in the graph
-Status StreamAllocator::GenerateSyncEventNodes(bool change_topo) {
+Status StreamAllocator::InsertSyncEventNodes() {
   std::unordered_map<std::string, uint32_t> sync_event_name;
   std::unordered_map<std::string, uint32_t> sync_notify_name;
   int32_t total_send = 0;
@@ -2221,31 +2098,15 @@ Status StreamAllocator::GenerateSyncEventNodes(bool change_topo) {
   for (const auto &node : whole_graph_->GetNodes(whole_graph_->GetGraphUnknownFlag())) {
     // Add the node corresponding to the recv event
     GE_ASSERT_SUCCESS(InsertSyncRecvEventNode(node, StreamUtils::GetSyncIdList(node, node_to_send_events_),
-                                              GetNormalStreamId(node->GetOpDesc()), total_recv, sync_event_name));
+                                              GetNormalStreamId, total_recv, sync_event_name));
     GE_ASSERT_SUCCESS(InsertSyncRecvEventNode(node, StreamUtils::GetSyncIdList(node, attached_node_to_send_events_),
-                                              GetAttachedStreamId(node->GetOpDesc()), total_recv, sync_event_name));
-    const auto &send_iter = attached_node_to_stream_id_to_send_event_id_.find(node);
-    if (send_iter != attached_node_to_stream_id_to_send_event_id_.end()) {
-      for (const auto &stream_iter : send_iter->second) {
-        const auto stream_id = stream_iter.first;
-        const auto &event_id_list = stream_iter.second;
-        GE_ASSERT_SUCCESS(InsertSyncRecvEventNode(node, event_id_list, stream_id, total_recv, sync_event_name));
-      }
-    }
+                                              GetAttachedStreamId, total_recv, sync_event_name));
 
     // Add the node corresponding to the send event
     GE_ASSERT_SUCCESS(InsertSyncSendEventNode(node, StreamUtils::GetSyncIdList(node, node_to_recv_events_),
-                                              GetNormalStreamId(node->GetOpDesc()), total_send, sync_event_name));
+                                              GetNormalStreamId, total_send, sync_event_name));
     GE_ASSERT_SUCCESS(InsertSyncSendEventNode(node, StreamUtils::GetSyncIdList(node, attached_node_to_recv_events_),
-                                              GetAttachedStreamId(node->GetOpDesc()), total_send, sync_event_name));
-    const auto &recv_iter = attached_node_to_stream_id_to_recv_event_id_.find(node);
-    if (recv_iter != attached_node_to_stream_id_to_recv_event_id_.end()) {
-      for (const auto &stream_iter : recv_iter->second) {
-        const auto stream_id = stream_iter.first;
-        const auto &event_id_list = stream_iter.second;
-        GE_ASSERT_SUCCESS(InsertSyncSendEventNode(node, event_id_list, stream_id, total_send, sync_event_name));
-      }
-    }
+                                              GetAttachedStreamId, total_send, sync_event_name));
 
     if (event_type_ == EventType::kNotify) {
       // Add the node corresponding to the recv notify
@@ -2258,18 +2119,13 @@ Status StreamAllocator::GenerateSyncEventNodes(bool change_topo) {
   }
   GE_ASSERT_TRUE(total_send == total_recv);
 
-  if (change_topo) {
-    GE_ASSERT_SUCCESS(whole_graph_->InsertGraphEvents(),
-                      "[Insert][GraphEvents] Graph ReorderEventNodes failed, graph:%s,",
+  Status status = whole_graph_->InsertGraphEvents();
+  if (status != SUCCESS) {
+    REPORT_CALL_ERROR("E19999", "Insert Graph Events fail, graph:%s,",
                       whole_graph_->GetName().c_str());
-  } else {
-    // 只topo排序，但不重新设置id
-    GE_ASSERT_SUCCESS(whole_graph_->ReorderEventNodes(), "graph %s ReorderEventNodes failed",
-                      whole_graph_->GetName().c_str());
-    for(const auto &sub_graph : whole_graph_->GetAllSubgraphs()) {
-      GE_ASSERT_SUCCESS(sub_graph->ReorderEventNodes(), "sub graph %s ReorderEventNodes failed",
-                        sub_graph->GetName().c_str());
-    }
+    GELOGE(status, "[Insert][GraphEvents] Graph ReorderEventNodes failed, graph:%s,",
+           whole_graph_->GetName().c_str());
+    return status;
   }
 
   return SUCCESS;
@@ -2336,15 +2192,20 @@ Status StreamAllocator::GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stre
   return SUCCESS;
 }
 
-void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) {
-  auto assigned_task_num = StreamUtils::GetAssignedTaskNum(node);
-  if (assigned_task_num > 0L) {
-    task_num += assigned_task_num;
-  } else {
-    task_num += static_cast<int64_t>(task_size);
-  }
-  GELOGD("node %s, assigned_task_num %lld, generated task size %zu", node->GetName().c_str(), assigned_task_num,
-         task_size);
+void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, bool is_multi_task_per_node) {
+  task_num += StreamUtils::GetTaskNum(node, is_multi_task_per_node);
+
+  // get the normal event task num
+  std::vector<uint32_t> events = StreamUtils::GetSyncIdList(node, node_to_send_events_);
+  task_num += static_cast<int64_t>(events.size()) * kTaskNumPerNormalNode;
+  events = StreamUtils::GetSyncIdList(node, node_to_recv_events_);
+  task_num += static_cast<int64_t>(events.size()) * kTaskNumPerNormalNode;
+
+  // get the notify event task num
+  events = StreamUtils::GetSyncIdList(node, node_to_send_notifies_);
+  task_num += static_cast<int64_t>(events.size()) * kTaskNumPerNormalNode;
+  events = StreamUtils::GetSyncIdList(node, node_to_recv_notifies_);
+  task_num += static_cast<int64_t>(events.size()) * kTaskNumPerNormalNode;
 }
 
 Status StreamAllocator::AddEventPair(const NodePtr &send_node, const NodePtr &recv_node,
@@ -2361,46 +2222,16 @@ Status StreamAllocator::AddEventPair(const NodePtr &send_node, const NodePtr &re
   return SUCCESS;
 }
 
-Status StreamAllocator::AddAttachedStreamEventPair(const NodePtr &send_node, const NodePtr &recv_node,
-                                                   int64_t pre_stream_id, int64_t next_stream_id,
-                                                   Node2AttachedStreamId2EventId &nodes_2_send_event,
-                                                   Node2AttachedStreamId2EventId &nodes_2_recv_event) {
-  GE_ASSERT_NOTNULL(send_node);
-  GELOGI("Add send event %u for attached stream %ld node %s", event_num_, pre_stream_id, send_node->GetName().c_str());
-  auto &attached_stream_id_to_send_event_id = nodes_2_send_event[send_node];
-  attached_stream_id_to_send_event_id[pre_stream_id].emplace_back(event_num_);
-
-  GE_ASSERT_NOTNULL(recv_node);
-  GELOGI("Add recv event %u for attached stream %ld node %s", event_num_, next_stream_id, recv_node->GetName().c_str());
-  auto &attached_stream_id_to_recv_event_id = nodes_2_recv_event[recv_node];
-  attached_stream_id_to_recv_event_id[next_stream_id].emplace_back(event_num_);
-  ++event_num_;
-  return SUCCESS;
-}
-
 Status StreamAllocator::AddEventIdWhenStreamSplit(const StreamSplitSyncInfo &stream_split_sync_info) {
   const auto &recv_node =
       stream_split_sync_info.not_use_cur ? stream_split_sync_info.not_cur : stream_split_sync_info.cur_node;
   GE_CHECK_NOTNULL(recv_node);
   const auto &send_node = stream_split_sync_info.pre_node;
   if (stream_split_sync_info.split_for_attached_stream) {
-    GE_ASSERT_SUCCESS(AddAttachedStreamEventPair(
-        send_node, recv_node, stream_split_sync_info.pre_stream_id, stream_split_sync_info.next_stream_id,
-        attached_node_to_stream_id_to_send_event_id_, attached_node_to_stream_id_to_recv_event_id_));
+    GE_ASSERT_SUCCESS(AddEventPair(send_node, recv_node, attached_node_to_send_events_, attached_node_to_recv_events_));
   } else {
     GE_ASSERT_SUCCESS(AddEventPair(send_node, recv_node, node_to_send_events_, node_to_recv_events_));
   }
-  return SUCCESS;
-}
-
-Status StreamAllocator::SetActiveNodeStreamLabel(const ge::NodePtr &node, const std::string &label,
-                                                 std::set<std::string> &new_active_stream_labels) {
-  GE_CHECK_NOTNULL(node);
-  const OpDescPtr tmp_desc = node->GetOpDesc();
-  GE_CHECK_NOTNULL(tmp_desc);
-  GE_ASSERT_TRUE(AttrUtils::SetStr(tmp_desc, ge::ATTR_NAME_STREAM_LABEL, label), "[Set][Attr] %s fail for op:%s(%s)",
-                 ATTR_NAME_STREAM_LABEL.c_str(), node->GetName().c_str(), node->GetType().c_str());
-  new_active_stream_labels.insert(label);
   return SUCCESS;
 }
 
@@ -2409,15 +2240,9 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
                                        std::vector<std::string> &active_label_list,
                                        std::vector<NodePtr> &added_active_nodes) {
   size_t label_num = ori_active_label_list.size();
-  auto &has_set_labels = switch_to_has_set_labels_[switch_node];
-  auto &new_active_stream_labels = switch_to_new_active_stream_labels_[switch_node];
   for (size_t i = 0; i < label_num; i++) {
     const std::string &active_label = ori_active_label_list[i];
     if (labeled_streams_.find(active_label) == labeled_streams_.end()) {
-      if (new_active_stream_labels.find(active_label) != new_active_stream_labels.end()) {
-        active_label_list.emplace_back(active_label);
-        continue;
-      }
       REPORT_INNER_ERROR("E19999", "can not find stream label:%s", active_label.c_str());
       GELOGE(FAILED, "[Check][Param] can not find stream label %s", active_label.c_str());
       return FAILED;
@@ -2427,14 +2252,6 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
       continue;
     }
 
-    if (has_set_labels.find(active_label) != has_set_labels.end()) {
-      active_label_list.emplace_back(active_label);
-      continue;
-    }
-
-    has_set_labels.insert(active_label);
-
-    auto topo_id = whole_graph_->GetAllNodesSize();
     std::string name = switch_node->GetName() + "_" + STREAMACTIVE + "_" + std::to_string(i);
     GELOGI("Create StreamActive op %s after node %s.", name.c_str(), switch_node->GetName().c_str());
     OpDescPtr active_op_desc = MakeShared<OpDesc>(name, STREAMACTIVE);
@@ -2469,7 +2286,7 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
       GELOGE(FAILED, "[Set][SwitchBranchNodeLabel] failed, node:%s.", active_node->GetName().c_str());
       return FAILED;
     }
-    if (SetActiveNodeStreamLabel(active_node, name, new_active_stream_labels) != SUCCESS) {
+    if (SetStreamLabel(active_node, name) != SUCCESS) {
       GELOGE(FAILED, "[Set][StreamLabel] failed, node:%s.", active_node->GetName().c_str());
       return FAILED;
     }
@@ -2483,7 +2300,6 @@ Status StreamAllocator::AddActiveNodes(const NodePtr &switch_node,
     }
 
     added_active_nodes.emplace_back(active_node);
-    active_node->GetOpDesc()->SetId(static_cast<int64_t>(topo_id));
     active_label_list.emplace_back(name);
   }
   return SUCCESS;

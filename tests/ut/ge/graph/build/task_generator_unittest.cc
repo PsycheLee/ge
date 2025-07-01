@@ -511,13 +511,12 @@ TEST_F(UtestTaskGeneratorTest, GetTaskInfo_with_profiling_success) {
   SetGraphNodeKernel(compute_graph);
 
   RunContext run_context;
+  run_context.graphStreamList.push_back(static_cast<void *>(this));
   TaskGenerator task_generator(nullptr, 0, &run_context);
   ge::Model model_def;
   ProfilingInit();
   std::vector<std::string> task_index_op_name;
   auto ret = task_generator.GetTaskInfo(compute_graph, 0, model_def);
-  EXPECT_EQ(ret, SUCCESS);
-  ret = task_generator.GenModelTaskDef(compute_graph, 0, model_def);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_TRUE(AttrUtils::GetListStr(model_def, ATTR_MODEL_TASK_INDEX_OP_NAME, task_index_op_name));
   EXPECT_FALSE(task_index_op_name.empty());
@@ -531,13 +530,14 @@ TEST_F(UtestTaskGeneratorTest, GetTaskInfo_with_mix_l2_nodes_success) {
   SetMixL2Node(compute_graph);
 
   RunContext run_context;
+  run_context.graphStreamList.push_back(static_cast<void *>(this));
   TaskGenerator task_generator(nullptr, 0, &run_context);
   ge::Model model_def;
   auto ret = task_generator.GetTaskInfo(compute_graph, 0, model_def);
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(UtestTaskGeneratorTest, GetTask_with_fusion_nodes_success) {
+TEST_F(UtestTaskGeneratorTest, GetTaskInfo_with_fusion_nodes_success) {
   ge::ComputeGraphPtr compute_graph = std::make_shared<ComputeGraph>("TestGraph");
   BuildGraphProfiling(compute_graph);
   SetGraphNodeKernel(compute_graph);
@@ -548,17 +548,10 @@ TEST_F(UtestTaskGeneratorTest, GetTask_with_fusion_nodes_success) {
   options[BUFFER_OPTIMIZE] = buffer_optimize;
   GetThreadLocalContext().SetGraphOption(options);
   RunContext run_context;
+  run_context.graphStreamList.push_back(static_cast<void *>(this));
   TaskGenerator task_generator(nullptr, 0, &run_context);
   ge::Model model_def;
-  auto add_op_desc = std::make_shared<OpDesc>("Add_new", ADD);
-  auto add = compute_graph->AddNode(add_op_desc);
-  add->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
-  add->GetOpDesc()->SetOpEngineName(kKernelLibName);
   auto ret = task_generator.GetTaskInfo(compute_graph, 0, model_def);
-  EXPECT_EQ(ret, SUCCESS);
-  ret = task_generator.ReGetTaskInfo(compute_graph);
-  EXPECT_EQ(ret, SUCCESS);
-  ret = task_generator.GenModelTaskDef(compute_graph, 0, model_def);
   EXPECT_EQ(ret, SUCCESS);
 
   std::map<std::string, std::string> options_map_recovery;
@@ -572,28 +565,10 @@ TEST_F(UtestTaskGeneratorTest, GetTaskInfo_with_partially_supported_nodes_succes
   SetPartiallySupportedNode(compute_graph);
 
   RunContext run_context;
+  run_context.graphStreamList.push_back(static_cast<void *>(this));
   TaskGenerator task_generator(nullptr, 0, &run_context);
   ge::Model model_def;
   auto ret = task_generator.GetTaskInfo(compute_graph, 0, model_def);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
-TEST_F(UtestTaskGeneratorTest, ReGetTaskInfo_success) {
-  ge::ComputeGraphPtr compute_graph = std::make_shared<ComputeGraph>("TestGraph");
-  BuildGraphProfiling(compute_graph);
-  SetGraphNodeKernel(compute_graph);
-
-  RunContext run_context;
-  TaskGenerator task_generator(nullptr, 0, &run_context);
-  ge::Model model_def;
-  auto ret = task_generator.GetTaskInfo(compute_graph, 0, model_def);
-  EXPECT_EQ(ret, SUCCESS);
-
-  auto add_op_desc = std::make_shared<OpDesc>("Add_new", ADD);
-  auto add = compute_graph->AddNode(add_op_desc);
-  add->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
-  add->GetOpDesc()->SetOpEngineName(kKernelLibName);
-  ret = task_generator.ReGetTaskInfo(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -748,16 +723,14 @@ TEST_F(UtestTaskGeneratorTest, GenerateTask) {
 
   auto graph = BuildHcclGraph();
   RunContext run_context;
+  run_context.graphStreamList.push_back(static_cast<void *>(ops_kernel_info_store_ptr.get()));
   TaskGenerator task_generator(nullptr, 0, &run_context);
   vector<int64_t> all_reduce_nodes;
+  vector<domi::TaskDef> task_def_list;
   map<uint32_t, string> op_name_map;
   ModelPtr model_ptr = MakeShared<ge::Model>();
-  EXPECT_EQ(task_generator.GenerateTask(graph, *model_ptr), SUCCESS);
-  size_t task_num = 0U;
-  for (const auto &iter : task_generator.node_id_2_node_tasks_) {
-    task_num += iter.second.size();
-  }
-  EXPECT_EQ(task_num, 1);
+  EXPECT_EQ(task_generator.GenerateTask(graph, task_def_list, *model_ptr), SUCCESS);
+  EXPECT_EQ(task_def_list.size(), 1);
 
   auto node = graph->FindNode("hccl_phony_node");
   EXPECT_TRUE(node != nullptr);
@@ -834,10 +807,12 @@ TEST_F(UtestTaskGeneratorTest, GenerateFftsTask) {
   auto graph = BuildFftsGraph();
   RunContext run_context;
   TaskGenerator task_generator(nullptr, 0, &run_context);
+  run_context.graphStreamList.push_back(static_cast<void *>(ops_kernel_info_store_ptr.get()));
+  vector<domi::TaskDef> task_def_list;
   map<uint32_t, string> op_name_map;
   mmSetEnv("MAX_COMPILE_CORE_NUMBER", "-1", 1);
   ModelPtr model_ptr = MakeShared<ge::Model>();
-  EXPECT_EQ(task_generator.GenerateTask(graph, *model_ptr), SUCCESS);
+  EXPECT_EQ(task_generator.GenerateTask(graph, task_def_list, *model_ptr), SUCCESS);
   OpsKernelBuilderRegistry::GetInstance().kernel_builders_.erase(kKernelLibName);
   unsetenv("MAX_COMPILE_CORE_NUMBER");
 }
@@ -859,7 +834,9 @@ TEST_F(UtestTaskGeneratorTest, GenerateTaskForZeroCopyTest) {
   runtime_param.mem_size = 0x20002000u;
   runtime_param.logic_mem_base = reinterpret_cast<uintptr_t>(&mem_base_addr);
   runtime_param.weight_size = 8;
+  run_context.graphStreamList.push_back(static_cast<void *>(ops_kernel_info_store_ptr.get()));
   ModelPtr model_ptr = MakeShared<ge::Model>();
+  vector<domi::TaskDef> task_def_list;
   std::vector<uint64_t> weights_value(100, 1024);
   size_t weight_size = weights_value.size() * sizeof(uint64_t);
   EXPECT_TRUE(AttrUtils::SetInt(model_ptr, ATTR_MODEL_MEMORY_SIZE, 10240));
@@ -868,7 +845,7 @@ TEST_F(UtestTaskGeneratorTest, GenerateTaskForZeroCopyTest) {
   graph_options[ge::SOC_VERSION] = "Ascend035";
   GetThreadLocalContext().SetGraphOption(graph_options);
   EXPECT_EQ(task_generator.InitZeroCopyInfo(graph, runtime_param), SUCCESS);
-  EXPECT_EQ(task_generator.GenerateTask(graph, *model_ptr), SUCCESS);
+  EXPECT_EQ(task_generator.GenerateTask(graph, task_def_list, *model_ptr), SUCCESS);
   OpsKernelBuilderRegistry::GetInstance().kernel_builders_.erase(kKernelLibName);
 }
 
@@ -882,9 +859,11 @@ TEST_F(UtestTaskGeneratorTest, GenerateFftsPlusTask) {
   auto graph = BuildFftsPlusGraph();
   RunContext run_context;
   TaskGenerator task_generator(nullptr, 0, &run_context);
+  run_context.graphStreamList.push_back(static_cast<void *>(ops_kernel_info_store_ptr.get()));
+  vector<domi::TaskDef> task_def_list;
   map<uint32_t, string> op_name_map;
 
   ModelPtr model_ptr = MakeShared<ge::Model>();
-  EXPECT_EQ(task_generator.GenerateTask(graph, *model_ptr), SUCCESS);
+  EXPECT_EQ(task_generator.GenerateTask(graph, task_def_list, *model_ptr), SUCCESS);
   OpsKernelBuilderRegistry::GetInstance().kernel_builders_.erase(kKernelLibName);
 }
