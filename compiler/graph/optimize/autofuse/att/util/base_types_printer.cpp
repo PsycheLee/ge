@@ -78,10 +78,13 @@ const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprM
   std::set<std::string> arg_names;
   ExprExprMap params_map;
   for (const auto &func : funcs) {
+    GELOGD("The func is [%s].", Str(func).c_str());
     for (const auto &arg : func.FreeSymbols()) {
+      GELOGD("Analysis arg [%s].", Str(arg).c_str());
       auto iter = args.find(arg);
       if (iter != args.end()) {
         for (const auto &item : iter->second) {
+          GELOGD("Insert arg [%s].", Str(item).c_str());
           arg_names.insert(Str(item));
         }
       } else {

@@ -127,9 +127,26 @@ std::string TenaryOp::GetTenaryOpStr() const {
   return tenary_op_->GetStr();
 }
 
+void TenaryOp::UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  ExprExprMap replace_ops;
+  for (const auto &pair : replace_vars) {
+    replace_ops[pair.first] = pair.second;
+  }
+  std::vector<Expr> new_related_vars;
+  for (const auto &var : related_vars_) {
+    auto iter = replace_ops.find(var);
+    if (iter != replace_ops.end()) {
+      new_related_vars.emplace_back(iter->second);
+    } else {
+      new_related_vars.emplace_back(var);
+    }
+  }
+  related_vars_ = new_related_vars;
+}
+
 void TenaryOp::Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
   tenary_op_->Replace(replace_vars);
-  std::map<Expr, Expr, ExprCmp> vars_map;
+  ExprExprMap vars_map;
   std::vector<Expr> new_related_vars;
   for (const auto &pair : replace_vars) {
     vars_map[pair.first] = pair.second;
@@ -216,6 +233,7 @@ std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, Te
         replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
         res[cur_var] = replace_var;
         replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
+        GELOGD("Make concursive replace [%s] -> [%s].", Str(cur_var).c_str(), Str(replace_var).c_str());
         replace_stack.pop();
       }
     }
@@ -225,6 +243,7 @@ std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, Te
     replace_var = CreateExpr(cur_tenary_op.GetTenaryOpStr().c_str());
     res[cur_var] = replace_var;
     replace_vars.emplace_back(std::make_pair(cur_var, replace_var));
+    GELOGD("Make concursive replace [%s] -> [%s].", Str(cur_var).c_str(), Str(replace_var).c_str());
   }
   return replace_vars;
 }
@@ -238,6 +257,19 @@ std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<
     }
     AddRelatedVars(pair.first, pair.second, tenary_ops, res);
   }
+  for (const auto &pair : res) {
+    GELOGD("Make concursive vars [%s]:{%s}.", Str(pair.first).c_str(), GetVecString(pair.second).c_str());
+  }
   return res;
+}
+
+void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  uint32_t idx = 0;
+  std::string perf_name = prefix;
+  res = CreateExpr(perf_name.c_str());
+  while (tenary_ops.find(res) != tenary_ops.end()) {
+    perf_name = prefix + std::to_string(++idx);
+    res = CreateExpr(perf_name.c_str());
+  }
 }
 }  // namespace att

@@ -44,22 +44,31 @@ void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
 
 ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) {
   Expr cur_expr;
+  Expr perf_expr;
   std::string annotation;
+  std::vector<Expr> update_vars;
   std::vector<std::pair<Expr, Expr>> replace_vars;
   if (tail_shape) {
     annotation = "_tail";
   }
   for (const auto &pair : perf_res.tenary_ops) {
-    cur_expr = CreateExpr((Str(pair.first) + annotation).c_str());
+    GetPerfVar(node.node_ptr->GetName() + "_" + Str(pair.first) + annotation,
+              cur_expr, tenary_ops);
     tenary_ops[cur_expr] = pair.second;
     tenary_ops[cur_expr].SetVariable(cur_expr);
+    update_vars.emplace_back(cur_expr);
     replace_vars.emplace_back(std::make_pair(pair.first, cur_expr));
+  }
+  for (const auto &var : update_vars) {
+    tenary_ops[var].Replace(replace_vars);
+    tenary_ops[var].UpdateRelatedVars(replace_vars);
+    GELOGD("The value of [%s] is [%s]", Str(var).c_str(), tenary_ops[var].GetTenaryOpStr().c_str());
   }
   for (const auto &pair : perf_res.pipe_res) {
     auto it = PipeType2Str.find(pair.first);
     GE_ASSERT_TRUE(it != PipeType2Str.end());
-    std::string perf_name = node.node_ptr->GetName() + annotation + "_" + it->second + "_perf";
-    Expr perf_expr = CreateExpr(perf_name.c_str());
+    GetPerfVar(node.node_ptr->GetName() + annotation + "_" + it->second + "_perf",
+              perf_expr, tenary_ops);
     auto iter = perf_res.tenary_ops.find(pair.second);
     if (iter != perf_res.tenary_ops.end()) {
       tenary_ops[perf_expr] = iter->second;
@@ -68,7 +77,10 @@ ge::Status UpdatePerfRes(const NodeInfo &node, const PerfOutputInfo &perf_res, s
     }
     node_perf[pair.first] = pair.second.Replace(replace_vars);
     tenary_ops[perf_expr].Replace(replace_vars);
+    tenary_ops[perf_expr].UpdateRelatedVars(replace_vars);
     tenary_ops[perf_expr].SetVariable(perf_expr);
+    GELOGD("The value of [%s] is [%s], related_vars are {%s}.", Str(perf_expr).c_str(),
+          tenary_ops[perf_expr].GetTenaryOpStr().c_str(), GetVecString(tenary_ops[perf_expr].GetRelatedVars()).c_str());
   }
   return ge::SUCCESS;
 }

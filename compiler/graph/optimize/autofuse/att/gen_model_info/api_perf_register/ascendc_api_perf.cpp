@@ -304,23 +304,12 @@ ge::Status MergeTensorContinuousDims(const std::string &op_type, const std::stri
   return ge::SUCCESS;
 }
 
-ge::Status GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
-  uint32_t idx = 0;
-  std::string perf_name = prefix;
-  res = CreateExpr(perf_name.c_str());
-  while (tenary_ops.find(res) != tenary_ops.end()) {
-    perf_name = prefix + std::to_string(++idx);
-    res = CreateExpr(perf_name.c_str());
-  }
-  return ge::SUCCESS;
-}
-
 ge::Status UpdateTenary(PerfOutputInfo &perf_res, PerfOutputInfo &output_res) {
   Expr cur_var;
   std::vector<std::pair<Expr, Expr>> replace_vars;
   for (const auto &pair : perf_res.tenary_ops) {
     std::string cur_name = Str(pair.first);
-    GE_ASSERT_SUCCESS(GetPerfVar(cur_name, cur_var, output_res.tenary_ops));
+    GetPerfVar(cur_name, cur_var, output_res.tenary_ops);
     replace_vars.emplace_back(std::make_pair(pair.first, cur_var));
     output_res.tenary_ops[cur_var] = pair.second;
     output_res.tenary_ops[cur_var].SetVariable(cur_var);
@@ -1289,7 +1278,7 @@ ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
       PipeType pipe_type = node_info.optype == kMoveUbToGm ? PipeType::AIV_MTE3 : PipeType::AIV_MTE2;
       GE_ASSERT_SUCCESS(UpdateTenary(swap_perf, perf_res));
       GE_ASSERT_SUCCESS(UpdateTenary(non_swap_perf, perf_res));
-      GE_ASSERT_SUCCESS(GetPerfVar(node_info.name, res, perf_res.tenary_ops));
+      GetPerfVar(node_info.name, res, perf_res.tenary_ops);
       perf_res.tenary_ops[res] = TenaryOp(CondType::K_LT, node_info.input_dims[dim_size - kDimTwo], node_info.input_dims[dim_size - kDimThree],
                                 GetPipeCost(swap_perf, pipe_type), 
                                 GetPipeCost(non_swap_perf, pipe_type));

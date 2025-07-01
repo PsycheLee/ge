@@ -360,6 +360,7 @@ bool ArgsManager::DoVarsReplace() {
 void ArgsManager::SetOrigExprs() {
   hardware_cons_ = model_info_.hardware_cons;
   objs_ = model_info_.objects;
+  tenary_op_.clear();
   for (const auto &pair : model_info_.tenary_op_map) {
     tenary_op_[pair.first] = pair.second.DeepCopy();
   }

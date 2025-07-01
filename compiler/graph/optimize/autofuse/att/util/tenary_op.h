@@ -15,6 +15,7 @@
 
 #include <stack>
 #include "base/base_types.h"
+#include "common/ge_common/debug/ge_log.h"
 #include "tenary_op.h"
 
 namespace att {
@@ -67,6 +68,7 @@ public:
   TenaryOp DeepCopy() const;
   std::shared_ptr<IfCase> DeepCopyIfCase() const;
   void SetVariable(const Expr &expr);
+  void UpdateRelatedVars(const std::vector<std::pair<Expr, Expr>> &replace_vars);
   void Replace(const std::vector<std::pair<Expr, Expr>> &replace_vars);
 private:
   Expr variable_;
@@ -76,6 +78,7 @@ private:
 
 std::vector<std::pair<Expr, Expr>> ConcursiveReplaceVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops); 
 std::map<Expr, std::vector<Expr>, ExprCmp> ConcursiveRelatedVars(const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+void GetPerfVar(const std::string &prefix, Expr &res, const std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
 }  // namespace att
 #endif  // ATT_TENARY_OP_H_
 

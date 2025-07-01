@@ -97,4 +97,19 @@ TEST_F(TenaryOpsUtilsUnitTest, TestConcursiveRelatedVars) {
   EXPECT_EQ(GetVecString(res[res2]), "expr2,expr4,expr5,expr1,expr3,expr4,expr3,");
   EXPECT_EQ(GetVecString(res[res3]), "expr4,expr5,expr1,expr3,");
 }
+
+TEST_F(TenaryOpsUtilsUnitTest, TestUpdateReplaceVars) {
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  Expr rec = CreateExpr("rec");
+  Expr res1 = CreateExpr("res1");
+  Expr expr1 = CreateExpr("expr1");
+  TenaryOp tenary_op1 = TenaryOp(expr1 + res1);
+  std::vector<std::pair<Expr, Expr>> expr_map;
+  expr_map.emplace_back(std::make_pair(res1, rec));
+  tenary_op1.SetVariable(res1);
+  tenary_ops[res1] = tenary_op1;
+  tenary_ops[res1].UpdateRelatedVars(expr_map);
+  auto related_maps = tenary_ops[res1].GetRelatedVars();
+  EXPECT_TRUE(find(related_maps.begin(), related_maps.end(), rec) != related_maps.end());
+}
 } //namespace

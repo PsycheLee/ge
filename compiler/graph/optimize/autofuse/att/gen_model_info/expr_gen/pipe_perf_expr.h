@@ -17,6 +17,7 @@
 #ifndef EXPR_GEN_PIPE_PERF_EXPR_H_
 #define EXPR_GEN_PIPE_PERF_EXPR_H_
 
+#include "util/tenary_op.h"
 #include "base/base_types.h"
 #include "parser/tuning_space.h"
 #include "set_operation.h"
