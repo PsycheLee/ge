@@ -435,7 +435,7 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_7) {
   fe::FusionPassOrRule pass_or_rule("ConcatCOptimizeFusionPassTest", BUILT_IN_AFTER_BUFFER_OPTIMIZE,
                                     PASS_METHOD, 4000, pass_desc);
   pass_vec.emplace_back(pass_or_rule);
-  fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_->sorted_graph_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = pass_vec;
+  fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_->sorted_graph_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = pass_vec;
   Configuration::Instance(fe::AI_CORE_NAME).content_map_["fusion.config.built-in.file"] = "fusion_config.json";
   Configuration::Instance(fe::AI_CORE_NAME).ascend_ops_path_ =
           GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/builtin_config/";

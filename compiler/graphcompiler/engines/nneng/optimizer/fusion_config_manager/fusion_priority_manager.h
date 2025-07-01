@@ -60,9 +60,8 @@ const std::vector<GraphFusionPassType> GRAPH_FUSION_QUANT_PASS_VEC = {
 
 using FusionConfigParserPtr = std::unique_ptr<FusionConfigParser>;
 using BufferFusionPassBasePtr = std::unique_ptr<BufferFusionPassBase>;
-using StringToBoolMap = std::unordered_map<std::string, bool>;
-using FusionPassOrRuleDict = std::map<size_t, std::vector<FusionPassOrRule>>;
-using BufferFusionInfoDict = std::map<size_t, std::vector<BufferFusionInfo>>;
+using FusionPassOrRuleMap = std::map<size_t, std::vector<FusionPassOrRule>>;
+using BufferFusionInfoMap = std::map<size_t, std::vector<BufferFusionInfo>>;
 
 struct FusionPassOrRule {
   std::string name;
@@ -190,10 +189,10 @@ class FusionPriorityManager {
   std::mutex fusion_pass_lock_;
   FusionRuleManagerPtr rule_manager_ptr_{nullptr};
   FusionConfigParserPtr fusion_config_parser_ptr_{nullptr};
-  FusionPassOrRuleDict sorted_graph_fusion_vec_;
-  BufferFusionInfoDict sorted_buffer_fusion_vec_;
-  FusionPassOrRuleDict sorted_graph_fusion_single_scene_vec_;
-  BufferFusionInfoDict sorted_buffer_fusion_single_scene_vec_;
+  FusionPassOrRuleMap sorted_graph_fusion_map_;
+  BufferFusionInfoMap sorted_buffer_fusion_map_;
+  FusionPassOrRuleMap sorted_graph_fusion_single_scene_map_;
+  BufferFusionInfoMap sorted_buffer_fusion_single_scene_map_;
 };
 using FusionPriorityMgrPtr = std::shared_ptr<FusionPriorityManager>;
 }  // namespace fe
