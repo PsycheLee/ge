@@ -504,11 +504,13 @@ ge::Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
   for (auto &node : tuning_space_->node_infos) {
     auto dim_size = 0U;
     for (auto &input : node.inputs) {
+      GE_ASSERT_NOTNULL(input, "Get input failed.");
       if (input->dim_info.size() > dim_size) {
         dims = input->dim_info;
       }
     }
     for (auto &output : node.outputs) {
+      GE_ASSERT_NOTNULL(output, "Get output failed.");
       if (output->dim_info.size() > dim_size) {
         dims = output->dim_info;
       }

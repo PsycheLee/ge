@@ -101,6 +101,7 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     size->const_value = static_cast<uint32_t>(const_value);
     size->value_range = sub_axis->value_range;
     if (arg_info->is_concat_inner_dim) {
+      GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
     }
     arg_info->size = size;
@@ -111,6 +112,7 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     size->align = sub_axis->align;
     size->value_range = sub_axis->value_range;
     if (arg_info->is_concat_inner_dim) {
+      GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
     } else if (arg_info->is_concat_outer_dim) {
       size->prompt_align = kConcatOuterDimAlign;
@@ -153,9 +155,10 @@ ge::Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists
   return ge::SUCCESS;
 }
 
-void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
-                                            std::map<std::string, std::vector<Expr>> &leq_exprs) {
+ge::Status GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
+                                                  std::map<std::string, std::vector<Expr>> &leq_exprs) {
   for (const auto &cur_axis : tuning_space_->sub_axes) {
+    GE_ASSERT_NOTNULL(cur_axis, "Get cur_axis failed.");
     if ((cur_axis->axis_type != AxisPosition::OUTER) && (!cur_axis->parent_axis.empty())) {
       Expr father_size = CreateExpr(1U);
       for (auto &father : cur_axis->parent_axis) {
@@ -172,6 +175,7 @@ void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<st
       }
     }
   }
+  return ge::SUCCESS;
 }
 
 void GenerateTilingExpr::GetOutputSize(uint32_t &output_size) {
@@ -187,12 +191,14 @@ void GenerateTilingExpr::GetOutputSize(uint32_t &output_size) {
 ge::Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exprs) {
   for (const auto &node : tuning_space_->node_infos) {
     for (const auto &input : node.inputs) {
+      GE_ASSERT_NOTNULL(input, "Get input failed.");
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
       if (IsValid(tensor_size_expr)) {
         tensor_exprs[input->name] = tensor_size_expr;
       }
     }
     for (const auto &output : node.outputs) {
+      GE_ASSERT_NOTNULL(output, "Get output failed.");
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(output->name);
       if (IsValid(tensor_size_expr)) {
         tensor_exprs[output->name] = tensor_size_expr;

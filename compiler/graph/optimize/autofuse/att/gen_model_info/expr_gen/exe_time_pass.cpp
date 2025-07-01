@@ -133,6 +133,7 @@ void ExeTimePassManager::GenLog(const std::string &type_name, const std::map<std
 
 bool ExeTimePassManager::GetRLoop(const NodeInfo &node, Expr &r_loop) const {
   for (const auto &axis : node.loop_axes) {
+    GE_ASSERT_NOTNULL(axis, "Get axis failed.");
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
       continue;
     }
@@ -169,6 +170,7 @@ TenaryOp ExeTimePassManager::UpdateNodeExeTime(const NodeInfo &node, const Expr 
     return TenaryOp(exe_time);
   }
   for (const auto &axis : node.loop_axes) {
+    GE_ASSERT_NOTNULL(axis, "Get axis failed.");
     if (axis->axis_type != AxisPosition::OUTER && axis->axis_type != AxisPosition::INNER) {
       continue;
     }

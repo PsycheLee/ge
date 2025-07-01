@@ -361,7 +361,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
           model_info.output_nodes = schedule_results.output_nodes;
         }
         const auto &ident = model_info_list[0].schedule_group_ident;
-        GELOGD("Get result_id[%zu], group_ident[%s].", ident.GetItemPrefix().c_str());
+        GELOGD("Group identifier prefix: [%s].", ident.GetItemPrefix().c_str());
         GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(ident, model_info_list),
                           "Init reuse schedule group failed, impl_graph_id[%zu], group_ident[%s].", impl_graph_id, 
                           ident.GetItemPrefix().c_str());

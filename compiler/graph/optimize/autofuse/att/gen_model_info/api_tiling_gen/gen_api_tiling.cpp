@@ -198,6 +198,8 @@ const std::map<ge::Position, std::string> kPosition2Str = {
 };
 
 std::string GetInputTensorPosition(const ge::AscNodePtr &node, const std::string &tensor_name) {
+  GE_ASSERT_NOTNULL(node, "node is null");
+  GE_ASSERT_NOTNULL(node->GetOpDesc(), "node opdesc is null");
   auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
   auto &peer_output = node->inputs[idx].attr;
   if (kPosition2Str.find(peer_output.mem.position) != kPosition2Str.end()) {
@@ -207,6 +209,8 @@ std::string GetInputTensorPosition(const ge::AscNodePtr &node, const std::string
 }
 
 std::string GetOutputTensorPosition(const ge::AscNodePtr &node, const std::string &tensor_name) {
+  GE_ASSERT_NOTNULL(node, "node is null");
+  GE_ASSERT_NOTNULL(node->GetOpDesc(), "node opdesc is null");
   auto idx = node->GetOpDesc()->GetOutputIndexByName(tensor_name);
   auto &tensor_view = node->outputs[idx].attr;
   if (kPosition2Str.find(tensor_view.mem.position) != kPosition2Str.end()) {
@@ -221,6 +225,8 @@ const std::map<ge::DataType, std::string> kDataType2Str = {
 };
 
 std::string GetInTensorDtypeStr(const ge::AscNodePtr &node, const std::string &tensor_name) {
+  GE_ASSERT_NOTNULL(node, "node is null");
+  GE_ASSERT_NOTNULL(node->GetOpDesc(), "node opdesc is null");
   auto tensor_desc = node->GetOpDesc()->GetInputDescPtr(tensor_name);
   GE_ASSERT_NOTNULL(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
   if (kDataType2Str.find(tensor_desc->GetDataType()) != kDataType2Str.end()) {
@@ -230,6 +236,8 @@ std::string GetInTensorDtypeStr(const ge::AscNodePtr &node, const std::string &t
 }
 
 std::string GetOutTensorDtypeStr(const ge::AscNodePtr &node, const std::string &tensor_name) {
+  GE_ASSERT_NOTNULL(node, "node is null");
+  GE_ASSERT_NOTNULL(node->GetOpDesc(), "node opdesc is null");
   auto tensor_desc = node->GetOpDesc()->GetOutputDesc(tensor_name);
   if (kDataType2Str.find(tensor_desc.GetDataType()) != kDataType2Str.end()) {
     return kDataType2Str.at(tensor_desc.GetDataType());

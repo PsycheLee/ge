@@ -56,9 +56,9 @@ private:
   ge::Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);
 
   // 获取轴和父轴约束
-  void GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
-                          std::map<std::string, std::vector<Expr>> &leq_exprs);
-  
+  ge::Status GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
+                                std::map<std::string, std::vector<Expr>> &leq_exprs);
+
   // 获取output数量
   void GetOutputSize(uint32_t &output_size);
 
