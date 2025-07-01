@@ -11,7 +11,7 @@
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/compute_graph.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
@@ -65,13 +65,13 @@ Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &s
 // todo tensorflow只有x1, x2, adj_x1, adj_x2四个入参，没有bias参数，因此暂不考虑
 graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   auto shape_x1 = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(shape_x1);
+  GE_UNSUPPORTED_IF_NULL(shape_x1);
   auto dim_num_x1 = shape_x1->GetDimNum();
   GE_ASSERT_TRUE(dim_num_x1 >= 1 && dim_num_x1 <= kBatchMatMulMaxDimNum,
                  "X1 invalid, dim_num: %zu must in must in [1, 8]", dim_num_x1);
 
   auto shape_x2 = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(shape_x2);
+  GE_UNSUPPORTED_IF_NULL(shape_x2);
   auto dim_num_x2 = shape_x2->GetDimNum();
   GE_ASSERT_TRUE(dim_num_x2 >= 1 && dim_num_x2 <= kBatchMatMulMaxDimNum,
                  "X2 invalid, dim_num: %zu must in must in [1, 8]", dim_num_x2);

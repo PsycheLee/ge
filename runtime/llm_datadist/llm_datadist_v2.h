@@ -24,7 +24,7 @@ class LLMDataDistV2 : public LLMDataDistBase {
  public:
   explicit LLMDataDistV2(uint64_t cluster_id) : cluster_id_(cluster_id) {};
 
-  virtual ~LLMDataDistV2();
+  ~LLMDataDistV2() override;
 
   ge::Status LLMDataDistInitialize(const std::map<ge::AscendString, ge::AscendString> &options) override;
 
@@ -45,9 +45,11 @@ class LLMDataDistV2 : public LLMDataDistBase {
 
   ge::Status RemoveCacheKey(const CacheKey &cache_key) override;
 
-  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos);
+  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) override;
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) override;
+
+  ge::Status PullBlocks(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) override;
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param) override;
 
@@ -61,16 +63,24 @@ class LLMDataDistV2 : public LLMDataDistBase {
 
   bool IsInitialized() const override;
 
- private:
+ protected:
   uint64_t cluster_id_;
   std::atomic<bool> is_initialized_{false};
   std::mutex mutex_;
   std::unique_ptr<CommLinkManager> comm_link_mgr_;
   std::unique_ptr<DataCacheEngine> data_cache_engine_;
   std::unique_ptr<CommEntityManager> comm_entity_manager_;
+  std::unique_ptr<CommMemManager> comm_mem_manager_;
   std::unique_ptr<CacheManager> cache_manager_;
   void *statistic_timer_handle_{nullptr};
   std::mutex transfer_mutex_;
+
+ private:
+  void DoInnerFinalize();
+  virtual ge::Status DoInitialize(const std::map<ge::AscendString, ge::AscendString> &options);
+  virtual void DoFinalize();
+
+  std::atomic<bool> inner_initialized_{false};
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_INC_LLM_V2_DATADIST_H

@@ -50,6 +50,7 @@ class CacheManager(object):
         self._enabled_mem_pool = "llm.MemPoolConfig" in options and len(options["llm.MemPoolConfig"]) > 0
         self._enable_host_mem_pool = "llm.HostMemPoolConfig" in options and len(options["llm.HostMemPoolConfig"]) > 0
         self._enable_remote_cache_accessible = options.get("llm.EnableRemoteCacheAccessible", '0') == '1'
+        self._enable_local_comm_res = "llm.LocalCommRes" in options
 
     def allocate_blocks_cache(self,
                               cache_desc: CacheDesc,
@@ -235,7 +236,8 @@ class CacheManager(object):
                            "src_blocks should be empty when src_cache_key is not instance of BlocksCacheKey.")
             packed_cache_key = pack_cache_key(src_cache_key) if isinstance(src_cache_key, CacheKey) \
                 else pack_cache_key_by_id(src_cache_key)
-        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        if not self._enable_local_comm_res:
+            raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s',
                  dst_cache.cache_id, src_cache_key, src_layer_range, dst_layer_range)
@@ -273,7 +275,8 @@ class CacheManager(object):
         raise_if_true(cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(size == -1 or size > 0,
                        '[pull_cache] param check failed, size ({0}) is invalid, should be = -1 or > 0', size)
-        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        if not self._enable_local_comm_res:
+            raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         if isinstance(cache_key, CacheKey):
             KvCacheManager.check_cache_key(cache_key)
             packed_cache_key = pack_cache_key(cache_key)
@@ -344,6 +347,18 @@ class CacheManager(object):
         cache = Cache(cache_id_and_addr[0], cache_desc, cache_id_and_addr[1][0], self, True, True)
         log.info('[register_blocks_cache] success, cache_id = %d', cache.cache_id)
         return cache
+
+    def unregister_cache(self, cache_id: int) -> None:
+        """
+        Cache 解注册, 需要在所有与当前datadist链路断链之后调用
+
+        Args:
+            cache_id: 待解注册的Cache id
+        """
+        check_isinstance("cache_id", cache_id, int)
+        ret = self._llm_datadist.unregister_cache(cache_id)
+        handle_llm_status(ret, '[unregister_cache]', cache_id)
+        log.info('[unregister_cache] success, cache_id = %d', cache_id)
 
     def remove_cache_key(self, cache_key: CacheKey) -> None:
         """
@@ -498,7 +513,8 @@ class CacheManager(object):
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         check_uint32("src_batch_index", src_batch_index)
         raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
-        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        if not self._enable_local_comm_res:
+            raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         check_layer_range('src_layer_range', src_layer_range, False)
         check_layer_range('dst_layer_range', dst_layer_range, False)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
@@ -546,7 +562,8 @@ class CacheManager(object):
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
         raise_if_false(src_cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
-        raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
+        if not self._enable_local_comm_res:
+            raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
         check_layer_range('src_layer_range', src_layer_range, False)
         check_layer_range('dst_layer_range', dst_layer_range, False)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),

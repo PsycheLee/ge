@@ -81,6 +81,7 @@ void DeleteNodesWithoutParentNode(std::vector<NodePtr> &infered_nodes) {
   // delete nodes whose parents node not infered
   for (auto it = infered_nodes.begin(); it != infered_nodes.end();) {
     if (!ParentNodeInfered(*it, infered_nodes)) {
+      GELOGD("Infer node:%s. Parent node uninfered", (*it)->GetName().c_str());
       it = infered_nodes.erase(it);
     } else {
       ++it;

@@ -9,7 +9,6 @@
 
 #ifndef JIT_EXECUTOR_H
 #define JIT_EXECUTOR_H
-#include <utility>
 #include <vector>
 #include <queue>
 #include <mutex>
@@ -44,6 +43,16 @@ struct UserGraphExecution {
 };
 using UserGraphExecutionQueue = std::queue<std::unique_ptr<UserGraphExecution>>;
 
+template <typename K, typename V>
+std::vector<std::pair<K, V>> SortMapByValue(const std::map<K, V> &input_map, bool is_ascend = true) {
+  std::vector<std::pair<K, V>> target_vec(input_map.begin(), input_map.end());
+  std::sort(target_vec.begin(), target_vec.end(),
+    [is_ascend](const std::pair<K, V> &a, const std::pair<K, V> &b) {
+      return is_ascend ? (a.second < b.second) : (a.second > b.second);
+    });
+  return target_vec;
+}
+
 class JitExecutor {
  public:
   static std::unique_ptr<JitExecutor> Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
@@ -66,9 +75,6 @@ class JitExecutor {
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
                         rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
-  AllocatorPtr RegExternalAllocator(const void *const stream) const;
-  Status UnRegExternalAllocator(const void *const stream) const;
-  Status SetExternalStream(const rtStream_t ex_stream);
   Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
                                      const std::vector<gert::Tensor> &inputs,
                                      std::vector<gert::Tensor> &outputs, ExecutionPoint *ep);
@@ -87,7 +93,6 @@ class JitExecutor {
   std::shared_ptr<ge::Allocator> device_allocator_;
   int32_t device_id_{-1};
   std::vector<uint32_t> compiled_ge_graph_id_;
-  rtStream_t ex_stream_{nullptr};
 };
 }  // namespace ge
 

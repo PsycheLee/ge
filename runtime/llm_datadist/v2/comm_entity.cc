@@ -33,23 +33,23 @@ ge::Status ConvertHcclErrorCode(HcclResult hccl_result) {
 
 CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
                        uint32_t local_rank_id, HcclComm comm)
-    : comm_id_(comm_id),
+    : comm_(comm),
+      comm_id_(comm_id),
       cluster_id_(cluster_id),
       rank_id_(rank_id),
       local_cluster_id_(local_cluster_id),
       local_rank_id_(local_rank_id),
-      stream_(nullptr),
-      comm_(comm) {
+      stream_(nullptr) {
   std::stringstream ss;
   ss << "local:" << local_cluster_id_ << "_" << local_rank_id_ << " ";
   ss << "remote:" << cluster_id_ << "_" << rank_id_;
   desc_ = ss.str();
 }
 
-ge::Status CommEntity::Initialize(bool remote_cache_accessible) {
+ge::Status CommEntity::Initialize(bool remote_cache_accessible, bool mem_register) {
   GE_CHK_RT_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
-  GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible));
+  GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible, mem_register));
   if (!remote_cache_accessible) {
     GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
     GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));

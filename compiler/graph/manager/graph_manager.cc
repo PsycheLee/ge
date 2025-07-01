@@ -3161,11 +3161,10 @@ Status GraphManager::ProcessSubGraphWithMultiThreads(GraphManager *graph_manager
       return FAILED;
     }
     compute_graph_tmp->SetSessionID(session_id);
-    GE_TRACE_START(EngineOptimizeSubGraph);
+    GE_TIMESTAMP_START(EngineOptimizeSubGraph);
     Status ret = graph_manager->GetCompilerStages(root_graph_id).optimizer.OptimizeSubGraph(compute_graph_tmp,
                                                                                             engine_name);
-    GE_COMPILE_TRACE_TIMESTAMP_END(EngineOptimizeSubGraph, "EngineOptimizeSubGraph", "engine_name:" + engine_name,
-                                   root_graph_name);
+    GE_TIMESTAMP_END(EngineOptimizeSubGraph, engine_name.c_str());
     if (ret != SUCCESS) {
       GELOGE(ret, "[Optimize][SubGraph] Failed, engine:%s, graph:%s",
              engine_name.c_str(), compute_graph_tmp->GetName().c_str());
@@ -4541,7 +4540,8 @@ Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph,
            tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
     GeTensorDesc tensor_desc_tmp(tensor_desc);
     if ((!support_unknown_shape) && tensor_desc.GetShape().IsUnknownShape()) {
-      tensor_desc_tmp.SetShape(GeShape());
+      const std::vector<int64_t> invalid_shape = {-3};
+      tensor_desc_tmp.SetShape(GeShape(invalid_shape));
     }
     inputs_temp.emplace_back(tensor_desc_tmp);
   }

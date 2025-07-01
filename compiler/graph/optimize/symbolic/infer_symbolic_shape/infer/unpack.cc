@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 namespace ge {
 namespace {
 /**
@@ -40,7 +41,7 @@ graphStatus InferShape4Unpack(gert::InferSymbolShapeContext *context) {
     return GRAPH_FAILED;
   }
   auto input_x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(input_x_shape);
+  GE_UNSUPPORTED_IF_NULL(input_x_shape);
   size_t input_x_dim_size = input_x_shape->GetDimNum();
   int64_t real_axis = (*axis_ptr >= 0) ? (*axis_ptr) : *axis_ptr + input_x_dim_size;
   if (real_axis < 0 || real_axis >= static_cast<int64_t>(input_x_dim_size)) {

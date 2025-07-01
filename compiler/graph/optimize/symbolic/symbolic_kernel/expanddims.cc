@@ -12,7 +12,7 @@
 #include "common/checker.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
@@ -49,7 +49,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT(context->GetComputeNodeOutputNum() == kExpandDimsOutputNum);
 
   auto input_symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
-  GE_ASSERT_NOTNULL(input_symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(input_symbol_tensor);
   const vector<Expression> *input_symbol_value = input_symbol_tensor->GetSymbolicValue();
   if (input_symbol_value == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
@@ -60,7 +60,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   // 获取并校验axis的值
   int64_t axis_value;
   auto axis_symbol_tensor = context->GetInputSymbolTensor(kAxisInputIndex);
-  GE_ASSERT_NOTNULL(axis_symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(axis_symbol_tensor);
   auto axis_symbols = axis_symbol_tensor->GetSymbolicValue();
   if (axis_symbols == nullptr || !axis_symbols->begin()->GetConstValue(axis_value)) {
     GELOGW("SymbolicKernel compute unsupported, reason: get Axis input symbolic value failed, node %s[%s].",
@@ -71,7 +71,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));
 
   auto input_shape = context->GetInputSymbolShape(kXInputIndex);
-  GE_ASSERT_NOTNULL(input_shape);
+  GE_UNSUPPORTED_IF_NULL(input_shape);
   // 如果axis为负数修正axis
   auto input_shape_num = static_cast<int64_t>(input_shape->GetDimNum());
   if (axis_value < 0) {
@@ -90,7 +90,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT_NOTNULL(symbolic_tensor);
   auto ret = BuildOutTensor(*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   return ret;
 }
 

@@ -13,14 +13,13 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4LayerNorm(gert::InferSymbolShapeContext *context) {
   auto x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   auto y_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(y_shape);
   auto mean_shape = context->GetOutputSymbolShape(1);

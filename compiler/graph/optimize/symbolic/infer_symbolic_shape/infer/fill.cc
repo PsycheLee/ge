@@ -13,6 +13,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -24,7 +25,7 @@ namespace {
  */
 graphStatus InferShape4Fill(gert::InferSymbolShapeContext *context) {
   const auto dims = context->GetInputSymbolTensor(0);
-  GE_ASSERT_NOTNULL(dims);
+  GE_UNSUPPORTED_IF_NULL(dims);
   const auto dims_value = dims->GetSymbolicValue();
   if (dims_value == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());

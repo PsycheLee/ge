@@ -11,7 +11,7 @@
 #include "framework/common/types.h"
 #include "inc/common/util/mem_utils.h"
 #include "common/checker.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -32,7 +32,7 @@ graphStatus GetInputDimsAndValue(gert::InferSymbolComputeContext *context, const
     return UNSUPPORTED;
   }
   auto input_tensor = context->GetInputSymbolTensor(index);
-  GE_ASSERT_NOTNULL(input_tensor);
+  GE_UNSUPPORTED_IF_NULL(input_tensor);
   auto value_symbols = input_tensor->GetSymbolicValue();
   if (value_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: Get input[%zu] symbolic value failed, node %s[%s].",
@@ -61,7 +61,7 @@ graphStatus GetIndicesValue(gert::InferSymbolComputeContext *context,
 
 graphStatus GetAxis(gert::InferSymbolComputeContext *context, int64_t &axis) {
   auto axis_tensor = context->GetInputSymbolTensor(kAxisIndex);
-  GE_ASSERT_NOTNULL(axis_tensor);
+  GE_UNSUPPORTED_IF_NULL(axis_tensor);
   auto axis_symbols = axis_tensor->GetSymbolicValue();
   if (axis_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: Get axis symbolic value failed, node %s[%s].",
@@ -166,8 +166,8 @@ graphStatus CalOutputSymbolShape(gert::InferSymbolComputeContext *context,
 }  // namespace
 
 static graphStatus GatherV2SymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("GatherV2 Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("GatherV2 Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   // 获取param的shape
   std::vector<int64_t> param_dims;
   std::vector<ge::Expression> param_values;
@@ -210,7 +210,7 @@ static graphStatus GatherV2SymbolicKernelCompute(gert::InferSymbolComputeContext
   GE_ASSERT_SUCCESS(CalOutputSymbolValue(context, param_dims, param_values,
       indice_values, axis, batch_dims, *output_symbol_values));
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-      SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
+      SymbolicInferUtil::DumpSymbolTensor(*symbolic_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(GatherV2, GatherV2SymbolicKernelCompute);

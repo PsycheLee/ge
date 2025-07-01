@@ -10,7 +10,7 @@
 #include "exe_graph/runtime/storage_shape.h"
 #include "inc/common/util/mem_utils.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "common/plugin/ge_util.h"
 #include "common/ge_common/util.h"
@@ -69,7 +69,7 @@ static graphStatus SqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext 
     axis.push_back(attr_index->GetData()[i]);
   }
   auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
-  GE_ASSERT_NOTNULL(symbol_tensor);
+  GE_UNSUPPORTED_IF_NULL(symbol_tensor);
   auto symbol_values = symbol_tensor->GetSymbolicValue();
   if (symbol_values == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
@@ -91,7 +91,7 @@ static graphStatus SqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext 
   output_desc->MutableOriginSymbolShape().MutableDims() = output_shape;
 
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*output_desc).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*output_desc).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Squeeze, SqueezeSymbolicKernelCompute);

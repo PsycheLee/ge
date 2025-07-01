@@ -12,7 +12,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 static const int64_t kZero = 0;
 static const int64_t kOne = 1;
@@ -24,7 +24,7 @@ namespace ge {
 namespace {
 graphStatus InferShape4LayerNormXBackpropCommon(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto out1_shape = context->GetOutputSymbolShape(1);
@@ -38,8 +38,8 @@ graphStatus InferShape4LayerNormXBackpropCommon(gert::InferSymbolShapeContext *c
 graphStatus InferShape4SoftmaxCrossEntropyWithLogits(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(kZero);
   auto in1_shape = context->GetInputSymbolShape(kOne);
-  GE_ASSERT_NOTNULL(in_shape);
-  GE_ASSERT_NOTNULL(in1_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in1_shape);
   auto out_shape = context->GetOutputSymbolShape(kZero);
   auto out1_shape = context->GetOutputSymbolShape(kOne);
   GE_ASSERT_NOTNULL(out_shape);

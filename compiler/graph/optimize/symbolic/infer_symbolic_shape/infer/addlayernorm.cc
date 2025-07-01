@@ -12,18 +12,17 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
 graphStatus InferShape4AddLayerNorm(gert::InferSymbolShapeContext *context) {
   auto x1_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x1_shape);
+  GE_UNSUPPORTED_IF_NULL(x1_shape);
   auto gamma_shape = context->GetInputSymbolShape(2);
-  GE_ASSERT_NOTNULL(gamma_shape);
+  GE_UNSUPPORTED_IF_NULL(gamma_shape);
   auto beta_shape = context->GetInputSymbolShape(3);
-  GE_ASSERT_NOTNULL(beta_shape);
+  GE_UNSUPPORTED_IF_NULL(beta_shape);
   GE_ASSERT(gamma_shape->GetDimNum() == beta_shape->GetDimNum());
   for (size_t i = 0U; i < gamma_shape->GetDimNum(); i++) {
     ASSERT_SYMBOL_EQ(gamma_shape->GetDim(i), beta_shape->GetDim(i));

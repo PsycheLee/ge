@@ -74,7 +74,15 @@ class AicpuOpsKernelInfoStore : public ge::OpsKernelInfoStore {
    */
   bool CheckTransDataSupported(const ge::OpDescPtr &op_desc_ptr, const std::map<std::string, std::string> data_types,
                                std::string &unsupported_reason) const;
-
+  /**
+   * Check to see if StridedSliceGrad op is supported.
+   * @param op_desc_ptr OpDesc pointer, return op name in opDesc's attr
+   * @param unsupported_reason unsupported reason
+   * @return bool value indicate whether the StridedSliceGrad op is supported
+   */
+  bool CheckStridedSliceGradSupported(const ge::OpDescPtr &op_desc_ptr,
+                                      std::string &unsupported_reason) const;
+                               
   /**
    * Check to see if an operator is constant folding supported.
    * @param node Node information

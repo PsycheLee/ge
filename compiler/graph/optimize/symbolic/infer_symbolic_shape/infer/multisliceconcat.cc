@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -33,7 +34,7 @@ constexpr size_t DIM_NUM = 2U;
 graphStatus InferShape4MultisliceConcat(gert::InferSymbolShapeContext *context) {
   GE_CHECK_NOTNULL(context);
   auto input_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(input_shape);
+  GE_UNSUPPORTED_IF_NULL(input_shape);
   auto dim_num = input_shape->GetDimNum();
   GE_ASSERT_EQ(dim_num, DIM_NUM);
   auto input_row = input_shape->GetDim(0);

@@ -63,7 +63,8 @@ CacheDesc LLMDataDistWrapper::UnpackCacheDesc(const CacheDescTuple &cache_desc_t
   cache_desc.seq_len_dim_index = std::get<kIndexDimIndex>(cache_desc_tuple);
   cache_desc.shape = std::get<kIndexShape>(cache_desc_tuple);
   cache_desc.placement = std::get<kPlacement>(cache_desc_tuple);
-  cache_desc.is_blocks = std::get<kIsBlocks>(cache_desc_tuple);
+  auto is_blocks = std::get<kIsBlocks>(cache_desc_tuple);
+  cache_desc.cache_mem_type = is_blocks == 0 ? CacheMemType::CACHE : CacheMemType::BLOCKS;
   return cache_desc;
 }
 

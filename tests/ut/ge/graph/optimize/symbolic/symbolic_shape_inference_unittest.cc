@@ -17,7 +17,7 @@
 #include "eager_style_graph_builder/all_ops.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
@@ -2896,8 +2896,8 @@ TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_compute_size_g
 }
 
 // data0 为非-2， 将泛化输出shape
-// data1 为-2， 不泛化输出shape
-TEST_F(SymbolicShapeInferenceUT, test_symbolize_shape_not_support_mius_2) {
+// data1 为-2， 泛化输出shape
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_shape_support_mius_2) {
   auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
       OutCnt(1).OutNames({"y"}).Build("data0");
   auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_FLOAT16, {-2}).OutCnt(1).
@@ -2918,7 +2918,7 @@ TEST_F(SymbolicShapeInferenceUT, test_symbolize_shape_not_support_mius_2) {
 
   vector<int32_t> data_int32(1025, 1);
 
-  GeTensor tensor1(GeTensorDesc(GeShape({1025}), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  GeTensor tensor1(GeTensorDesc(GeShape({1025, 2}), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
   tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
 
@@ -2934,7 +2934,11 @@ TEST_F(SymbolicShapeInferenceUT, test_symbolize_shape_not_support_mius_2) {
   auto op_desc1 = data1_node->GetOpDesc();
   ASSERT_NE(op_desc1, nullptr);
   auto attr1 = op_desc1->MutableOutputDesc(0)->GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_EQ(attr1, nullptr);
+  ASSERT_NE(attr1, nullptr);
+  auto symbol_expr1 = attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_expr1.GetDimNum(), 2);
+  EXPECT_EQ(std::string(symbol_expr1.GetDim(0).Serialize().get()), "s2");
+  EXPECT_EQ(std::string(symbol_expr1.GetDim(1).Serialize().get()), "s3");
 }
 
 TEST_F(SymbolicShapeInferenceUT, test_repeat_infer) {

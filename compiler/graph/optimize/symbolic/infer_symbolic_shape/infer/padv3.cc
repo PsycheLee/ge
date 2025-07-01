@@ -60,11 +60,11 @@ graphStatus PadV3InferShape(const gert::InferSymbolShapeContext* context, const 
 
 graphStatus InferShape4PadV3(gert::InferSymbolShapeContext* context) {
   const auto x_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(x_shape);
+  GE_UNSUPPORTED_IF_NULL(x_shape);
   auto y_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(y_shape);
   const auto paddings_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(paddings_tensor);
+  GE_UNSUPPORTED_IF_NULL(paddings_tensor);
   const auto paddings_desc = context->GetInputDesc(1);
   GE_ASSERT_NOTNULL(paddings_desc);
   const auto paddings_dtype = paddings_desc->GetDataType();

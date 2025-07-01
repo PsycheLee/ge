@@ -123,8 +123,46 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+TEST_F(UserGraphControlUT, RunGraphAsync_Failed) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  CompileContext compile_context(inner_session);
 
-TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  EXPECT_NE(ctrl, nullptr);
+  EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
+
+  // prepare run task
+  std::vector<int64_t> shape_dim = {2, -3, 3, 2}; // invalid shape
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{std::move(tensor)};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_NE(status, SUCCESS);
+    return SUCCESS;
+  };
+  auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+  ctrl->RunGraphAsync(task);
+
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  EXPECT_EQ(ctrl->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+/**
+ * 测试有10个jit实例的时候，执行接口被多线程调用
+ * 预期，多个执行请求被并发执行
+ * 测试条件：(1)add graph调用10次。表示只有10个jit executor
+ *         (2)RunGraphAsync设置10个并发调用
+ * 预期： callback函数被执行了10次。表示执行了10次
+ * */
+TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_MultiJitInstance_Success) {
   uint64_t session_id = 0;
   InnerSession inner_session(session_id, {});
   EXPECT_EQ(inner_session.Initialize(), SUCCESS);
@@ -154,8 +192,9 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
   std::vector<int64_t> shape_dim = {2, 3, 3, 2};
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   futs.clear();
+  std::atomic_int32_t callback_times = 0;
   for (size_t i = 0u; i< 10; ++i) {
-    auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &shape_dim]() -> Status {
+    auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &callback_times, &shape_dim]() -> Status {
       const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
         EXPECT_EQ(status, SUCCESS);
         EXPECT_EQ(outputs.size(), 1);
@@ -163,6 +202,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
           return FAILED;
         }
         EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+        callback_times.fetch_add(1);
         return SUCCESS;
       };
       TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
@@ -181,6 +221,79 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
     EXPECT_EQ(fut.get(), SUCCESS);
   }
 
+  EXPECT_EQ(ctrl->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  EXPECT_EQ(callback_times.load(), 10);
+}
+/**
+ * 测试只有1个jit实例的时候，执行接口被多线程调用
+ * 预期，多个执行请求被串行执行
+ * 测试条件：(1)add graph只调用1次。表示只有1个jit executor
+ *         (2)RunGraphAsync设置10个并发调用
+ * 预期： callback函数被执行了10次。表示串行执行了10次（因为只有1个jit executor)
+ * */
+TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_OneJitInstance_Success) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  CompileContext compile_context(inner_session);
+
+  // one jit instance
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
+  EXPECT_NE(ctrl, nullptr);
+  EXPECT_EQ(ctrl->AddGraphInstance(), SUCCESS);
+
+  ThreadPool thread_pool("tset", 8);
+  std::vector<std::future<Status>> futs;
+
+  std::mutex cv_mutex;
+  std::condition_variable finish_condition;
+
+  // prepare run task
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
+  futs.clear();
+  std::atomic_int32_t callback_times = 0;
+
+  for (size_t i = 0u; i< 10; ++i) {
+    auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &shape_dim, &callback_times, &cv_mutex, &finish_condition]() -> Status {
+      const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+        EXPECT_EQ(status, SUCCESS);
+        EXPECT_EQ(outputs.size(), 1);
+        if (outputs.empty()) {
+          return FAILED;
+        }
+        EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+        callback_times.fetch_add(1);
+        if (callback_times.load() == 10) {
+          std::lock_guard<std::mutex> lk(cv_mutex);
+          finish_condition.notify_all();
+        }
+        return SUCCESS;
+      };
+      TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+      td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+      Tensor tensor(td);
+      std::vector<Tensor> inputs{tensor};
+      std::vector<Tensor> outputs;
+      auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
+      ctrl->RunGraphAsync(task);
+      return SUCCESS;
+    });
+    EXPECT_TRUE(fut.valid());
+    futs.emplace_back(std::move(fut));
+  }
+  for (auto &fut : futs) {
+    EXPECT_EQ(fut.get(), SUCCESS);
+  }
+  std::unique_lock<std::mutex> cv_lock(cv_mutex);
+  finish_condition.wait(cv_lock);
+  cv_lock.unlock();
+  EXPECT_EQ(callback_times.load(), 10);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }

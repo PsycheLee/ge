@@ -45,6 +45,17 @@ class InputValueSumSource : public ge::Source {
   ge::DataType dtype_;      // 描述value的数据类型，用于后续执行时取值
 };
 
+class InputRankSource final : public ge::Source {
+public:
+  explicit InputRankSource(const int32_t input_data_idx)
+      : input_data_idx_(input_data_idx) {}
+
+  [[nodiscard]] std::string GetSourceStr() const override;
+
+private:
+  int32_t input_data_idx_;  // Data的index，描述symbol来自于graph输入中第几个输入data
+};
+
 class SymbolicShapeSymbolizer {
 public:
   /**

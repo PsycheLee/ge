@@ -14,6 +14,7 @@
 #include "common/types.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -61,9 +62,9 @@ bool TransposeInferCommon(gert::InferSymbolShapeContext *context, const gert::Sy
  */
 graphStatus InferShape4Transpose(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto perm_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(perm_tensor);
+  GE_UNSUPPORTED_IF_NULL(perm_tensor);
   if (perm_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get perm_tensor symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
        context->GetNodeType());

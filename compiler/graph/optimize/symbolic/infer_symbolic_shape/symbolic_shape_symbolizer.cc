@@ -16,7 +16,7 @@
 #include "framework/common/types.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/type_utils.h"
-#include "symbolic_utils.h"
+#include "symbolic_infer_util.h"
 #include "symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 
@@ -103,7 +103,7 @@ Status SymbolizeInputValueForRepeat(const GeTensor &tensor, SymbolicDescAttr *at
       return FAILED;
   }
   GELOGI("Symbolize value success, %s",
-         SymbolicInfoUtils::VectorExpressionToStr(*attr->symbolic_tensor.GetSymbolicValue()).c_str());
+         SymbolicInferUtil::VectorExpressionToStr(*attr->symbolic_tensor.GetSymbolicValue()).c_str());
   return GRAPH_SUCCESS;
 }
 
@@ -153,11 +153,39 @@ std::string InputValueSumSource::GetSourceStr() const {
         )";
 }
 
+std::string InputRankSource::GetSourceStr() const {
+  return R"([&]() -> size_t {
+      const auto *tensor = context->GetGraphInputTensor()" + std::to_string(input_data_idx_) + R"();
+      if (tensor == nullptr) {
+        return -1;
+      }
+      return tensor->GetOriginShape().GetDimNum();
+    }())";
+}
+
+Status HandleUnknownDimNum(const GeShape& input_origin_shape, const OpDesc *op_desc, ShapeEnvAttr *shape_env_attr,
+                           int32_t data_index, GeShape& ge_shape) {
+  GELOGI("Start symbolize unknow rank, data node %s, index %d", op_desc->GetName().c_str(), data_index);
+  GE_ASSERT_NOTNULL(shape_env_attr);
+  const auto input_rank_source = MakeShared<InputRankSource>(data_index);
+  GE_ASSERT_NOTNULL(input_rank_source);
+  const auto rank = input_origin_shape.GetDimNum();
+  const auto rank_symbol = shape_env_attr->CreateSymbol(rank, input_rank_source);
+  EXPECT_SYMBOL_EQ(rank_symbol, Symbol(rank));     // 维度是否变化
+  ge_shape.SetDimNum(rank); // SetDimNum可以初始化rank个-1
+  GELOGI("Symbolize data node %s, index %d, symbol name %s, rank source str is %s.",
+    op_desc->GetName().c_str(), data_index, SymbolicUtils::ToString(rank_symbol).c_str(),
+    input_rank_source->GetSourceStr().c_str());
+  return SUCCESS;
+}
+
 Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs) {
   // todoo: 对repeat算子特殊处理，Repeat算子需要对value的sum做symbolize处理，给repeat的data节点打上标签
+  GELOGD("Start symbolize graph: %s", graph->GetName().c_str());
   MarkSymbolizeRepeatInputValue(graph);
   std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
-  GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
+  GE_ASSERT_TRUE(data_nodes.size() == graph_inputs.size(), "data node number %zu not equal graph_inputs.size() %zu",
+    data_nodes.size(), graph_inputs.size());
   if (graph->DeleteAttrsGroup<ShapeEnvAttr>()) {
     GELOGI("graph [%s] has ShapeEnv, do reset for symbolic shape symbolizer!", graph->GetName().c_str());
   }
@@ -167,15 +195,20 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   for (auto &data_node : data_nodes) {
     auto op_desc = data_node->GetOpDescBarePtr();
     int32_t data_index = -1;
-    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index));
+    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index), "get data node %s index failed",
+      op_desc->GetName().c_str());
     GE_ASSERT_TRUE(static_cast<size_t>(data_index) < graph_inputs.size(),
                    "Invalid data index %d, graph inputs size %zu", data_index, graph_inputs.size());
     auto td = op_desc->GetOutputDescPtr(0);
     GE_ASSERT_NOTNULL(td);
     auto &shape = td->GetOriginShape();
-    if (!(shape == td->GetShape()) || shape.IsUnknownDimNum()) {
-      GELOGW("The origin/storage shape are different or shape is unknown rank, not support symbolize yet, data node %s",
-             op_desc->GetNamePtr());
+    if (!(shape == td->GetShape())) {
+      GELOGW("The origin/storage shape are different, not support symbolize yet, data node %s", op_desc->GetNamePtr());
+      continue;
+    }
+    const std::vector<int64_t> kDummyShape = {-3};
+    if (shape.GetDims() == kDummyShape) {
+      GELOGW("Invalid shape unable to symbolize this node %s.", op_desc->GetName().c_str());
       continue;
     }
     const auto &tensor = graph_inputs.at(data_index);
@@ -184,27 +217,30 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
     if (ge_tensor_desc.IsOriginShapeInitialized()) {
       input_origin_shape = tensor.GetTensorDesc().GetOriginShape();
     }
-
-    if (shape.IsUnknownShape() && input_origin_shape.GetDimNum() == 0) {
-      continue;
+    GeShape ge_shape;
+    if (shape.IsUnknownDimNum()) {
+      GE_ASSERT_SUCCESS(HandleUnknownDimNum(input_origin_shape, op_desc, shape_env_attr, data_index, ge_shape),
+        "symbolize unknown rank node %s failed", op_desc->GetName().c_str());
+    } else {
+      ge_shape = shape;
     }
 
-    GE_ASSERT_TRUE(shape.GetDimNum() == input_origin_shape.GetDimNum(),
+    GE_ASSERT_TRUE(ge_shape.GetDimNum() == input_origin_shape.GetDimNum(),
                    "The index %d shape dim num between Data node(%s)(%zu) and input tensor(%zu) are different",
-                   data_index, op_desc->GetName().c_str(), shape.GetDimNum(), input_origin_shape.GetDimNum());
+                   data_index, op_desc->GetName().c_str(), ge_shape.GetDimNum(), input_origin_shape.GetDimNum());
 
     const auto symbolic_desc_attr = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(symbolic_desc_attr);
     auto &origin_symbol_shape = symbolic_desc_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims();
     origin_symbol_shape.clear();
-    for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
-      auto dim_value = shape.GetDim(i);
+    for (size_t i = 0UL; i < ge_shape.GetDimNum(); ++i) {
+      auto dim_value = ge_shape.GetDim(i);
       if (dim_value >= 0) {
         origin_symbol_shape.push_back(Symbol(dim_value));
         continue;
       }
       dim_value = input_origin_shape.GetDim(i);
-      GE_ASSERT_TRUE(dim_value >= 0);
+      GE_ASSERT_TRUE(dim_value >= 0, "input origin dim value %lld is negative", dim_value);
       auto input_source = MakeShared<InputShapeSource>(data_index, i);
       Symbol symbol = shape_env_attr->CreateSymbol(dim_value, input_source);
       // 需要生成符号是否是0的guard，判断输入是否是空tensor
@@ -220,6 +256,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
       GE_ASSERT_SUCCESS(SymbolizeInputValueForRepeat(tensor, symbolic_desc_attr, shape_env_attr, data_index));
     }
   }
+  GELOGD("Graph: %s finish symbolize.", graph->GetName().c_str());
   return SUCCESS;
 }
 }  // namespace ge

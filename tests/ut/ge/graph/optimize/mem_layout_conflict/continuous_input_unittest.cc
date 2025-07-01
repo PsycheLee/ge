@@ -146,7 +146,7 @@ TEST_F(UtestMemLayoutConflictContinuousIn, ContinuousInReverseWithContinuousOut2
   auto graph = MemConflictShareGraph::BuildContinuousInReverseWithContinuousOut2Graph();
   MemLayoutConflictOptimizer mem_check_pass;
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
-  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2), GRAPH_SUCCESS);
 }
 
 /*

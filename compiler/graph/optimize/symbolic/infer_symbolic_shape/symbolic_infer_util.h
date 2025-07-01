@@ -14,6 +14,19 @@
 #include "common/checker.h"
 
 namespace ge {
+const Expression kSymbolZero{Symbol(0)};
+const Expression kSymbolOne{Symbol(1)};
+const Expression kSymbolTwo{Symbol(2)};
+
+#define GE_UNSUPPORTED_IF_NULL(exp, ...)                                                                               \
+  do {                                                                                                                 \
+    if (exp == nullptr) {                                                                                              \
+      auto msg = CreateErrorMsg(__VA_ARGS__);                                                                          \
+      GELOGW("unsupported assert failed: %s", (msg.empty() ? #exp : msg.data()));                                      \
+      return ge::UNSUPPORTED;                                                                                          \
+    }                                                                                                                  \
+  } while (false)
+
 class SymbolicInferUtil {
  public:
   static graphStatus GetConstInt(const gert::SymbolTensor *tensor, DataType dt, int64_t &value);
@@ -89,6 +102,38 @@ class SymbolicInferUtil {
     }
     return ReduceDimsWithoutKeepDims<T>(x_shape, axes_dims_const, axes_size, output_shape);
   }
+  static std::string VectorExpressionToStr(const std::vector<ge::Expression> &vec) {
+    std::string result = "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+      result += (vec[i].Str().get());
+      if (i < vec.size() - 1) {
+        result += ", ";
+      }
+    }
+    result += "]";
+    return result;
+  }
+
+  static std::string VectorToStr(const std::vector<int64_t> &vec) {
+    std::string result = "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+      result += std::to_string(vec[i]);
+      if (i < vec.size() - 1) {
+        result += ", ";
+      }
+    }
+    result += "]";
+    return result;
+  }
+  /**
+  * 广播`shapes`，生成`b_shape`，并标记`need_broadcast`。
+  * @param shapes 输入的shape，每个元素是一个shape，每个shape是一个维度数组
+  * @param b_shape 广播后输出的shape，如果不需要广播，那么`b_shape`为空
+  * @return SUCCESS为成功
+  */
+  static Status Broadcast(const std::vector<std::vector<Expression>> &shapes,
+                          std::vector<Expression> &b_shape);
+  static std::string DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor);
 };
 }  // namespace ge
 

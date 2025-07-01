@@ -15,6 +15,7 @@
 #include "register/op_impl_registry.h"
 #include "graph/utils/type_utils.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 
 namespace ge {
 namespace {
@@ -51,9 +52,9 @@ graphStatus ExpandDimsInferShapeImpl(const gert::InferSymbolShapeContext *contex
  */
 graphStatus InferShape4ExpandDims(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto axes_tensor = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(axes_tensor);
+  GE_UNSUPPORTED_IF_NULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;

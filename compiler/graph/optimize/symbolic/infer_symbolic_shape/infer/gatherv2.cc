@@ -90,12 +90,12 @@ graphStatus GatherCommonInfer(gert::InferSymbolShapeContext* context, const gert
 graphStatus InferShape4GatherV2(gert::InferSymbolShapeContext *context) {
   constexpr size_t axes_idx = 2U;
   const auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   // 可能是标量、向量或者张量
   const auto indies_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(indies_shape);
+  GE_UNSUPPORTED_IF_NULL(indies_shape);
   const auto axes_tensor = context->GetInputSymbolTensor(axes_idx);
-  GE_ASSERT_NOTNULL(axes_tensor);
+  GE_UNSUPPORTED_IF_NULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
@@ -112,10 +112,10 @@ graphStatus InferShape4GatherV2(gert::InferSymbolShapeContext *context) {
 
 graphStatus InferShape4Gather(gert::InferSymbolShapeContext *context) {
   const auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   // 可能是标量、向量或者张量
   const auto indies_shape = context->GetInputSymbolShape(1);
-  GE_ASSERT_NOTNULL(indies_shape);
+  GE_UNSUPPORTED_IF_NULL(indies_shape);
   constexpr GatherInfo gather_info = {0, 1};
 
   return GatherCommonInfer(context, in_shape, indies_shape, gather_info);

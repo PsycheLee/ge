@@ -12,7 +12,7 @@
 #include "common/util.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
 namespace ge {
@@ -32,7 +32,7 @@ graphStatus GetMultiplesDims(const gert::InferSymbolComputeContext *context, std
   }
 
   auto input_tensor = context->GetInputSymbolTensor(kMultiplesInputIndex);
-  GE_ASSERT_NOTNULL(input_tensor);
+  GE_UNSUPPORTED_IF_NULL(input_tensor);
   auto multiples_symbols = input_tensor->GetSymbolicValue();
   if (multiples_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].",
@@ -52,7 +52,7 @@ graphStatus GetMultiplesDims(const gert::InferSymbolComputeContext *context, std
     multiples_dims.emplace_back(dim);
   }
   GELOGD("%s[%s] kernel compute, GetMultiplesDims %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
+         SymbolicInferUtil::VectorToStr(multiples_dims).c_str());
   return SUCCESS;
 }
 
@@ -124,8 +124,8 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   }
   // 对齐multiples_symbols和x_dims的维度
   AlignDimNum(x_dims, multiples_dims);
-  GELOGI("Input x shape dims: %s, multiples dims: %s.", SymbolicInfoUtils::VectorToStr(x_dims).c_str(),
-         SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
+  GELOGI("Input x shape dims: %s, multiples dims: %s.", SymbolicInferUtil::VectorToStr(x_dims).c_str(),
+         SymbolicInferUtil::VectorToStr(multiples_dims).c_str());
   // 获取value的值
   auto x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
   if (x_symbols == nullptr) {
@@ -145,7 +145,7 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   output_symbols->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
 
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*output_symbols).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*output_symbols).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Tile, TileSymbolicKernelCompute);

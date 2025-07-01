@@ -68,7 +68,7 @@ ge::Status ExecTask::Execute() {
   for (auto &node : task_node_list_) {
     while (true) {
       if ((force_quit_ != nullptr) && *force_quit_) {
-        GELOGE(ge::FAILED, "kernel %s is forced quit",
+        GELOGD("kernel %s is forced quit",
                reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName());
         return ge::FAILED;
       }
@@ -95,7 +95,7 @@ ge::Status ExecTask::Execute(int sub_graph_type, ExecutorSubscriber *es) {
   for (auto &node : task_node_list_) {
     while (true) {
       if ((force_quit_ != nullptr) && *force_quit_) {
-        GELOGE(ge::FAILED, "kernel %s is forced quit",
+        GELOGD("kernel %s is forced quit",
                reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName());
         return ge::FAILED;
       }

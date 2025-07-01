@@ -20,7 +20,7 @@
 #include "graph/utils/node_utils_ex.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
-#include "symbolic_utils.h"
+#include "symbolic_infer_util.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/graph_utils.h"
 #include "register/op_impl_space_registry.h"
@@ -57,7 +57,7 @@ std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &st
       continue;
     }
     ss << "IN[" << i++ << "] {";
-    ss << "origin:" << SymbolicInfoUtils::DumpSymbolTensor(attr->symbolic_tensor).c_str();
+    ss << "origin:" << SymbolicInferUtil::DumpSymbolTensor(attr->symbolic_tensor).c_str();
     ss << "}. ";
   }
   ss << "} Output symbolic info: {";
@@ -68,7 +68,7 @@ std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &st
       continue;
     }
     ss << "OUT[" << i++ << "] {";
-    ss << "origin:" << SymbolicInfoUtils::DumpSymbolTensor(attr->symbolic_tensor).c_str();
+    ss << "origin:" << SymbolicInferUtil::DumpSymbolTensor(attr->symbolic_tensor).c_str();
     ss << "}. ";
   }
   ss << "}";
@@ -164,10 +164,9 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Oper
 
     input_holder->MutableOriginSymbolShape() = symbolic_shape;
     GELOGD("%s[%s] build input tensor from const, %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           SymbolicInfoUtils::DumpSymbolTensor(*input_holder.get()).c_str());
+           SymbolicInferUtil::DumpSymbolTensor(*input_holder.get()).c_str());
     return input_holder;
-  } else {
-    GE_ASSERT_NOTNULL(attr);
+  } else if (attr != nullptr) {
     input_holder->MutableOriginSymbolShape() = attr->symbolic_tensor.GetOriginSymbolShape();
     if (SupportSymbolizeValue(op_desc->GetTypePtr(), input_desc) &&
         attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
@@ -176,9 +175,11 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Oper
       input_holder->SetSymbolicValue(std::move(symbolic_value));
     }
     GELOGD("%s[%s] build input tensor from attr, %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           SymbolicInfoUtils::DumpSymbolTensor(*input_holder.get()).c_str());
-    return input_holder;
+           SymbolicInferUtil::DumpSymbolTensor(*input_holder.get()).c_str());
+  } else {
+    input_holder.reset();
   }
+  return input_holder;
 }
 
 Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
@@ -189,7 +190,6 @@ Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
   size_t i = 0;
   for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
     auto holder = GetInputSymbolTensorHolderCompute(op, op_desc, input_desc, i++);
-    GE_ASSERT_NOTNULL(holder);
     inputs.emplace_back(std::move(holder));
   }
   return ge::GRAPH_SUCCESS;
@@ -237,13 +237,7 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
     input_holder->MutableOriginSymbolShape().MutableDims() = attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
     return input_holder;
   }
-  // 对于variable, Const节点，可能输入上有tensor desc，却没有SymbolicDescAttr
-  if ((!OpTypeUtils::IsVariableNode(op_desc->GetType())) && (!OpTypeUtils::IsConstNode(op_desc->GetType()))) {
-    GELOGW("No SymbolicDescAttr within input tensor desc, node name %s[%s], index %zu no need infer symbol.",
-        op_desc->GetName().c_str(), op_desc->GetType().c_str(), idx);
-    return nullptr;
-  }
-  return input_holder;
+  return nullptr;
 }
 
 Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::OpImplKernelRegistry::OpImplFunctionsV2 &func,
@@ -265,11 +259,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
     GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetInputIrIndexByInstanceIndex(op_desc, instance_index, ir_index),
                               "[Get][InputIrIndexByInstanceIndex] failed, op[%s], instance index[%zu], input_index[%zu]",
                               op_desc->GetName().c_str(), instance_index, i);
-    auto holder =
-        GetInputSymbolTensorHolder(op, op_desc, i, func.IsInputDataDependency(ir_index));
-    if (holder == nullptr) {
-      return UNSUPPORTED; 
-    }
+    auto holder = GetInputSymbolTensorHolder(op, op_desc, i, func.IsInputDataDependency(ir_index));
     inputs.emplace_back(std::move(holder));
   }
   return ge::GRAPH_SUCCESS;
@@ -358,7 +348,6 @@ bool NeedSymbolicShapeInfer(const ge::NodePtr &node) {
     if (input_desc != nullptr && input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
       GELOGI("No symbolic desc attr for input of node %s(%s), idx %d", node->GetNamePtr(), node->GetTypePtr(),
              in_data_anchor_idx);
-      return false;
     }
   }
   return true;
@@ -634,9 +623,9 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
             "UpdatePeerInputDesc from src Node: [%s], origin symbol shape %s, "
             "To dst Node [%s]: origin symbol shape %s.",
             op_desc->GetName().c_str(),
-            SymbolicInfoUtils::VectorExpressionToStr(src_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str(),
+            SymbolicInferUtil::VectorExpressionToStr(src_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str(),
             peer_anchor_opdesc->GetName().c_str(),
-            SymbolicInfoUtils::VectorExpressionToStr(dst_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str());
+            SymbolicInferUtil::VectorExpressionToStr(dst_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()).c_str());
       } else {
         // 如果是nullptr，则清理对端
         (void)peer_input_desc->DeleteAttrsGroup<SymbolicDescAttr>();

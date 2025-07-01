@@ -43,6 +43,16 @@ class HcclApiStub {
                                   rtStream_t stream);
   virtual HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
                                                uint64_t arraySize);
+  virtual HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);
+
+  virtual HcclResult HcclDeregisterGlobalMem(void *memHandle);
+
+  virtual HcclResult HcclCommBindMem(HcclComm comm, void *memHandle);
+
+  virtual HcclResult HcclCommUnbindMem(HcclComm comm, void *memHandle);
+
+  virtual HcclResult HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout);
+
   static void SetStub(std::unique_ptr<HcclApiStub> instance);
 
  private:
@@ -107,6 +117,26 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
       uint64_t arraySize) {
     return HcclApiStub::GetInstance().HcclRemapRegistedMemory(comm, memInfoArray, commSize, arraySize);
   }
+
+  static HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle) {
+    return HcclApiStub::GetInstance().HcclRegisterGlobalMem(mem, memHandle);
+  }
+
+  static HcclResult HcclDeregisterGlobalMem(void *memHandle) {
+    return HcclApiStub::GetInstance().HcclDeregisterGlobalMem(memHandle);
+  }
+
+  static HcclResult HcclCommBindMem(HcclComm comm, void *memHandle) {
+    return HcclApiStub::GetInstance().HcclCommBindMem(comm, memHandle);
+  }
+
+  static HcclResult HcclCommUnbindMem(HcclComm comm, void *memHandle) {
+    return HcclApiStub::GetInstance().HcclCommUnbindMem(comm, memHandle);
+  }
+
+  static HcclResult HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout) {
+    return HcclApiStub::GetInstance().HcclCommPrepare(comm, prepareConfig, timeout);
+  }
 };
 
 class DataCacheEngineRuntimeMock : public ge::RuntimeStub {
@@ -143,6 +173,7 @@ class DataCacheEngineTestContext {
   std::shared_ptr<llm::CommEntity> comm_entity_;
   llm::CacheManager cache_manager_;
   llm::CommEntityManager comm_entity_manager_;
+  llm::CommMemManager comm_mem_manager_;
 };
 
 class DataCacheEngineTestRunner {

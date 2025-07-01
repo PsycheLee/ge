@@ -12,7 +12,7 @@
 #include "framework/common/types.h"
 #include "inc/common/util/mem_utils.h"
 #include "common/checker.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -31,7 +31,7 @@ graphStatus GetAxisDims(const gert::InferSymbolComputeContext *context, std::vec
     return UNSUPPORTED;
   }
   auto axis_tensor = context->GetInputSymbolTensor(kAxisInputIndex);
-  GE_ASSERT_NOTNULL(axis_tensor);
+  GE_UNSUPPORTED_IF_NULL(axis_tensor);
   auto axis_symbols = axis_tensor->GetSymbolicValue();
   if (axis_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu symbolic value failed, node %s[%s].", kAxisInputIndex,
@@ -53,7 +53,7 @@ Status NormalizeAxisDims(const int64_t input_dims_size, std::vector<int64_t> &ax
                    axis_dims[i], input_dims_size);
   }
   std::sort(axis_dims.begin(), axis_dims.end());
-  GELOGI("Axis dims: %s", SymbolicInfoUtils::VectorToStr(axis_dims).c_str());
+  GELOGI("Axis dims: %s", SymbolicInferUtil::VectorToStr(axis_dims).c_str());
   return SUCCESS;
 }
 Status CalcOutputShape(const std::vector<int64_t> &input_dims, const std::vector<int64_t> &axis_dims,
@@ -148,7 +148,7 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT_NOTNULL(output_symbols);
   GE_ASSERT_SUCCESS(ReduceProdOutputSymbolValue(*input_x_symbols, input_x_dims, axis_dims, *output_symbols));
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::DumpSymbolTensor(*out_symbolic_tensor).c_str());
+         SymbolicInferUtil::DumpSymbolTensor(*out_symbolic_tensor).c_str());
   return SUCCESS;
 }
 
