@@ -248,7 +248,6 @@ class TestAscir():
             graph.infer_dtypes()
         except Exception as e:
             assert e.args[0] == 'Infer dtype failed for load Load; input_dtypes: [DT_INT64] is not supportted now'
-        x.y.dtype = ascir.dtypes.float32
         graph.infer_dtypes()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
@@ -261,7 +260,7 @@ class TestAscir():
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
-            "    .y.dtype = float32\n"
+            "    .y.dtype = int64_t\n"
             "    .y.axis = {}\n",
             "    .y.repeats = {}\n",
             "    .y.strides = {}\n",
@@ -273,7 +272,7 @@ class TestAscir():
             "    .api:\n"
             "      .compute_type = invalid\n"
             "    .x = x.y\n"
-            "    .y.dtype = float32\n"
+            "    .y.dtype = int64_t\n"
             "    .y.axis = {}\n",
             "    .y.repeats = {}\n",
             "    .y.strides = {}\n",
