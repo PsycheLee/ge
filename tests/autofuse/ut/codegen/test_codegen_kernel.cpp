@@ -481,7 +481,8 @@ TEST(CodegenKernel, ReduceTensorForceNonUbScalar) {
   codegen::Kernel kernel("test");
   EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
   EXPECT_EQ(kernel.ParseOptimizeInfo(node, 1), 0);
-  auto t_s = kernel.tpipe.GetTensor(1);
+  auto t_s_ptr = kernel.tpipe.GetTensor(1);
+  auto t_s = *t_s_ptr;
   EXPECT_EQ(t_s.is_ub_scalar, false);
 }
 
@@ -667,7 +668,8 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenConstantTensor_WillNotAlloc) {
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
-  tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+  auto tensor_ptr = tpipe.GetTensor(tensor.attr.mem.tensor_id);
+  tpipe.TensorAlloc(*tensor_ptr, result);
   EXPECT_EQ(result,
           std::string{});
 }
@@ -691,7 +693,8 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromQue_AndNotMerge) {
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
-  tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+  auto tensor_ptr = tpipe.GetTensor(tensor.attr.mem.tensor_id);
+  tpipe.TensorAlloc(*tensor_ptr, result);
   EXPECT_EQ(result, std::string{
     "LocalTensor<half> local_0;\n"
     "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -716,7 +719,8 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromBuf_AndNotMerge) {
   tpipe.AddTensor(tensor, "test_t");
 
   std::string result;
-  tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+  auto tensor_ptr = tpipe.GetTensor(tensor.attr.mem.tensor_id);
+  tpipe.TensorAlloc(*tensor_ptr, result);
   EXPECT_EQ(result, std::string{
     "LocalTensor<half> local_0;\n"
     "local_0 = b1_buf.template ReinterpretCast<half>();\n"
@@ -743,7 +747,8 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tpipe.AddTensor(tensor, "invalid/test");
 
     std::string result;
-    tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+    auto tensor_ptr = tpipe.GetTensor(tensor.attr.mem.tensor_id);
+    tpipe.TensorAlloc(*tensor_ptr, result);
     EXPECT_EQ(result, std::string{
       "LocalTensor<half> local_0;\n"
       "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -764,7 +769,8 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tpipe.AddTensor(tensor, "0test");
 
     std::string result;
-    tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
+    auto tensor_ptr = tpipe.GetTensor(tensor.attr.mem.tensor_id);
+    tpipe.TensorAlloc(*tensor_ptr, result);
     EXPECT_EQ(result, std::string{
       "LocalTensor<half> local_0;\n"
       "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -1315,8 +1321,10 @@ class CodegenKernel_CallSync : public ::testing::Test {
           map<int64_t, codegen::ApiTensor*>& last_share = que_last_share[o->attr.que.id];
           auto share_tensor = last_share.find(o->attr.mem.reuse_id);
           if (share_tensor != last_share.end()) {
-            auto &t = tpipe.GetTensor(o->attr.mem.tensor_id);
-            auto &t_share_prev = tpipe.GetTensor(share_tensor->second->id);
+            auto t_ptr = tpipe.GetTensor(o->attr.mem.tensor_id);
+            auto t_share_prev_ptr = tpipe.GetTensor(share_tensor->second->id);
+            auto &t = *t_ptr;
+            auto &t_share_prev = *t_share_prev_ptr;
             t.share_pre_size = t_share_prev.size.name;
             share_tensor->second->share_next = &it->second.outputs[o_index];
             it->second.outputs[o_index].share_prev = share_tensor->second;

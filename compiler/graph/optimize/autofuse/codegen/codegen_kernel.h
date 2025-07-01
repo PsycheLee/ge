@@ -136,7 +136,8 @@ class Tensor : public Variable {
     return size_expr;
   }
 };
-
+using TensorPtr = std::shared_ptr<Tensor>;
+using ConstTensorPtr = std::shared_ptr<const Tensor>;
 Status PositionValue(ascir::Position position, std::string &result);
 
 class MergeScope {
@@ -269,8 +270,8 @@ class TPipe : public Variable {
 
   const TQue &GetQue(const ascir::QueId id) const;
   const TBuf &GetBuf(const ascir::BufId id) const;
-  const Tensor &GetTensor(const ascir::TensorId id) const;
-  Tensor &GetTensor(const ascir::TensorId id);
+  const Tensor* GetTensor(ascir::TensorId id) const;
+  Tensor* GetTensor(ascir::TensorId id);
 
   Status InitTQueBuffers(const TQue &que, std::string &result) const;
   Status InitTBufBuffer(const TBuf &buf, std::string &result) const;
@@ -352,6 +353,7 @@ public:
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
   bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
   bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
+  Status HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t, std::stringstream &ss, bool with_define) const;
   Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss, bool create_sync = true) const;
   void SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
@@ -490,7 +492,7 @@ class Kernel {
   ~Kernel();
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedScheduledResult& fused_schedule_result, Kernel &kernel);
-  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, 
+  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result,
                   const ascir::ImplGraph &graph);
 
   static std::string IncludeAndDefines(const std::string &kernel_task_type, bool use_tensor_desc = false);

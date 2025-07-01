@@ -125,12 +125,16 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   std::string &result) const {
     std::vector<reference_wrapper<const Tensor>> input_tensors;
     for (const auto& in: this->inputs) {
-      input_tensors.emplace_back(tpipe.GetTensor(in->id));
+      auto tensor_ptr = tpipe.GetTensor(in->id);
+      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+      input_tensors.emplace_back(*tensor_ptr);
     }
 
     std::vector<reference_wrapper<const Tensor>> output_tensors;
     for (const auto& out: this->outputs) {
-      output_tensors.emplace_back(tpipe.GetTensor(out.id));
+      auto tensor_ptr = tpipe.GetTensor(out.id);
+      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+      output_tensors.emplace_back(*tensor_ptr);
     }
 
     stringstream ss;

@@ -38,7 +38,7 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
   if (is_scalar_scene && (this->api_name_ != "BitwiseAndExtend" && this->api_name_ != "FloorDivExtend")) {
     std::string dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), 
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name),
       "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
     std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
     ss << this->api_name_ << "ScalarExtend(" << y<< "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
@@ -64,12 +64,16 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
 Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   std::vector<reference_wrapper<const Tensor>> input_tensors;
   for (const auto& in : this->inputs) {
-    input_tensors.emplace_back(tpipe.GetTensor(in->id));
+    auto tensor_ptr = tpipe.GetTensor(in->id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    input_tensors.emplace_back(*tensor_ptr);
   }
 
   std::vector<reference_wrapper<const Tensor>> output_tensors;
   for (const auto& out : this->outputs) {
-    output_tensors.emplace_back(tpipe.GetTensor(out.id));
+    auto tensor_ptr = tpipe.GetTensor(out.id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
   }
 
   stringstream ss;
