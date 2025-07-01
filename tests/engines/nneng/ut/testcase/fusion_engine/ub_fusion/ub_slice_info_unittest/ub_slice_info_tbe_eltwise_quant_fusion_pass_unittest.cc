@@ -306,7 +306,7 @@ TEST_F(TBE_ELTWISE_QUANT_FUSION_SLICE_INFO_UNITTEST, pass_case1) {
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
           std::make_shared<FusionPriorityManager>("engineName",nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferFusionFun();
-  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
+  fusion_priority_mgr_ptr->sorted_buffer_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
           std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -360,7 +360,7 @@ TEST_F(TBE_ELTWISE_QUANT_FUSION_SLICE_INFO_UNITTEST, pass_case2) {
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
           std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferFusionFun();
-  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
+  fusion_priority_mgr_ptr->sorted_buffer_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
           std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   uint32_t id = 0;
@@ -414,7 +414,7 @@ TEST_F(TBE_ELTWISE_QUANT_FUSION_SLICE_INFO_UNITTEST, pass_case3) {
   std::shared_ptr<FusionPriorityManager> fusion_priority_mgr_ptr =
           std::make_shared<FusionPriorityManager>("engineName", nullptr);
   std::vector<BufferFusionInfo> sorted_buffer_fusion_vec = SortedBufferFusionFun();
-  fusion_priority_mgr_ptr->sorted_buffer_fusion_vec_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
+  fusion_priority_mgr_ptr->sorted_buffer_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = sorted_buffer_fusion_vec;
   std::shared_ptr<BufferFusion> sub_graph_optimizer_ptr =
           std::make_shared<BufferFusion>(graph_comm_ptr, fusion_priority_mgr_ptr, nullptr);
   sub_graph_optimizer_ptr->engine_name_ = fe::AI_CORE_NAME;

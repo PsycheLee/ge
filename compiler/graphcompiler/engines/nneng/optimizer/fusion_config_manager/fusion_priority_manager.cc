@@ -48,13 +48,13 @@ const std::vector<FusionPassOrRule>& FusionPriorityManager::GetSortedGraphFusion
   std::lock_guard<std::mutex> lock(fusion_pass_lock_);
 
   if (is_single_scene) {
-    auto scene_itor = sorted_graph_fusion_single_scene_vec_.find(hash_key);
-    if (scene_itor != sorted_graph_fusion_single_scene_vec_.end()) {
+    auto scene_itor = sorted_graph_fusion_single_scene_map_.find(hash_key);
+    if (scene_itor != sorted_graph_fusion_single_scene_map_.end()) {
       return scene_itor->second;
     }
   } else {
-    auto itor = sorted_graph_fusion_vec_.find(hash_key);
-    if (itor != sorted_graph_fusion_vec_.end()) {
+    auto itor = sorted_graph_fusion_map_.find(hash_key);
+    if (itor != sorted_graph_fusion_map_.end()) {
       return itor->second;
     }
   }
@@ -68,13 +68,13 @@ const std::vector<BufferFusionInfo>& FusionPriorityManager::GetSortedBufferFusio
   std::lock_guard<std::mutex> lock(fusion_pass_lock_);
 
   if (CanCloseBufferFusion(graph)) {
-    auto scene_itor = sorted_buffer_fusion_single_scene_vec_.find(hash_key);
-    if (scene_itor != sorted_buffer_fusion_single_scene_vec_.end()) {
+    auto scene_itor = sorted_buffer_fusion_single_scene_map_.find(hash_key);
+    if (scene_itor != sorted_buffer_fusion_single_scene_map_.end()) {
       return scene_itor->second;
     }
   } else {
-    auto itor = sorted_buffer_fusion_vec_.find(hash_key);
-    if (itor != sorted_buffer_fusion_vec_.end()) {
+    auto itor = sorted_buffer_fusion_map_.find(hash_key);
+    if (itor != sorted_buffer_fusion_map_.end()) {
       return itor->second;
     }
   }
@@ -89,8 +89,8 @@ Status FusionPriorityManager::SortGraphFusion() {
   size_t hash_key = GetCurrentHashedKey();
   std::lock_guard<std::mutex> lock(fusion_pass_lock_);
 
-  if (sorted_graph_fusion_vec_.find(hash_key) != sorted_graph_fusion_vec_.end()
-        && sorted_graph_fusion_single_scene_vec_.find(hash_key) != sorted_graph_fusion_single_scene_vec_.end()) {
+  if (sorted_graph_fusion_map_.find(hash_key) != sorted_graph_fusion_map_.end()
+        && sorted_graph_fusion_single_scene_map_.find(hash_key) != sorted_graph_fusion_single_scene_map_.end()) {
     FE_LOGD("SortGraphFusion has been inited.");
     return SUCCESS;
   }
@@ -114,8 +114,8 @@ Status FusionPriorityManager::SortGraphFusion() {
     return FAILED;
   }
   
-  sorted_graph_fusion_vec_.emplace(hash_key, sorted_graph_fusion_vec);
-  sorted_graph_fusion_single_scene_vec_.emplace(hash_key, sorted_graph_fusion_single_scene_vec);
+  sorted_graph_fusion_map_.emplace(hash_key, sorted_graph_fusion_vec);
+  sorted_graph_fusion_single_scene_map_.emplace(hash_key, sorted_graph_fusion_single_scene_vec);
   FE_LOGD("SortGraphFusion success.");
   FE_TIMECOST_END(SortGraphFusion, "FusionPriorityManager::SortGraphFusion");
   return SUCCESS;
@@ -141,7 +141,7 @@ Status FusionPriorityManager::SortGraphFusionForScene(const bool &is_single_op_s
                             custom_pass_or_rule_vec, built_in_pass_or_rule_vec);
 
   // 3.sort sorted_custom_pass_or_rule_vector_ and sorted_built_in_pass_or_rule_vector_ by priority,
-  // then combine them to init sorted_graph_fusion_vec_
+  // then combine them to init sorted_graph_fusion_map_
   sorted_graph_fusion_vec.clear();
   SortFusionPassOrRule(has_configured_custom_priority, custom_pass_or_rule_vec, built_in_pass_or_rule_vec,
                        sorted_graph_fusion_vec);
@@ -152,8 +152,8 @@ Status FusionPriorityManager::SortBufferFusion() {
   size_t hash_key = GetCurrentHashedKey();
   std::lock_guard<std::mutex> lock(fusion_pass_lock_);
 
-  if (sorted_buffer_fusion_vec_.find(hash_key) != sorted_buffer_fusion_vec_.end()
-        && sorted_buffer_fusion_single_scene_vec_.find(hash_key) != sorted_buffer_fusion_single_scene_vec_.end()) {
+  if (sorted_buffer_fusion_map_.find(hash_key) != sorted_buffer_fusion_map_.end()
+        && sorted_buffer_fusion_single_scene_map_.find(hash_key) != sorted_buffer_fusion_single_scene_map_.end()) {
     FE_LOGD("SortBufferFusion has been inited.");
     return SUCCESS;
   }
@@ -177,8 +177,8 @@ Status FusionPriorityManager::SortBufferFusion() {
     return FAILED;
   }
 
-  sorted_buffer_fusion_vec_.emplace(hash_key, sorted_buffer_fusion_vec);
-  sorted_buffer_fusion_single_scene_vec_.emplace(hash_key, sorted_buffer_fusion_single_scene_vec);
+  sorted_buffer_fusion_map_.emplace(hash_key, sorted_buffer_fusion_vec);
+  sorted_buffer_fusion_single_scene_map_.emplace(hash_key, sorted_buffer_fusion_single_scene_vec);
   FE_LOGD("End to order buffer pass.");
   return SUCCESS;
 }
