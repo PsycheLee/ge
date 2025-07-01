@@ -480,8 +480,8 @@ ge::graphStatus CollectAndReserveStreamResource(const ge::GeRootModelPtr &root_m
     GE_ASSERT_SUCCESS(RefreshStreamIdOfSingleStreamGraph(root_model->GetRootGraph()));
   }
 
-  GEEVENT("Model %s require reusable stream num is %" PRId64 " attached stream num is %" PRId64 " event num is %" PRId64
-          " notify num is %" PRId64 ".",
+  GEEVENT("Model %s require reusable stream num is %" PRId64 ", attached stream num is %" PRId64 ", event num is %" PRId64
+          ", notify num is %" PRId64 ".",
           root_model->GetModelName().c_str(), resource.reusable_stream_num, resource.attached_stream_num,
           resource.reusable_event_num, resource.reusable_notify_num);
   model_desc_holder.MutableModelDesc().SetReusableStreamNum(static_cast<size_t>(resource.reusable_stream_num));

@@ -152,14 +152,6 @@ Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_
   return GRAPH_SUCCESS;
 }
 bool IsEnableAutofuse() {
-  // 兼容修改，暂时保留
-  const char_t *enable_auto_fuse = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
-  if (enable_auto_fuse != nullptr) {
-    GELOGI("Auto fuse env is enable.");
-    return true;
-  }
-
   // 新的自动融合配置选项
   if (GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") {
     return true;

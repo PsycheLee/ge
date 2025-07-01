@@ -535,12 +535,12 @@ void HybridModel::PrintDynamicType() const {
     }
   }
   if (is_dynamic_input) {
-    GEEVENT("current execute mode is dynamic input, model id = %u, model_name = %s.",
-            model_id_, model_name_.c_str());
+    GEEVENT("current execute mode is dynamic input, model id = %u, model_name = \"%s\".", model_id_,
+            model_name_.c_str());
   } else {
     if (is_dynamic_in_process) {
-      GEEVENT("current execute mode is dynamic in process, model id = %u, model_name = %s.",
-              model_id_, model_name_.c_str());
+      GEEVENT("current execute mode is dynamic in process, model id = %u, model_name = \"%s\".", model_id_,
+              model_name_.c_str());
     }
   }
 }

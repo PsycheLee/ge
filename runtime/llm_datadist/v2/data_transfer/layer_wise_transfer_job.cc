@@ -144,7 +144,7 @@ ge::Status LayerWiseTransferJob::Prepare(const CacheEntry &cache_entry,
   return ge::SUCCESS;
 }
 
-ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_in_ms) {
+ge::Status LayerWiseTransferJob::SynchronizeTransferCacheWithRecord(const int32_t timeout_in_ms) {
   const auto start = std::chrono::steady_clock::now();
   while (!layer_transfer_tasks_.empty()) {
     GE_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_, event_),
@@ -166,6 +166,21 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
   }
   GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
 
+  const auto finished_time_point = std::chrono::steady_clock::now();
+  const auto cost =
+      static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(finished_time_point - start).count());
+  auto &send_statistic_info = comm_entity_->GetSendStatisticInfo(stream_);
+  StatisticManager::GetInstance().UpdateCost(cost, send_statistic_info.send_times, send_statistic_info.send_min_cost,
+                                             send_statistic_info.send_max_cost, send_statistic_info.send_total_cost);
+  GELOGI("comm_entity:%s send all task of request finished", comm_entity_->GetDesc().c_str());
+  return ge::SUCCESS;
+}
+
+ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_in_ms) {
+  const auto start = std::chrono::steady_clock::now();
+  GE_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_),
+                    "comm_entity:%s send cache failed", comm_entity_->GetDesc().c_str());
+  GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
   const auto finished_time_point = std::chrono::steady_clock::now();
   const auto cost =
       static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(finished_time_point - start).count());
@@ -246,7 +261,11 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
     GE_CHK_STATUS_RET(FillRemoteLayerAddrs(timeout_in_ms, transfer_config, transfer_block_config), "Fill remote addrs failed.");
   }
   GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
-  GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
+  if (access_remote_cache) {
+    GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
+  } else {
+    GE_CHK_STATUS_RET(SynchronizeTransferCacheWithRecord(timeout_in_ms), "transfer cache with record failed");
+  }
   GE_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }

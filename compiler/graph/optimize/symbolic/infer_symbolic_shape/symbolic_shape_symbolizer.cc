@@ -206,16 +206,16 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
       GELOGW("The origin/storage shape are different, not support symbolize yet, data node %s", op_desc->GetNamePtr());
       continue;
     }
-    const std::vector<int64_t> kDummyShape = {-3};
-    if (shape.GetDims() == kDummyShape) {
-      GELOGW("Invalid shape unable to symbolize this node %s.", op_desc->GetName().c_str());
-      continue;
-    }
     const auto &tensor = graph_inputs.at(data_index);
     const auto &ge_tensor_desc = tensor.GetTensorDesc();
     auto input_origin_shape = ge_tensor_desc.GetShape();
     if (ge_tensor_desc.IsOriginShapeInitialized()) {
       input_origin_shape = tensor.GetTensorDesc().GetOriginShape();
+    }
+    const std::vector<int64_t> kDummyShape = {-3};
+    if (input_origin_shape.GetDims() == kDummyShape && shape.IsUnknownShape()) {
+      GELOGW("Invalid shape unable to symbolize this node %s.", op_desc->GetName().c_str());
+      continue;
     }
     GeShape ge_shape;
     if (shape.IsUnknownDimNum()) {
@@ -225,7 +225,7 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
       ge_shape = shape;
     }
 
-    GE_ASSERT_TRUE(ge_shape.GetDimNum() == input_origin_shape.GetDimNum(),
+    GE_ASSERT_TRUE(input_origin_shape.GetDims() == kDummyShape || ge_shape.GetDimNum() == input_origin_shape.GetDimNum(),
                    "The index %d shape dim num between Data node(%s)(%zu) and input tensor(%zu) are different",
                    data_index, op_desc->GetName().c_str(), ge_shape.GetDimNum(), input_origin_shape.GetDimNum());
 

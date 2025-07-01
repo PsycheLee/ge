@@ -36,6 +36,7 @@
 #include "common/dump/dump_manager.h"
 #include "common/share_graph.h"
 #include "base/common/model/external_allocator_manager.h"
+#include "runtime/v1/graph/manager/mem_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -634,13 +635,12 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
   ModelHelper model_helper;
   model_helper.HandleDeviceInfo(model.platform_infos_);
 
-  void *cust_platform_infos_addr = nullptr;
-  EXPECT_EQ(model.cust_platform_infos_addr_, nullptr);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+  void *cust_platform_infos_addr = nullptr;
   EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr), SUCCESS);
-  EXPECT_NE(model.cust_platform_infos_addr_, nullptr);
-  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr), SUCCESS);
-  EXPECT_NE(model.cust_platform_infos_addr_, nullptr);
+  void *cust_platform_infos_addr_1 = nullptr;
+  EXPECT_EQ(model.LoadCustPlatformInfos(cust_platform_infos_addr_1), SUCCESS);
+  EXPECT_EQ(cust_platform_infos_addr, cust_platform_infos_addr_1);
 
   uintptr_t resource_id = 1;    // for rtCtxGetCurrent stub.
   std::string so_name = "b.so";
@@ -658,6 +658,7 @@ TEST_F(UtestModelManagerModelManager, test_launch_custom_aicpu_platform_infos) {
   mm.cust_op_master_so_names_to_bin_[so_name] = op_so_bin;
   EXPECT_EQ(mm.cust_op_master_so_names_to_bin_.size(), 1UL);
   EXPECT_EQ(model.LaunchCustPlatformInfos(), SUCCESS);
+  MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
 }
 
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_builtin_aicpu) {

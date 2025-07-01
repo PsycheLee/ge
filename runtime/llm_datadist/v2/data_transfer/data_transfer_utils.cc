@@ -62,6 +62,21 @@ ge::Status DataTransferUtils::SendCache(const rtStream_t stream, CommEntity &com
   return ge::SUCCESS;
 }
 
+ge::Status DataTransferUtils::SendCache(const rtStream_t stream, CommEntity &comm_entity,
+                                        std::list<HcclOneSideOpDesc> &transfer_tasks) {
+  std::vector<HcclOneSideOpDesc> desces;
+  while (!transfer_tasks.empty()) {
+    HcclOneSideOpDesc send_task = transfer_tasks.front();
+    transfer_tasks.pop_front();
+    desces.emplace_back(send_task);
+  }
+  GELOGI("comm entity:%s begin send cache, cache size:%zu", comm_entity.GetDesc().c_str(), desces.size());
+  GE_CHK_STATUS_RET(SendBatchCache(stream, desces, comm_entity),
+                    "comm_entity:%s put batch cache data to remote cluster[%lu] failed, data num:%zu",
+                    comm_entity.GetDesc().c_str(), comm_entity.GetClusterId(), desces.size());
+  return ge::SUCCESS;
+}
+
 ge::Status DataTransferUtils::QueryEventStatus(const rtEvent_t &event, rtEventStatus_t &status) {
   if (event != nullptr) {
     GE_ASSERT_RT_OK(rtEventQueryStatus(event, &status));
