@@ -1298,7 +1298,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    std::string judge_code;
    std::set<std::string> related_vars;
    ExprExprMap param_map;
-   for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
+   for (const auto &hardware : args_manager.GetTotalHardwareCons(false)) {
      bool related = false;
      name = BaseTypeUtils::DumpHardware(hardware.first);
      param_map.clear();
