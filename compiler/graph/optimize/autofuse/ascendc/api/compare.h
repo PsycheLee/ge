@@ -533,60 +533,55 @@ inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
       return CompareExtendGtInt32(dst, src0, src1, cal_cnt, tmp_buf);
     }
   }
-  const int32_t one_block_cnt = ONE_BLK_SIZE / sizeof(InT);
-  const uint16_t compare_size = KernelUtils::BlkAlign<uint8_t>((64 * MAX_REPEAT_TIMES) / 8);
-  const uint16_t max_compare_size = (compare_size > 3072)? 3072 : compare_size;
-  const uint16_t max_block_cnt = max_compare_size / sizeof(InT);
-  const int32_t loop_num = cal_cnt / max_block_cnt;
+  constexpr int32_t one_block_cnt = ONE_BLK_SIZE / sizeof(half);
+  constexpr int32_t one_repeat_cnt_in = KernelUtils::RptSize<InT>();
+  uint32_t max_block_cnt = (tmp_buf.GetSize() - ONE_BLK_SIZE) / 3;
+  max_block_cnt = max_block_cnt * sizeof(half) / ONE_REPEAT_BYTE_SIZE * ONE_REPEAT_BYTE_SIZE / sizeof(half);
+  const int32_t loop_num = max_block_cnt == 0 ? 0 : cal_cnt / max_block_cnt;
   uint32_t tmp_offset = 0;
-  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
-  compare_out.SetSize(max_block_cnt / 8);
-  tmp_offset += max_block_cnt * sizeof(uint8_t) / 8;
+  LocalTensor<half> ones = tmp_buf.template ReinterpretCast<half>();
+  Duplicate(ones, (half)1.0, one_block_cnt);
+  tmp_offset += ONE_BLK_SIZE;
   LocalTensor<half> select_out = tmp_buf[tmp_offset].template ReinterpretCast<half>();
-  select_out.SetSize(max_block_cnt);
-  tmp_offset += max_block_cnt * sizeof(half);
-  LocalTensor<InT> src_tmp = tmp_buf[tmp_offset].template ReinterpretCast<InT>();
+  tmp_offset += max_block_cnt == 0 ? ONE_REPEAT_BYTE_SIZE : max_block_cnt * sizeof(half);
+  LocalTensor<uint8_t> compare_out = tmp_buf[tmp_offset].template ReinterpretCast<uint8_t>();
   int32_t cnt = 0;
   int loop = 0;
+  BinaryRepeatParams select_param { 1, 0, 0, 8, 0, 0 };
+  BinaryRepeatParams compare_param { 1, 1, 1, 8, 8, 8 };
+  constexpr uint16_t one_repeat_cnt_half = KernelUtils::RptSize<half>();
+  constexpr int32_t one_repeat_cnt_out = KernelUtils::RptSize<OutT>();
+  const uint32_t compare_max_rpt_times = max_block_cnt / one_repeat_cnt_in;
+  const uint32_t select_max_rpt_times = max_block_cnt / one_repeat_cnt_half;
   for (loop = 0; loop < loop_num; loop++) {
+    Compare(compare_out, src0[cnt], src1[cnt], mode, one_repeat_cnt_in, compare_max_rpt_times, compare_param);
     PipeBarrier<PIPE_V>();
-    Compare(compare_out[0], src0[cnt], src1[cnt], mode, max_block_cnt);
-    Duplicate(select_out[0], (half)1.0, max_block_cnt);
+    Select(select_out, compare_out, ones, (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
+      one_repeat_cnt_half, select_max_rpt_times, select_param);
     PipeBarrier<PIPE_V>();
-    Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, max_block_cnt);
-    PipeBarrier<PIPE_V>();
-    Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, max_block_cnt);
+    Cast(dst[cnt], select_out, RoundMode::CAST_NONE, max_block_cnt);
     cnt += max_block_cnt;
   }
   // loop for repeat
   int32_t left_cnt_num = cal_cnt - cnt;
-  const int32_t one_repeat_cnt = ONE_REPEAT_BYTE_SIZE / sizeof(InT);
-  if (left_cnt_num >= one_repeat_cnt) {
-    const int32_t repeat_times = left_cnt_num / one_repeat_cnt;
-    const int32_t do_block_cnt = repeat_times * one_repeat_cnt;
+  if (left_cnt_num >= one_repeat_cnt_in) {
+    const int32_t repeat_times = left_cnt_num / one_repeat_cnt_in;
+    const int32_t do_block_cnt = repeat_times * one_repeat_cnt_in;
+    Compare(compare_out, src0[cnt], src1[cnt], mode, one_repeat_cnt_in, repeat_times, compare_param);
     PipeBarrier<PIPE_V>();
-    Compare(compare_out[0], src0[cnt], src1[cnt], mode, do_block_cnt);
-    Duplicate(select_out[0], (half)1.0, do_block_cnt);
+    Select(select_out, compare_out, ones, (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, one_repeat_cnt_half,
+      (do_block_cnt + one_repeat_cnt_half - 1) / one_repeat_cnt_half, select_param);
     PipeBarrier<PIPE_V>();
-    Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, do_block_cnt);
-    PipeBarrier<PIPE_V>();
-    Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, do_block_cnt);
+    Cast(dst[cnt], select_out, RoundMode::CAST_NONE, do_block_cnt);
     cnt += do_block_cnt;
   }
-  const int32_t block_cnt = DivCeil((int32_t)cal_cnt - cnt, one_block_cnt);
-  if (block_cnt > 0) {
-    int32_t left_cnt = block_cnt * one_block_cnt;
+  const int32_t tail_cnt = cal_cnt - cnt;
+  if (tail_cnt > 0) {
+    Compare(compare_out, src0[cnt], src1[cnt], mode, tail_cnt, 1, compare_param);
     PipeBarrier<PIPE_V>();
-    DataCopy(src_tmp[0], src0[cnt], left_cnt);
+    Select(select_out, compare_out, ones, (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, tail_cnt, 1, select_param);
     PipeBarrier<PIPE_V>();
-    DataCopy(src_tmp[one_repeat_cnt], src1[cnt], left_cnt);
-    PipeBarrier<PIPE_V>();
-    Compare(compare_out[0], src_tmp[0], src_tmp[one_repeat_cnt], mode, one_repeat_cnt);
-    Duplicate(select_out[0], (half)1.0, left_cnt);
-    PipeBarrier<PIPE_V>();
-    Select(select_out[0], compare_out[0], select_out[0], (half)0.0, SELMODE::VSEL_TENSOR_SCALAR_MODE, left_cnt);
-    PipeBarrier<PIPE_V>();
-    Cast(dst[cnt], select_out[0], RoundMode::CAST_NONE, left_cnt);
+    Cast(dst[cnt], select_out, RoundMode::CAST_NONE, tail_cnt);
   }
 }
 
