@@ -137,7 +137,6 @@ ComputeGraphPtr BuildGraph_Readonly_ScopeWrite() {
   auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
   auto ctrl_const = builder.AddNode("ctrl_const", CONSTANT, 0, 1);
   auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 1);
-  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
   auto if_node = builder.AddNode("if", IF, 1,0);
 
   builder.AddDataEdge(const1, 0, allreduce, 0);
@@ -166,7 +165,6 @@ ComputeGraphPtr BuildGraph_Identiyt_Split(){
   auto identity = builder.AddNode("identity", IDENTITY, 1, 1);
   auto const1 = builder.AddNode("const1", CONSTANT, 0, 1);
   auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 1);
-  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
   auto cast1 = builder.AddNode("cast1", CAST, 1, 1);
   auto if_node = builder.AddNode("if", IF, 1,0);
 
@@ -290,7 +288,6 @@ ComputeGraphPtr BuildGraphWithSubgraph() {
   auto data1 = builder.AddNode("data1", DATA, 1, 1);
   auto var0 = builder.AddNode("var0", VARIABLE, 1, 1);
   auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 1);
-  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
   auto ref_node = builder.AddNode("ref_node", ASSIGN, 2, 1);
   ref_node->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
   ref_node->GetOpDesc()->UpdateOutputName({{"ref", 0}});
@@ -334,7 +331,6 @@ ComputeGraphPtr BuildGraphWithIfSubgraph() {
   auto data1 = builder.AddNode("data1", DATA, 0, 1);
   auto var0 = builder.AddNode("var0", VARIABLE, 1, 1);
   auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1, 1);
-  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
   auto ref_node = builder.AddNode("ref_node", ASSIGN, 2, 1);
   ref_node->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
   ref_node->GetOpDesc()->UpdateOutputName({{"ref", 0}});
@@ -496,47 +492,5 @@ TEST(UtestGraphPassesHcclMemcpyPass, HandleMemoryRWConflictWithIfSubgraphs) {
   EXPECT_EQ(before_node_size_else, else_graph->GetDirectNodesSize() - 1U);
   // insert identity into else graph
   EXPECT_NE(else_graph->FindFirstNodeMatchType("Identity"), nullptr);
-}
-
-/**
-mul --> allreduce
-    \
-        allreduce 
-need insert identity before allreduce
-*/
-TEST(UtestGraphPassesHcclMemcpyPass, TestSoftread2MultiScopeWrite) {
-  auto builder = ut::GraphBuilder("test");
-  auto mul = builder.AddNode("mul", MUL, 2,1);
-  auto allreduce = builder.AddNode("allreduce", HCOMALLREDUCE, 1,0);
-  AttrUtils::SetBool(allreduce->GetOpDesc(), "_input_mutable", true);
-  auto allreduce2 = builder.AddNode("allreduce2", HCOMALLREDUCE, 1,0);
-  AttrUtils::SetBool(allreduce2->GetOpDesc(), "_input_mutable", true);
-  builder.AddDataEdge(mul,0,allreduce,0);
-  builder.AddDataEdge(mul,0,allreduce2,0);
-  auto graph = builder.GetGraph();
-  GraphOptimize graph_optimizer;
-  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
-  EXPECT_EQ(allreduce->GetInDataNodes().at(0)->GetType(), IDENTITY);
-  EXPECT_EQ(allreduce2->GetInDataNodes().at(0)->GetType(), IDENTITY);
-}
-
-/*
- cosnt -> assign  ==> const --> identity --> assign
- var   /                          val    /
-*/
-TEST(UtestGraphPassesHcclMemcpyPass, TestReadOnly2Writable) {
-  auto builder = ut::GraphBuilder("test");
-  auto data1 = builder.AddNode("data1", CONSTANT, 0, 1);
-  auto var = builder.AddNode("var1", VARIABLE, 0, 1);
-  auto ref_node = builder.AddNode("assign", ASSIGN, 2, 1);
-  AttrUtils::SetBool(ref_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
-  ref_node->GetOpDesc()->UpdateInputName({{"ref", 0}, {"value", 1}});
-  ref_node->GetOpDesc()->UpdateOutputName({{"ref", 0}});
-  builder.AddDataEdge(data1, 0, ref_node, 0);
-  builder.AddDataEdge(var, 0, ref_node, 1);
-  auto graph = builder.GetGraph();
-  GraphOptimize graph_optimizer;
-  EXPECT_EQ(graph_optimizer.HandleMemoryRWConflict(graph), SUCCESS);
-  EXPECT_EQ(ref_node->GetInDataNodes().at(0)->GetType(), IDENTITY);
 }
 }  // namespace ge
