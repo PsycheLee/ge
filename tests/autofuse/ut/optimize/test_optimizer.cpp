@@ -5424,28 +5424,26 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
 
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto s2 = One;
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
   auto z2 = graph.CreateAxis("z2", s2);
 
-  Data x1("x1");
-  graph.AddNode(x1);
+  Data x1("x1", graph);
   x1.attr.sched.axis = {z0.id};
   x1.y.dtype = ge::DT_FLOAT;
   *x1.y.repeats = {s0};
   *(x1.y.axis) = {z0.id};
 
-  Data x2("x2");
-  graph.AddNode(x2);
+  Data x2("x2", graph);
   x2.attr.sched.axis = {z1.id, z2.id};
   x2.y.dtype = ge::DT_INT64;
   *x2.y.repeats = {s1, s2};
   *(x2.y.axis) = {z1.id, z2.id};
 
   Gather gather("gather");
-  graph.AddNode(gather);
+  gather.attr.api.compute_type = ge::ComputeType::kComputeGather;
   gather.x1 = x1.y;
   gather.x2 = x2.y;
   gather.attr.sched.axis = {z1.id, z2.id};
@@ -5453,8 +5451,8 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   gather.y.dtype = ge::DT_FLOAT;
   *gather.y.axis = {z1.id, z2.id};
   *gather.y.repeats = {s1, s2};
-  *gather.y.strides = {s2, One};
-  gather.attr.tmp_buffers = {{{ge::Symbol(81920), -1}, MemAttr()}};
+  *gather.y.strides = {One, Zero};
+  gather.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   ge::ascir_op::Abs abs("abs");
   graph.AddNode(abs);
@@ -5462,7 +5460,7 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   abs.attr.sched.axis = {z1.id, z2.id};
   abs.y.dtype = ge::DT_FLOAT;
   *abs.y.repeats = {s1, s2};
-  *abs.y.strides = {s2, One};
+  *abs.y.strides = {One, Zero};
 
   Store store("store");
   graph.AddNode(store);
@@ -5471,7 +5469,7 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   store.y.dtype = ge::DT_FLOAT;
   *store.y.axis = {z1.id, z2.id};
   *store.y.repeats = {s1, s2};
-  *store.y.strides = {s2, One};
+  *store.y.strides = {One, Zero};
 
   Output y("y");
   graph.AddNode(y);
@@ -5479,6 +5477,12 @@ TEST_F(TestOptimizer, GatherLastAxisTest) {
   y.attr.sched.axis = {z1.id, z2.id};
   y.y.dtype = ge::DT_FLOAT;
   *y.y.axis = {z1.id, z2.id};
+
+  ASSERT_EQ(optimize::Optimizer::RemoveAllZeroStrideLoopAxis(graph), SUCCESS);
+  auto gather_node = graph.FindNode("gather");
+  ASSERT_NE(gather_node, nullptr);
+  EXPECT_EQ(gather_node->attr.sched.axis.size(), 2UL);
+  EXPECT_EQ(gather_node->outputs[0].attr.axis.size(), 2UL);
 
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   std::vector<optimize::ScheduleTask> schedule_tasks;

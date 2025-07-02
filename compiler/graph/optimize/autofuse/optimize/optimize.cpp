@@ -805,6 +805,9 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
 }
 
 Status Optimizer::RemoveAllZeroStrideLoopAxis(ascir::ImplGraph &owner_graph) {
+  if (ScheduleUtils::HasComputeType(owner_graph, ge::ComputeType::kComputeGather)) {
+    return ge::SUCCESS;
+  }
   std::unordered_set<size_t> zero_stride_axis_indices = IdentifyZeroStrideAxisIndices(owner_graph);
   if (zero_stride_axis_indices.empty()) {
     return ge::SUCCESS;
