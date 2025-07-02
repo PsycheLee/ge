@@ -36,6 +36,7 @@
  namespace att {
  namespace {
  constexpr size_t kLogLength = 200;
+ constexpr uint32_t kMaxDepth = 20U;
  constexpr double relax_val = 0.01;
  constexpr ge::char_t kLogLevelStr[] = "ASCEND_GLOBAL_LOG_LEVEL";
  constexpr ge::char_t kEventEnableStr[] = "ASCEND_GLOBAL_EVENT_ENABLE";
@@ -273,28 +274,46 @@
    return !expr.FreeSymbols().empty();
  }
 
- void GetRelatedInfo(const ArgsManager &args_manager, const Expr &expr, ExprExprMap &param_map, bool &related, std::set<std::string> &related_vars) {
+ void GetRelatedInfo(const ArgsManager &args_manager, const Expr &expr, ExprExprMap &param_map, bool &related) {
    related = false;
    param_map.clear();
    ExprExprMap container_map = args_manager.GetContainerMap();
    for (const auto &arg : expr.FreeSymbols()) {
      auto iter = container_map.find(arg);
      if (iter != container_map.end()) {
+       GELOGD("Add param map [%s] -> [%s].", Str(arg).c_str(), Str(iter->second).c_str());
        param_map[arg] = iter->second;
      } 
    }
    for (const auto &arg : args_manager.GetSearchableVars()) {
      if (expr.ContainVar(arg)) {
-       related_vars.insert(Str(arg));
+       GELOGD("Expr [%s] contain arg [%s].", Str(expr).c_str(), Str(arg).c_str());
        related = true;
      }
      for (const auto &pair : param_map) {
        if (expr.ContainVar(pair.first) && pair.second.ContainVar(arg)) {
-         related_vars.insert(Str(arg));
+         GELOGD("Expr [%s](%s) contain arg [%s].", Str(pair.first).c_str(), Str(pair.second).c_str(), Str(arg).c_str());
          related = true;
        }
      }
    }
+ }
+
+ ge::Status UpdateRelatedVars(const Expr &expr, const ExprExprMap &param_map, std::set<std::string> &related_vars, uint32_t depth) {
+   GE_ASSERT_TRUE(depth <= kMaxDepth, "Out of max depth!");
+   for (const auto &arg : expr.FreeSymbols()) {
+     auto iter = param_map.find(arg);
+     if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+       GELOGD("Analysis arg [%s].", Str(arg).c_str());
+       if (iter == param_map.end()) {
+         GELOGD("Arg [%s] is not a container.", Str(arg).c_str());
+         related_vars.insert(Str(arg));
+       } else {
+         GE_ASSERT_SUCCESS(UpdateRelatedVars(iter->second, param_map, related_vars, depth + 1));
+       }
+     }  
+   }
+   return ge::SUCCESS;
  }
 
  bool CheckPerf(const std::string suffix, const std::string &var_name) {
@@ -1298,18 +1317,15 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    std::string judge_code;
    std::set<std::string> related_vars;
    ExprExprMap param_map;
-   for (const auto &hardware : args_manager.GetTotalHardwareCons(false)) {
+   for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      bool related = false;
      name = BaseTypeUtils::DumpHardware(hardware.first);
      param_map.clear();
-     GetRelatedInfo(args_manager, hardware.second, param_map, related, related_vars);
+     GetRelatedInfo(args_manager, hardware.second, param_map, related);
      if (!related) {
-       for (const auto &arg : hardware.second.FreeSymbols()) {
-         if (arg.GetExprType() == ge::ExprType::kExprVariable && param_map.find(arg) == param_map.end()) {
-           related_vars.insert(Str(arg));
-         }
-       }
-       GELOGI("%s occupy is const, generating if codes.", name.c_str());
+       GELOGD("Size of param_map [%zu].", param_map.size());
+       GELOGD("%s occupy is const, generating if codes.", name.c_str());
+       GE_ASSERT_SUCCESS(UpdateRelatedVars(hardware.second, param_map, related_vars, 1U));
        for (const auto &pair : param_map) {
          judge_code += "    uint32_t " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
        }
@@ -1320,6 +1336,7 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
      }
    }
    for (const auto &arg : related_vars) {
+     GELOGD("Add related vars [%s].", arg.c_str());
      tiling_func_.AddLine("    uint32_t " + arg + " = tiling_data.get_" + arg + "();");
    }
    tiling_func_.AddLine(judge_code);
