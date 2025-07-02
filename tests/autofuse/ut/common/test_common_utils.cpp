@@ -302,7 +302,8 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
 }
 
 TEST_F(CommonUtilsTest, FormatExpressionTrue) {
-  EXPECT_EQ(FormatExpression("(s0 * s100 * s3)"), "tiling_data.get_s0() * tiling_data.get_s100() * tiling_data.get_s3()");
+  EXPECT_EQ(FormatExpression("(s0 * s100 * s3)"), "static_cast<long int>(tiling_data.get_s0() * tiling_data.get_s100() * tiling_data.get_s3())");
+  EXPECT_EQ(FormatExpression("(Rational(1, 2) * s0 * s3)"), "static_cast<long int>(Rational(1, 2) * tiling_data.get_s0() * tiling_data.get_s3())");
   EXPECT_EQ(FormatExpression("size2"), "tiling_data.get_size2()");
   EXPECT_EQ(FormatExpression("block_size"), "tiling_data.get_block_size()");
 }

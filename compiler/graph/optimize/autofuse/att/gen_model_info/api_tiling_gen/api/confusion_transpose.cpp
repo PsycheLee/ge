@@ -326,10 +326,12 @@ std::vector<string> CreateShapeString(ge::AscTensorAttr &input_tensor_attr, cons
   for (size_t index : indices) {
     auto &aixs_id = input_tensor_attr.axis[index];
     auto axis_ptr = axis_id_to_axis[aixs_id];
-    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal && axis_ptr->size.FreeSymbols().empty()) {
+    std::string repeat = Str(input_tensor_attr.repeats[index]);
+    if (axis_ptr->size.IsConstExpr()) {
+      // 当repeat为常量表达式时，可以直接通过axis_ptr->size.Str().get()来获取值
       shapeString.emplace_back(std::string(axis_ptr->size.Str().get()));
     } else {
-      shapeString.emplace_back(ascgen_utils::FormatExpression(input_tensor_attr.repeats[index].Serialize().get()));
+      shapeString.emplace_back(ascgen_utils::FormatExpression(repeat));
     }
   }
   return shapeString;

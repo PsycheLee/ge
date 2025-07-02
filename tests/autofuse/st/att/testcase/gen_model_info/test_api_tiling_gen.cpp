@@ -453,7 +453,7 @@ TEST_F(TestApiTilingGen, gen_transpose021_split_api_tiling_dy_success) {
   ascir::FusedScheduledResult fused_scheduled_result;
   fused_scheduled_result.node_idx_to_scheduled_results.emplace_back(schedule_results);
   EXPECT_EQ(GenTilingImplAutoFuseV3("Transpose", fused_scheduled_result, options, tiling_func), true);
-  EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "tiling_data.get_s2() * tiling_data.get_s3()");
+  EXPECT_EQ(ascgen_utils::FormatExpression("(s2 * s3)"), "static_cast<long int>(tiling_data.get_s2() * tiling_data.get_s3())");
 }
 
 TEST_F(TestApiTilingGen, gen_transpose102_api_tiling_success) {

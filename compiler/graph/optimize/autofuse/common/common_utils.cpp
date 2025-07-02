@@ -351,9 +351,9 @@ std::string FormatExpression(const std::string &expression) {
   if (expression.front() != '(') {
     formatted_expression = "tiling_data.get_" + expression + "()";
   } else {
-    const std::string sub_expression = expression.substr(1U, expression.size() - 2U);
-    const std::regex symbol_regex(R"(([a-zA-Z][a-zA-Z0-9]*))");
-    formatted_expression = std::regex_replace(sub_expression, symbol_regex, "tiling_data.get_$1()");
+    // 表达式里的符号值由字母+数字组成，按该规则匹配替换成tiling_data.get_<符号>()
+    const std::regex symbol_regex(R"(\b(?=\w*\d)(?=\w*[a-zA-Z])\w+\b)");
+    formatted_expression = "static_cast<long int>" + std::regex_replace(expression, symbol_regex, "tiling_data.get_$&()");
   }
   return formatted_expression;
 }
