@@ -21,11 +21,11 @@
 namespace gert {
 class TaggedTaskProducer : public TaskProducer {
  public:
-  virtual TaskPackage Produce() override {
+  TaskPackage Produce() override {
     return std::move(tasks_);
   }
 
-  virtual ge::Status Recycle(TaskPackage &package) override {
+  ge::Status Recycle(TaskPackage &package) override {
     while (auto task = package.pop_front()) {
       if (task) {
         auto ret = DoRecycleTask(*task);
@@ -38,7 +38,7 @@ class TaggedTaskProducer : public TaskProducer {
     return ge::SUCCESS;
   }
 
-  virtual ge::Status EndUp() override {
+  ge::Status EndUp() override {
     return ge::SUCCESS;
   }
 
