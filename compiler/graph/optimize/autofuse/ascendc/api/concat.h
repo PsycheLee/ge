@@ -793,6 +793,13 @@ struct ConcatTiling {
   uint16_t gather_mask_repeat_strides[INPUT_NUM];
 };
 
+template<size_t INPUT_NUM>
+struct ConcatTilingAllAligned {
+  int32_t dst_col_size;
+  int32_t src_col_sizes[INPUT_NUM];
+  uint32_t dst_offsets[INPUT_NUM];
+};
+
 template<typename T, int INPUT_NUM>
 struct ConcatInputList {
   T *src_tensor_base_addrs[INPUT_NUM];
@@ -1161,5 +1168,24 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
     AscendC::PipeBarrier<PIPE_V>();
     DataCopy(dst_tensor[dst_offset], tmp_buf_high, KernelUtils::BlkAlign<T>(context.num_elements));
     dst_offset += tiling.max_element_num;
+  }
+}
+
+template<typename T, uint32_t INPUT_NUM>
+inline __aicore__ void ConcatAllAligned(uint32_t num_rows,
+                                        const ConcatTilingAllAligned<INPUT_NUM> &tiling,
+                                        LocalTensor<T> &dst_tensor,
+                                        LocalTensor<T> (&src_tensors)[INPUT_NUM]) {
+  constexpr auto align_size = static_cast<uint16_t>(kDataBlockSize / sizeof(T));
+#pragma unroll
+  for (uint32_t i = 0U; i < INPUT_NUM; ++i) {
+    const auto size = tiling.src_col_sizes[i];
+    DataCopyParams copy_params{
+        static_cast<uint16_t>(num_rows),
+        static_cast<uint16_t>(size / align_size),
+        0,
+        static_cast<uint16_t>((tiling.dst_col_size - size) / align_size)
+    };
+    DataCopy(dst_tensor[tiling.dst_offsets[i]], src_tensors[i], copy_params);
   }
 }

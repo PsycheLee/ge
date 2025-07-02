@@ -662,12 +662,12 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
     group_type_ = kGroupTypeDefault;
     cur_size_ -= last_aligned_size_;
     index_start_ = static_cast<int64_t>(last_aligned_index_) + 1;
-    last_aligned_index_ = 0;
-    last_aligned_size_ = -1;
   } else {
     groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
     index_start_ = -1;
   }
+  last_aligned_index_ = 0;
+  last_aligned_size_ = -1;
 }
 
 void ConcatGroupPartitioner::SubmitGroup(size_t index, int64_t size, int32_t new_group_type) {
