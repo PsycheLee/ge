@@ -5206,11 +5206,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
   auto paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1), Symbol(3), Symbol(3)};
   string mode = "reflect";
   bool paddings_contiguous = true;
-  auto op_descPtr = builder.GetOrCreateOpDescPtr();
-  op_descPtr->AppendIrAttrName("mode");
-  AttrUtils::SetStr(op_descPtr, "mode", mode);
-  op_descPtr->AppendIrAttrName("paddings_contiguous");
-  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+  op_desc->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_desc, "mode", mode);
+  op_desc->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_desc, "paddings_contiguous", paddings_contiguous);
 
   auto infer_context = builder.AppendInputSymbolTensor(input_shape)
                            .AppendInputSymbolTensor(paddings_shape, true, &paddings)
@@ -5231,11 +5230,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
   mode = "edge";
   paddings_contiguous = false;
-  op_descPtr = builder.GetOrCreateOpDescPtr();
-  op_descPtr->AppendIrAttrName("mode");
-  AttrUtils::SetStr(op_descPtr, "mode", mode);
-  op_descPtr->AppendIrAttrName("paddings_contiguous");
-  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+  op_desc->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_desc, "mode", mode);
+  op_desc->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_desc, "paddings_contiguous", paddings_contiguous);
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                       .AppendInputSymbolTensor(paddings_shape, true, &paddings)
                       .OutputNum(1)
@@ -5251,6 +5249,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT8));
+  op_desc->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_desc, "mode", mode);
+  op_desc->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_desc, "paddings_contiguous", paddings_contiguous);
   infer_context = builder.AppendInputSymbolTensor(input_shape)
                       .AppendInputSymbolTensor(paddings_shape, true, &paddings)
                       .OutputNum(1)
@@ -5262,6 +5264,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  op_desc->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_desc, "mode", mode);
+  op_desc->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_desc, "paddings_contiguous", paddings_contiguous);
   paddings_shape = gert::SymbolShape({ge::Symbol(2), ge::Symbol(2)});
   paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1)};
   infer_context = builder.AppendInputSymbolTensor(input_shape)
@@ -5269,6 +5275,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
                       .OutputNum(1)
                       .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 异常场景3：the paddings are null
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  paddings = {};
+  op_desc->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_desc, "mode", mode);
+  op_desc->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_desc, "paddings_contiguous", paddings_contiguous);
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnsortedSegmentMin) {
