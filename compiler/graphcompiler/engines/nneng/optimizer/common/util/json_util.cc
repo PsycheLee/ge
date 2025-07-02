@@ -100,7 +100,7 @@ Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj) {
     if_stream >> json_obj;
     if_stream.close();
   } catch (const std::exception &e) {
-    FE_LOGW("Fail to convert file[%s] to Json. Exception message is %s.", path.c_str(), e.what());
+    FE_LOGW("Fail to convert file[%s] to Json. Exception message is %s", path.c_str(), e.what());
     if_stream.close();
     return ILLEGAL_JSON;
   }
@@ -148,7 +148,7 @@ Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
     FE_LOGD("Release lock file(%s).", file.c_str());
     if_stream.close();
   } catch (const std::exception &e) {
-    FE_LOGW("Fail to convert file[%s] to Json. Message is %s.", path.c_str(), e.what());
+    FE_LOGW("Fail to convert file[%s] to Json. Message is %s", path.c_str(), e.what());
     if_stream.close();
 
     LogOpenFileErrMsg(file);

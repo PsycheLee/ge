@@ -1028,7 +1028,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
   string err_msg;
   auto sub_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("Build graph not success. status is %u, err_msg is %s.", status, err_msg.c_str());
+    REPORT_FE_ERROR("Build graph not success. status is %u, err_msg is %s", status, err_msg.c_str());
     return FAILED;
   }
 

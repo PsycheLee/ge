@@ -1008,7 +1008,7 @@ bool SubOpsStore::CheckOpSupported(const ge::NodePtr &node_ptr, const bool &is_d
   std::string unsupported_reason_in_op;
   if (!op_store_adapter->CheckSupport(node_ptr, check_param, is_dynamic_impl, unsupported_reason_in_op)) {
     OpNotSupportedReasonID reason_id = OpNotSupportedReasonID::EN_OPERATOR_NOT_SUPPORT;
-    FE_LOGI("[ChkSpt][OpChk][Node %s, type %s] This op is not supported inside its implementation. Reason is %s.",
+    FE_LOGI("[ChkSpt][OpChk][Node %s, type %s] This op is not supported inside its implementation. Reason is %s",
             node_ptr->GetName().c_str(), node_ptr->GetType().c_str(), unsupported_reason_in_op.c_str());
     reason_oss << "Op " << node_ptr->GetName() << " type " << node_ptr->GetType().c_str()
                << " is not supported in the operator's implementation. Reason is: " << unsupported_reason_in_op << ".";

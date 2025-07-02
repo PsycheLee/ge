@@ -320,9 +320,9 @@ void FeGraphUtils::ProcessPartitionedCall(const std::string &name, std::string &
     return;
   }
   const auto &func_graph = parent_node->GetOwnerComputeGraph();
-  FE_CHECK(func_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed"), return);
+  FE_CHECK(func_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed."), return);
   const auto &src_graph = func_graph->TryGetExtAttr(kPartSrcGraph, ge::ComputeGraphPtr());
-  FE_CHECK(src_graph == nullptr, FE_LOGW("TryGetExtAttr Failed"), return);
+  FE_CHECK(src_graph == nullptr, FE_LOGW("TryGetExtAttr Failed."), return);
   const auto &root_graph = ge::GraphUtils::FindRootGraph(src_graph);
   FE_CHECK(root_graph == nullptr, FE_LOGW("FindRootGraph Failed"), return);
   for (const auto &subgraph : root_graph->GetAllSubgraphs()) {

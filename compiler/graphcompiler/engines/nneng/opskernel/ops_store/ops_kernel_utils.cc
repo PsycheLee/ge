@@ -41,7 +41,7 @@ Status ReadJsonObject(const std::string &file, nlohmann::json &json_obj) {
     ifs >> json_obj;
     ifs.close();
   } catch (const std::exception &er) {
-    FE_LOGW("Fail to convert file[%s] to Json. current message is %s.", real_path.c_str(), er.what());
+    FE_LOGW("Fail to convert file[%s] to Json. current message is %s", real_path.c_str(), er.what());
     ifs.close();
     ErrorMessageDetail error_msg(EM_READ_FILE_FAILED, {file, er.what()});
     ReportErrorMessage(error_msg);

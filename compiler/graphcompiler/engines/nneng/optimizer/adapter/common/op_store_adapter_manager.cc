@@ -70,7 +70,7 @@ Status OpStoreAdapterManager::InitializeAdapter(const std::string &adapter_type,
     TbeOpStoreAdapterPtr tbe_adapter_ptr = nullptr;
     FE_MAKE_SHARED(tbe_adapter_ptr = std::make_shared<TbeOpStoreAdapter>(engine_name_),
                    return OP_STORE_ADAPTER_MAKE_SHARED_FAILED);
-    FE_CHECK(tbe_adapter_ptr == nullptr, FE_LOGE("tbeAdapterPtr is nullptr."), return PARAM_INVALID);
+    FE_CHECK(tbe_adapter_ptr == nullptr, FE_LOGE("tbeAdapterPtr is nullptr"), return PARAM_INVALID);
     result = tbe_adapter_ptr->Initialize(options);
     if (result == SUCCESS) {
       map_all_op_store_adapter_.emplace(std::make_pair(kStrTbeOpAdapter, tbe_adapter_ptr));
@@ -97,7 +97,7 @@ Status OpStoreAdapterManager::InitializeAdapter(const std::string &adapter_type,
 
 Status OpStoreAdapterManager::Initialize(const std::map<std::string, std::string> &options) {
   if (init_flag_) {
-    FE_LOGD("The OpStoreAdapterManager has already been initialized.");
+    FE_LOGD("The OpStoreAdapterManager has already been initialized");
     return SUCCESS;
   }
   /* Before OpStoreAdapterManager is initialized, Configuration class has
@@ -126,7 +126,7 @@ Status OpStoreAdapterManager::Initialize(const std::map<std::string, std::string
 }
 
 Status OpStoreAdapterManager::Finalize() {
-  FE_LOGD("Finalizing the OpStoreAdapterManager");
+  FE_LOGD("Finalizing the OpStoreAdapterManager.");
   if (!init_flag_) {
     FE_LOGD(
         "OpStoreAdapterManager has not been initialized, Finalize is not "
@@ -152,7 +152,7 @@ Status OpStoreAdapterManager::Finalize() {
   }
   map_all_op_store_adapter_.clear();
   init_flag_ = false;
-  FE_LOGI("OpStoreAdapterManager finalize successfully.");
+  FE_LOGI("OpStoreAdapterManager finalize successfully");
   return SUCCESS;
 }
 
