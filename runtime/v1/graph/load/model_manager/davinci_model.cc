@@ -112,6 +112,9 @@ const std::string kAttrTaskRatio = "_task_ratio";
 const std::string kAttrIsAiv = "_mix_is_aiv";
 const std::string kAttrIsFFTSTask = "_is_fftsplus_task";  // fftsplus task
 
+const std::string kCustPlatformInfoPurpose("cust platform info memory, used for tiling sink");
+const std::string kCustPlatformInfoMemoryKey("cust_platform_info_memory");
+
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
     stage_name = kMdlProfStageNameEnd;
@@ -347,7 +350,6 @@ void DavinciModel::DestroyResources() {
       it.second = nullptr;
     }
   }
-  cust_platform_infos_addr_ = nullptr;
 
   has_finalized_ = true;
   GELOGD("Npu model: %u success to destroy resources.", model_id_);
@@ -1604,7 +1606,7 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
   PrintHcclOps(hccl_ops);
   GE_CHK_STATUS_RET(SetDataDumperArgs(compute_graph, variable_by_name), "[Set][DataDumperArgs] failed, graph: %s",
                     compute_graph->GetName().c_str());
-  GE_TIMESTAMP_CALLNUM_EVENT_END(InitTbeHandle, "GraphLoader::InitTbeHandle.");
+  GE_TIMESTAMP_CALLNUM_EVENT_END(InitTbeHandle, "GraphLoader::InitTbeHandle");
   GE_TIMESTAMP_EVENT_END(InitNodes, "DavinciModel::InitNodes");
   return SUCCESS;
 }
@@ -8177,45 +8179,57 @@ uint32_t DavinciModel::GetStreamFlagById(uint32_t stream_id) const {
 }
 
 //  |platform_infos|serialized_proto|launch_args|
-Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr) {
+Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+                                       bool is_custom) {
   const std::string serialized_str = plat_form_info_ptr->SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
   copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
+  if (is_custom) {
+    dev_addr = reinterpret_cast<void *>(
+        MemManager::Instance().MemInstance(RT_MEMORY_HBM).GetMemoryAddr(kCustPlatformInfoMemoryKey, GetDeviceId()));
+    if (dev_addr != nullptr) {
+      return SUCCESS;
+    }
+    // 自定义Tiling下沉算子使用的PlatFormInfo内存，进程级别，在进程结束时候释放
+    dev_addr = MemManager::Instance()
+                  .MemInstance(RT_MEMORY_HBM)
+                  .MallocMemory(kCustPlatformInfoPurpose, kCustPlatformInfoMemoryKey, total_size, GetDeviceId());
+  } else {
+    // 内置Tiling下沉算子使用的PlatFormInfo内存，模型级别，在DavinciModel析构时候释放
+    dev_addr = MallocDynamicMemory(total_size);
+  }
+  GE_ASSERT_NOTNULL(dev_addr);
+
   std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
   GE_ASSERT_NOTNULL(host_addr);
   GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-
-  devAddr = MallocDynamicMemory(total_size);
-  GE_ASSERT_NOTNULL(devAddr);
   GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(fe::PlatFormInfos)], serialized_size, serialized_str.data(), serialized_size));
 
   PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
   GE_ASSERT_NOTNULL(args);
-  args->proto_ptr = PtrToValue(devAddr) + sizeof(fe::PlatFormInfos);
+  args->proto_ptr = PtrToValue(dev_addr) + sizeof(fe::PlatFormInfos);
   args->proto_len = serialized_str.length();
-  args->platform_infos_addr = PtrToValue(devAddr);
+  args->platform_infos_addr = PtrToValue(dev_addr);
 
-  GE_CHK_RT_RET(rtMemcpy(devAddr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  GE_CHK_RT_RET(rtMemcpy(dev_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  GELOGD("load platform_infos_addr = %lu", reinterpret_cast<uint64_t>(dev_addr));
   return SUCCESS;
 }
 
 Status DavinciModel::LoadCustPlatformInfos(void *&cust_platform_infos_addr) {
-  if (cust_platform_infos_addr_ != nullptr) {
-    cust_platform_infos_addr = cust_platform_infos_addr_;
-    return SUCCESS;
-  }
-
-  GE_CHK_STATUS_RET(LoadPlatformInfos(&platform_infos_, cust_platform_copy_size_, cust_platform_infos_addr_), "Failed to load platform infos");
-  cust_platform_infos_addr = cust_platform_infos_addr_;
+  GE_CHK_STATUS_RET(LoadPlatformInfos(&platform_infos_, cust_platform_copy_size_, cust_platform_infos_addr, true),
+                    "Failed to load platform infos");
   GELOGI("Succeed to load cust platform infos.");
   return SUCCESS;
 }
 
 Status DavinciModel::LaunchCustPlatformInfos() const {
   GELOGD("Start to load custom platform infos.");
-  if (cust_platform_infos_addr_ == nullptr) {
+  const auto cust_platform_infos_addr =
+      MemManager::Instance().MemInstance(RT_MEMORY_HBM).GetMemoryAddr(kCustPlatformInfoMemoryKey, GetDeviceId());
+  if (cust_platform_infos_addr == nullptr) {
     GELOGD("custom platform infos is not loaded.");
     return SUCCESS;
   }
@@ -8233,8 +8247,9 @@ Status DavinciModel::LaunchCustPlatformInfos() const {
   GE_MAKE_GUARD(release, callback);
   GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
   LoadCustPlatformInfosArgs load_args = {};
-  load_args.args = PtrToValue(cust_platform_infos_addr_) + cust_platform_copy_size_;
+  load_args.args = PtrToValue(cust_platform_infos_addr) + cust_platform_copy_size_;
   load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
+  GELOGD("Load cust platform infos args is %lu, args size is %lu", load_args.args, load_args.args_size);
 
   rtArgsEx_t args_info = {};
   args_info.args = static_cast<void *>(&load_args);

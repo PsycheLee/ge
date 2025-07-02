@@ -871,7 +871,8 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr);
+  Status LoadPlatformInfos(fe::PlatFormInfos *const plat_form_info_ptr, size_t &copy_size, void *&dev_addr,
+                           bool is_custom = false);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
   Status LaunchCustPlatformInfos() const;
   Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
@@ -1670,7 +1671,6 @@ class DavinciModel {
 
   uint64_t no_frozen_input_allocation_base_id_;
 
-  void *cust_platform_infos_addr_{nullptr};
   size_t cust_platform_copy_size_ = 0U;
 
   struct ModelDevMemStatistic {

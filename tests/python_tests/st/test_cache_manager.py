@@ -94,15 +94,15 @@ class LlmCacheManagerSt(unittest.TestCase):
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 
-    def test_remap_registed_memory(self):
+    def test_remap_registered_memory(self):
         self.create_link()
         cache_mgr = self.llm_datadist.cache_manager
         mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 1234, 1)
         mem_infos = [mem_info]
         print(f"{mem_info=}")
         try:
-            cache_mgr.remap_registed_memory(mem_info)
-            cache_mgr.remap_registed_memory(mem_infos)
+            cache_mgr.remap_registered_memory(mem_info)
+            cache_mgr.remap_registered_memory(mem_infos)
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback
@@ -111,7 +111,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.assertEqual(self.has_exception, False)
         # invalid mem_infos
         try:
-            cache_mgr.remap_registed_memory("some val")
+            cache_mgr.remap_registered_memory("some val")
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback
@@ -121,7 +121,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         # invalid mem_type
         mem_info = MemInfo(Memtype.MEM_TYPE_HOST, 1234, 1)
         try:
-            cache_mgr.remap_registed_memory(mem_info)
+            cache_mgr.remap_registered_memory(mem_info)
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback
@@ -131,7 +131,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         # invalid addr
         mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 0, 1)
         try:
-            cache_mgr.remap_registed_memory(mem_info)
+            cache_mgr.remap_registered_memory(mem_info)
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback
@@ -141,7 +141,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         # invalid size
         mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 1234, -1)
         try:
-            cache_mgr.remap_registed_memory(mem_info)
+            cache_mgr.remap_registered_memory(mem_info)
         except Exception as e:
             print(f"{type(e).__name__} - {str(e)}")
             import traceback

@@ -4915,6 +4915,7 @@ TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_launch_cust_
   RuntimeStub::Reset();
   unsetenv(kEnvName);
   system(("rm -rf " + opp_path).c_str());
+  MemManager::Instance().MemInstance(RT_MEMORY_HBM).ReleaseResource();
 }
 
 TEST_F(DavinciModelTest, ifa_aicore_with_tiling_sink_graph_load_and_success_with_instance_format) {

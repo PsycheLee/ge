@@ -71,10 +71,8 @@ constexpr size_t kGesizedouble = sizeof(double);
 constexpr size_t kGesizeuint64 = sizeof(uint64_t);
 constexpr size_t kGesizeuint16 = sizeof(uint16_t);
 constexpr size_t kGesizeuint32 = sizeof(uint32_t);
-constexpr const char_t *kAutoFuseEnable = "EXPERIMENTAL_ENABLE_AUTOFUSE";
 constexpr char const *kAutoFuseEnableOption = "--enable_autofuse";
 constexpr char const *kSliceScheduleOption = "--experimental_enable_jit_executor_v2";
-constexpr const char_t *kSliceSchedulerEnable = "EXPERIMENTAL_ENABLE_SLICE_SCHEDULER";
 
 std::map<ge::DataType, size_t> CONST_OPDATA_TYPE_SIZE_MAP = {
     {ge::DT_FLOAT, kGesizefloat},   {ge::DT_FLOAT16, kGesizehalffloat}, {ge::DT_INT8, kGesizeint8},
@@ -115,20 +113,9 @@ void RunGraphAsyncCallback(ge::Status ret, uint64_t session_id, uint32_t graph_i
   GELOGI("run graph async finished, session_id: %lu, graph_id: %u, result=%u", session_id, graph_id, ret);
 }
 
-// 老的环境变量，暂时保留兼容性
-bool EnableSliceScheduleOld() {
-  char_t enable_auto_fuse[MMPA_MAX_PATH]{};
-  bool auto_fuse_enabled = (mmGetEnv(kAutoFuseEnable, &enable_auto_fuse[0], MMPA_MAX_PATH) == EN_OK)
-                           && (std::string(enable_auto_fuse) == "1");
-  char_t enable_slice_scheduler[MMPA_MAX_PATH]{};
-  bool slice_scheduler_enabled = (mmGetEnv(kSliceSchedulerEnable, &enable_slice_scheduler[0], MMPA_MAX_PATH) == EN_OK)
-                           && (std::string(enable_slice_scheduler) == "1");
-  return auto_fuse_enabled && slice_scheduler_enabled;
-}
-
 bool EnableSliceSchedule() {
-  static const bool kSliceSheduleEnable = (((ge::GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") &&
-      (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true")) || EnableSliceScheduleOld());
+  static const bool kSliceSheduleEnable = ((ge::GetAutofuseFlagValue(kAutoFuseEnableOption) == "true") &&
+      (ge::GetAutofuseFlagValue(kSliceScheduleOption) == "true"));
   return kSliceSheduleEnable;
 }
 }  // namespace

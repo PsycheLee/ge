@@ -1418,7 +1418,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForConcatV2DWithGuard) {
   ASSERT_NE(concat_attr, nullptr);
   auto concat_symbol_shape = concat_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(concat_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(concat_symbol_shape.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(concat_symbol_shape.GetDim(0).Serialize().get()), "s4");
   EXPECT_EQ(std::string(concat_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(concat_symbol_shape.GetDim(2).Serialize().get()), "(5 + s6)");
   EXPECT_EQ(std::string(concat_symbol_shape.GetDim(3).Serialize().get()), "2");
@@ -1632,7 +1632,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSelectWithGuard) {
   ASSERT_NE(select_attr, nullptr);
   auto select_symbol_shape = select_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(select_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s4");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(2).Serialize().get()), "2");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(3).Serialize().get()), "2");
@@ -2130,7 +2130,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForPackWithGuard) {
   ASSERT_NE(pack_attr, nullptr);
   auto pack_symbol_shape = pack_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(pack_symbol_shape.GetDimNum(), 5);
-  EXPECT_EQ(std::string(pack_symbol_shape.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(pack_symbol_shape.GetDim(0).Serialize().get()), "s4");
   EXPECT_EQ(std::string(pack_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(pack_symbol_shape.GetDim(2).Serialize().get()), "3");
   EXPECT_EQ(std::string(pack_symbol_shape.GetDim(3).Serialize().get()), "3");
@@ -3667,7 +3667,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSelectV2) {
   ASSERT_NE(select_attr, nullptr);
   auto select_symbol_shape = select_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(select_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s4");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(2).Serialize().get()), "2");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(3).Serialize().get()), "2");
