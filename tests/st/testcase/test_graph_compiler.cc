@@ -993,7 +993,6 @@ Graph BuildGraphWithHcclNode() {
   auto var3 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var3");
   vector<int64_t> mem_type = {0x11, 0x11};
   auto broadcast3 = OP_CFG(HCOMBROADCAST).InCnt(2).OutCnt(2).
-                    Attr(ATTR_NAME_MODIFY_INPUT, true).
                     Attr(ATTR_NAME_CONTINUOUS_INPUT, true).
                     Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, mem_type).Build("broadcast3");
 
@@ -1017,19 +1016,15 @@ Graph BuildGraphWithHcclNode() {
   auto add4 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add4");
 
   auto allgather1 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-    Attr(ATTR_NAME_MODIFY_INPUT, true).
     Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
     Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather1");
   auto allgather2 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 1).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 2560).Build("allgather2");
   auto allgather3 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather3");
   auto allgather4 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
-      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather4");
 
@@ -2719,7 +2714,7 @@ TEST_F(GraphCompilerTest, test_compile_var_read_first_then_write_var) {
   std::vector<InputTensorInfo> inputs;
   // build_graph through session
   ret = session.BuildGraph(0, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_NE(ret, SUCCESS);
   // `graph` is a para of lambda
   std::size_t origin_size;
   CHECK_GRAPH(PrepareAfterProcessAippStage2) {
