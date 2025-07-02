@@ -22,6 +22,7 @@
 #include "platform/platform_info.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/graph_utils.h"
+#include "task_generator_utils.h"
 #include "common/preload/model/pre_model_utils.h"
 #include "framework/common/tlv/pre_model_desc.h"
 #include "common/compile_profiling/ge_trace_wrapper.h"
@@ -38,6 +39,7 @@ const char *const kIsOutputVar = "OUTPUT_IS_VAR";
 const std::set<std::string> kNanoSocVersion{"Ascend035", "Ascend035A", "Ascend035B"};
 const int64_t kHashFactor = 100000;
 const int64_t kInvalidGroupId = -1;
+const int64_t kInvalidStream = -1;
 const int64_t kDefaultThreadNum = 1;
 const uint64_t invalidAddrType = 0xFFFFFFFFFFFFFFFFULL;
 const std::set<std::string> kHcclDvppKernelInfoNames = {"ops_kernel_info_hccl", "ops_kernel_info_hccl_gradtune",
@@ -84,24 +86,9 @@ uint32_t GetThreadNum() {
   return thread_num;
 }
 
-bool NoNeedGenTask(const OpDescPtr &op_desc) {
-  bool no_need_gen_task = false;
-  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, no_need_gen_task);
-  if (no_need_gen_task) {
-    GELOGD("Node[name:%s, type:%s] does not need to generate task.", op_desc->GetName().c_str(),
-           op_desc->GetType().c_str());
-    return true;
-  }
-  std::string op_kernel_lib_name = op_desc->GetOpKernelLibName();
-  if (op_kernel_lib_name.empty()) {
-    GELOGW("Node[name:%s, type:%s] does not need to generate task.", op_desc->GetName().c_str(),
-           op_desc->GetType().c_str());
-    return true;
-  }
-  return false;
-}
-// RefreshStreamId的存在是因为历史原因，框架兜底给没有设置taskdef中stream_id字段
-// 的引擎补齐stream_id的设置, 因兼容性问题此函数有存在的必要
+// 1. RefreshStreamId的存在是因为历史原因，框架兜底给没有设置taskdef中stream_id字段
+//    的引擎补齐stream_id的设置, 因兼容性问题此函数有存在的必要
+// 2. 在后续流拆分的流程里如果发生拆流也会刷新stream id
 void RefreshStreamId(const OpDescPtr &op_desc, const size_t start_index, std::vector<domi::TaskDef> &task_defs) {
   // 拥有附属stream_id的算子当前会生成多个task_defs, stream_id和附属stream_id作为op_desc上不同
   // 的字段会设置到其生成的不同的task_def的stream_id字段中，因此跳过RefreshStreamId的操作
@@ -113,7 +100,8 @@ void RefreshStreamId(const OpDescPtr &op_desc, const size_t start_index, std::ve
   for (size_t index = start_index; index < task_defs.size(); ++index) {
     // op_desc must not be null
     // index must be valid
-    task_defs[index].set_stream_id(static_cast<uint32_t>(op_desc->GetStreamId()));
+    auto stream_id = op_desc->GetStreamId() == kInvalidStream ? 0 : op_desc->GetStreamId();
+    task_defs[index].set_stream_id(static_cast<uint32_t>(stream_id));
   }
 }
 
@@ -131,13 +119,7 @@ TaskGenerator::TaskGenerator(uint8_t *var_mem_base, uint64_t var_mem_size, RunCo
   run_context_ = run_context;
 }
 
-TaskGenerator::~TaskGenerator() {
-  if (stream_flag_) {
-    if (run_context_ != nullptr) {
-      DestroyUnknownShapeStream(*run_context_, stream_);
-    }
-  }
-}
+TaskGenerator::~TaskGenerator() {}
 
 Status TaskGenerator::AddModelTaskToModel(const ModelTaskDef &model_task_def, uint64_t session_id, ge::Model &model,
                                           RunContext &run_context) const {
@@ -366,10 +348,18 @@ Status TaskGenerator::MarkNodeAndSetIndex(const ComputeGraphPtr &graph) const {
     GE_ASSERT_NOTNULL(op_desc);
     GE_CHK_STATUS_RET(UpdateOpIsVarAttr(op_desc, graph->GetSessionID()));
   }
+  std::unordered_set<Node *> need_to_gen_task_nodes;
+  GE_ASSERT_SUCCESS(MarkFirstAndLastOpsForGraph(graph, need_to_gen_task_nodes));
+  return SUCCESS;
+}
+
+Status TaskGenerator::MarkFirstAndLastOpsForGraph(const ComputeGraphPtr &graph, std::unordered_set<Node *> &target_nodes) const {
   // get nodes by graph unknown status for stream mark
+  auto ge_lib = GELib::GetInstance();
+  GE_ASSERT_NOTNULL(ge_lib);
   const auto all_nodes = graph->GetNodes(graph->GetGraphUnknownFlag());
   GE_ASSERT(!all_nodes.empty(), "Check param all_nodes empty in graph:%s", graph->GetName().c_str());
-  std::map<int64_t, std::vector<OpDescPtr>> all_stream_ops;
+  std::map<int64_t, std::vector<Node *>> all_stream_nodes;
   for (auto &node : all_nodes) {
     const auto &op_desc = node->GetOpDesc();
     // Reset op kernel lib name
@@ -380,12 +370,14 @@ Status TaskGenerator::MarkNodeAndSetIndex(const ComputeGraphPtr &graph) const {
     (void)op_desc->DelAttr(kIsFirstNode);
     (void)op_desc->DelAttr(kIsLastNode);
 
-    all_stream_ops[op_desc->GetStreamId()].emplace_back(op_desc);
+    if (op_desc->GetStreamId() != kInvalidStream) {
+      all_stream_nodes[op_desc->GetStreamId()].emplace_back(node.get());
+    }
   }
 
-  bool is_single_stream = all_stream_ops.size() == 1;
-  for (const auto &stream_ops : all_stream_ops) {
-    Status status = MarkFirstAndLastOps(stream_ops.second, is_single_stream);
+  bool is_single_stream = all_stream_nodes.size() == 1;
+  for (const auto &stream_nodes : all_stream_nodes) {
+    Status status = MarkFirstAndLastOps(stream_nodes.second, is_single_stream, target_nodes);
     if (status != SUCCESS) {
       GELOGE(status, "[Mark][FirstAndLastOps] failed, graph:%s.", graph->GetName().c_str());
       return status;
@@ -394,26 +386,30 @@ Status TaskGenerator::MarkNodeAndSetIndex(const ComputeGraphPtr &graph) const {
   return SUCCESS;
 }
 
-Status TaskGenerator::MarkFirstAndLastOps(const std::vector<OpDescPtr> &ops, bool is_single_stream) const {
-  std::vector<std::vector<OpDescPtr>> continuous_op_lists(1);
+Status TaskGenerator::MarkFirstAndLastOps(const std::vector<Node *> &nodes, bool is_single_stream,
+                                          std::unordered_set<Node *> &target_nodes) const {
+  std::vector<std::vector<Node *>> continuous_node_lists(1);
   static const std::set<std::string> separator_types({LABELSET, LABELGOTOEX, LABELSWITCHBYINDEX, STREAMSWITCH});
-  for (auto &op_desc : ops) {
+  for (auto &node : nodes) {
+    auto op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
     bool attr_notask = false;
     if (ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, attr_notask) && attr_notask) {
       continue;
     }
     std::string op_type = op_desc->GetType();
     if ((!is_single_stream && !op_desc->GetSubgraphInstanceNames().empty()) || separator_types.count(op_type) != 0) {
-      continuous_op_lists.emplace_back(std::vector<OpDescPtr>());
+      continuous_node_lists.emplace_back(std::vector<Node *>());
     } else {
-      continuous_op_lists.back().emplace_back(op_desc);
+      continuous_node_lists.back().emplace_back(node);
     }
   }
-  GELOGD("Number of continuous node lists is %zu.", continuous_op_lists.size());
+  GELOGD("Number of continuous node lists is %zu.", continuous_node_lists.size());
 
-  for (const auto &continuous_ops : continuous_op_lists) {
-    std::map<std::string, std::pair<OpDescPtr, OpDescPtr>> first_and_last_ops;
-    for (auto &op_desc : continuous_ops) {
+  for (const auto &continuous_nodes : continuous_node_lists) {
+    std::map<std::string, std::pair<Node *, Node *>> first_and_last_nodes;
+    for (auto &node : continuous_nodes) {
+      auto op_desc = node->GetOpDescBarePtr();
       std::string op_kernel_lib_name = op_desc->GetOpKernelLibName();
       if (op_kernel_lib_name.empty()) {
         REPORT_INNER_ERROR("E19999", "Get ops kernel info store failed for op:%s(%s), op_kernel_name:%s",
@@ -423,67 +419,31 @@ Status TaskGenerator::MarkFirstAndLastOps(const std::vector<OpDescPtr> &ops, boo
         return INTERNAL_ERROR;
       }
 
-      auto it = first_and_last_ops.find(op_kernel_lib_name);
-      if (it == first_and_last_ops.end()) {
-        first_and_last_ops.emplace(op_kernel_lib_name, std::make_pair(op_desc, op_desc));
+      auto it = first_and_last_nodes.find(op_kernel_lib_name);
+      if (it == first_and_last_nodes.end()) {
+        first_and_last_nodes.emplace(op_kernel_lib_name, std::make_pair(node, node));
       } else {
-        it->second.second = op_desc;
+        it->second.second = node;
       }
     }
 
-    for (auto &it : first_and_last_ops) {
+    for (auto &it : first_and_last_nodes) {
       auto &op_pair = it.second;
-      GE_CHK_BOOL_EXEC(ge::AttrUtils::SetBool(op_pair.first, kIsFirstNode, true),
-                       REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", kIsFirstNode,
-                                          op_pair.first->GetName().c_str(), op_pair.first->GetType().c_str());
-                       GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", kIsFirstNode,
-                              op_pair.first->GetName().c_str(), op_pair.first->GetType().c_str());
-                       return FAILED);
-      GE_CHK_BOOL_EXEC(ge::AttrUtils::SetBool(op_pair.second, kIsLastNode, true),
-                       REPORT_INNER_ERROR("E19999", "Set Attr:%s fail for op:%s(%s)", kIsLastNode,
-                                          op_pair.second->GetName().c_str(), op_pair.second->GetType().c_str());
-                       GELOGE(FAILED, "[Set][Attr] %s fail for op:%s(%s)", kIsLastNode,
-                              op_pair.second->GetName().c_str(), op_pair.second->GetType().c_str());
-                       return FAILED);
+      GE_ASSERT_TRUE(ge::AttrUtils::SetBool(op_pair.first->GetOpDescBarePtr(), kIsFirstNode, true),
+                     "[Set][Attr] %s fail for op:%s(%s)", kIsFirstNode, op_pair.first->GetName().c_str(),
+                     op_pair.first->GetType().c_str());
+      GE_ASSERT_TRUE(ge::AttrUtils::SetBool(op_pair.second->GetOpDescBarePtr(), kIsLastNode, true),
+                     "[Set][Attr] %s fail for op:%s(%s)", kIsLastNode, op_pair.second->GetName().c_str(),
+                     op_pair.second->GetType().c_str());
+      target_nodes.insert(op_pair.first);
+      target_nodes.insert(op_pair.second);
     }
   }
-
   return SUCCESS;
 }
 
-Status TaskGenerator::SetUnknownShapeStream(RunContext &run_context, rtStream_t &stream) const {
-  GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
-  run_context.stream = stream;
-  GE_CHK_RT_RET(rtModelBindStream(run_context.model, stream, 0U));
-  return SUCCESS;
-}
-
-Status TaskGenerator::DestroyUnknownShapeStream(RunContext &run_context, rtStream_t &stream) const {
-  GE_CHK_RT(rtModelUnbindStream(run_context.model, stream));
-  GE_CHK_RT_RET(rtStreamDestroy(stream));
-  return SUCCESS;
-}
-
-Status TaskGenerator::SetKnownShapeStream(RunContext &run_context, int64_t stream_id) const {
-  if (stream_id < 0 || stream_id >= static_cast<int64_t>(run_context.graphStreamList.size())) {
-    GELOGE(INTERNAL_ERROR, "[Check][Param] Stream id[%ld] is invalid, stream list size=%zu", stream_id,
-           run_context.graphStreamList.size());
-    return INTERNAL_ERROR;
-  }
-  run_context.stream = run_context.graphStreamList[stream_id];
-  return SUCCESS;
-}
-
-Status TaskGenerator::SetStreamCtx(const ComputeGraphPtr &graph) {
-  stream_flag_ = graph->GetGraphUnknownFlag() || GetContext().GetHostExecFlag();
-  if (stream_flag_) {
-    GE_ASSERT_NOTNULL(run_context_);
-    GE_CHK_STATUS_RET(SetUnknownShapeStream(*run_context_, stream_), "[Set][UnknownShapeStream] failed, graph:%s.",
-                      graph->GetName().c_str());
-    GE_ASSERT_NOTNULL(stream_);
-  }
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&ctx_));
-  return SUCCESS;
+std::unordered_map<int64_t , std::vector<domi::TaskDef>> &TaskGenerator::MutableNodeId2TaskDefs() {
+  return node_id_2_node_tasks_;
 }
 
 Status TaskGenerator::UpdateRunContext(const OpDescPtr &op_desc, RunContext &run_context) {
@@ -491,14 +451,8 @@ Status TaskGenerator::UpdateRunContext(const OpDescPtr &op_desc, RunContext &run
   run_context = *run_context_;
   GE_ASSERT_NOTNULL(ctx_);
   // all thread share one rts ctx
+  // GE去掉stream后其实不依赖这个接口了，但是rts内部在GenTask时依赖
   GE_ASSERT_RT_OK(rtCtxSetCurrent(ctx_));
-  if (stream_flag_) {
-    return SUCCESS;
-  }
-  // known shape need update run_context's stream
-  GE_CHK_STATUS_RET(SetKnownShapeStream(run_context, op_desc->GetStreamId()),
-                    "[Set][KnownShapeStream] node[name:%s(%s), id:%ld] stream id is invalid.",
-                    op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_desc->GetStreamId());
   GELOGD("Op %s update rt ctx successful.", op_desc->GetName().c_str());
   return SUCCESS;
 }
@@ -529,7 +483,6 @@ Status TaskGenerator::FilterCandidatesNodes(const ComputeGraphPtr &graph) {
       continue;
     }
     nodes_.emplace_back(node.get());
-    id_2_name_[op_desc->GetId()] = op_desc->GetName();
   }
   return SUCCESS;
 }
@@ -650,10 +603,9 @@ Status TaskGenerator::GenerateTaskForFftsNode(Node *ffts_node, const std::string
 }
 
 Status TaskGenerator::SaveFusionNodes(std::map<int64_t, std::vector<NodePtr>> &fusion_nodes,
-                                      const ComputeGraphPtr &graph) const {
-  (void)graph;
+                                      const std::vector<Node *> nodes) const {
   std::map<NodePtr, int64_t> nodes_with_group_attr;
-  for (auto node_bare_ptr : nodes_) {
+  for (auto node_bare_ptr : nodes) {
     GE_ASSERT_NOTNULL(node_bare_ptr);
     const auto &node = node_bare_ptr->shared_from_this();
     GE_ASSERT_NOTNULL(node);
@@ -707,8 +659,7 @@ Status TaskGenerator::SaveFusionNodes(std::map<int64_t, std::vector<NodePtr>> &f
 
 Status TaskGenerator::GenerateTaskForFusionNode(Node *const node,
                                                 const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes,
-                                                std::unordered_set<Node *> &fusion_nodes_seen,
-                                                vector<domi::TaskDef> &task_def_list) {
+                                                std::unordered_set<Node *> &fusion_nodes_seen) {
   int64_t group_key;
   const auto &fusion_op_desc = node->GetOpDesc();
   // without attr or has been seen, skip directly
@@ -719,19 +670,20 @@ Status TaskGenerator::GenerateTaskForFusionNode(Node *const node,
   GELOGI("Fusion: start fusion group index[%ld], nodes size[%zu].", group_key, fusion_nodes.at(group_key).size());
   // If op_desc have this attr, call nodes with same group key in a stream together
   for (const auto &fusion_node : fusion_nodes.at(group_key)) {
-    const size_t before_size = task_def_list.size();
-    GE_CHK_STATUS_RET(GenTaskForNormalNode(fusion_node.get(), "Fusion inner", task_def_list));
-    op_names_.insert(op_names_.end(), task_def_list.size() - before_size,
-                     id_2_name_[fusion_op_desc->GetId()]);  // fusion_op_desc->GetId() is always valid
+    auto &task_defs = node_id_2_node_tasks_[fusion_node->GetOpDesc()->GetId()];
+    GE_ASSERT_SUCCESS(GenTaskForNormalNode(fusion_node.get(), "Fusion inner", task_defs));
+    fusion_ordered_node_list_.emplace_back(fusion_node->GetOpDesc()->GetId());
+    fusion_task_node_name_list_.emplace_back(fusion_op_desc->GetName());
     // record nodes which have call generate task successfully
     fusion_nodes_seen.insert(fusion_node.get());
   }
   return SUCCESS;
 }
 
-Status TaskGenerator::GenTaskForFusionNodes(const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes,
-                                            vector<domi::TaskDef> &task_def_list) {
-  std::unordered_set<Node *> fusion_nodes_seen;
+Status TaskGenerator::GenTaskForFusionNodes(const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes) {
+  fusion_nodes_seen_.clear();
+  fusion_ordered_node_list_.clear();
+  fusion_task_node_name_list_.clear();
   int64_t group_key;
   for (const auto node : nodes_) {
     const auto &op_desc = node->GetOpDesc();
@@ -739,28 +691,39 @@ Status TaskGenerator::GenTaskForFusionNodes(const std::map<int64_t, std::vector<
 
     const auto &name = op_desc->GetName();
     const auto &type = op_desc->GetType();
-    GE_CHK_STATUS_RET(GenerateTaskForFusionNode(node, fusion_nodes, fusion_nodes_seen, task_def_list),
+    GE_ASSERT_SUCCESS(GenerateTaskForFusionNode(node, fusion_nodes, fusion_nodes_seen_),
                       "[Call][GenerateTaskForFusionNode] node:%s(%s) failed", name.c_str(), type.c_str());
     // continue directly
     if (ge::AttrUtils::GetInt(op_desc, ATTR_NAME_FUSION_GROUP_KEY, group_key)) {
       GELOGI("Fusion node[name:%s, type:%s] do not need generate task again.", name.c_str(), type.c_str());
       continue;
     }
-    const size_t before_size = task_def_list.size();
-    GE_CHK_STATUS_RET(GenTaskForNormalNode(node, "Fusion outter", task_def_list));
-    op_names_.insert(op_names_.end(), task_def_list.size() - before_size,
-                     id_2_name_[op_desc->GetId()]);  // op_desc->GetId() is always valid
+    const auto node_id = op_desc->GetId();
+    auto &task_defs = node_id_2_node_tasks_[node_id];
+    GE_ASSERT_SUCCESS(GenTaskForNormalNode(node, "Fusion outter", task_defs));
+    fusion_ordered_node_list_.emplace_back(node_id);
+    fusion_task_node_name_list_.emplace_back(name);
   }
   return SUCCESS;
 }
 
-Status TaskGenerator::DoGenerateTask(const ComputeGraphPtr &graph, std::vector<domi::TaskDef> &task_def_list) {
+Status TaskGenerator::GenerateTaskForNodes(const std::vector<Node *> nodes) {
   if (NeedDoFusionTask()) {
+    // fusion node场景所有node都重新做gen task，因为fusion node不只是对自己GenTask，还会对同一个group key的node GenTask
+    // todo 可以改成第二次GenTask时就只对部分node GenTaskForNormalNode
     std::map<int64_t, std::vector<NodePtr>> fusion_nodes;
-    GE_RUN_PERF(TaskGenerator, SaveFusionNodes, fusion_nodes, graph);
+    GE_RUN_PERF(TaskGenerator, SaveFusionNodes, fusion_nodes, nodes_);
     if (!fusion_nodes.empty()) {
-      return GenTaskForFusionNodes(fusion_nodes, task_def_list);
+      for(const auto &node : nodes_) {
+        // 个别节点会二次GenTask，所以需要将第一次的结果清空
+        node_id_2_node_tasks_[node->GetOpDesc()->GetId()].clear();
+      }
+      return GenTaskForFusionNodes(fusion_nodes);
     }
+  }
+  for(const auto &node : nodes) {
+    // 个别节点会二次GenTask，所以需要将第一次的结果清空
+    node_id_2_node_tasks_[node->GetOpDesc()->GetId()].clear();
   }
 
   static std::map<GenTaskCallKey, GenTaskCall> handles =
@@ -769,10 +732,9 @@ Status TaskGenerator::DoGenerateTask(const ComputeGraphPtr &graph, std::vector<d
   thread_pool_ = MakeUnique<ThreadPool>("ge_gentask", GetThreadNum(), false);
   GE_ASSERT_NOTNULL(thread_pool_);
   std::vector<std::future<Status>> vector_future;
-  std::map<int64_t, std::vector<domi::TaskDef>> node_id_2_node_tasks;
-  for (const auto node : nodes_) {
+  for (const auto node : nodes) {
     const auto key = GetKey(node);
-    auto &task_defs = node_id_2_node_tasks[node->GetOpDesc()->GetId()];
+    auto &task_defs = node_id_2_node_tasks_[node->GetOpDesc()->GetId()];
     // key must be valid
     const auto &func = handles.find(key)->second;
     std::future<Status> f = thread_pool_->commit(func, this, node, key_2_string.at(key), std::ref(task_defs),
@@ -785,23 +747,14 @@ Status TaskGenerator::DoGenerateTask(const ComputeGraphPtr &graph, std::vector<d
   for (auto &i : vector_future) {
     GE_CHK_STATUS_RET(i.get(), "[GenTask] Fail!");
   }
-  task_def_list.reserve(nodes_.size());
-  for (const auto &iter : node_id_2_node_tasks) {
-    op_names_.insert(op_names_.end(), iter.second.size(),
-                     id_2_name_[iter.first]);  // iter.first means node_id, is always valid
-    task_def_list.insert(task_def_list.end(), iter.second.begin(), iter.second.end());
-  }
-
-  GELOGI("Graph %s gen %zu tasks with %zu nodes.", graph->GetName().c_str(), task_def_list.size(), nodes_.size());
   thread_pool_.reset(nullptr);
   ffts_inner_thread_pool_.reset(nullptr);
   return SUCCESS;
 }
 
-Status TaskGenerator::GenerateTask(const ComputeGraphPtr &graph, std::vector<domi::TaskDef> &task_def_list,
-                                   Model &model) {
-  GE_RUN_PERF(TaskGenerator, SetStreamCtx, graph);
+Status TaskGenerator::GenerateTask(const ComputeGraphPtr &graph, Model &model) {
   GE_RUN_PERF(TaskGenerator, PrepareForGenerateTask, graph);
+  GE_ASSERT_RT_OK(rtCtxGetCurrent(&ctx_));
   std::string soc_version;
   (void)GetThreadLocalContext().GetOption(ge::SOC_VERSION, soc_version);
   if (kNanoSocVersion.count(soc_version) > 0) {
@@ -810,7 +763,7 @@ Status TaskGenerator::GenerateTask(const ComputeGraphPtr &graph, std::vector<dom
     InitRuntimeParams(model_ptr, runtime_param);
     GE_RUN_PERF(TaskGenerator, InitZeroCopyInfo, graph, runtime_param);
   }
-  GE_RUN_PERF(TaskGenerator, DoGenerateTask, graph, task_def_list);
+  GE_RUN_PERF(TaskGenerator, GenerateTaskForNodes, nodes_);
   return SUCCESS;
 }
 
@@ -1037,16 +990,86 @@ Status TaskGenerator::GetTaskInfo(const ComputeGraphPtr &graph, uint64_t session
   GE_ASSERT_NOTNULL(graph);
   session_id_ = session_id;
   GELOGD("Begin to gen task info with graph:%s session_id:%lu", graph->GetName().c_str(), session_id);
-  std::vector<TaskDef> task_def_list;
   GE_DUMP(graph, "GenerateTaskBefore");
-  GE_RUN_PERF(TaskGenerator, GenerateTask, graph, task_def_list, model);
+  GE_RUN_PERF(TaskGenerator, GenerateTask, graph, model);
   GE_DUMP(graph, "GenerateTaskAfter");
-  GELOGI("Gen task success, task list:%zu, logic mem base:%p, logic weight base:%p, logic var base:%p",
-         task_def_list.size(), run_context_->dataMemBase, run_context_->weightMemBase, var_mem_base_);
+  return SUCCESS;
+}
+
+Status TaskGenerator::ReGetTaskInfo(const ComputeGraphPtr &comp_graph) {
+  std::unordered_set<Node *> first_last_nodes;
+  // 这里除了标记首尾节点，还会Reset op kernel lib name，主要是是拆流时插入的send recv
+  GE_ASSERT_SUCCESS(MarkFirstAndLastOpsForGraph(comp_graph, first_last_nodes));
+  const auto &all_nodes = comp_graph->GetNodes(comp_graph->GetGraphUnknownFlag(), nullptr, ffts_filter);
+  std::unordered_set<Node *> need_to_gen_task_nodes;
+  for (const auto &node : all_nodes) {
+    if (!NoNeedGenTask(node->GetOpDesc()) &&
+        (std::find(nodes_.begin(), nodes_.end(), node.get()) == nodes_.end())) {
+      need_to_gen_task_nodes.insert(node.get());
+      nodes_.emplace_back(node.get());
+    }
+  }
+  if (!need_to_gen_task_nodes.empty()) {
+    need_to_gen_task_nodes.insert(first_last_nodes.begin(), first_last_nodes.end());
+    std::vector<Node *> second_gen_task_nodes;
+    for (auto &node : need_to_gen_task_nodes) {
+      second_gen_task_nodes.emplace_back(node);
+    }
+    GE_ASSERT_SUCCESS(GenerateTaskForNodes(second_gen_task_nodes));
+    for (const auto &node : need_to_gen_task_nodes) {
+      auto stream_id = node->GetOpDesc()->GetStreamId();
+      const auto &iter = node_id_2_node_tasks_.find(node->GetOpDesc()->GetId());
+      GE_ASSERT_TRUE(iter != node_id_2_node_tasks_.end(), "node: %s doesn't have taskdef", node->GetNamePtr());
+      bool has_attached_stream = node->GetOpDesc()->HasValidAttachedStreamId();
+      if (!has_attached_stream) {
+        RefreshTaskDefStreamId(has_attached_stream, stream_id, stream_id, iter->second);
+      }
+    }
+    GE_ASSERT_SUCCESS(UpdateTaskDef());
+  }
+  return SUCCESS;
+}
+
+Status TaskGenerator::UpdateTaskDef() {
+  for (const auto &node : nodes_) {
+    const auto &iter = node_id_2_node_tasks_.find(node->GetOpDesc()->GetId());
+    if ((iter != node_id_2_node_tasks_.end()) && (!iter->second.empty())) {
+      auto &task_defs = iter->second;
+      GE_ASSERT_SUCCESS(OpsKernelBuilderManager::Instance().UpdateTask(*node, task_defs),
+                        "[Update][Task] fail for op:%s(%s)", node->GetName().c_str(), node->GetType().c_str());
+    }
+  }
+  return SUCCESS;
+}
+
+Status TaskGenerator::GenModelTaskDef(const ComputeGraphPtr &graph, uint64_t session_id, Model &model) {
   // Init and serialize model_task_def
   ModelTaskDef model_task_def;
   model_task_def.set_memory_size(run_context_->dataMemSize);
   model_task_def.set_weight_size(run_context_->weightMemSize);
+  std::vector<TaskDef> task_def_list;
+  task_def_list.reserve(nodes_.size());
+  if (!fusion_ordered_node_list_.empty()) {
+    GE_ASSERT_TRUE(fusion_ordered_node_list_.size() == fusion_task_node_name_list_.size());
+    for (size_t i = 0U; i < fusion_ordered_node_list_.size(); i++) {
+      const auto &iter = node_id_2_node_tasks_.find(fusion_ordered_node_list_[i]);
+      GE_ASSERT_TRUE(iter != node_id_2_node_tasks_.end());
+      op_names_.insert(op_names_.end(), iter->second.size(), fusion_task_node_name_list_[i]);
+      task_def_list.insert(task_def_list.end(), iter->second.begin(), iter->second.end());
+    }
+  } else {
+    for (const auto &node : graph->GetNodes(graph->GetGraphUnknownFlag(), nullptr, ffts_filter)) {
+      if(!NoNeedGenTask(node->GetOpDesc())) {
+        const auto &iter = node_id_2_node_tasks_.find(node->GetOpDesc()->GetId());
+        GE_ASSERT_TRUE(iter != node_id_2_node_tasks_.end(), "node %s does not gen task", node->GetNamePtr());
+        op_names_.insert(op_names_.end(), iter->second.size(), node->GetOpDesc()->GetName());
+        task_def_list.insert(task_def_list.end(), iter->second.begin(), iter->second.end());
+      }
+    }
+  }
+  GELOGI("Graph %s gen task success, task list:%zu, logic mem base:%p, logic weight base:%p, logic var base:%p",
+         graph->GetName().c_str(), task_def_list.size(), run_context_->dataMemBase, run_context_->weightMemBase,
+         var_mem_base_);
   for (const auto &task_def_temp : task_def_list) {
     auto *task_def = model_task_def.add_task();
     GE_ASSERT_NOTNULL(task_def);

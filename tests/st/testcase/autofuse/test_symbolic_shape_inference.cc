@@ -6258,7 +6258,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error1
   ASSERT_NE(node, nullptr);
   auto op_desc = node->GetOpDesc();
   ASSERT_NE(op_desc, nullptr);
-  op_desc->MutableInputDesc(1)->SetDataType(DT_INT16);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
   SymbolicShapeInference ssi;
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
 }
@@ -6270,8 +6270,8 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error2
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
   auto s2 = ge::Symbol("s2");
-  std::vector<int32_t> const_data0 = {1, 2, 2, 1, 2, 3};
-  std::vector<int64_t> const_dim = {2, 3};
+  std::vector<int32_t> const_data0 = {1, 2, 2};
+  std::vector<int64_t> const_dim = {1, 3};
   auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), static_cast<int64_t>(const_dim.size()));
   auto padv3 = EsPadV3(data0, const0, {}, "edge",true);
 
@@ -6283,9 +6283,49 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_value_dim_error2
   ASSERT_NE(node, nullptr);
   auto op_desc = node->GetOpDesc();
   ASSERT_NE(op_desc, nullptr);
-  op_desc->MutableInputDesc(1)->SetDataType(DT_INT16);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
   SymbolicShapeInference ssi;
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+}
+
+REG_OP(PadV3)
+    .INPUT(x, TensorType({TensorType::BasicType(), DT_BOOL}))
+    .INPUT(paddings, TensorType::IndexNumberType())
+    .OPTIONAL_INPUT(constant_values, TensorType::BasicType())
+    .OUTPUT(y, TensorType({TensorType::BasicType(), DT_BOOL}))
+    .ATTR(mode, String, "constant")
+    .ATTR(paddings_contiguous, Bool, true)
+    .OP_END_FACTORY_REG(PadV3)
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForPadV3Fail_padding_unsupported) {
+auto data0 = OP_CFG("Data")
+                 .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 2, 3, 4})
+                 .InCnt(0)
+                 .OutCnt(1)
+                 .InNames({"x"})
+                 .OutNames({"y"})
+                 .Build("data0");
+auto padv3 = OP_CFG("PadV3").InCnt(1).OutCnt(1).Build("PadV3");
+DEF_GRAPH(g1) {
+  CHAIN(NODE(data0)->EDGE(0, 0)->NODE(padv3));
+  CHAIN(NODE(padv3)->NODE("NetOutput", NETOUTPUT));
+};
+auto graph = ToComputeGraph(g1);
+graph->TopologicalSorting();
+ASSERT_NE(graph, nullptr);
+auto padd_node = graph->FindFirstNodeMatchType("PadV3");
+ASSERT_NE(padd_node, nullptr);
+padd_node->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+std::string mode = "edge";
+padd_node->GetOpDesc()->SetAttr("mode",GeAttrValue::CreateFrom<std::string>(mode));
+padd_node->GetOpDesc()->SetAttr("paddings_contiguous",GeAttrValue::CreateFrom<bool>(false));
+auto data_node = graph->FindNode("data0");
+ASSERT_NE(data_node, nullptr);
+gert::SymbolShape symol_shape({Symbol("s0"), Symbol("s1"), Symbol("s2")});
+data_node->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.
+    SetSymbolShape(symol_shape);
+SymbolicShapeInference ssi;
+ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForUnsortedSegmentMinSuccess) {

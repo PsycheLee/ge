@@ -11,6 +11,7 @@
 #include <stack>
 #include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
+#include "task_generator_utils.h"
 
 using domi::LogTimeStampDef;
 using domi::ModelTaskDef;
@@ -27,22 +28,6 @@ const int64_t kProfilingIterEndLogid = 4;
 const int64_t kProfilingGetNextStartLogid = 20000;
 const int64_t kProfilingGetNextEndLogid = 20001;
 
-bool NoNeedGenTask(const OpDescPtr &op_desc) {
-  bool no_need_gen_task = false;
-  (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOTASK, no_need_gen_task);
-  if (no_need_gen_task) {
-    GELOGD("Node[name:%s, type:%s] does not need to generate task.", op_desc->GetName().c_str(),
-           op_desc->GetType().c_str());
-    return true;
-  }
-  const std::string &op_kernel_lib_name = op_desc->GetOpKernelLibName();
-  if (op_kernel_lib_name.empty()) {
-    GELOGW("Node[name:%s, type:%s] does not need to generate task.", op_desc->GetName().c_str(),
-           op_desc->GetType().c_str());
-    return true;
-  }
-  return false;
-}
 bool IsSubGraphOfDynamicGraph(const ComputeGraphPtr &graph) {
   const auto &parent_graph_ptr = graph->GetParentGraph();
   if (parent_graph_ptr == nullptr) {

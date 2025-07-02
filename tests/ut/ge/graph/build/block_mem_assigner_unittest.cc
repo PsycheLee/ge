@@ -669,25 +669,26 @@ TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_CheckBloc
 //     data
 //      |
 //      a (stream 2)
-//      +---------------+-------------------+
-//      |               |                   |
-//      b (stream 1)  RefNode (stream 0)   RefNode2 (stream 2)
-//      |               |                   |
-//      |               c (stream 0)        e (stream 2) (a的终点错误的找到e，正确的应该找到f，f作为流1，流0回到流2的终点)
-//      |               |                   |
-//      |               d (stream 0)       ctrl
-//      |               |                   |
-//      +---------------+-------------------+
+//      +-------------------+------------------------+
+//      |                   |                        |
+//      b (stream 1)-ctr-> RefNode (stream 0)    RefNode2 (stream 2)
+//      |                    |                       |
+//      |                    c (stream 0)            e (stream 2)
+//      |                    |                       |
+//      |                    d (stream 0)            | d不要连接控制边到refnode2
+//      |                    |                       |
+//      +---------------------+----------------------+
 //      f (stream 2)
 //      |
 //   netoutput
 //
 // 与上面用例的区别在于多了一个RefNode2，并且RefNode2的stream与a是相同的。
 //
-// 要解决的问题: 在问题代码中，ReleaseMemory时，a所在block最后一个节点是RefNode2, e去释放a的block时，不会走到need_process_diff_stream的分支中，导致a的block的GetLifeEnd函数拿到的life_end是错误的。应该是f，实际时e。
+// 要解决的问题: 在问题代码中，ReleaseMemory时，a所在block最后一个节点是RefNode2, e去释放a的block时，不会走到need_process_diff_stream的分支中，
+// 导致a的block的GetLifeEnd函数拿到的life_end是错误的。应该是f，实际是e。
 //
 TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_LastRefNodeSameStream_CheckBlockOutStreamCount) {
-  ge::ComputeGraphPtr graph = BuildSingleOutputConnectMultiStreamAndRefNode2();
+  ge::ComputeGraphPtr graph = BuildSingleOutputConnectMultiStreamAndRefNode3();
   MemAssistInfo mem_assist_info;
   mem_assist_info.compute_graph = graph;
   auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
@@ -709,6 +710,54 @@ TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_LastRefNo
       }
       if (node.node_->GetOpDesc()->GetName() == "a") {
         EXPECT_EQ(block->GetLifeEnd(2), f->GetOpDesc()->GetId());
+        has_checked = true;
+      }
+    }
+  }
+  EXPECT_TRUE(has_checked);
+}
+
+//     data
+//      |
+//      a (stream 2)
+//      +-------------------+------------------------+
+//      |                   |                        |
+//      b (stream 1)-ctr-> RefNode (stream 0)  +--> RefNode2 (stream 2)
+//      |                    |                 |     |
+//      |                    c (stream 0)     ctrl    e (stream 2)(a的终点错误的找到e，正确的应该找到f，f作为流1，流0回到流2的终点)
+//      |                    |                |       |
+//      |                    d (stream 0) ----+      ctrl
+//      |                    |                        |
+//      +---------------------+------------------------+
+//      f (stream 2)
+//      |
+//   netoutput
+//
+// 要看护的场景，在e(7)释放a所在block时，GetNodeMaxLife中返回的值应该时符号和diff stream最大的值，但是由于逻辑错误，导致返回值比symbol的还小。
+//
+TEST_F(UtestBlockMemAssigner, SingleOutputConnectMultiStreamAndRefNode_LifeEndIsBiggerThanSymbolMax) {
+  ge::ComputeGraphPtr graph = BuildSingleOutputConnectMultiStreamAndRefNode2();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+  assigner.AssignMemoryWithReuse(ranges);
+  const auto blocks = assigner.GetMemoryBlocks();
+  bool has_checked = false;
+  assigner.SetOpMemOffset(false);
+  auto e = graph->FindNode("e");
+  for (const auto block : blocks) {
+    for (const auto &node : block->node_type_index_list_) {
+      if (node.mem_type_ != kOutput) {
+        continue;
+      }
+      if (node.node_->GetOpDesc()->GetName() == "a") {
+        EXPECT_EQ(block->GetLifeEnd(2), e->GetOpDesc()->GetId());
         has_checked = true;
       }
     }
@@ -1571,6 +1620,77 @@ TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_NestingAndDiffStream)
     }
   }
   EXPECT_TRUE(has_checked);
+}
+/*
+ *  stream0 stream1 stream2
+ *     a(0)----+
+ *     |       |
+ *     b(1)-+  |
+ *     |    +->c(2)----+
+ *     |       |       |
+ *     +------>d(3)-+  |
+ *             |    +->e(4)
+ *             |       |
+ *             +------>f(5)
+ */
+TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_CheckAllEdge) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", RELU)->NODE("b", RELU));
+    CHAIN(NODE("a", RELU)->NODE("c", RELU));
+    CHAIN(NODE("b", RELU)->NODE("c", RELU));
+    CHAIN(NODE("b", RELU)->NODE("d", RELU));
+    CHAIN(NODE("c", RELU)->NODE("d", RELU));
+    CHAIN(NODE("c", RELU)->NODE("e", RELU));
+    CHAIN(NODE("d", RELU)->NODE("e", RELU));
+    CHAIN(NODE("d", RELU)->NODE("f", RELU));
+    CHAIN(NODE("e", RELU)->NODE("f", RELU));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto a = graph->FindNode("a");
+  auto b = graph->FindNode("b");
+  auto c = graph->FindNode("c");
+  auto d = graph->FindNode("d");
+  auto e = graph->FindNode("e");
+  auto f = graph->FindNode("f");
+  a->GetOpDesc()->SetStreamId(0);
+  b->GetOpDesc()->SetStreamId(0);
+  c->GetOpDesc()->SetStreamId(1);
+  d->GetOpDesc()->SetStreamId(1);
+  e->GetOpDesc()->SetStreamId(2);
+  f->GetOpDesc()->SetStreamId(2);
+
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  
+  ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
+  ASSERT_EQ(assigner.in_stream_edges_[-1][1][0].size(), 1U);
+  ASSERT_EQ(assigner.in_stream_edges_[-1][2][0].size(), 1U);
+  ASSERT_EQ(assigner.in_stream_edges_[-1][2][1].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[-1][0][1].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[-1][0][2].size(), 1U);
+  ASSERT_EQ(assigner.out_stream_edges_[-1][1][2].size(), 1U);
+
+  EXPECT_EQ(assigner.in_stream_edges_[-1][1][0].begin()->node_id, 2);
+  EXPECT_EQ(assigner.in_stream_edges_[-1][1][0].begin()->peer_node_id, 1);
+  EXPECT_EQ(assigner.in_stream_edges_[-1][2][0].begin()->node_id, 4);
+  EXPECT_EQ(assigner.in_stream_edges_[-1][2][0].begin()->peer_node_id, 1);
+  EXPECT_EQ(assigner.in_stream_edges_[-1][2][1].begin()->node_id, 4);
+  EXPECT_EQ(assigner.in_stream_edges_[-1][2][1].begin()->peer_node_id, 3);
+
+  EXPECT_EQ(assigner.out_stream_edges_[-1][0][1].begin()->node_id, 1);
+  EXPECT_EQ(assigner.out_stream_edges_[-1][0][1].begin()->peer_node_id, 2);
+  EXPECT_EQ(assigner.out_stream_edges_[-1][0][2].begin()->node_id, 1);
+  EXPECT_EQ(assigner.out_stream_edges_[-1][0][2].begin()->peer_node_id, 4);
+  EXPECT_EQ(assigner.out_stream_edges_[-1][1][2].begin()->node_id, 3);
+  EXPECT_EQ(assigner.out_stream_edges_[-1][1][2].begin()->peer_node_id, 4);
 }
 
 /*
