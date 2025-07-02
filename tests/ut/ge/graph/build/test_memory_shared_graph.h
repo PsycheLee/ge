@@ -59,6 +59,7 @@ ComputeGraphPtr BuildSubGraphWithDiffStream();
 ComputeGraphPtr BuildKnownSubGraph();
 ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode();
 ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode2();
+ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode3();
 ComputeGraphPtr BuildRefNodeConnectContinuousInputNode();
 ComputeGraphPtr BuildSingleNoPaddingContinuousConnectContinuousInputNode();
 ComputeGraphPtr BuildNoPaddingContinuousAndMultiStreamGraph();

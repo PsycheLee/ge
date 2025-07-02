@@ -1697,15 +1697,92 @@ ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode() {
 //     data
 //      |
 //      a (stream 2)
-//      +---------------+-------------------+
-//      |               |                   |
-//      b (stream 1)  RefNode (stream 0)   RefNode2 (stream 2)
-//      |               |                   |
-//      |               c (stream 0)        e (stream 2)
-//      |               |                   |
-//      |               d (stream 0)       ctrl
-//      |               |                   |
-//      +---------------+-------------------+
+//      +-------------------+------------------------+
+//      |                   |                        |
+//      b (stream 1)-ctr-> RefNode (stream 0)    RefNode2 (stream 2)
+//      |                    |                       |
+//      |                    c (stream 0)            e (stream 2)
+//      |                    |                       |
+//      |                    d (stream 0)            | d不要连接控制边到refnode2
+//      |                    |                       |
+//      +---------------------+----------------------+
+//      f (stream 2)
+//      |
+//   netoutput
+//
+// topo order: data(0) a(1) b(2) RefNode(3) c(4) d(5) RefNode2(6) e(7) f(8) NETOUTPUT(9)
+//
+ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode3() {
+  auto root_builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &data = root_builder.AddNode("data", DATA, 0, 1, 1, {1, 1, 44, 448});
+  const auto &a = root_builder.AddNode("a", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &b = root_builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &ref_node = root_builder.AddNode("RefNode", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &c = root_builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &d = root_builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &ref_node2 = root_builder.AddNode("RefNode2", ADD, 1, 1, 1, {1, 1, 448, 448});
+  const auto &e = root_builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &f = root_builder.AddNode("f", ADD, 1, 1, 1, {1, 1, 44, 448});
+  const auto &netout = root_builder.AddNode("NETOUTPUT", NETOUTPUT, 1, 0, 1, {1, 1, 44, 448});
+
+  data->GetOpDescBarePtr()->SetOpKernelLibName(kEngineNameGeLocal);
+  root_builder.AddDataEdge(data, 0, a, 0);
+  root_builder.AddDataEdge(a, 0, b, 0);
+  root_builder.AddDataEdge(a, 0, ref_node, 0);
+  root_builder.AddDataEdge(a, 0, ref_node2, 0);
+  root_builder.AddDataEdge(ref_node, 0, c, 0);
+  root_builder.AddDataEdge(ref_node2, 0, e, 0);
+  root_builder.AddDataEdge(c, 0, d, 0);
+  root_builder.AddDataEdge(b, 0, f, 0);
+  root_builder.AddDataEdge(f, 0, netout, 0);
+
+  root_builder.AddControlEdge(e, f);
+  root_builder.AddControlEdge(d, f);
+  root_builder.AddControlEdge(b, ref_node);
+
+  const auto &root_graph = root_builder.GetGraph();
+  for (auto node : root_graph->GetDirectNode()) {
+    node->GetOpDesc()->SetStreamId(0);
+  }
+  a->GetOpDesc()->SetStreamId(2);
+  f->GetOpDesc()->SetStreamId(2);
+  e->GetOpDesc()->SetStreamId(2);
+  ref_node2->GetOpDesc()->SetStreamId(2);
+  b->GetOpDesc()->SetStreamId(1);
+
+  AttrUtils::SetBool(ref_node->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  auto input_name = ref_node->GetOpDescBarePtr()->GetInputNameByIndex(0);
+  std::map<std::string, uint32_t> output_name_idx;
+  output_name_idx.insert(std::make_pair(input_name, 0));
+  ref_node->GetOpDescBarePtr()->UpdateOutputName(output_name_idx);
+
+  AttrUtils::SetBool(ref_node2->GetOpDesc(), ATTR_NAME_REFERENCE, true);
+  auto input_name2 = ref_node2->GetOpDescBarePtr()->GetInputNameByIndex(0);
+  std::map<std::string, uint32_t> output_name_idx2;
+  output_name_idx2.insert(std::make_pair(input_name2, 0));
+  ref_node2->GetOpDescBarePtr()->UpdateOutputName(output_name_idx2);
+
+  MemConflictShareGraph::TopologicalSortingMock(root_graph, {"data", "a", "b", "RefNode", "c", "d", "RefNode2", "e", "f"});
+  std::cout << "topo sort: " << std::endl;
+  for (auto n : root_graph->GetDirectNode()) {
+    std::cout << n->GetName() << "(" << n->GetOpDesc()->GetId() << ") ";
+  }
+  std::cout << std::endl;
+  return root_graph;
+}
+
+//     data
+//      |
+//      a (stream 2)
+//      +-------------------+------------------------+
+//      |                   |                        |
+//      b (stream 1)-ctr-> RefNode (stream 0)  +--> RefNode2 (stream 2)
+//      |                    |                 |     |
+//      |                    c (stream 0)     ctrl    e (stream 2)
+//      |                    |                |       |
+//      |                    d (stream 0) ----+      ctrl
+//      |                    |                        |
+//      +---------------------+------------------------+
 //      f (stream 2)
 //      |
 //   netoutput
@@ -1741,7 +1818,7 @@ ComputeGraphPtr BuildSingleOutputConnectMultiStreamAndRefNode2() {
 
   // 为了保证topo排序时，b ref_node ref_nodes2
   root_builder.AddControlEdge(b, ref_node);
-  root_builder.AddControlEdge(d, ref_node2);
+  root_builder.AddControlEdge(d, ref_node2); // 与BuildSingleOutputConnectMultiStreamAndRefNode3的差异就是这个
 
   const auto &root_graph = root_builder.GetGraph();
   for (auto node : root_graph->GetDirectNode()) {

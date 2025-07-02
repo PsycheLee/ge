@@ -3787,22 +3787,25 @@ TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemoryFail) {
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), FAILED);
 }
 
-// stream 0->1->2->0,当作相同流复用
 TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamOptimize) {
-  const map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"},
-      {MEMORY_OPTIMIZATION_POLICY, kMemoryPriority}};
-  GetThreadLocalContext().SetGraphOption(options);
+  map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"},
+                              {MEMORY_OPTIMIZATION_POLICY, kMemoryPriority}};
+
+  options.emplace(ge::OPTION_OUTPUT_REUSE_MEM_INDEXES, "0,1");
+  options.emplace(ge::OPTION_INPUT_REUSE_MEM_INDEXES, "0,1,2");
+  GetThreadLocalContext().SetGraphOption({});
+  OptionSetter temp_option(options);
   auto b = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});;
   auto e = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
   DEF_GRAPH(g1) {
     CHAIN(NODE("_arg_0", DATA)
-        ->NODE("A", "some")
-        ->NODE("B", b)
-        ->NODE("C", "some")
-        ->NODE("D", "some")
-        ->NODE("E", e)
-        ->NODE("F", "some")
-        ->NODE("Node_Output", NETOUTPUT));
+              ->NODE("A", "some")
+              ->NODE("B", b)
+              ->NODE("C", "some")
+              ->NODE("D", "some")
+              ->NODE("E", e)
+              ->NODE("F", "some")
+              ->NODE("Node_Output", NETOUTPUT));
   };
   ComputeGraphPtr graph = ToComputeGraph(g1);
   UpdateGraphTensorSize(graph);
@@ -3827,29 +3830,62 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamOptimize) {
 
   // A,C,E可以复用
   EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
-      {{"A", kOutput, 0},
-       {"C", kOutput, 0},
-       {"E", kOutput, 0}
-      }), GRAPH_SUCCESS);
+                       {{"A", kOutput, 0},
+                        {"C", kOutput, 0},
+                        {"E", kOutput, 0}
+                       }), GRAPH_SUCCESS);
   EXPECT_EQ(offset, 1250304);
 }
-
-// stream 0->1->2->0,优先流间复用
+/*
+ *        _arg_0
+ *          |
+ * (stream0)A
+ *          |
+ * (stream1)B
+ *          |
+ * (stream2)C-ctr->D(stream0)
+ *          |    /
+ *          |  /
+ * (stream0)E
+ *          |
+ * (stream0)F
+ *          |
+ * (stream0)G
+ *          |
+ *       Node_Output
+ *
+ * stream 0->1->2->0,优先流间复用
+ * 校验重点：虽然A是流0上的block，在流0上的结束点是4(D)。但是A和C(3)也是串行关系，也是可以复用的。
+ * 在CanBlockLifeReuse中开启memory_priority_mode_下，判断出来的a和c可以复用
+ * 为什么要放在内存优先option控制下？是因为优先流间复用无法保证最优。
+ * 更优方案是：为B设置sub stream id，设置为0，使得流间关系更近。
+ *
+ * 与SingleOutDiffStreamOptimize用例的区别在与，C-D-E都是数据边，所以MemReuseStrategy::OptimizeDiffStream中会都标记成stream 0
+ * 而本用例中，E有两个输入，C和D 是控制边，所以MemReuseStrategy::OptimizeDiffStream函数没有处理。
+ * 期望有一个更为通用的算法，将符合条件的串行关系，都标记上sub_stream id.
+ */
 TEST_F(UtestMemoryAssignerTest, SingleOutDiffStream) {
+  map<string, string> options{{"ge.hardwareInfo", "memory_size:102400"},
+                              {MEMORY_OPTIMIZATION_POLICY, kMemoryPriority}};
+
+  options.emplace(ge::OPTION_OUTPUT_REUSE_MEM_INDEXES, "0,1");
+  options.emplace(ge::OPTION_INPUT_REUSE_MEM_INDEXES, "0,1,2");
+  GetThreadLocalContext().SetGraphOption({});
+  OptionSetter temp_option(options);
   auto b = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});;
   auto e = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
-  auto f = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 512, 512});
+  auto f = OP_CFG("some").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 2, 512, 512});
   DEF_GRAPH(g1) {
-      CHAIN(NODE("_arg_0", DATA)
-                ->NODE("A", "some")
-                ->NODE("B", b)
-                ->NODE("C", "some")
-                ->NODE("E", e)
-                ->NODE("F", f)
-                ->NODE("G", "some")
-                ->NODE("Node_Output", NETOUTPUT));
-      CHAIN(NODE("D", "some")->NODE("E", e));
-      CHAIN(NODE("C", "some")->CTRL_EDGE()->NODE("D", "some"));
+    CHAIN(NODE("_arg_0", DATA)
+              ->NODE("A", "some")
+              ->NODE("B", b)
+              ->NODE("C", "some")
+              ->NODE("E", e)
+              ->NODE("F", f)
+              ->NODE("G", "some")
+              ->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("D", "some")->NODE("E", e));
+    CHAIN(NODE("C", "some")->CTRL_EDGE()->NODE("D", "some"));
   };
   ComputeGraphPtr graph = ToComputeGraph(g1);
   UpdateGraphTensorSize(graph);
@@ -3876,13 +3912,12 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStream) {
 
   // A,C,F可以复用
   EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
-                     {{"A", kOutput, 0},
-                      {"C", kOutput, 0},
-                      {"F", kOutput, 0},
-                     }), GRAPH_SUCCESS);
-  EXPECT_EQ(offset, 2298368);
+                       {{"A", kOutput, 0},
+                           {"C", kOutput, 0},
+                           {"F", kOutput, 0},
+                       }), GRAPH_SUCCESS);
+  EXPECT_EQ(offset, 3346944);
 }
-
 // stream 0->1->2->0 ,遇到STREAMMERGE，不能复用
 TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamWithMerge) {
   DEF_GRAPH(g1) {
@@ -4354,7 +4389,6 @@ TEST_F(UtestMemoryAssignerTest, AtomicCleanMerge_Sucess_ConsiderSpltMemory) {
   ge::ModelBuilder builder(0, graph, subgraphs, stream_max_parallel_num, false);
   MemoryAssigner mem_assigner(graph);
 
-  InfoLog log1;
   ASSERT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;

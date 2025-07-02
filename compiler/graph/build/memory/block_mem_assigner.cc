@@ -766,8 +766,8 @@ int64_t GetNodeMaxLifeBySymbol(const SymbolToAnchors &symbol_to_anchors, const N
             n->GetNamePtr(), n_stream_id, out_index, max_node_life_time_by_symbol, max_node_life_time,
             diff_stream_life_time_end, node_index_io.node_ptr_->GetNamePtr(), in_anchor_stream_id);
         /* max_node_life_time_by_symbol 在此分支中不能赋值,此分支只影响最大值 */
-        max_node_life_time = (diff_stream_life_time_end > max_node_life_time)
-            ? diff_stream_life_time_end : max_node_life_time;
+        max_node_life_time = std::max(max_node_life_time_by_symbol,
+                                      std::max(diff_stream_life_time_end, max_node_life_time));
       }
     }
   }
@@ -1618,51 +1618,217 @@ void GetMaxBatchAllMemorySize(std::map<std::string, std::vector<int64_t>> &batch
     }
   }
 }
+/*
+ * stream1 stream2
+ *    1------+
+ *           |
+ *    2 ---- 3
+ *    |
+ *    +------4
+ * 对于stream1的出边来讲
+ * stream1->stream2的出边 out_edge 2->3 保留
+ *                                2->4 删掉
+ * 可以简单记为：id差越小越好
+ */
+void BlockMemAssigner::InsertStreamOutEdge(const int32_t thread_scope_id, const EdgeLife &new_out_edge,
+                                           const int64_t src_stream_id, const int64_t dst_stream_id,
+                                           const char *src_name, const char *dst_name) {
+  auto &out_edge_set = out_stream_edges_[thread_scope_id][src_stream_id][dst_stream_id];
+  auto &in_edge_set = in_stream_edges_[thread_scope_id][dst_stream_id][src_stream_id];
+  const auto &old_out_edge_iter = out_edge_set.find(new_out_edge);
+  if (old_out_edge_iter != out_edge_set.end()) {
+    if (old_out_edge_iter->peer_node_id > new_out_edge.peer_node_id) {
+      const auto old_peer_node_id = old_out_edge_iter->peer_node_id;
+      out_edge_set.erase(old_out_edge_iter);
+      in_edge_set.erase({old_out_edge_iter->peer_node_id, old_out_edge_iter->node_id});
+      out_edge_set.insert(new_out_edge);
+      if ((src_name != nullptr) && (dst_name != nullptr)) {
+        GELOGI("[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], erase and insert,"
+            " old peer_node_id[%zu].", src_name, dst_name, src_stream_id,
+            dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id, old_peer_node_id);
+      } else {
+        GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], erase and insert,"
+            " old peer_node_id[%zu].", src_stream_id,
+            dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id, old_peer_node_id);
+      }
+    } else {
+      if ((src_name != nullptr) && (dst_name != nullptr)) {
+        GELOGI(
+            "[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], not erase, not insert, "
+            "old_peer_node_id[%zu] <= new_peer_node_id[%zu].",
+            src_name, dst_name, src_stream_id, dst_stream_id, old_out_edge_iter->node_id,
+            old_out_edge_iter->peer_node_id, old_out_edge_iter->peer_node_id, new_out_edge.peer_node_id);
+      } else {
+        GELOGI(
+            "[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], not erase, not insert, "
+            "old_peer_node_id[%zu] <= new_peer_node_id[%zu].", src_stream_id, dst_stream_id, old_out_edge_iter->node_id,
+            old_out_edge_iter->peer_node_id, old_out_edge_iter->peer_node_id, new_out_edge.peer_node_id);
+      }
+    }
+  } else {
+    out_edge_set.insert(new_out_edge);
+    if ((src_name != nullptr) && (dst_name != nullptr)) {
+      GELOGI("[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], only insert.", src_name,
+             dst_name, src_stream_id, dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id);
+    } else {
+      GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], only insert.",
+             src_stream_id, dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id);
+    }
+  }
+}
 
-/// stream_id:[2->1] life_time:[1->0]
-/// stream_id:[3->2] life_time:[3->1]
-/// stream_id:[3->1] life_time:[3->0] new edge
-/// stream_id:[3->0] life_time:[3->2]
-/// stream_id:[1->3] life_time:[4->3]
-/// stream_id:[1->0] life_time:[4->2] new edge
-/// stream_id:[1->1] life_time:[4->0] new edge
-/// stream_id:[1->2] life_time:[4->1] new edge
-void AddInStreamEdge(DiffStreamEdgeLife &in_stream_edges, DiffStreamEdgeLife &out_stream_edges,
-                     const ge::OpDesc *const desc, int64_t in_stream_id,
-                     size_t node_id, size_t in_node_id) {
-  const auto stream_id = GetStreamId(desc);
-  const auto thread_scope_id = GetThreadScopeId(desc);
-  for (const auto &it : in_stream_edges[thread_scope_id][in_stream_id]) {
-    if (it.second.empty()) {
+/*
+ * stream1 stream2
+ *    1------+
+ *           |
+ *    2 ---- 3
+ *    |
+ *    +------4
+ * 对于stream2 的入边来讲
+ * stream2<-stream1的入边  in_edge 3<-1 删掉
+ *                                3<-2 保留
+ * 可以简单记为：id差越小越好
+ */
+void BlockMemAssigner::InsertStreamInEdge(const int32_t thread_scope_id, const EdgeLife &new_in_edge,
+                                          const int64_t src_stream_id, const int64_t dst_stream_id,
+                                          const char *src_name, const char *dst_name) {
+  auto &in_edge_set = in_stream_edges_[thread_scope_id][dst_stream_id][src_stream_id];
+  const auto old_in_edge_iter = in_edge_set.find(new_in_edge);
+  if (old_in_edge_iter != in_edge_set.end()) {
+    if (old_in_edge_iter->peer_node_id < new_in_edge.peer_node_id) {
+      const auto old_peer_node_id = old_in_edge_iter->peer_node_id;
+      in_edge_set.erase(old_in_edge_iter);
+      auto &out_edge_set = out_stream_edges_[thread_scope_id][src_stream_id][dst_stream_id];
+      out_edge_set.erase({old_in_edge_iter->peer_node_id, old_in_edge_iter->node_id});
+      in_edge_set.insert(new_in_edge);
+      if ((src_name != nullptr) && (dst_name != nullptr)) {
+        GELOGI("[StreamEdge]In depend Node: [%s<-%s] stream_id:[%ld<-%ld] life_time:[%zu<-%zu], erase and insert,"
+            " old_peer_node_id[%zu].", dst_name, src_name,
+            dst_stream_id, src_stream_id, new_in_edge.node_id, new_in_edge.peer_node_id,
+            old_peer_node_id);
+      } else {
+        GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] life_time:[%zu<-%zu], erase and insert,"
+            " old_peer_node_id[%zu].", dst_stream_id, src_stream_id, new_in_edge.node_id, new_in_edge.peer_node_id,
+            old_peer_node_id);
+      }
+    } else {
+      if ((src_name != nullptr) && (dst_name != nullptr)) {
+        GELOGI("[StreamEdge]In depend Node: [%s<-%s] stream_id:[%ld<-%ld] life_time:[%zu<-%zu], not erase, not insert, "
+            "old_peer_node_id[%zu] >= new_peer_node_id[%zu].", dst_name, src_name,
+            dst_stream_id, src_stream_id, new_in_edge.node_id, new_in_edge.peer_node_id,
+            old_in_edge_iter->peer_node_id, new_in_edge.peer_node_id);
+      } else {
+        GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] life_time:[%zu<-%zu], not erase, not insert, "
+            "old_peer_node_id[%zu] >= new_peer_node_id[%zu].", dst_stream_id, src_stream_id, new_in_edge.node_id,
+            new_in_edge.peer_node_id, old_in_edge_iter->peer_node_id, new_in_edge.peer_node_id);
+      }
+    }
+  } else {
+    in_edge_set.insert(new_in_edge);
+    if ((src_name != nullptr) && (dst_name != nullptr)) {
+      GELOGI("[StreamEdge]In depend Node: [%s<-%s] stream_id:[%ld<-%ld] life_time:[%zu<-%zu], only insert.",
+             dst_name, src_name, dst_stream_id, src_stream_id,
+             new_in_edge.node_id, new_in_edge.peer_node_id);
+    } else {
+      GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] life_time:[%zu<-%zu], only insert.",
+             dst_stream_id, src_stream_id, new_in_edge.node_id, new_in_edge.peer_node_id);
+    }
+  }
+}
+
+/*
+ * stream1  stream2
+ *   10--+
+ *   20   \   30
+ *   40 ---\->50
+ *   60     \ 70
+ *            90
+ * 10->90
+ * 40->50
+ * only keep edge 40->50, 可以简单记为缩短peer_node_id与node_id差值
+ */
+void EraseIntersectedEdge(std::set<EdgeLife, CompareEdgeLife> &in_edge_set,
+                          std::set<EdgeLife, CompareEdgeLife> &out_edge_set,
+                          const EdgeLife &old_in_edge,
+                          const EdgeLife &new_in_edge,
+                          const int64_t src_node_stream_id,
+                          const int64_t dst_node_stream_id) {
+  if ((old_in_edge.node_id > new_in_edge.node_id) && (old_in_edge.peer_node_id < new_in_edge.peer_node_id)) {
+    GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] erase life_time:[%zu->%zu], will insert new "
+        "life_time:[%zu->%zu].", src_node_stream_id, dst_node_stream_id, old_in_edge.peer_node_id, old_in_edge.node_id,
+        new_in_edge.peer_node_id, new_in_edge.node_id);
+    GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] erase life_time:[%zu<-%zu], will insert new "
+        "life_time:[%zu<-%zu].", dst_node_stream_id, src_node_stream_id, old_in_edge.node_id, old_in_edge.peer_node_id,
+        new_in_edge.node_id, new_in_edge.peer_node_id);
+    in_edge_set.erase(old_in_edge);
+    out_edge_set.erase({old_in_edge.peer_node_id, old_in_edge.node_id});
+  }
+}
+/*
+ * 函数作用：
+ * 该函数用于建立跨流的边，比如已有stream1->stream2->stream3, 建立stream1->stream3的边
+ * 主要逻辑：在建立完stream2->stream3的边后，遍历所有到stream2的流（比如stream1），并建立该流到stream3的边。
+ *
+ * in_stream_edges : 入边
+ * out_stream_edges : 出边
+ * node_desc: 当前节点
+ * in_node_desc: 输入节点
+ *
+ * 返回值：
+ * 无返回值，函数直接修改传入的in_stream_edges和out_stream_edges。
+ *
+ * in edge: stream_id:[2<-1] life_time:[1<-0]
+ * in edge: stream_id:[3<-2] life_time:[3<-1]
+ * in edge: stream_id:[3<-1] life_time:[3<-0] new edge
+ * in edge: stream_id:[3<-0] life_time:[3<-2]
+ * in edge: stream_id:[1<-3] life_time:[4<-3]
+ * in edge: stream_id:[1<-0] life_time:[4<-2] new edge
+ * in edge: stream_id:[1<-1] life_time:[4<-0] new edge
+ * in edge: stream_id:[1<-2] life_time:[4<-1] new edge
+ */
+void BlockMemAssigner::AddInStreamEdge(const ge::OpDesc *const node_desc, const ge::OpDesc *const in_node_desc) {
+  const auto stream_id = GetStreamId(node_desc);
+  const auto node_id = static_cast<size_t>(node_desc->GetId());
+  const auto in_stream_id = GetStreamId(in_node_desc);
+  const auto in_node_id = static_cast<size_t>(in_node_desc->GetId());
+  const auto thread_scope_id = GetThreadScopeId(node_desc);
+  for (const auto &stream_to_in_edges : in_stream_edges_[thread_scope_id][in_stream_id]) {
+    const auto &in_edges = stream_to_in_edges.second;
+    const auto third_stream_id = stream_to_in_edges.first;
+    if (in_edges.empty() || (stream_id == third_stream_id)) {
       continue;
     }
-    auto edge_it = it.second.lower_bound({in_node_id, 0UL});
-    if ((edge_it == it.second.end()) || ((*edge_it).node_id > in_node_id)) {
+
+    /*
+     * 这段逻辑是目的是找到一条边，其peer_node_id作为stream_id<-third_stream_id的peer_node_id
+     * 比如stream_id=3, in_stream_id=2, node_id=5, in_node_id=4, third_stream_id=1
+     * in edge: stream_id:[3<-2] life_time:[5<-4]
+     *
+     * in edge: stream_id:[2<-1] life_time:[1<-0]
+     * in edge: stream_id:[2<-1] life_time:[4<-2] <---edge_it 小于等于4的，最大的, 2就作为new_in_edge.peer_node_id
+     * in edge: stream_id:[2<-1] life_time:[7<-3]
+     */
+    auto edge_it = in_edges.lower_bound({in_node_id, 0UL}); // 0UL不参与比较
+    if ((edge_it == in_edges.end()) || ((*edge_it).node_id > in_node_id)) {
       // only one data
-      if (edge_it == it.second.begin()) {
+      if (edge_it == in_edges.begin()) {
         continue;
       }
       --edge_it;
     }
-    if (stream_id != it.first) {
-      auto &edges = in_stream_edges[thread_scope_id][stream_id][it.first];
-      auto old_edge_it = edges.lower_bound({node_id, 0UL});
-      // old life_time:[4->1]
-      // new life_time:[4->2]
-      // delete old and add new, keep max
-      if ((old_edge_it != edges.end()) && ((*old_edge_it).node_id >= node_id) &&
-          ((*old_edge_it).peer_node_id < (*edge_it).peer_node_id)) {
-        GELOGD("In depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu] deleted", stream_id, it.first, node_id,
-               (*old_edge_it).peer_node_id);
-        edges.erase(old_edge_it);
-      }
-      edges.insert({node_id, (*edge_it).peer_node_id});
-      GELOGD("In depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu]", stream_id, it.first, node_id,
-             (*edge_it).peer_node_id);
-      out_stream_edges[thread_scope_id][it.first][stream_id].insert({(*edge_it).peer_node_id, node_id});
-      GELOGD("Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu]", it.first, stream_id,
-             (*edge_it).peer_node_id, node_id);
+
+    // 要给in edge: stream_id:[stream_id<-third_stream_id] 建立新的边
+    const EdgeLife new_in_edge{node_id, (*edge_it).peer_node_id};
+    const EdgeLife new_out_edge{(*edge_it).peer_node_id, node_id};
+    auto &in_edge_set = in_stream_edges_[thread_scope_id][stream_id][third_stream_id];
+    auto &out_edge_set = out_stream_edges_[thread_scope_id][third_stream_id][stream_id];
+    const auto old_edge_it = in_edge_set.lower_bound({node_id, 0UL}); // 0UL不参与比较
+    // 删除冗余交叉边，缩短node_id与peer_node_id的距离
+    if (old_edge_it != in_edge_set.end()) {
+      EraseIntersectedEdge(in_edge_set, out_edge_set, *old_edge_it, new_in_edge, third_stream_id, stream_id);
     }
+    InsertStreamOutEdge(thread_scope_id, new_out_edge, third_stream_id, stream_id);
+    InsertStreamInEdge(thread_scope_id, new_in_edge, third_stream_id, stream_id);
   }
 }
 
@@ -1685,50 +1851,41 @@ void BlockMemAssigner::GetDiffStreamEdgeLife(const NodePtr &node, const std::set
       GE_CHECK_NOTNULL_JUST_RETURN(peer_node);
       const auto peer_in_node_desc = peer_node->GetOpDescBarePtr();
       GE_CHECK_NOTNULL_JUST_RETURN(peer_in_node_desc);
-      auto stream_id = GetStreamId(node_desc);
-      if (stream_id == GetStreamId(peer_in_node_desc)) {
+      const auto stream_id = GetStreamId(node_desc);
+      const auto peer_in_stream_id = GetStreamId(peer_in_node_desc);
+      if (stream_id == peer_in_stream_id) {
         continue;
       }
 
       if (exclude_merge_streams.find(stream_id) != exclude_merge_streams.cend() ||
-          exclude_merge_streams.find(GetStreamId(peer_in_node_desc)) != exclude_merge_streams.cend()) {
-        GELOGD("Stream [%ld->%ld] will interrupt memory reuse among streams", stream_id,
-               GetStreamId(peer_in_node_desc));
+          exclude_merge_streams.find(peer_in_stream_id) != exclude_merge_streams.cend()) {
+        GELOGI("Stream [%ld->%ld] will interrupt memory reuse among streams", stream_id,
+               peer_in_stream_id);
         continue;
       }
 
-      /// |-stream 1-|    |-stream 2-|
-      ///    |node10|
-      /// |node20|   \     |node30|
-      /// |node40| <--\----|node50|
-      /// |node60|     \   |node70|
-      ///              |node90|
-      /// 10<---90
-      /// 40<---50
-      /// only keep edge 40<---50
       const auto node_id = static_cast<size_t>(node_desc->GetId());
       const auto peer_node_id = static_cast<size_t>(peer_in_node_desc->GetId());
       const auto thread_scope_id = GetThreadScopeId(node_desc);
       if (thread_scope_id != GetThreadScopeId(peer_in_node_desc)) {
         continue;
       }
-      if (!out_stream_edges_[thread_scope_id][stream_id][GetStreamId(peer_in_node_desc)].empty()) {
-        auto it = out_stream_edges_[thread_scope_id][stream_id][GetStreamId(peer_in_node_desc)].end();
+      const EdgeLife new_out_edge{node_id, peer_node_id}; // 从node节点看，连到peer_node的边称为出边
+      const EdgeLife new_in_edge{peer_node_id, node_id};  // 从peer_node看，由node连接进来的边称为入边
+      auto &out_edge_set = out_stream_edges_[thread_scope_id][stream_id][peer_in_stream_id];
+      auto &in_edge_set = in_stream_edges_[thread_scope_id][peer_in_stream_id][stream_id];
+      // 删除冗余交叉边，缩短node_id与peer_node_id的距离
+      if (!out_edge_set.empty()) {
+        auto it = out_edge_set.end();
         --it;
-        if (((*it).node_id < node_id) && ((*it).peer_node_id >= peer_node_id)) {
-          in_stream_edges_[thread_scope_id][GetStreamId(peer_in_node_desc)][stream_id].erase(
-              {(*it).peer_node_id, (*it).node_id});
-          out_stream_edges_[thread_scope_id][stream_id][GetStreamId(peer_in_node_desc)].erase(it);
-        }
+        const EdgeLife old_in_edge{(*it).peer_node_id, (*it).node_id};
+        EraseIntersectedEdge(in_edge_set, out_edge_set, old_in_edge, new_in_edge, stream_id, peer_in_stream_id);
       }
-      out_stream_edges_[thread_scope_id][stream_id][GetStreamId(peer_in_node_desc)].insert({node_id, peer_node_id});
-      GELOGD("Out depend Node:[%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu]", node->GetNamePtr(),
-             peer_in_node_desc->GetNamePtr(), stream_id, GetStreamId(peer_in_node_desc), node_id, peer_node_id);
-
-      in_stream_edges_[thread_scope_id][GetStreamId(peer_in_node_desc)][stream_id].insert({peer_node_id, node_id});
-      GELOGD("In depend Node:[%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu]", peer_in_node_desc->GetNamePtr(),
-             node->GetNamePtr(), GetStreamId(peer_in_node_desc), stream_id, peer_node_id, node_id);
-      AddInStreamEdge(in_stream_edges_, out_stream_edges_, peer_in_node_desc, stream_id, peer_node_id, node_id);
+      InsertStreamOutEdge(thread_scope_id, new_out_edge, stream_id, peer_in_stream_id, node_desc->GetNamePtr(),
+                          peer_in_node_desc->GetNamePtr());
+      InsertStreamInEdge(thread_scope_id, new_in_edge, stream_id, peer_in_stream_id, node_desc->GetNamePtr(),
+                         peer_in_node_desc->GetNamePtr());
+      AddInStreamEdge(peer_in_node_desc, node_desc);
     }
   }
 }

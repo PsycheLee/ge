@@ -865,8 +865,14 @@ class BlockMemAssigner : public MemAssigner {
   static void SetRealStreamIdForDataNode(const Node *const node);
 
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
-
-  /// @ingroup GE
+  void AddInStreamEdge(const ge::OpDesc *const node_desc, const ge::OpDesc *const in_node_desc);
+  void InsertStreamOutEdge(const int32_t thread_scope_id, const EdgeLife &new_out_edge,
+                      const int64_t src_stream_id, const int64_t dst_stream_id,
+                      const char *src_name = nullptr, const char *dst_name = nullptr);
+  void InsertStreamInEdge(const int32_t thread_scope_id, const EdgeLife &new_in_edge,
+                          const int64_t src_stream_id, const int64_t dst_stream_id,
+                          const char *src_name = nullptr, const char *dst_name = nullptr);
+      /// @ingroup GE
   /// @brief Cascade memory scenarios to obtain the actual life time begin of continuous input memory
   /// @return void
   /// @author
