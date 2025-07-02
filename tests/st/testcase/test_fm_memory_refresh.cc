@@ -5511,6 +5511,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
       .OutCnt(1)
+      .Attr(ATTR_NAME_MODIFY_INPUT, true)
       .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
       .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
       .Build("hcom_1");
@@ -5528,6 +5529,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
       .OutCnt(1)
+      .Attr(ATTR_NAME_MODIFY_INPUT, true)
       .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list_p2p)
       .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list_p2p)
       .Build("hcom_1_p2p");
@@ -5560,6 +5562,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
       .OutCnt(1)
+      .Attr(ATTR_NAME_MODIFY_INPUT, true)
       .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
       .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
       .Build("hcom_2");
@@ -5575,6 +5578,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
       .OutCnt(1)
+      .Attr(ATTR_NAME_MODIFY_INPUT, true)
       .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list_p2p)
       .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list_p2p)
       .Build("hcom_2_p2p");
@@ -8001,6 +8005,7 @@ Graph BuildHcomGraph3() {
                     .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
                     .InCnt(1)
                     .OutCnt(1)
+                    .Attr(ATTR_NAME_MODIFY_INPUT, true)
                     .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
                     .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
                     .Build("hcom_1");
@@ -8033,6 +8038,7 @@ Graph BuildHcomGraph3() {
                     .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
                     .InCnt(1)
                     .OutCnt(1)
+                    .Attr(ATTR_NAME_MODIFY_INPUT, true)
                     .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
                     .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
                     .Build("hcom_2");
