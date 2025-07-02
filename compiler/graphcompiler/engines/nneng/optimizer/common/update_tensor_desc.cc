@@ -188,7 +188,7 @@ Status UpdateNewShape(const UpdateInfo& update_info, ge::Format op_kernel_format
   const string &op_type = update_info.node_ptr->GetType();
   // 3.3 if the op_kernel_format is ND or ALL, use the ori_format
   if (IsNd(op_primary_format)) {
-    FE_LOGD("The op_kernel_format is ND, get the origin format.");
+    FE_LOGD("The op_kernel_format is ND, get the origin format");
     op_kernel_format = ori_format;
   } else {
     // 3.4 pad the origin shape and get the new shape
@@ -196,7 +196,7 @@ Status UpdateNewShape(const UpdateInfo& update_info, ge::Format op_kernel_format
             IS_INPUT_TO_STRING(update_info.is_input), FormatToStr(op_primary_format).c_str(),
             FormatToStr(ori_format).c_str());
     if (!original_shape.IsUnknownDimNum() && op_primary_format != ori_format) {
-      FE_LOGD("Format of op_kernel is not equal with origin format of input.");
+      FE_LOGD("Format of op_kernel is not equal with origin format of input");
       // deal with Format_NC1HWC0, pad ND to other not ND format
       if (PadNDToOtherFormat(update_info, op_primary_format, ori_format) != SUCCESS) {
         FE_LOGD("Pad ND format to other format unsuccess.");
@@ -230,7 +230,7 @@ Status UpdateNewShape(const UpdateInfo& update_info, ge::Format op_kernel_format
 
   // 4. update the shape and format
   auto ret = UpdateNewShapeAndFormat(update_info, op_kernel_format, group, original_shape, new_shape, op_type, op_name);
-  FE_CHECK(ret != SUCCESS, FE_LOGE("Failed to update new shape and format."), return FAILED);
+  FE_CHECK(ret != SUCCESS, FE_LOGE("Failed to update new shape and format"), return FAILED);
   return SUCCESS;
 }
 

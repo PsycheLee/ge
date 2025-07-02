@@ -2069,7 +2069,7 @@ Status TbeOpStoreAdapter::UpdateTensorByMixPrecisionMode(const ge::NodePtr &node
   ge::DataType final_dtype;
   std::string reason = "in white list with mix precision switch on or precision_mode is force_fp16";
   if (fp16_flag) {
-    FE_LOGI("Change node %s datatype to DT_FLOAT16. Reason is %s.", op_desc->GetName().c_str(), reason.c_str());
+    FE_LOGI("Change node %s datatype to DT_FLOAT16. Reason is %s", op_desc->GetName().c_str(), reason.c_str());
     final_dtype = ge::DT_FLOAT16;
   } else if (bf16_flag) {
     FE_LOGI("Node %s is in white list and the mix precision_bf16 switch is on. Change datatype to DT_BF16",
@@ -2236,7 +2236,7 @@ Status TbeOpStoreAdapter::GetOpSpecificInfoByKey(const te::TbeOpInfo &op_info, c
     nlohmann::json specific_info = nlohmann::json::parse(specific_info_str);
     value = specific_info.at(key).get<T>();
   } catch (std::exception &e) {
-    FE_LOGW("[AssembleTbeInfo][GetOpSpecificInfoByKey] parse json_str failed, string is %s and the reason is %s.",
+    FE_LOGW("[AssembleTbeInfo][GetOpSpecificInfoByKey] parse json_str failed, string is %s and the reason is %s",
             specific_info_str.c_str(), e.what());
     return FAILED;
   }

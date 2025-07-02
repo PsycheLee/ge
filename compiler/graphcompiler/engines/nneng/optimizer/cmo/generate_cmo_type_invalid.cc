@@ -181,7 +181,7 @@ void GenerateCMOTypeInvalid::CheckReuseDistanceAndLabeled(const ge::NodePtr &nod
     return;
   }
   if (!CheckReuseDistance(dst_node, mem_reuse_node, node, stream_ctrls)) {
-    FE_LOGD("Not set invalid or barrier label");
+    FE_LOGD("Not set invalid or barrier label.");
     return;
   }
   for (auto &tmp_node : mem_reuse_node->GetOutAllNodes()) {

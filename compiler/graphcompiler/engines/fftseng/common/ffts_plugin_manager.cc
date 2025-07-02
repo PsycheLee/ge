@@ -36,7 +36,7 @@ Status PluginManager::OpenPlugin(const string& path) {
   // return when dlopen is failed
   handle = dlopen(real_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
   FFTS_CHECK(handle == nullptr,
-             REPORT_FFTS_ERROR("[FFTS Init][OpPluginSo] Fail to load so file %s, error message is %s.",
+             REPORT_FFTS_ERROR("[FFTS Init][OpPluginSo] Fail to load so file %s, error message is %s",
              real_path.c_str(), dlerror()), return FAILED);
 
   FFTS_LOGD("Finish loading so file[%s].", path.c_str());

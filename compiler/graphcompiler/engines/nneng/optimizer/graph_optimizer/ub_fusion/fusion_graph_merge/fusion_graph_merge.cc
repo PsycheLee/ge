@@ -1904,7 +1904,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
   ge::graphStatus status = ge::GRAPH_SUCCESS;
   string err_msg;
   auto graph = builder.Build(status, err_msg);
-  FE_LOGD("Build graph ret is %u, err_msg is %s.", status, err_msg.c_str());
+  FE_LOGD("Build graph ret is %u, err_msg is %s", status, err_msg.c_str());
   (void)ge::AttrUtils::SetGraph(fusion_op_desc, "_original_fusion_graph", graph);
 }
 }  // namespace fe

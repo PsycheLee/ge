@@ -239,7 +239,7 @@ Status GetInputOutputNameMap(const ge::OpDesc &op_desc, const OpKernelInfoPtr &o
 
 Status GetOutputNameMap(const ge::OpDesc& op_desc, const OpKernelInfoPtr& op_kernel_info_ptr,
                         IndexNameMap& output_map) {
-  FE_CHECK(op_kernel_info_ptr == nullptr, REPORT_FE_ERROR("[GraphOpt][Setcheck][GetOutNm] opKernelInfoPtr is nullptr."),
+  FE_CHECK(op_kernel_info_ptr == nullptr, REPORT_FE_ERROR("[GraphOpt][Setcheck][GetOutNm] opKernelInfoPtr is nullptr"),
            return FAILED);
   if (GetOutputIndexNameMap(op_desc, *op_kernel_info_ptr, output_map) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][Setcheck][GetOutNm] Failed to GetOutputIndexNameMap for op %s.",
@@ -253,7 +253,7 @@ bool GetInputOutputNameMap(const ge::NodePtr &node, const OpKernelInfoPtr &op_ke
                            IndexNameMap &input_map, IndexNameMap &output_map, UnSupportedReason &reason) {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   ge::OpDesc &op_desc = *(op_desc_ptr.get());
-  FE_CHECK(op_kernel_info_ptr == nullptr, FE_LOGI("opKernelInfoPtr must not be nullptr."), return false);
+  FE_CHECK(op_kernel_info_ptr == nullptr, FE_LOGI("opKernelInfoPtr must not be nullptr"), return false);
   if (GetInputIndexNameMap(op_desc, *(op_kernel_info_ptr.get()), input_map) != SUCCESS) {
     reason.reason = "the inputs in op desc and inputs in op information library are not matched";
     reason.reason_id = static_cast<uint64_t>(OpNotSupportedReasonID::EN_INPUTS_NUM_NOT_MATCH);
@@ -328,7 +328,7 @@ Status GetShapeAccordingToFormat(ShapeAndFormat &shape_and_format) {
   shape_and_format.new_shape = shape_and_format.old_shape;
   if (static_cast<ge::Format>(ge::GetPrimaryFormat(shape_and_format.old_format)) ==
       static_cast<ge::Format>(ge::GetPrimaryFormat(shape_and_format.new_format))) {
-    FE_LOGD("Origin format and format is same, no need to transfer shape.");
+    FE_LOGD("Origin format and format is same, no need to transfer shape");
     return SUCCESS;
   }
   if (shape_and_format.old_shape.IsUnknownDimNum()) {
@@ -1413,7 +1413,7 @@ Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tili
   if (!op_desc->HasAttr(kMixDynamicRatio)) {
     return SUCCESS;
   }
-  FE_LOGD("Update mix ratio attr by tilingKey.");
+  FE_LOGD("Update mix ratio attr by tilingKey");
   ge::GeAttrValue::NAMED_ATTRS tiling_with_ratio;
   if (!ge::AttrUtils::GetNamedAttrs(op_desc, kDynRatioAttr, tiling_with_ratio)) {
     FE_LOGE("Mix ratio attr mix_tiling_with_ratio_attr not found.");
@@ -1428,7 +1428,7 @@ Status UpdateMixByTilingKey(const ge::OpDescPtr &op_desc, const RunInfoPtr &tili
   (void)tiling_with_ratio.GetItem(kDynRatioCRatio).GetValue<std::vector<int64_t>>(c_ratio_vec);
   (void)tiling_with_ratio.GetItem(kDynRatioVRatio).GetValue<std::vector<int64_t>>(v_ratio_vec);
   if (c_ratio_vec.size() != v_ratio_vec.size() || v_ratio_vec.size() != all_num || all_num == 0) {
-    FE_LOGE("Mix ratio attr vectors size invalid.");
+    FE_LOGE("Mix ratio attr vectors size invalid");
     return FAILED;
   }
   size_t i = 0;
@@ -1656,11 +1656,11 @@ bool IsSuppoertedFormat(const ge::Format cur_heavy_format, const uint32_t &cur_s
 
   for (size_t i = 0; i < format_len; ++i) {
     if (cur_heavy_format == input_formats[i]) {
-      FE_LOGD("[IsSuppoertedFormat] Heavyformat and subformat check successfully.");
+      FE_LOGD("[IsSuppoertedFormat] Heavyformat and subformat check successfully");
       return true;
     }
   }
-  FE_LOGD("[IsSuppoertedFormat] Format not support.");
+  FE_LOGD("[IsSuppoertedFormat] Format not support");
   return false;
 }
 }  // namespace fe

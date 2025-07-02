@@ -1138,7 +1138,7 @@ void FusionOpComm::SetOriginalNodesOpDescToFusionOp(const vector<ge::NodePtr> &f
       try {
         google::protobuf::TextFormat::PrintToString(op_def_proto, &op_def_str);
       } catch (const std::exception &e) {
-        FE_LOGW("Fail to PrintToString. Message is %s.", e.what());
+        FE_LOGW("Fail to PrintToString. Message is %s", e.what());
       }
       original_nodes.push_back(op_def_str);
     } else {
