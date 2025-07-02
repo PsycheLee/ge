@@ -80,7 +80,7 @@ void MockGenerateTask() {
     }
 
     auto op_desc = node.GetOpDesc();
-    op_desc->SetOpKernelLibName("AIcoreEngine");
+    op_desc->SetOpKernelLibName("AiCoreLib");
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;
@@ -2798,12 +2798,14 @@ class MockIoMemReuse {
     //ge_env.Reset()
     // ge_env.Install(FakeOp(ADD).InfoStoreAndBuilder("AIcoreEngine").InferShape(infer_fun));
     auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+    auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
     ge_env.Reset()
          .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeEngine("AIcoreEngine")
          .KernelInfoStore("AiCoreLib")
          .GraphOptimizer("AIcoreEngine")
-         .KernelBuilder(ops_kernel_builder))
+         .KernelBuilder(ops_kernel_builder)
+         .KernelBuilder(aicore_engine_builder))
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -3374,12 +3376,14 @@ class MockMulInfoShape {
 
     auto ge_env = GeRunningEnvFaker();
     auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+    auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
     ge_env.Reset()
          .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeEngine("AIcoreEngine")
          .KernelInfoStore("AiCoreLib")
          .GraphOptimizer("AIcoreEngine")
-         .KernelBuilder(ops_kernel_builder))
+         .KernelBuilder(ops_kernel_builder)
+         .KernelBuilder(aicore_engine_builder))
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -4287,6 +4291,7 @@ TEST_F(FmMemoryRefreshTest, data_reuse_ok_when_data_changed_and_multiple_executi
 TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_aicpu_op_single_execution) {
   MockForGenerateTask("RTSLib", GenerateTaskForMemCopyAync);
   MockForGenerateTask("AicpuLib", GenerateTaskForAicpu);
+  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
 
   const char_t * const kEnvValue = "SET_CAPA_VALUE";
@@ -7362,6 +7367,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   ASSERT_NE(p2p_fixed_feature_size, 0U);
   ASSERT_NE(hbm_fixed_feature_size, 0U);
 
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   std::vector<ge::Tensor> inputs;
   std::vector<ge::Tensor> outputs;
   ConstructInputOutputTensor(inputs, outputs, 4);
@@ -7387,7 +7393,6 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   runtime_stub.GetSlogStub().Clear();
   rtStream_t stream = (rtStream_t)0x1;
-  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
@@ -7429,6 +7434,7 @@ TEST_F(FmMemoryRefreshTest, GeMallocFixedMemoryForExecute_ExternalAllocator_Succ
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   runtime_stub.Clear();
 }
 
@@ -7550,6 +7556,7 @@ TEST_F(FmMemoryRefreshTest, GeNotMallocFixedMemory_UserUpdateFeatureMemory) {
   EXPECT_TRUE(find_log > 0);
   dlog_setlevel(GE_MODULE_NAME, 3, 0);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
   runtime_stub.Clear();
 }
 

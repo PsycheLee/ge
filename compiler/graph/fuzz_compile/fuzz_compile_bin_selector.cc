@@ -199,37 +199,18 @@ Status FuzzCompileBinSelector::DoGenerateTask(const NodePtr &node_ptr, std::vect
     }
   });
 
-  rtStream_t stream = nullptr;
-  auto ret = rtStreamCreate(&stream, 0);
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "Call rt api failed, ret: 0x%X", ret);
-    GE_CHK_RT(rtModelDestroy(rt_model));
-    return RT_FAILED;
-  }
-  GE_MAKE_GUARD_RTSTREAM(stream);
-
-  ret = rtModelBindStream(rt_model, stream, 0);
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "Call rt api failed, ret: 0x%X", ret);
-    GE_CHK_RT(rtModelDestroy(rt_model));
-    return RT_FAILED;
-  }
-
   RunContext run_ctx;
-  run_ctx.stream = stream;
   run_ctx.model = rt_model;
-  run_ctx.graphStreamList.emplace_back(stream);
   run_ctx.weightMemBase = PtrToPtr<void, uint8_t>(ValueToPtr(kWeightBase));
   run_ctx.dataMemBase = PtrToPtr<void, uint8_t>(ValueToPtr(kWeightBase));
   run_ctx.weightMemSize = kFakeSize;
   run_ctx.dataMemSize = kFakeSize;
 
+  Status ret = SUCCESS;
   {
     const std::lock_guard<std::mutex> lk(gen_task_mutex_);
     ret = OpsKernelBuilderManager::Instance().GenerateTask(*node_ptr, run_ctx, task_defs);
   }
-
-  GE_CHK_RT(rtModelUnbindStream(rt_model, stream));
   return ret;
 }
 }  // namespace hybrid

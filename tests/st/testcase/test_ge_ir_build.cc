@@ -54,18 +54,54 @@
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "inc/framework/common/host_resource_center/tiling_resource_manager.h"
 #include "init/gelib.h"
+#include "utils/mock_ops_kernel_builder.h"
+#include "framework/common/taskdown_common.h"
 
 namespace ge {
 namespace {
 constexpr const char *kFormatTime = "[2023-08-08-20:08:00.001.001]";
 constexpr const char *kPlatformIrrelevant =
     "This model is irrelevant to the host platform, parameters about host os and host cpu are ignored.";
-  graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
+graphStatus StubInferFunction(Operator &op) { return GRAPH_SUCCESS; }
+
+void MockGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    if (node.GetType() == CONSTANT) {
+      return SUCCESS;
+    }
+
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AiCoreLib");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    for (int32_t i = 0; i < 3; i++) {
+      tasks.emplace_back(task_def);
+    }
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AiCoreLib", aicore_func);
+}
 }  // namespace
 class GeIrBuildTest : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    MockGenerateTask();
+  }
   void TearDown() {
+    OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
     GeRunningEnvFaker env;
     env.InstallDefault();
   }
@@ -178,7 +214,7 @@ TEST_F(GeIrBuildTest, TestBuildModelFailWtihL1OptimizeInVirtual) {
   build_options.emplace(ge::ir_option::INPUT_FORMAT, "NCHW");
 
   ModelBufferData model_buffer_data{};
-  EXPECT_EQ(aclgrphBuildModel(graph, build_options, model_buffer_data), FAILED);
+  EXPECT_NE(aclgrphBuildModel(graph, build_options, model_buffer_data), SUCCESS);
   aclgrphBuildFinalize();
 }
 

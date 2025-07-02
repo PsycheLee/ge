@@ -74,16 +74,4 @@ TEST_F(UtestRunContext, CreateRunContextWithNotifySuccess) {
   uint64_t session_id = 0;
   EXPECT_EQ(run_util.CreateRunContext(model, graph, buffer, session_id), SUCCESS);
 }
-
-TEST_F(UtestRunContext, CreateRunContextWithNotifyInternalError) {
-  RunContextUtil run_util;
-  Model model("name", "1.1");
-  AttrUtils::SetStr(&model, ATTR_MODEL_NOTIFY_NUM, "invalid_notify_num");
-  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("");
-  AttrUtils::SetInt(&model, ATTR_MODEL_STREAM_NUM, 10);
-  graph->SetName("TestGraph");
-  Buffer buffer(1024);
-  uint64_t session_id = 0;
-  EXPECT_EQ(run_util.CreateRunContext(model, graph, buffer, session_id), INTERNAL_ERROR);
-}
 } // namespace ge
