@@ -60,7 +60,7 @@ Status ConvEstimator::GetConvCycle(PlatFormInfos &platform_info,
 Status ConvEstimator::EstimateTime(PlatFormInfos &platform_info, const ge::OpDesc &op_desc,
                                    uint64_t &exec_time) {
   auto weight = op_desc.MutableInputDesc(kWeightIndex);
-  if (weight == nullptr) { FE_LOGD("weight is nullptr"); return FAILED; }
+  if (weight == nullptr) { FE_LOGD("weight is nullptr."); return FAILED; }
   auto weight_format = static_cast<ge::Format>(ge::GetPrimaryFormat(weight->GetFormat()));
   if (weight_format != ge::FORMAT_FRACTAL_Z) {
     FE_LOGD("Do not support weight format %d of node %s.", weight_format, op_desc.GetName().c_str());
@@ -68,7 +68,7 @@ Status ConvEstimator::EstimateTime(PlatFormInfos &platform_info, const ge::OpDes
   }
 
   auto fm = op_desc.MutableInputDesc(kFmIndex);
-  if (fm == nullptr) { FE_LOGD("fm is nullptr"); return FAILED; }
+  if (fm == nullptr) { FE_LOGD("fm is nullptr."); return FAILED; }
   ge::Format fm_format = fm->GetFormat();
   const ge::GeShape &fm_shape = fm->GetShape();
 

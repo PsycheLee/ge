@@ -105,7 +105,7 @@ Status TbeJsonFileParseImpl::ParseTvmKernelList(std::string &kernel_list_first) 
     kernel_list_first = first_name.get<std::string>();
     FE_LOGI("kernel list first node name is %s.", kernel_list_first.c_str());
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("ParseTvmKernelList get kernelName Exception:%s.", e.what());
+    FE_LOGE("ParseTvmKernelList get kernelName Exception:%s", e.what());
   }
   return SUCCESS;
 }
@@ -157,7 +157,7 @@ Status TbeJsonFileParseImpl::ParseTvmWorkSpace(vector<int64_t> &tvm_workspace_si
       }
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the workspace failed, exception:%s.", e.what());
+    FE_LOGE("get the workspace failed, exception:%s", e.what());
     return FAILED;
   }
 
@@ -207,7 +207,7 @@ Status TbeJsonFileParseImpl::ParseTvmParameters(std::vector<int64_t> &parameters
       }
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the parameters failed, exception:%s.", e.what());
+    FE_LOGE("get the parameters failed, exception:%s", e.what());
     return FAILED;
   }
 
@@ -291,7 +291,7 @@ Status TbeJsonFileParseImpl::ParseGlobleWorkspaceStatus(KeyGlobalWorkspaceSpecWo
       return FAILED;
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] get the %s failed, exception:%s.",
+    FE_LOGE("[SubGraphOpt][Compile][ParseGlobalWorkspaceStatus] get the %s failed, exception:%s",
             kKeyGlobalWorkspace, e.what());
     return FAILED;
   }
@@ -344,7 +344,7 @@ Status TbeJsonFileParseImpl::ParseTvmJsonList(std::vector<KeyJsonList> &json_lis
   try {
     json_handle_.at(kKeyJsonList).get_to(json_list);
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("[SubGraphOpt][ParseJson][ParseTvmJsonList] get jsonList failed, exception:%s.", e.what());
+    FE_LOGE("[SubGraphOpt][ParseJson][ParseTvmJsonList] get jsonList failed, exception:%s", e.what());
     return FAILED;
   }
   return SUCCESS;
@@ -557,7 +557,7 @@ Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_
       return FAILED;
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the workspace failed, exception:%s.", e.what());
+    FE_LOGE("get the workspace failed, exception:%s", e.what());
     return FAILED;
   }
   return SUCCESS;

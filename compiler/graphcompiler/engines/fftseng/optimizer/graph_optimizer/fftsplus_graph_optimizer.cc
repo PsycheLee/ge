@@ -501,7 +501,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   string err_msg;
   auto sgt_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    FFTS_LOGE("Build graph not success. status is %d, err_msg is %s.", status, err_msg.c_str());
+    FFTS_LOGE("Build graph not success. status is %d, err_msg is %s", status, err_msg.c_str());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(sgt_graph);

@@ -142,7 +142,7 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
       op_content_map_.emplace(std::make_pair(op_type, op_content));
     }
   } catch (const std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Fail to conv file[%s] to Json. Error message is %s.",
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Fail to conv file[%s] to Json. Error message is %s",
                     json_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }

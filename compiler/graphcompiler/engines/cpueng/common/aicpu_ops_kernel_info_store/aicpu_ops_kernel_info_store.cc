@@ -23,6 +23,9 @@ using namespace std;
 using namespace ge;
 namespace {
 std::mutex g_cust_mutex;
+constexpr uint32_t kStridedSliceGradInputIndex1 = 1U;
+constexpr uint32_t kStridedSliceGradInputIndex2 = 2U;
+constexpr uint32_t kStridedSliceGradInputIndex3 = 3U;
 }
 
 namespace aicpu {
@@ -164,8 +167,13 @@ bool AicpuOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc_ptr,
   const map<string, string> data_types = op_full_info.inOutDataType;
   const map<string, string> in_out_real_name = op_full_info.inOutRealName;
   const string transdata_op_type = "TransData";
+  const string stridedslicegrad_op_type = "StridedSliceGrad";
   if (op_type == transdata_op_type) {
     AICPU_IF_BOOL_EXEC(!(CheckTransDataSupported(op_desc_ptr, data_types, unsupported_reason)),
+                       AICPUE_LOG_RUN_INFO("Check not supported, op[%s].", op_type.c_str());
+                       return false)
+  } else if ((op_type == stridedslicegrad_op_type) && (engine_name_ == kTfEngine)) {
+    AICPU_IF_BOOL_EXEC(!(CheckStridedSliceGradSupported(op_desc_ptr, unsupported_reason)),
                        AICPUE_LOG_RUN_INFO("Check not supported, op[%s].", op_type.c_str());
                        return false)
   }
@@ -188,6 +196,24 @@ bool AicpuOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc_ptr,
         return false)
   }
   return true;
+}
+
+bool AicpuOpsKernelInfoStore::CheckStridedSliceGradSupported(const OpDescPtr &op_desc_ptr,
+                                                             string &unsupported_reason) const {
+  AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, false);
+
+  auto begin_data_type = op_desc_ptr->GetInputDescPtr(kStridedSliceGradInputIndex1)->GetDataType();
+  auto end_data_type = op_desc_ptr->GetInputDescPtr(kStridedSliceGradInputIndex2)->GetDataType();
+  auto strides_data_type = op_desc_ptr->GetInputDescPtr(kStridedSliceGradInputIndex3)->GetDataType();
+  if ((begin_data_type == end_data_type) && (begin_data_type == strides_data_type) &&
+      (end_data_type == strides_data_type)) {
+    return true;
+  }
+
+  unsupported_reason = Stringcat("StridedSliceGrad op, data type is not the same. "
+      "begin ", begin_data_type, " end ", end_data_type, " strides ", strides_data_type);
+  AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
+  return false;
 }
 
 bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_ptr,

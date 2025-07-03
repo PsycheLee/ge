@@ -62,7 +62,7 @@ Status BinaryKernelInfo::Initialize(const std::string &config_file_path) {
       }
     }
   } catch (const std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadBinaryOpJsonFile] Fail to conv file[%s] to Json. Error message is %s.",
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadBinaryOpJsonFile] Fail to conv file[%s] to Json. Error message is %s",
                     config_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }

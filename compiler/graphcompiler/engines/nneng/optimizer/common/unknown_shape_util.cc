@@ -142,7 +142,7 @@ Status CalcShapeRange(const ge::OpDescPtr &op_desc, const ge::Format &final_form
 bool IsShapeGeneralizedMode() {
   std::string shape_generalized_str;
   if (ge::GetContext().GetOption("ge.shape_generalized", shape_generalized_str) != ge::GRAPH_SUCCESS) {
-    FE_LOGD("[SubGraphOpt][Compile]There is no shape_generalized flag in ge options.");
+    FE_LOGD("[SubGraphOpt][Compile]There is no shape_generalized flag in ge options");
     return false;
   }
 
@@ -158,7 +158,7 @@ bool IsShapeGeneralizedMode() {
 bool IsFuzzBuild() {
   std::string build_mode;
   if (ge::GetContext().GetOption(ge::SHAPE_GENERALIZED_BUILD_MODE, build_mode) != ge::GRAPH_SUCCESS) {
-    FE_LOGD("[SubGraphOpt][Compile]There is no fuzz_build flag in ge options.");
+    FE_LOGD("[SubGraphOpt][Compile]There is no fuzz_build flag in ge options");
     return false;
   }
 
