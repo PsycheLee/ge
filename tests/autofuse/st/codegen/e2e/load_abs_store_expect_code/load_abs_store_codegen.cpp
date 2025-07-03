@@ -58,7 +58,11 @@ TEST_F(LoadAbsStoreTest, LoadAbsStoreCodegen) {
     fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
     InitScheduleResultsByImplGraphs(test_impl_graphs, fused_schedule_result);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(fused_schedule_result, result),0);
+    std::map<std::string, std::string> shape_info;
+    shape_info.insert(std::make_pair("s0","GetDimValueFromGraphInputData(0, 0);"));
+    shape_info.insert(std::make_pair("s1","GetDimValueFromGraphInputData(0, 1);"));
+    shape_info.insert(std::make_pair("s2","GetDimValueFromGraphInputData(1, 0);"));
+    EXPECT_EQ(codegen.Generate(shape_info, fused_schedule_result, result),0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
