@@ -560,6 +560,9 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
   uint32_t user_graph_id = 0u;
   auto graph = JitShareGraph::AllNormalNodes({1, 2, 3, 4});
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  auto relu1 = compute_graph->FindNode("Relu_1");
+  std::vector<std::pair<ge::NodePtr, int32_t>> output_nodes{{relu1, 0}};
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
   const std::map<std::string, std::string> options;
   EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
   
@@ -604,6 +607,7 @@ TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_in
 
   gert_inputs.clear();
   gert_outputs.clear();
+  inner_session.UnregisterExternalAllocator(new_stream);
   EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
 
   EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);

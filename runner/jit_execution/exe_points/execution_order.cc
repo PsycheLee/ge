@@ -122,6 +122,30 @@ Status ExecutionOrder::ConstructInputTensors(const ComputeGraphPtr &compute_grap
   for (const auto &input : inputs_temp) {
     graph_inputs_.emplace_back(TensorAdapter::AsTensor(input));
   }
+  GE_ASSERT_SUCCESS(NormalizeOutputs(compute_graph));
+  return SUCCESS;
+}
+
+Status ExecutionOrder::NormalizeOutputs(const ComputeGraphPtr &compute_graph) const {
+  std::vector<GeTensor> outputs_temp;
+  for (const auto &output_info : compute_graph->GetGraphOutNodesInfo()) {
+    GE_ASSERT_NOTNULL(output_info.first);
+    GE_ASSERT_NOTNULL(output_info.first->GetOpDesc());
+    const auto &tensor_desc = output_info.first->GetOpDesc()->GetOutputDesc(static_cast<uint32_t>(output_info.second));
+    GeTensor output_temp(tensor_desc);
+    auto normalized_output = TensorAdapter::NormalizeGeTensor(output_temp);
+    GELOGD("Normalize graph %s output %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+           ge::TypeUtils::FormatToSerialString(output_temp.GetTensorDesc().GetFormat()).c_str(),
+           output_temp.GetTensorDesc().GetShape().ToString().c_str(),
+           ge::TypeUtils::FormatToSerialString(normalized_output.MutableTensorDesc().GetFormat()).c_str(),
+           normalized_output.MutableTensorDesc().GetShape().ToString().c_str(),
+           PtrToValue(normalized_output.GetData().GetData()),
+           normalized_output.GetData().GetSize());
+    GE_ASSERT_SUCCESS(output_info.first->GetOpDesc()->UpdateOutputDesc(static_cast<uint32_t>(output_info.second),
+        normalized_output.MutableTensorDesc()),
+        "Update output desc size failed for op:%s(%s) index:0 ",
+        output_info.first->GetOpDesc()->GetName().c_str(), output_info.first->GetOpDesc()->GetType().c_str());
+  }
   return SUCCESS;
 }
 

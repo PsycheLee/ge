@@ -77,11 +77,14 @@ class JitExecutor {
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
   Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
                                      const std::vector<gert::Tensor> &inputs,
-                                     std::vector<gert::Tensor> &outputs, ExecutionPoint *ep);
+                                     std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
+                                     bool need_malloc_output = false);
   Status ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t stream,
                            std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
-                           ExecutionPoint *&ep);
-  bool TryExecuteWithoutProcess(UserGraphExecution &task);
+                           ExecutionPoint *&ep, bool need_malloc_output);
+  Status TryExecuteWithoutProcess(UserGraphExecution &task);
+  Status MallocOutputsForStatic(uint32_t guarded_ep_instance_id, const GuardedExecutionPoint *gep,
+                                std::vector<gert::Tensor> &outputs);
  private:
   InnerSession &inner_session_;
   UserGraphExecutionQueue &task_queue_;
@@ -93,6 +96,7 @@ class JitExecutor {
   std::shared_ptr<ge::Allocator> device_allocator_;
   int32_t device_id_{-1};
   std::vector<uint32_t> compiled_ge_graph_id_;
+  std::shared_ptr<ge::Allocator> external_allocator_{nullptr};
 };
 }  // namespace ge
 

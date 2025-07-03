@@ -26,7 +26,7 @@ GuardedExecutionPoint *GuardCheckCache::FindGuardedExecutionPoint(const std::vec
   for (auto &item : cache_models_) {
     auto result = item->Match(input_tensor);
     if (result) {
-      GELOGI("Get EP[%ld] hint GEP(%lu) and priority is (%lu)", ep_id, item->GetCompiledGraphId(),
+      GELOGI("Get EP[%ld] hint GEP(%u) and priority is (%u)", ep_id, item->GetCompiledGraphId(),
              item->GetPriority());
       item->SetPriority(item->GetPriority() + 1);
       return item.get();
