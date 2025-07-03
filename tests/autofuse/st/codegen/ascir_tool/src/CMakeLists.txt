@@ -21,10 +21,12 @@ else()
 endif()
 
 set(INCLUDE_BASE_DIR "${ASCEND_PATH}/include")
+set(JSON_DIR "${ASCEND_PATH}/opensdk/opensdk/json/include")
 message("include dir: ${INCLUDE_BASE_DIR}")
 include_directories(
     ${INCLUDE_BASE_DIR}
     ${INCLUDE_BASE_DIR}/aclnn
+    ${JSON_DIR}
 )
 
 target_link_libraries(fused_graph_test PRIVATE

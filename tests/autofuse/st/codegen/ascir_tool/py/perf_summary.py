@@ -3,7 +3,7 @@ import glob
 import pandas as pd
 
 # 定义路径模式
-path_pattern = './output/PROF_*/mindstudio_profiler_output/op_summary*.csv'
+path_pattern = './out/PROF_*/mindstudio_profiler_output/op_summary*.csv'
 
 # 查找所有匹配的csv文件
 csv_files = glob.glob(path_pattern)
@@ -27,7 +27,7 @@ for csv_file in csv_files:
     all_data = pd.concat([all_data, df], ignore_index=True)
 
 # 检查当前目录下是否存在perf_result.csv
-output_file = './output/perf_result.csv'
+output_file = './out/perf_result.csv'
 if os.path.exists(output_file):
     # 如果存在，读取现有数据并追加新数据
     existing_data = pd.read_csv(output_file)
@@ -37,4 +37,4 @@ else:
     # 如果不存在，创建新的perf_result.csv并写入数据
     all_data.to_csv(output_file, index=False)
 
-print(f"Detailed performance results has been written to output/perf_result.csv")
+print(f"Detailed performance results has been written to out/perf_result.csv")

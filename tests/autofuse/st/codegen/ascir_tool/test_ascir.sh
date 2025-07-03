@@ -157,11 +157,11 @@ run_test_case() {
     export ASCEND_GLOBAL_LOG_LEVEL=3
     export ASCEND_SLOG_PRINT_TO_STDOUT=1
     cd ${SCRIPT_DIR}
-    rm -rf output/Output_*.bin
+    rm -rf out/Output_*.bin
     if [ "$ENABLE_PROF" == "1" ]; then
-        msprof --application="src/build/bin/fused_graph_test ${config_file}" --task-time=on --ai-core=on --output=output
+        msprof --application="src/build/bin/fused_graph_test ${config_file}" --task-time=on --ai-core=on --output=out
     elif [ "$ENABLE_MODEL" == "1" ]; then
-        msopprof simulator --application="src/build/bin/fused_graph_test ${config_file}" --output=output
+        msopprof simulator --application="src/build/bin/fused_graph_test ${config_file}" --output=out
     else
         src/build/bin/fused_graph_test ${config_file}
     fi
@@ -172,14 +172,14 @@ run_test_case() {
     echo "################# end to launch kernel."
 
     # 5. compare
-    echo "################# output to ${SCRIPT_DIR}/output, begin to compare"
+    echo "################# output to ${SCRIPT_DIR}/out, begin to compare"
     output_type_array=(${output_type//,/ })
-    python3 output/verify_result.py output/Output_0.bin output/golden.bin ${testcase} ${output_type_array[0]}
-    if [ -f "output/Output_1.bin" ]; then
-        python3 output/verify_result.py output/Output_1.bin output/golden_1.bin ${testcase} ${output_type_array[1]}
+    python3 out/verify_result.py out/Output_0.bin out/golden.bin ${testcase} ${output_type_array[0]}
+    if [ -f "out/Output_1.bin" ]; then
+        python3 out/verify_result.py out/Output_1.bin out/golden_1.bin ${testcase} ${output_type_array[1]}
     fi
-    if [ -f "output/Output_2.bin" ]; then
-        python3 output/verify_result.py output/Output_2.bin output/golden_2.bin ${testcase} ${output_type_array[2]}
+    if [ -f "out/Output_2.bin" ]; then
+        python3 out/verify_result.py out/Output_2.bin out/golden_2.bin ${testcase} ${output_type_array[2]}
     fi
     if [ "$ENABLE_PROF" == "1" ]; then
         python3 py/perf_summary.py
@@ -191,7 +191,7 @@ run_test_case() {
 
 test_mode_0() {
     clear
-    rm -rf output/*.bin output/P*
+    rm -rf out/*.bin out/P*
     if [ -n "$CASE" ]; then
         echo "you select testcase: $CASE"
         org_graph_file="${SCRIPT_DIR}/py/input_ascir.py"
@@ -200,6 +200,8 @@ test_mode_0() {
         graph_file="${SCRIPT_DIR}/testcase/${CASE}/input_ascir.py"
         testcase="${CASE}"
         run_test_case
+        cp ${SCRIPT_DIR}/testcase/${CASE}/ascir.json ${SCRIPT_DIR}/config/
+        cp ${SCRIPT_DIR}/testcase/${CASE}/gen_input.py ${SCRIPT_DIR}/input/
     elif [ -n "$TEST_CASE_PATH" ]; then
         echo "testcase path: $TEST_CASE_PATH"
         org_graph_file="${SCRIPT_DIR}/py/input_ascir.py"
@@ -208,6 +210,8 @@ test_mode_0() {
         graph_file="${TEST_CASE_PATH}/input_ascir.py"
         testcase=$(basename $TEST_CASE_PATH)
         run_test_case
+        cp ${TEST_CASE_PATH}/ascir.json ${SCRIPT_DIR}/config/
+        cp ${TEST_CASE_PATH}/gen_input.py ${SCRIPT_DIR}/input/
     fi
 }
 
@@ -256,11 +260,11 @@ test_mode_1() {
     export ASCEND_GLOBAL_LOG_LEVEL=3
     export ASCEND_SLOG_PRINT_TO_STDOUT=1
     cd ${SCRIPT_DIR}
-    rm -rf output/Output_*.bin
+    rm -rf out/Output_*.bin
     if [ "$ENABLE_PROF" == "1" ]; then
-        msprof --application="src/build/bin/fused_graph_test ${config_file}" --output=output
+        msprof --application="src/build/bin/fused_graph_test ${config_file}" --output=out
     elif [ "$ENABLE_MODEL" == "1" ]; then
-        msopprof simulator --application="src/build/bin/fused_graph_test ${config_file}" --output=output
+        msopprof simulator --application="src/build/bin/fused_graph_test ${config_file}" --output=out
     else
         src/build/bin/fused_graph_test ${config_file}
     fi
@@ -271,14 +275,14 @@ test_mode_1() {
     echo "################# end to launch kernel."
 
     # 5. compare
-    echo "################# output to ${SCRIPT_DIR}/output, begin to compare"
+    echo "################# output to ${SCRIPT_DIR}/out, begin to compare"
     output_type_array=(${output_type//,/ })
-    python3 output/verify_result.py output/Output_0.bin output/golden.bin case_nogen ${output_type_array[0]}
-    if [ -f "output/Output_1.bin" ]; then
-        python3 output/verify_result.py output/Output_1.bin output/golden_1.bin case_nogen ${output_type_array[1]}
+    python3 out/verify_result.py out/Output_0.bin out/golden.bin case_nogen ${output_type_array[0]}
+    if [ -f "out/Output_1.bin" ]; then
+        python3 out/verify_result.py out/Output_1.bin out/golden_1.bin case_nogen ${output_type_array[1]}
     fi
-    if [ -f "output/Output_2.bin" ]; then
-        python3 output/verify_result.py output/Output_2.bin output/golden_2.bin case_nogen ${output_type_array[2]}
+    if [ -f "out/Output_2.bin" ]; then
+        python3 out/verify_result.py out/Output_2.bin out/golden_2.bin case_nogen ${output_type_array[2]}
     fi
     if [ "$ENABLE_PROF" == "1" ]; then
         python3 py/perf_summary.py

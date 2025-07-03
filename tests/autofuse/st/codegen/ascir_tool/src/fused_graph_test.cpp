@@ -1,7 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
-#include <nlohmann/json.hpp>
+#include "nlohmann/json.hpp"
 #include <cstdlib>
 
 #include "acl/acl_prof.h"
@@ -380,7 +380,7 @@ int32_t AutofuseKernelInfo::Distribute(uint64_t *tiling_data) {
     std::vector<int8_t> result_data(output_size, 0);
     ret = aclrtMemcpy(result_data.data(), result_data.size() * sizeof(result_data[0]),
                       output_addr_[i], output_size, ACL_MEMCPY_DEVICE_TO_HOST);
-    auto file_path = "output/Output_" + std::to_string(i) + ".bin";
+    auto file_path = "out/Output_" + std::to_string(i) + ".bin";
     SaveBinToFile(file_path, (void *)result_data.data(), output_size);
   }
 

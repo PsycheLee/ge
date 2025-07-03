@@ -1,7 +1,8 @@
 # 根据自己情况适配
-export ASCEND_CUSTOM_PATH=/home/zgj/Ascend/latest/
+export ASCEND_CUSTOM_PATH=/npu/l00445275/test/autofuse/Ascend/latest
+export ASCEND_TOOLKIT_HOME=/npu/l00445275/test/autofuse/Ascend/latest
 # for model
-export MIND_STUDIO_TOOLKIT_PATH=/home/zgj/Ascend/8.1.RC1.B010
+export MIND_STUDIO_TOOLKIT_PATH=/npu/l00445275/test/autofuse/Ascend/8.1.RC1.B010
 
 export ASCEND_AICPU_PATH=$ASCEND_CUSTOM_PATH
 export ASCEND_HOME_PATH=$ASCEND_CUSTOM_PATH
