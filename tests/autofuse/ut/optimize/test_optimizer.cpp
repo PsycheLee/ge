@@ -2240,6 +2240,108 @@ TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 3UL);
 }
 
+void ConstructReduceGraphWithMultiOutputs(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto z0 = graph.CreateAxis("z0", s0 * s1 * s2);
+  auto z1 = graph.CreateAxis("z1", s3);
+
+  auto axis = {z0.id, z1.id};
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT16;
+  arg4_1.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = axis;
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT16;
+  *b0_load.y.axis = axis;
+  *b0_load.y.repeats = {s0 * s1 * s2, s3};
+  *b0_load.y.strides = {s3, One};
+
+  Exp b1_exp("b1_exp");
+  b1_exp.x = b0_load.y;
+  b1_exp.attr.sched.axis = axis;
+  b1_exp.attr.api.compute_type = ComputeType::kComputeElewise;
+  b1_exp.attr.api.type = ge::ApiType::kAPITypeCompute;
+  b1_exp.y.dtype = ge::DT_FLOAT16;
+  *b1_exp.y.axis = axis;
+  *b1_exp.y.repeats = {s0 * s1 * s2, s3};
+  *b1_exp.y.strides = {s3, One};
+
+  Store b1_store("b1_store");
+  b1_store.x = b1_exp.y;
+  b1_store.attr.sched.axis = axis;
+  b1_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b1_store.y.dtype = ge::DT_FLOAT16;
+  *b1_store.y.axis = axis;
+  *b1_store.y.repeats = {s0 * s1 * s2, s3};
+  *b1_store.y.strides = {s3, One};
+
+  Output buf1("buf1");
+  buf1.x = b1_store.y;
+  buf1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf1.y.dtype = ge::DT_FLOAT;
+  buf1.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = b1_exp.y;
+  b0_max.attr.sched.axis = axis;
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT16;
+  *b0_max.y.axis = axis;
+  *b0_max.y.repeats = {s0 * s1 * s2, s3};
+  *b0_max.y.strides = {One, Zero};
+
+  Store b0_store("b0_store");
+  b0_store.x = b0_max.y;
+  b0_store.attr.sched.axis = axis;
+  b0_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b0_store.y.dtype = ge::DT_FLOAT16;
+  *b0_store.y.axis = axis;
+  *b0_store.y.repeats = {s0 * s1 * s2, s3};
+  *b0_store.y.strides = {s3, One};
+
+  Output buf0("buf0");
+  buf0.x = b0_store.y;
+  buf0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf0.y.dtype = ge::DT_FLOAT;
+  buf0.ir_attr.SetIndex(1);
+}
+
+TEST_F(TestOptimizer, ReduceTaskGenerate) {
+  ge::AscGraph graph("ReduceGraph");
+  ConstructReduceGraphWithMultiOutputs(graph);
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  std::vector<optimize::ScheduleTask> schedule_tasks;
+  optimize::OptimizerOptions options{optimize::GraphType::kAscGraph};
+  Status res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks, options);
+  ASSERT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(schedule_tasks.size(), 3UL);
+  int64_t ir_idx = -1;
+  for (auto &task : schedule_tasks) {
+    if (task.reduce_type == optimize::ReduceTemplateType::kRCore) {
+      ASSERT_EQ(task.grouped_graphs.size(), 2UL);
+      for (const auto &node : task.grouped_graphs[1].GetAllNodes()) {
+        if (IsOps<Output>(node)) {
+          auto ir_attr = node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+          ir_attr->GetIndex(ir_idx);
+        }
+      }
+    }
+  }
+  EXPECT_EQ(ir_idx, 1);
+}
+
 TEST_F(TestOptimizer, MergeAxesElewiseOnly) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");

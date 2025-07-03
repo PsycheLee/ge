@@ -694,12 +694,19 @@ Status RMulticorePhase2Graph::CompletePhase2GraphPost(ReduceType &phase2graph_re
   GE_ASSERT_NOTNULL(store_node);
   CompleteNodeAttr(store_node, false, store_input_node->outputs[0].attr.dtype);
 
-  const std::shared_ptr<ge::Node> store_output_node = store_input_node->GetOutNodes().at(0UL)->GetOutNodes().at(0UL);
+  const auto store_output_node =
+      std::dynamic_pointer_cast<ge::AscNode>(store_input_node->GetOutNodes().at(0UL)->GetOutNodes().at(0UL));
+  GE_ASSERT_NOTNULL(store_output_node);
   GE_ASSERT_TRUE(store_output_node->GetType() == "Output" || store_output_node->GetType() == "Workspace");
   if (store_output_node->GetType() == "Output") {
     ge::ascir_op::Output output((phase2graph.GetName() + "_" + store_output_node->GetName() + "_output").c_str());
     output.x = store.y;
-    output.ir_attr.SetIndex(0);
+    GE_ASSERT_NOTNULL(store_output_node->attr.ir_attr);
+    auto ir_attr = store_output_node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+    GE_ASSERT_NOTNULL(ir_attr);
+    int64_t index = -1;
+    GE_ASSERT_SUCCESS(ir_attr->GetIndex(index));
+    output.ir_attr.SetIndex(index);
   } else {
     ge::ascir_op::Workspace workspace(store_output_node->GetName().c_str());
     workspace.x = store.y;
