@@ -4780,95 +4780,59 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   }
 }
 
-TEST_F(OptimizerSt, ConcatTail_SplitConcat) {
+TEST_F(OptimizerSt, ConcatTailDim_SplitConcat) {
   ge::AscGraph graph("concat_last_dim_graph");
 
+  std::vector<std::string> concat_dim_sizes{"412", "1",  "6",  "6",  "6", "6", "16", "16", "33", "16", "32",
+                                            "32",  "s1", "s2", "32", "1", "2", "3",  "16", "1",  "222"};
   auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar(412);
-  auto s2 = graph.CreateSizeVar(16);
-  auto s3 = graph.CreateSizeVar(32);
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1 + s2 + s3);
-
-  std::vector<ge::Expression> input_dims{s1, s2, s3};
-
-  Data x1_op("x1", graph);
-  x1_op.ir_attr.SetIndex(0);
-  Data x2_op("x2", graph);
-  x2_op.ir_attr.SetIndex(1);
-  Data x3_op("x3", graph);
-  x3_op.ir_attr.SetIndex(2);
-
-  Load load_op1("load1");
-  Load load_op2("load2");
-  Load load_op3("load3");
-
-  std::vector<Data> all_data{x1_op, x2_op, x3_op};
-  std::vector<Load> all_load{load_op1, load_op2, load_op3};
-
-  for (size_t i = 0U; i < all_data.size(); ++i) {
-    auto &x_op = all_data[i];
-    auto &load_op = all_load[i];
-    x_op.y.dtype = ge::DT_FLOAT16;
-    load_op.x = x_op.y;
-    load_op.attr.sched.axis = {z0.id, z1.id};
-    load_op.y.dtype = ge::DT_FLOAT16;
-    *load_op.y.axis = {z0.id, z1.id};
-    load_op.y.dtype = ge::DT_FLOAT16;
-    *load_op.y.repeats = {s0, input_dims[i]};
-    *load_op.y.strides = {input_dims[i], ge::ops::One};
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    if (concat_dim_sizes[i][0] == 's') {
+      s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    } else {
+      s_i = graph.CreateSizeVar(std::strtol(concat_dim_sizes[i].c_str(), nullptr, 10));
+    }
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT16;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
   }
 
   ascir_op::Concat concat_op("concat");
-  concat_op.attr.sched.axis = {z0.id, z1.id};
-  concat_op.x = {load_op1.y, load_op2.y, load_op3.y};
+  concat_op.x = outputs;
   concat_op.y.dtype = ge::DT_FLOAT16;
-  *concat_op.y.axis = {z0.id, z1.id};
-  *concat_op.y.repeats = {s0, s1 + s2};
-  *concat_op.y.strides = {s1 + s2, ge::ops::One};
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
 
-  Store store_op("store");
-  store_op.attr.sched.axis = {z0.id, z1.id};
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
 
-  store_op.x = concat_op.y;
-  store_op.y.dtype = ge::DT_FLOAT16;
-  *store_op.y.axis = {z0.id, z1.id};
-  *store_op.y.repeats = {s0, s1 + s2};
-  *store_op.y.strides = {s1 + s2, ge::ops::One};
-  store_op.ir_attr.SetOffset(Symbol(0));
-
-  Output y_op("y");
-  y_op.x = store_op.y;
-  y_op.ir_attr.SetIndex(0);
-
-  ::ascir::FusedScheduledResult fused_scheduled_result;
-  Status res = optimizer.Optimize(graph, fused_scheduled_result);
-  ASSERT_EQ(res, 0);
-  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
-  auto &schedule_result = fused_scheduled_result.node_idx_to_scheduled_results[0][1];
-
-  std::vector<Expression> offsets;
-  std::vector<Expression> expect = {Symbol(0), s1};
-  for (const auto &schedule_group : schedule_result.schedule_groups) {
-    auto &sub_impl_graph = schedule_group.impl_graphs.front();
-    for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
-      if (sub_node->GetType() == "Store") {
-        Expression offset;
-        EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-        offsets.emplace_back(offset);
-      }
-    }
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  std::vector<std::vector<std::string>> results;
+  for (const auto &group : groups) {
+    std::cout << "start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::vector<std::string> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                                  concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
+    results.emplace_back(dims);
   }
-  for (size_t i = 0; i < offsets.size(); ++i) {
-    EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
-  }
-  EXPECT_EQ(fused_scheduled_result.input_nodes.size(), 3);
-  EXPECT_EQ(fused_scheduled_result.output_nodes.size(), 1);
-  EXPECT_EQ(fused_scheduled_result.workspace_nodes.size(), 0);
-  EXPECT_EQ(fused_scheduled_result.input_nodes[0]->GetName(), "x1");
-  EXPECT_EQ(fused_scheduled_result.input_nodes[1]->GetName(), "x2");
-  EXPECT_EQ(fused_scheduled_result.input_nodes[2]->GetName(), "x3");
-  EXPECT_EQ(fused_scheduled_result.output_nodes[0]->GetName(), "y");
+  EXPECT_EQ(results.size(), 7);
+  EXPECT_EQ(results[0], (std::vector<std::string>{"412", "1", "6", "6", "6", "6"}));
+  EXPECT_EQ(results[1], (std::vector<std::string>{"16", "16", "33"}));
+  EXPECT_EQ(results[2], (std::vector<std::string>{"16", "32", "32"}));
+  EXPECT_EQ(results[3], (std::vector<std::string>{"s1"}));
+  EXPECT_EQ(results[4], (std::vector<std::string>{"s2"}));
+  EXPECT_EQ(results[5], (std::vector<std::string>{"32", "1", "2", "3"}));
+  EXPECT_EQ(results[6], (std::vector<std::string>{"16", "1", "222"}));
 }
 
 TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
@@ -4919,8 +4883,7 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
     std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
     results.emplace_back(dims);
   }
-  EXPECT_EQ(results.size(), 16);
-  EXPECT_EQ(results[13], (std::vector<std::string>{"1", "1", "1", "1"}));
-  EXPECT_EQ(results[14], (std::vector<std::string>{"16", "16"}));
-  EXPECT_EQ(results[15], (std::vector<std::string>{"1", "2"}));
+  EXPECT_EQ(results.size(), 11);
+  EXPECT_EQ(results[9], (std::vector<std::string>{"1", "1", "1", "1"}));
+  EXPECT_EQ(results[10], (std::vector<std::string>{"16", "16", "1", "2"}));
 }

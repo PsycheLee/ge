@@ -21,6 +21,7 @@ namespace optimize {
 namespace {
 constexpr uint32_t kMaxInputNum = 48U;
 constexpr int32_t kAlignment = 32;
+constexpr int32_t kMinSizeForSmallTail = kAlignment * 2;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -620,15 +621,15 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     auto new_group_type = GetGroupType(size);
     if (index_start_ == -1) {
       GroupStart(static_cast<int64_t>(i), new_group_type, size);
+      continue;
+    }
+    // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
+    if ((group_type_ != new_group_type) ||
+        ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
+        (i - index_start_ >= kMaxInputNum)) {
+      SubmitGroup(i, size, new_group_type);
     } else {
-      // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
-      if ((group_type_ != new_group_type) ||
-          ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
-          (i - index_start_ > kMaxInputNum)) {
-        SubmitGroup(i, size, new_group_type);
-      } else {
-        UpdateStatus(i, size);
-      }
+      UpdateStatus(i, size);
     }
   }
   if (index_start_ != -1) {
@@ -640,7 +641,8 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
 
 void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
   cur_size_ += size;
-  if ((group_type_ == kGroupTypeSmallTail) && (cur_size_ * dtype_size_ % kAlignment == 0)) {
+  auto total_size = cur_size_ * dtype_size_;
+  if ((group_type_ == kGroupTypeSmallTail) && (total_size % kAlignment == 0) && (total_size >= kMinSizeForSmallTail)) {
     last_aligned_index_ = index;
     last_aligned_size_ = cur_size_;
   }
@@ -653,18 +655,40 @@ void ConcatGroupPartitioner::GroupStart(int64_t index_start, int32_t group_type,
 }
 
 void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
-  // 小尾轴时，因为输出需要跳写且暂时不支持pad, 所以如果ub不对齐，只能退化到默认的Concat实现
-  // 所以此处尽量对齐到32
-  if ((group_type_ == kGroupTypeSmallTail) && ((last_aligned_size_ > 0) && (last_aligned_size_ != cur_size_))) {
-      // 将small tail的先添加，剩下的作为Default
-    ConcatGroup group{static_cast<size_t>(index_start_), last_aligned_index_ + 1, group_type_, last_aligned_size_};
-    groups_.emplace_back(group);
-    group_type_ = kGroupTypeDefault;
-    cur_size_ -= last_aligned_size_;
-    index_start_ = static_cast<int64_t>(last_aligned_index_) + 1;
-  } else {
+  if (group_type_ != kGroupTypeSmallTail) {
     groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
     index_start_ = -1;
+    return;
+  }
+
+  // 小尾轴时，因为输出需要跳写且暂时不支持pad, 所以如果ub不对齐，只能退化到默认的Concat实现
+  // 所以此处尽量对齐到32
+  if (last_aligned_index_ > 0) {
+    // 有足够多的输入组成对齐的小尾轴concat
+    ConcatGroup group{static_cast<size_t>(index_start_), last_aligned_index_ + 1, group_type_, last_aligned_size_};
+    groups_.emplace_back(group);
+    cur_size_ -= last_aligned_size_;
+    if (last_aligned_index_ + 1 != index_end) {
+      // 如果对齐边界后还有剩下的，转为Default
+      index_start_ = static_cast<int64_t>(last_aligned_index_) + 1;
+      group_type_ = kGroupTypeDefault;
+    } else {
+      index_start_ = -1;
+    }
+  } else {
+    // 没有足够多的输入组成对齐的小尾轴concat，则将该group进行拆分
+    if ((!groups_.empty()) && (groups_.back().group_type == kGroupTypeDefault)) {
+      // 可以与前一个group合并
+      if (index_end - groups_.back().start < kMaxInputNum) {
+        // 如果将当前小尾轴的inputs作为default加入到前一个group中后input未达到max, 则pop出来，继续累积
+        index_start_ = static_cast<int64_t>(groups_.back().start);
+        groups_.pop_back();
+      } else {
+        groups_.back().end = groups_.back().start + kMaxInputNum;
+        index_start_ = static_cast<int64_t>(groups_.back().end);
+      }
+    }
+    group_type_ = kGroupTypeDefault;
   }
   last_aligned_index_ = 0;
   last_aligned_size_ = -1;
