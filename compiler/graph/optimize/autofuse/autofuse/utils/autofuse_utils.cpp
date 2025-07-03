@@ -108,7 +108,7 @@ std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name)
       const std::string dump_graph_path_str(dump_graph_path);
       const std::string tmp_path_dir = dump_graph_path_str.empty() ? "" : dump_graph_path_str + "/";
       stream_file_name << tmp_path_dir;
-      stream_file_name << mmGetPid() << "_" << GetContext().DeviceId() << "/";
+      stream_file_name << "pid_" << mmGetPid() << "_" << "deviceid_" << GetContext().DeviceId() << "/";
     } else {
       stream_file_name << "./";
       std::string ascend_work_path;

@@ -56,7 +56,9 @@ inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
     GE_ASSERT_TRUE(op_desc->SetExtAttr("_hashed_extra_param_builder", output));
     GE_ASSERT_TRUE(AttrUtils::SetStr(op_desc, "hashed_extra_param", output));
   }
-  AutofuseUtils::DumpGraphToOnnx(*graph, kPostProcessDir, graph->GetName() + "_serialize_hash");
+  if (copy_graph != nullptr) {
+    AutofuseUtils::DumpGraphToOnnx(*graph, kPostProcessDir, graph->GetName() + "_serialize_hash");
+  }
   return SUCCESS;
 }
 }  // namespace asc_adapt

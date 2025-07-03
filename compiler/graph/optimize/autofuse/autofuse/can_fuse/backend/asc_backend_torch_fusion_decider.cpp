@@ -538,9 +538,6 @@ NodePtr AscBackendTorchFusionDecider::Fuse(const NodePtr &node1, const NodePtr &
   GELOGI("AscBackendGraphFuse: before fuse AscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
          orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  ge::GraphUtils::DumpGEGraphToOnnx(*orgin_graph, orgin_graph->GetName() + "_" + node1->GetName() + "_" +
-                                                      node2->GetName() + "_AscBackend_fuse_before");
-  orgin_graph->Dump();
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   AxisMapInfo map_info;
@@ -558,15 +555,10 @@ NodePtr AscBackendTorchFusionDecider::Fuse(const NodePtr &node1, const NodePtr &
          new_node->GetNamePtr(), new_node->GetType().c_str());
   GELOGD("dump node:%s(%s) asc subgraph merged info:", new_node->GetNamePtr(), new_node->GetType().c_str());
   BackendUtils::DumpAscGraph(new_node);
-  ge::GraphUtils::DumpGEGraphToOnnx(*merged_graph, new_node->GetName() + "_Asc_subgraph_merged");
-  merged_graph->Dump();
 
   GELOGI("AscBackendGraphFuse: after fuse AscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
          orgin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
-  ge::GraphUtils::DumpGEGraphToOnnx(*orgin_graph, orgin_graph->GetName() + "_" + node1->GetName() + "_" +
-                                                      node2->GetName() + "_AscBackend_fuse_after");
-  orgin_graph->Dump();
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
 
