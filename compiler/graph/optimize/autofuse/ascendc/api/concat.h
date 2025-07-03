@@ -795,8 +795,8 @@ struct ConcatTiling {
 
 template<size_t INPUT_NUM>
 struct ConcatTilingAllAligned {
-  int32_t dst_col_size;
-  int32_t src_col_sizes[INPUT_NUM];
+  uint32_t dst_col_size;
+  uint32_t src_col_sizes[INPUT_NUM];
   uint32_t dst_offsets[INPUT_NUM];
 };
 
@@ -1076,6 +1076,7 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
     ConcatDiffDimFirstTranspose(context, tiling, k);
     AscendC::PipeBarrier<PIPE_V>();
     int dim_start = 0;
+    #pragma unroll
     for (int index = 0; index < ConcatContextType::kInputNum; ++index) {
       first_copy_params.blockLen = tiling.src_dim_sizes[index] * kScaleToB16;
       first_copy_params.dstStride = tiling.dst_row_num_unit - first_copy_params.blockLen;

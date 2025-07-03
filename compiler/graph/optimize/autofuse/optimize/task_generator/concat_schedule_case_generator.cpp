@@ -539,14 +539,14 @@ Status ConcatScoreFunctionGenerator::GenerateForUnaligned() {
   }
   auto &output_concat_dim = concat_node_->outputs[0].attr.repeats[concat_dim_];
   ss_ << "  const auto &t = " << tiling_data << ";" << std::endl;
-  ss_ << "  auto stride = " << stride_.Replace(replacements).Str().get() << ";" << std::endl;
+  ss_ << "  auto stride = static_cast<int64_t>(" << stride_.Replace(replacements).Str().get() << ");" << std::endl;
   ss_ << "  if (stride % 32 == 0) { return 1; }" << std::endl;
   ss_ << "  std::vector<int64_t> concat_dims;" << std::endl;
   ss_ << "  concat_dims.reserve(" << num_inputs_ << ");" << std::endl;
   for (size_t i = 0U; i < num_inputs_; ++i) {
-    ss_ << "  concat_dims.emplace_back("
+    ss_ << "  concat_dims.emplace_back(static_cast<int64_t>("
         << concat_node_->inputs[i].attr.repeats[concat_dim_].Replace(replacements).Str().get()
-        << ");" << std::endl;
+        << "));" << std::endl;
   }
   ss_ << "  size_t num_unaligned = 0U;" << std::endl;
   ss_ << "  size_t max_unaligned = static_cast<int64_t>(std::ceil(static_cast<double>(";
