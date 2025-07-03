@@ -41,7 +41,7 @@ class LoweringResultAttrs : public ge::AttrGroupsBase {
 
   std::unique_ptr<AttrGroupsBase> Clone() override {
     // do nothing as can not serialize/deserialize
-    return std::unique_ptr<LoweringResultAttrs>(new (std::nothrow) LoweringResultAttrs);
+    return std::make_unique<LoweringResultAttrs>();
   }
 
  private:
@@ -49,30 +49,30 @@ class LoweringResultAttrs : public ge::AttrGroupsBase {
 };
 
 KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst) {
-  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
-    GELOGW("The output node is null.");
-    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
-  }
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
   auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
   return lowered->Get(dst);
 }
 
 KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
-  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
-    GELOGW("The output node is null.");
-    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
-  }
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
   const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
   return lowered->Set(dst, std::make_shared<KernelBoxMeta>());
 }
 
 namespace {
 KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) {
-  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
-    GELOGW("The output node is null.");
-    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
-  }
+  LOWERING_ASSERT_NOTNULL(dst);
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode());
+  LOWERING_ASSERT_NOTNULL(dst->GetOwnerNode()->GetOpDesc());
   const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
+  LOWERING_ASSERT_NOTNULL(lowered);
   auto meta = std::make_shared<KernelBoxMeta>(result);
   if (meta->type == FuseType::kReduction && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_reduce) {
     GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_REDUCE=1",
@@ -405,6 +405,8 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
   if (src->GetPeerOutAnchor() != nullptr) {
     const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNode();
     const auto &cur_node = src->GetOwnerNode();
+    GE_WARN_ASSERT(peer_node, nullptr);
+    GE_WARN_ASSERT(cur_node, nullptr);
     GELOGI("peer node name: %s, cur node name: %s", peer_node->GetName().c_str(), cur_node->GetName().c_str());
     GELOGI("peer node type: %s, cur node type: %s", peer_node->GetType().c_str(), cur_node->GetType().c_str());
     int64_t index = peer_node->GetType().find("Slice");

@@ -32,6 +32,10 @@ bool IsNodeShouldPrune(const NodePtr &node) {
   return true;
 }
 
+bool IsAscBackendOpNode(const NodePtr &node) {
+  return (node->GetType() == kAscBackend || node->GetType() == kAscBackendNoKernelOp);
+}
+
 void GetOriginNamesAndTypes(OpDescPtr &op_desc, std::vector<std::string> &original_names,
                             std::vector<std::string> &original_types) {
   std::vector<std::string> origin_op_names;
@@ -60,12 +64,13 @@ void GetOriginNamesAndTypes(OpDescPtr &op_desc, std::vector<std::string> &origin
 }
 
 graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-  GE_CHECK_NOTNULL(fuse_attrs);
+  GE_ASSERT_NOTNULL(fuse_attrs);
   std::vector<const ge::Node *> original_nodes;
   std::set<const ge::Node *> original_nodes_set;
   for (const ge::Node *ge_node : fuse_attrs->GetOriginNodes()) {
-    GE_CHECK_NOTNULL(ge_node);
+    GE_ASSERT_NOTNULL(ge_node);
     original_nodes_set.insert(ge_node);
   }
   for (auto ge_node : original_nodes_set) {
@@ -75,7 +80,7 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
   std::vector<std::string> original_types;
   for (auto &ge_node : original_nodes) {
     ge::OpDescPtr op_desc = ge_node->GetOpDesc();
-    GE_CHECK_NOTNULL(op_desc);
+    GE_ASSERT_NOTNULL(op_desc);
     (void)GetOriginNamesAndTypes(op_desc, original_names, original_types);
   }
   (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names);
@@ -88,7 +93,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   TRACING_PERF_SCOPE(TracingModule::kModelCompile, "Lowering", graph->GetName());
   auto nodes = graph->GetAllNodes();
   if (std::any_of(nodes.begin(), nodes.end(), [](const NodePtr &node) {
-        return (node->GetType() == "AscBackend" || node->GetType() == "AscBackendNoKernelOp");
+        return IsAscBackendOpNode(node);
       })) {
     GELOGI("Skip lowering for graph %s as it has been lowered", graph->GetName().c_str());
     do_lowered_ = false;
@@ -148,7 +153,7 @@ graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &gra
     }
   }
   for (const auto &node : graph->GetDirectNode()) {
-    if (node->GetType() != "AscBackend" && node->GetType() != "AscBackendNoKernelOp") {
+    if (!IsAscBackendOpNode(node)) {
       continue;
     }
     const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
@@ -159,7 +164,7 @@ graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &gra
     std::vector<std::pair<NodePtr, InDataAnchorPtr>> unused_node_and_anchors;
     for (auto &node_and_anchor : node->GetOutDataNodesAndAnchors()) {
       auto &dst_node = node_and_anchor.first;
-      if (dst_node->GetType() == "AscBackend" || dst_node->GetType() == "AscBackendNoKernelOp" || used_nodes.count(dst_node.get()) > 0U) {
+      if (IsAscBackendOpNode(dst_node) || used_nodes.count(dst_node.get()) > 0U) {
         continue;
       }
       unused_node_and_anchors.emplace_back(node_and_anchor);
@@ -184,7 +189,7 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
     }
   }
   for (const NodePtr &node : graph->GetAllNodes()) {
-    if ((node->GetType() == "AscBackend" || node->GetType() == "AscBackendNoKernelOp") && node->GetOutNodes().empty()) {
+    if (IsAscBackendOpNode(node) && node->GetOutNodes().empty()) {
       nodes_to_remove.push_back(node);
     }
   }
@@ -214,9 +219,10 @@ graphStatus AscIrLowerer::PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr
 graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const {
   GE_ASSERT_NOTNULL(graph);
   for (auto &node : graph->GetAllNodes()) {
-    if ((node->GetType() != "AscBackend") && (node->GetType() != "AscBackendNoKernelOp") && (node->GetType() != "FusedAscBackend")) {
+    if (!IsAscBackendOpNode(node) && (node->GetType() != "FusedAscBackend")) {
       continue;
     }
+    GE_ASSERT_NOTNULL(node->GetOpDesc());
     auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
     if (fuse_attrs == nullptr) {
       continue;

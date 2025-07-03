@@ -296,7 +296,7 @@ class LoadGatherOp : public LoopOp {
 private:
   [[nodiscard]] std::string Buffer() const {
     if (!dst_ || !dst_->GetOwnerNode()) {
-      return "Invalid dst_"; // 或 throw std::runtime_error("Invalid dst_");
+      return "Invalid dst_";
     }
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }

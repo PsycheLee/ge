@@ -133,6 +133,12 @@ inline bool UnimplementInferDatatype(const std::vector<DataType> &inputs, std::v
 #define MAKE_POINTWISE_DTYPE_INST1(OP) MAKE_POINTWISE_DTYPE_BASE_INST1(OP, ASCIR_INFERDTYPE_2_OP_INFERDTYPE(OP))
 #define MAKE_POINTWISE_DTYPE_UNIMPLEMENT_INST1(OP) MAKE_POINTWISE_DTYPE_BASE_INST1(OP, UnimplementInferDatatype)
 
+#define LOWERING_ASSERT_NOTNULL(PRT)                 \
+  if ((PRT) == nullptr) {                                               \
+    GELOGW("Create default kernelbox, because the " #PRT " is null"); \
+    return KernelBox(nullptr, std::make_shared<KernelBoxMeta>());      \
+  }
+
 LoopVar Load(const ge::InDataAnchorPtr &src);
 LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
     const ge::InDataAnchorPtr &indices, int64_t axis);

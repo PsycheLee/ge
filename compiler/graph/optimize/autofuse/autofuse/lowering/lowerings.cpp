@@ -62,6 +62,7 @@ const std::set<Permutation> SUPPORTED_FOUR_PERMS = {
     {3,1,2,0},
     {3,2,0,1}
 };
+
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
@@ -92,7 +93,7 @@ bool IsNodeHasControlEdges(const NodePtr &node) {
 }
 
 std::string WhyRealizeByNodeCategory(const ge::NodePtr &node) {
-  if (IsNodeHasControlEdges(node)) {  // todo: 添加对控制边处理的补充设计，当前处理策略较为简单
+  if (IsNodeHasControlEdges(node)) {
     return "has control edges";
   }
   const static std::set<std::string> kHeavyOps = {"Exp"};
@@ -128,7 +129,7 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   return "";
 }
 
-static vector<string> view_type = {"ExpandDims", "Reshape", "Squeeze", "Unsqueeze"};
+static std::vector<std::string> view_type = {"ExpandDims", "Reshape", "Squeeze", "Unsqueeze"};
 std::vector<const ge::Node *> GetComputeOps(const std::vector<const ge::Node *> &nodes) {
   std::vector<const ge::Node *> compute_ops;
   for (auto &node : nodes) {
@@ -364,7 +365,8 @@ graphStatus AssembleConcreteEdges(loop::KernelBox &kernel_box, AutoFuseAttrs &fu
   for (const auto &edge : concrete_edges) {
     auto iter = input_index.find(edge.first);
     GE_WARN_ASSERT(iter != input_index.end(), "Edge %s->%s consumed by kernel box %s is not input",
-                   loop::BufferName(edge.first).c_str(), kernel_box.Name().c_str());
+                   loop::BufferName(edge.first).c_str(), loop::BufferName(edge.second).c_str(),
+                   kernel_box.Name().c_str());
     fuse_attrs.AddConcreteEdges(iter->second, edge.second);
   }
   return GRAPH_SUCCESS;
@@ -387,12 +389,12 @@ string CreateAscbackendName(loop::KernelBox &kernel_box, CounterPtr counter) {
 
 graphStatus BuildOpForKernelBox(loop::KernelBox &kernel_box, CounterPtr counter, shared_ptr<loop::AscOverrides> asc_graph, Operator &asc_op) {
   std::string asc_op_name = CreateAscbackendName(kernel_box, counter);
-  GE_WARN_ASSERT(!asc_op_name.empty(), "CreateAscbackendName failed， asc_op_name is empty.");
+  GE_WARN_ASSERT(!asc_op_name.empty(), "CreateAscbackendName failed, asc_op_name is empty.");
   GE_ASSERT_NOTNULL(asc_graph->GetOutput());
   if (IsOutputAnchorEmptyTensor(asc_graph->GetOutput())) {
-    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackendNoKernelOp");
+    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), kAscBackendNoKernelOp.c_str());
   } else {
-    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
+    asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), kAscBackend.c_str());
   }
   asc_op.BreakConnect();
   asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
@@ -838,6 +840,7 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
   GELOGI("Cut origin compute graph %s for asc graph %s", name.c_str(), attrs.GetAscGraph()->GetName().c_str());
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(name);
+  GE_ASSERT_NOTNULL(graph);
   std::map<const OutDataAnchor *, OutDataAnchorPtr> origin_to_replaced;
   std::set<const ge::Node *> origin_ge_node;
   for (auto &node : attrs.GetOriginNodes()) {
@@ -964,7 +967,7 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
   GE_ASSERT_NOTNULL(graph);
   std::map<NodePtr, std::vector<NodePtr>> node_maybe_lifting_outputs;
   for (auto &node : graph->GetAllNodes()) {
-    if (node->GetType() != "AscBackend" && node->GetType() != "AscBackendNoKernelOp") {
+    if (node->GetType() != kAscBackend && node->GetType() != kAscBackendNoKernelOp) {
       continue;
     }
     auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
@@ -1101,10 +1104,14 @@ graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broa
     max_rank = std::max(max_rank, indices[i].size());
   }
   broadcasted.clear();
+  GE_ASSERT(max_rank > 0U);
   broadcasted.resize(max_rank, Symbol(1));
   for (size_t current_dim = max_rank; current_dim > 0U; --current_dim) {
     size_t idx = current_dim - 1U;
     for (const auto &index : indices) {
+      if (idx + index.size() < max_rank) {
+        continue;
+      }
       size_t current = idx - (max_rank - index.size());
       if (index.size() <= current || index[current] == broadcasted[idx]) {
         continue;

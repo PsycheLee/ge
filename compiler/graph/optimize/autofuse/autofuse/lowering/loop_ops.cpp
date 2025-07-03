@@ -75,9 +75,9 @@ graphStatus LoopOp::StrictTopoExecute(const LoopOp *start, const std::function<g
 [[nodiscard]] std::string LoopOp::Readable() const {
   std::stringstream ss;
   std::map<const LoopOp *, std::string> op_var_names;
-  size_t tmpNum = 0U;
-  StrictTopoExecute(this, [&ss, &op_var_names, &tmpNum](const LoopOp *op) -> graphStatus {
-    const std::string var_name = "tmp" + std::to_string(tmpNum++);
+  size_t tmp_num = 0U;
+  StrictTopoExecute(this, [&ss, &op_var_names, &tmp_num](const LoopOp *op) -> graphStatus {
+    const std::string var_name = "tmp" + std::to_string(tmp_num++);
     std::vector<std::string> var_names;
     var_names.reserve(op->inputs_.size());
     for (const auto &input : op->inputs_) {

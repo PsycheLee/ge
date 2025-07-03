@@ -31,6 +31,9 @@ struct AscBackendFuseConfig {
 };
 constexpr AscBackendFuseConfig kAscBackendFuseConfig;
 
+const std::string kAscBackend = "AscBackend";
+const std::string kAscBackendNoKernelOp = "AscBackendNoKernelOp";
+
 class LoweringManager {
  public:
   static graphStatus LoweringGraphToAscBackend(const ComputeGraphPtr &graph,

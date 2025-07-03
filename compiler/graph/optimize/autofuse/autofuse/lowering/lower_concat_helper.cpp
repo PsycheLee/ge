@@ -46,18 +46,20 @@ graphStatus LowerConcatHelper::LiftingPoorPerfFusedAscBackendOp() {
 
 bool LowerConcatHelper::FindConcatAscBackendNode() {
   bool found = false;
+  GE_ASSERT_NOTNULL(fused_asc_backend_node_->GetOpDescBarePtr());
   const auto attr = fused_asc_backend_node_->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
   if (attr != nullptr) {
     graph_ = attr->GetFuseComputeGraph();
-    GE_CHECK_NOTNULL(graph_);
+    GE_ASSERT_NOTNULL(graph_);
     for (const auto &node : graph_->GetAllNodes()) {
+      GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
       const auto sub_attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
       if ((sub_attr != nullptr) && (sub_attr->GetFuseType() == loop::FuseType::kConcat)) {
         concat_asc_backend_node_ = node;
         const auto &asc_graph = sub_attr->GetAscGraph();
-        GE_CHECK_NOTNULL(asc_graph);
+        GE_ASSERT_NOTNULL(asc_graph);
         concat_node_ = FindConcatNode(*asc_graph);
-        GE_CHECK_NOTNULL(concat_node_);
+        GE_ASSERT_NOTNULL(concat_node_);
         found = true;
         break;
       }
@@ -126,9 +128,9 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       (void) dim_size.GetConstValue(dim_size_val);
       GE_CHK_BOOL_RET_SPECIAL_STATUS(dim_size_val < 0, ge::SUCCESS,
                                      "input[%zu] contains %ld dim", in_anchor->GetIdx(), dim_size_val);
-      GE_CHECK_NOTNULL(in_anchor->GetPeerOutAnchor());
+      GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor());
       const auto &peer_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();
-      GE_CHECK_NOTNULL(peer_node);
+      GE_ASSERT_NOTNULL(peer_node);
       GELOGI("input[%d] connected to %s(%s)", in_anchor->GetIdx(), peer_node->GetNamePtr(), peer_node->GetTypePtr());
       if (peer_node->GetType() == kAscBackendType) {
         total_fused_dim_size_ += dim_size_val;

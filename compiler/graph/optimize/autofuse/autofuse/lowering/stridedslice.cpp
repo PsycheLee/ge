@@ -113,7 +113,7 @@ Status HandleEllipsisMask(const int64_t ellipsis_mask_index, StrdedSliceIndexInp
   GE_ASSERT_TRUE(index_input.start_indexes.size() == index_input.strides_indexes.size(),
                  "start_index size: %zu should equal to strides_index size:%zu", index_input.start_indexes.size(),
                  index_input.strides_indexes.size());
-  for (int64_t i = 0UL; i < static_cast<int64_t>(index_input.start_indexes.size()); i++) {
+  for (int64_t i = 0; i < static_cast<int64_t>(index_input.start_indexes.size()); i++) {
     if (i == ellipsis_mask_index) {
       index_input.start_indexes[i] = Symbol(0);
       index_input.strides_indexes[i] = Symbol(1);
@@ -153,7 +153,7 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 }
 
 Status HandleBeginMask(const StridedSliceMaskAttr &strided_slice_attr, const std::vector<Expression> &input_dims,
-                          const std::pair<int64_t, int64_t> &ellipsis_mask_range, StrdedSliceIndexInputs &index_input) {
+                       const std::pair<int64_t, int64_t> &ellipsis_mask_range, StrdedSliceIndexInputs &index_input) {
   uint64_t mask_pos = 0U;
   for (size_t i = 0UL; i < index_input.start_indexes.size(); i++) {
     if (IsInEllipsisMaskRange(ellipsis_mask_range, static_cast<int64_t>(i))) {
@@ -174,8 +174,7 @@ Status HandleBeginMask(const StridedSliceMaskAttr &strided_slice_attr, const std
 
 Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
                       const std::vector<Expression> &input_append_axis_shape,
-                      const StridedSliceMaskAttr &strided_slice_attr,
-                      StrdedSliceIndexInputs &index_input) {
+                      const StridedSliceMaskAttr &strided_slice_attr, StrdedSliceIndexInputs &index_input) {
   // 处理ellipsis_mask
   GE_ASSERT_SUCCESS(HandleEllipsisMask(ellipsis_mask_range.first, index_input));
   // 补充缺省的index维度
@@ -186,16 +185,16 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 }
 }  // namespace
 
-graphStatus InferShapeStridedSlice(const std::vector<Expression> &input_x_dims,
-                                   const StridedSliceMaskAttr &mask_attr, StrdedSliceIndexInputs &index_input) {
+graphStatus InferShapeStridedSlice(const std::vector<Expression> &input_x_dims, const StridedSliceMaskAttr &mask_attr,
+                                   StrdedSliceIndexInputs &index_input) {
   auto stride_slice_attr = mask_attr;
   HandleMaskConflict(stride_slice_attr);
   const std::pair<int64_t, int64_t> ellipsis_mask_range =
-    GetEllipsisMaskRange(stride_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
-      static_cast<int64_t>(input_x_dims.size()));
+      GetEllipsisMaskRange(stride_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
+                           static_cast<int64_t>(input_x_dims.size()));
   std::vector<Expression> input_append_axis_shape;
   GE_ASSERT_SUCCESS(AppendNewAxis(ellipsis_mask_range, stride_slice_attr.new_axis_mask, input_x_dims,
-    input_append_axis_shape, index_input));
+                                  input_append_axis_shape, index_input));
   GE_ASSERT_SUCCESS(HandleMaskAttr(ellipsis_mask_range, input_append_axis_shape, stride_slice_attr, index_input));
   return SUCCESS;
 }

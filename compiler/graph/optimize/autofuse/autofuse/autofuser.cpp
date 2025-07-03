@@ -25,7 +25,7 @@
 
 namespace ge {
 namespace {
-ge::Status InitFuseGraphOpTernsor(const ge::ComputeGraphPtr &graph) {
+ge::Status InitFuseGraphOpTensor(const ge::ComputeGraphPtr &graph) {
   gert::SymbolShape symbol_shape({ge::Symbol(1)});
   for (const auto &ascbc_node : graph->GetAllNodesPtr()) {
     GE_ASSERT_NOTNULL(ascbc_node);
@@ -130,7 +130,7 @@ ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse =
       std::numeric_limits<uint32_t>::max();
   // torch fusegraph 没有输入输出信息，后端融合需要使用，此处补填
-  GE_ASSERT_SUCCESS(InitFuseGraphOpTernsor(graph));
+  GE_ASSERT_SUCCESS(InitFuseGraphOpTensor(graph));
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");

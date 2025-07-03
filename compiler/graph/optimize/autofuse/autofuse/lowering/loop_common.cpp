@@ -21,7 +21,7 @@ namespace ge {
 namespace loop {
 std::string BufferName(const Anchor *anchor) {
   auto *buffer = const_cast<Anchor *>(anchor);
-  if (buffer == nullptr) {
+  if (buffer == nullptr || buffer->GetOwnerNode() == nullptr) {
     return "nullptr";
   }
   std::string node_name = buffer->GetOwnerNode()->GetName();
