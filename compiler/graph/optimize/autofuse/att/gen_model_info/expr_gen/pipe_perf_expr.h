@@ -39,7 +39,7 @@ private:
                          std::vector<TensorShapeInfo> &output_dims, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
 
   // 获取node 性能计算表达式
-  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false);
+  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape = false) const;
 
   // 获取node loop times
   ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, TenaryOp &cur_exe_time) const;
@@ -53,7 +53,7 @@ private:
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
   ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                           std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops);
+                           std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const;
 
   // 判断node是否涉及L2， broadcast场景
   bool CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<TensorPtr> &l2_inputs,

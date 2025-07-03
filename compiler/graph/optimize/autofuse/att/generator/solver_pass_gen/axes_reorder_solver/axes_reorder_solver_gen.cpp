@@ -428,7 +428,7 @@ std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& class
   return codes;
 }
 
-std::string AxesReorderSolverGen::GenRunImpl(const std::string& className) {
+std::string AxesReorderSolverGen::GenRunImpl(const std::string& className) const {
   std::string codes;
   codes += className + "::Run() { \n";
   codes += " PgoSolverGenerateAllTilingData();\n";

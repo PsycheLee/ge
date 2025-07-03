@@ -21,11 +21,8 @@
 #include <vector>
 #include <map>
 
-#include "base/base_types.h"
 #include "base/model_info.h"
 #include "parser/tuning_space.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
-#include "schedule_result.h"
 #include "autofuse_config/auto_fuse_config.h"
 
 namespace att {

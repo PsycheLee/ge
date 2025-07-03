@@ -20,7 +20,6 @@
 #include <vector>
 #include <queue>
 
-#include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/var_info.h"
 

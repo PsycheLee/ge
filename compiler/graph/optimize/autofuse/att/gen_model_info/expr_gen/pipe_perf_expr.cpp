@@ -250,7 +250,7 @@ ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<Tenso
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) {
+ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops, bool tail_shape) const {
   std::string tail_annotation;
   if (tail_shape) {
     tail_annotation = "tail ";
@@ -283,7 +283,7 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
 }
 
 ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
-                                       std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+                                       std::map<uint32_t, HardwareDef> &buffer_map, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) const {
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;

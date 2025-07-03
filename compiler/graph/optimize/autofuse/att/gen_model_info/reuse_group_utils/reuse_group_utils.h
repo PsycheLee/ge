@@ -18,7 +18,6 @@
 #define AUTOFUSE_REUSE_GROUP_UTILS_H
 
 #include "base/model_info.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 namespace att {
 class ReuseGroupUtils {
  public:
@@ -36,9 +35,9 @@ class ReuseGroupUtils {
 
  private:
   static ge::Status MergeEqualReusableGroups(
-      const ReuseScheduleGroupPtr &group_from, const ReuseScheduleGroupPtr &group_to,
-      const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
-      FusedParsedScheduleResult &out_fused_schedule_result);
+    const ReuseScheduleGroupPtr &group_to, const ReuseScheduleGroupPtr &group_from,
+    const std::vector<std::vector<std::vector<std::vector<ge::AscGraph>>>> &all_graphs_lists,
+    FusedParsedScheduleResult &out_fused_schedule_result);
 };
 }
 #endif  // AUTOFUSE_REUSE_GROUP_UTILS_H

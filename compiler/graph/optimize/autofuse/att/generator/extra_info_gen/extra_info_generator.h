@@ -20,7 +20,6 @@
 #include <vector>
 #include <string>
 #include "common/checker.h"
-#include "base/base_types.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "extra_info_config.h"

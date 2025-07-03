@@ -80,8 +80,7 @@ class TilingCodeGenImpl {
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的cache初始化部分
   void GenCacheInit();
-  void GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names,
-                           const std::string& tiling_data_type_name);
+  void GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names);
   void GenGetScheduleResultTail(const std::map<size_t, std::pair<std::string, std::string>> &graph_info);
   void GenGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id,
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
@@ -208,7 +207,7 @@ class TilingCodeGenImpl {
   ScoreFuncs score_funcs_;
   std::unordered_map<std::string, std::string> cache_reuse_info_{};
   VarRelations var_relations_{};
-  uint32_t cache_capacity_;
+  uint32_t cache_capacity_{0};
   bool with_reuse_info_{false};
 
  private:

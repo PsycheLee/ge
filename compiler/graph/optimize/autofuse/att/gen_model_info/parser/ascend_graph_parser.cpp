@@ -639,11 +639,11 @@ ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, co
   if (in_anchor != nullptr) {
     auto peer_out = in_anchor->GetPeerOutAnchor();
     if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
+      if (peer_out->GetOwnerNodeBarePtr()->GetType() == kNodeData) {
         GE_ASSERT_SUCCESS(GetTensorAttrs(ge_node, tensor, in_id, true), "Get input [%zu] attrs failed.",
                           node_info.name.c_str(), in_id);
       }
-      tensor->node_type = peer_out->GetOwnerNode()->GetType();
+      tensor->node_type = peer_out->GetOwnerNodeBarePtr()->GetType();
     }
   }
   return ge::SUCCESS;

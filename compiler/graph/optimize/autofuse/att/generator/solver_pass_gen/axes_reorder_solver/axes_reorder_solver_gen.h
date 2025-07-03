@@ -147,7 +147,7 @@ namespace att {
     std::string GenPgoSolverGenerateAllTilingDataBody();
     std::string GenPgoSolverGenerateAllTilingDataTail();
     std::string GenPgoSolverClassImpl(const std::string& className);
-    std::string GenRunImpl(const std::string& className);
+    std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
     std::string ObtainRelatedVars(Expr &expr);
     std::string InitiateArgs();

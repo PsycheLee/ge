@@ -224,7 +224,7 @@ ge::Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &inpu
     auto peer_out = in_anchor->GetPeerOutAnchor();
     if (peer_out != nullptr) {
       auto peer_out_idx = peer_out->GetIdx();
-      auto peer_node = peer_out->GetOwnerNode();
+      auto peer_node = peer_out->GetOwnerNodeBarePtr();
       GE_ASSERT_TRUE(node_info_map_.find(peer_node->GetName()) != node_info_map_.end(), "node [%s] not in node info",
                      peer_node->GetName().c_str());
       auto &peer_node_info = node_info_map_[peer_node->GetName()];

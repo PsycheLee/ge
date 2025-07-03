@@ -2697,8 +2697,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
     return {input_vars_set_code, need_update};
   }
 
-  void TilingCodeGenImpl::GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names,
-    const std::string& tiling_data_type_name) {
+  void TilingCodeGenImpl::GenSetHardwareCodes(const std::string& group_prefix, const std::set<std::string>& hardware_names) {
     for (const auto& hardware_name : hardware_names) {
       std::string set_code("  ");
       set_code.append(group_prefix).append("_tiling_data.set_").append(hardware_name);
@@ -2740,7 +2739,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
                          group_info.second.second + "_tiling_data;");
     const auto &hardware_iter = hardware_map.find(group_info.second.second);
     if (hardware_iter != hardware_map.cend()) {
-      GenSetHardwareCodes(group_info.second.second, hardware_iter->second, config_.tiling_data_type_name);
+      GenSetHardwareCodes(group_info.second.second, hardware_iter->second);
       if (need_update_second_group_input_vars) {
         std::string tiling_hyphens = check_cond.empty() ? "" : "&&";
         check_cond += (tiling_hyphens + "(" + input_vars_set_code + "true)");

@@ -13,10 +13,8 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include "base/model_info.h"
-#include "base/base_types.h"
 #include "gen_model_info/parser/tuning_space.h"
 #include "gen_model_info/api_perf_register/params/params_default.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 using Json = nlohmann::json;
 namespace att {
@@ -97,7 +95,7 @@ class NodeDetail {
  using Func = ge::Status (*)(const std::map<std::string, float> &param_map,
   const std::vector<Expr> &dims, Expr &res);
 
- ge::Status GetPerf(const std::string &optype, const std::string &input, const std::string &output, const std::vector<Expr> &dims, Expr &res);
+ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);

@@ -18,7 +18,6 @@
 #define AUTOFUSE_ATT_GEN_MODEL_INFO_REUSE_GROUP_UTILS_EQUIVALENT_GRAPH_RECOGNIZER_H_
 
 #include "base/model_info.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 namespace att {
 class EquivalentGraphRecognizer {
  public:
@@ -38,7 +37,7 @@ class EquivalentGraphRecognizer {
   bool IsTensorViewEquivalent(const ge::AscTensorAttr &tensor1,
                               const ge::AscTensorAttr &tensor2);
   bool CompareExprs(const std::vector<ge::Expression> &exprs1, const std::vector<ge::Expression> &exprs2);
-  bool CompareAxis(const int64_t node1_axis_id, const int64_t node2_axis_id) const;
+  bool CompareAxis(const int64_t axis_id, const int64_t axis_id2) const;
   bool IsMemEquivalent(const ge::AscTensorAttr &tensor1, const ge::AscTensorAttr &tensor2) const;
   bool IsInputNodeSame(const ge::AscNodePtr &asc_node1, const ge::AscNodePtr &asc_node2);
   bool IsInputVar(const Expr &expr1, const Expr &expr2) const;

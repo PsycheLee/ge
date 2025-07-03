@@ -20,7 +20,6 @@
 #include <unordered_map>
 #include <vector>
 #include "base/model_info.h"
-#include "base/base_types.h"
 #include "extra_info_gen/extra_info_config.h"
 #include "ge_common/ge_api_error_codes.h"
 

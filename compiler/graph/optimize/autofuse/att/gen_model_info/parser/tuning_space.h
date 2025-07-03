@@ -23,9 +23,7 @@
 #include <iostream>
 #include <sstream>
 #include "graph/node.h"
-#include "base/base_types.h"
 #include "base/model_info.h"
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 
 namespace att {
