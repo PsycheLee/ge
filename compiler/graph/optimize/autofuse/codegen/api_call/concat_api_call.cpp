@@ -335,8 +335,9 @@ void ConcatApiCall::DefineConcatTiling(const ConcatApiCall::ConcatTiling &tiling
   }
   ss << "}," << std::endl;
   ss << "  .gather_mask_repeat_strides = {";
-  for (const auto pre_concat_dim_stride : tiling.pre_concat_dim_strides) {
-    auto repeat_stride = pre_concat_dim_stride * tiling.data_type_size / kDataBlockSize;
+  for (size_t i = 0; i < tiling.pre_concat_dim_strides.size(); ++i) {
+    auto repeat_stride =
+        tiling.is_padded[i] ? tiling.pre_concat_dim_strides[i] * tiling.data_type_size / kDataBlockSize : 0U;
     ss << repeat_stride << ", ";
   }
   ss << "}" << std::endl;
