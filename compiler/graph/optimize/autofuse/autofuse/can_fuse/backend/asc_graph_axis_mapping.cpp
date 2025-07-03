@@ -18,6 +18,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "backend_utils.h"
+#include "can_fuse/strategy/fusion_strategy_registry.h"
 
 namespace ge {
 Status NodeFuseInfo::GetSubgraphSameInputIndex(const NodePtr &node1, const NodePtr &node2,
@@ -1050,7 +1051,18 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
     return FAILED;
   }
 
-  if (!fuse_info.GetHasSliceVertical()) {
+  // concat如果同时存在水平融合以及垂直融合，只做垂直轴映射
+  const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  bool is_both_horizontal_and_vertical = false;
+  for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
+    if (fusion_strategy != nullptr) {
+      if (fusion_strategy->OnlyVerticalMapping(node1, node2, fuse_info)) {
+        is_both_horizontal_and_vertical = true;
+        break;
+      }
+    }
+  }
+  if (!fuse_info.GetHasSliceVertical() && !is_both_horizontal_and_vertical) {
     // 水平融合轴映射
     if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
       return FAILED;

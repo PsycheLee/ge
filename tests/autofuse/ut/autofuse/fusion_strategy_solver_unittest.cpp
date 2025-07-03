@@ -1221,15 +1221,14 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 6U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 5U, post_nodes_size);
 
-  // 预期A，B，D，E，H，Concat融合在一起
+  // 预期A，B，D，E，Concat融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
   expect_nodes[0].insert("A");
   expect_nodes[0].insert("B");
   expect_nodes[0].insert("D");
   expect_nodes[0].insert("E");
-  expect_nodes[0].insert("H");
   expect_nodes[0].insert("Concat");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
 }
@@ -1286,13 +1285,12 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_and_other) {
   FusionStrategySolver  fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
 
-  // 预期D，E，H，Concat融合在一起
+  // 预期D，E，Concat融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
   expect_nodes[0].insert("D");
   expect_nodes[0].insert("E");
-  expect_nodes[0].insert("H");
   expect_nodes[0].insert("Concat");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
@@ -2351,6 +2349,49 @@ TEST_F(UtestFusionStrategySolver, Slice_Horizontal_Has_Multi_Same_Input_Fuse_ok)
   EXPECT_EQ(solver.Fuse(graph), SUCCESS);
   const auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 1, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Fuse_concat_has_vertical_and_horizontal_fuse) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto f2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("F2");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(4).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat4Inputs");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(f2));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(f2));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(a)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(b)->EDGE(0, 3)->NODE(concat));
+    CHAIN(NODE(f2)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
+
+  // 预期A, B, F2, Concat融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("A");
+  expect_nodes[0].insert("B");
+  expect_nodes[0].insert("F2");
+  expect_nodes[0].insert("Concat4Inputs");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
 }
 
 } // namespace ge

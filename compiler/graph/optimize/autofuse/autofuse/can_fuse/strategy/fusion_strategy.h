@@ -12,6 +12,7 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/node.h"
 #include "utils/autofuse_attrs.h"
+#include "can_fuse/backend/asc_graph_axis_mapping.h"
 
 namespace ge {
 class FusionStrategy {
@@ -37,6 +38,9 @@ class FusionStrategy {
 
   // 获取融合节点输入最大个数限制
   virtual uint32_t GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2);
+
+  // 获取node1和node2是否同时有水平融合以及垂直融合
+  virtual bool OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info);
 };
 }  // namespace ge
 

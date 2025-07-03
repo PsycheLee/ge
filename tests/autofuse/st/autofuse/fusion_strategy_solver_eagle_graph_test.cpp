@@ -72,7 +72,7 @@ TEST_F(FusionStrategySolverST, ReduceAndConcatCanNotfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(cg->GetAllNodesSize(), 4U);
+  ASSERT_EQ(cg->GetAllNodesSize(), 5U);
 }
 
 TEST_F(FusionStrategySolverST, ConcatAndReduceCanNotfuse) {
@@ -103,7 +103,7 @@ TEST_F(FusionStrategySolverST, ConcatAndReduceCanNotfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(cg->GetAllNodesSize(), 4U);
+  ASSERT_EQ(cg->GetAllNodesSize(), 5U);
 }
 
 /*      data
@@ -137,7 +137,7 @@ TEST_F(FusionStrategySolverST, AbsAndConcatCanfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(cg->GetAllNodesSize(), 3U);
+  ASSERT_EQ(cg->GetAllNodesSize(), 4U);
 }
 
 TEST_F(FusionStrategySolverST, AbsAndSliceNotCanfuse) {

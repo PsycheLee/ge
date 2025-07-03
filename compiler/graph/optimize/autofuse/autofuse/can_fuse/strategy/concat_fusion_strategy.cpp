@@ -25,11 +25,24 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     }
   }
 
-  // 2.concat不能和reduce融，不区分垂直融合还是水平融合
+  // 2.node1和node2只有水平融合，这种场景不能融合
+  if (!BackendUtils::IsVertical(node1, node2) && !BackendUtils::IsVertical(node2, node1)) {
+    GELOGI("node1 %s(%s) and node2 %s(%s) only horizontal, can not fuse.", node1->GetNamePtr(),
+           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
+
+  // 3.node1和node2是垂直融合，且node2不包含concat不能融合
   const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
+  if (!attr2->HasFuseType(loop::FuseType::kConcat)) {
+    GELOGI("node1 %s(*) and node2 %s(not Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    return false;
+  }
+
+  // 4.concat不能和reduce融，不区分垂直融合还是水平融合
   if (attr2->HasFuseType(loop::FuseType::kConcat) && attr1->HasFuseType(loop::FuseType::kReduction)){
     GELOGI("node1 %s(Reduction) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
@@ -40,13 +53,13 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     return false;
   }
 
-  // 3.concat不能和concat融合，不区分垂直融合还是水平融合
+  // 5.concat不能和concat融合，不区分垂直融合还是水平融合
   if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kConcat)){
     GELOGI("node1 %s(Concat) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
   }
 
-  // 4.调度轴个数不同不能融合，不区分垂直融合还是水平融合
+  // 6.调度轴个数不同不能融合，不区分垂直融合还是水平融合
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
@@ -130,6 +143,17 @@ uint32_t ConcatFusionStrategy::GetMaxFusionNodeInputSize(const NodePtr &node1, c
   GELOGI("node1 %s(*) and node2 %s(*) max_fusion_node_input_size:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
          max_input_nums_after_fuse);
   return max_input_nums_after_fuse;
+}
+
+bool ConcatFusionStrategy::OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2,
+                                               const NodeFuseInfo &fuse_info) {
+  bool is_both_horizontal_and_vertical =
+      !fuse_info.GetNode1ToNode2LinkMap().empty() && !fuse_info.GetSameInputMap().empty();
+  std::string is_both_horizontal_and_vertical_str = is_both_horizontal_and_vertical ? "true" : "false";
+  GELOGD("node1 %s(%s) and node2 %s(%s) is_both_horizontal_and_vertical: %s.", node1->GetNamePtr(),
+         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+         is_both_horizontal_and_vertical_str.c_str());
+  return is_both_horizontal_and_vertical;
 }
 
 REGISTER_FUSION_STRATEGY(ConcatFusionStrategy, loop::FuseType::kConcat);

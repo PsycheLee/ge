@@ -36,6 +36,9 @@ class ConcatFusionStrategy : public FusionStrategy {
 
   // 获取融合节点输入最大个数限制
   uint32_t GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2) override;
+
+  // 获取node1和node2是否同时有水平融合以及垂直融合
+  bool OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info) override;
 };
 }  // namespace ge
 
