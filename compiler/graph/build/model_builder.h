@@ -24,6 +24,7 @@
 #include "graph/compute_graph.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/manager/graph_var_manager.h"
+#include "graph/build/stream/stream_allocator.h"
 #include "graph/model.h"
 #include "graph/node.h"
 #include "common/model/ge_model.h"
@@ -46,6 +47,8 @@ class ModelBuilder {
   Status SaveDataToModel(ge::Model &model, ge::GeModel &ge_model);
   Status PreBuildModel();
   Status BuildModelForGetTask(ge::Model &model);
+  Status BuildModelDefForStream(ge::Model &model);
+  Status RefreshRealStream(std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks);
   ge::Status BuildModelForGetDynShapeTask(ge::Model &model_def);
   Status AssignStreamForDynamicShapeGraph(ComputeGraphPtr &compute_graph);
 
@@ -85,6 +88,8 @@ class ModelBuilder {
 
   Status BuildModelDef(ge::Model &model);
 
+  Status BuildModelDefForMem(ge::Model &model);
+
   Status InitL1FusionOption();
 
   Status CompileSingleOp() const;
@@ -123,6 +128,8 @@ class ModelBuilder {
   ge::ComputeGraphPtr compute_graph_;
 
   const Graph2SubGraphInfoList &subgraphs_;
+
+  StreamAllocator stream_allocator_;
 
   int64_t stream_num_;
   int64_t notify_num_;

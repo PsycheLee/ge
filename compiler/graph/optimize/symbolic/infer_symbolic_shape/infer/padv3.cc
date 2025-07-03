@@ -14,7 +14,6 @@
 namespace ge {
 namespace {
 constexpr size_t PAIR = 2UL;
-constexpr size_t kPadDimNum = 2U;
 
 graphStatus PadV3InferShape(const gert::InferSymbolShapeContext* context, const gert::SymbolShape* x_shape,
                             const gert::SymbolTensor* paddings_tensor, gert::SymbolShape* y_shape) {
@@ -30,19 +29,8 @@ graphStatus PadV3InferShape(const gert::InferSymbolShapeContext* context, const 
   const auto paddings_size = paddings_tensor->GetSymbolicValue()->size();
   GE_ASSERT(paddings_size > 0UL, "Invalid paddings, must be non-empty!");
 
-  // paddings的shape必须是[inShapeDimNum,2]
-  const auto& paddings_shape = paddings_tensor->GetOriginSymbolShape();
-  GE_ASSERT(paddings_shape.GetDim(0).IsConstExpr());
-  int64_t paddings_dim_0 = -1L;
-  paddings_shape.GetDim(0).GetConstValue(paddings_dim_0);
-  GE_ASSERT(paddings_dim_0 == static_cast<int64_t>(x_shape->GetDimNum()),
-            "Paddings failed, as paddings dim0 %ld not equals to in shape dim num %u", paddings_dim_0,
-            x_shape->GetDimNum());
-
-  GE_ASSERT(paddings_shape.GetDim(1).IsConstExpr());
-  int64_t paddings_dim_1 = -1L;
-  paddings_shape.GetDim(1).GetConstValue(paddings_dim_1);
-  GE_ASSERT(paddings_dim_1 == kPadDimNum, "Padding failed, as paddings dim1 %ld not equals to 2", paddings_dim_1);
+  const auto &paddings_num = paddings_tensor->GetOriginSymbolShape().GetSymbolShapeSize();
+  ASSERT_SYMBOL_EQ(paddings_num, Symbol(input_dim_size * PAIR));
   // infer by paddings_contiguous
   size_t index_cof = 1UL;
   size_t index_offset = input_dim_size;
