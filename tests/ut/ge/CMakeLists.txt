@@ -73,6 +73,7 @@ include_directories(${AIR_CODE_DIR}/tests/ut/ge/runtime/stub)
 include_directories(${AIR_CODE_DIR}/tests/ut/common)
 include_directories(${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include/)
 include_directories(${AIR_CODE_DIR}/tests/framework/macro_utils)
+include_directories(${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic)
 include_directories(${METADEF_DIR}/inc)
 include_directories(${METADEF_DIR})
 include_directories(${ASCGEN_DIR}/inc)
@@ -1401,7 +1402,6 @@ set(MULTI_PARTS_TEST_FILES
     "pne/partition/parallel_partition/node_deployer_unittest.cc"
     "${UDF_COMPILER_TEST_FILES}"
     "${DATA_FLOW_GRAPH_TEST_FILES}"
-    "${SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS}"
     "common/error_tracking_unittest.cc")
 
 set(GE_OPT_INFO_TEST_FILES
@@ -1548,6 +1548,11 @@ set(UDF_COMPILER_TEST_FILES
 set(MANUAL_TEST_FILES
     "graph/build/memory_assigner_manual_test.cc"
     "${AIR_CODE_DIR}/base/ascgen-dev/tests/ut/autofuse/fusion_strategy_solver_manual_test.cpp"
+)
+
+set(SYMBOL_SHAPE_INFER_FILE
+    "pne/partition/graph_deployment_optimizer_impl_unittest.cc"
+    "${SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS}"
 )
 
 list(APPEND COMMON_SHARED_LIBRARIES
@@ -1918,6 +1923,37 @@ target_link_libraries(ut_libge_multiparts_utest
 
 set_target_properties(ut_libge_multiparts_utest PROPERTIES CXX_STANDARD 17)
 
+# ut_libge_symbol_infer_utest
+add_executable(ut_libge_symbol_infer_utest
+        ${SYMBOL_SHAPE_INFER_FILE}
+        ${JIT_EXECUTION_SRC_FILES}
+)
+
+target_compile_options(ut_libge_symbol_infer_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        -Wno-write-strings
+)
+
+target_compile_definitions(ut_libge_symbol_infer_utest PRIVATE
+        google=ascend_private
+)
+
+target_include_directories(ut_libge_symbol_infer_utest PRIVATE
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${ASCEND_INSTALL_PATH}/include
+        ${ASCGEN_DIR}/inc
+)
+
+target_link_libraries(ut_libge_symbol_infer_utest
+        -Wl,--whole-archive
+        gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common
+        -Wl,--no-whole-archive
+        ge_runtime_stub st_stubs GTest::gtest_main GTest::gmock GTest::gmock_main -lrt -ldl -lgcov
+)
+
+set_target_properties(ut_libge_symbol_infer_utest PROPERTIES CXX_STANDARD 17)
 
 # libge_common_utest
 add_executable(ut_libge_common_utest
