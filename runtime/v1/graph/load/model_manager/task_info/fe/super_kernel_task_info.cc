@@ -666,7 +666,7 @@ Status SuperKernelV2TaskInfo::AssembleTilingContextArgs(int32_t node_idx, const 
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
         GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
         GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(sub_node, *davinci_model_, index_to_tensor,
-                                                             platform_infos_addr));
+                                                             platform_infos_addr, false, 0));
         tiling_context_addr = sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
         GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
       }
