@@ -27,9 +27,6 @@ class JitInferUtils {
 
   static Status InferGraphAndGetInferredNodes(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                               std::vector<NodePtr> &infered_nodes);
- private:
-  static GraphPrepare graph_prepare;
-  static GraphOptimize graph_optimize;
 };
 }  // namespace ge
 
