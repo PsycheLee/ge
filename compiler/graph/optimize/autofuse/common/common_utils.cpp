@@ -68,15 +68,29 @@ std::string SubStringReplace(std::string& ori, const std::string& from, const st
 }
 
 std::string GenValidName(const std::string& t_name) {
-  static const std::vector<std::string> kInvalidStr = {"/", ".", "+", "-", "*", "%"};
-  std::string tensor_val_name = t_name;
-  for (auto str : kInvalidStr) {
-    tensor_val_name = SubStringReplace(tensor_val_name, str, "_");
+  string result;
+  bool lastWasUnderscore = false;
+
+  for (char c : t_name) {
+    if (isalnum(c)) {
+        result += c;
+        lastWasUnderscore = false;
+    } else {
+      if (!lastWasUnderscore) {
+        result += '_';
+        lastWasUnderscore = true;
+      }
+    }
   }
-  if (std::isdigit(tensor_val_name[0]) != 0) {
-    tensor_val_name = "t_" + tensor_val_name;
+  // 删除开头的下划线
+  if (!result.empty() && result[0] == '_') {
+      result = result.substr(1);
   }
-  return tensor_val_name;
+
+  if (std::isdigit(result[0]) != 0) {
+    result = "t_" + result;
+  }
+  return result;
 }
 
 bool GetRealPath(const std::string& file_path, std::string& real_file_path)

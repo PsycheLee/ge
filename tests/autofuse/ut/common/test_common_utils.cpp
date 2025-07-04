@@ -308,4 +308,18 @@ TEST_F(CommonUtilsTest, FormatExpressionTrue) {
   EXPECT_EQ(FormatExpression("block_size"), "tiling_data.get_block_size()");
 }
 
+TEST_F(CommonUtilsTest, GenValidNameTest) {
+  std::string name1 = "(128) * s2";
+  std::string ret1 = GenValidName(name1);
+  EXPECT_EQ(ret1, std::string{"t_128_s2"});
+
+  std::string name2 = "00/*Bc";
+  std::string ret2 = GenValidName(name2);
+  EXPECT_EQ(ret2, std::string{"t_00_Bc"});
+
+  std::string name3 = "ab*c_d";
+  std::string ret3 = GenValidName(name3);
+  EXPECT_EQ(ret3, std::string{"ab_c_d"});
+}
+
 } //namespace
