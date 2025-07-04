@@ -42,6 +42,12 @@
 #include "init/gelib.h"
 #include "graph/build/stream/stream_utils.h"
 #include "inc/external/register/register_custom_pass.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "attribute_group/attr_group_symbolic_desc.h"
+#include "common/env_path.h"
+#include "ge_running_env/fake_engine.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
 
 using namespace std;
 
@@ -811,6 +817,235 @@ TEST_F(UtestGeApi, CompileGraph_test) {
   EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
   EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
   EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
+TEST_F(UtestGeApi, CompileGraph_with_hint_option_test) {
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  Graph graph = gert::ShareGraph::OnlyDataGraph({-1, -1, -1, -1}, {-1, -1, -1, -1});
+  options.emplace(std::make_pair("ge.inputHintShape", "0:[4, 1, 3, 2];1:[4, 2, 1, 2]"));
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(graph);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto symbol_infos = shape_env_attr->GetAllSym2Src();
+  EXPECT_EQ(symbol_infos.size(), 8);
+  ShapeEnvGuarder guard(shape_env_attr);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[0].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[1].first, Symbol(1)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[2].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[3].first, Symbol(4)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[4].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[5].first, Symbol(3)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[6].first, Symbol(1)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[7].first, Symbol(4)), true);
+
+  const auto data0_node = cg->FindNode("data0");
+  ASSERT_NE(data0_node, nullptr);
+  const auto data0_op_desc = data0_node->GetOpDesc();
+  ASSERT_NE(data0_op_desc, nullptr);
+  auto data_symbol_attr0 = data0_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 4);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(1).Serialize().get()), "s1");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(2).Serialize().get()), "s2");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(3).Serialize().get()), "s3");
+
+  const auto data1_node = cg->FindNode("data1");
+  ASSERT_NE(data1_node, nullptr);
+  const auto data1_op_desc = data1_node->GetOpDesc();
+  ASSERT_NE(data1_op_desc, nullptr);
+  auto data_symbol_attr1 = data1_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 4);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "s4");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(1).Serialize().get()), "s5");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(2).Serialize().get()), "s6");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(3).Serialize().get()), "s7");
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+}
+
+TEST_F(UtestGeApi, CompileGraph_unknown_rank_with_hint_option_test) {
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  Graph graph = gert::ShareGraph::OnlyDataGraph({-2}, {-1, -1, -1, -1});
+  options.emplace(std::make_pair("ge.inputHintShape", "0:[3, 2];1:[4, 2, 3, 2]"));
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(graph);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto symbol_infos = shape_env_attr->GetAllSym2Src();
+  EXPECT_EQ(symbol_infos.size(), 7);
+  ShapeEnvGuarder guard(shape_env_attr);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[0].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[1].first, Symbol(3)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[2].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[3].first, Symbol(4)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[4].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[5].first, Symbol(3)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[6].first, Symbol(2)), true);
+
+  const auto data0_node = cg->FindNode("data0");
+  ASSERT_NE(data0_node, nullptr);
+  const auto data0_op_desc = data0_node->GetOpDesc();
+  ASSERT_NE(data0_op_desc, nullptr);
+  auto data_symbol_attr0 = data0_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 2);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "s1");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(1).Serialize().get()), "s2");
+
+  const auto data1_node = cg->FindNode("data1");
+  ASSERT_NE(data1_node, nullptr);
+  const auto data1_op_desc = data1_node->GetOpDesc();
+  ASSERT_NE(data1_op_desc, nullptr);
+  auto data_symbol_attr1 = data1_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 4);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "s3");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(1).Serialize().get()), "s4");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(2).Serialize().get()), "s5");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(3).Serialize().get()), "s6");
+
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+}
+
+TEST_F(UtestGeApi, CompileGraph_scalar_with_hint_option_test) {
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  Graph graph = gert::ShareGraph::OnlyDataGraph({}, {-1, -1});
+  options.emplace(std::make_pair("ge.inputHintShape", "0:[];1:[4, 2]"));
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(graph);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto symbol_infos = shape_env_attr->GetAllSym2Src();
+  EXPECT_EQ(symbol_infos.size(), 2);
+  ShapeEnvGuarder guard(shape_env_attr);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[0].first, Symbol(2)), true);
+  EXPECT_EQ(EXPECT_SYMBOL_EQ(symbol_infos[1].first, Symbol(4)), true);
+
+  const auto data0_node = cg->FindNode("data0");
+  ASSERT_NE(data0_node, nullptr);
+  const auto data0_op_desc = data0_node->GetOpDesc();
+  ASSERT_NE(data0_op_desc, nullptr);
+  auto data_symbol_attr0 = data0_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 0);
+
+  const auto data1_node = cg->FindNode("data1");
+  ASSERT_NE(data1_node, nullptr);
+  const auto data1_op_desc = data1_node->GetOpDesc();
+  ASSERT_NE(data1_op_desc, nullptr);
+  auto data_symbol_attr1 = data1_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 2);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(1).Serialize().get()), "s1");
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+}
+
+TEST_F(UtestGeApi, CompileGraph_static_with_hint_option_test) {
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  uint32_t graph_id = 1;
+  std::map<AscendString, AscendString> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  Session session(options);
+  Graph graph = gert::ShareGraph::OnlyDataGraph({2, 3}, {2, 3});
+  options.emplace(std::make_pair("ge.inputHintShape", "0:[2, 3];1:[2, 3]"));
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  EXPECT_NE(session.CompileGraph(graph_id), SUCCESS);
+
+  auto cg = GraphUtilsEx::GetComputeGraph(graph);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto symbol_infos = shape_env_attr->GetAllSym2Src();
+  EXPECT_EQ(symbol_infos.size(), 0);
+
+  const auto data0_node = cg->FindNode("data0");
+  ASSERT_NE(data0_node, nullptr);
+  const auto data0_op_desc = data0_node->GetOpDesc();
+  ASSERT_NE(data0_op_desc, nullptr);
+  auto data_symbol_attr0 = data0_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 2);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "2");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(1).Serialize().get()), "3");
+
+  const auto data1_node = cg->FindNode("data1");
+  ASSERT_NE(data1_node, nullptr);
+  const auto data1_op_desc = data1_node->GetOpDesc();
+  ASSERT_NE(data1_op_desc, nullptr);
+  auto data_symbol_attr1 = data1_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 2);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "2");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(1).Serialize().get()), "3");
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+  unsetenv("AUTOFUSE_FLAGS");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
 }
 
 TEST_F(UtestGeApi, RegisterExternalAllocator_test) {

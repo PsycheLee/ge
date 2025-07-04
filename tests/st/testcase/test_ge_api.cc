@@ -33,6 +33,8 @@
 #include "inc/external/register/register_custom_pass.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "array_ops.h"
+#include "common/env_path.h"
+#include "common/share_graph.h"
 
 namespace ge {
 class GeApiTest : public testing::Test {
@@ -947,6 +949,86 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
   EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
   runtime_stub.Clear();
 }
+}
+
+TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_with_hint_option) {
+  mmSetEnv("AUTOFUSE_FLAGS", "--enable_autofuse=true", 1);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  // key log for RunGraphWithStreamAsync failed for tool analyze
+  gert::GertRuntimeStub runtime_stub;
+  std::unique_ptr<ArgsChecker> args_checker;
+  std::map<std::string, std::string> options_init;
+  options_init.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options_init.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options_init.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+
+  {
+    Session session(options_init);
+
+    auto graph = gert::ShareGraph::OnlyDataGraph({-1, -1}, {-1, -1});
+    uint32_t graph_id = 1;
+    std::map<AscendString, AscendString> options;
+    options.emplace(std::make_pair("ge.inputHintShape", "0:[4, 2];1:[4, 2]"));
+    session.AddGraph(graph_id, graph, options);
+
+    auto ret = session.CompileGraph(graph_id);
+    EXPECT_EQ(ret, SUCCESS);
+
+    ret = session.LoadGraph(graph_id, options, nullptr);
+    EXPECT_EQ(ret, SUCCESS);
+  
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    ConstructInputOutputTensor(inputs, outputs);
+    ge::diagnoseSwitch::DisableDumper();
+
+    std::vector<gert::Tensor> gert_inputs;
+    std::vector<gert::Tensor> gert_outputs;
+    gert_inputs.resize(2);
+    gert_outputs.resize(2);
+    std::vector<int32_t> input_data_1(2 * 4, 666);
+    gert_inputs[0] = {{{4, 2}, {4, 2}},                // shape
+                      {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                      gert::kOnDeviceHbm,                                // placement
+                      ge::DT_INT32,                              // data type
+                      (void *) input_data_1.data()};
+
+    std::vector<int32_t> input_data_2(2 * 4, 666);
+    gert_inputs[1] = {{{4, 2}, {4, 2}},                // shape
+                      {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                      gert::kOnDeviceHbm,                                // placement
+                      ge::DT_INT32,                              // data type
+                      (void *) input_data_2.data()};
+
+    std::vector<uint8_t> output_data_1(96, 0xFF);
+    gert_outputs[0] = {{{4, 2}, {4, 2}},                // shape
+                       {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                       gert::kOnDeviceHbm,                                // placement
+                       ge::DT_INT32,                              // data type
+                       (void *) output_data_1.data()};
+    std::vector<uint8_t> output_data_2(96, 0xFF);
+    gert_outputs[1] = {{{4, 2}, {4, 2}},                // shape
+                       {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                       gert::kOnDeviceHbm,                                // placement
+                       ge::DT_INT32,                              // data type
+                       (void *) output_data_2.data()};
+    ge::diagnoseSwitch::DisableDumper();
+    runtime_stub.Clear();
+    EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, gert_inputs, gert_outputs));
+
+    rtStream_t stream = (void *)0x123;
+    EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
+    runtime_stub.Clear();
+  }
+  unsetenv("AUTOFUSE_FLAGS");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
 }
 
 TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
