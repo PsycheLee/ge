@@ -175,6 +175,12 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include "platform_ascendc.h"
 #endif
 
+#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))
+#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))
+#define Log(a) (log((double)(a)))
+#define Pow(a, b) pow(a, b)
+#define Rational(a, b) ((double)(a) / (double)(b))
+
 namespace optiling {
 extern "C" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {
   return true;

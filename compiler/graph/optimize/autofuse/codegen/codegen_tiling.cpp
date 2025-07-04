@@ -107,6 +107,12 @@ std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult& fused
 
     ss << tiling_func;
   } else {
+    ss << "#define Max(a, b) ((double)(a) > (double)(b) ? (a) : (b))" << std::endl;
+    ss << "#define Min(a, b) ((double)(a) < (double)(b) ? (a) : (b))" << std::endl;
+    ss << "#define Log(a) (log((double)(a)))" << std::endl;
+    ss << "#define Pow(a, b) pow(a, b)" << std::endl;
+    ss << "#define Rational(a, b) ((double)(a) / (double)(b))" << std::endl;
+    ss << "" << std::endl;
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << "namespace optiling {" << std::endl;
     ss << "extern \"C\" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
