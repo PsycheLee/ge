@@ -1840,7 +1840,7 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
   return SUCCESS;
 }
 
-Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) {
+Status KernelTaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) {
   GE_ASSERT_NOTNULL(sk_op);
   ComputeGraphPtr sub_graph = nullptr;
   sub_graph = sk_op->TryGetExtAttr("_sk_sub_graph", sub_graph);
