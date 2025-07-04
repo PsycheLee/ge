@@ -2492,4 +2492,35 @@ bool BackendUtils::IsNodeAllInputsAreSimplestLoad(const NodePtr &node) {
   }
   return false;
 }
+
+bool BackendUtils::CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index,
+                                              std::vector<ViewOpAttrInfo> &attr_infos) {
+  if (node->GetType() == kAscBackendType) {
+    ComputeGraphPtr graph;
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+    const auto subgraph_input_nodes = graph->GetInputNodes();
+    GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
+    const auto data_node = subgraph_input_nodes.at(index);
+    GE_ASSERT_NOTNULL(data_node);
+    const auto data_out_anchor = data_node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(data_out_anchor);
+    for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchors()) {
+      const auto load_node = node_peer_anchor->GetOwnerNode();
+      GE_ASSERT_NOTNULL(load_node);
+      if (!BackendUtils::IsSimplestLoad(node, load_node, data_node, attr_infos)) {
+        GELOGD("cur node %s(%s) ascgraph data node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
+               data_node->GetNamePtr(), data_node->GetType().c_str());
+        return false;
+      }
+    }
+    return true;
+  } else if (node->GetType() == kFusedAscBackendType) {
+    int32_t in_anchor_idx;
+    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
+    GE_ASSERT_NOTNULL(asc_node);
+    return CurNodeInputIsSimplestLoad(asc_node, in_anchor_idx, attr_infos);
+  }
+  return false;
+}
+
 }  // namespace ge

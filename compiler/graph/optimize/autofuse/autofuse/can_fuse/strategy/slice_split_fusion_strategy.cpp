@@ -21,9 +21,7 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   // node2为slice和split类型时，不支持垂直向前融合
   if (BackendUtils::IsVertical(node1, node2) && 
       (attr1->GetFuseType() != loop::FuseType::kSliceSplit && attr2->HasFuseType(loop::FuseType::kSliceSplit))) {
-    GELOGD("node1 %s(not Split/Slice) and node2 %s(Split/Slice) can not fuse", node1->GetName().c_str(),
-           node2->GetName().c_str());
-    return false;
+    return CanNotMergeSlice(node1, node2);
   }
   if (BackendUtils::IsVertical(node1, node2) &&
       attr1->GetFuseType() == loop::FuseType::kSliceSplit && !attr2->HasFuseType(loop::FuseType::kSliceSplit)) {
@@ -44,5 +42,30 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   }
   return true;
 }
+
+bool SliceSplitFusionStrategy::CanNotMergeSlice(const NodePtr &node1, const NodePtr &node2) {
+  ComputeGraphPtr graph1;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
+
+  NodeFuseInfo node_fuse_info;
+  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+  for (const auto &subgraph_link: node_fuse_info.GetNode1ToNode2LinkMap()) {
+    std::vector<ViewOpAttrInfo> attr_infos;
+    if (BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos)) {
+      GELOGD("node %s(%s) input index(%d) is simplest load, can fuse.", node2->GetName().c_str(),
+             node2->GetType().c_str(), subgraph_link.second);
+      return true;
+    }
+    for (const auto attr_info : attr_infos) {
+      if (attr_info.slice_info.two_slice_node_flag) {
+        GELOGD("node %s(%s) input index(%d) is slice/split, can not fuse.", node2->GetName().c_str(),
+               node2->GetType().c_str(), subgraph_link.second);
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
 REGISTER_FUSION_STRATEGY(SliceSplitFusionStrategy, loop::FuseType::kSliceSplit);
 }

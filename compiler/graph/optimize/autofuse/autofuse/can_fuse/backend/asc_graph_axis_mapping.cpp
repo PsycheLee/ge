@@ -467,36 +467,6 @@ Status AscGraphAxisMapping::GetCurNodeAttrs(const NodePtr &node, const int32_t i
   return SUCCESS;
 }
 
-bool AscGraphAxisMapping::CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index,
-                                                     std::vector<ViewOpAttrInfo> &attr_infos) {
-  if (node->GetType() == kAscBackendType) {
-    ComputeGraphPtr graph;
-    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
-    const auto subgraph_input_nodes = graph->GetInputNodes();
-    GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
-    const auto data_node = subgraph_input_nodes.at(index);
-    GE_ASSERT_NOTNULL(data_node);
-    const auto data_out_anchor = data_node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(data_out_anchor);
-    for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchors()) {
-      const auto load_node = node_peer_anchor->GetOwnerNode();
-      GE_ASSERT_NOTNULL(load_node);
-      if (!BackendUtils::IsSimplestLoad(node, load_node, data_node, attr_infos)) {
-        GELOGD("cur node %s(%s) ascgraph data node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
-               data_node->GetNamePtr(), data_node->GetType().c_str());
-        return false;
-      }
-    }
-    return true;
-  } else if (node->GetType() == kFusedAscBackendType) {
-    int32_t in_anchor_idx;
-    const auto asc_node = BackendUtils::GetFusedAscBackendInputNode(node, index, in_anchor_idx);
-    GE_ASSERT_NOTNULL(asc_node);
-    return CurNodeInputIsSimplestLoad(asc_node, in_anchor_idx, attr_infos);
-  }
-  return false;
-}
-
 Status AscGraphAxisMapping::GetCurNodeAscGraphAttrs(const NodePtr &node, const int32_t index,
                                                     std::vector<int64_t> &axis, std::vector<ge::Expression> &size,
                                                     NodePtr &ascback_node) {
@@ -960,8 +930,8 @@ Status AscGraphAxisMapping::ProcessSubGraphHorizontalMapInfo(const NodePtr &node
 
     // Todo,  transpose支持后需要删除
     std::vector<ViewOpAttrInfo> attr_infos1, attr_infos2;
-    if (!CurNodeInputIsSimplestLoad(node1, same_input.first, attr_infos1) &&
-        !CurNodeInputIsSimplestLoad(node2, same_input.second, attr_infos2)) {
+    if (!BackendUtils::CurNodeInputIsSimplestLoad(node1, same_input.first, attr_infos1) &&
+        !BackendUtils::CurNodeInputIsSimplestLoad(node2, same_input.second, attr_infos2)) {
       if (!BackendUtils::IsSameBroadCastInfo(attr_infos1, attr_infos2)) {
         GELOGD("node1 and node2 input all view op, broadcast infos are different, can fuse false.");
         return FAILED;
@@ -1014,7 +984,7 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
       std::vector<ViewOpAttrInfo> attr_infos;
       if (!CanLoopMerge(asc_node1, asc_node2)) {
         auto pre_node_input_is_simplest_load = PreNodeInputIsSimplestLoad(node2, subgraph_link.second);
-        auto cur_node_input_is_simplest_load = CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos);
+        auto cur_node_input_is_simplest_load = BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos);
         // 不能循环合并时，如果前序子图没有view、后续子图没有view可以融合(transpose场景)
         if (pre_node_input_is_simplest_load && cur_node_input_is_simplest_load) {
           GELOGD("pre node is simplest load, cur node is simplest load, map info success.");
@@ -1030,7 +1000,7 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
         }
       } else {
         // 能循环合并时，如果输入node多引用输出、后续子图有view，不能融合
-        if ((!CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos) && fuse_info.HasMulReference() &&
+        if ((!BackendUtils::CurNodeInputIsSimplestLoad(node2, subgraph_link.second, attr_infos) && fuse_info.HasMulReference() &&
              (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD("pre node not single reference and cur node not simplest load, can't fuse.");
           return FAILED;

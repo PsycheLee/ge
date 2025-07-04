@@ -664,6 +664,17 @@ class BackendUtils {
   static bool IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2);
   static bool IsNodeAllInputsAreSimplestLoad(const NodePtr &node);
 
+  /**
+   * 该函数用于检查当前节点的输入是否为最简单的Load操作。
+   * 如果节点的类型是kAscBackendType或kFusedAscBackendType，并且其输入节点是最简单的Load操作，则返回true。
+   * 否则返回false。
+   *
+   * @param node 要检查的节点指针
+   * @param index 输入锚点的索引
+   * @return 如果输入节点是最简单的Load操作，则返回true；否则返回false
+   */
+  static bool CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index, std::vector<ViewOpAttrInfo> &attr_infos);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);

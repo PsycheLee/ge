@@ -378,4 +378,48 @@ TEST_F(LoweringAndCanfuseST, BroadCastAndTransposeLoweringCanfuse3) {
   SetCurShapeEnvContext(nullptr);
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
+
+TEST_F(LoweringAndCanfuseST, AbsAndSliceAndConcat) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"32", "32", "6", "64"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"32", "32", "16", "64"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"32", "32", "11", "64"});
+    auto data3 = es_graph_->CreateInput(3, "data3", nullptr);
+    data3.SetSymbolShape({"32", "32", "20", "64"});
+
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"32", "32", "6", "64"});
+    auto abs1 = es::Abs(data1);
+    abs1.SetSymbolShape({"32", "32", "16", "64"});
+    auto abs2 = es::Abs(data2);
+    abs2.SetSymbolShape({"32", "32", "11", "64"});
+    auto abs3 = es::Abs(data3);
+    abs3.SetSymbolShape({"32", "32", "20", "64"});
+
+    const std::vector<int64_t> begin = {0, 0, 0, 0};
+    const std::vector<int64_t> end = {32, 32, 10, 64};
+    const std::vector<int64_t> strides = {1, 1, 1, 1};
+    auto slice = es::StridedSliceD(abs2, begin, end, strides);
+    slice.SetSymbolShape({"32", "32", "10", "64"});
+    auto concat = es::ConcatD({abs0, abs1, slice, abs3}, 2);
+    concat.SetSymbolShape({"32", "32", "52", "64"});
+
+    auto abs5 = es::Abs(concat);
+    abs5.SetSymbolShape({"32", "32", "52", "64"});
+    es_graph_->SetOutput(abs5, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
 }  // namespace ge

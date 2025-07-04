@@ -421,17 +421,6 @@ class AscGraphAxisMapping {
                                  std::vector<ge::Expression> &size, NodePtr &ascback_node) const;
 
   /**
-   * 该函数用于检查当前节点的输入是否为最简单的Load操作。
-   * 如果节点的类型是kAscBackendType或kFusedAscBackendType，并且其输入节点是最简单的Load操作，则返回true。
-   * 否则返回false。
-   *
-   * @param node 要检查的节点指针
-   * @param index 输入锚点的索引
-   * @return 如果输入节点是最简单的Load操作，则返回true；否则返回false
-   */
-  bool CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index, std::vector<ViewOpAttrInfo> &attr_infos);
-
-  /**
    * 该函数用于判断两个节点是否可以进行循环合并。
    *
    * @param node1 第一个节点指针（输入参数）
