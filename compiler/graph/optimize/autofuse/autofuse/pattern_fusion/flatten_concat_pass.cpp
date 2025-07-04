@@ -195,6 +195,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   std::vector<int> input_indexs;
   std::vector<uint32_t> concat_node_flag_vec;
   uint32_t indata_anchor_size = concat_node->GetAllInDataAnchorsSize();
+  std::vector<NodePtr> cycle_nodes_lists;
 
   if (!GetConcatNodeConcatDim(concat_node, original_concatdim)) {
     return GRAPH_SUCCESS;
@@ -216,10 +217,21 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
         PeerOutNodeFuseParaCal(concat_node, in_owner_node, original_concatdim, concat_node_Flag, concat_node_flag_vec);
     fusion_incount_total += currfuse_concatCnt;
     fuse_flag += concat_node_Flag;
+    if (concat_node_Flag != 0) {
+      cycle_nodes_lists.push_back(in_owner_node);
+    }
   }
 
   if (static_cast<int>(fuse_flag) == 0 ||
       FlattenConcatPass::CanFlatten(concat_node, original_concatdim, fusion_incount_total) != ge::GRAPH_SUCCESS) {
+    return SUCCESS;
+  }
+
+    /** 判断融合节点是否成环**/
+  cycle_nodes_lists.push_back(concat_node);
+  const CycleDetectorSharedPtr cycle_detector = GraphUtils::CreateSharedCycleDetector(graph);
+  bool has_cycle_flag = cycle_detector->HasDetectedCycle({cycle_nodes_lists});
+  if (has_cycle_flag == true) {
     return SUCCESS;
   }
 
