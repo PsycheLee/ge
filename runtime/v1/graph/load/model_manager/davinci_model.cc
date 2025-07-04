@@ -3976,7 +3976,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
   return SUCCESS;
 }
 
-void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
+void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const {
   output.dsts.emplace_back(input.mem_addr);
   output.srcs.emplace_back(input.data_buf.data);
   output.sizes.emplace_back(input.data_buf.length);
@@ -3995,7 +3995,7 @@ void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, Batch
   idx++;
 }
 
-Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) {
+Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) const {
   if (args.dsts.size() == 1) {
     GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
     GE_ASSERT_TRUE(args.fallback_copy_infos.size() == 1);

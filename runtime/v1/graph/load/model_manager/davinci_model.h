@@ -342,7 +342,7 @@ class DavinciModel {
 
   std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape) const;
 
-  uint32_t GetNoFrozenInputAllocationBaseId() {
+  uint32_t GetNoFrozenInputAllocationBaseId() const {
     return no_frozen_input_allocation_base_id_;
   }
 
@@ -1007,9 +1007,9 @@ class DavinciModel {
 
   Status CopyInputData(const InputData &input_data);
 
-  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
+  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const;
 
-  Status TryBatchMemcpy(BatchMemcpyArgs &args);
+  Status TryBatchMemcpy(BatchMemcpyArgs &args) const;
 
   void ResetBatchMemcpyArgs();
 
@@ -1693,7 +1693,7 @@ class DavinciModel {
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 
-  uint64_t no_frozen_input_allocation_base_id_;
+  uint64_t no_frozen_input_allocation_base_id_{0U};
 
   size_t cust_platform_copy_size_ = 0U;
 
