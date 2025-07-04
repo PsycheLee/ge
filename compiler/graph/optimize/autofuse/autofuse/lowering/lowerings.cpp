@@ -1107,7 +1107,6 @@ graphStatus Broadcast(const std::vector<loop::Index> &indices, loop::Index &broa
     max_rank = std::max(max_rank, indices[i].size());
   }
   broadcasted.clear();
-  GE_ASSERT(max_rank > 0U);
   broadcasted.resize(max_rank, Symbol(1));
   for (size_t current_dim = max_rank; current_dim > 0U; --current_dim) {
     size_t idx = current_dim - 1U;
