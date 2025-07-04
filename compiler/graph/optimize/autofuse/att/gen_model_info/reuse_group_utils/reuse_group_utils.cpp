@@ -103,7 +103,7 @@ bool IsReuseAxesSame(const ReuseScheduleGroupPtr &group1, const ReuseScheduleGro
   return is_equivalent;
 }
 }  // namespace
-// TTODO 当前仅考虑graph排序一致的场景
+// 当前仅考虑graph排序一致的场景
 bool ReuseGroupUtils::IsGroupGraphsEquivalent(const std::vector<ge::AscGraph> &graphs_to,
                                               const std::vector<ge::AscGraph> &graphs_from,
                                               ReuseScheduleGroupInfo &group_info_to,
@@ -119,7 +119,6 @@ bool ReuseGroupUtils::IsGroupGraphsEquivalent(const std::vector<ge::AscGraph> &g
              graphs_from[i].GetName().c_str(), i);
       return false;
     }
-    // TTODO 暂时不支持轴映射不一致的场景，待后续TilingDataCopy整改后支持
     if (equivalent_graph_recognizer.GetMappedInputAxesNames() != group_info_to.reuse_input_axes) {
       GELOGD("AscGraphs are not equivalent, graph1[%s], graph2[%s], index[%zu]", graphs_to[i].GetName().c_str(),
              graphs_from[i].GetName().c_str(), i);

@@ -44,7 +44,6 @@ class BitMaskEncoder {
   const std::vector<std::vector<uint64_t>> &shapes_;
   std::vector<uint64_t> mins_;
   std::vector<uint64_t> maxs_;
-  // to check uint8?
   std::vector<uint16_t> bit_needed_;
   std::vector<uint16_t> encoding_value_offset_;
   std::vector<uint64_t> mask_;

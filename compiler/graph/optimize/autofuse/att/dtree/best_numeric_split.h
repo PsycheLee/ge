@@ -20,14 +20,13 @@
 #include <cfloat>
 #include "base/base_types.h"
 #include "mat_data.h"
-
-inline bool IsEqual(double a, double b)
-{
+namespace {
+inline bool IsEqual(double a, double b) {
   const double epsilon = 1e-9;
   double abs = (a > b) ? (a - b) : (b - a);
   return abs < epsilon;
 }
-
+}
 namespace att {
 static const size_t kChildNum = 2U;
 constexpr float kDivisorForMidpoint = 2.0;

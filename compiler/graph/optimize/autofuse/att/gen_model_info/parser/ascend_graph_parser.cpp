@@ -846,7 +846,6 @@ ge::Status AscendGraphParser::CheckGraphInputInfos() {
 
 ge::Status AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
                                               std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) const {
-  // TTODO:目前如axis_continuous_map在内的attr参数的接口缺失
   ge::GeAttrValue attr_value;
   int64_t index_value = -1;
   (void)node->GetOpDesc()->GetAttr("index", attr_value);

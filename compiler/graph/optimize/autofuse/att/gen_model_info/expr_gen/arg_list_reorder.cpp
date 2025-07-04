@@ -17,7 +17,7 @@
 #include "arg_list_reorder.h"
 namespace att {
 // node白名单，白名单内的节点不参与arglist重排序
-const std::vector<std::string> node_white_list = {"Data", "Output", "Constant", "Workspace", "TbufData"};
+const std::vector<std::string> g_node_white_list = {"Data", "Output", "Constant", "Workspace", "TbufData"};
 
 // 初始化arglist的优先级连边图
 // 初始化排序原则：父轴的优先级必须大于子轴，举例说明:
@@ -84,7 +84,7 @@ bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, cons
 // 查找特殊轴，目前仅支持reduce/broadcast和最内轴，后续如果有其余特殊轴在这里扩展
 void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
-    if (std::find(node_white_list.begin(), node_white_list.end(), node.node_type) != node_white_list.end()) {
+    if (std::find(g_node_white_list.begin(), g_node_white_list.end(), node.node_type) != g_node_white_list.end()) {
       continue;
     }
     const auto &input_tensors = node.inputs;
@@ -194,7 +194,7 @@ ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
     axis_name_2_id_map_[arg->name] = i;
-    GELOGI("arg[%s], id is [%d]", arg->name.c_str(), i);
+    GELOGI("arg[%s], id is [%zu]", arg->name.c_str(), i);
   }
   // 构建最终优先级连边图
   GE_ASSERT_SUCCESS(BuildArgListPriorityGraph(arg_list), "build arg list graph failed");
@@ -211,7 +211,7 @@ ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   GELOGI("After reorder ArgList:, Arglist size is [%zu]", new_arg_list.size());
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
-    GELOGI("arg[%s], id is [%d]", arg->name.c_str(), i);
+    GELOGI("arg[%s], id is [%zu]", arg->name.c_str(), i);
   }
   return ge::SUCCESS;
 }

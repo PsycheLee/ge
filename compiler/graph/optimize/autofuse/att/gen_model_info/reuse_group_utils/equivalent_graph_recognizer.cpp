@@ -93,7 +93,7 @@ bool EquivalentGraphRecognizer::CompareAxis(const int64_t axis_id, const int64_t
     auto axis1_from = iter1->second->from;
     auto axis2_from = iter2->second->from;
     if (axis1_from.size() != axis2_from.size()) {
-      GELOGD("Axis: [%d] and Axis: [%d] has different parent axis size [%d vs %d]", axis_id, axis_id2,
+      GELOGD("Axis: [%d] and Axis: [%d] has different parent axis size [%zu vs %zu]", axis_id, axis_id2,
              axis1_from.size(), axis2_from.size());
       return false;
     }
@@ -137,7 +137,7 @@ std::string EquivalentGraphRecognizer::ReplaceSearchVarStr(const std::string &st
 
 bool EquivalentGraphRecognizer::CanExprEquivalentAfterReplace(const ge::Expression &replace_expr,
                                                               const ge::Expression &reuse_expr) {
-  // 需要对expr1尝试进行原始轴替换，检查替换后是否可以和reuse_expr相等，相等的话就可以复用，先不考虑需要替换多个原始轴的场景(TTODO)
+  // 需要对expr1尝试进行原始轴替换，检查替换后是否可以和reuse_expr相等，相等的话就可以复用，先不考虑需要替换多个原始轴的场景
   for (const auto &input_var : input_axes_name_to_) {
     std::vector<std::pair<Expr, Expr>> var_replacement;
     var_replacement.emplace_back(std::make_pair(ge::Symbol(input_var.c_str()), reuse_expr));

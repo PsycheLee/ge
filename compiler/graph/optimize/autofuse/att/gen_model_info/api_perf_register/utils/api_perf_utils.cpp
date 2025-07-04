@@ -104,9 +104,6 @@ void InitTensorDefaultStride(const std::vector<Expr> &data_size, std::vector<Exp
 
 ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype,
                    const std::vector<Expr> &dims, Expr &res) {
-  /*
-  TTODO: 解耦为json文件形式
-  */
   Json params_data = Json::parse(kparams_info);
   const auto &opt_type_param = params_data.find(optype);
   GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found!", optype.c_str());

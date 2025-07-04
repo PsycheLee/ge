@@ -15,6 +15,7 @@
  */
 
 #include "exe_time_pass.h"
+#include "gen_model_info/axes_priority_reg/axes_priority_reg.h"
 
 namespace att {
 namespace {
@@ -98,8 +99,6 @@ void ExeTimePassManager::CheckReduce(const NodeInfo &node) {
 }
 
 void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
-  const std::string kNodeLoad = "Load";
-  const std::string kNodeBroadcast = "Broadcast";
   std::string log;
   bool broadcast_node = false;
   for (int32_t i = nodes.size() - 1; i >= 0; --i) {
@@ -107,10 +106,10 @@ void ExeTimePassManager::UpdateBufNode(const std::vector<NodeInfo> &nodes) {
     if (broadcast_node) {
       brc_buf_node_.insert(node.name);
     }
-    if (node.node_type == kNodeBroadcast) {
+    if (node.node_type == kBroadcast) {
       brc_buf_node_.insert(node.name);
       broadcast_node = true;
-    } else if (node.node_type == kNodeLoad) {
+    } else if (node.node_type == kLoad) {
       broadcast_node = false;
     }
   }

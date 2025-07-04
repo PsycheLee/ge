@@ -31,14 +31,6 @@ namespace att {
      }
      return ss.str();
    }
- #ifndef FORMULAS_PERF
-   inline std::string GetHashKey() const
-   {
-     std::stringstream ss;
-     ss << "D" << data_type_size << "P" << static_cast<uint32_t>(loc) << "L" << dims.size();
-     return ss.str();
-   }
- #endif
    uint32_t data_type_size;
    std::string data_type;
    HardwareDef loc;

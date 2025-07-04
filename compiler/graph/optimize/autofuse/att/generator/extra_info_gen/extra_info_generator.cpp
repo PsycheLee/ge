@@ -272,7 +272,8 @@ void UpdateDim(std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_
   }
 }
 
-ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim) {
+ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> &axis_map,
+                     std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim) {
   uint32_t cur_val;
   std::map<uint32_t, std::vector<std::pair<int32_t, int32_t>>> idx_map;
   for (const auto pair : axis_map) {

@@ -21,39 +21,6 @@
 #include "common/checker.h"
 
 namespace att {
-static const std::string kMatMul = "MatMul";
-static const std::string kFlashSoftmax = "FlashSoftmax";
-static const std::string kCalcMeanSlice = "CalcMeanSlice";
-static const std::string kCalcMean = "CalcMean";
-static const std::string kReduction = "Reduction";
-static const std::string kBroadcast = "Broadcast";
-static const std::string kStoreReduce = "Store_Reduction";
-static const std::string kCast = "Cast";
-static const std::string kAbs = "Abs";
-static const std::string kAdd = "Add";
-static const std::string kSub = "Sub";
-static const std::string kMul = "Mul";
-static const std::string kDiv = "Div";
-static const std::string kExp = "Exp";
-static const std::string kMax = "Max";
-static const std::string kSum = "Sum";
-static const std::string kMuls = "Muls";
-static const std::string kWhere = "Where";
-static const std::string kNeg = "Neg";
-static const std::string kRsqrt = "Rsqrt";
-static const std::string kSelect = "Select";
-static const std::string kDropout = "Dropout";
-static const std::string kToType = "To_Type";
-static const std::string kSigmoid = "Sigmoid";
-static const std::string kConstant = "Constant";
-static const std::string kCalcy = "CalcY";
-static const std::string kCalcRstd = "CalcRstd";
-static const std::string kCalcRstdSlice = "CalcRstdSlice";
-static const std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
-static const std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
-static const std::string kVFCalcYWelford = "VFCalcYWelford";
-static const std::string kLoad = "Load";
-static const std::string kStore = "Store";
 
 AxesPriorityReg &AxesPriorityReg::Instance() {
   static AxesPriorityReg axes_priority_reg;

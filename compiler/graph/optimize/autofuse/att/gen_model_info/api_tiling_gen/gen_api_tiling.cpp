@@ -315,16 +315,6 @@ class ApiTiling {
     tiling_vars_to_values_.emplace_back(std::make_pair(tensor_orig_shape, tensor_orig_shape_str));
   }
 
-  virtual void GetTensorDim(const std::string &tensor_name, const uint32_t dim_index) {
-    auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
-    if (tensor_shape.size() > dim_index) {
-      auto tensor_dim = tensor_shape[dim_index];
-      std::string tensor_dim_name = tensor_name + "_dim_" + std::to_string(dim_index);
-      tiling_vars_to_values_.emplace_back(std::make_pair(tensor_dim_name,
-        "auto " + tensor_dim_name  + " = " + Str(tensor_dim) + ";\n"));
-    }
-  }
-
   virtual void GetTensorSize(const std::string &tensor_name) {
     auto tensor_shape = GetNodeInputTensorShape(node_, graph_, tensor_name);
     std::string tensor_size = tensor_name + "_size";
@@ -348,12 +338,6 @@ class ApiTiling {
     auto tensor_dtype_size_str = "\tuint32_t " + tensor_name + "_dtype_size = " + tensor_dtype_size + ";\n";
     std::string tensor_datatype_size(tensor_name + "_dtype_size");
     tiling_vars_to_values_.emplace_back(std::make_pair(tensor_datatype_size, tensor_dtype_size_str));
-  }
-  
-  virtual void GetTensorValue(const std::string &tensor_name) {
-    std::string tensor_value_str = GetNodeValue(graph_, node_, tensor_name);
-    std::string tensor_value(tensor_name + "_value");
-    tiling_vars_to_values_.emplace_back(std::make_pair(tensor_value, tensor_value_str));
   }
 
   virtual void GetTilingData(const std::string &tiling_data_type_name) {
@@ -558,7 +542,7 @@ std::string GetApiTilingFunc(const ge::AscGraph &graph, const ge::AscNodePtr &no
   return "";
 }
 
-void GenApiTilingFuncCode(NodeApiTilingParams &node_param, std::string tiling_data_name = "TilingData",
+void GenApiTilingFuncCode(NodeApiTilingParams &node_param, const std::string &tiling_data_name = "TilingData",
                           uint32_t model_id = 0u, bool need_context = false) {
   const auto &node = node_param.node;
   std::string main_func = GetApiTilingFunc(node_param.api_tiling_params.graph, node, model_id);

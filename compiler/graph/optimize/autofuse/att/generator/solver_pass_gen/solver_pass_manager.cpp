@@ -16,12 +16,10 @@
 #include "solver_pass_manager.h"
 
 namespace att {
-bool SolverPassManager::CheckArgExist(Expr new_arg, std::vector<Expr> args) {
+bool SolverPassManager::CheckArgExist(const Expr &new_arg, const std::vector<Expr> &args) {
   for (auto arg : args) {
-    if (IsValid(arg) && IsValid(new_arg)) {
-      if (new_arg == arg) {
-        return true;
-      }
+    if (IsValid(arg) && (new_arg == arg)) {
+      return true;
     }
   }
   return false;

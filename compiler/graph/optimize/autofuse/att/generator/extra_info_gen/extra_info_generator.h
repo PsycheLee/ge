@@ -76,7 +76,7 @@ class ExtraInfoGenerator {
   const std::vector<ModelInfo> &model_info_list_;
   const TilingDataGenerator &tiling_data_generator_;
 };
-ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
+ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> &axis_map,
     std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim);
 void UpdateMinDim(std::map<uint32_t, uint32_t> &min_dim, uint32_t idx, int32_t value);
 void UpdateDim(std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim, uint32_t idx, int32_t value, bool update_max);

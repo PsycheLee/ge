@@ -77,7 +77,7 @@ namespace att
     }
   private:
     // solver pass
-    static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
+    static bool CheckArgExist(const Expr &new_arg, const std::vector<Expr> &args);
     static std::vector<Expr> GetL0Args(ArgsManager args_manager, bool is_solved);
     static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
                              SolverType type);

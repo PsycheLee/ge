@@ -68,7 +68,7 @@ ge::Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
   } else {
     basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
   }
-  // TTODO 这里不应该使用单例，而是应该使用配置文件，需要对代码进行重构后根据配置文件生成代码，这里先简单处理
+  // 这里不应该使用单例，而是应该使用配置文件，需要对代码进行重构后根据配置文件生成代码，这里先简单处理
   std::regex pattern(std::string(kDefaultConfigMaxIterHeader) + std::string(kDefaultConfigMaxIterValue));
   std::string result = std::regex_replace(
       basic_solvers, pattern,

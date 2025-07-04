@@ -23,6 +23,40 @@
 #include "base/base_types.h"
 
 namespace att {
+inline const std::string kMatMul = "MatMul";
+inline const std::string kFlashSoftmax = "FlashSoftmax";
+inline const std::string kCalcMeanSlice = "CalcMeanSlice";
+inline const std::string kCalcMean = "CalcMean";
+inline const std::string kReduction = "Reduction";
+inline const std::string kBroadcast = "Broadcast";
+inline const std::string kStoreReduce = "Store_Reduction";
+inline const std::string kCast = "Cast";
+inline const std::string kAbs = "Abs";
+inline const std::string kAdd = "Add";
+inline const std::string kSub = "Sub";
+inline const std::string kMul = "Mul";
+inline const std::string kDiv = "Div";
+inline const std::string kExp = "Exp";
+inline const std::string kMax = "Max";
+inline const std::string kSum = "Sum";
+inline const std::string kMuls = "Muls";
+inline const std::string kWhere = "Where";
+inline const std::string kNeg = "Neg";
+inline const std::string kRsqrt = "Rsqrt";
+inline const std::string kSelect = "Select";
+inline const std::string kDropout = "Dropout";
+inline const std::string kToType = "To_Type";
+inline const std::string kSigmoid = "Sigmoid";
+inline const std::string kConstant = "Constant";
+inline const std::string kCalcy = "CalcY";
+inline const std::string kCalcRstd = "CalcRstd";
+inline const std::string kCalcRstdSlice = "CalcRstdSlice";
+inline const std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
+inline const std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
+inline const std::string kVFCalcYWelford = "VFCalcYWelford";
+inline const std::string kLoad = "Load";
+inline const std::string kStore = "Store";
+
 using IsInput = bool;
 using InputIdx = int32_t;
 using AxisIdx = int32_t;

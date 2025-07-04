@@ -94,7 +94,6 @@ std::vector<uint64_t> BitMaskEncoder::EncodeShapes() const {
 std::vector<std::vector<uint64_t>> BitMaskEncoder::DecodeShapes() const {
   std::vector<std::vector<uint64_t>> decoded_outs;
   for (const auto &encoded_shape : encoded_shapes_) {
-    std::vector<uint64_t> decoded_out;
     decoded_outs.emplace_back(DecodeShape(encoded_shape));
   }
   return decoded_outs;

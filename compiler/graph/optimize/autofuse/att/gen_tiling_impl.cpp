@@ -96,25 +96,31 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
   return duration_level;
 }
 
-void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
-  generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
+string GetOptionValue(const std::map<std::string, std::string> &options, const std::string &name) {
+  if (options.find(name) != options.cend()) {
+    return options.at(name);
+  }
+  GELOGW("option value not found by name %s", name.c_str());
+  return "";
+}
+
+void InitializeConfig(TilingCodeGenConfig &generator_config, const std::map<std::string, std::string> &options) {
+  generator_config.type = GetTilingAlgorithm(GetOptionValue(options, kGenConfigType));
   generator_config.scenario_type = TilingScenarioType::ATT_TOOLS;
-  generator_config.path = options[kOutputFilePath];
-  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-  generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
-  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-  generator_config.debug_mode = (options[kDTDebug] == kIsTrue);
-  generator_config.high_precision = (options[kHighPrecision] == kIsTrue);
-  generator_config.gen_extra_infos =
-      ((options.find(kGenExtraInfo) != options.cend()) && (options[kGenExtraInfo] == kIsTrue));
-  generator_config.do_variable_replace =
-      ((options.find(kVariableReplace) != options.cend()) && (options[kVariableReplace] == kIsTrue));
-  if (options[kOpenDT] == kIsTrue) {
+  generator_config.path = GetOptionValue(options, kOutputFilePath);
+  generator_config.tiling_data_type_name = GetOptionValue(options, kTilingDataTypeName);
+  generator_config.gen_tiling_data = (GetOptionValue(options, kGenTilingDataDef) == kIsTrue);
+  generator_config.with_tiling_ctx = (GetOptionValue(options, kWithTilingContext) == kIsTrue);
+  generator_config.debug_mode = (GetOptionValue(options, kDTDebug) == kIsTrue);
+  generator_config.high_precision = (GetOptionValue(options, kHighPrecision) == kIsTrue);
+  generator_config.gen_extra_infos = (GetOptionValue(options, kGenExtraInfo) == kIsTrue);
+  generator_config.do_variable_replace = (GetOptionValue(options, kVariableReplace) == kIsTrue);
+  if (GetOptionValue(options, kOpenDT) == kIsTrue) {
     generator_config.open_dt = true;
     generator_config.training_phase = true;
     generator_config.with_tiling_ctx = false;
     generator_config.gen_extra_infos = false;
-    generator_config.soc_version = GetSocVersion(options[kSocVersion]);
+    generator_config.soc_version = GetSocVersion(GetOptionValue(options, kSocVersion));
   }
 }
 }
