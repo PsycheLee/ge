@@ -25,7 +25,6 @@ namespace llm {
 namespace {
 constexpr size_t kMaxDimNum = 32U;
 constexpr size_t kAlignment = 4096U;
-constexpr size_t kOneLayerCacheNum = 2UL;
 
 ge::Status ParseMemoryPoolConfig(const std::string &mem_pool_config, size_t &pool_size, size_t &page_shift) {
   const std::string &json_str = mem_pool_config;
@@ -364,7 +363,7 @@ ge::Status DataCacheEngine::CheckParam(const CacheEntry &cache_entry, const Pull
 
 ge::Status DataCacheEngine::CheckTensorIndices(const CacheEntry &cache_entry, const PullCacheParam &pull_cache_param) {
   // 此处cache_entry是pull的dst
-  const size_t remainder = cache_entry.cache_addrs.size() % kOneLayerCacheNum;
+  const size_t remainder = cache_entry.cache_addrs.size() % pull_cache_param.tensor_num_per_layer;
   if ((!pull_cache_param.src_tensor_indices.empty()) || (!pull_cache_param.dst_tensor_indices.empty())) {
     GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
                            "When using layer wise transfer, the number[%zu] of caches must be a multiple of 2.",

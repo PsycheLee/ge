@@ -145,6 +145,13 @@ class LlmCacheManagerSt(unittest.TestCase):
         except:
             has_err = True
         self.assertEqual(has_err, False)
+        try:
+            # invalid tensor_num_per_layer
+            cache_mgr.push_cache(CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), kv_cache,
+                                 0, range(0, 1), range(0, 1), -1, -1)
+        except:
+            has_err = True
+        self.assertEqual(has_err, True)
 
     def test_push_blocks(self):
         self.create_link()

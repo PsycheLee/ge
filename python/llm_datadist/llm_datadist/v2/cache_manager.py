@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple, Union, Dict, Callable, Any
 from llm_datadist import KvCacheManager
 from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
-from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64
+from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64, check_uint8
 from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
     TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range, MemInfo, \
     Memtype
@@ -217,9 +217,11 @@ class CacheManager(object):
             **kwargs:
                 src_layer_range: 源层范围
                 dst_layer_range: 目的层范围
+                tensor_num_per_layer: 每层tensor数量
         """
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", 2)
         check_isinstance("src_cache_key", src_cache_key, [CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey])
         check_isinstance("dst_cache", dst_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
@@ -241,8 +243,9 @@ class CacheManager(object):
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s',
                  dst_cache.cache_id, src_cache_key, src_layer_range, dst_layer_range)
-        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range,
+                                                                               tensor_num_per_layer)
+        param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_blocks]', src_cache_key)
         log.info('[pull_blocks] success')
@@ -262,6 +265,7 @@ class CacheManager(object):
             **kwargs:
                 src_layer_range: 源层范围
                 dst_layer_range: 目的层范围
+                tensor_num_per_layer: 每层tensor数量
         """
         if self._enable_remote_cache_accessible:
             check_isinstance("cache_key", cache_key, CacheKeyByIdAndIndex)
@@ -269,6 +273,7 @@ class CacheManager(object):
             check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", 2)
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
         check_int64("size", size)
@@ -285,8 +290,9 @@ class CacheManager(object):
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s',
                  cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range)
-        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range,
+                                                                               tensor_num_per_layer)
+        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')
@@ -493,7 +499,8 @@ class CacheManager(object):
                    src_batch_index: int = 0,
                    src_layer_range: range = None,
                    dst_layer_range: range = None,
-                   size: int = -1) -> None:
+                   size: int = -1,
+                   tensor_num_per_layer = 2) -> None:
 
         """
         从本地向远端推送cache
@@ -505,6 +512,7 @@ class CacheManager(object):
             size: 传输大小
             src_layer_range: 源层范围
             dst_layer_range: 目的层范围
+            tensor_num_per_layer: 每层tensor数量
         """
         # only C2C
         raise_if_false(self._enable_remote_cache_accessible,
@@ -512,6 +520,7 @@ class CacheManager(object):
         check_isinstance("dst_cache_key", dst_cache_key, [CacheKeyByIdAndIndex], allow_none=False)
         check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         check_uint32("src_batch_index", src_batch_index)
+        check_uint8("tensor_num_per_layer", tensor_num_per_layer)
         raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         if not self._enable_local_comm_res:
             raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
@@ -529,7 +538,8 @@ class CacheManager(object):
             dst_layer_index = dst_layer_range[i]
             transfer_config = (src_cache.cache_id, src_batch_index, src_layer_index, [],
                                dst_cache_key.cluster_id, dst_cache_key.cache_id,
-                               dst_cache_key.batch_index, PushType.CACHE_KEY_BY_ID.value, dst_layer_index)
+                               dst_cache_key.batch_index, PushType.CACHE_KEY_BY_ID.value,
+                               dst_layer_index, tensor_num_per_layer)
             block_config = (0, [], [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
             handle_llm_status(ret, '[push_cache]', dst_cache_key)
@@ -541,7 +551,8 @@ class CacheManager(object):
                     src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
                     dst_blocks: Union[Tuple[int], List[int]] = (),
                     src_layer_range: range = None,
-                    dst_layer_range: range = None):
+                    dst_layer_range: range = None,
+                    tensor_num_per_layer = 2):
         """
         PA模式下推送KV
 
@@ -552,6 +563,7 @@ class CacheManager(object):
             dst_blocks: 目的端的block列表
             src_layer_range: 源层范围
             dst_layer_range: 目的层范围
+            tensor_num_per_layer: 每层tensor数量
         """
         # C2B or B2B
         raise_if_false(self._enable_remote_cache_accessible,
@@ -560,6 +572,7 @@ class CacheManager(object):
         check_isinstance("src_cache", src_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
         check_isinstance("dst_blocks", dst_blocks, [list, tuple], int)
+        check_uint8("tensor_num_per_layer", tensor_num_per_layer)
         raise_if_false(src_cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
         if not self._enable_local_comm_res:
@@ -575,7 +588,7 @@ class CacheManager(object):
             dst_layer_index = dst_layer_range[i]
             transfer_config = (src_cache.cache_id, 0, src_layer_index, [],
                                dst_cache_key.cluster_id, dst_cache_key.model_id,
-                               0, PushType.BLOCKS_CACHE_KEY.value, dst_layer_index)
+                               0, PushType.BLOCKS_CACHE_KEY.value, dst_layer_index, tensor_num_per_layer)
             block_config = (0,
                             src_blocks if src_blocks is not None else [],
                             dst_blocks if dst_blocks is not None else [])

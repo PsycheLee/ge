@@ -221,7 +221,7 @@ class KvCacheManager(object):
                  'src_layer_range = %s, dst_layer_range = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key, src_layer_range, dst_layer_range)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
+        param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, 2)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
                                           param)
         handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
@@ -287,7 +287,8 @@ class KvCacheManager(object):
                  kv_cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range,
                  src_cache_offset, dst_cache_offset)
         src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset, dst_cache_offset)
+        param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset,
+                 dst_cache_offset, 2)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')

@@ -16,7 +16,7 @@ import time
 import unittest
 import ctypes
 from llm_datadist.utils.utils import (check_uint64, check_int64,check_int32,
-                                      check_uint32, check_list_int32, check_uint16)
+                                      check_uint32, check_list_int32, check_uint16, check_uint8)
 import numpy as np
 
 
@@ -41,3 +41,5 @@ class TensorUt(unittest.TestCase):
             _ = check_list_int32("cluster_ids", [0, 1, ctypes.c_uint64(2**64 - 1).value])
         with self.assertRaises(ValueError):
             _ = check_uint16("cluster", -1)
+        with self.assertRaises(ValueError):
+            _ = check_uint8("cluster", -1)
