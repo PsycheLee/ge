@@ -360,7 +360,8 @@ void codegen::TilingData::ConstTilingDataFieldPopBack() {
 }
 
 // GenerateConst生成的信息放在tiling func .cpp中
-std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result) {
+std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result,
+                                               bool is_inductor_scene) {
   if (!IsStaticSchedResult(fused_schedule_result)) {
     return "";
   }
@@ -377,10 +378,16 @@ std::string codegen::TilingData::GenerateConst(const ascir::FusedScheduledResult
   global_pre_def_ss << "AutofuseTilingData " << tiling_data_struct_name << ";" << std::endl << std::endl;;
   global_pre_def_ss << GenStringReplaceFunc() << std::endl;  // 生成一个字符串替换接口
 
-  const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file) {" << std::endl;
+  const_gen_ss << "extern \"C\" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {" << std::endl;
   const_gen_ss << "  uint32_t workspace_size;" << std::endl;
-  const_gen_ss << "  uint32_t block_dim;" << std::endl;
-  const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+  if (is_inductor_scene) {
+    const_gen_ss << "  uint32_t block_dim;" << std::endl;
+    const_gen_ss << "  (void)PgoAutofuseTiling(config_file, &" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+  } else {
+    const_gen_ss << "  uint64_t block_dim;" << std::endl;
+    // ub size 需要预留256B给Ascendc
+    const_gen_ss << "  (void)AutofuseTiling(&" << tiling_data_struct_name << ", &workspace_size, &block_dim, aiv_num, ub_size - 256);" << std::endl;
+  }
 
   std::string g_str = Generate(fused_schedule_result);
   global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,

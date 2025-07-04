@@ -11,7 +11,7 @@ class TilingData {
  public:
   explicit TilingData(const std::string &kernel, const std::string &name_class = "TilingData");
   std::string Generate(const ascir::FusedScheduledResult& fused_schedule_result);
-  std::string GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result);
+  std::string GenerateConst(const ascir::FusedScheduledResult& fused_schedule_result, bool is_inductor_scene = true);
 
  protected:
   std::string class_name;

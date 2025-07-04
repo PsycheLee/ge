@@ -162,7 +162,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   std::vector<ScheduledResult> schedule_results;
   fused_schedule_result.node_idx_to_scheduled_results.push_back(schedule_results);
   auto tiling_code = codegen.GenerateTiling(fused_schedule_result, shape_info);
-  std::string expect_code = R"(#include <stdexcept>
+  std::string expect_code = R"rawliteral(#include <stdexcept>
 #include <sstream>
 #include <cmath>
 #include "autofuse_tiling_data.h"
@@ -299,8 +299,114 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
   symbol_src_vec->SetSize(0);
   return ge::GRAPH_SUCCESS;
 }
+extern "C" bool AutofuseIsStaticShape() {
+  return optiling::IsStaticShape();
+}
 #endif
 
+std::string tiling_data_const_gen_result;
+AutofuseTilingData TilingDataValue;
+
+void replaceSubstring(std::string& ori_str, const std::string& old_sub_str, const std::string& new_sub_str) {
+  size_t pos = ori_str.find(old_sub_str);
+  if (pos != std::string::npos) {
+    ori_str.replace(pos, old_sub_str.length(), new_sub_str);
+  }
+}
+
+std::string GenTilingDataValue_block_dim_field_DeclareFunc() {
+  uint32_t block_dim_v = TilingDataValue.block_dim;
+  std::string f_name = "block_dim";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(block_dim_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_corenum_field_DeclareFunc() {
+  uint32_t corenum_v = TilingDataValue.corenum;
+  std::string f_name = "corenum";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(corenum_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_ub_size_field_DeclareFunc() {
+  uint32_t ub_size_v = TilingDataValue.ub_size;
+  std::string f_name = "ub_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(ub_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_hbm_size_field_DeclareFunc() {
+  uint32_t hbm_size_v = TilingDataValue.hbm_size;
+  std::string f_name = "hbm_size";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(hbm_size_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc() {
+  uint32_t graph0_tiling_key_v = TilingDataValue.graph0_tiling_key;
+  std::string f_name = "graph0_tiling_key";
+  std::stringstream ss_mid;
+  ss_mid << "const uint32_t ";
+  ss_mid << f_name << " = " << std::to_string(graph0_tiling_key_v) << ";" << std::endl;
+  return ss_mid.str();
+}
+
+
+extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {
+  uint32_t workspace_size;
+  uint64_t block_dim;
+  (void)AutofuseTiling(&TilingDataValue, &workspace_size, &block_dim, aiv_num, ub_size - 256);
+  std::string GenTilingDataValue_block_dim_field_DeclareFunc_def = GenTilingDataValue_block_dim_field_DeclareFunc();
+  std::string GenTilingDataValue_corenum_field_DeclareFunc_def = GenTilingDataValue_corenum_field_DeclareFunc();
+  std::string GenTilingDataValue_ub_size_field_DeclareFunc_def = GenTilingDataValue_ub_size_field_DeclareFunc();
+  std::string GenTilingDataValue_hbm_size_field_DeclareFunc_def = GenTilingDataValue_hbm_size_field_DeclareFunc();
+  std::string GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def = GenTilingDataValue_graph0_tiling_key_field_DeclareFunc();
+
+  tiling_data_const_gen_result = R"(#ifndef __Autofuse_Tiling_Data_H__
+#define __Autofuse_Tiling_Data_H__
+#include <stdint.h>
+#include "kernel_tiling/kernel_tiling.h"
+#define BEGIN_TILING_DATA_DEF_T(name) struct name {
+#define TILING_DATA_FIELD_DEF_T(type, name) \
+  type name; \
+  inline void set_##name(type value) { name = value; } \
+  inline type get_##name() { return name; } \
+  inline type* get_addr_##name() {return &name;}
+#define END_TILING_DATA_DEF_T };
+#define TILING_DATA_FIELD_DEF_T_STRUCT(struct_type, filed_name) \
+  struct_type filed_name;
+
+BEGIN_TILING_DATA_DEF_T(AutofuseTilingData)
+  GenTilingDataValue_block_dim_field_DeclareFunc_def
+  GenTilingDataValue_corenum_field_DeclareFunc_def
+  GenTilingDataValue_ub_size_field_DeclareFunc_def
+  GenTilingDataValue_hbm_size_field_DeclareFunc_def
+  GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def
+END_TILING_DATA_DEF_T;
+
+struct AutofuseTilingDataPerf {
+  AutofuseTilingData tiling_data;
+  double best_perf;
+};
+#endif
 )";
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_block_dim_field_DeclareFunc_def",GenTilingDataValue_block_dim_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_corenum_field_DeclareFunc_def",GenTilingDataValue_corenum_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_ub_size_field_DeclareFunc_def",GenTilingDataValue_ub_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_hbm_size_field_DeclareFunc_def",GenTilingDataValue_hbm_size_field_DeclareFunc_def);
+  replaceSubstring(tiling_data_const_gen_result, "GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def",GenTilingDataValue_graph0_tiling_key_field_DeclareFunc_def);
+
+  return tiling_data_const_gen_result.c_str();
+}
+
+)rawliteral";
   EXPECT_EQ(tiling_code, expect_code);
 }

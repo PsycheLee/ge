@@ -19,10 +19,12 @@ import json
 import time
 from tbe.common.buildcfg import get_current_build_config
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
+from tbe.common.platform.platform_info import get_soc_spec, set_soc_spec
 import tbe.common.utils.log as logger
 # Python3 lib pyautofuse.so
 from .pyautofuse import Schedule, CodeGen, ascir
 from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
+
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
 timestamp_list = []
@@ -191,6 +193,118 @@ def timestamp_set(is_start_stamp, graph_name, stage, need_report=False):
         ascir.utils.report_durations()
 
 
+def ascendc_clean(temp_dir):
+    src_directory = os.getcwd()
+    keep_dirs = {'host', 'device'}
+    # 遍历目录中的所有条目
+    for entry in os.listdir(temp_dir):
+        entry_path = os.path.join(temp_dir, entry)
+        # 检查是否是文件或目录
+        if os.path.isfile(entry_path):
+            # 如果是文件，直接删除
+            os.remove(entry_path)
+            CommonUtility.print_compile_log("", f"delete file: {entry_path}", AscendCLogLevel.LOG_INFO)
+        else:
+            # 如果是目录，检查是否需要保留
+            if entry not in keep_dirs:
+                shutil.rmtree(entry_path)
+                CommonUtility.print_compile_log("", f"delete dir: {entry_path}", AscendCLogLevel.LOG_INFO)
+    os.chdir(src_directory)
+
+
+def static_shape_kernel_proc(kernel_src, temp_dir):
+    import re
+    base_device_files = os.path.basename(kernel_src)
+    kernel_file = os.path.join(temp_dir, "device", base_device_files)
+
+    with open(kernel_file, 'r', encoding='utf-8') as file:
+        code = file.read()
+
+    # 使用正则表达式进行替换
+    code = re.sub(r'GET_TILING_DATA\(t, gm_tiling_data\);', 'const AutofuseTilingData t;', code)
+    code = re.sub(r'GM_ADDR workspace, AutofuseTilingData& t', 'GM_ADDR workspace, const AutofuseTilingData& t', code)
+
+    # 将修改后的内容写回文件
+    with open(kernel_file, 'w', encoding='utf-8') as file:
+        file.write(code)
+
+
+def static_shape_compile(*args, temp_dir, params, graph_name, op_kernel_src):
+    ori_directory = os.getcwd()
+    
+    cmake_command = ["cmake", "-S", ".", "-B", "./", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
+    make_command = ["make", "-C", "./", '-j']
+
+    force_unknown = params.get('force_unknown')
+    kernel_src = graph_name + "_op_kernel.cpp"
+    kernel_name = args[-1]
+    schedule_results = params['schedule_results']
+    input_num = schedule_results.get_input_num()
+    output_num = schedule_results.get_output_num()
+    kernel_build_dir = os.path.join(temp_dir, "device")
+    host_build_dir = os.path.join(temp_dir, "host")
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+
+    if not force_unknown:
+        import ctypes
+        lib = ctypes.CDLL(host_so)
+        lib.AutofuseIsStaticShape.argtypes = []
+        lib.AutofuseIsStaticShape.restype = ctypes.c_bool
+        is_static = lib.AutofuseIsStaticShape()
+        if bool(is_static):
+            CommonUtility.print_compile_log("", f"static shape recompile", AscendCLogLevel.LOG_INFO)
+            ascendc_clean(temp_dir)
+            # 修改kernel文件
+            static_shape_kernel_proc(kernel_src, temp_dir)
+            lib.GenConstTilingData.argtypes = []
+            lib.GenConstTilingData.restype = ctypes.c_char_p
+            result = lib.GenConstTilingData(ctypes.c_char_p(None),
+                                            ctypes.c_int(int(get_soc_spec('vector_core_cnt'))),
+                                            ctypes.c_int(int(get_soc_spec('ub_size'))))
+            const_tiling_data = result.decode('utf-8')
+            tiling_data = os.path.join(temp_dir, "device", "autofuse_tiling_data.h")
+            tiling_data_bak = os.path.join(temp_dir, "device", "autofuse_tiling_data_bak.h")
+            # 备份原tilingdata文件
+            shutil.copy(tiling_data, tiling_data_bak)
+            with open(tiling_data, "w") as file:
+                file.write(const_tiling_data)
+            # 重新编译kernel文件
+            use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
+            enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
+            kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
+                input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir,
+                impl_mode=params.get('impl_mode'), use_list_tensor_desc=use_list_tensor_desc,
+                enable_parallel_compile=enable_parallel_compile)
+            # 重新编译host文件
+            shape_info = params.get('symbol_source_info')
+            output_symbol = json.loads(params.get('output_symbol_shape'))
+            code_gen = CodeGen()
+            tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(schedule_results,
+                shape_info, output_symbol, kernel_file, json_file)
+            # 重新生成get_kernel_src.cpp文件
+            generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
+            # 重新编译生成so
+            os.chdir(host_build_dir)
+            cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
+            if cmake_ret.returncode != 0:
+                os.chdir(ori_directory)
+                CommonUtility.print_compile_log("", f"camke fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
+                error_msg = f"execute cmake failed with return code {cmake_ret.returncode}\n"
+                error_msg += f"Standard Output:\n{cmake_ret.stdout}\n"
+                error_msg += f"Standard Error:\n{cmake_ret.stderr}\n"
+                raise Exception(error_msg)
+            make_ret = subprocess.run(make_command, capture_output=True, text=True)
+            if make_ret.returncode != 0:
+                os.chdir(ori_directory)
+                CommonUtility.print_compile_log("", f"make fail: {make_ret.stderr}", AscendCLogLevel.LOG_ERROR)
+                error_msg = f"execute cmake failed with return code {make_ret.returncode}\n"
+                error_msg += f"Standard Output:\n{make_ret.stdout}\n"
+                error_msg += f"Standard Error:\n{make_ret.stderr}\n"
+                raise Exception(error_msg)
+            # 回退到原始工作目录
+            os.chdir(ori_directory)
+
+
 def asc_graph_compile(*args, temp_dir, params):
     """入口为asc graph场景"""
     #获取ascgraph信息
@@ -215,8 +329,7 @@ def asc_graph_compile(*args, temp_dir, params):
     timestamp_set(False, graph_name, "GenDevice")
     timestamp_set(True, graph_name, "CompileDevice")
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
-        input_num=input_num, output_num=output_num,
-        temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
+        input_num=input_num, output_num=output_num, temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
         use_list_tensor_desc=use_list_tensor_desc, enable_parallel_compile=enable_parallel_compile)
     timestamp_set(False, graph_name, "CompileDevice")
 
@@ -242,6 +355,8 @@ def asc_graph_compile(*args, temp_dir, params):
     timestamp_set(True, graph_name, "CompileHost")
     ascbc_host_compile(graph_name, kernel_name, host_build_dir)
     timestamp_set(False, graph_name, "CompileHost", True)
+
+    static_shape_compile(*args, temp_dir=temp_dir, params=params, graph_name=graph_name, op_kernel_src=op_kernel_src)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

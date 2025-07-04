@@ -72,7 +72,9 @@ std::string TilingLib::Generate(const ascir::FusedScheduledResult& fused_schedul
   ss << TilingFuncDef(fused_schedule_result, shape_info);
   ss << std::endl;
 
-  return ss.str();                           
+  // 生成GenConstTilingData方法
+  ss << TilingData("Autofuse").GenerateConst(fused_schedule_result, false);
+  return ss.str();
 }
 
 std::string TilingLib::GetTilingHeaders(const ascir::FusedScheduledResult& fused_schedule_result) const {
@@ -154,6 +156,8 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult& fused_sc
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
+  // 判断是否为静态shape接口
+  ss << GenCheckStaticShapeFunc();
   ss << "#endif" << std::endl;
 
   return ss.str();
@@ -709,6 +713,7 @@ std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &s
 
   ss << "  return 0;" << std::endl;
   ss << "}" << std::endl;
+
   return ss.str();
 }
 

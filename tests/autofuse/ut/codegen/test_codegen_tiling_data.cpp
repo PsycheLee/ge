@@ -371,7 +371,7 @@ std::string GenTilingDataValue_Transpose_tilingData_1_param17_field_DeclareFunc(
 }
 
 
-extern "C" const char* GenConstTilingData(char* config_file) {
+extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {
   uint32_t workspace_size;
   uint32_t block_dim;
   (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);
@@ -934,7 +934,7 @@ std::string GenTilingDataValue_graph0_result0_g1_tiling_data_Transpose_tilingDat
 }
 
 
-extern "C" const char* GenConstTilingData(char* config_file) {
+extern "C" const char* GenConstTilingData(char* config_file, int aiv_num, int ub_size) {
   uint32_t workspace_size;
   uint32_t block_dim;
   (void)PgoAutofuseTiling(config_file, &TilingDataValue, &workspace_size, &block_dim, nullptr);
