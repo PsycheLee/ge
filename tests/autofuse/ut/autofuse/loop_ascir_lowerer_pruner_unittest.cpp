@@ -605,6 +605,45 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
   EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
 }
 
+TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting1) {
+  int concatN = 32;
+  [this, concatN]() {
+    vector<es::Tensor> datas;
+    int i = 0;
+    for (; i < concatN; i++) {
+      string str = "data" + to_string(i);
+      auto datatmp = es_graph_->CreateInput(i, str.c_str(), nullptr);
+      datatmp.SetSymbolShape({"1", "s1", "s2"});
+      datas.push_back(datatmp);
+      datas.push_back(datatmp);
+    }
+
+    auto concat = es::ConcatD(datas, 0, concatN);
+    concat.SetSymbolShape({"64", "s1", "s2"});
+    es_graph_->SetOutput(concat, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  string readable_lifting = "ComputeGraph(graph)\n";
+  int j = 0;
+  for (; j < concatN; j++) {
+    readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
+  }
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_0_ConcatD, [tmp0";
+  for (int k = 1; k < concatN; k++) {
+    concatStr += ", tmp" + to_string(k);
+  }
+  concatStr += "])\n";
+  readable_lifting += concatStr;
+  readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
+  readable_lifting += "ununsed nodes: []\n";
+  EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
+}
+
 TEST_F(LoopAscIrLowerPrunerUT, SimpleReshapeConst) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

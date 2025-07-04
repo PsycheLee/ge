@@ -4358,13 +4358,14 @@ tmp14.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * 
 tmp15 = ascir.Scalar(Scalar_1, [])
 tmp16 = ascir.Add(Add_0, [tmp8, tmp15])
 tmp17 = ascir.Sqrt(Sqrt_0, [tmp16])
-tmp18 = ascir.Sub(Sub_1, [tmp10, tmp3])
-tmp19 = ascir.Div(Div_2, [tmp18, tmp17])
-tmp20 = ascir.Mul(Mul_1, [tmp12, tmp19])
-tmp21 = ascir.Add(Add_1, [tmp20, tmp14])
-tmp22 = ascir.Store(Store_0, [tmp21])
-tmp22.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
-tmp23 = ascir.Output(Output_0, [tmp22])
+tmp18 = ascir.Div(Div_2, [tmp12, tmp17])
+tmp19 = ascir.Mul(Mul_1, [tmp18, tmp3])
+tmp20 = ascir.Sub(Sub_1, [tmp14, tmp19])
+tmp21 = ascir.Mul(Mul_2, [tmp18, tmp10])
+tmp22 = ascir.Add(Add_1, [tmp21, tmp20])
+tmp23 = ascir.Store(Store_0, [tmp22])
+tmp23.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp24 = ascir.Output(Output_0, [tmp23])
 )");
   EXPECT_EQ(ReadableAscGraph(asc_graph1->Graph()), R"(AscGraph(graph, axis=[0:s3])
 tmp0 = ascir.Scalar(Scalar_0, [])
@@ -4374,18 +4375,17 @@ tmp2 = ascir.Load(Load_0, [tmp1])
 tmp2.attr = {axis = [0], repeats = [s3], strides = [1]}
 tmp3 = ascir.Div(Div_0, [tmp2, tmp0])
 tmp4 = ascir.Scalar(Scalar_1, [])
-tmp5 = ascir.Data(Data_1, [])
-tmp5.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp6 = ascir.Load(Load_1, [tmp5])
+tmp5 = ascir.Scalar(Scalar_2, [])
+tmp6 = ascir.Data(Data_1, [])
 tmp6.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp7 = ascir.Scalar(Scalar_2, [])
-tmp8 = ascir.Sub(Sub_0, [tmp4, tmp7])
-tmp9 = ascir.Mul(Mul_0, [tmp8, tmp3])
-tmp10 = ascir.Mul(Mul_1, [tmp7, tmp6])
-tmp11 = ascir.Add(Add_0, [tmp10, tmp9])
-tmp12 = ascir.Store(Store_0, [tmp11])
-tmp12.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp13 = ascir.Output(Output_0, [tmp12])
+tmp7 = ascir.Load(Load_1, [tmp6])
+tmp7.attr = {axis = [0], repeats = [s3], strides = [1]}
+tmp8 = ascir.Mul(Mul_0, [tmp7, tmp5])
+tmp9 = ascir.Mul(Mul_1, [tmp3, tmp4])
+tmp10 = ascir.Add(Add_0, [tmp9, tmp8])
+tmp11 = ascir.Store(Store_0, [tmp10])
+tmp11.attr = {axis = [0], repeats = [s3], strides = [1]}
+tmp12 = ascir.Output(Output_0, [tmp11])
 )");
   EXPECT_EQ(ReadableAscGraph(asc_graph2->Graph()), R"(AscGraph(graph, axis=[0:s3])
 tmp0 = ascir.Scalar(Scalar_0, [])
@@ -4403,17 +4403,18 @@ tmp7 = ascir.Div(Div_1, [tmp5, tmp0])
 tmp8 = ascir.Sub(Sub_0, [tmp7, tmp6])
 tmp9 = ascir.Scalar(Scalar_1, [])
 tmp10 = ascir.Scalar(Scalar_2, [])
-tmp11 = ascir.Data(Data_2, [])
-tmp11.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp12 = ascir.Load(Load_2, [tmp11])
+tmp11 = ascir.Scalar(Scalar_3, [])
+tmp12 = ascir.Data(Data_2, [])
 tmp12.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp13 = ascir.Sub(Sub_1, [tmp9, tmp10])
-tmp14 = ascir.Mul(Mul_1, [tmp13, tmp8])
-tmp15 = ascir.Mul(Mul_2, [tmp10, tmp12])
-tmp16 = ascir.Add(Add_0, [tmp15, tmp14])
-tmp17 = ascir.Store(Store_0, [tmp16])
-tmp17.attr = {axis = [0], repeats = [s3], strides = [1]}
-tmp18 = ascir.Output(Output_0, [tmp17])
+tmp13 = ascir.Load(Load_2, [tmp12])
+tmp13.attr = {axis = [0], repeats = [s3], strides = [1]}
+tmp14 = ascir.Mul(Mul_1, [tmp13, tmp10])
+tmp15 = ascir.Mul(Mul_2, [tmp8, tmp11])
+tmp16 = ascir.Mul(Mul_3, [tmp15, tmp9])
+tmp17 = ascir.Add(Add_0, [tmp16, tmp14])
+tmp18 = ascir.Store(Store_0, [tmp17])
+tmp18.attr = {axis = [0], repeats = [s3], strides = [1]}
+tmp19 = ascir.Output(Output_0, [tmp18])
 )");
   EXPECT_EQ(ReadableAscGraph(asc_graph3->Graph()), R"(AscGraph(graph, axis=[0:s3])
 tmp0 = ascir.Scalar(Scalar_0, [])

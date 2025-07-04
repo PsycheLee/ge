@@ -944,6 +944,8 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   if (!fuse_attrs->GetOptimizedInputBuffers().empty()) {
     auto optimized_input_buffers = fuse_attrs->GetOptimizedInputBuffers();
     for (auto optimized_input_buffer : optimized_input_buffers) {
+      GE_ASSERT_NOTNULL(optimized_input_buffer);
+      GE_ASSERT_NOTNULL(optimized_input_buffer->GetOwnerNode());
       if (optimized_input_buffer->GetOwnerNode()->GetType() != "Const" &&
           optimized_input_buffer->GetOwnerNode()->GetType() != "Constant") {
         GELOGD("Skip lifting node %s as it optimize buffer loads %s", node->GetName().c_str(),
@@ -954,9 +956,10 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   }
 
   static constexpr size_t kMinOneNodeInData = 64U;
-  if (fuse_attrs->GetOriginNodes().size() == 1U && node->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
-    GELOGI("Skip lifting node %s as it Only one node But Input Size %u", node->GetName().c_str(),
-           node->GetAllInDataAnchorsSize());
+  if (fuse_attrs->GetOriginNodes().size() == 1U && fuse_attrs->GetOriginNodes().at(0) != nullptr &&
+      fuse_attrs->GetOriginNodes().at(0)->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
+    GELOGI("Skip lifting node %s as it Only one node But Origin Input Size %u", node->GetName().c_str(),
+           fuse_attrs->GetOriginNodes().at(0)->GetAllInDataAnchorsSize());
     return true;
   }
 
@@ -2471,7 +2474,7 @@ REGISTER_LOWERING(BNTrainingReduce) {
 REGISTER_LOWERING(BNTrainingUpdate) {
   GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_WARN_ASSERT(src != nullptr);
+  GE_WARN_ASSERT(src != nullptr && src->GetOwnerNode() != nullptr && src->GetOwnerNode()->GetOpDesc() != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_WARN_ASSERT(desc != nullptr);
   auto format = desc->GetOriginFormat();
@@ -2479,26 +2482,26 @@ REGISTER_LOWERING(BNTrainingUpdate) {
   GE_WARN_ASSERT(dims.size() == 4U);
   GE_WARN_ASSERT(format == FORMAT_NHWC || format == FORMAT_NCHW, "origin_format only support NHWC or NCHW");
   int64_t batch_size = (format == FORMAT_NHWC ? dims[0] * dims[1] * dims[2] : dims[0] * dims[2] * dims[3]);
-  auto dtype = desc->GetDataType();
-  GE_WARN_ASSERT(dtype == DT_FLOAT, "BNTrainingUpdate lowering only support float");
+  GE_WARN_ASSERT(desc->GetDataType() == DT_FLOAT, "BNTrainingUpdate lowering only support float");
   auto batch_n = ScalarBroadcast2Size(std::to_string(batch_size), DT_FLOAT, 1U);
 
-  auto sum = loop::Load(node->GetInDataAnchor(1));
-  auto batch_mean = loop::Div(sum, batch_n);
+  auto batch_mean = loop::Div(loop::Load(node->GetInDataAnchor(1)), batch_n);
   loop::Store(node->GetOutDataAnchor(3), batch_mean);
   auto square_sum = loop::Load(node->GetInDataAnchor(2));
   auto batch_variance = loop::Sub(loop::Div(square_sum, batch_n), loop::Mul(batch_mean, batch_mean));
   loop::Store(node->GetOutDataAnchor(4), batch_variance);
 
-  auto one = ScalarBroadcast2Size("1", DT_FLOAT, 1U);
-  auto mean = loop::Load(node->GetInDataAnchor(5));
-  float factor = 0;
+  float factor = 0.0f;
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "factor", factor);
   auto factor_scalar = ScalarBroadcast2Size(std::to_string(factor), DT_FLOAT, 1U);
-  mean = loop::Add(loop::Mul(factor_scalar, mean), loop::Mul(loop::Sub(one, factor_scalar), batch_mean));
+  auto sub_scalar = ScalarBroadcast2Size(std::to_string(1.0f - factor), DT_FLOAT, 1U);
+  auto mean = loop::Add(loop::Mul(batch_mean, factor_scalar), loop::Mul(loop::Load(node->GetInDataAnchor(5)), sub_scalar));
   loop::Store(node->GetOutDataAnchor(1), mean);
+
+  float batch_var_scaler = (batch_size != 1) ? (static_cast<float>(batch_size) / (static_cast<float>(batch_size) - 1.0f)) : 0.0f;
+  auto batch_var_scaler_scalar = ScalarBroadcast2Size(std::to_string(batch_var_scaler), DT_FLOAT, 1U);
   auto variance = loop::Load(node->GetInDataAnchor(6));
-  variance = loop::Add(loop::Mul(factor_scalar, variance), loop::Mul(loop::Sub(one, factor_scalar), batch_variance));
+  variance = loop::Add(loop::Mul(loop::Mul(batch_variance, batch_var_scaler_scalar), factor_scalar), loop::Mul(variance, sub_scalar));
   loop::Store(node->GetOutDataAnchor(2), variance);
 
   loop::Index broadcasted;
@@ -2517,7 +2520,8 @@ REGISTER_LOWERING(BNTrainingUpdate) {
   float epsilon = 0;
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "epsilon", epsilon);
   auto epsilon_scalar = ScalarBroadcast2Size(std::to_string(epsilon), DT_FLOAT, indices[0].size());
-  auto y = loop::Add(loop::Mul(scale, loop::Div(loop::Sub(x, batch_mean), loop::Sqrt(loop::Add(batch_variance, epsilon_scalar)))), offset);
+  auto multiplier = loop::Div(scale, loop::Sqrt(loop::Add(batch_variance, epsilon_scalar)));
+  auto y = loop::Add(loop::Mul(multiplier, x), loop::Sub(offset, loop::Mul(multiplier, batch_mean)));
   loop::Store(node->GetOutDataAnchor(0), y);
   return GRAPH_SUCCESS;
 }
