@@ -66,6 +66,20 @@ Status GetCseKeyGatherAxis(const NodePtr &node, std::stringstream &ss) {
   return SUCCESS;
 }
 
+
+Status GetCseKeyScalarValue(const NodePtr &node, std::stringstream &ss) {
+  const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  const auto scalar_attr = dynamic_cast<ascir_op::Scalar::AscScalarIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(scalar_attr);
+  std::string value;
+  if (scalar_attr->GetValue(value) != SUCCESS) {
+    value = "";
+  }
+  ss << "-scalar-value-" << value;
+  return SUCCESS;
+}
+
 Status GetCseKey(const NodePtr &node, std::string &key) {
   std::stringstream ss;
   ss << node->GetType();
@@ -100,6 +114,8 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     GE_ASSERT_SUCCESS(GetCseKeyOffset(node, ss));
   } else if (node->GetType() == kGatherType) {
     GE_ASSERT_SUCCESS(GetCseKeyGatherAxis(node, ss));
+  } else if (node->GetType() == kScalarType) {
+    GE_ASSERT_SUCCESS(GetCseKeyScalarValue(node, ss));
   }
 
   GELOGD("Generating partial CSE key(%s) for node(%s)", ss.str().c_str(), node->GetName().c_str());
@@ -223,56 +239,27 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
   return SUCCESS;
 }
 
-Status AddToCandidateListIfScalar(const NodePtr &node,
-                                  std::unordered_map<std::string, std::vector<ge::NodePtr>> &value_2_scalar_nodes) {
+Status AddToCandidateListIfScalar(const NodePtr &node, CandidateNodes &candidate_nodes) {
   if (node->GetType() != kScalarType) {
     return SUCCESS;
   }
-
-  std::string value;
-  const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-  GE_ASSERT_NOTNULL(attr);
-  const auto scalar_attr = dynamic_cast<ascir_op::Scalar::AscScalarIrAttrDef *>(attr->ir_attr.get());
-  GE_ASSERT_NOTNULL(scalar_attr);
-  if (scalar_attr->GetValue(value) != SUCCESS) {
-    value = "";
-  }
-  auto &node_list = value_2_scalar_nodes.try_emplace(value).first->second;
-  node_list.push_back(node);
-  return SUCCESS;
-}
-
-Status ScalarElimination(AscGraph &graph,
-                         std::unordered_map<std::string, std::vector<ge::NodePtr>> &value_2_scalar_nodes) {
-  for (const auto &[value, nodes] : value_2_scalar_nodes) {
-    GELOGI("value(%s) to scalar cse candidate list: %s.", value.c_str(), AutofuseUtils::VectorToStr(nodes).c_str());
-    if (nodes.size() < 2U) {
-      continue;
-    }
-    auto first_scalar = *(nodes.begin());
-    for (auto it = nodes.begin() + 1; it != nodes.end(); ++it) {
-      GE_ASSERT_SUCCESS(NodeElimination(graph, first_scalar, (*it)));
-    }
-  }
+  candidate_nodes.InsertCandidate(node);
   return SUCCESS;
 }
 
 Status SubgraphCommonSubexpressionElimination(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
   // here mark nodes to its topo idx, to make sure CSE optimize follow origin node seq
   std::unordered_map<NodePtr, size_t> nodes_2_topo_idx;
-  std::unordered_map<std::string, std::vector<ge::NodePtr>> value_2_scalar_nodes;
+  CandidateNodes candidate_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
     const auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     nodes_2_topo_idx.emplace(node, op_desc->GetId());
-    AddToCandidateListIfScalar(node, value_2_scalar_nodes);
+    //  做 CSE 优化前先把相同value的scalar收集到候选节点，便于消除scalar后继节点拥有共同输入做cse
+    GE_ASSERT_SUCCESS(AddToCandidateListIfScalar(node, candidate_nodes));
   }
 
-  //  做 CSE 优化前先把相同value的scalar都合并成一个，便于scalar后继节点拥有共同输入做cse
-  GE_ASSERT_SUCCESS(ScalarElimination(graph, value_2_scalar_nodes));
-
   // collect node may match CSE
-  CandidateNodes candidate_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(graph)->GetDirectNode()) {
     GE_ASSERT_SUCCESS(CollectCandidate(node, nodes_2_topo_idx, candidate_nodes));
   }

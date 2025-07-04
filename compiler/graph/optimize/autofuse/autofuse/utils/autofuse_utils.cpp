@@ -321,15 +321,11 @@ Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32
 }
 
 Status ReplaceNodeNameWithType(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter) {
-  auto name = node->GetName();
   std::string new_name;
   std::string delimiter = "/";
   new_name += node->GetOwnerComputeGraph()->GetName() + delimiter;
   // 分别用节点类型替换节点名
-  auto findNode = graph->FindNode(name);
-  GE_ASSERT_NOTNULL(findNode, "node:%s(%s), origin_graph name:%s, copy_graph name:%s", node->GetName().c_str(),
-                    node->GetType().c_str(), graph->GetName().c_str(), node->GetOwnerComputeGraph()->GetName().c_str());
-  new_name += findNode->GetType();
+  new_name += node->GetType();
   // 保证名字唯一
   if (counter) {
     new_name += "_" + std::to_string(counter->NextId());
@@ -345,7 +341,7 @@ Status ReplaceNodeNameWithType(NodePtr &node, const ComputeGraphPtr &graph, cons
   return SUCCESS;
 }
 
-Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &graph) {
+Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &graph, int32_t index) {
   // 当前先手动补充符号化属性
   const auto node_op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(node_op_desc);
@@ -355,7 +351,7 @@ Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &gr
     if (node_attr != nullptr) {
       continue;
     }
-    auto origin_node = graph->FindNode(node->GetName());
+    auto origin_node = graph->GetAllNodes().at(index);
     GE_ASSERT_NOTNULL(origin_node);
     const auto origin_op_desc = origin_node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(origin_op_desc);
@@ -376,8 +372,9 @@ Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &gr
   return SUCCESS;
 }
 
-Status ReplaceNodeNameWithTypeForAscGraph(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter) {
-  auto origin_node = graph->FindNode(node->GetName());
+Status ReplaceNodeNameWithTypeForAscGraph(NodePtr &node, const ComputeGraphPtr &graph, const CounterPtr &counter,
+                                          int32_t index) {
+  auto origin_node = graph->GetAllNodes().at(index);
   GE_ASSERT_NOTNULL(origin_node);
   auto asc_graph = BackendUtils::GetNodeFusedAscGraph(origin_node);
   GE_ASSERT_NOTNULL(asc_graph);
@@ -403,27 +400,29 @@ Status AutofuseUtils::CopyGraphAndRenameNode(const ComputeGraphPtr &graph, Compu
   // 拷贝原图
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::CopyComputeGraph(graph, copy_graph));
   copy_graph->CopyAttrsFrom(*graph);
-  for (auto &node : copy_graph->GetDirectNode()) {
+  int32_t index = -1;
+  for (auto &node : copy_graph->GetAllNodes()) {
+    index++;
     if ((node->GetType() == kAscBackendType) || (node->GetType() == kAscBackendNoKernelType)) {
       // AscGraph内部节点使用新的counter计数保证生成node场景复用
       auto new_counter = ComGraphMakeShared<DefaultCounter>();
       GE_ASSERT_NOTNULL(new_counter);
       CounterPtr new_counter_ptr = new_counter.get();
-      GE_ASSERT_SUCCESS(ReplaceNodeNameWithTypeForAscGraph(node, graph, new_counter_ptr));
-      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph));
+      GE_ASSERT_SUCCESS(ReplaceNodeNameWithTypeForAscGraph(node, graph, new_counter_ptr, index));
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph, index));
     } else if (node->GetType() == kFusedAscBackendType) {
       // AscGraph内部节点使用新的counter计数保证生成node场景复用
       auto new_counter = ComGraphMakeShared<DefaultCounter>();
       GE_ASSERT_NOTNULL(new_counter);
       CounterPtr new_counter_ptr = new_counter.get();
-      auto origin_node = graph->FindNode(node->GetName());
+      auto origin_node = graph->GetAllNodes().at(index);
       GE_ASSERT_NOTNULL(origin_node);
       auto fused_compute_graph = BackendUtils::GetNodeFusedComputeGraph(origin_node);
       GE_ASSERT_NOTNULL(fused_compute_graph);
       GE_ASSERT_NOTNULL(node->GetOpDesc());
       GE_ASSERT_NOTNULL(origin_node->GetOpDesc());
       node->GetOpDesc()->CopyAttrsFrom(*(origin_node->GetOpDesc()));
-      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph));
+      GE_ASSERT_SUCCESS(CompleteSymbolicAttrForCopyGraph(node, graph, index));
       std::string copy_fused_graph_name = "HashCopyFusedAscGraph";
       ComputeGraphPtr copy_fused_graph = ComGraphMakeShared<ComputeGraph>(copy_fused_graph_name.c_str());
       GE_ASSERT_NOTNULL(copy_fused_graph);
