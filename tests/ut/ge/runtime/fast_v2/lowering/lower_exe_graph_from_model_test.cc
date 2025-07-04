@@ -128,7 +128,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
   std::map<std::string, size_t> expect_init_graph_nodes{{"AllocLaunchArg", 7},
                                                         {"AssignWeightMemory", 3},
                                                         {"BuildTensor", 2},
-                                                        {"Const", 218},
+                                                        {"Const", 225},
                                                         {"ConstData", 3},
                                                         {"Data", 4},
                                                         {"CreateL1Allocator", 1},

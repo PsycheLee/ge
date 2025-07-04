@@ -126,9 +126,30 @@ std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
   GE_ASSERT_NOTNULL(op_desc);
   // infershape连边
   std::vector<bg::ValueHolderPtr> inputs_holders;
-  // 第一个输入input shapes
-  inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
-  // 第二个输入infershape函数
+  // todo 兼容上库代码后续删除
+  bool has_dfx_info = AutofuseNodeConveter::HasDfxInputSymbolInfo(node);
+  if (has_dfx_info) {
+    // input shapes with size
+    auto input_shapes_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
+        global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
+    inputs_holders.insert(inputs_holders.end(), input_shapes_with_size.begin(), input_shapes_with_size.end());
+    // 3. all symbol number
+    auto all_sym_num_holder = AutofuseNodeConveter::GetAllSymbolNumHolder(global_data, node);
+    GE_ASSERT_NOTNULL(all_sym_num_holder);
+    inputs_holders.emplace_back(all_sym_num_holder);
+    // 4. DfxInputSymbolInfo function
+    auto dfx_func = AutofuseNodeConveter::GetAutofuseHandle(
+        global_data, node, GetAutofuseFuncsOutput::kDfxInputSymbolInfo);
+    GE_ASSERT_NOTNULL(dfx_func);
+    inputs_holders.emplace_back(dfx_func);
+  } else {
+    // 1. input shapes
+    inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
+  }
+  // has dfx info
+  auto has_dfx_info_holder = bg::ValueHolder::CreateConst(&has_dfx_info, sizeof(has_dfx_info));
+  inputs_holders.emplace_back(has_dfx_info_holder);
+  // last: infershape function
   auto get_infer_shape_func = AutofuseNodeConveter::GetAutofuseHandle(
       global_data, node, GetAutofuseFuncsOutput::kInferShape);
   GE_ASSERT_NOTNULL(get_infer_shape_func);

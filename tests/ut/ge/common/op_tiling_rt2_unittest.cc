@@ -300,7 +300,7 @@ TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
   EXPECT_EQ(tiling_data_str, "1 2 3 ");
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 1);
-  EXPECT_EQ(workspace[0], 32);
+  EXPECT_EQ(workspace[0], 1024);
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputDescSuccess) {
