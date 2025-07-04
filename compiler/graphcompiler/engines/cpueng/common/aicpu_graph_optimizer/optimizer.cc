@@ -194,8 +194,8 @@ Status Optimizer::OptimizeOriginalGraphJudgeInsert(
 Status Optimizer::UpdateInputFormatAndShape(const OpFullInfo &op_info,
                                             const OpDescPtr &op_desc_ptr) const {
   uint32_t index = 0;
-  for (GeTensorDesc input_desc : op_desc_ptr->GetAllInputsDesc()) {
-    ge::Format src_format = input_desc.GetFormat();
+  for (GeTensorDescPtr input_desc_ptr : op_desc_ptr->GetAllInputsDescPtr()) {
+    ge::Format src_format = input_desc_ptr->GetFormat();
     if (!kGeFormatSet.count(src_format)) {
       AICPUE_LOGD("input %u is not need update format and shape.", index);
       return SUCCESS;
@@ -206,8 +206,8 @@ Status Optimizer::UpdateInputFormatAndShape(const OpFullInfo &op_info,
     ge::Format dst_format;
     GetFormat(formats, format_name, dst_format);
     if ((dst_format == ge::FORMAT_NHWC) || (dst_format == ge::FORMAT_NCHW)) {
-      (void)UpdateTensorDesc(input_desc, src_format, dst_format);
-      AICPU_CHECK_RES_WITH_LOG(op_desc_ptr->UpdateInputDesc(index, input_desc),
+      (void)UpdateTensorDesc((*input_desc_ptr), src_format, dst_format);
+      AICPU_CHECK_RES_WITH_LOG(op_desc_ptr->UpdateInputDesc(index, (*input_desc_ptr)),
           "Call UpdateInputDesc failed to update input[%u] desc, op[%s].",
           index, op_desc_ptr->GetName().c_str())
     }
@@ -271,8 +271,8 @@ void Optimizer::UpdateTensorDesc(GeTensorDesc &tensor_desc,
 Status Optimizer::UpdateOutputFormatAndShape(const OpFullInfo &op_info,
                                              const OpDescPtr &op_desc_ptr) const {
   uint32_t index = 0;
-  for (GeTensorDesc output_desc : op_desc_ptr->GetAllOutputsDesc()) {
-    ge::Format src_format = output_desc.GetFormat();
+  for (GeTensorDescPtr output_desc_ptr : op_desc_ptr->GetAllOutputsDescPtr()) {
+    ge::Format src_format = output_desc_ptr->GetFormat();
     if (!kGeFormatSet.count(src_format)) {
       AICPUE_LOGD("output[%u] is not need update format and shape.", index);
       return SUCCESS;
@@ -283,8 +283,8 @@ Status Optimizer::UpdateOutputFormatAndShape(const OpFullInfo &op_info,
     ge::Format dst_format;
     GetFormat(formats, format_name, dst_format);
     if ((dst_format == ge::FORMAT_NHWC) || (dst_format == ge::FORMAT_NCHW)) {
-      (void)UpdateTensorDesc(output_desc, src_format, dst_format);
-      AICPU_CHECK_RES_WITH_LOG(op_desc_ptr->UpdateOutputDesc(index, output_desc),
+      (void)UpdateTensorDesc((*output_desc_ptr), src_format, dst_format);
+      AICPU_CHECK_RES_WITH_LOG(op_desc_ptr->UpdateOutputDesc(index, (*output_desc_ptr)),
           "Call UpdateOutputDesc failed to update output[%u] desc, op[%s].",
           index, op_desc_ptr->GetName().c_str())
     }
