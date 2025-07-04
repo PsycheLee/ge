@@ -296,6 +296,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     #execute ut testcase with mem leaks by default
     if [[ "X$ENABLE_GE_UT" = "Xon" ]]; then
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_multiparts_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_symbol_infer_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_distinct_load_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_others_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest ${OUTPUT_PATH}
@@ -314,6 +315,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_others_utest --gtest_output=xml:${report_dir}/ut/ut_libge_others_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_distinct_load_utest --gtest_output=xml:${report_dir}/ut/ut_libge_distinct_load_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_multiparts_utest --gtest_output=xml:${report_dir}/ut/ut_libge_multiparts_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_symbol_infer_utest --gtest_output=xml:${report_dir}/ut/ut_libge_symbol_infer_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_jit_execution --gtest_output=xml:${report_dir}/ut/ut_jit_execution.xml" && ${RUN_TEST_CASE}
       if [[ "$?" -ne 0 ]]; then
         echo "!!! UT FAILED, PLEASE CHECK YOUR CHANGES !!!"

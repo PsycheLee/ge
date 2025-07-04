@@ -161,35 +161,13 @@ void FormatArgsException(uint64_t *host_addr, const std::vector<int64_t> &args_s
   return;
 }
 
-ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
-                            const optiling::OpRunInfoV2 &run_info,
-                            const std::vector<ge::ArgDesc> &arg_descs,
-                            std::string &dfx_info) {
-  bool is_mem_check_enable = false;
-  (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
-  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
-  if (!is_mem_check_enable && !is_args_exception_enable) {
-    return ge::SUCCESS;
-  }
-
-  GE_ASSERT_NOTNULL(op_desc);
+ge::Status UpdateDfxArgsAndShapeSize(const ge::OpDescPtr &op_desc,
+                                     const std::vector<optiling::ArgsIndexToIoIndex> &args_idx_to_io_idx_vec,
+                                     std::vector<int64_t> &args_size_vec,
+                                     std::vector<int64_t> &shape_size_vec) {
   auto input_descs = op_desc->GetAllInputsDescPtr();
 
-  // 获取size
-  std::vector<int64_t> args_size_vec;
-  std::vector<optiling::ArgsIndexToIoIndex> args_idx_to_io_idx_vec;
-  if (!arg_descs.empty()) {
-    GE_ASSERT_SUCCESS(
-      optiling::TilingDfx::GetArgsSizeWithArgsFormat(op_desc, arg_descs, args_size_vec, args_idx_to_io_idx_vec));
-  } else  {
-    GELOGI("OP [%s] not has formatted args_format. input desc size [%zu], out desc size [%zu]",
-      op_desc->GetNamePtr(),input_descs.size(), op_desc->GetOutputsSize());
-    GE_ASSERT_SUCCESS(optiling::TilingDfx::GetArgsSizeWithoutArgsFormat(input_descs.size(),
-      op_desc->GetOutputsSize(), args_size_vec, args_idx_to_io_idx_vec));
-  }
-
-  // 更新size以及shape
-  std::vector<int64_t> shape_size_vec;
+ // 更新size以及shape
   for (size_t i = 0U; i < args_idx_to_io_idx_vec.size(); i++) {
     size_t io_index = args_idx_to_io_idx_vec[i].io_index;
     size_t args_index = args_idx_to_io_idx_vec[i].args_index;
@@ -217,7 +195,38 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
       shape_size_vec.push_back(0);
     }
   }
+  return ge::SUCCESS;
+}
 
+ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
+                            const optiling::OpRunInfoV2 &run_info,
+                            const std::vector<ge::ArgDesc> &arg_descs,
+                            std::string &dfx_info) {
+  bool is_mem_check_enable = false;
+  (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
+  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
+  if (!is_mem_check_enable && !is_args_exception_enable) {
+    return ge::SUCCESS;
+  }
+
+  GE_ASSERT_NOTNULL(op_desc);
+  auto input_descs = op_desc->GetAllInputsDescPtr();
+
+  // 获取size
+  std::vector<int64_t> args_size_vec;
+  std::vector<optiling::ArgsIndexToIoIndex> args_idx_to_io_idx_vec;
+  if (!arg_descs.empty()) {
+    GE_ASSERT_SUCCESS(
+      optiling::TilingDfx::GetArgsSizeWithArgsFormat(op_desc, arg_descs, args_size_vec, args_idx_to_io_idx_vec));
+  } else  {
+    GELOGI("OP [%s] not has formatted args_format. input desc size [%zu], out desc size [%zu]",
+      op_desc->GetNamePtr(),input_descs.size(), op_desc->GetOutputsSize());
+    GE_ASSERT_SUCCESS(optiling::TilingDfx::GetArgsSizeWithoutArgsFormat(input_descs.size(),
+      op_desc->GetOutputsSize(), args_size_vec, args_idx_to_io_idx_vec));
+  }
+
+  std::vector<int64_t> shape_size_vec;
+  GE_ASSERT_SUCCESS(UpdateDfxArgsAndShapeSize(op_desc, args_idx_to_io_idx_vec, args_size_vec, shape_size_vec));
   (void)args_size_vec.insert(args_size_vec.cend(),
       run_info.GetAllWorkspaces().cbegin(), run_info.GetAllWorkspaces().cend());
 
@@ -1062,7 +1071,7 @@ void KernelTaskInfo::SaveL0DumpList(const size_t io_addr_size) {
   }
 }
 
-Status KernelTaskInfo::ParseArgsFormat() {
+Status KernelTaskInfo::ParseArgsFormat(uint32_t op_index, DavinciModel *const davinci_model) {
   (void)OpDescUtils::GetIrInputInstanceDescRange(op_desc_, args_format_holder_.ir_input_2_range);
   (void)OpDescUtils::GetIrOutputDescRange(op_desc_, args_format_holder_.ir_output_2_range);
   auto &arg_descs = args_format_holder_.arg_descs;
@@ -1110,6 +1119,10 @@ Status KernelTaskInfo::ParseArgsFormat() {
           args_format_holder_.tiling_depends_input_idx.push_back(i);
         }
       }
+    } else if ((arg_format.addr_type == AddrType::TILING_CONTEXT) &&
+               (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA))) {
+      // ifa 算子，保留其args desc，aicpu 在拼装tilling的时候使用
+      davinci_model->SetTilingSinkTaskArgDescs(op_index, arg_descs);
     } else {
       // misra
     }
@@ -1176,6 +1189,63 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
   return SUCCESS;
 }
 
+Status KernelTaskInfo::GetTilingSinkAtomicIndex(bool &is_args_exception_enable, uint64_t &atomic_index) {
+  if (!(Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION))) {
+    GELOGI("args exception is not enable");
+    return SUCCESS;
+  }
+
+  // 获取args desc, ffts+ 走老的l0 exception dump流程
+  std::vector<ArgDesc> arg_descs;
+  if(davinci_model_->GetAndEraseTilingSinkTaskArgDescs(op_index_, arg_descs) != SUCCESS) {
+    GELOGW("op index: %u cannot find sink task args descs.", op_index_);
+    return SUCCESS;
+  }
+
+  GE_ASSERT_TRUE(!arg_descs.empty());
+
+  std::vector<int64_t> args_size_vec;
+  std::vector<optiling::ArgsIndexToIoIndex> args_idx_to_io_idx_vec;
+  GE_ASSERT_SUCCESS(
+    optiling::TilingDfx::GetArgsSizeWithArgsFormat(op_desc_, arg_descs, args_size_vec, args_idx_to_io_idx_vec));
+
+  std::vector<int64_t> shape_size_vec;
+  GE_ASSERT_SUCCESS(UpdateDfxArgsAndShapeSize(op_desc_, args_idx_to_io_idx_vec, args_size_vec, shape_size_vec));
+
+  // 添加workspace
+  const std::vector<int64_t> ws_bytes = op_desc_->GetWorkspaceBytes();
+  for (size_t idx = 0UL; idx < arg_descs.size(); ++idx) {
+    switch (arg_descs[idx].addr_type) {
+      case AddrType::WORKSPACE: {
+        if (arg_descs[idx].ir_idx < 0) {
+           args_size_vec.insert(args_size_vec.cend(), ws_bytes.cbegin(), ws_bytes.cend());
+        } else {
+          const size_t ir_idx = static_cast<size_t>(arg_descs[idx].ir_idx);
+          GE_ASSERT(ir_idx < ws_bytes.size(), "workspace ir_idx:[%zu] is output of range, max_size:[%zu]",
+                    ir_idx, ws_bytes.size());
+          args_size_vec.push_back(ws_bytes[ir_idx]);
+        }
+        break;
+      }
+      default:
+        break;
+	  }
+  }
+
+  if (args_size_vec.size() == 0U ) {
+    GELOGW("op index: %u args size is 0.", op_index_);
+    return SUCCESS;
+  }
+
+  size_t total_size = args_size_vec.size() + shape_size_vec.size();
+  uint64_t *host_addr = ge::PtrToPtr<void, uint64_t>(Adx::AdumpGetDFXInfoAddrForStatic(total_size, atomic_index));
+  GE_ASSERT_NOTNULL(host_addr, "total size[%zu], automic index[%" PRIu64 "].", total_size, atomic_index);
+  FormatArgsException(host_addr, args_size_vec, shape_size_vec, atomic_index);
+  is_args_exception_enable = true;
+
+  return SUCCESS;
+}
+
 Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
                                                  std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor) {
   std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
@@ -1201,8 +1271,13 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
         GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
 
+        // 添加atomic index 信息
+        bool is_args_exception_enable = false;
+        uint64_t atomic_index = 0UL;
+        GE_ASSERT_SUCCESS(GetTilingSinkAtomicIndex(is_args_exception_enable, atomic_index));
+
         GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(node, *davinci_model_, index_to_tensor,
-                          platform_infos_addr));
+                          platform_infos_addr, is_args_exception_enable, atomic_index));
         tiling_context_addr = op_desc_->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
         GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
       }
@@ -1835,6 +1910,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     }
   }
 
+  uint32_t op_index = context.op_index();
   // Called before Init. Assign necessary vaiables.
   op_desc_ = (op_desc_ != nullptr) ? op_desc_ : davinci_model->GetOpByIndex(context.op_index());
   GE_CHECK_NOTNULL(op_desc_);
@@ -1846,7 +1922,8 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, context.args_format(), args_format_holder_.arg_descs),
                       "Formatted args [%s] parsed failed.", context.args_format().c_str());
     GE_ASSERT_SUCCESS(PreprocessForSkNode());
-    GE_ASSERT_SUCCESS(ParseArgsFormat(), "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
+    GE_ASSERT_SUCCESS(ParseArgsFormat(op_index, davinci_model),
+      "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
     const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
     args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
     if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {

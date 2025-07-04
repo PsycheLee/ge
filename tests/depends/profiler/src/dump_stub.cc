@@ -139,7 +139,7 @@ void *AdumpGetDFXInfoAddrForDynamic(uint32_t space, uint64_t &atomicIndex) {
 
 bool AdumpIsDumpEnable(DumpType dumpType) {
   (void)dumpType;
-  return true;
+  return ge::DumpStub::GetInstance().GetEnableFlag();
 }
 
 bool AdumpIsDumpEnable(DumpType dumpType, uint64_t &dumpSwitch) {

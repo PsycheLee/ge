@@ -31,6 +31,7 @@ target_link_libraries(jit_exe PRIVATE
         metadef_headers
         msprof_headers
         error_manager
+        cce_headers
         c_sec
         ascend_protobuf
         runtime

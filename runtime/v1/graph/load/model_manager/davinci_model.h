@@ -890,6 +890,30 @@ class DavinciModel {
 
   Status RecoverModel();
 
+  void SetTilingSinkTaskArgDescs(uint32_t op_index, std::vector<ArgDesc> &arg_descs) {
+    tiling_sink_task_arg_descs_list_[op_index] = arg_descs;
+    for (size_t i = 0 ; i < arg_descs.size(); i++) {
+      GELOGI("set op index: %u, arg desc index: %zu, arg desc type: %d",
+        op_index, i, static_cast<int32_t>(arg_descs[i].addr_type));
+    }
+  }
+
+  Status GetAndEraseTilingSinkTaskArgDescs(uint32_t op_index, std::vector<ArgDesc> &arg_descs) {
+    const auto it = tiling_sink_task_arg_descs_list_.find(op_index);
+    if (it == tiling_sink_task_arg_descs_list_.end()) {
+      return FAILED;
+    }
+
+    arg_descs = std::move(it->second);
+    for (size_t i = 0 ; i < arg_descs.size(); i++) {
+      GELOGI("get op index: %u, arg desc index: %zu, arg desc type: %d",
+        op_index, i, static_cast<int32_t>(arg_descs[i].addr_type));
+    }
+
+    (void) tiling_sink_task_arg_descs_list_.erase(it); // 每个op_index只调用一次, 使用后释放
+    return SUCCESS;
+  }
+
  private:
   friend class DavinciModelFaker;  // for DT
   // memory address of weights
@@ -1686,6 +1710,8 @@ class DavinciModel {
   std::vector<CopyHostInputInfo> copy_host_input_infos_;
   uint64_t host_input_size_{0UL};
   std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
+
+  std::map<uint32_t, std::vector<ArgDesc>> tiling_sink_task_arg_descs_list_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

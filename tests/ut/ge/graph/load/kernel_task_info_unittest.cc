@@ -4080,6 +4080,7 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
 }
 
 TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
   auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
@@ -4178,29 +4179,90 @@ TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
   model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
 
-  KernelTaskInfo kernel_task_info;
-  kernel_task_info.davinci_model_ = &model;
-  kernel_task_info.op_desc_ = op_desc;
-  TaskRunParam task_run_param = {};
-  EXPECT_EQ(kernel_task_info.ParseTaskRunParam(aicpu_task, &model, task_run_param), SUCCESS);
-  PisToArgs args;
-  args[0].dev_addr = (uint64_t)malloc(2048);
-  int64_t host_data[2048] = {0};
-  args[0].len = 2048;
-  args[0].host_addr = host_data;
-  GELOGD("ARGS SIZE:%u", kernel_task_info.args_size_);
-  const PisToPersistentWorkspace persistant_workspace = {};
-  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
-                        std::move(task_run_param.parsed_workspace_addrs)};
-  EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+  {
+    KernelTaskInfo kernel_task_info_dump;
+    kernel_task_info_dump.davinci_model_ = &model;
+    kernel_task_info_dump.op_desc_ = op_desc;
+    TaskRunParam task_run_param_dump = {};
+    EXPECT_EQ(kernel_task_info_dump.ParseTaskRunParam(aicpu_task, &model, task_run_param_dump), SUCCESS);
 
-  // no need to du dump
-  EXPECT_TRUE(kernel_task_info.cust_to_relevant_offset_.empty());
-  EXPECT_TRUE(!kernel_task_info.dump_flag_);
-  EXPECT_TRUE(kernel_task_info.l0_dump_list_.empty());
+    PisToArgs args;
+    args[0].dev_addr = (uint64_t)malloc(2048);
+    int64_t host_data[2048] = {0};
+    args[0].len = 2048;
+    args[0].host_addr = host_data;
+    GELOGD("ARGS SIZE:%u", kernel_task_info_dump.args_size_);
+    const PisToPersistentWorkspace persistant_workspace = {};
+    IowAddrs iow_addrs = {std::move(task_run_param_dump.parsed_input_addrs), std::move(task_run_param_dump.parsed_output_addrs),
+                          std::move(task_run_param_dump.parsed_workspace_addrs)};
+    EXPECT_EQ(kernel_task_info_dump.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+    free((void *)args[0].dev_addr);
+  }
 
-  free((void *)args[0].dev_addr);
+  {
+    DumpStub::GetInstance().SetEnableFlag(false);
+    std::shared_ptr<TilingContextAddr> default_ctx_ptr;
+    EXPECT_TRUE(op_desc->SetExtAttr(kTilingContextAddrs, default_ctx_ptr));
+    KernelTaskInfo kernel_task_info;
+    kernel_task_info.davinci_model_ = &model;
+    kernel_task_info.op_desc_ = op_desc;
+    TaskRunParam task_run_param = {};
+    EXPECT_EQ(kernel_task_info.ParseTaskRunParam(aicpu_task, &model, task_run_param), SUCCESS);
+
+    PisToArgs args;
+    args[0].dev_addr = (uint64_t)malloc(2048);
+    int64_t host_data[2048] = {0};
+    args[0].len = 2048;
+    args[0].host_addr = host_data;
+    GELOGD("ARGS SIZE:%u", kernel_task_info.args_size_);
+    const PisToPersistentWorkspace persistant_workspace = {};
+    IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                          std::move(task_run_param.parsed_workspace_addrs)};
+    EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+    // no need to du dump
+    EXPECT_TRUE(kernel_task_info.cust_to_relevant_offset_.empty());
+    EXPECT_TRUE(!kernel_task_info.dump_flag_);
+    EXPECT_TRUE(kernel_task_info.l0_dump_list_.empty());
+
+    free((void *)args[0].dev_addr);
+    DumpStub::GetInstance().SetEnableFlag(true);
+  }
+
+  {
+    std::vector<ArgDesc> desc;
+    ArgsFormatDescUtils::Append(desc, AddrType::FFTS_ADDR);
+    model.tiling_sink_task_arg_descs_list_[0] =  desc;
+
+    std::shared_ptr<TilingContextAddr> default_ctx_ptr;
+    EXPECT_TRUE(op_desc->SetExtAttr(kTilingContextAddrs, default_ctx_ptr));
+    KernelTaskInfo kernel_task_info;
+    kernel_task_info.davinci_model_ = &model;
+    kernel_task_info.op_desc_ = op_desc;
+    TaskRunParam task_run_param = {};
+    EXPECT_EQ(kernel_task_info.ParseTaskRunParam(aicpu_task, &model, task_run_param), SUCCESS);
+
+    PisToArgs args;
+    args[0].dev_addr = (uint64_t)malloc(2048);
+    int64_t host_data[2048] = {0};
+    args[0].len = 2048;
+    args[0].host_addr = host_data;
+    GELOGD("ARGS SIZE:%u", kernel_task_info.args_size_);
+    const PisToPersistentWorkspace persistant_workspace = {};
+    IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                          std::move(task_run_param.parsed_workspace_addrs)};
+    EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+    // no need to du dump
+    EXPECT_TRUE(kernel_task_info.cust_to_relevant_offset_.empty());
+    EXPECT_TRUE(!kernel_task_info.dump_flag_);
+    EXPECT_TRUE(kernel_task_info.l0_dump_list_.empty());
+
+    free((void *)args[0].dev_addr);
+  }
+
   rtFree((void *)model.globalworkspace_overflow_addr_);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
@@ -4380,6 +4442,272 @@ TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success) {
             0x3U);  // tiling_context.tiling_data
   EXPECT_EQ(kernel_task_info.tiling_key_, std::numeric_limits<uint64_t>::max());
   free((void *)args[0].dev_addr);
+}
+
+TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_with_dfx_shape) {
+  DEF_GRAPH(g1) {
+    auto data_0 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 0);  // query
+    auto data_1 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 1);  // k0
+    auto data_2 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 2);  // k1
+    auto data_3 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 3);  // value0
+    auto data_4 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 4);  // value1
+    auto data_5 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 5);  // attention_mask
+    auto ifa = OP_CFG("IncreFlashAttention_T")
+                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("ifa", ifa)->EDGE(0, 0)->NODE("Node_Output", NETOUTPUT));
+    CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_2", data_2)->EDGE(0, 2)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_3", data_3)->EDGE(0, 3)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_4", data_4)->EDGE(0, 4)->NODE("ifa", ifa));
+    CHAIN(NODE("_arg_5", data_5)->EDGE(0, 6)->NODE("ifa", ifa));
+    CHAIN(NODE("ifa", ifa)->EDGE(1, 1)->NODE("Node_Output", NETOUTPUT));
+  };
+
+  auto root_graph = ToComputeGraph(g1);
+  EXPECT_NE(root_graph, nullptr);
+
+  for (auto i = 0; i <= 5; ++i) {
+    GeTensorDesc output_tensor(GeShape({4, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+    const auto &data = root_graph->FindNode("_arg_" + std::to_string(i));
+    EXPECT_NE(data, nullptr);
+    data->GetOpDesc()->UpdateOutputDesc(0, output_tensor);
+    data->GetOpDesc()->SetOutputOffset({1000 + i * 1000});
+    data->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+  }
+
+  const auto &out_node = root_graph->FindNode("Node_Output");
+  EXPECT_NE(out_node, nullptr);
+  out_node->GetOpDesc()->SetSrcName({"ifa", "ifa"});
+  out_node->GetOpDesc()->SetSrcIndex({0, 1});
+  out_node->GetOpDesc()->SetOpKernelLibName("DNN_VM_GE_LOCAL_OP_STORE");
+  GeTensorDesc input_desc(GeShape({1, 4, 4, 4}), FORMAT_ND, DT_FLOAT);
+  out_node->GetOpDesc()->UpdateInputDesc(0, input_desc);
+  out_node->GetOpDesc()->UpdateInputDesc(1, input_desc);
+  out_node->GetOpDesc()->SetInputOffset({10000, 11000});
+
+  auto ifa_node = root_graph->FindNode("ifa");
+  EXPECT_NE(ifa_node, nullptr);
+
+  const auto op_desc = ifa_node->GetOpDescBarePtr();
+  GeShape shape({4, 4, 4, 4});
+  GeTensorDesc desc(shape);
+  TensorUtils::SetSize(desc, 1024);
+  GeShape scalar_shape;
+  GeTensorDesc scalar_desc(scalar_shape);
+  TensorUtils::SetSize(scalar_desc, 64);
+  op_desc->UpdateInputDesc(0, desc);
+  op_desc->AddDynamicInputDescByIndex("key", 2, 1);
+  op_desc->UpdateInputDesc(1, desc);
+  op_desc->UpdateInputDesc(2, desc);
+  op_desc->AddDynamicInputDescByIndex("value", 2, 3);
+  op_desc->UpdateInputDesc(3, scalar_desc);
+  op_desc->UpdateInputDesc(4, scalar_desc);
+  op_desc->UpdateInputDesc("attention_mask", desc);
+
+  op_desc->SetInputOffset({1000, 2000, 3000, 4000, 5000, 6000});
+  op_desc->SetOutputOffset({11000, 12000});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+
+  op_desc->MutableAllInputName() = {{"query", 0},  {"k0", 1},     {"k1", 2},
+                                    {"value0", 3}, {"value1", 4}, {"attention_mask", 5}};
+  op_desc->MutableAllOutputName() = {{"attention_out0", 0}, {"attention_out1", 1}};
+
+  op_desc->AppendIrInput("query", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("k", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("value", IrInputType::kIrInputDynamic);
+  op_desc->AppendIrInput("padding_mask", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("attention_mask", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("seq_lens", IrInputType::kIrInputOptional);
+  op_desc->AppendIrOutput("attention_out", IrOutputType::kIrOutputDynamic);
+
+  std::vector<char> test_bin(64, '\0');
+  ge::TBEKernelPtr test_kernel = MakeShared<ge::OpKernelBin>("tbeKernel", std::move(test_bin));
+  (void)AttrUtils::SetStr(ifa_node->GetOpDesc(), ATTR_NAME_TBE_KERNEL_NAME, test_kernel->GetName());
+  op_desc->SetExtAttr(test_kernel->GetName(), test_kernel);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+
+  auto &ifa_task = *model_task_def->add_task();
+
+  ifa_task.set_type(RT_MODEL_TASK_ALL_KERNEL);
+  ifa_task.set_stream_id(0);
+  auto aicore_kernel = ifa_task.mutable_kernel_with_handle();
+  domi::KernelContext &aicore_context = *aicore_kernel->mutable_context();
+  aicore_context.set_kernel_type(static_cast<int32_t>(ccKernelType::TE));
+  aicore_context.set_op_id(ifa_node->GetOpDescBarePtr()->GetId());
+  aicore_context.set_op_index(ifa_node->GetOpDescBarePtr()->GetId());
+  aicore_context.set_args_format("{i0}{i_desc1}{i_desc2}{i4}{o_desc0}{ws0}{}{tiling_context.tiling_data}");
+  aicore_context.set_args_count(8);
+  uint16_t offset = 16U;
+  aicore_context.set_args_offset(&offset, sizeof(uint16_t));
+
+  size_t aicpu_args_size = 128UL;
+  const std::vector<uint8_t> args_info(aicpu_args_size, 0);
+  aicore_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
+  aicore_kernel->set_args_size(aicpu_args_size);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  auto &kernel_store = ge_model->GetTBEKernelStore();
+  kernel_store.AddTBEKernel(test_kernel);
+
+  ge_model->SetGraph(root_graph);
+  ge_model->SetModelTaskDef(model_task_def);
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 1));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_LABEL_NUM, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_BASE_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, MODEL_ATTR_TASK_GEN_WEIGHT_ADDR, 0));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_VAR_SIZE, 0));
+  EXPECT_NE(ge_model, nullptr);
+
+  DavinciModel model(0, nullptr);
+  model.op_list_[op_desc->GetId()] = ifa_node->GetOpDesc();
+  const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(ifa_node));
+  model.operator_list_[op_desc->GetId()] = operator_info;
+  model.runtime_param_.mem_size = 20000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.logic_mem_base = 0;
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+
+  rtStream_t stream1 = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
+  rtStream_t stream2 = nullptr;
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
+  model.stream_list_ = {stream1, stream2};
+
+  rtNotify_t rt_notify = nullptr;
+  rtNotifyCreate(0, &rt_notify);
+  model.notify_list_ = {rt_notify};
+
+  AttrUtils::SetStr(op_desc, ATTR_NAME_KERNEL_BIN_ID, "00_0_kernel");
+  EXPECT_EQ(model.bin_kernel_handle_.RegisterDynamicKernel(ifa_node->GetOpDesc(), ""), SUCCESS);
+
+  // 增加 aicpu task
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  auto &types_to_impl = registry_holder->GetTypesToImpl();
+  gert::OpImplKernelRegistry::OpImplFunctions funcs;
+  funcs.tiling = StubTiling;
+  funcs.tiling_parse = StubTilingParse;
+  funcs.compile_info_creator = CompileInfoCreator;
+  funcs.compile_info_deleter = nullptr;
+  EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
+  types_to_impl["IncreFlashAttention_T"] = funcs;
+  space_registry->AddRegistry(registry_holder);
+
+  auto &aicpu_task = *model_task_def->add_task();
+  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  auto aicpu_kernel = aicpu_task.mutable_kernel();
+  domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
+  aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
+  aicpu_context.set_op_id(op_desc->GetId());
+  aicpu_context.set_op_index(op_desc->GetId());
+  aicpu_context.set_args_format("{tiling_context}{*op_type}{tiling_context.tiling_key}{tiling_context.block_dim}");
+  aicpu_context.set_args_count(10);
+  aicpu_kernel->set_so_name("libmc2_aicpu.so");
+  aicpu_kernel->set_kernel_name("mc2_aicpu");
+  // size_t aicpu_args_size = 128UL;
+  // const std::vector<uint8_t> args_info(aicpu_args_size, 0);
+  aicpu_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
+  aicpu_kernel->set_args_size(aicpu_args_size);
+
+  // aicpu kernel
+  std::vector<char> kernel_bin(128, '0');
+  const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  // auto graph = std::make_shared<ComputeGraph>("tmp");
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->SetGraph(root_graph);
+  model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
+
+  DumpManager::GetInstance().Init({{"ge.exec.enable_exception_dump", "2"}});
+  ge::DumpStub::GetInstance().Clear();
+
+  // ParseTaskRunParam
+  KernelTaskInfo kernel_aicpu_task_info;
+  kernel_aicpu_task_info.davinci_model_ = &model;
+
+  TaskRunParam task_aicpu_run_param = {};
+  EXPECT_EQ(kernel_aicpu_task_info.ParseTaskRunParam(aicpu_task, &model, task_aicpu_run_param), SUCCESS);
+
+  KernelTaskInfo kernel_task_info;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(kernel_task_info.ParseTaskRunParam(ifa_task, &model, task_run_param), SUCCESS);
+
+  // aicpu init
+  {
+    PisToArgs args;
+    args[0].dev_addr = (uint64_t)malloc(2048);
+    int64_t host_data[2048] = {0};
+    args[0].len = 2048;
+    args[0].host_addr = host_data;
+    GELOGD("ARGS SIZE:%u", kernel_aicpu_task_info.args_size_);
+    const PisToPersistentWorkspace persistant_workspace = {};
+    IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                          std::move(task_run_param.parsed_workspace_addrs)};
+    EXPECT_EQ(kernel_aicpu_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+    std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+    std::shared_ptr<TilingContextAddr> tiling_context_addr =
+      op_desc->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+    EXPECT_NE(tiling_context_addr, nullptr);
+    // max tiling data size:16*1024,
+    uint64_t atomic_index_addr = tiling_context_addr->tiling_data_addr + 16 * 1024 - 8;
+    // atomic index, runtime stub 里device使用host地址，直接取值
+    EXPECT_EQ(*reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(atomic_index_addr)), 1);
+    auto units = ge::DumpStub::GetInstance().GetStaticUnits();
+
+    ASSERT_EQ(units.size(), 1);
+    ASSERT_EQ(units[0].size(), 12); // input 1
+    EXPECT_EQ(units[0][0], 1024);   // i_desc1
+    EXPECT_EQ(units[0][1], 112);    // i_desc2
+    EXPECT_EQ(units[0][2], 64);     // i_desc2
+    EXPECT_EQ(units[0][3], 0);      // input 4
+    EXPECT_EQ(units[0][4], 64);     // o_desc0
+    EXPECT_EQ(units[0][5], 512);    // ws
+    EXPECT_EQ(units[0][6], 4);      // input 1 dim
+    EXPECT_EQ(units[0][7], 4);      // 4
+    EXPECT_EQ(units[0][8], 4);      // 4
+    EXPECT_EQ(units[0][9], 4);      // 4
+    EXPECT_EQ(units[0][10], 4);     // 4
+    EXPECT_EQ(units[0][11], 0);     // input 4 dim
+    ge::DumpStub::GetInstance().Clear();
+    free((void *)args[0].dev_addr);
+  }
+  // aicore init
+  {
+    PisToArgs args;
+    int64_t host_data[256] = {0};
+    args[0].dev_addr = (uint64_t)malloc(256);
+    args[0].host_addr = host_data;
+    args[0].len = 256;
+    const PisToPersistentWorkspace persistant_workspace = {};
+    IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                          std::move(task_run_param.parsed_workspace_addrs)};
+
+    EXPECT_EQ(kernel_task_info.Init(ifa_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+
+    EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+
+    auto cust_to_relevant = kernel_task_info.cust_to_relevant_offset_;
+    std::map<uint64_t, uint64_t> golden = {{0, 0}, {1, 19}, {2, 20}, {3, 26}, {4, 27}, {5, 3}, {6, 33}, {7, 34}};
+    EXPECT_EQ(golden, cust_to_relevant);
+
+    EXPECT_EQ(kernel_task_info.l0_dump_list_.size(), 14UL);
+    EXPECT_EQ(kernel_task_info.l0_dump_list_[12U], std::numeric_limits<uint64_t>::max());  // placeholder
+    EXPECT_EQ(static_cast<uint8_t>((kernel_task_info.l0_dump_list_[13U] >> 56U)) & 0xFFU,
+              0x3U);  // tiling_context.tiling_data
+    EXPECT_EQ(kernel_task_info.tiling_key_, std::numeric_limits<uint64_t>::max());
+    free((void *)args[0].dev_addr);
+  }
 }
 
 TEST_F(UtestKernelTaskInfo, ifa_with_tiling_sink_graph_load_and_success_by_instance_format) {

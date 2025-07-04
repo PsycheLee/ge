@@ -16,6 +16,7 @@
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/ge_context.h"
 #include "common/model/external_allocator_manager.h"
+#include "graph/load/model_manager/model_manager.h"
 
 #define JIT_ASSERT(exp, tsk, ...)              \
   do {                                          \
@@ -89,6 +90,10 @@ std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, Us
   GE_ASSERT_NOTNULL(device_allocator);
   jit.get()->device_allocator_ = std::move(device_allocator);
   GE_ASSERT_SUCCESS(inner_session.RegisterExternalAllocator(jit.get()->stream_, jit.get()->device_allocator_));
+  // 对于Execute接口，子图间的output是jit内部给的，静态图场景且没有外置allocator时需要手动申请内存，上面的device_allocator是针对tf场景不考虑用户会外置allocator
+  auto jit_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
+  GE_ASSERT_NOTNULL(jit_allocator);
+  jit.get()->external_allocator_ = std::move(jit_allocator);
   return jit;
 }
 
@@ -106,6 +111,7 @@ Status JitExecutor::Finalize() {
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream_));
   device_allocator_ = nullptr;
+  external_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
   return SUCCESS;
@@ -199,12 +205,14 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
 }
 
 Status JitExecutor::Execute(UserGraphExecution &&task) {
-  if (TryExecuteWithoutProcess(task)) {
-    return SUCCESS;
+  auto ret = TryExecuteWithoutProcess(task);
+  if (ret != ge::UNSUPPORTED) {
+    return ret;
   }
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
+  bool has_allocator = (ExternalAllocatorManager::GetExternalAllocator(stream) != nullptr);
 
   std::vector<GeTensor> ge_tensors;
   GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*task.external_rt_inputs, task.external_inputs, true));
@@ -218,7 +226,9 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   auto outputs = &tensors0;
   PrepareOutputs(*ep, *outputs, ge_tensors);
   outputs = (ep->IsLast()) ? task.rt_outputs : outputs;
-  GE_ASSERT_SUCCESS(ExecuteFirstPoint(task, stream, *outputs, ge_tensors, ep));
+  // user没有外置allcator且不是最后一张slice graph需要尝试进行output内存申请。因为子图间的output是jit内部给的，静态图场景且没有外置allocator时需要手动申请内存
+  bool need_malloc_outputs = (!has_allocator && !ep->IsLast());
+  GE_ASSERT_SUCCESS(ExecuteFirstPoint(task, stream, *outputs, ge_tensors, ep, need_malloc_outputs));
   task.load_options.clear(); // 当前load option只对第一张图有效
   if (ep == nullptr) {
     return SUCCESS;
@@ -230,7 +240,8 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
   while (ep != nullptr) {
     PrepareOutputs(*ep, *outputs, ge_tensors);
     outputs = (ep->IsLast()) ? task.rt_outputs : outputs;
-    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *inputs, *outputs, ep));
+    bool need_malloc_outputs = (!has_allocator && !ep->IsLast());
+    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *inputs, *outputs, ep, need_malloc_outputs));
     for (size_t i = 0U; i < ge_tensors.size(); ++i) {
       GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]));
     }
@@ -244,9 +255,9 @@ Status JitExecutor::Execute(UserGraphExecution &&task) {
 
 Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t stream,
                                       std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
-                                      ExecutionPoint *&ep) {
+                                      ExecutionPoint *&ep, bool need_malloc_output) {
   auto external_inputs = task.external_rt_inputs;
-  GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *external_inputs, outputs, ep));
+  GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream, *external_inputs, outputs, ep, need_malloc_output));
   for (size_t i = 0U; i < ge_tensors.size(); ++i) {
     GE_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((outputs)[i], ge_tensors[i]));
   }
@@ -254,9 +265,23 @@ Status JitExecutor::ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t
   return SUCCESS;
 }
 
+Status JitExecutor::MallocOutputsForStatic(uint32_t guarded_ep_instance_id, const GuardedExecutionPoint *gep,
+                                           std::vector<gert::Tensor> &outputs) {
+  CompiledGraphSummaryPtr summary{nullptr};
+  inner_session_.GetCompiledGraphSummary(guarded_ep_instance_id, summary);
+  GraphNodePtr graph_node = make_shared<GraphNode>(guarded_ep_instance_id);
+  graph_node->SetComputeGraph(gep->GetGraph());
+  // 只有静态的slice graph需要手动申请output内存，动态的ge内部会申请
+  if (summary->IsStatic()) {
+    GE_ASSERT_SUCCESS(MallocOutputsMemory(guarded_ep_instance_id, graph_node, external_allocator_, outputs));
+  }
+  return SUCCESS;
+}
+
 Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
                                                 const std::vector<gert::Tensor> &inputs,
-                                                std::vector<gert::Tensor> &outputs, ExecutionPoint *ep) {
+                                                std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
+                                                bool need_malloc_output) {
   GuardedExecutionPoint *gep = nullptr;
   uint32_t guarded_ep_instance_id;
   {
@@ -273,28 +298,33 @@ Status JitExecutor::ProcessAndExecuteGraphAsync(UserGraphExecution &task, const 
          gep->GetOwnerEp()->GetId(), task.user_graph_id);
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
 
+  // 非最后一张slice graph以外的图需要尝试进行output内存的申请，因为子图间的output是jit内部给的，静态图场景且没有外置allocator时需要手动申请内存
+  if (need_malloc_output) {
+    GE_ASSERT_SUCCESS(MallocOutputsForStatic(guarded_ep_instance_id, gep, outputs));
+  }
   JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream, inputs, outputs), task);
   return SUCCESS;
 }
 
-bool JitExecutor::TryExecuteWithoutProcess(UserGraphExecution &task) {
+Status JitExecutor::TryExecuteWithoutProcess(UserGraphExecution &task) {
   auto first_ep = order_.GetFirstPoint();
   if (first_ep != nullptr && first_ep->IsLast()) {
     GELOGD("Get EP[%ld] of USER_GRAPH[%u] for LoadGraph", first_ep->GetId(), task.user_graph_id);
     auto gep = first_ep->FindGuarded(*(task.external_rt_inputs));
     if (gep == nullptr || !gep->Compiled()) {
-      return false;
+      return ge::UNSUPPORTED;
     }
     GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
          gep->Compiled(), first_ep->GetId(), task.user_graph_id);
     auto iter = geps_to_inner_ge_graph_id_.find(gep);
     if (iter != geps_to_inner_ge_graph_id_.end()) {
       GELOGD("Graph id:%u No need Execute with Jit process.", iter->second);
-      GE_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(iter->second, task.stream, *(task.external_rt_inputs), *(task.rt_outputs)));
-      return true;
+      const rtStream_t stream = (task.stream == nullptr) ? stream_ : task.stream;
+      GE_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(iter->second, stream, *(task.external_rt_inputs), *(task.rt_outputs)));
+      return SUCCESS;
     }
   }
-  return false;
+  return ge::UNSUPPORTED;
 }
 
 Status JitExecutor::Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep) {

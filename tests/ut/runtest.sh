@@ -19,6 +19,7 @@ export LD_LIBRARY_PATH=/usr/local/HiAI/driver/lib64:${BUILD_PATH}../third_party/
 echo ${LD_LIBRARY_PATH}
 ${OUTPUT_PATH}/ut_libgraph &&
 ${OUTPUT_PATH}/ut_libge_multiparts_utest &&
+${OUTPUT_PATH}/ut_libge_symbol_infer_utest &&
 ${OUTPUT_PATH}/ut_libge_distinct_load_utest &&
 ${OUTPUT_PATH}/ut_libge_others_utest &&
 ${OUTPUT_PATH}/ut_libge_kernel_utest &&
