@@ -704,7 +704,7 @@ Status HybridModelRtV2Executor::RunCtx::Init(HybridModel *model) {
   (void)GetThreadLocalContext().GetOption(configure_option::INPUT_BATCH_CPY, enable_input_batch_cpy_str);
   enable_input_batch_cpy_ = (enable_input_batch_cpy_str == "1");
 
-  GELOGI("Get npu iterations per loop %s and will loop %zu for graph %s, input_batch_cpy_:%d.", iterations_per_loop.c_str(),
+  GELOGI("Get npu iterations per loop [%s] and will loop %zu for graph [%s], input_batch_cpy_:%d.", iterations_per_loop.c_str(),
          iterations_per_loop_, graph_name_.c_str(), static_cast<int32_t>(enable_input_batch_cpy_));
   GE_TIMESTAMP_EVENT_END(RunCtxInit, "RunCtxInit::ALL");
   return ge::SUCCESS;

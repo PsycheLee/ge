@@ -950,7 +950,7 @@ Status FlowModelCache::TryMatchCacheForUdfSubGraph(bool &is_match) const {
     GEEVENT("Match cache successfully for udf graph[%s].", root_graph_->GetName().c_str());
     is_match = true;
   } else {
-    GELOGI("Failed to match cache for udf graph[%s], cache need manual check = %d, cache exist = %d.",
+    GELOGI("Can not match cache for udf graph[%s], cache need manual check = %d, cache exist = %d.",
            root_graph_->GetName().c_str(),
            static_cast<int32_t>(cache_manual_check_), static_cast<int32_t>(cache_file_exist));
     is_match = false;

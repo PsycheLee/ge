@@ -15,9 +15,9 @@
 
 namespace gert {
 EventAllocator::~EventAllocator() {
-  auto events = Events();
+  const auto events = Events();
   for (size_t i = 0U; i < events->GetSize(); ++i) {
-    rtEventDestroy(events->MutableData()[i]);
+    (void)rtEventDestroy(events->MutableData()[i]);
   }
 }
 
@@ -27,7 +27,7 @@ TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(const size_t eve
     rtEvent_t event = nullptr;
     GE_ASSERT_RT_OK(rtEventCreateWithFlag(&event, default_flag_));
     events->MutableData()[i] = event;
-    events->SetSize(i + 1U);
+    GE_ASSERT_SUCCESS(events->SetSize(i + 1U));
   }
   return events;
 }

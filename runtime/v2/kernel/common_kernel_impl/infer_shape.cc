@@ -104,8 +104,8 @@ std::string PrintInputShapeInfo(const KernelContext *const context, const size_t
 std::string PrintOutputShapeInfo(const KernelContext *const context) {
   std::stringstream original_ss;
   std::stringstream storage_ss;
-  original_ss << "output original shapes : ";
-  storage_ss << "output storage shapes  : ";
+  original_ss << "output original shapes: ";
+  storage_ss << "output storage shapes: ";
   auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
   if (compute_node_info == nullptr) {

@@ -33,16 +33,16 @@ namespace ge {
       const char *buf = tensor_content.data();                                                              \
       const FIELD *buf_v = reinterpret_cast<const FIELD *>(buf);                                            \
       if (static_cast<uint32_t>(index) >= tensor_content.length() / sizeof(FIELD)) {                        \
-        REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index:%d, not supported!", \
+        REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",\
                            node_def->name().c_str(), index);                                                \
-        GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index :%d,not supported!", index);     \
+        GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index: %d, not supported!", index);    \
         return domi::PARAM_INVALID;                                                                         \
       }                                                                                                     \
       (param) = buf_v[index];                                                                               \
     } else {                                                                                                \
-      REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index:%d, not supported!",   \
+      REPORT_INNER_ERROR("E19999", "Const data size of node:%s is smaller than index: %d, not supported!",  \
                          node_def->name().c_str(), index);                                                  \
-      GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index :%d,not supported!", index);       \
+      GELOGE(domi::PARAM_INVALID, "Const data size is smaller than index: %d, not supported!", index);      \
       return domi::PARAM_INVALID;                                                                           \
     }                                                                                                       \
   } while (false)
