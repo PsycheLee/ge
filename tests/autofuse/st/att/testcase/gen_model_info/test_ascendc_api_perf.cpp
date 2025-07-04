@@ -1056,11 +1056,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOr) {
   EXPECT_EQ(Str(res), "88.1791579127312");
 }
 
+
 // 测试 MoveGmToUb API
-TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
+TEST_F(TestAscendcApiPerf, TestMoveGmToUbSmallblk) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -1091,8 +1091,50 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   
   // 验证结果
   auto blockdim = CreateExpr("block_dim");
-  auto T = Add(CreateExpr(8.47000026702881), Div(CreateExpr(24.1000003814697), blockdim));
+  auto T = Add(CreateExpr(7.90520000457764), Div(CreateExpr(7.30999994277954), blockdim));
   auto cycles = Add(Div(Mul(CreateExpr(16 * 32 * 2), CreateExpr(1)), T), CreateExpr(27.0100002288818));
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
+  auto tenary_ops = perf_res.tenary_ops;
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
+}
+
+// 测试 MoveGmToUb API
+TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(50), CreateExpr(1000)};
+  input.repeats = {CreateExpr(50), CreateExpr(1000)};
+  input.strides = {CreateExpr(1000), CreateExpr(1)};
+  input.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  input.loc = att::HardwareDef::GM;
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(50), CreateExpr(1000)};
+  output.repeats = {CreateExpr(50), CreateExpr(1000)};
+  output.strides = {CreateExpr(1000), CreateExpr(1)};
+  output.input_strides = {CreateExpr(1000), CreateExpr(1)};
+  output.loc = att::HardwareDef::UB;
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Load";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  
+  // 验证结果
+  auto blockdim = CreateExpr("block_dim");
+  auto T = Add(CreateExpr(9.90740013122559), Div(CreateExpr(15.8959999084473), blockdim));
+  auto cycles = Add(Div(Mul(CreateExpr(1000 * 50 * 2), CreateExpr(1)), T), CreateExpr(27.0100002288818));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   auto tenary_ops = perf_res.tenary_ops;
   EXPECT_TRUE(tenary_ops.empty());
@@ -3031,7 +3073,7 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   EXPECT_EQ(result, ge::SUCCESS);
   auto blockdim = CreateExpr("block_dim");
-  auto T = Add(CreateExpr(8.47000026702881), Div(CreateExpr(24.1000003814697), blockdim));
+  auto T = Add(CreateExpr(7.90520000457764), Div(CreateExpr(7.30999994277954), blockdim));
   auto cycles = Add(Div(Mul(CreateExpr(64 * 128 * 2), CreateExpr(1)), T), CreateExpr(27.0100002288818));
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   auto tenary_ops = perf_res.tenary_ops;
@@ -5963,11 +6005,16 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev1) {
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 存在外抛
   auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(),
-            "TenaryOp(z1t_size < z0t_size, (((256 * z0t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * z1t_size), (((256 * z1t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * z0t_size))");
+  ExprExprMap replace_vars;
+  auto ret = ConcursiveReplaceVars(tenary_ops);
+  for (const auto &pair : ret) {
+    replace_vars[pair.first] = pair.second;
+  }
+  EXPECT_FALSE(replace_vars.empty());
+  auto iter = replace_vars.find(res);
+  EXPECT_TRUE(iter != replace_vars.end());
+  EXPECT_EQ(Str(iter->second),
+            "TenaryOp(z1t_size < z0t_size, (TenaryOp((256 * z0t_size) < 25000, ((256 * z0t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z0t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z1t_size), (TenaryOp((256 * z1t_size) < 25000, ((256 * z1t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((256 * z1t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
@@ -6002,12 +6049,10 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForTypev2) {
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
   // 外抛for循环
-  auto tenary_ops = perf_res.tenary_ops;
-  EXPECT_FALSE(tenary_ops.empty());
-  auto iter = tenary_ops.find(res);
-  EXPECT_TRUE(iter != tenary_ops.end());
-  EXPECT_EQ(iter->second.GetTenaryOpStr(),
-            "TenaryOp(34 < (7 * z0z1t_size), (((392 * z0z1t_size * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 34), (((1904 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 7 * z0z1t_size))");
+  auto tenary_ops = perf_res.tenary_ops; 
+  auto ret = ConcursiveReplaceVars(tenary_ops);
+  EXPECT_EQ(Str(res.Replace(ret)), 
+            "TenaryOp(34 < (7 * z0z1t_size), (34 * TenaryOp((392 * z0z1t_size * z4t_size) < 25000, ((392 * z0z1t_size * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((392 * z0z1t_size * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818))), (7 * TenaryOp((1904 * z4t_size) < 25000, ((1904 * z4t_size / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 27.0100002288818), ((1904 * z4t_size / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 27.0100002288818)) * z0z1t_size))");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -7561,7 +7606,7 @@ TEST_F(TestAscendcApiPerf, TestGatherFloat16) {
   EXPECT_EQ(Str(res1), "354.892294883728");
   auto tenary_ops = perf_res.tenary_ops;
   EXPECT_TRUE(tenary_ops.empty());
-  EXPECT_EQ(Str(res2), "((32768 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
+  EXPECT_EQ(Str(res2), "((32768 / (((7.30999994277954 / (block_dim)) + 7.90520000457764))) + 54.0200004577637)");
 }
 
 // 测试 GatherAPI - float32类型
@@ -7594,7 +7639,7 @@ TEST_F(TestAscendcApiPerf, TestGather32) {
   std::cout << Str(res1) << std::endl;
   std::cout << Str(res2) << std::endl;
   EXPECT_EQ(Str(res1), "333.16509604454");
-  EXPECT_EQ(Str(res2), "((65536 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
+  EXPECT_EQ(Str(res2), "((65536 / (((15.8959999084473 / (block_dim)) + 9.90740013122559))) + 54.0200004577637)");
 }
 
 // 测试输入形状为空的边界情况

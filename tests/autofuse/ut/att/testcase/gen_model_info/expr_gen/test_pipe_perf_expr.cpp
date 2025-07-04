@@ -319,4 +319,88 @@ TEST_F(TestPipePerfExpr, TestTailRepeatCase2) {
   EXPECT_EQ(Str(ret[0]), "z0_size");
   EXPECT_EQ(Str(ret[1]), "1");
 }
+
+TEST_F(TestPipePerfExpr, TestUpdatePipeHeadV1) {
+  TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
+  NodeInfo node;
+  node.node_type = "Load";
+  node.inputs.push_back(std::make_shared<Tensor>());
+  node.inputs[0]->repeat = {CreateExpr(50), CreateExpr(1000)};
+  node.inputs[0]->data_type_size = 2U;
+  test_tuning_space->node_infos.emplace_back(node);
+  PipePerfExpr pipe_perf(test_tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  pipe_costs[PipeType::AIV_MTE2] = ge::sym::kSymbolZero;
+  EXPECT_EQ(pipe_perf.UpdatePipeHead(pipe_costs, tenary_ops), ge::SUCCESS);
+  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
+  EXPECT_TRUE(iter != pipe_costs.end());
+  EXPECT_EQ(Str(iter->second),
+            "((32.7200012207031 * block_dim) + 1575.03002929688)");
+}
+
+TEST_F(TestPipePerfExpr, TestUpdatePipeHeadV2) {
+  TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
+  NodeInfo node;
+  node.node_type = "Load";
+  node.inputs.push_back(std::make_shared<Tensor>());
+  node.inputs[0]->repeat = {CreateExpr(32), CreateExpr(64)};
+  node.inputs[0]->data_type_size = 2U;
+  test_tuning_space->node_infos.emplace_back(node);
+  PipePerfExpr pipe_perf(test_tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  pipe_costs[PipeType::AIV_MTE2] = ge::sym::kSymbolZero;
+  EXPECT_EQ(pipe_perf.UpdatePipeHead(pipe_costs, tenary_ops), ge::SUCCESS);
+  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
+  EXPECT_TRUE(iter != pipe_costs.end());
+  EXPECT_EQ(Str(iter->second),
+            "((15.8900003433228 * block_dim) + 882.090026855469)");
+}
+
+TEST_F(TestPipePerfExpr, TestUpdatePipeHeadV3) {
+  TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
+  NodeInfo node1;
+  node1.node_type = "Load";
+  node1.inputs.push_back(std::make_shared<Tensor>());
+  node1.inputs[0]->repeat = {CreateExpr(32), CreateExpr(64)};
+  node1.inputs[0]->data_type_size = 2U;
+  test_tuning_space->node_infos.emplace_back(node1);
+  NodeInfo node2;
+  node2.node_type = "Load";
+  node2.inputs.push_back(std::make_shared<Tensor>());
+  node2.inputs[0]->repeat = {CreateExpr(25), CreateExpr(1000)};
+  node2.inputs[0]->data_type_size = 4U;
+  test_tuning_space->node_infos.emplace_back(node2);
+  PipePerfExpr pipe_perf(test_tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  pipe_costs[PipeType::AIV_MTE2] = ge::sym::kSymbolZero;
+  EXPECT_EQ(pipe_perf.UpdatePipeHead(pipe_costs, tenary_ops), ge::SUCCESS);
+  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
+  EXPECT_TRUE(iter != pipe_costs.end());
+  EXPECT_EQ(Str(iter->second),
+            "((32.7200012207031 * block_dim) + 1575.03002929688)");
+}
+
+TEST_F(TestPipePerfExpr, TestUpdatePipeHeadTenaryOp) {
+  TuningSpacePtr test_tuning_space = std::make_shared<TuningSpace>();
+  NodeInfo node;
+  node.node_type = "Load";
+  node.inputs.push_back(std::make_shared<Tensor>());
+  node.inputs[0]->repeat = {CreateExpr("z0t_size")};
+  node.inputs[0]->data_type_size = 2U;
+  test_tuning_space->node_infos.emplace_back(node);
+  PipePerfExpr pipe_perf(test_tuning_space);
+  std::map<PipeType, Expr> pipe_costs;
+  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  pipe_costs[PipeType::AIV_MTE2] = ge::sym::kSymbolZero;
+  EXPECT_EQ(pipe_perf.UpdatePipeHead(pipe_costs, tenary_ops), ge::SUCCESS);
+  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
+  EXPECT_TRUE(iter != pipe_costs.end());
+  auto iter2 = tenary_ops.find(iter->second);
+  EXPECT_TRUE(iter2 != tenary_ops.end());
+  EXPECT_EQ(iter2->second.GetTenaryOpStr(),
+            "TenaryOp((2 * z0t_size) < 25000, ((15.8900003433228 * block_dim) + 882.090026855469), ((32.7200012207031 * block_dim) + 1575.03002929688))");
+}
 }

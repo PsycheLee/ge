@@ -299,14 +299,24 @@ static std::string kparams_info = R"(
             "float32tofloat32": {"k": 0.1094, "b": 32.0029}
         }
     },
+    "LoadSmallBlk": {
+        "model_type": "LoadStoreFunc",
+        "model_params": {
+            "int64toint64": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 8},
+            "float16tofloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 2},
+            "float32tofloat32": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 4},
+            "uint8touint8": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 2}
+        }
+    },
     "Load": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 27.01, "a": 8.47, "b": 24.1, "data_type_size": 8},
-            "float16tofloat16": {"h": 27.01, "a": 8.47, "b": 24.1, "data_type_size": 2},
-            "float32tofloat32": {"h": 27.01, "a": 8.47, "b": 24.1, "data_type_size": 4},
-            "uint8touint8": {"h": 27.01, "a": 8.47, "b": 24.1, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 27.01, "a": 8.47, "b": 24.1, "data_type_size": 2}
+            "int64toint64": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 8},
+            "float16tofloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 2},
+            "float32tofloat32": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 4},
+            "uint8touint8": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 2}
         }
     },
     "Store": {

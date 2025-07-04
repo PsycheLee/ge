@@ -185,11 +185,14 @@ const uint64_t kDimTwo = 2U;
 const uint64_t kDimThree = 3U;
 const uint64_t kDmaMaxLen = 2U;
 const uint64_t kAxisIndex3 = 3U;
+const uint64_t kLoadSizeThres = 25000U;
+const auto kLoadExprThres = CreateExpr(25000U);
 const auto kNd2NzStartCost = CreateExpr(210U);
 const auto kMte1StartCost = CreateExpr(26U);
 const auto kHeadCost = CreateExpr(4U);
 const auto kInitA = CreateExpr(1U);
 const auto kInitB = CreateExpr(1U);
+const auto kBlkSize = CreateExpr(32U);
 const auto kTempBufSize = CreateExpr(8192U);
 const auto kBrcbSize = CreateExpr(8U);
 const auto kMaxRepeatTime = CreateExpr(255U);
@@ -353,12 +356,48 @@ ge::Status GetStoreCase(const NodeDetail &node_info, Expr &case1, Expr &case2, i
   return ge::SUCCESS;
 }
 
+ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &use_case) {
+  auto dims = node_info.input_dims;
+  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  GELOGD("Data type is [%s].", node_info.input_dtype.c_str());
+  auto iter1 = kBlkEleMap.find(node_info.input_dtype);
+  GE_ASSERT_TRUE(iter1 != kBlkEleMap.end());
+  data_size = dim_product * (kBlkSize / iter1->second);
+  if (data_size.IsConstExpr()) {
+    uint64_t datasize;
+    data_size.GetConstValue(datasize);
+    if (datasize >= kLoadSizeThres) {
+      use_case = kCaseOne;
+    } else {
+      use_case = kCaseTwo;
+    }
+  } else {
+    use_case = kCaseDefault;
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
-  Expr res;
+  Expr res_normal;
+  Expr res_small_blk;
+  Expr data_size;
+  int32_t use_case;
   GELOGD("Dma with Load, input_dtype:[%s], output_dtype:[%s], dim_info:{%s}.", node_info.input_dtype.c_str(),
         node_info.output_dtype.c_str(), GetVecString(node_info.input_dims).c_str());
-  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, node_info.input_dtype, node_info.output_dtype, node_info.input_dims, res));
-  perf.pipe_res[PipeType::AIV_MTE2] = res;
+  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, node_info.input_dtype, node_info.output_dtype, node_info.input_dims, res_normal));
+  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb + "SmallBlk", node_info.input_dtype, node_info.output_dtype, node_info.input_dims, res_small_blk));
+  GE_ASSERT_SUCCESS(GetLoadCase(node_info, data_size, use_case));
+  if (use_case == kCaseOne) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
+  } else if (use_case == kCaseTwo) {
+    perf.pipe_res[PipeType::AIV_MTE2] = res_small_blk;
+  } else {
+    Expr res = CreateExpr("load_node");
+    TenaryOp tenary_op = TenaryOp(CondType::K_LT, data_size, kLoadExprThres, res_small_blk, res_normal);
+    tenary_op.SetVariable(res);
+    perf.tenary_ops[res] = tenary_op;
+    perf.pipe_res[PipeType::AIV_MTE2] = res;
+  }
   return ge::SUCCESS;
 }
 
@@ -1265,9 +1304,12 @@ ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
 Loadapi(DataCopy from GM to UB)的性能公式：
   1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)
   2. 总MTE2 = 单次MTE2 * 调用次数 + H(pipe启动头开销)
-  3. H = 1305.67
+  3. H = 15.8854 * blockdim + 882.0878 (datasize < 25000B)
+     H = 32.7221 * blockdim + 1575.0306 (datasize >= 25000B)
   4. h = 27.01
-  5. T = 8.47 + 24.1/blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值约为8.47)
+  5. T = 7.9052 + 7.3100/blockdim (datasize < 25000B)
+     T = 9.9074 + 15.8960/blockdim (datasize >= 25000B)
+     (单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值约为8.47)
   6. mte2 = S/T + h
   7. overall_mte2 = mte2 * mte2_count + H
   8. 外抛for循环：最外侧两个维度丢到循环次数里面去

@@ -23,8 +23,13 @@
 
 namespace att {
 namespace {
+const uint64_t kLoadThreshold = 25000U;
 const Expr kVecheadcost = CreateExpr(37.37f);
-const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
+const Expr kMTE2Thres = CreateExpr(25000U);
+const Expr kMte2PipeHeadNormalK = CreateExpr(32.72f);
+const Expr kMte2PipeHeadNormalB = CreateExpr(1575.03f);
+const Expr kMte2PipeHeadSmallK = CreateExpr(15.89f);
+const Expr kMte2PipeHeadSmallB = CreateExpr(882.09f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
   for (size_t i = stride.size() - 1UL; i >= 1UL; --i) {
@@ -190,6 +195,41 @@ bool CheckSingleCut(const NodeInfo &node) {
   }
   GELOGD("Cannot find merged outer axis for [%s] within loop axes.", cut_axis->name.c_str());
   return false;
+}
+
+ge::Status GetMTE2PipeHead(const std::vector<NodeInfo> &node_infos, Expr &mte2_pipe_head, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  Expr max_data_size = ge::sym::kSymbolZero;
+  for (const auto &node : node_infos) {
+    if (node.node_type == kNodeLoad) {
+      GE_ASSERT_TRUE(node.inputs.size() == 1);
+      auto dims = node.inputs[0]->repeat;
+      Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+      Expr data_size = dim_product * CreateExpr(node.inputs[0]->data_type_size);
+      if (max_data_size != ge::sym::kSymbolZero) {
+        max_data_size = ge::sym::Max(data_size, max_data_size);
+      } else {
+        max_data_size = data_size;
+      }
+    }
+  }
+  Expr blockdim = CreateExpr("block_dim");
+  Expr small_head_cost = blockdim * kMte2PipeHeadSmallK + kMte2PipeHeadSmallB;
+  Expr normal_head_cost = blockdim * kMte2PipeHeadNormalK + kMte2PipeHeadNormalB;
+  if (max_data_size.IsConstExpr()) {
+    uint64_t datasize;
+    max_data_size.GetConstValue(datasize);
+    if (datasize >= kLoadThreshold) {
+      mte2_pipe_head = normal_head_cost;
+    } else {
+      mte2_pipe_head = small_head_cost;
+    }
+  } else {
+    GetPerfVar("mte2_pipe_head", mte2_pipe_head, tenary_ops);
+    TenaryOp tenary_op = TenaryOp(CondType::K_LT, max_data_size, kMTE2Thres, small_head_cost, normal_head_cost);
+    tenary_op.SetVariable(mte2_pipe_head);
+    tenary_ops[mte2_pipe_head] = tenary_op;
+  }
+  return ge::SUCCESS;
 }
 }
 
@@ -401,6 +441,24 @@ ge::Status PipePerfExpr::GetTailExeTime(const NodeInfo &node, const Expr &node_e
   return ge::SUCCESS;
 }
 
+ge::Status PipePerfExpr::UpdatePipeHead(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
+  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
+  if (iter != pipe_costs.end()) {
+    Expr mte2_pipe_head;
+    GE_ASSERT_SUCCESS(GetMTE2PipeHead(tuning_space_->node_infos, mte2_pipe_head, tenary_ops));
+    iter->second = ge::sym::Add(iter->second, mte2_pipe_head);
+  }
+  iter = pipe_costs.find(PipeType::AIV_MTE3);
+  if (iter != pipe_costs.end()) {
+    iter->second = ge::sym::Add(iter->second, kMte3PipeHeadcost);
+  }
+  iter = pipe_costs.find(PipeType::AIV_VEC);
+  if (iter != pipe_costs.end()) {
+    iter->second = ge::sym::Add(iter->second, kVecheadcost);
+  }
+  return ge::SUCCESS;
+}
+
 ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, TenaryOp, ExprCmp> &tenary_ops) {
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput,
                                                      kNodeTbufData, kScalar};
@@ -438,18 +496,7 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::
       }
     }
   }
-  auto iter = pipe_costs.find(PipeType::AIV_MTE2);
-  if (iter != pipe_costs.end()) {
-    iter->second = ge::sym::Add(iter->second, kMte2PipeHeadcost);
-  }
-  iter = pipe_costs.find(PipeType::AIV_MTE3);
-  if (iter != pipe_costs.end()) {
-    iter->second = ge::sym::Add(iter->second, kMte3PipeHeadcost);
-  }
-  iter = pipe_costs.find(PipeType::AIV_VEC);
-  if (iter != pipe_costs.end()) {
-    iter->second = ge::sym::Add(iter->second, kVecheadcost);
-  }
+  GE_ASSERT_SUCCESS(UpdatePipeHead(pipe_costs, tenary_ops));
   return ge::SUCCESS;
 }
 }  // namespace att
