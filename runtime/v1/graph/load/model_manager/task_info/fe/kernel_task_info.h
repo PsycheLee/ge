@@ -258,6 +258,7 @@ class KernelTaskInfo : public TaskInfo {
   Status AppendInputOutputAddrByInstanceIndex(size_t ins_idx, bool is_input);
   Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
   Status PreprocessForSkNode();
+  Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node);
   rtArgsEx_t args_ex_{};
   rtAicpuArgsEx_t aicpu_args_ex_{};
   const void *stub_func_{nullptr};
