@@ -20,7 +20,6 @@ constexpr int32_t kTransferTypeD2D = 0;
 constexpr int32_t kTransferTypeD2H = 1;
 constexpr int32_t kTransferTypeH2D = 2;
 constexpr int32_t kDefaultTimeoutInMs = 1800 * 1000;  // 1800s
-constexpr size_t kOneLayerCacheNum = 2UL;
 }  // namespace
 ge::Status SendState::Preprocess(CommEntity &entity) {
   auto ret = Prepare(entity);
@@ -208,10 +207,6 @@ ge::Status SendState::CheckParam(const CacheEntry &cache_entry, const TransferCa
     }
   }
   if (request.src_tensor_indices_size != 0U) {
-    const size_t remainder = cache_entry.cache_addrs.size() % kOneLayerCacheNum;
-    GE_CHK_BOOL_RET_STATUS(remainder == 0U, ge::LLM_PARAM_INVALID,
-                           "When using layer wise transfer, the number[%zu] of caches must be a multiple of 2.",
-                           cache_entry.cache_addrs.size());
     GE_CHK_BOOL_RET_STATUS(
         (cache_num <= cache_entry.cache_addrs.size()) &&
             (static_cast<size_t>(request.src_tensor_start_index) < cache_entry.cache_addrs.size()) &&

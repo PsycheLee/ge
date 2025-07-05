@@ -453,7 +453,7 @@ Status OfflineModelConfigParser::ParserOfflineModelConfig(const std::string &off
   }
   const std::string real_path = RealPath(offline_model_relation_path.c_str());
   if (real_path.empty()) {
-    GELOGE(FAILED, "Model relation real path is empty :%s", offline_model_relation_path.c_str());
+    GELOGE(FAILED, "Model relation real path is empty: %s", offline_model_relation_path.c_str());
     return FAILED;
   }
   std::map<std::string, std::string> name_to_file;
@@ -489,7 +489,7 @@ Status OfflineModelConfigParser::ParserOfflineModelConfig(const std::string &off
   }
   const std::string real_path = RealPath(offline_model_relation_path.c_str());
   if (real_path.empty()) {
-    GELOGE(FAILED, "Model relation real path is empty :%s", offline_model_relation_path.c_str());
+    GELOGE(FAILED, "Model relation real path is empty: %s", offline_model_relation_path.c_str());
     return FAILED;
   }
   const std::lock_guard<std::mutex> lock(mutex_);

@@ -214,17 +214,17 @@ class TransferCacheJob:
             dst_addrs = transfer_config.dst_addrs[dst_layer_index * _NUM_TENSORS_PER_LAYER:
                                                   dst_layer_index * _NUM_TENSORS_PER_LAYER + _NUM_TENSORS_PER_LAYER]
             transfer_config = (self._cache_id, transfer_config.src_batch_index, src_layer_index, dst_addrs,
-                               transfer_config.dst_cluster_id, 0, 0, PushType.NO_CACHE_KEY.value, src_layer_index)
+                               transfer_config.dst_cluster_id, 0, 0, PushType.NO_CACHE_KEY.value, src_layer_index, 2)
         else:
             if isinstance(transfer_config.cache_key, BlocksCacheKey):
                 transfer_config = (self._cache_id, 0, src_layer_index, [], transfer_config.cache_key.cluster_id,
                                    transfer_config.cache_key.model_id, 0, PushType.BLOCKS_CACHE_KEY.value,
-                                   dst_layer_idx)
+                                   dst_layer_idx, 2)
             elif isinstance(transfer_config.cache_key, CacheKeyByIdAndIndex):
                 transfer_config = (self._cache_id, transfer_config.src_batch_index, src_layer_index, [],
                                    transfer_config.cache_key.cluster_id, transfer_config.cache_key.cache_id,
                                    transfer_config.cache_key.batch_index, PushType.CACHE_KEY_BY_ID.value,
-                                   dst_layer_idx)
+                                   dst_layer_idx, 2)
         block_config = (self._dst_block_memory_size if self._dst_block_memory_size is not None else 0,
                         self._src_block_indices if self._src_block_indices is not None else [],
                         self._dst_block_indices if self._dst_block_indices is not None else [])
@@ -333,7 +333,7 @@ def transfer_cache_async(params: TransferCacheParameters,
     return cache_task
 
 
-def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range):
+def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range, tensor_num_per_layer: int = 2):
     check_isinstance("src_layer_range", src_layer_range, range)
     check_isinstance("dst_layer_range", dst_layer_range, range)
     raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),
@@ -343,8 +343,8 @@ def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range
     src_layer_indices = [] if src_layer_range is None else list(src_layer_range)
     dst_layer_indices = [] if dst_layer_range is None else list(dst_layer_range)
 
-    # 约定一层有两个tensor
-    one_layer_tensor_num = 2
+    # 默认一层有两个tensor
+    one_layer_tensor_num = tensor_num_per_layer
     src_tensor_indices = []
     if len(src_layer_indices) != 0:
         raise_if_true(src_layer_indices[0] < 0, "src_layer_range is invalid, the start value:{0} is < 0",

@@ -86,11 +86,11 @@ class SuperKernelV2TaskInfo : public TaskInfo {
     size_t io_idx;
     bool is_input;
 
-    bool operator<(const SubNodeIoIndex &SubNodeIoIndex) const{
-      return ((node_idx < SubNodeIoIndex.node_idx) ||
-        ((node_idx == SubNodeIoIndex.node_idx) && (io_idx < SubNodeIoIndex.io_idx)) ||
-        ((node_idx == SubNodeIoIndex.node_idx) && (io_idx == SubNodeIoIndex.io_idx)
-        && static_cast<int32_t>(is_input) <  static_cast<int32_t>(SubNodeIoIndex.is_input)));
+    bool operator<(const SubNodeIoIndex &sub_node_io_index) const{
+      return ((node_idx < sub_node_io_index.node_idx) ||
+        ((node_idx == sub_node_io_index.node_idx) && (io_idx < sub_node_io_index.io_idx)) ||
+        ((node_idx == sub_node_io_index.node_idx) && (io_idx == sub_node_io_index.io_idx)
+        && static_cast<int32_t>(is_input) <  static_cast<int32_t>(sub_node_io_index.is_input)));
     }
   };
 
@@ -104,7 +104,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   void UpdateTaskId();
 
   Status InitKernel(const domi::TaskDef &task_def, const PisToArgs &args);
-  Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node);
+  Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) const;
   Status GenSubNodeIoToSuperKernelIoMap(size_t node_idx, const NodePtr &sub_node);
   Status ParseArgsFormat(const std::vector<ArgDesc> &args_descs);
   size_t GetArgsSizeByFormat() const;
@@ -115,6 +115,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
                                   std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
 
   Status AssembleTilingSinkTensors(std::map<int32_t ,std::map<size_t, gert::AddrRefreshedTensor>> &index_to_tensor);
+  void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size);
   Status AssembleIoByArgsFormat();
   void AppendIoAddr(const uint64_t addr, const uint64_t addr_type);
   Status AppendWorkspaceAddr(size_t node_idx, int32_t ir_idx);

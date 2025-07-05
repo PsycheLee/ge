@@ -357,7 +357,7 @@ ge::Status GlobalProfilingWrapper::ReportEvent(const uint64_t item_id, const uin
 }
 
 ge::Status GlobalProfilingWrapper::ReportDefaultEventForRt2MultiThread(const GeProfInfoType type, const uint32_t thread_id,
-                                                      MsprofEvent &prof_single_event) {
+                                                      MsprofEvent &prof_single_event) const {
   prof_single_event.level = MSPROF_REPORT_MODEL_LEVEL;
   prof_single_event.type = static_cast<uint32_t>(type);
   prof_single_event.requestId = current_step_id_;

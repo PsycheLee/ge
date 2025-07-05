@@ -142,7 +142,7 @@ void HcclOfflineOptionBuilder::Finalize() {
 }
 
 Status HcclOfflineOptionBuilder::ParseLogicNumaConfig() {
-  GELOGI("Start parser numa config from file :%s", logic_topo_config_path_.c_str());
+  GELOGI("Start parser numa config from file: %s", logic_topo_config_path_.c_str());
   std::ifstream fin(logic_topo_config_path_);
   if (!fin.is_open()) {
     GELOGE(FAILED, "Read numa config %s failed", logic_topo_config_path_.c_str());
@@ -168,7 +168,7 @@ Status HcclOfflineOptionBuilder::ParseLogicNumaConfig() {
     GE_ASSERT_TRUE(json_obj != js.end(), "Item def node is missing in JSON config file.");
     const auto item_defs = json_obj->get<std::vector<ConfigItemDefList>>();
     for (const auto &item_def : item_defs) {
-      GELOGD("Parser item type is :%s", item_def.item_type.c_str());
+      GELOGD("Parser item type is: %s", item_def.item_type.c_str());
       for (const auto &device_ids : item_def.device_infos) {
         logic_device_ids_.emplace_back(device_ids.device_id);
       }

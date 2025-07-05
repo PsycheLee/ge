@@ -72,6 +72,12 @@ Status ParserShapeRangeByIndex(std::string &input_shape, std::string &input_shap
 Status CheckAndTransferInputShapeToRange(std::string &input_shape, std::string &input_shape_range,
                                          std::string &dynamic_batch_size, std::string &dynamic_image_size,
                                          std::string &dynamic_dims);
+/*
+* @brief 获取ge.inputHintShape中对应option的值, 并将其转化为GeShape
+* @out_param option_shape 从option中解析的字符串转成成的Shape
+* @return 成功返回GRAPH_SUCCESS, 失败返回FAILED
+*/
+Status ParseHintInputShape(std::vector<GeShape> &option_shape);
 
 Status ParserShapeRangeByName(std::string &input_shape, std::string &input_shape_range);
 

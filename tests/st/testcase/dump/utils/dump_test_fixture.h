@@ -26,6 +26,32 @@
 #include "ge/ge_api.h"
 
 namespace ge {
+namespace {
+void MockGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AIcoreEngine");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AIcoreEngine", aicore_func);
+}
+}
 template <bool dynamic>
 class DumpST : public ::testing::Test {
 public:
@@ -57,8 +83,10 @@ protected:
 
     // Reset at each iteration for the convenience of ModelId checking.
     ModelManager::GetInstance().max_model_id_ = 0;
+    MockGenerateTask();
   }
   void TearDown() override {
+    OpsKernelBuilderRegistry::GetInstance().Unregister("AIcoreEngine");
     RuntimeStub::Reset();
   }
   DumpChecker *checker_;

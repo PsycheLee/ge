@@ -507,8 +507,7 @@ Status DataFlowGraphAutoDeployer::GetDeployLogicDeviceForInvoke(
                               return pair.first == node_invoke_name;
                              });
     if (iter != flow_node_invoke.end()) {
-      GELOGE(FAILED, "invoke[%s]  repeat config on node [%s]",
-             invoke_node.invoke_name.c_str(), flow_node_name.c_str());
+      GELOGE(FAILED, "invoke[%s] repeat config on node [%s]", invoke_node.invoke_name.c_str(), flow_node_name.c_str());
       return FAILED;
     }
     if (invoke_node.logic_device_list.empty() && !invoke_node.redundant_logic_device_list.empty()) {

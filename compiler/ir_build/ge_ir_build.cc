@@ -290,7 +290,7 @@ graphStatus InitializeHcclOfflineOption() {
   (void)GetThreadLocalContext().GetOption(SOC_VERSION, soc_version);
   std::string target_numa_config;
   (void)GetThreadLocalContext().GetOption(CLUSTER_CONFIG, target_numa_config);
-  GELOGD("Start initial hccl offline option by soc version :%s, target numa config path :%s",
+  GELOGD("Start initial hccl offline option by soc version: [%s], target numa config path: [%s]",
          soc_version.c_str(), target_numa_config.c_str());
   GE_ASSERT_SUCCESS(HcclOfflineOptionBuilder::Instance().Initialize(soc_version, target_numa_config),
                     "Hccl offline option build failed.");

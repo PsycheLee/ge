@@ -2785,7 +2785,7 @@ Status TensorFlowModelParser::GraphDefOptimizeDestroyTemporaryVariable(
     return SUCCESS;
   }
 
-  GELOGI("Optimize DestroyTemporaryVariable, node name is :%s.", nodeCurrent->name().c_str());
+  GELOGI("Optimize DestroyTemporaryVariable, node name is [%s].", nodeCurrent->name().c_str());
   bool clearInputFlag = false;
 
   google::protobuf::Map<std::string, domi::tensorflow::AttrValue> *attr_map_destroy = nodeCurrent->mutable_attr();
@@ -2813,7 +2813,7 @@ Status TensorFlowModelParser::GraphDefOptimizeDestroyTemporaryVariable(
   if (!clearInputFlag) {
     REPORT_INNER_ERROR("E19999", "Optimize DestroyTemporaryVariable failed, node name is :%s.",
                        nodeCurrent->name().c_str());
-    GELOGE(INTERNAL_ERROR, "Optimize DestroyTemporaryVariable failed, node name is :%s.", nodeCurrent->name().c_str());
+    GELOGE(INTERNAL_ERROR, "Optimize DestroyTemporaryVariable failed, node name is [%s].", nodeCurrent->name().c_str());
     return FAILED;
   }
 
@@ -3311,7 +3311,7 @@ Status TensorFlowModelParser::FusionNodeParseParams(shared_ptr<OpParser> &op_par
       std::dynamic_pointer_cast<TensorFlowFusionOpParser>(op_parser);
   GE_IF_BOOL_EXEC(tensorflow_fusion_op_parser == nullptr,
                   REPORT_INNER_ERROR("E19999", "Param op_parser is not TensorFlowFusionOpParser Type, check invalid");
-                  GELOGE(FAILED, "node :%s can not get fusion parser, please check!", node_def->name().c_str());
+                  GELOGE(FAILED, "node [%s] can not get fusion parser, please check!", node_def->name().c_str());
                   return INTERNAL_ERROR);
 
   // Find all children of the fusion operator

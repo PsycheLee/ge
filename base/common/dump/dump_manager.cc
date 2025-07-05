@@ -20,18 +20,18 @@
 
 namespace ge {
 namespace {
-constexpr const char_t *const kDumpOFF = "OFF";
-constexpr const char_t *const kDumpoff = "off";
-constexpr const char_t *const kDumpOn = "on";
-constexpr const char_t *const kDumpEnable = "1";
-constexpr const char_t *const kLiteExceptionDumpEnable = "2";
-constexpr const char_t *const kDeviceDumpOn = "device_on";
+const std::string kDumpOFF = "OFF";
+const std::string kDumpoff = "off";
+const std::string kDumpOn = "on";
+const std::string kDumpEnable = "1";
+const std::string kLiteExceptionDumpEnable = "2";
+const std::string kDeviceDumpOn = "device_on";
 constexpr uint32_t kAllOverFlow = 3U;
-constexpr const char_t *const kReloadDumpFuncName = "Load";
-constexpr const char_t *const kUnloadDumpFuncName = "Unload";
+const std::string kReloadDumpFuncName = "Load";
+const std::string kUnloadDumpFuncName = "Unload";
 
 // exception dump options
-const std::string kDumpExceptionLite = "lite_exception";  // former name of l0 exception dump
+const std::string kDumpExceptionLite = "lite_exception";         // former name of l0 exception dump
 const std::string kDumpExceptionBrief = "aic_err_brief_dump";    // l0 exception dump
 const std::string kDumpExceptionNorm = "aic_err_norm_dump";      // l1 exception dump
 const std::string kDumpExceptionDetail = "aic_err_detail_dump";  // npu coredump
@@ -166,15 +166,15 @@ bool DumpManager::NeedDoDump(const DumpConfig &dump_config, DumpProperties &dump
     GELOGI("Dump does not open");
     return false;
   }
-  GELOGI("Dump status: %s, Overflow detection dump switch: %s.",
-    dump_config.dump_status.empty() ? "off" : dump_config.dump_status.c_str(),
-    dump_config.dump_debug.empty() ? "off" : dump_config.dump_debug.c_str());
+  GELOGI("Dump status: %s, Overflow dump status: %s.",
+         dump_config.dump_status.empty() ? "off" : dump_config.dump_status.c_str(),
+         dump_config.dump_debug.empty() ? "off" : dump_config.dump_debug.c_str());
   if (((dump_config.dump_status == kDumpoff) || (dump_config.dump_status == kDumpOFF)) &&
-       (dump_config.dump_debug == kDumpoff)) {
+      (dump_config.dump_debug == kDumpoff)) {
     // if acl dump open before and unenable this time, do unload task
     const auto infer_iter = infer_dump_properties_map_.find(kInferSessionId);
-    if ((if_acl_dump_set_) && (infer_iter != infer_dump_properties_map_.cend())) {
-      UnloadDumpInfo(infer_iter->second);
+    if ((if_acl_dump_set_) && (infer_iter != infer_dump_properties_map_.end())) {
+      (void)UnloadDumpInfo(infer_iter->second);
     }
     dump_properties.ClearDumpPropertyValue();
     infer_dump_properties_map_[kInferSessionId] = dump_properties;
@@ -294,14 +294,19 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
     dump_properties.SetDumpMode(dump_config.dump_mode);
     GELOGI("Dump step is %s", dump_config.dump_step.c_str());
     dump_properties.SetDumpStep(dump_config.dump_step);
-    if (strcmp(dump_config.dump_data.c_str(), "tensor") == 0 || strcmp(dump_config.dump_data.c_str(), "stats") == 0) {
-      GELOGI("Dump data is %s", dump_config.dump_data.c_str());
-      dump_properties.SetDumpData(dump_config.dump_data);
-    } else if (!dump_config.dump_data.empty()) {
-      GELOGE(PARAM_INVALID, "[Check][DumpData]Invalid, dump_data is %s", dump_config.dump_data.c_str());
-      REPORT_INNER_ERROR("E10001", dump_config.dump_data.c_str(), "--dump_data", "The value must be tensor or stats");
-      return PARAM_INVALID;
+
+    if (!dump_config.dump_data.empty()) {
+      if ((strcmp(dump_config.dump_data.c_str(), "tensor") == 0) ||
+          (strcmp(dump_config.dump_data.c_str(), "stats") == 0)) {
+        GELOGI("Dump data is %s", dump_config.dump_data.c_str());
+        dump_properties.SetDumpData(dump_config.dump_data);
+      } else {
+        GELOGE(PARAM_INVALID, "[Check][DumpData]Invalid, dump_data is %s", dump_config.dump_data.c_str());
+        REPORT_INNER_ERROR("E10001", dump_config.dump_data.c_str(), "--dump_data", "The value must be tensor or stats");
+        return PARAM_INVALID;
+      }
     }
+
     if_acl_dump_set_ = true;
   }
   return SUCCESS;
@@ -343,7 +348,7 @@ Status DumpManager::SetDumpConf(const DumpConfig &dump_config) {
     return PARAM_INVALID;
   }
   if ((is_acl_open_before) && (dump_properties.IsDumpOpen() || dump_properties.IsOpDebugOpen())) {
-    ReloadDumpInfo(dump_properties);
+    (void)ReloadDumpInfo(dump_properties);
   }
   if ((!is_acl_open_before) && (if_acl_dump_set_) && (!dump_properties_map_.empty())) {
     // acl set dump this time and has dump setting by options

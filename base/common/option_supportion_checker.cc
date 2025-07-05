@@ -916,6 +916,7 @@ const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,
   OPTION_EXPORT_COMPILE_STAT,
   OPTION_ALL_TENSOR_NOT_EMPTY,
   OPTION_EXEC_HOST_INPUT_INDEXES,
+  "ge.inputHintShape",
   configure_option::INPUT_BATCH_CPY,
   OPTIMIZATION_SWITCH
 };

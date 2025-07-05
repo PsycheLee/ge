@@ -15,8 +15,6 @@
 #include "opt_info/ge_opt_info.h"
 
 namespace ge {
-GraphPrepare JitInferUtils::graph_prepare;
-GraphOptimize JitInferUtils::graph_optimize;
 
 Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
@@ -33,6 +31,8 @@ Status JitInferUtils::PrepareBeforeInferSymbol(const ComputeGraphPtr &graph, con
   GraphPtr graph_ptr = std::make_shared<Graph>(GraphUtilsEx::CreateGraphFromComputeGraph(graph));
   graph_node->SetGraph(graph_ptr);
 
+  GraphPrepare graph_prepare;
+  GraphOptimize graph_optimize;
   GE_ASSERT_SUCCESS(graph_prepare.PrepareInit(graph_node, graph->GetSessionID()));
   GE_ASSERT_SUCCESS(graph_optimize.HandleSummaryOp(graph));
   graph_prepare.SetGraphNormalized(true);  // to skip GraphOptimize::OptimizeAfterGraphNormalization
