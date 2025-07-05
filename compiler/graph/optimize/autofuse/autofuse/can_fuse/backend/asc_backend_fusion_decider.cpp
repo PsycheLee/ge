@@ -37,7 +37,7 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
   // 尝试做轴映射，如果无法映射融合失败
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
-  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2) != SUCCESS) {
+  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2, false) != SUCCESS) {
     return false;
   }
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map, false) != SUCCESS) {
@@ -48,8 +48,8 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
     return false;
   }
   if (CanMergeAscGraph(graph1, graph2, node1, node2) != SUCCESS) {
-    GELOGI("AscBackendGraphFuse: check fusedAscBackend graph fuse, node: %s(%s) and node %s(%s) can't loop merge.",
-           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GELOGD("AscBackendGraphFuse: check fusedAscBackend graph fuse, node: %s(%s) and node %s(%s) can't loop merge, "
+        "can fuse false", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
   // 判断group merge是否成功
@@ -847,7 +847,6 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   }
   const auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);
   GE_ASSERT_NOTNULL(new_node);
-  std::string dump_name;
   // 如果不能循环合并，创建一个FusedAscBackend node子图
   if (merged_graph == nullptr) {
     merged_graph = MergeGraphToFusedAscBackendNode(graph1, graph2, node1, node2, new_node, node_fuse_info);
@@ -865,11 +864,9 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
     auto &subgraph_output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
     GE_ASSERT_SUCCESS(
         BackendUtils::UpdateSubGraphOutput(subgraph_output_nodes, node_fuse_info.GetNode1ToNode2LinkMap()));
-    dump_name = "_CanFuseMergedFusedAscBackend";
   } else {
     GELOGI("AscBackendGraphFuse: merged asc graph: %s, parent node: %s(%s).", merged_graph->GetName().c_str(),
            new_node->GetNamePtr(), new_node->GetType().c_str());
-    dump_name = "_CanFuseLoopMerge";
   }
   GELOGI("AscBackendGraphFuse: after fuse origin graph: %s, fuse node: %s(%s) and %s(%s) to %s(%s).",
          origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
@@ -933,7 +930,7 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   // 尝试做轴映射，如果无法映射融合失败
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
-  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2) != SUCCESS) {
+  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2, false) != SUCCESS) {
     return false;
   }
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map, false) != SUCCESS) {

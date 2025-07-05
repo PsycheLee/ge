@@ -25,7 +25,7 @@ inline Status SetDataIndex(const NodePtr &data_node, int64_t index) {
   auto *data_attr = dynamic_cast<AscDataIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(data_attr);
   GE_ASSERT_SUCCESS(data_attr->SetIndex(index));
-  GELOGD("node: %s(%s) set index=%ld.", data_node->GetNamePtr(), data_node->GetType().c_str(), index);
+  GELOGD("node: %s(%s) set data index=%ld.", data_node->GetNamePtr(), data_node->GetType().c_str(), index);
   return SUCCESS;
 }
 
@@ -47,7 +47,6 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   auto input_nodes = asc_graph.GetInputNodes();
   for (const auto &input_node : input_nodes) {
     if (input_node->GetType() != kDataType) {
-      GELOGW("input_node %s(%s) is not data type", input_node->GetNamePtr(), input_node->GetType().c_str());
       continue;
     }
     // data添加index
@@ -62,7 +61,6 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   index = -1;
   for (const auto &output_node : output_nodes) {
     if (output_node->GetType() != kOutputType) {
-      GELOGW("output_node %s(%s) is not output type.", output_node->GetNamePtr(), output_node->GetType().c_str());
       continue;
     }
     // output添加index

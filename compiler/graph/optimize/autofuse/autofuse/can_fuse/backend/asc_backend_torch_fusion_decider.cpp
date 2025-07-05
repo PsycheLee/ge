@@ -508,7 +508,7 @@ bool AscBackendTorchFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &
   }
   // 尝试做轴映射，映射成功需要刷新ascgraph，如果无法映射融合失败
   NodeFuseInfo node_fuse_info;
-  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2, false));
   AxisMapInfo map_info;
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, map_info) != SUCCESS) {
     GELOGD("node %s(%s) and node %s(%s) can't unify subgraph axis, can fuse false.", node1->GetNamePtr(),

@@ -425,10 +425,10 @@ inline Status UpdateGatherDataAxis(const AscGraph &asc_graph, const NodePtr &nod
       data1_axis.push_back(gather_axis[i]);
     }
   }
-  GELOGI("node %s %s after  update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s %s after update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s after  update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s %s after update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
   return SUCCESS;
@@ -505,10 +505,10 @@ inline Status RemoveGatherDataInvalidAxis(const AscGraph &asc_graph, const NodeP
       data2_output_attr->strides.erase(data2_output_attr->strides.begin() + axis_idx);
     }
   }
-  GELOGI("node %s %s after  remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s %s after remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s after  remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s %s after remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
   return SUCCESS;

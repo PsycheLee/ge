@@ -24,7 +24,7 @@ struct NodeFuseInfo {
         node1_out_node_size_(0U),
         node2_out_node_size_(0U) {}
 
-  Status UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2);
+  Status UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2, bool print_node_fuse_info_log = true);
   const std::vector<int32_t> &GetNode1InputMap() const {
     return node1_input_map_;
   }

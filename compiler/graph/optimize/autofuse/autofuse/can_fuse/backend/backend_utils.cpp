@@ -543,14 +543,14 @@ bool BackendUtils::HasSliceVertical(const NodePtr &node1, const NodePtr &node2) 
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
-  GELOGD("node1 type: %s, node2 type: %s.", node1->GetType().c_str(), node2->GetType().c_str());
   bool has_vertical = BackendUtils::IsVertical(node1, node2) && attr1->HasFuseType(loop::FuseType::kSliceSplit)
                       && attr2->HasFuseType(loop::FuseType::kSliceSplit);
   string is_vertical = BackendUtils::IsVertical(node1, node2) ? "true":"false";
   string attr1_has_slice_type = attr1->HasFuseType(loop::FuseType::kSliceSplit) ? "true":"false";
   string attr2_has_slice_type = attr2->HasFuseType(loop::FuseType::kSliceSplit) ? "true":"false";
-  GELOGD("is_vertical: %s, attr1_has_slice_type: %s, attr2_has_slice_type: %s.", is_vertical.c_str(),
-         attr1_has_slice_type.c_str(), attr2_has_slice_type.c_str());
+  GELOGD("node1 %s(%s) and node2 %s(%s), is_vertical: %s, attr1_has_slice_type: %s, attr2_has_slice_type: %s.",
+         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+         is_vertical.c_str(), attr1_has_slice_type.c_str(), attr2_has_slice_type.c_str());
   return has_vertical;
 }
 
@@ -915,7 +915,6 @@ Status BackendUtils::FusedBackSteppingViewOp(const NodePtr &data_node, const Nod
   GE_ASSERT_SUCCESS(get_graph_attr(graph_attr->axis, temp_graph_attr.axis, temp_graph_attr.repeats));
 
   // 调用对应的处理函数
-  
   GELOGD("temp_data_attr.axis: %s.", AutofuseUtils::VectorToStr(temp_data_attr.axis).c_str());
   GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_load_attr, attr_info));
   GE_ASSERT_SUCCESS(BackSteppingViewOpSlice(temp_data_attr, temp_load_attr, load_node, attr_info, true, is_merge_check));
@@ -971,7 +970,6 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
                    output_attr->strides.size());
     output_attr->strides[axis_id] = kSymbolZero;
   }
-  GELOGD("src node type: %s node type: %s.", src_node->GetType().c_str(), node->GetType().c_str());
   GELOGD(
       "transfer node %s(%s) output repeats:%s strides:%s axis:%s sched axis:%s to node %s(%s) output repeats:%s "
       "strides:%s axis:%s  sched axis:%s.",
@@ -1638,7 +1636,7 @@ void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
            group2.axes_order.size());
   } else {
     // 如果两者都不是对方的子集，无需合并
-    GELOGD("axes_order not map, can merge failed.");
+    GELOGD("axes_order not map, no need merge.");
   }
 }
 

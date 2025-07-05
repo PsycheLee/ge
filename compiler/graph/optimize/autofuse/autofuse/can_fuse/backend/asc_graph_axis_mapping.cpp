@@ -239,7 +239,7 @@ void NodeFuseInfo::RollbackNode2InputMap(int32_t data_input) {
 }
 
 // 在can fuse前获取node间的连接信息，后期融合的时候直接获取
-Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2) {
+Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2, bool print_node_fuse_info_log) {
   Clear();
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node2, node1, node1_to_node2_link_map_));
   // 融合的两个节点如果垂直融合，一定是node1是前序，node2是后续
@@ -266,15 +266,17 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   // 获取两个节点的前序节点信息
   GE_ASSERT_SUCCESS(GetNodePreInfo(node1, node1_in_data_size_, node1_pre_nodes_));
   GE_ASSERT_SUCCESS(GetNodePreInfo(node2, node2_in_data_size_, node2_pre_nodes_));
-  GELOGI(
-      "get fuse info: node1 %s(%s) input size %u, output size %u, input map %s, output map %s, output index %s; "
-      "node2 %s(%s) input "
-      "size %u, output size %u, input map %s, output map %s, output index %s.",
-      node1->GetNamePtr(), node1->GetType().c_str(), node1_in_data_size_, node1_out_node_size_,
-      AutofuseUtils::VectorToStr(node1_input_map_).c_str(), AutofuseUtils::VectorToStr(node1_output_map_).c_str(),
-      AutofuseUtils::VectorToStr(node1_output_index_).c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-      node2_in_data_size_, node2_out_node_size_, AutofuseUtils::VectorToStr(node2_input_map_).c_str(),
-      AutofuseUtils::VectorToStr(node2_output_map_).c_str(), AutofuseUtils::VectorToStr(node2_output_index_).c_str());
+  if (print_node_fuse_info_log) {
+    GELOGI(
+        "get fuse info: node1 %s(%s) input size %u, output size %u, input map %s, output map %s, output index %s; "
+        "node2 %s(%s) input "
+        "size %u, output size %u, input map %s, output map %s, output index %s.",
+        node1->GetNamePtr(), node1->GetType().c_str(), node1_in_data_size_, node1_out_node_size_,
+        AutofuseUtils::VectorToStr(node1_input_map_).c_str(), AutofuseUtils::VectorToStr(node1_output_map_).c_str(),
+        AutofuseUtils::VectorToStr(node1_output_index_).c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+        node2_in_data_size_, node2_out_node_size_, AutofuseUtils::VectorToStr(node2_input_map_).c_str(),
+        AutofuseUtils::VectorToStr(node2_output_map_).c_str(), AutofuseUtils::VectorToStr(node2_output_index_).c_str());
+  }
   return SUCCESS;
 }
 
