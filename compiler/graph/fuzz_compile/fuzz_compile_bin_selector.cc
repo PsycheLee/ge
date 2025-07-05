@@ -191,16 +191,7 @@ Status FuzzCompileBinSelector::DoGenerateTask(const NodePtr &node_ptr, std::vect
   std::vector<int64_t> workspaces(op_desc_ptr->GetWorkspaceBytes().size(), kMemBase);
   op_desc_ptr->SetWorkspace(std::move(workspaces));
 
-  rtModel_t rt_model = nullptr;
-  GE_CHK_RT_RET(rtModelCreate(&rt_model, 0));
-  GE_MAKE_GUARD(rt_model, [&rt_model] {
-    if (rt_model) {
-      GE_CHK_RT(rtModelDestroy(rt_model));
-    }
-  });
-
   RunContext run_ctx;
-  run_ctx.model = rt_model;
   run_ctx.weightMemBase = PtrToPtr<void, uint8_t>(ValueToPtr(kWeightBase));
   run_ctx.dataMemBase = PtrToPtr<void, uint8_t>(ValueToPtr(kWeightBase));
   run_ctx.weightMemSize = kFakeSize;
