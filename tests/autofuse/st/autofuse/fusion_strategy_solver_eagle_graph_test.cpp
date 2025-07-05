@@ -18,7 +18,7 @@
 #include "compliant_op_desc_builder.h"
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
-
+#include "op_creator_register.h"
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
@@ -39,7 +39,8 @@ class FusionStrategySolverST : public testing::Test {
  protected:
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
-    dlog_setlevel(0, 0, 0);
+    dlog_setlevel(0, 3, 0);
+    RegisterAllOpCreator();
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;

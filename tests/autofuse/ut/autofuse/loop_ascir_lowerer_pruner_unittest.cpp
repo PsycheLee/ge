@@ -9,7 +9,7 @@
  * ===================================================================================================================*/
 #include <chrono>
 #include <gtest/gtest.h>
-
+#include "op_creator_register.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
@@ -109,8 +109,12 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
   void SetUp() override {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
-  void TearDown() override {}
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
   std::unique_ptr<es::Graph> es_graph_;
 };
 

@@ -15,6 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/ir_definitions_recover.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "utils/auto_fuse_config.h"
@@ -525,6 +526,10 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   // 空 -> 非空 不lowering
   if (is_indata_empty && !is_outdata_empty) {
     GELOGD("Skip lowering node %s, because it is in empty tensor to nonempty tensor", node->GetName().c_str());
+    return false;
+  }
+  if (!CheckIrSpec(node->GetOpDesc())) {
+    GELOGW("Node %s check IR compatibility fail, should skip lowering", node->GetName().c_str());
     return false;
   }
   return true;

@@ -17,6 +17,7 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
+#include "op_creator_register.h"
 
 #include "lowering/loop_api.h"
 #include "lowering/asc_ir_lowerer.h"
@@ -54,6 +55,7 @@ class LoweringAndCanfuseUT : public testing::Test {
     AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 64U;
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);

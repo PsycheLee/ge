@@ -18,6 +18,7 @@
 #include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
+#include "op_creator_register.h"
 
 #include "lowering/loop_api.h"
 #include "lowering/asc_ir_lowerer.h"
@@ -29,6 +30,7 @@
 using namespace std;
 using namespace testing;
 namespace ge {
+
 const static bool _ = []() {
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
@@ -134,6 +136,7 @@ std::string ReadableComputeGraph(const ComputeGraphPtr &graph) {
   }
   return ss.str();
 }
+
 }  // namespace
 
 class LoopGraphLoweringStrategyUT : public testing::Test {
@@ -142,8 +145,13 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
   void SetUp() override {
     dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
+    RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+    RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   }
-  void TearDown() override {}
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
   std::unique_ptr<es::Graph> es_graph_;
 };
 

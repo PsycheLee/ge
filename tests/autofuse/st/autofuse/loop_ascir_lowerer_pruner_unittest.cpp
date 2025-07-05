@@ -14,6 +14,7 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
+#include "op_creator_register.h"
 #include "all_ops_cpp.h"
 #include "compliant_op_desc_builder.h"
 #include "esb_graph.h"
@@ -105,6 +106,7 @@ class LoopAscIrLowerPrunerUT : public testing::Test {
   void SetUp() override {
     dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;

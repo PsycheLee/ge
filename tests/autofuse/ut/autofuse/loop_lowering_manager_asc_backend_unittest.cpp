@@ -13,6 +13,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
+#include "op_creator_register.h"
 #include "all_ops_cpp.h"
 #include "esb_graph.h"
 #include "lowering/loop_api.h"
@@ -33,6 +34,7 @@ using namespace std;
 using namespace testing;
 
 namespace ge {
+
 namespace {
 std::string GetAscTensorLoop(const OutDataAnchorPtr &anchor) {
   auto attr = anchor->GetOwnerNode()->GetOpDesc()->MutableOutputDesc(anchor->GetIdx())->GetAttrsGroup<AscTensorAttr>();
@@ -122,6 +124,7 @@ REGISTER_LOWERING(LogAddExpStub) {
   loop::Store(node->GetOutDataAnchor(0), exp_box);
   return GRAPH_SUCCESS;
 }
+
 }  // namespace
 class LoopLoweringToAscBackendUT : public testing::Test {
  public:
@@ -129,8 +132,11 @@ class LoopLoweringToAscBackendUT : public testing::Test {
   void SetUp() override {
     dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
   }
-  void TearDown() override {}
+  void TearDown() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  }
   std::unique_ptr<es::Graph> es_graph_;
 };
 

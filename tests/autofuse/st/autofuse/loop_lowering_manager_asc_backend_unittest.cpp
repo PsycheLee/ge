@@ -13,6 +13,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/debug/ge_attr_define.h"
+#include "op_creator_register.h"
 #include "all_ops_cpp.h"
 #include "esb_graph.h"
 #include "lowering/loop_api.h"
@@ -117,12 +118,14 @@ REGISTER_LOWERING(LogAddExpStub) {
   loop::Store(node->GetOutDataAnchor(0), exp_box);
   return GRAPH_SUCCESS;
 }
+
 }  // namespace
 class LoopLoweringToAscBackendUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
+    RegisterAllOpCreator();
   }
   void TearDown() override {}
   std::unique_ptr<es::Graph> es_graph_;
