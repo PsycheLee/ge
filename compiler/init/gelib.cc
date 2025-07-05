@@ -28,7 +28,7 @@
 #include "graph/manager/graph_external_weight_manager.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
-#include "pne/manager/process_node_engine_manager.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
 #include "common/helper/offline_model_config_parser.h"
 
 

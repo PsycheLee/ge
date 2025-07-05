@@ -177,7 +177,7 @@ target_compile_definitions(helper_runtime_test PRIVATE
 target_include_directories(helper_runtime_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}
-    ${AIR_CODE_DIR}/runtime/heterogeneous
+    ${AIR_CODE_DIR}/dflow/deployer
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
     ${AIR_CODE_DIR}/runtime/deploy/abnormal_status_handler
@@ -245,7 +245,7 @@ set(LLM_ENGINE_SRC_FILES
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/api/llm_datadist_impl.cc"
-        "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
+        "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
 )
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"
@@ -284,7 +284,7 @@ target_include_directories(llm_engine_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/runtime/heterogeneous
+        ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge

@@ -11,8 +11,8 @@
 #include "nlohmann/json.hpp"
 #include "gtest/gtest.h"
 #include "proto/dflow.pb.h"
-#include "pne/data_flow/model_pp.h"
-#include "pne/data_flow_graph/innper_pp_define.h"
+#include "dflow/inc/data_flow/model_pp.h"
+#include "dflow/compiler/data_flow_graph/innper_pp_define.h"
 
 using namespace testing;
 namespace ge {

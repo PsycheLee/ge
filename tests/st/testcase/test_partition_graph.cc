@@ -15,7 +15,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
-#include "pne/manager/process_node_engine_manager.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
 #include "exec_runtime/execution_runtime.h"
 #include "macro_utils/dt_public_unscope.h"
 
@@ -37,16 +37,16 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "ge_graph_dsl/assert/check_utils.h"
 #include "graph/ge_context.h"
-#include "pne/npu/npu_process_node_engine.h"
-#include "pne/udf/udf_process_node_engine.h"
-#include "pne/cpu/cpu_process_node_engine.h"
-#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
-#include "pne/partition/heterogeneous_partition/heterogeneous_build_policy.h"
+#include "dflow/compiler/npu/npu_process_node_engine.h"
+#include "dflow/compiler/udf/udf_process_node_engine.h"
+#include "dflow/compiler/cpu/cpu_process_node_engine.h"
+#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
+#include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.h"
 #include "graph/partition/stage_partitioner.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/partition/nodes_cluster.h"
 #include "common/env_path.h"
-#include "runtime/heterogeneous/deploy/heterogeneous_execution_runtime.h"
+#include "dflow/deployer/deploy/heterogeneous_execution_runtime.h"
 
 namespace ge {
 namespace {

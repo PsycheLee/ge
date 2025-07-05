@@ -15,7 +15,7 @@
 #include <fstream>
 #include <runtime_stub.h>
 #include "framework/common/debug/ge_log.h"
-#include "pne/pne_model.h"
+#include "framework/pne/pne_model.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "macro_utils/dt_public_scope.h"
 #include "deploy/execfwk/builtin_thread_client.h"

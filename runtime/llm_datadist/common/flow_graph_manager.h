@@ -14,7 +14,7 @@
 #include "ge/ge_ir_build.h"
 #include "ge/ge_api_types.h"
 #include "flow_graph/flow_graph.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/flow_model.h"
 #include "common/block_space_manager.h"
 #include "common/llm_ge_api.h"
 #include "nlohmann/json.hpp"

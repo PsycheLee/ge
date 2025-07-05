@@ -20,7 +20,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "common/config/config_parser.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "heterogeneous/common/utils/deploy_location.h"
+#include "dflow/deployer/common/utils/deploy_location.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 
 using namespace std;

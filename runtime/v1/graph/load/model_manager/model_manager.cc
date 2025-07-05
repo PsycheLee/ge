@@ -30,7 +30,7 @@
 #include "common/checker.h"
 #include "register/op_impl_space_registry.h"
 #include "register/op_impl_registry_holder_manager.h"
-#include "pne/model/flow_model_om_loader.h"
+#include "dflow/base/model/flow_model_om_loader.h"
 #include "framework/runtime/rt_session.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "common/global_variables/diagnose_switch.h"
