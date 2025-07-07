@@ -341,20 +341,20 @@ Status ReplaceNodeNameWithType(NodePtr &node, const ComputeGraphPtr &graph, cons
   return SUCCESS;
 }
 
-Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &graph, int32_t index) {
+Status CompleteSymbolicAttrForCopyGraph(NodePtr &node, const ComputeGraphPtr &graph, int32_t node_index) {
   // 当前先手动补充符号化属性
   const auto node_op_desc = node->GetOpDescBarePtr();
   GE_ASSERT_NOTNULL(node_op_desc);
+  auto origin_node = graph->GetAllNodes().at(node_index);
+  GE_ASSERT_NOTNULL(origin_node);
+  const auto origin_op_desc = origin_node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(origin_op_desc);
   for (size_t index = 0U; index < node_op_desc->GetAllOutputsDescPtr().size(); ++index) {
     auto output_desc = node_op_desc->MutableOutputDesc(index);
     auto node_attr = output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
     if (node_attr != nullptr) {
       continue;
     }
-    auto origin_node = graph->GetAllNodes().at(index);
-    GE_ASSERT_NOTNULL(origin_node);
-    const auto origin_op_desc = origin_node->GetOpDescBarePtr();
-    GE_ASSERT_NOTNULL(origin_op_desc);
     GE_ASSERT_TRUE(index < origin_op_desc->GetAllOutputsDescSize(), "index %d is over origin node output desc size %zu",
                    index, origin_op_desc->GetAllOutputsDescSize());
     auto &origin_output_desc = origin_op_desc->GetOutputDesc(index);

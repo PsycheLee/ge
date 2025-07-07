@@ -13640,9 +13640,11 @@ TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_
     ASSERT_NE(node, nullptr);
     auto op_desc = node->GetOpDescBarePtr();
     ASSERT_NE(op_desc, nullptr);
-    op_desc->SetType("NotAscBc");
+    op_desc->SetType("AscBackend");
     auto attr = GetOrCreateAutoFuseAttrs(op_desc);
     ASSERT_NE(attr, nullptr);
+    ge::AscGraph add_graph(name.first.c_str());
+    attr->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph));
   }
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAddAscGraphWithEmptyRepeatsAfterLoad(add_graph1));
