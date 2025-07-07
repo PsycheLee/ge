@@ -92,7 +92,6 @@ void MockGenerateTask() {
     return SUCCESS;
   };
 
-  MockForGenerateTask("AIcoreEngine", aicore_func);
   MockForGenerateTask("AiCoreLib", aicore_func);
   MockForGenerateTask("RTSLib", rts_func);
 }

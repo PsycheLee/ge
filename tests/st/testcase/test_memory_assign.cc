@@ -38,7 +38,7 @@ namespace {
 static void MockGenerateTask() {
   auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
     auto op_desc = node.GetOpDesc();
-    op_desc->SetOpKernelLibName("AiCoreLib");
+    op_desc->SetOpKernelLibName("AIcoreEngine");
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;
