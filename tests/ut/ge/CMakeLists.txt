@@ -286,7 +286,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/build/run_context_util.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/stream_graph_optimizer.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/task_generator.cc"
-    "${AIR_CODE_DIR}/compiler/graph/build/task_generator_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/graph_compile_summary_impl.cc"
     "${AIR_CODE_DIR}/compiler/graph/build/profiling_task_utils.cc"
     "${AIR_CODE_DIR}/compiler/graph/common/trans_op_creator.cc"
