@@ -354,9 +354,9 @@ ge::Status TfOptimizer::GetOutNoSafeEdgeList(const ge::NodePtr &node, bool &no_s
     AICPU_CHECK_NOTNULL(out_data_anchor)
     int out_index = out_data_anchor->GetIdx();
     ge::GeShape out_shape = op_desc_ptr->GetOutputDescPtr(out_index)->GetShape();
-    for (const ge::InDataAnchorPtr &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+    for (const auto peer_in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
       AICPU_CHECK_NOTNULL(peer_in_anchor)
-      auto peer_node = peer_in_anchor->GetOwnerNode();
+      auto peer_node = peer_in_anchor->GetOwnerNodeBarePtr();
       AICPU_CHECK_NOTNULL(peer_node)
       ge::OpDescPtr peer_op_desc_ptr = peer_node->GetOpDesc();
       AICPU_CHECK_NOTNULL(peer_op_desc_ptr)
@@ -783,7 +783,7 @@ ge::Status TfOptimizer::RebuildOutputDesc(const std::vector<ge::OutDataAnchorPtr
   for (size_t i = 0; i < out_data_anchors.size(); ++i) {
     const auto &out_anchor = out_data_anchors[i];
     // out_anchor has been checked when insert node to sub graph
-    ge::NodePtr src_node = out_anchor->GetOwnerNode();
+    auto src_node = out_anchor->GetOwnerNodeBarePtr();
     AICPU_CHECK_NOTNULL(src_node);
     ge::GeTensorDesc src_out_tensor_desc = src_node->GetOpDesc()->GetOutputDesc(out_anchor->GetIdx());
     AICPU_CHECK_FALSE_EXEC(fused_op_desc->AddOutputDesc(src_out_tensor_desc) == ge::GRAPH_SUCCESS,
@@ -977,7 +977,7 @@ ge::Status TfOptimizer::CreateNodeDefForGeNode(ge::NodePtr &node) const {
 
   // step3: set input tensor desc for ge node (op_desc)
   std::vector<int64_t> input_type_vec;
-  for (const ge::InDataAnchorPtr &in_anchor : node->GetAllInDataAnchors()) {
+  for (const auto in_anchor : node->GetAllInDataAnchorsPtr()) {
     ge::GeTensorDesc input_tensor_desc = op_desc->GetInputDesc(in_anchor->GetIdx());
     auto ge_dtype = input_tensor_desc.GetDataType();
     TFDataType tf_data_type = ConvertGeDataType2TfDataType(ge_dtype);
@@ -1094,7 +1094,7 @@ ge::Status TfOptimizer::LinkInnerAnchorsForSubGraph(ge::ComputeGraph &original_g
     AICPU_CHECK_NOTNULL(dst_node)
 
     // traverse all input data anchor of current node
-    for (const ge::InDataAnchorPtr &in_data_anchor : original_node->GetAllInDataAnchors()) {
+    for (const auto in_data_anchor : original_node->GetAllInDataAnchorsPtr()) {
       AICPU_CHECK_NOTNULL(in_data_anchor)
       ge::OutDataAnchorPtr peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
       AICPU_CHECK_NOTNULL(peer_out_anchor)
@@ -1167,7 +1167,7 @@ ge::Status TfOptimizer::RebuildInputDesc(const std::vector<ge::InDataAnchorPtr> 
 
   std::vector<int64_t> input_list;
   for (const ge::InDataAnchorPtr &in_anchor : in_data_anchors) {
-    ge::NodePtr dst_node = in_anchor->GetOwnerNode();
+    auto dst_node = in_anchor->GetOwnerNodeBarePtr();
     AICPU_CHECK_NOTNULL(dst_node);
     ge::GeTensorDesc dst_in_tensor_desc = dst_node->GetOpDesc()->GetInputDesc(in_anchor->GetIdx());
     AICPU_CHECK_FALSE_EXEC(fused_op_desc->AddInputDesc(dst_in_tensor_desc) == ge::GRAPH_SUCCESS,
@@ -1343,7 +1343,7 @@ ge::Status TfOptimizer::SaveFusionNodeMappingRelations(const std::vector<ge::Nod
   for (size_t i = 0; i < out_data_anchors.size(); ++i) {
     const ge::OutDataAnchorPtr &out_anchor = out_data_anchors[i];
     AICPU_CHECK_NOTNULL(out_anchor);
-    ge::NodePtr src_node = out_anchor->GetOwnerNode();
+    auto src_node = out_anchor->GetOwnerNodeBarePtr();
     ge::GeTensorDesc src_out_tensor_desc = src_node->GetOpDesc()->GetOutputDesc(out_anchor->GetIdx());
     ge::GeTensorDescPtr out_tensor = mapping_op_desc->MutableOutputDesc(i);
     AICPU_CHECK_NOTNULL(out_tensor);

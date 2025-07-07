@@ -666,7 +666,7 @@ ge::OpDescPtr CreateConstNode(const int insert_position) {
   }
   op_tensor->SetData(reinterpret_cast<uint8_t *>(tensor_value.data()),
                   kConstdim * sizeof(int32_t));
-  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOp(op_tensor);
+  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOpZeroCopy(op_tensor);
   if (const_desc == nullptr) {
     return nullptr;
   }

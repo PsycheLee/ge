@@ -35,6 +35,7 @@ namespace ge {
 namespace {
 const int64_t kDynamicInputDim = -1;
 const int64_t kDynamicImageSizeNum = 2;
+const constexpr size_t kLeastStrElementNum = 2UL;
 const size_t kMaxDynamicDimNum = 100;
 const int32_t kBase = 10;
 // datatype/formats from user to GE, Unified to util interface file later
@@ -99,6 +100,8 @@ const char *const kInputShapeRangeSample4 = "\"input_name1:[1~20,3,3~6,-1];input
 const char *const kInputShapeRangeSample5 = "\"16\"";
 const char *const kInputShapeRangeSample6 = "\"input_name1:n1~n2,c1,h1,w1\"";
 const char *const kInputShapeRangeSample7 = "\"n1~n2,c1,h1,w1;n3,c2,h2,w2\"";
+const char *const kHintInputShape = "ge.inputHintShape";
+const std::vector<int64_t> kDummyShape = {-3};
 
 const std::unordered_set<std::string> kSupportedPrintMode = {"enable", "disable"};
 
@@ -110,6 +113,26 @@ vector<std::string> SplitInputShape(const std::string &input_shape) {
     shape_pair_vec.emplace_back(input_shape.substr(pos + 1, input_shape.size() - pos));
   }
   return shape_pair_vec;
+}
+
+Status ConstructShapeFromStr(const std::string &shape_str, GeShape &shape) {
+  // 去除中括号
+  // Shape的字符串至少有2个[]字符
+  GE_ASSERT_TRUE(shape_str.length() >= kLeastStrElementNum);
+  auto shape_dims_str = shape_str.substr(1, shape_str.length() - kLeastStrElementNum);
+  auto dim_strs = ge::StringUtils::Split(shape_dims_str, ',');
+  shape.SetDimNum(0UL);
+  for (auto &str : dim_strs) {
+    if (str.empty()) {
+      continue;
+    }
+    int64_t dim = -1;
+    GE_ASSERT_SUCCESS(ConvertToInt64(ge::StringUtils::Trim(str), dim),
+        "Shape: %s is invalid in option %s", shape_str.front(), kHintInputShape);
+    GE_ASSERT_TRUE(dim >= 0L, "Shape in ge.inputHintOption must larger than 0, but get: %lld.", dim);
+    shape.AppendDim(dim);
+  }
+  return GRAPH_SUCCESS;
 }
 
 static bool StringToLongNoThrow(const std::string &str, long &val) {
@@ -905,6 +928,35 @@ int32_t CheckLogParamValidAndSetLogLevel(const std::string &log) {
     GELOGE(ge::PARAM_INVALID, "[Set][LogLevel] fail, level:%s.", log.c_str());
   }
   return ret;
+}
+
+// option的格式为：0:[1, 2];1:[2, 3]
+Status ParseHintInputShape(std::vector<GeShape> &option_shape) {
+  std::string input_option;
+  (void)ge::GetContext().GetOption(kHintInputShape, input_option);
+  if (input_option.empty()) {
+    GELOGI("Option %s is not set, skip parse hint shape.", kHintInputShape);
+    return GRAPH_SUCCESS;
+  }
+  GELOGI("Option %s is set, value: %s.", kHintInputShape, input_option.c_str());
+  const std::vector<std::string> input_option_strs = ge::StringUtils::Split(input_option, ';');
+  option_shape.resize(input_option_strs.size(), GeShape(kDummyShape));
+  for (const auto &input_option : input_option_strs) {
+    const std::vector<std::string> index_and_shape_str = ge::StringUtils::Split(input_option, ':');
+    // :的左右两边必须是有元素的，key和value元素
+    GE_ASSERT_TRUE(index_and_shape_str.size() == kLeastStrElementNum,
+        "Options in %s is invalid, which is %s", kHintInputShape, input_option.c_str());
+    int64_t index = -1;
+    GE_ASSERT_SUCCESS(ConvertToInt64(index_and_shape_str.front(), index),
+        "Option: %s is invalid in option %s", input_option.c_str(), kHintInputShape);
+    GE_ASSERT_TRUE(index < static_cast<int64_t>(option_shape.size()));
+    GE_ASSERT_TRUE(option_shape[index].GetDims() == kDummyShape,
+        "Deplicate input index: %lld in option %s", index, kHintInputShape);
+    GeShape shape;
+    GE_ASSERT_SUCCESS(ConstructShapeFromStr(index_and_shape_str.back(), shape));
+    option_shape[static_cast<size_t>(index)] = shape;
+  }
+  return GRAPH_SUCCESS;
 }
 
 std::string GetAutofuseFlagValue(const std::string &option) {

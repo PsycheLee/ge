@@ -496,16 +496,16 @@ Status LlmDataDist::LlmDataDistImpl::PullKvBlocks(const CacheIndex &src_cache_in
                                                   const vector<uint64_t> &src_blocks,
                                                   const vector<uint64_t> &dst_blocks,
                                                   const KvCacheExtParam &dst_param) {
-  (void) dst_param;
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-                         llm::PullCacheParam pull_cache_param{};
+  llm::PullCacheParam pull_cache_param{};
   GE_CHK_BOOL_RET_STATUS(src_cache_index.batch_index == 0U,
                          LLM_PARAM_INVALID,
                          "invalid src_cache_index.batch_index (%u), only 0 is supported in pull block",
                          src_cache_index.batch_index);
   pull_cache_param.prompt_blocks = src_blocks;
   pull_cache_param.decoder_blocks = dst_blocks;
+  pull_cache_param.tensor_num_per_layer = dst_param.tensor_num_per_layer;
   return llm_data_dist_->PullBlocks(dst_cache.cache_id,
                                     ToCacheKey(src_cache_index, dst_blocks.empty()),
                                     pull_cache_param);
@@ -516,7 +516,6 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
                                                  uint32_t batch_index,
                                                  int64_t size,
                                                  const KvCacheExtParam &ext_param) {
-  (void) ext_param;
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
   GE_CHK_BOOL_RET_STATUS((size == -1) || (size > 0),
@@ -526,6 +525,7 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = batch_index;
   pull_cache_param.size = size;
+  pull_cache_param.tensor_num_per_layer = ext_param.tensor_num_per_layer;
   return llm_data_dist_->PullCache(dst_cache.cache_id, ToCacheKey(src_cache_index, true), pull_cache_param);
 }
 

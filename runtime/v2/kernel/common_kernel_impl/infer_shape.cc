@@ -23,6 +23,7 @@
 namespace gert {
 namespace kernel {
 namespace {
+using DfxInputSymbolInfo = ge::graphStatus(*)(const KernelContext *, char *, size_t);
 const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend", "AscBackendNoKernelOp"};
 void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {
   ss << "[";
@@ -50,6 +51,30 @@ bool IsSymbolNode(const KernelContext *context) {
   auto node_type = compute_node_info->GetNodeType();
   GE_ASSERT_NOTNULL(node_type);
   return (kAutofuseNodeSet.count(node_type) > 0);
+}
+
+std::string PrintInputSymbolInfo(const KernelContext *context) {
+  auto input_num = context->GetInputNum();
+  // todo 兼容上库，后续修改
+  auto has_dfx_info = context->GetInputValue<bool>(input_num - 2);
+  if (has_dfx_info) {
+    auto input_data_num = context->GetInputValue<size_t>(0U);
+    auto all_sym_num = context->GetInputValue<size_t>(input_data_num + 1);
+    auto input_symbol_info_func = context->GetInputValue<DfxInputSymbolInfo>(input_data_num + 2);
+    GE_ASSERT_NOTNULL(input_symbol_info_func);
+    // 使用所有符号的数量预估字符串数量："s1234: 1234,"，每个符号预估长度约12，所以总长度是12乘以符号数量加上一个\0
+    size_t size = 12 * all_sym_num + 1;
+    char out_symbol_info[size];
+    if (input_symbol_info_func(context, out_symbol_info, size) != ge::GRAPH_SUCCESS) {
+      return "Symbolic infos: Get symbol info failed.";
+    }
+    if (out_symbol_info[0] == '\0') {
+      return "Symbolic infos: no symbol.";
+    }
+    return ("Symbolic infos: " + std::string(out_symbol_info));
+  } else {
+    return "Symbolic infer: symbol is from graph input";
+  }
 }
 } // namespace
 
@@ -104,8 +129,8 @@ std::string PrintInputShapeInfo(const KernelContext *const context, const size_t
 std::string PrintOutputShapeInfo(const KernelContext *const context) {
   std::stringstream original_ss;
   std::stringstream storage_ss;
-  original_ss << "output original shapes : ";
-  storage_ss << "output storage shapes  : ";
+  original_ss << "output original shapes: ";
+  storage_ss << "output storage shapes: ";
   auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
   if (compute_node_info == nullptr) {
@@ -167,7 +192,7 @@ KernelRegistry::KernelFunc GetOpInferShapeFun(const KernelContext *const context
 
 std::vector<std::string> InferShapeKernelTrace(const KernelContext *context) {
   auto input_shape_info =
-      IsSymbolNode(context) ? "Symbolic infer: symbol is from graph input" : PrintInputShapeInfo(context, 0U);
+      IsSymbolNode(context) ? PrintInputSymbolInfo(context) : PrintInputShapeInfo(context, 0U);
   return {PrintNodeType(context),
           input_shape_info,
           PrintOutputShapeInfo(context)};

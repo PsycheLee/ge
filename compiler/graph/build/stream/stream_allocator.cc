@@ -34,7 +34,6 @@ constexpr size_t kEventMultiplexingItemCount = 3;
 constexpr size_t kKeyWordIndex = 0;
 constexpr size_t kNodeNameIndex = 1;
 constexpr size_t kEventIdIndex = 2;
-constexpr size_t kDefaultEventWaitTaskNum = 2U;
 const char *const kSend = "SendTo";
 const char *const kRecv = "RecvFrom";
 constexpr char_t kNotify[] = "notify";
@@ -1252,7 +1251,8 @@ Status StreamAllocator::SplitStreams(
         stream_id_to_task_size[stream_id]++;
       }
       // event_wait在Distribute时下了wait和reset两个任务
-      if (static_cast<rtModelTaskType_t>(task.type()) == RT_MODEL_TASK_EVENT_WAIT) {
+      auto task_type = static_cast<rtModelTaskType_t>(task.type());
+      if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
         stream_id_to_task_size[stream_id]++;
       }
     }
@@ -2298,7 +2298,7 @@ void StreamAllocator::DumpEvents(const EventType event_type,
         send_event_str += " " + to_string(send_event_id);
       }
       if (!send_event_str.empty()) {
-        GELOGI("node: %s, id: %ld, stream id :%ld, send %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
+        GELOGI("node: %s, id: %ld, stream id: %ld, send %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
                node->GetOpDesc()->GetStreamId(), GetEventTypeStr(event_type).c_str(), send_event_str.c_str());
       }
 
@@ -2307,7 +2307,7 @@ void StreamAllocator::DumpEvents(const EventType event_type,
         recv_event_str += " " + to_string(recv_event_id);
       }
       if (!recv_event_str.empty()) {
-        GELOGI("node: %s, id: %ld, stream id :%ld, recv %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
+        GELOGI("node: %s, id: %ld, stream id: %ld, recv %ss:%s.", node->GetName().c_str(), node->GetOpDesc()->GetId(),
                node->GetOpDesc()->GetStreamId(), GetEventTypeStr(event_type).c_str(), recv_event_str.c_str());
       }
     }
@@ -2336,7 +2336,7 @@ Status StreamAllocator::GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stre
   return SUCCESS;
 }
 
-void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) {
+void StreamAllocator::AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) const {
   auto assigned_task_num = StreamUtils::GetAssignedTaskNum(node);
   if (assigned_task_num > 0L) {
     task_num += assigned_task_num;
@@ -2394,7 +2394,7 @@ Status StreamAllocator::AddEventIdWhenStreamSplit(const StreamSplitSyncInfo &str
 }
 
 Status StreamAllocator::SetActiveNodeStreamLabel(const ge::NodePtr &node, const std::string &label,
-                                                 std::set<std::string> &new_active_stream_labels) {
+                                                 std::set<std::string> &new_active_stream_labels) const {
   GE_CHECK_NOTNULL(node);
   const OpDescPtr tmp_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(tmp_desc);

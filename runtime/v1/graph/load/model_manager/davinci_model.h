@@ -342,7 +342,7 @@ class DavinciModel {
 
   std::vector<int64_t> GetGertTensorDims(gert::Shape &gert_shape) const;
 
-  uint32_t GetNoFrozenInputAllocationBaseId() {
+  uint32_t GetNoFrozenInputAllocationBaseId() const {
     return no_frozen_input_allocation_base_id_;
   }
 
@@ -890,6 +890,30 @@ class DavinciModel {
 
   Status RecoverModel();
 
+  void SetTilingSinkTaskArgDescs(uint32_t op_index, std::vector<ArgDesc> &arg_descs) {
+    tiling_sink_task_arg_descs_list_[op_index] = arg_descs;
+    for (size_t i = 0 ; i < arg_descs.size(); i++) {
+      GELOGI("set op index: %u, arg desc index: %zu, arg desc type: %d",
+        op_index, i, static_cast<int32_t>(arg_descs[i].addr_type));
+    }
+  }
+
+  Status GetAndEraseTilingSinkTaskArgDescs(uint32_t op_index, std::vector<ArgDesc> &arg_descs) {
+    const auto it = tiling_sink_task_arg_descs_list_.find(op_index);
+    if (it == tiling_sink_task_arg_descs_list_.end()) {
+      return FAILED;
+    }
+
+    arg_descs = std::move(it->second);
+    for (size_t i = 0 ; i < arg_descs.size(); i++) {
+      GELOGI("get op index: %u, arg desc index: %zu, arg desc type: %d",
+        op_index, i, static_cast<int32_t>(arg_descs[i].addr_type));
+    }
+
+    (void) tiling_sink_task_arg_descs_list_.erase(it); // 每个op_index只调用一次, 使用后释放
+    return SUCCESS;
+  }
+
  private:
   friend class DavinciModelFaker;  // for DT
   // memory address of weights
@@ -983,9 +1007,9 @@ class DavinciModel {
 
   Status CopyInputData(const InputData &input_data);
 
-  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
+  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const;
 
-  Status TryBatchMemcpy(BatchMemcpyArgs &args);
+  Status TryBatchMemcpy(BatchMemcpyArgs &args) const;
 
   void ResetBatchMemcpyArgs();
 
@@ -1669,7 +1693,7 @@ class DavinciModel {
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 
-  uint64_t no_frozen_input_allocation_base_id_;
+  uint64_t no_frozen_input_allocation_base_id_{0U};
 
   size_t cust_platform_copy_size_ = 0U;
 
@@ -1686,6 +1710,8 @@ class DavinciModel {
   std::vector<CopyHostInputInfo> copy_host_input_infos_;
   uint64_t host_input_size_{0UL};
   std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
+
+  std::map<uint32_t, std::vector<ArgDesc>> tiling_sink_task_arg_descs_list_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

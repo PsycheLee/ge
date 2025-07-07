@@ -497,7 +497,7 @@ Status NetOutputPass::AddCtrlEdgesBetweenLeafAndNetOutput(const ge::ComputeGraph
       GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(node->GetOutControlAnchor(), net_out_node->GetInControlAnchor()),
                               "[Add][ControlEdge] between %s and %s failed",
                               node->GetName().c_str(), net_out_node->GetName().c_str());
-      GELOGD("Add ctrl edge success. src name :%s, dst name :%s", node->GetName().c_str(),
+      GELOGD("Add ctrl edge success. src name: %s, dst name: %s", node->GetName().c_str(),
              net_out_node->GetName().c_str());
     }
   }

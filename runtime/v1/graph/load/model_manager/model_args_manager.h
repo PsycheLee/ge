@@ -292,7 +292,7 @@ class ModelArgsManager {
       const OneTaskUpdateData &one_task_update_data);
   Status AllocFixedAddrs(const TaskNodeMap &task_node_map,
                          const TaskArgsRefreshTypeClassifier::FixedAddrs &fixed_addrs);
-  Status GenAddrRefreshIndexAndOffset(uint64_t &offset_num);
+  Status GenAddrRefreshIndexAndOffset(const uint64_t &offset_num);
   Status PrintKernelLaunchArgsDfxInfo(rtStream_t const stm);
 
   Status GenKernelLaunchArgs(uint64_t &offset_num);

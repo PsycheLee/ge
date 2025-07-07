@@ -200,7 +200,7 @@ ge::Status TfVariableGraph::CreateAndInsertVariable(ge::OutDataAnchorPtr &src_an
                                                     ge::NodePtr &variable_node,
                                                     ge::ComputeGraph &graph) {
   AICPUE_LOGI("Enter CreateAndInsertVariable Func.");
-  const ge::NodePtr src_node = src_anchor->GetOwnerNode();
+  const auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)
@@ -233,7 +233,7 @@ ge::Status TfVariableGraph::CreateAndInsertIdentity(ge::OutDataAnchorPtr &src_an
                                                     const ge::InDataAnchorPtr &dst_anchor,
                                                     ge::ComputeGraph &graph) {
   AICPUE_LOGI("Enter CreateAndInsertIdentity Func.");
-  const ge::NodePtr src_node = src_anchor->GetOwnerNode();
+  const auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)
@@ -267,7 +267,7 @@ ge::Status TfVariableGraph::CreateAndInsertAssign(ge::OutDataAnchorPtr &src_anch
                                                   const ge::NodePtr &node_ptr,
                                                   ge::ComputeGraph &graph) {
   AICPUE_LOGI("Enter CreateAndInsertAssign Func.");
-  const ge::NodePtr src_node = src_anchor->GetOwnerNode();
+  const auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   const ge::OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)
@@ -395,7 +395,7 @@ ge::OpDescPtr TfTransposeGraph::CreateConstNode() {
   std::vector<int32_t> tensor_value = {2, 0, 1};
   tensor->SetData(reinterpret_cast<uint8_t *>(tensor_value.data()),
                   kConstdim * sizeof(int32_t));
-  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOp(tensor);
+  ge::OpDescPtr const_desc = ge::OpDescUtils::CreateConstOpZeroCopy(tensor);
   if (const_desc == nullptr) {
     return nullptr;
   }
@@ -543,7 +543,7 @@ ge::Status TfBatchMatMulV2Graph::CreateAndInsertBiasConstNode(const ge::NodePtr 
   tensor->MutableTensorDesc().SetOriginDataType(y_desc.GetDataType());
   tensor->MutableTensorDesc().SetOriginFormat(ge::FORMAT_ND);
   tensor->MutableTensorDesc().SetOriginShape(ge::GeShape({0}));
-  ge::OpDescPtr const_op_desc = ge::OpDescUtils::CreateConstOp(tensor);
+  ge::OpDescPtr const_op_desc = ge::OpDescUtils::CreateConstOpZeroCopy(tensor);
   AICPU_CHECK_NOTNULL(const_op_desc);
   AICPU_CHECK_RES_WITH_LOG(const_op_desc->UpdateOutputDesc(0, dst_tensor_desc),
                            "Call const UpdateOutputDesc failed, output[0].")
@@ -584,7 +584,7 @@ ge::Status TfBatchMatMulV2Graph::CreateAndInsertOffsetWConstNode(const ge::NodeP
   tensor->MutableTensorDesc().SetOriginDataType(ge::DT_INT8);
   tensor->MutableTensorDesc().SetOriginFormat(ge::FORMAT_ND);
   tensor->MutableTensorDesc().SetOriginShape(ge::GeShape({0}));
-  ge::OpDescPtr const_op_desc = ge::OpDescUtils::CreateConstOp(tensor);
+  ge::OpDescPtr const_op_desc = ge::OpDescUtils::CreateConstOpZeroCopy(tensor);
   AICPU_CHECK_NOTNULL(const_op_desc);
   AICPU_CHECK_RES_WITH_LOG(const_op_desc->UpdateOutputDesc(0, dst_tensor_desc),
                            "Call const UpdateOutputDesc failed, output[0].")

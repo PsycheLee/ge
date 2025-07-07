@@ -14,8 +14,6 @@
 
 namespace llm {
 namespace {
-constexpr size_t kDefaultStride = 2UL;
-constexpr size_t kOneLayerCacheNum = 2UL;
 constexpr uint32_t kMaxTaskNum = 1024U;
 constexpr uint64_t kMaxBatchPutNum = 64U;
 constexpr uint64_t kBlocksCacheKey = 1UL;
@@ -123,12 +121,13 @@ ge::Status LayerWiseTransferJob::Prepare(const CacheEntry &cache_entry,
                                          const TransferBlockConfig &transfer_block_config) {
   const auto &src_cache_addrs = cache_entry.cache_addrs;
   const uint64_t layer_index = transfer_cache_config.layer_index;
-  const uint64_t layer_num = src_cache_addrs.size() / kOneLayerCacheNum;
+  const uint64_t layer_num = src_cache_addrs.size() / transfer_cache_config.tensor_num_per_layer;
   GE_CHK_BOOL_RET_STATUS(layer_index < layer_num, ge::LLM_PARAM_INVALID, "layer index[%lu] is out of range[0, %lu)",
                          layer_index, layer_num);
   const std::vector<std::shared_ptr<void>> src_layer_addrs(
-      src_cache_addrs.begin() + layer_index * kDefaultStride,
-      src_cache_addrs.begin() + layer_index * kDefaultStride + kOneLayerCacheNum);
+      src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer,
+      src_cache_addrs.begin() + layer_index * transfer_cache_config.tensor_num_per_layer +
+      transfer_cache_config.tensor_num_per_layer);
   GE_CHK_BOOL_RET_STATUS(src_layer_addrs.size() == transfer_cache_config.dst_addrs.size(), ge::LLM_PARAM_INVALID,
                          "src_layer_addrs size[%zu] is not match dst_addrs size[%zu]", src_layer_addrs.size(),
                          transfer_cache_config.dst_addrs.size());
@@ -207,8 +206,10 @@ ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(int32_t timeout_in_ms,
   GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
   GE_CHK_STATUS_RET(ValidateRemoteCache(remote_cache_entry, transfer_config, transfer_block_config),
                     "Validate remote cache failed.");
-  auto begin_index = remote_cache_entry.cache_addrs.begin() + transfer_config.dst_layer_index * kDefaultStride;
-  const std::vector<std::shared_ptr<void>> dst_layer_addrs(begin_index, begin_index + kOneLayerCacheNum);
+  auto begin_index = remote_cache_entry.cache_addrs.begin() +
+      transfer_config.dst_layer_index * transfer_config.tensor_num_per_layer;
+  const std::vector<std::shared_ptr<void>> dst_layer_addrs(begin_index, begin_index +
+      transfer_config.tensor_num_per_layer);
   for (auto &cache_addr : dst_layer_addrs) {
     transfer_config.dst_addrs.emplace_back(
         reinterpret_cast<uintptr_t>(cache_addr.get()) + transfer_config.dst_batch_index * remote_cache_entry.stride);
@@ -224,7 +225,7 @@ ge::Status LayerWiseTransferJob::ValidateRemoteCache(const CacheEntry &remote_ca
   GE_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                          "remote cache is not remote accessible.");
   // validate layer_index
-  const uint64_t layer_num = remote_cache_entry.cache_addrs.size() / kOneLayerCacheNum;
+  const uint64_t layer_num = remote_cache_entry.cache_addrs.size() / transfer_cache_config.tensor_num_per_layer;
   GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_layer_index < layer_num, ge::LLM_PARAM_INVALID,
                          "layer index[%lu] is out of range[0, %lu)", transfer_cache_config.dst_layer_index, layer_num);
   if (transfer_block_config.dst_blocks.empty()) {

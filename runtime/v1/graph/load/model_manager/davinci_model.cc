@@ -157,6 +157,11 @@ inline rtMemcpyKind_t GetRtMemcpyKindByPlacement(const uint32_t placement, const
   return (placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
 }
 
+bool IsEventWaitNode(const ge::OpDescPtr &op_desc) {
+  const auto &node_type = op_desc->GetTypePtr();
+  return (strcmp(node_type, "Recv") == 0) || (strcmp(node_type, "RecvMem") == 0);
+}
+
 bool IsInputOfNetoutputCanZeroCopy(const NodePtr &node, const int32_t anchor_idx) {
   if ((node->GetInDataAnchor(anchor_idx) == nullptr) ||
       (node->GetInDataAnchor(anchor_idx)->GetPeerOutAnchor() == nullptr) ||
@@ -1208,12 +1213,16 @@ Status DavinciModel::GetTaskNumOfTaskdef(
   GE_ASSERT_TRUE(iter != op_list_.cend());
   const auto &op_desc = iter->second;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_NODE_SQE_NUM, task_num)) {
+    if(IsEventWaitNode(op_desc)) {
+      task_num++;
+    }
     GELOGD("Node: %s, type: %s, sqe num: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else if ((hccl_op_types.find(op_desc->GetType()) != hccl_op_types.cend()) &&
              AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, task_num)) {
     GELOGD("Node: %s, type: %s, hccl task num: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else {
-    if (static_cast<rtModelTaskType_t>(task_def.type()) == RT_MODEL_TASK_EVENT_WAIT) {
+    auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
       task_num = kDefaultEventWaitTaskNum;
     } else {
       task_num = kDefaultTaskNum;
@@ -3967,7 +3976,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
   return SUCCESS;
 }
 
-void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
+void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) const {
   output.dsts.emplace_back(input.mem_addr);
   output.srcs.emplace_back(input.data_buf.data);
   output.sizes.emplace_back(input.data_buf.length);
@@ -3986,7 +3995,7 @@ void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, Batch
   idx++;
 }
 
-Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) {
+Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) const {
   if (args.dsts.size() == 1) {
     GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
     GE_ASSERT_TRUE(args.fallback_copy_infos.size() == 1);

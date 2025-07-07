@@ -184,6 +184,8 @@ ge::Status LLMDataDistV2::PullCache(int64_t cache_id, const CacheKey &cache_key,
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(pull_cache_param.tensor_num_per_layer > 0UL,
+                         ge::LLM_PARAM_INVALID, "tensor_num_per_layer is invalid, must > 0");
   GE_CHK_BOOL_RET_STATUS(cluster_id_ != cache_key.prompt_cluster_id, ge::LLM_PARAM_INVALID,
                          "data can not be pulled from own cluster:%lu", cluster_id_);
   GE_CHK_STATUS_RET(data_cache_engine_->PullCache(cache_id, cache_key, pull_cache_param), "pull cache failed");
@@ -263,6 +265,8 @@ ge::Status LLMDataDistV2::TransferCache(const uint64_t task_id, const TransferCa
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_BOOL_RET_STATUS(transfer_cache_config.tensor_num_per_layer > 0UL,
+                         ge::LLM_PARAM_INVALID, "tensor_num_per_layer is invalid, must > 0");
   std::lock_guard<std::mutex> lk(transfer_mutex_);
   GE_CHK_STATUS_RET(data_cache_engine_->TransferCache(task_id, transfer_cache_config, transfer_block_config),
                     "task:%lu of cluster:%lu transfer cache of layer[%lu] failed", task_id,

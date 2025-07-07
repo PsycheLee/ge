@@ -106,7 +106,7 @@ ge::Status GraphOptimizerUtils::CheckIsFftsPlus(const ge::OpDescPtr &op_desc_ptr
 ge::Status CacheGraph::CreateAndInsertCacheUpdate(const OutDataAnchorPtr &src_anchor, const InDataAnchorPtr &dst_anchor,
                                                   ComputeGraph &graph, const ffts::ThreadSliceMapPtr &slice_info_ptr,
                                                   const bool &sgt_flag) {
-  NodePtr src_node = src_anchor->GetOwnerNode();
+  auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)
@@ -115,7 +115,7 @@ ge::Status CacheGraph::CreateAndInsertCacheUpdate(const OutDataAnchorPtr &src_an
       AICPU_REPORT_INNER_ERROR("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
   GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(static_cast<uint32_t>(src_anchor_idx));
 
-  NodePtr dst_node = dst_anchor->GetOwnerNode();
+  auto dst_node = dst_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(dst_node)
   OpDescPtr dst_op = dst_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(dst_op)
@@ -344,7 +344,7 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
   // get src op desc
   OutDataAnchorPtr src_anchor = dst_anchor->GetPeerOutAnchor();
   AICPU_CHECK_NOTNULL(src_anchor)
-  NodePtr src_node = src_anchor->GetOwnerNode();
+  auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)
@@ -353,7 +353,7 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
       AICPU_REPORT_INNER_ERROR("Invalid output anchor index[%d] of op[%s]", src_anchor_idx, src_op->GetName().c_str()))
   GeTensorDesc src_tensor_desc = src_op->GetOutputDesc(static_cast<uint32_t>(src_anchor_idx));
   // get dst op desc
-  NodePtr dst_node = dst_anchor->GetOwnerNode();
+  auto dst_node = dst_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(dst_node)
   OpDescPtr dst_op = dst_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(dst_op)
@@ -408,7 +408,7 @@ ge::Status AutoCastGraph::InsertCastForInput(const ge::InDataAnchorPtr &dst_anch
 ge::Status AutoCastGraph::InsertCastForOutput(
     const ge::OutDataAnchorPtr &src_anchor, ge::ComputeGraph &graph, ge::DataType src_type, ge::DataType dst_type) {
   // get src op desc
-  NodePtr src_node = src_anchor->GetOwnerNode();
+  auto src_node = src_anchor->GetOwnerNodeBarePtr();
   AICPU_CHECK_NOTNULL(src_node)
   OpDescPtr src_op = src_node->GetOpDesc();
   AICPU_CHECK_NOTNULL(src_op)

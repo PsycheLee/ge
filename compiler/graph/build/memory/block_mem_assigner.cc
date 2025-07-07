@@ -1372,7 +1372,7 @@ void MemoryBlock::SetOutStreamLifeTime(size_t out_time, size_t end_time, int64_t
   const size_t symbol_life_time = GetSymbolLifeEnd();
   if ((symbol_life_time != kDefaultLifeTime) && (end_time < symbol_life_time)) {
     end_time = symbol_life_time;
-    GELOGI("Block %s has continuous input node, which include multiple ref, end time is :%ld",
+    GELOGI("Block %s has continuous input node, which include multiple ref, end time is: %ld",
            GetName(*this, true).c_str(), end_time);
   }
   end_time = (end_time < out_time) ? kMaxLifeTime : end_time;

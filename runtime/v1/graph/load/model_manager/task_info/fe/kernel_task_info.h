@@ -242,12 +242,13 @@ class KernelTaskInfo : public TaskInfo {
   Status ParseAicpuExtInfoHandler(const OpDescPtr &op_desc, const std::string &ext_info,
                                   std::unique_ptr<hybrid::AicpuExtInfoHandler> &ex_handle) const;
   Status SetIoAddrsForCustomized();
-  Status ParseArgsFormat();
+  Status ParseArgsFormat(uint32_t op_index, DavinciModel *const davinci_model);
   size_t GetArgsSizeByFormat() const;
   Status AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynamic_args_desc,
                                 const std::vector<size_t> &level2_addr_idx);
   Status AssembleIoByArgsFormat();
   Status SaveL0DumpListWithArgsFormat();
+  Status GetTilingSinkAtomicIndex(bool &is_args_exception_enable, uint64_t &atomic_index);
   Status AssembleTilingContextArgs(const ArgDesc &arg_desc,
                                    std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
   Status AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
@@ -257,6 +258,7 @@ class KernelTaskInfo : public TaskInfo {
   Status AppendInputOutputAddrByInstanceIndex(size_t ins_idx, bool is_input);
   Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
   Status PreprocessForSkNode();
+  Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node);
   rtArgsEx_t args_ex_{};
   rtAicpuArgsEx_t aicpu_args_ex_{};
   const void *stub_func_{nullptr};

@@ -142,6 +142,9 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   auto tiling_parse_handle =
       context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kTilingParse));
   GE_ASSERT_NOTNULL(tiling_parse_handle);
+  auto dfx_input_symbol_info_handle =
+      context->GetOutputPointer<void *>(static_cast<size_t>(GetAutofuseFuncsOutput::kDfxInputSymbolInfo));
+  GE_ASSERT_NOTNULL(dfx_input_symbol_info_handle);
 
   char real_path[MMPA_MAX_PATH] = {};
   GE_ASSERT_TRUE(mmRealPath(so_path, &real_path[0], MMPA_MAX_PATH) == EN_OK);
@@ -166,26 +169,29 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   GE_ASSERT_NOTNULL(tiling_parse);
   *tiling_parse_handle = tiling_parse;
 
+  auto dfx_input_symbol_info = mmDlsym(handle, "DfxInputSymbolInfo");
+  // todo 补充非null校验
+  *dfx_input_symbol_info_handle = dfx_input_symbol_info;
+
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus GetSymbolTilingCacheKeyKernel(KernelContext *context) {
+  // todo 兼容性上库后修改为input_data_num + 输入枚举
   auto input_num = context->GetInputNum();
-  auto input_data_num = input_num - static_cast<size_t>(GetSymbolTilingCacheKeyInput::kNum);
-  auto get_tiling_cache_key_func = context->GetInputValue<GetTilingCacheKey>(
-      input_data_num + static_cast<size_t>(GetSymbolTilingCacheKeyInput::kGetSymbolTilingCacheKeyFunc));
+  auto get_tiling_cache_key_func = context->GetInputValue<GetTilingCacheKey>(input_num - 2U);
   GE_ASSERT_NOTNULL(get_tiling_cache_key_func);
+  auto used_sym_src = context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
+  GE_ASSERT_NOTNULL(used_sym_src);
   GE_ASSERT_SUCCESS(get_tiling_cache_key_func(reinterpret_cast<TilingSymbolEvalContext *>(context)));
-
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus BuildSymbolTilingCacheKeyOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
+  // todo 兼容性上库后修改为input_data_num + 输入枚举
   auto input_num = context->GetInputNum();
-  auto input_data_num = input_num - static_cast<size_t>(GetSymbolTilingCacheKeyInput::kNum);
-  auto all_symbol_num = context->GetInputValue<size_t>(
-      input_data_num + static_cast<size_t>(GetSymbolTilingCacheKeyInput::kAllSymbolNum));
+  auto all_symbol_num = context->GetInputValue<size_t>(input_num - 1U);
   auto used_sym_src_av = context->GetOutput(0U);
   GE_ASSERT_NOTNULL(used_sym_src_av);
   auto used_sym_src_holder = ContinuousVector::Create<int64_t>(all_symbol_num);

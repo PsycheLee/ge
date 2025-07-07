@@ -193,7 +193,7 @@ class StreamAllocator {
                   std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) const;
 
   Status GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stream_count, uint32_t &max_task_count) const;
-  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size);
+  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) const;
 
   Status AddEventPair(const NodePtr &send_node, const NodePtr &recv_node, Nodes2SyncInfos &nodes_2_send_sync_infos,
                       Nodes2SyncInfos &nodes_2_recv_sync_infos);
@@ -206,7 +206,7 @@ class StreamAllocator {
                         std::vector<std::string> &active_label_list, std::vector<NodePtr> &added_active_nodes);
   Status SetActiveStreamList(const NodePtr &active_node, const std::string &active_label);
   Status SetActiveNodeStreamLabel(const ge::NodePtr &node, const std::string &label,
-                                  std::set<std::string> &new_active_stream_labels);
+                                  std::set<std::string> &new_active_stream_labels) const;
   Status AssignAttachedNotifyResource();
   Status AssignAttachedEventResource();
   Status CoverAllStreamByNetoutput();

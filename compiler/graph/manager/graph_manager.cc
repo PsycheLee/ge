@@ -163,6 +163,7 @@ constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
 const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
+const char *const kHintInputShape = "ge.inputHintShape";
 
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
@@ -4520,8 +4521,8 @@ Status GraphManager::UpdateRefreshableFeatureMemoryBase(uint32_t graph_id, const
   return SUCCESS;
 }
 
-Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph, std::vector<GeTensor> &inputs,
-                                           bool support_unknown_shape) const {
+Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph, const std::vector<GeShape> &hint_shape,
+                                           std::vector<GeTensor> &inputs, bool support_unknown_shape) const {
   std::vector<GeTensor> inputs_temp;
   for (const auto &node : compute_graph->GetInputNodes()) {
     GE_ASSERT_NOTNULL(node);
@@ -4537,8 +4538,22 @@ Status GraphManager::ConstructInputTensors(const ComputeGraphPtr &compute_graph,
            tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
     GeTensorDesc tensor_desc_tmp(tensor_desc);
     if ((!support_unknown_shape) && tensor_desc.GetShape().IsUnknownShape()) {
-      const std::vector<int64_t> invalid_shape = {-3};
-      tensor_desc_tmp.SetShape(GeShape(invalid_shape));
+      if (!hint_shape.empty()) {
+        // 从option中获取输入shape值
+        int64_t data_index = -1L;
+        GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "index", data_index), "Get data node %s index failed",
+            node->GetName().c_str());
+        GE_ASSERT_TRUE(static_cast<size_t>(data_index) < hint_shape.size(),
+            "Option ge.inputHintShape is invalid, hint shape num: %zu is less than data node num", hint_shape.size());
+        tensor_desc_tmp.SetShape(hint_shape[data_index]);
+        tensor_desc_tmp.SetOriginShape(hint_shape[data_index]);
+        GELOGI("Set data node %s input[%lld] tensor shape: [%s] from option %s",
+            node->GetNamePtr(), data_index, hint_shape[data_index].ToString().c_str(), kHintInputShape);
+      } else {
+        const std::vector<int64_t> invalid_shape = {-3};
+        tensor_desc_tmp.SetShape(GeShape(invalid_shape));
+        tensor_desc_tmp.SetOriginShape(GeShape(invalid_shape));
+      }
     }
     inputs_temp.emplace_back(tensor_desc_tmp);
   }
@@ -4595,7 +4610,8 @@ Status GraphManager::ShardGraph(uint32_t graph_id, uint64_t session_id) {
   GE_ASSERT_NOTNULL(compute_graph);
   UpdateLocalOmgContext(graph_id);
   std::vector<GeTensor> inputs;
-  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, inputs, true),
+  std::vector<GeShape> hint_shape;
+  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs, true),
                     "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
   // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
   GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
@@ -4631,8 +4647,10 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
 
   UpdateLocalOmgContext(graph_id);
 
+  std::vector<GeShape> hint_shape;
+  ParseHintInputShape(hint_shape);
   std::vector<GeTensor> inputs;
-  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, inputs),
+  GE_ASSERT_SUCCESS(ConstructInputTensors(compute_graph, hint_shape, inputs),
                     "Construct model input tensor desc failed, maybe the input tensor desc is invalid.");
   // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
   GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");

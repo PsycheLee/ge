@@ -446,8 +446,8 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   bool IsContainVariable(const ComputeGraphPtr &compute_graph) const;
 
-  Status ConstructInputTensors(const ComputeGraphPtr &compute_graph, std::vector<GeTensor> &inputs,
-                               bool support_unknown_shape = false) const;
+  Status ConstructInputTensors(const ComputeGraphPtr &compute_graph, const std::vector<GeShape> &hint_shape,
+                               std::vector<GeTensor> &inputs, bool support_unknown_shape = false) const;
 
   Status NormalizeInputsOutputs(const ComputeGraphPtr &compute_graph,
                                 const std::vector<GeTensor> &inputs,

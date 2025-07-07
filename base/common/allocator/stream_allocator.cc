@@ -18,19 +18,19 @@ StreamAllocator::StreamAllocator(int32_t priority, uint32_t flags)
     : streams_holder_(ContinuousVector::Create<rtStream_t>(kMaxStreamNum)),
       default_priority_(priority),
       default_flags_(flags) {
-  auto streams = Streams();
+  const auto streams = Streams();
   if (streams != nullptr) {
     streams->MutableData()[0U] = nullptr;
-    streams->SetSize(1U);
+    (void)streams->SetSize(1U);
   }
 }
 
 StreamAllocator::~StreamAllocator() {
-  auto streams = Streams();
+  const auto streams = Streams();
   for (size_t i = 1U; i < streams->GetSize(); ++i) {
-    rtStreamDestroy(streams->MutableData()[i]);
+    (void)rtStreamDestroy(streams->MutableData()[i]);
   }
-  streams->SetSize(0U);
+  (void)streams->SetSize(0U);
 }
 
 TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(const size_t stream_num) const {
@@ -41,7 +41,7 @@ TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(const size_t 
     rtStream_t stream = nullptr;
     GE_ASSERT_RT_OK(rtStreamCreateWithFlags(&stream, default_priority_, default_flags_));
     streams->MutableData()[i] = stream;
-    streams->SetSize(i + 1U);
+    GE_ASSERT_SUCCESS(streams->SetSize(i + 1U));
   }
   return streams;
 }

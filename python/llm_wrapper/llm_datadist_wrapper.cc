@@ -134,6 +134,7 @@ PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTupl
   constexpr size_t kIndexDstTensorIndices = 5;
   constexpr size_t kIndexSrcCacheOffset = 6;
   constexpr size_t kIndexDstCacheOffset = 7;
+  constexpr size_t kIndexTensorNumPerLayerIndex = 8;
   PullCacheParam pull_cache_param{};
   pull_cache_param.size = std::get<kIndexSize>(pull_cache_param_tuple);
   pull_cache_param.batch_index = std::get<kIndexBatchIndex>(pull_cache_param_tuple);
@@ -143,6 +144,7 @@ PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTupl
   pull_cache_param.dst_tensor_indices = std::get<kIndexDstTensorIndices>(pull_cache_param_tuple);
   pull_cache_param.src_cache_offset = std::get<kIndexSrcCacheOffset>(pull_cache_param_tuple);
   pull_cache_param.dst_cache_offset = std::get<kIndexDstCacheOffset>(pull_cache_param_tuple);
+  pull_cache_param.tensor_num_per_layer = std::get<kIndexTensorNumPerLayerIndex>(pull_cache_param_tuple);
   return pull_cache_param;
 }
 
@@ -157,6 +159,7 @@ TransferCacheConfig LLMDataDistWrapper::UnpackTransferCacheConfig(
   constexpr size_t kIndexDstBatchIndex = 6;
   constexpr size_t kIndexType = 7;
   constexpr size_t kIndexDstLayerIndex = 8;
+  constexpr size_t kIndexTensorNumPerLayerIndex = 9;
   TransferCacheConfig transfer_cache_config{};
   transfer_cache_config.src_cache_id = std::get<kIndexCacheId>(transfer_cache_config_tuple);
   transfer_cache_config.batch_index = std::get<kIndexBatchIndex>(transfer_cache_config_tuple);
@@ -167,6 +170,7 @@ TransferCacheConfig LLMDataDistWrapper::UnpackTransferCacheConfig(
   transfer_cache_config.dst_batch_index = std::get<kIndexDstBatchIndex>(transfer_cache_config_tuple);
   transfer_cache_config.type = std::get<kIndexType>(transfer_cache_config_tuple);
   transfer_cache_config.dst_layer_index = std::get<kIndexDstLayerIndex>(transfer_cache_config_tuple);
+  transfer_cache_config.tensor_num_per_layer = std::get<kIndexTensorNumPerLayerIndex>(transfer_cache_config_tuple);
   return transfer_cache_config;
 }
 TransferBlockConfig LLMDataDistWrapper::UnpackTransferBlockConfig(

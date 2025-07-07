@@ -399,7 +399,7 @@ Status ModelArgsManager::CalculateUpdateModelParamTiling(uint32_t active_base_le
   return SUCCESS;
 }
 
-Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
+Status ModelArgsManager::GenAddrRefreshIndexAndOffset(const uint64_t &offset_num) {
   uint64_t host_input_copy_num =
     (host_input_size_ > 0U && is_pcie_bar_copy_) ? MathCeil(host_input_size_, sizeof(uint64_t)) : 0U;
   uint64_t args_offset_num = offset_num + host_input_copy_num;

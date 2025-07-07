@@ -223,6 +223,7 @@ struct ShareGraph {
   static ge::Graph BuildIoReuseMemGraph();
   static ge::Graph BuildHcomGraphWithRefData();
   static ge::Graph MultiBatchGraph();
+  static ge::Graph OnlyDataGraph(std::initializer_list<int64_t> data0_shape, std::initializer_list<int64_t> data1_shape);
   static ge::ComputeGraphPtr ShapeToMultiAiCoreGraph();
   static ge::ComputeGraphPtr BuildMultiBatchShapesGraph();
   static ge::ComputeGraphPtr AicoreWithRtsDebugOverflowGraph();

@@ -98,8 +98,14 @@ enum class TilingFwkDataInput {
   kNum,
 };
 
+enum class BuildTilingCacheKeyMode {
+  kGeneralTilingCacheKey,
+  kSymbolTilingCacheKey
+};
+
 enum class CacheableTilingFwkDataInput {
-  kDataDependency = static_cast<int32_t>(TilingFwkDataInput::kNum)
+  kDataDependency = static_cast<int32_t>(TilingFwkDataInput::kNum),
+  kBuildTilingCacheKeyMode
 };
 
 // TilingFrameworkDataInput是TilingContext的最后一个输入，后续不对外呈现的输入请在此添加
@@ -112,6 +118,7 @@ struct CacheableTilingFwkData {
   TilingFwkData fwk_data;
   TilingCacheManager tiling_cache_mgr;
   size_t data_dependency;
+  BuildTilingCacheKeyMode build_tiling_cache_key_mode;
 };
 
 ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue &buffer);

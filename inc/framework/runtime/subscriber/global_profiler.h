@@ -180,7 +180,7 @@ class VISIBILITY_EXPORT GlobalProfilingWrapper {
   void SetModelIdStepId(const uint32_t model_id, const uint32_t step_id);
 
   ge::Status ReportDefaultEventForRt2MultiThread(const GeProfInfoType type, const uint32_t thread_id,
-                                                 MsprofEvent &prof_single_event);
+                                                 MsprofEvent &prof_single_event) const;
 
   static ge::Status ReportEvent(const uint64_t item_id, const uint32_t request_id, const GeProfInfoType type,
                              MsprofEvent &prof_single_event);

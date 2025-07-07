@@ -215,7 +215,7 @@ int64_t SuperKernelV2TaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const
   return static_cast<int64_t>(context.op_index());
 }
 
-Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) {
+Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) const {
   GE_ASSERT_NOTNULL(sk_op);
   if (sk_op->GetId() == static_cast<int64_t>(id)) {
     sub_node = NodeUtils::CreatNodeWithoutGraph(sk_op);
@@ -239,7 +239,7 @@ Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_
 }
 
 Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, const NodePtr &sub_node) {
-  size_t sub_input_num = sub_node->GetInDataNodes().size();
+  size_t sub_input_num = sub_node->GetInDataNodesSize();
   for (size_t in_idx = 0U; in_idx < sub_input_num; in_idx++) {
     auto in_node = sub_node->GetInDataNodes().at(in_idx);
     if (in_node->GetType() == "Data") {
@@ -253,15 +253,15 @@ Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, co
     }
   }
 
-  size_t sub_output_num = sub_node->GetAllOutDataAnchors().size();
+  size_t sub_output_num = sub_node->GetAllOutDataAnchorsSize();
   for (size_t out_idx = 0U; out_idx < sub_output_num; out_idx++) {
     auto out_data_anchor = sub_node->GetOutDataAnchor(out_idx);
     GE_ASSERT_NOTNULL(out_data_anchor);
-    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
       if (peer_in_anchor == nullptr) {
         continue;
       } else {
-        auto dst_node = peer_in_anchor->GetOwnerNode();
+        auto dst_node = peer_in_anchor->GetOwnerNodeBarePtr();
         if (dst_node->GetType() == "NetOutput") {
           size_t parent_id = 0U;
           auto in_id = peer_in_anchor->GetIdx();
@@ -523,7 +523,7 @@ Status SuperKernelV2TaskInfo::AppendWorkspaceAddr(size_t node_idx, int32_t ir_id
               idx, sub_node_workspace_addrs_list_[node_idx].size());
     uint64_t index = std::numeric_limits<uint64_t>::max();
     if (sub_node_op_desc_list_[node_idx] == op_desc_) {
-      index = op_desc_->GetInputsSize() + op_desc_->GetOutputsSize() + ir_idx;
+      index = op_desc_->GetInputsSize() + op_desc_->GetOutputsSize() + static_cast<uint64_t>(ir_idx);
     }
     l0_dump_list_.push_back(index);
     AppendIoAddr(sub_node_workspace_addrs_list_[node_idx][idx], sub_node_workspace_mem_types_list_[node_idx][idx]);
@@ -596,7 +596,7 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
 }
 
 // 为了做到tensor.GetTensorData().GetAddr()返回地址的可刷新，这里需要做两次8字节对齐，即TensorData首地址对其以及Tensor大小的对齐
-void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) {
+void SuperKernelV2TaskInfo::GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) {
   gert::Tensor tensor;
   tensor.MutableTensorData();
   const size_t raw_addr_offset =
@@ -664,9 +664,9 @@ Status SuperKernelV2TaskInfo::AssembleTilingContextArgs(int32_t node_idx, const 
         void *platform_infos_addr{nullptr};
         GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, sub_node));
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
-        GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
+        GELOGD("platform_infos_addr = %lu", PtrToValue(platform_infos_addr));
         GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(sub_node, *davinci_model_, index_to_tensor,
-                                                             platform_infos_addr));
+                                                             platform_infos_addr, false, 0));
         tiling_context_addr = sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
         GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
       }
@@ -793,13 +793,13 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
           const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
           GE_ASSERT_TRUE(ir_idx < context_addrs.size());
           l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
-          AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
+          AppendIoAddr(PtrToValue(context_addrs[ir_idx]), kAbsoluteMemType);
           break;
         }
         case AddrType::EVENT_ADDR: {
           const uint32_t mem_event_id = static_cast<uint32_t>(arg_format.ir_idx);
           l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
-          AppendIoAddr(reinterpret_cast<uint64_t>(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
+          AppendIoAddr(PtrToValue(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
           break;
         }
         case AddrType::OP_TYPE: {

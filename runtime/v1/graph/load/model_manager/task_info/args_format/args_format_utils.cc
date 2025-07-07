@@ -62,7 +62,8 @@ Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const Davi
 //  |--tiling_data--|--workspace--|--tiling_context--|
 Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &davinci_model,
                                           std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor,
-                                          void *platform_infos_addr) {
+                                          void *platform_infos_addr, const bool is_args_exception_enable,
+                                          const uint64_t atomic_index) {
   size_t total_plain_size{0UL};
 
   const size_t device_tiling_size = gert::DeviceTilingContextBuilder::CalcTotalTiledSize(node->GetOpDesc());
@@ -76,6 +77,8 @@ Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &dav
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
   const size_t aligned_max_tiling_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
+  GELOGI("Aligned max tiling size: %zu, max tiling size: %zu.", aligned_max_tiling_size, max_size);
+
   const auto aligned_tiling_size = aligned_max_tiling_size + sizeof(gert::TilingData);
   total_plain_size += aligned_tiling_size;
 
@@ -100,6 +103,16 @@ Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &dav
   gert::TilingData *host_data = reinterpret_cast<gert::TilingData *>(tiling_holder.get());
   GE_ASSERT_NOTNULL(host_data);
   host_data->Init(aligned_max_tiling_size, ValueToPtr(PtrToValue(device_addr) + sizeof(gert::TilingData)));
+
+  // 添加atomic index
+  if (is_args_exception_enable && (aligned_max_tiling_size >= sizeof(uint64_t))) {
+    uint64_t *atomic_index_data = static_cast<uint64_t *>
+      (ValueToPtr(PtrToValue(host_data) + aligned_tiling_size - sizeof(uint64_t)));
+    *atomic_index_data = atomic_index;
+    GELOGI("aligned tiling size with cap: %zu, atomic index offset in tiling data: %zu, atomic index: %" PRIu64 ".",
+      aligned_tiling_size, aligned_max_tiling_size - sizeof(uint64_t), atomic_index);
+  }
+
   GE_ASSERT_EOK(memcpy_s(host_pointer.get(), aligned_tiling_size, tiling_holder.get(), aligned_tiling_size));
 
   // copy workspace

@@ -13,6 +13,7 @@
 from functools import reduce
 import ctypes
 
+_MAX_UINT8 = ctypes.c_uint8(2**8 - 1).value
 _MAX_UINT16 = ctypes.c_uint16(2**16 - 1).value
 _MAX_INT32 = ctypes.c_int32(2**31 - 1).value
 _MIN_INT32 = ctypes.c_int32(0 - 2**31).value
@@ -111,3 +112,9 @@ def check_uint16(arg_name, arg_value):
     check_isinstance(arg_name, arg_value, [int], allow_none=False)
     if arg_value < 0 or arg_value > _MAX_UINT16:
         raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a uint16 value.")
+
+
+def check_uint8(arg_name, arg_value):
+    check_isinstance(arg_name, arg_value, [int], allow_none=False)
+    if arg_value < 0 or arg_value > _MAX_UINT8:
+        raise ValueError(f"{arg_name}'s value is out of range,{arg_value} is not a uint8 value.")

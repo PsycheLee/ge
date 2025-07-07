@@ -11727,6 +11727,35 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
 }
 
 /*
+ *  data1  data2
+ *    \   /
+ *     add1
+ *      |
+ *    netoutput
+ */
+Graph ShareGraph::OnlyDataGraph(std::initializer_list<int64_t> data0_shape, std::initializer_list<int64_t> data1_shape) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data0", "Data")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("NetOutput"));
+  };
+  auto ge_graph = ToGeGraph(g1);
+  auto graph = GraphUtilsEx::GetComputeGraph(ge_graph);
+
+  auto data1 = graph->FindNode("data0");
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, data0_shape);
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+
+  auto data2 = graph->FindNode("data1");
+  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, data1_shape);
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"data0", "data1"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 0});
+  return ge_graph;
+}
+
+/*
 
      ┌──────────────────────────────────────────────┐
      │                                              │

@@ -252,6 +252,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         if(ENABLE_RT2_UT)
             add_dependencies(select_targets ut_libgraph
                                             ut_libge_multiparts_utest
+                                            ut_libge_symbol_infer_utest
                                             ut_libge_others_utest
                                             ut_libge_distinct_load_utest
                                             ut_libge_kernel_utest
@@ -268,6 +269,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
         else()
             add_dependencies(select_targets ut_libgraph
                                             ut_libge_multiparts_utest
+                                            ut_libge_symbol_infer_utest
                                             ut_libge_others_utest
                                             ut_libge_distinct_load_utest
                                             ut_libge_kernel_utest

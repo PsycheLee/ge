@@ -711,7 +711,7 @@ Status MultiBatchClonePass::AddAttrForGetDynamicDims(const NodePtr &shape_node) 
     GELOGD("No need to add attr when not insert get dynamic dims node.");
     return SUCCESS;
   }
-  GELOGD("Add attr for :%s, type is %s:", shape_node->GetName().c_str(), shape_node->GetType().c_str());
+  GELOGD("Add attr for %s, type is %s", shape_node->GetName().c_str(), shape_node->GetType().c_str());
   if (!AttrUtils::SetInt(shape_node->GetOpDesc(), ATTR_GETNEXT_SINK_DATA_COUNT, data_count_from_getnext_)) {
     REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed", ATTR_GETNEXT_SINK_DATA_COUNT.c_str(),
                       shape_node->GetName().c_str(), shape_node->GetType().c_str());

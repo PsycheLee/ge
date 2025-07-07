@@ -101,6 +101,34 @@ bg::ValueHolderPtr AutofuseNodeConveter::GetAutofuseHandle(
   return handles[static_cast<size_t>(index)];
 }
 
+std::vector<bg::ValueHolderPtr> AutofuseNodeConveter::GetSymbolInputsWithSize(
+    LoweringGlobalData &global_data, const std::vector<bg::ValueHolderPtr> &input_shapes,
+    const std::string &graph_name) {
+    auto holder_name = graph_name + "_input_shapes_with_size";
+    auto builder = [&input_shapes]() -> std::vector<bg::ValueHolderPtr> {
+      std::vector<bg::ValueHolderPtr> holders;
+      const auto input_num = input_shapes.size();
+      auto input_num_holder = bg::ValueHolder::CreateConst(&input_num, sizeof(input_num));
+      holders.emplace_back(input_num_holder);
+      holders.insert(holders.end(), input_shapes.begin(), input_shapes.end());
+      return holders;
+    };
+    return global_data.GetOrCreateUniqueValueHolder(holder_name, builder);
+}
+
+bg::ValueHolderPtr AutofuseNodeConveter::GetAllSymbolNumHolder(
+    LoweringGlobalData &global_data, const ge::NodePtr &node) {
+  // all_sym_num_handle, 同一个图的all_sym_num相同，可以用一个节点
+  auto graph = node->GetOwnerComputeGraph();
+  auto all_sym_num_handle_builder = [&graph]() -> bg::ValueHolderPtr {
+    size_t all_sym_num;
+    GE_ASSERT_TRUE(ge::AttrUtils::GetInt(graph, "_all_symbol_num", all_sym_num));
+    return bg::ValueHolder::CreateConst(&all_sym_num, sizeof(all_sym_num));
+  };
+  return global_data.GetOrCreateUniqueValueHolder(
+      graph->GetName() + "_all_symbol_num_handle", all_sym_num_handle_builder);
+}
+
 LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lower_input) {
   LOWER_REQUIRE_NOTNULL(node);
   GELOGD("Begin to do lowering for autofuse node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());

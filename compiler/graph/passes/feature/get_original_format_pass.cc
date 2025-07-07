@@ -51,7 +51,7 @@ Status GetOriginalFormatPass::SetOriginalFormat(const ge::ComputeGraphPtr &graph
     GE_CHECK_NOTNULL(desc_ptr);
     auto is_data = OpTypeUtils::IsDataNode(desc_ptr->GetType());
     if (is_data) {
-      GELOGI("Data node: %s,format :%d", node_ptr->GetName().c_str(), GetLocalOmgContext().format);
+      GELOGI("Data node: %s, format: %d", node_ptr->GetName().c_str(), GetLocalOmgContext().format);
       ori_format = static_cast<int64_t>(GetLocalOmgContext().format);
       GE_IF_BOOL_EXEC(!AttrUtils::SetInt(desc_ptr, ATTR_NAME_FORMAT, ori_format),
                       REPORT_CALL_ERROR("E19999", "Set Attr:%s to op:%s(%s) failed",

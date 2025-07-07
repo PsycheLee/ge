@@ -20,6 +20,7 @@ constexpr const char kMix[] = "Mix";
 constexpr const char kLlmOptionListenIp[] = "llm.ListenIp";
 constexpr const char kLlmOptionListenPort[] = "llm.ListenPort";
 constexpr const char kLlmOptionEnableRemoteCacheAccessible[] = "llm.EnableRemoteCacheAccessible";
+constexpr uint64_t kDefaultTensorNumPerLayer = 2U;
 
 #pragma pack(push, 1)
 enum class LinkStatus : uint32_t { OK = 0U, FAILED = 1U };
@@ -116,6 +117,7 @@ struct PullCacheParam {
   std::vector<uint64_t> dst_tensor_indices;
   int64_t src_cache_offset = -1;
   int64_t dst_cache_offset = -1;
+  uint64_t tensor_num_per_layer = kDefaultTensorNumPerLayer;
 };
 
 struct TransferCacheConfig {
@@ -129,7 +131,7 @@ struct TransferCacheConfig {
   uint64_t dst_batch_index = 0U;
   uint64_t type = 0U;
   uint64_t dst_layer_index = 0U;
-  uint64_t tensor_num_per_layer = 0U;
+  uint64_t tensor_num_per_layer = kDefaultTensorNumPerLayer;
 };
 
 struct TransferBlockConfig {

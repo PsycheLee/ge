@@ -160,6 +160,14 @@ class DumpStub {
     dump_configs_.clear();
   }
 
+  void SetEnableFlag(bool is_enable) {
+    is_enable_ = is_enable;
+  }
+
+  bool GetEnableFlag() {
+    return is_enable_;
+  }
+
  private:
   DumpStub() = default;
   std::mutex mu_;
@@ -170,6 +178,7 @@ class DumpStub {
   std::vector<std::vector<gert::Tensor>> dump_op_tensors_;  // for exception dump
   std::map<std::string, int32_t> stub_func_ret_;
   std::map<Adx::DumpType, Adx::DumpConfig> dump_configs_;
+  bool is_enable_ {true};
 };
 }  // namespace ge
 
