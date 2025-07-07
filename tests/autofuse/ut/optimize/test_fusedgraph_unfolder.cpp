@@ -19,8 +19,9 @@
 #include "ascir_ops.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph_dump_utils.h"
+#define private public
 #include "fused_graph/fused_graph_unfolder.h"
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#undef private
 #include "ascgraph_info_complete.h"
 #include "ge_op_types.h"
 #include "ascgen_log.h"
@@ -1096,5 +1097,84 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
   int64_t idx = -1;
   data0->attr.ir_attr->GetAttrValue("index", idx);
   EXPECT_EQ(idx, 0);
+}
+
+TEST_F(FusedGraphUnfolderTest, TestIsSameLoad) {
+  AscGraph graph("test");
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load0("load0");
+  load0.ir_attr.SetOffset(Symbol(0));
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load load1("load1");
+  load1.ir_attr.SetOffset(Symbol(888));
+  load1.x = data0.y;
+  load1.attr.sched.axis = {z0.id, z1.id};
+  *load1.y.axis = {z0.id, z1.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load load2("load2");
+  load2.ir_attr.SetOffset(Symbol(0));
+  load2.x = data0.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.repeats = {s0, s1};
+  *load2.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load load3("load3");
+  load3.ir_attr.SetOffset(Symbol(0));
+  load3.x = data0.y;
+  load3.attr.sched.axis = {z0.id, z1.id};
+  *load3.y.axis = {z0.id, z1.id};
+  *load3.y.repeats = {s0, s2};
+  *load3.y.strides = {s1, ONE};
+
+  ge::ascir_op::Load load4("load4");
+  load4.ir_attr.SetOffset(Symbol(0));
+  load4.x = data0.y;
+  load4.attr.sched.axis = {z0.id, z1.id};
+  *load4.y.axis = {z0.id, z1.id};
+  *load4.y.repeats = {s0, s1};
+  *load4.y.strides = {s1 * s2, s2};
+
+  ge::ascir_op::Load load5("load5");
+  load5.ir_attr.SetOffset(Symbol(0));
+  load5.x = data0.y;
+  load5.attr.sched.axis = {z0.id, z1.id};
+  *load5.y.axis = {z0.id, z1.id};
+  *load5.y.repeats = {s0, s1};
+  *load5.y.strides = {s1, ONE};
+
+  auto data0_node = graph.FindNode("data0");
+  auto load0_node = graph.FindNode("load0");
+  auto load1_node = graph.FindNode("load1");
+  auto load2_node = graph.FindNode("load2");
+  auto load3_node = graph.FindNode("load3");
+  auto load4_node = graph.FindNode("load4");
+  auto load5_node = graph.FindNode("load5");
+
+  EXPECT_FALSE(FusedGraphUnfolder::IsSameLoadNode(load0_node, data0_node));
+  EXPECT_FALSE(FusedGraphUnfolder::IsSameLoadNode(load0_node, load1_node));
+  EXPECT_FALSE(FusedGraphUnfolder::IsSameLoadNode(load0_node, load2_node));
+  EXPECT_FALSE(FusedGraphUnfolder::IsSameLoadNode(load0_node, load3_node));
+  EXPECT_FALSE(FusedGraphUnfolder::IsSameLoadNode(load0_node, load4_node));
+  EXPECT_TRUE(FusedGraphUnfolder::IsSameLoadNode(load0_node, load5_node));
 }
 }  // namespace optimize

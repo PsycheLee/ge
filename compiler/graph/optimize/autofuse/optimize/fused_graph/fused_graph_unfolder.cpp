@@ -116,49 +116,45 @@ Status FusedGraphUnfolder::MergeInputNodes(const ge::ComputeGraphPtr &graph, ge:
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::IsSameLoadNode(const ge::NodePtr &lhs, const ge::NodePtr &rhs, bool &is_same) {
-  GE_ASSERT_NOTNULL(lhs);
-  GE_ASSERT_NOTNULL(rhs);
+bool FusedGraphUnfolder::IsSameLoadNode(const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs) {
   // 如果不都是load节点，则返回
-  is_same = ge::ops::IsOps<ge::ascir_op::Load>(lhs) && ge::ops::IsOps<ge::ascir_op::Load>(rhs);
-  // 如果两个load的offset不同，则返回
+  if (!ge::ops::IsOps<ge::ascir_op::Load>(lhs) || !ge::ops::IsOps<ge::ascir_op::Load>(rhs)) {
+    return false;
+  }
+  if (lhs->attr.sched.axis != rhs->attr.sched.axis) {
+    return false;
+  }
+
   ge::Expression cur_load_offset;
   (void)ScheduleUtils::GetNodeIrAttrOffset(rhs, cur_load_offset);
   ge::Expression old_load_offset;
   (void)ScheduleUtils::GetNodeIrAttrOffset(lhs, old_load_offset);
-  is_same = is_same && old_load_offset == cur_load_offset;
-  GELOGD("Old node(%s) offset is %s,", lhs->GetNamePtr(), old_load_offset.Serialize().get());
-  GELOGD("New node(%s) offset is %s.", rhs->GetNamePtr(), cur_load_offset.Serialize().get());
-
-  if (!is_same) {
-    GELOGD("Node(%s) and Node(%s) have different offset.", lhs->GetNamePtr(), rhs->GetNamePtr());
-    return ge::SUCCESS;
+  if (ge::SymbolicUtils::StaticCheckEq(cur_load_offset, old_load_offset) != ge::TriBool::kTrue) {
+    return false;
   }
 
-  auto old_load_asc = std::dynamic_pointer_cast<ge::AscNode>(lhs);
-  GE_CHECK_NOTNULL(old_load_asc);
-  std::vector<ge::Expression> old_load_repeats = old_load_asc->outputs[0].attr.repeats;
-  auto cur_load_asc = std::dynamic_pointer_cast<ge::AscNode>(rhs);
-  GE_CHECK_NOTNULL(cur_load_asc);
-  std::vector<ge::Expression> cur_load_repeats = cur_load_asc->outputs[0].attr.repeats;
-  is_same = old_load_repeats.size() == cur_load_repeats.size();
-  for (size_t i = 0UL; i < cur_load_repeats.size(); i++) {
-    is_same = is_same && old_load_repeats[i] == cur_load_repeats[i];
+  const auto &lhs_repeats = lhs->outputs[0].attr.repeats;
+  const auto &lhs_strides = lhs->outputs[0].attr.strides;
+  const auto &rhs_repeats = rhs->outputs[0].attr.repeats;
+  const auto &rhs_strides = rhs->outputs[0].attr.strides;
+
+  if ((lhs_repeats.size() != rhs_repeats.size()) || (lhs_strides.size() != rhs_strides.size())) {
+    return false;
   }
-  // 如果两个load的strides不同，则返回
-  std::vector<ge::Expression> old_load_strides = std::dynamic_pointer_cast<ge::AscNode>(lhs)->outputs[0].attr.strides;
-  std::vector<ge::Expression> cur_load_strides = std::dynamic_pointer_cast<ge::AscNode>(rhs)->outputs[0].attr.strides;
-  is_same = is_same && old_load_strides.size() == cur_load_strides.size();
-  for (size_t i = 0UL; i < old_load_strides.size(); i++) {
-    is_same = is_same && old_load_strides[i] == cur_load_strides[i];
+  for (size_t i = 0UL; i < lhs_repeats.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(lhs_repeats[i], rhs_repeats[i]) != ge::TriBool::kTrue) {
+      return false;
+    }
   }
-  if (!is_same) {
-    GELOGD("Node(%s) and Node(%s) have different repeats or strides.", lhs->GetNamePtr(), rhs->GetNamePtr());
-    return ge::SUCCESS;
+
+  for (size_t i = 0UL; i < lhs_strides.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(lhs_strides[i], rhs_strides[i]) != ge::TriBool::kTrue) {
+      return false;
+    }
   }
 
   GELOGI("Node(%s) and Node(%s) are same load node.", lhs->GetNamePtr(), rhs->GetNamePtr());
-  return ge::SUCCESS;
+  return true;
 }
 
 Status FusedGraphUnfolder::DoSameLoadCse(const ge::ComputeGraphPtr &fused_graph) {
@@ -172,15 +168,14 @@ Status FusedGraphUnfolder::DoSameLoadCse(const ge::ComputeGraphPtr &fused_graph)
     auto peer_in_anchors = output_anchor->GetPeerInDataAnchorsPtr();
     auto pre_load_anchor = peer_in_anchors[0UL];
     GE_ASSERT_NOTNULL(pre_load_anchor);
-    auto pre_load_node = pre_load_anchor->GetOwnerNode();
+    auto pre_load_node = std::dynamic_pointer_cast<ge::AscNode>(pre_load_anchor->GetOwnerNode());
     GE_ASSERT_NOTNULL(pre_load_node);
     for (size_t i = 1UL; i < peer_in_anchors.size(); ++i) {
       auto rear_load_anchor = peer_in_anchors[i];
       GE_ASSERT_NOTNULL(rear_load_anchor);
-      auto rear_load_node = rear_load_anchor->GetOwnerNode();
+      auto rear_load_node = std::dynamic_pointer_cast<ge::AscNode>(rear_load_anchor->GetOwnerNode());
       GE_ASSERT_NOTNULL(rear_load_node);
-      bool is_load_same = false;
-      GE_CHK_STATUS_RET(IsSameLoadNode(pre_load_node, rear_load_node, is_load_same));
+      const bool is_load_same = IsSameLoadNode(pre_load_node, rear_load_node);
       if (is_load_same) {
         // relink load's output
         auto rear_load_out_anchor = rear_load_node->GetOutDataAnchor(0);

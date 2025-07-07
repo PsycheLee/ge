@@ -64,7 +64,7 @@ class FusedGraphUnfolder {
   static Status MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
   static Status MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
   static Status DoSameLoadCse(const ge::ComputeGraphPtr &fused_graph);
-  static Status IsSameLoadNode(const ge::NodePtr &lhs, const ge::NodePtr &rhs, bool &is_same);
+  static bool IsSameLoadNode(const ge::AscNodePtr &lhs, const ge::AscNodePtr &rhs);
   static Status RemoveRedundantLoads(const ge::ComputeGraphPtr &graph);
   static Status RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node, const bool force = false);
 };
