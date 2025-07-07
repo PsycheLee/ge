@@ -13,8 +13,8 @@
 #include "nlohmann/json.hpp"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "st/stubs/utils/mock_execution_runtime.h"
-#include "pne/manager/process_node_engine_manager.h"
-#include "compiler/pne/udf/udf_process_node_engine.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "graph/load/model_manager/flow_msg.h"
 
 using namespace testing;

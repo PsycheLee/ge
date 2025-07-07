@@ -13,7 +13,7 @@
 #include "common/model/model_relation.h"
 #include "common/llm_utils.h"
 #include "framework/common/types.h"
-#include "framework/pne/flow_model_helper.h"
+#include "dflow/inc/data_flow/flow_model_helper.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 

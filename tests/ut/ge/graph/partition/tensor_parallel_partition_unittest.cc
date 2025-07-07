@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "graph/partition/base_partitioner.h"
 #include "framework/common/types.h"
 #include "graph/normal_graph/compute_graph_impl.h"

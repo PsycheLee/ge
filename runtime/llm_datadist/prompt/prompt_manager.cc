@@ -15,7 +15,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/type_utils.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/flow_model.h"
 #include "common/helper/model_helper.h"
 #include "common/llm_ge_api.h"
 #include "common/llm_notification.h"

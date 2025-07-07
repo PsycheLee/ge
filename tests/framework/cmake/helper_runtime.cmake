@@ -14,97 +14,97 @@ if (NOT DEFINED PRODUCT_SIDE)
 endif ()
 
 set(HELPER_RUNTIME_SRC
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/config_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/rank_table_file_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/numa_config_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/configurations.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/device_debug_config.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/json_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/config/cluster_spec.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/data_flow/queue/heterogeneous_exchange_service.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/message_handle/message_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/message_handle/message_server.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/data_flow/route/rank_table_builder.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/data_flow/event/proxy_event_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/mem_grp/memory_group_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/subprocess/subprocess_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/utils/deploy_location_cpu.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/utils/heterogeneous_profiler.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/common/utils/memory_statistic_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/daemon/daemon_client_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/daemon/daemon_service.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/daemon/deployer_daemon_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/daemon/model_deployer_daemon.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/heterogeneous_execution_runtime.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deploy_context.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deploy_state.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer_authentication.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer_model_memory_validator.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer_proxy.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer_service_impl.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/deployer_var_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/heterogeneous_model_deployer.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/deployer/master_model_deployer.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/abnormal_status_handler/abnormal_status_handler.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/abnormal_status_handler/device_abnormal_status_handler.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/executor_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_executor_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/builtin_thread_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/ps_executor_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/pne_executor_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/udf_executor_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/execfwk/udf_proxy_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/flowgw_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/flowgw_client_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/flow_route_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/flow_route_planner.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/heterogeneous_exchange_deployer.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/network_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/tsd_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_chief_worker.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_member_worker.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_proto_utils.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_service_impl.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/flowrm/cluster/flow_cluster_worker.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/model_recv/flow_model_receiver.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/model_send/flow_model_sender.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_client.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_data.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_service_impl.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/rank_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/deployer_port_distributor.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/device_info.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/node_info.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/heterogeneous_deploy_planner.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/model_load_planner.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/rank_deploy_planner.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/resource_allocator.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/resource_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/resource/spmd_deploy_planner.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/cpu_id_resource_manager.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/cpu_sched_event_dispatcher.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/cpu_sched_model.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/cpu_sched_model_builder.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/cpu_tasks.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/dynamic_model_executor.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/ps_model_builder.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/ps_model_executor.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/event_handler.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/executor_context.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/incremental_model_parser.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/engine_daemon.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/engine_thread.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/server_model_executor.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/sched_task_info.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_loader.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/npu_sched_model_configurator.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/executor/proxy_dynamic_model_executor.cc
-    ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/comm_domain_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/config_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/rank_table_file_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/numa_config_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/configurations.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/device_debug_config.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/json_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/config/cluster_spec.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/data_flow/queue/heterogeneous_exchange_service.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/message_handle/message_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/message_handle/message_server.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/data_flow/route/rank_table_builder.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/data_flow/event/proxy_event_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/mem_grp/memory_group_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/subprocess/subprocess_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/utils/deploy_location_cpu.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/utils/heterogeneous_profiler.cc
+    ${AIR_CODE_DIR}/dflow/deployer/common/utils/memory_statistic_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/daemon/daemon_client_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/daemon/daemon_service.cc
+    ${AIR_CODE_DIR}/dflow/deployer/daemon/deployer_daemon_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/daemon/model_deployer_daemon.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/heterogeneous_execution_runtime.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deploy_context.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deploy_state.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_authentication.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_model_memory_validator.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_proxy.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_service_impl.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_var_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/heterogeneous_model_deployer.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/master_model_deployer.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/abnormal_status_handler/abnormal_status_handler.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/abnormal_status_handler/device_abnormal_status_handler.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/executor_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_executor_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_thread_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/ps_executor_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/pne_executor_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_executor_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_proxy_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flow_route_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flow_route_planner.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/heterogeneous_exchange_deployer.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/network_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/tsd_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_chief_worker.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_member_worker.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_proto_utils.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_service_impl.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_worker.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/model_recv/flow_model_receiver.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/model_send/flow_model_sender.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_client.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_data.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_service_impl.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/rank_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/deployer_port_distributor.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/device_info.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/node_info.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/heterogeneous_deploy_planner.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/model_load_planner.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/rank_deploy_planner.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_allocator.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/resource_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/resource/spmd_deploy_planner.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_id_resource_manager.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_event_dispatcher.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_model.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_model_builder.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_tasks.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/dynamic_model_executor.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_builder.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_executor.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/executor_context.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/incremental_model_parser.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/engine_daemon.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/engine_thread.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/server_model_executor.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/sched_task_info.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_loader.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_configurator.cc
+    ${AIR_CODE_DIR}/dflow/deployer/executor/proxy_dynamic_model_executor.cc
+    ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/comm_domain_manager.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/dgw_client_st_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/tsd_client_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/caas_dataflow_auth_stub.cc
@@ -115,10 +115,10 @@ set(HELPER_RUNTIME_SRC
 )
 
 set(GRPC_RELATED_SRC
-        ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/rpc/deployer_client.cc
-        ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/rpc/deployer_server.cc
-        ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_server.cc
-        ${AIR_CODE_DIR}/runtime/heterogeneous/deploy/hcom/cluster/cluster_grpc_client.cc
+        ${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_client.cc
+        ${AIR_CODE_DIR}/dflow/deployer/deploy/rpc/deployer_server.cc
+        ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_server.cc
+        ${AIR_CODE_DIR}/dflow/deployer/deploy/hcom/cluster/cluster_grpc_client.cc
         )
 
 set(GRPC_STUB_SRC
@@ -143,8 +143,8 @@ list(APPEND STUB_LIBS
 
 # ---- Target : helper runtime ----
 set(GRPC_PROTO_LIST
-    "${AIR_CODE_DIR}/runtime/heterogeneous/proto/deployer.proto"
-    "${AIR_CODE_DIR}/runtime/heterogeneous/proto/cluster.proto"
+    "${AIR_CODE_DIR}/dflow/deployer/proto/deployer.proto"
+    "${AIR_CODE_DIR}/dflow/deployer/proto/cluster.proto"
 )
 
 protobuf_generate_grpc(deployer GRPC_PROTO_SRCS GRPC_PROTO_HDRS ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
@@ -172,7 +172,7 @@ target_include_directories(helper_runtime PUBLIC
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime
     ${AIR_CODE_DIR}/runtime/v2
-    ${AIR_CODE_DIR}/runtime/heterogeneous
+    ${AIR_CODE_DIR}/dflow/deployer
     ${CMAKE_BINARY_DIR}/proto
     ${CMAKE_BINARY_DIR}/opensrc/json/include
     ${CMAKE_BINARY_DIR}/grpc_build-prefix/src/grpc_build/include
@@ -239,7 +239,7 @@ target_include_directories(helper_runtime_no_grpc PUBLIC
         ${AIR_CODE_DIR}/runtime/v1
         ${AIR_CODE_DIR}/runtime
         ${AIR_CODE_DIR}/runtime/v2
-        ${AIR_CODE_DIR}/runtime/heterogeneous
+        ${AIR_CODE_DIR}/dflow/deployer
         ${CMAKE_BINARY_DIR}/proto
         ${CMAKE_BINARY_DIR}/opensrc/json/include
         ${CMAKE_BINARY_DIR}/grpc_build-prefix/src/grpc_build/include
