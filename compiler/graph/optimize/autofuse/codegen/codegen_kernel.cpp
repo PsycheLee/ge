@@ -1017,14 +1017,10 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
   return ge::SUCCESS;
 }
 
-const TQue &TPipe::GetQue(const ascir::QueId id) const {
+const TQue* TPipe::GetQue(const ascir::QueId id) const {
   auto iter = this->ques.find(id);
-  if (iter == this->ques.end()) {
-    GELOGE(ge::FAILED, "Codegen que[%d] not found", id);
-    throw std::runtime_error("Que not found " + to_string(id));
-  }
-
-  return iter->second;
+  GE_CHK_BOOL_EXEC(iter != this->ques.end(), return nullptr, "Codegen que[%d] not found", id);
+  return &iter->second;
 }
 
 const TBuf &TPipe::GetBuf(const ascir::BufId id) const {
@@ -1062,7 +1058,9 @@ Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
   if (tensor.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       buf = &GetBuf(tensor.buf_id).buf;
   } else if (tensor.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      buf = &GetQue(tensor.que_id).buf;
+      auto tQue = GetQue(tensor.que_id);
+      GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", tensor.que_id);
+      buf = &tQue->buf;
   } else if (tensor.alloc_type == ge::AllocType::kAllocTypeGlobal) {
       buf = &tensor;
   } else {
@@ -3178,24 +3176,28 @@ static bool IsReuseWithDefine(const ApiTensor& tensor) {
 }
 
 /*
-* que共用只存在于 多个load的输出连接同一vec运算算子的输入场景
-*  load0 load1 load2
-*     \   |     /
-*        vec
-*
-* load0 load1 load2 的输出共用一个que
-*/
-bool ApiCall::WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const {
+ * que共用只存在于 多个load的输出连接同一vec运算算子的输入场景
+ *  load0 load1 load2
+ *     \   |     /
+ *        vec
+ *
+ * load0 load1 load2 的输出共用一个que
+ */
+BoolType ApiCall::WaitShareInputs(const TPipe &tpipe, const ApiTensor *in, const Tensor t,
+                                  std::stringstream &ss) const {
   if (IsInShareQue(*in)) {
     if (in->share_prev == nullptr && IsFirstRead(*this, *in)) {
-      ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+      auto tQue = tpipe.GetQue(t.que_id);
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, BoolType::FAILED, "Codegen que[%ld] not found", t.que_id);
+      ss << tQue->DequeBuf(false);
     }
-    return true;
+    return BoolType::TRUE;
   }
-  return false;
+  return BoolType::FALSE;
 }
 
-bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const {
+BoolType ApiCall::AllocShareOutputs(const TPipe &tpipe, const ApiTensor &out, const Tensor t,
+                                    std::stringstream &ss) const {
   std::string relative_offset;
   if (IsFirstShare(out)) {
     // 第一个share tensor 或 仅复用的tenosr 初始化为 uint32_t q<id>_reuse<id>_offset = 0;
@@ -3205,57 +3207,65 @@ bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const 
     if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
       if (out.reuse_from != nullptr && out.share_prev == nullptr) {
         bool with_define = IsReuseWithDefine(out);
-        ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, BoolType::FAILED, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->AllocBuf(with_define);
       } else if (out.reuse_from == nullptr && out.share_prev == nullptr) {
-        ss << tpipe.GetQue(t.que_id).AllocBuf();
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, BoolType::FAILED, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->AllocBuf();
       }
     }
     if (!IsFirstShare(out)) {
       auto tensor_ptr = tpipe.GetTensor(out.share_prev->id);
-      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, false, "Check[Param] tensor_ptr is nullptr");
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(tensor_ptr == nullptr, BoolType::FAILED, "Check[Param] tensor_ptr is nullptr");
       auto prev_tensor = *tensor_ptr;
       auto size = ge::GetSizeByDataType(prev_tensor.dtype);
-      relative_offset = t.que_share_offset.name + " + " +  prev_tensor.size.name + " * " + std::to_string(size);
+      relative_offset = t.que_share_offset.name + " + " + prev_tensor.size.name + " * " + std::to_string(size);
       ss << t.que_share_offset.Assign(relative_offset);
       ss << std::endl;
     }
-    return true;
+    return BoolType::TRUE;
   }
-  return false;
+  return BoolType::FALSE;
 }
 
-std::string ApiCall::WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const {
-  std::stringstream ss;
+bool ApiCall::WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   if (t.position == ge::Position::kPositionVecIn && IsFirstRead(*this, *in)) {
-    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+    auto tQue = tpipe.GetQue(t.que_id);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+    ss << tQue->DequeBuf(false);
   } else if (t.position == ge::Position::kPositionVecCalc && IsFirstRead(*this, *in)) {
     ss << "pipe_barrier(PIPE_V);" << std::endl;
   } else if (t.position == ge::Position::kPositionVecOut && IsUnitFirstRead(*this, *in)) {
     ss << "pipe_barrier(PIPE_V);" << std::endl;
   }
-  return ss.str();
+  return true;
 }
 
-std::string ApiCall::WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const {
-  std::stringstream ss;
+bool ApiCall::WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const {
   // 1. load->store 2. load->store store 3. load->vec store store
   if (this->type == Store::Type && in->write->type == Load::Type && IsUnitFirstRead(*this, *in)) {
     ss << tpipe.SyncMte2ToMte3(t) << std::endl;
   }
   if ((t.position == ge::Position::kPositionVecOut) && IsUnitFirstRead(*this, *in)) {
     // 1. vec->store 2. vec->vec store store 3. vec->store vec store
-    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+    auto tQue = tpipe.GetQue(t.que_id);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+    ss << tQue->DequeBuf(false);
   } else if ((t.position == ge::Position::kPositionVecIn) && IsFirstRead(*this, *in)) {
     // 1. load->store
-    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+    auto tQue = tpipe.GetQue(t.que_id);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+    ss << tQue->DequeBuf(false);
   } else if (t.position == ge::Position::kPositionGM && IsUnitFirstRead(*this, *in) && in->write->type == Store::Type) {
     // store->workspace->load
     ss << tpipe.SyncMte3ToMte2(t) << std::endl;
   }
-  return ss.str();
+  return true;
 }
 
-void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
+bool ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
   std::vector<int64_t> handled_tensors;
   for (auto in : this->inputs) {
     auto it = std::find(handled_tensors.begin(), handled_tensors.end(), in->id);
@@ -3265,40 +3275,50 @@ void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
     }
     handled_tensors.push_back(in->id);
     auto tensor_ptr = tpipe.GetTensor(in->id);
-    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return, "tensor_ptr nullptr");
+    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return false, "tensor_ptr nullptr");
     auto t = *tensor_ptr;
     if (this->unit == ge::ComputeUnit::kUnitVector) {
-      if (this->WaitShareInputs(tpipe, in, t, ss)) {
+      BoolType ret = this->WaitShareInputs(tpipe, in, t, ss);
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(ret == BoolType::FAILED, false, "Func WaitShareInputs return FAILED");
+      if (ret == BoolType::TRUE) {
         continue;
       }
-      ss << this->WaitInputVector(tpipe, in, t);
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(!this->WaitInputVector(tpipe, in, t, ss), false,
+                                     "Func WaitInputVector return false");
     } else if (this->unit == ge::ComputeUnit::kUnitMTE2) {
-      ss << this->WaitInputMte(tpipe, in, t);
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(!this->WaitInputMte(tpipe, in, t, ss), false, "Func WaitInputMte return false");
     }
   }
+  return true;
 }
 
-Status ApiCall::HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t,
-  std::stringstream &ss, bool with_define) const {
+Status ApiCall::HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t, std::stringstream &ss,
+                                  bool with_define) const {
   if (IsInplaceOutput(*this, out)) {
     return ge::SUCCESS;
   }
   if (out.reuse_from == nullptr) {
-    ss << tpipe.GetQue(t.que_id).AllocBuf();
+    auto tQue = tpipe.GetQue(t.que_id);
+    GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+    ss << tQue->AllocBuf();
     return ge::SUCCESS;
   }
   if (out.reuse_from->write->unit == ge::ComputeUnit::kUnitVector) {
     auto tensor_ptr = tpipe.GetTensor(out.reuse_from->id);
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
     if (tensor_ptr->position == ge::Position::kPositionVecOut) {
-      ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
+      auto tQue = tpipe.GetQue(t.que_id);
+      GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+      ss << tQue->AllocBuf(with_define);
     } else {
       ss << "pipe_barrier(PIPE_V);" << std::endl;
     }
     return ge::SUCCESS;
   }
   if (out.reuse_from->write->unit == ge::ComputeUnit::kUnitMTE2) {
-    ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
+    auto tQue = tpipe.GetQue(t.que_id);
+    GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+    ss << tQue->AllocBuf(with_define);
   }
   return ge::SUCCESS;
 }
@@ -3328,13 +3348,19 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
       continue;
     }
     bool with_define = IsReuseWithDefine(out);
-    if (this->AllocShareOutputs(tpipe, out, t, ss)) {
+    BoolType ret = this->AllocShareOutputs(tpipe, out, t, ss);
+    GE_CHK_BOOL_RET_STATUS(ret != BoolType::FAILED, ge::FAILED, "AllocShareOutputs return BoolType::FAILED");
+    if (ret == BoolType::TRUE) {
       GELOGI("tensor id %ld alloc with share", out.id);
     } else if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
       if (out.reuse_from != nullptr) {
-        ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->AllocBuf(with_define);
       } else {
-        ss << tpipe.GetQue(t.que_id).AllocBuf();
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->AllocBuf();
       }
     } else if (this->unit == ge::ComputeUnit::kUnitVector && t.position == ge::Position::kPositionVecOut) {
       if (HandleVecOutAlloc(tpipe, out, t, ss, with_define) != ge::SUCCESS) {
@@ -3344,13 +3370,17 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
       if (out.reuse_from == nullptr) {
         // vec ..> store
         // vec ..> vec ..> store
-        ss << tpipe.GetQue(t.que_id).AllocBuf();
-      } else{
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->AllocBuf();
+      } else {
         auto tensor_ptr = tpipe.GetTensor(out.reuse_from->id);
         GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
         if (tensor_ptr->position == ge::Position::kPositionVecOut) {
           // vec -> store -> free ..> alloc -> vec
-          ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
+          auto tQue = tpipe.GetQue(t.que_id);
+          GE_CHK_BOOL_RET_STATUS(tQue != nullptr, ge::FAILED, "Codegen que[%ld] not found", t.que_id);
+          ss << tQue->AllocBuf(with_define);
         } else {
           // load ..> vec
           // vec ..> vec
@@ -3366,23 +3396,26 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
       GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
     }
     ss << tmp;
-  } // end for
+  }  // end for
   return ge::SUCCESS;
 }
 
-void ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
-  for (auto out: this->outputs) {
+bool ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
+  for (auto out : this->outputs) {
     auto tensor_ptr = tpipe.GetTensor(out.id);
-    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return, "tensor_ptr nullptr");
+    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return false, "tensor_ptr nullptr");
     auto t = *tensor_ptr;
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      if (IsLastShare(out)) { // 非共用 或者 最后一个共用
+      if (IsLastShare(out)) {  // 非共用 或者 最后一个共用
         if (t.position == ge::Position::kPositionVecIn || t.position == ge::Position::kPositionVecOut) {
-          ss << tpipe.GetQue(t.que_id).EnqueBuf();
+          auto tQue = tpipe.GetQue(t.que_id);
+          GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+          ss << tQue->EnqueBuf();
         }
       }
     }
   }
+  return true;
 }
 
 bool ApiCall::IsReadOutersideWrite(ascir::AxisId &target_id) {
@@ -3402,14 +3435,14 @@ bool ApiCall::IsReadOutersideWrite(ascir::AxisId &target_id) {
   return count == total_count;
 }
 
-void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
+bool ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
   std::vector<ascir::QueId> freed_que;
-  for (auto in: this->inputs) {
+  for (auto in : this->inputs) {
     if (!IsLastRead(*this, *in)) {
       continue;
     }
     auto tensor_ptr = tpipe.GetTensor(in->id);
-    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return, "tensor_ptr nullptr");
+    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return false, "tensor_ptr nullptr");
     auto t = *tensor_ptr;
     auto reuse_next = in->reuse_next == nullptr ? nullptr : tpipe.GetTensor(in->reuse_next->id);
     auto it = find(freed_que.begin(), freed_que.end(), t.que_id);
@@ -3420,33 +3453,38 @@ void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
       continue;
     }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
+      auto tQue = tpipe.GetQue(t.que_id);
       if (reuse_next == nullptr) {
         // 1 alloc -> load ..> vec ..> vec ..> vec -> free
         // 2 alloc -> vec ..> vec ..> store -> free
         // 3 alloc -> vec ..> store -> free -> alloc ..> vec -> free
-        ss << tpipe.GetQue(t.que_id).FreeBuf();
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->FreeBuf();
         freed_que.push_back(t.que_id);
       } else if (t.position == ge::Position::kPositionVecOut) {
         // vec ..> store -> free -> alloc -> vec
-        ss << tpipe.GetQue(t.que_id).FreeBuf();
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->FreeBuf();
         freed_que.push_back(t.que_id);
       } else if (reuse_next != nullptr && reuse_next->position == ge::Position::kPositionVecIn) {
         // alloc -> load -> vec -> free ..> alloc -> load
-        ss << tpipe.GetQue(t.que_id).FreeBuf();
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->FreeBuf();
         freed_que.push_back(t.que_id);
       }
     }
   }
+  return true;
 }
 
-void ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const {
+bool ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const {
   std::vector<ascir::QueId> freed_que;
-  for (auto out: this->outputs) {
+  for (auto out : this->outputs) {
     if (out.reads.size() != 0) {
       continue;
     }
     auto tensor_ptr = tpipe.GetTensor(out.id);
-    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return, "tensor_ptr nullptr");
+    GE_CHK_BOOL_EXEC(tensor_ptr != nullptr, return false, "tensor_ptr nullptr");
     auto t = *tensor_ptr;
     auto it = find(freed_que.begin(), freed_que.end(), t.que_id);
     if (it != freed_que.end()) {
@@ -3454,14 +3492,19 @@ void ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
     }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
       if (out.reuse_next == nullptr && IsLastShare(out)) {
-        ss << tpipe.GetQue(t.que_id).FreeBuf();
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->FreeBuf();
         freed_que.push_back(t.que_id);
       } else if (t.position == ge::Position::kPositionVecOut) {
-        ss << tpipe.GetQue(t.que_id).FreeBuf();
+        auto tQue = tpipe.GetQue(t.que_id);
+        GE_CHK_BOOL_RET_SPECIAL_STATUS(tQue == nullptr, false, "Codegen que[%ld] not found", t.que_id);
+        ss << tQue->FreeBuf();
         freed_que.push_back(t.que_id);
       }
     }
   }
+  return true;
 }
 
 Loop::Loop(const ascir::AxisId axis) : axis_id(axis), parent(nullptr) {
@@ -3818,14 +3861,14 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       }
       GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss), "Generate loop for body failed");
       for (auto call : target_calls) {
-        call->SyncOutputs(tpipe, ss);
+        GE_CHK_BOOL_RET_STATUS(call->SyncOutputs(tpipe, ss), ge::FAILED, "Func SyncOutputs return false");
       }
       used_calls.clear();
     } else {
       if (body.call->unit == ge::ComputeUnit::kUnitNone) {
         continue;
       }
-      body.call->WaitInputs(tpipe, ss);
+      GE_CHK_BOOL_RET_STATUS(body.call->WaitInputs(tpipe, ss), ge::FAILED, "Func WaitInputs return false");
       if (!IsFindInUsedCalls(body.call)) {
         GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
       }
@@ -3854,16 +3897,18 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       }
 
       if (!IsFindInUsedCalls(body.call)) {
-        body.call->SyncOutputs(tpipe, ss);
+        GE_CHK_BOOL_RET_STATUS(body.call->SyncOutputs(tpipe, ss), ge::FAILED, "Func SyncOutputs return false");
       }
-      body.call->FreeInputs(tpipe, ss);
-      body.call->FreeUnusedOutputs(tpipe, ss);
+      GE_CHK_BOOL_RET_STATUS(body.call->FreeInputs(tpipe, ss), ge::FAILED, "Func FreeInputs return false");
+      GE_CHK_BOOL_RET_STATUS(body.call->FreeUnusedOutputs(tpipe, ss), ge::FAILED,
+                             "Func FreeUnusedOutputs return false");
       ss << std::endl;
     }
   }
 
   return ge::SUCCESS;
 }
+
 std::string Loop::GetReduceType() const {
   std::vector<std::string> reduce_map = {Max::Type, Sum::Type, Min::Type, Mean::Type, Prod::Type};
   for (auto body : this->bodys) {

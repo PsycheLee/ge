@@ -268,7 +268,7 @@ class TPipe : public Variable {
   Status AddTensor(const std::string& const_value, const ascir::TensorAttr &tensor_attr, const std::string& tensor_name = "");
   Status AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& tensor_name = "");
 
-  const TQue &GetQue(const ascir::QueId id) const;
+  const TQue *GetQue(const ascir::QueId id) const;
   const TBuf &GetBuf(const ascir::BufId id) const;
   const Tensor* GetTensor(ascir::TensorId id) const;
   Tensor* GetTensor(ascir::TensorId id);
@@ -294,6 +294,11 @@ struct Loop;
 enum class LoopType : int8_t {
   CALL = 0,
   LOOP
+};
+enum class BoolType : int8_t { 
+  FALSE = 0,
+  TRUE = 1,
+  FAILED = 2
 };
 
 struct LoopBody {
@@ -348,16 +353,16 @@ public:
 
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
   virtual Status ParseAttr(const ascir::NodeView &node);
-  std::string WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
-  std::string WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
-  void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
-  bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
-  bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
+  bool WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t, std::stringstream &ss) const;
+  bool WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t, std::stringstream &ss) const;
+  bool WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
+  BoolType WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
+  BoolType AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
   Status HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t, std::stringstream &ss, bool with_define) const;
   Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss, bool create_sync = true) const;
-  void SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
-  void FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
-  void FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
+  bool FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
+  bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
   bool IsReadOutersideWrite(ascir::AxisId &target_id);
 };
 
