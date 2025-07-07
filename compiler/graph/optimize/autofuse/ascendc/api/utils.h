@@ -1,5 +1,5 @@
 /**
-* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_UTILS_H__
-#define __ASCEND_API_UTILS_H__
+#ifndef __ASCENDC_API_UTILS_H__
+#define __ASCENDC_API_UTILS_H__
 
 #include "kernel_operator.h"
 
@@ -38,7 +38,7 @@ constexpr inline __aicore__ int64_t Floor(float num) {
     return static_cast<int64_t>(num);
   } else {
     int64_t int_num = static_cast<int64_t>(num);
-    return (static_cast<float>(int_num) - num  < epsilon) ? int_num : int_num - 1;
+    return (static_cast<float>(int_num) - num < epsilon) ? int_num : int_num - 1;
   }
 }
 
@@ -61,19 +61,15 @@ constexpr inline __aicore__ float Rational(float a, float b) {
 template <typename T>
 constexpr inline __aicore__ T Mod(T a, T b) {
   if constexpr (std::is_same<T, float>::value) {
-    ASCENDC_ASSERT(((b > 1e-6) || (b < -1e-6)), {
-      KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %f!", b);
-    });
+    ASCENDC_ASSERT(((b > 1e-6) || (b < -1e-6)), { KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %f!", b); });
     int64_t trunc_num = static_cast<int>(a / b);
     return a - trunc_num * b;
   } else {
-    ASCENDC_ASSERT(b != 0, {
-      KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %d!", b);
-    });
+    ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %d!", b); });
     return a % b;
   }
 }
-}
+}  // namespace
 namespace KernelUtils {
 static constexpr uint64_t CONST1 = 1;
 static constexpr uint64_t CONST2 = 2;
@@ -81,8 +77,8 @@ static constexpr uint64_t CONST4 = 4;
 static constexpr uint64_t CONST63 = 63;
 
 constexpr inline __aicore__ int Ceil(float num) {
-int ceil_num = (int)num;
-return num == (float)ceil_num ? ceil_num : (ceil_num + 1);
+  int ceil_num = (int)num;
+  return num == (float)ceil_num ? ceil_num : (ceil_num + 1);
 }
 
 template <typename T>
@@ -94,7 +90,6 @@ template <typename T, typename... Ts>
 constexpr inline __aicore__ T Min(const T a, const Ts... ts) {
   return a > Min(ts...) ? Min(ts...) : a;
 }
-
 
 template <typename T>
 constexpr inline __aicore__ T Max(const T a) {
@@ -111,40 +106,40 @@ constexpr inline __aicore__ T Sum(const T a, const Ts... ts) {
   return (a + ... + ts);
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint16_t BlkSize() {
   return ONE_BLK_SIZE / sizeof(DataType);
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint32_t BlkNum(uint32_t size) {
   return size / BlkSize<DataType>();
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint16_t RptSize() {
   return ONE_REPEAT_BYTE_SIZE / sizeof(DataType);
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint32_t RptNum(uint32_t size) {
   return size / RptSize<DataType>();
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint32_t MaxRptSize() {
   return MAX_REPEAT_NUM * RptSize<DataType>();
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint32_t BlkAlign(uint32_t size) {
   return (size * sizeof(DataType) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE / sizeof(DataType);
 }
 
-template<typename DataType>
+template <typename DataType>
 constexpr inline __aicore__ uint32_t BlkFloorAlign(uint32_t size) {
   if ((size * sizeof(DataType) + 1) > ONE_BLK_SIZE) {
-   return ((size * sizeof(DataType) + 1) - ONE_BLK_SIZE) / ONE_BLK_SIZE * ONE_BLK_SIZE / sizeof(DataType);
+    return ((size * sizeof(DataType) + 1) - ONE_BLK_SIZE) / ONE_BLK_SIZE * ONE_BLK_SIZE / sizeof(DataType);
   }
   return 0U;
 }
@@ -195,7 +190,6 @@ constexpr inline __aicore__ T Min(const T a, const Ts... ts) {
   return KernelUtils::Min(a, ts...);
 }
 
-
 template <typename T>
 constexpr inline __aicore__ T Max(const T a) {
   return a;
@@ -228,8 +222,9 @@ inline __aicore__ float Pow(const int base, int exponent) {
 }
 
 // 定义inf
-template <typename T, typename U> __aicore__ inline U GetScalarValueByBitCode(T bit_code) {
-  union  ScalarBitcode {
+template <typename T, typename U>
+__aicore__ inline U GetScalarValueByBitCode(T bit_code) {
+  union ScalarBitcode {
     __aicore__ ScalarBitcode() {}
     T input;
     U output;
@@ -239,7 +234,8 @@ template <typename T, typename U> __aicore__ inline U GetScalarValueByBitCode(T 
   return static_cast<U>(data.output);
 }
 
-template <typename T> constexpr __aicore__ static inline T AfInfinity() {
+template <typename T>
+constexpr __aicore__ static inline T AfInfinity() {
   static_assert(SupportType<T, half, float>(), "current data type is not support inf");
   if constexpr (std::is_same_v<T, half>) {
     return GetScalarValueByBitCode<uint16_t, T>(0x7C00U);
@@ -250,4 +246,4 @@ template <typename T> constexpr __aicore__ static inline T AfInfinity() {
   return T();
 }
 
-#endif // __ASCEND_API_UTILS_H__
+#endif  // __ASCENDC_API_UTILS_H__

@@ -7,14 +7,15 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_BITWISE_AND_H__
-#define __ASCEND_API_BITWISE_AND_H__
+#ifndef __ASCENDC_API_BITWISE_AND_H__
+#define __ASCENDC_API_BITWISE_AND_H__
 
 #include "kernel_operator.h"
 
-template<typename T>
+template <typename T>
 inline __aicore__ void BitwiseAndExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src_0,
-  const AscendC::LocalTensor<T> &src_1, const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
+                                        const AscendC::LocalTensor<T> &src_1, const uint32_t size,
+                                        LocalTensor<uint8_t> &tmp_buf) {
   if constexpr (AscendC::SupportType<T, uint16_t, int16_t>()) {
     AscendC::And(dst, src_0, src_1, size);
   } else {
@@ -24,4 +25,4 @@ inline __aicore__ void BitwiseAndExtend(const AscendC::LocalTensor<T> &dst, cons
     AscendC::And(dst_tmp, src_0_tmp, src_1_tmp, (size * sizeof(T) + sizeof(int16_t) - 1) / sizeof(int16_t));
   }
 }
-#endif // __ASCEND_API_BITWISE_AND_H__
+#endif  // __ASCENDC_API_BITWISE_AND_H__

@@ -1,6 +1,18 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_SIGN_H__
+#define __ASCENDC_API_SIGN_H__
+
 #include "kernel_operator.h"
 
-//目前只支持half/float int32/int64
+// 目前只支持half/float int32/int64
 template <typename T>
 inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
                                   const uint32_t size, AscendC::LocalTensor<uint8_t> &tmp_buf) {
@@ -12,11 +24,10 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
 
   // int32/int64 转换成float类型 再调用AscendC::Sign
 
-  uint32_t offset = tmp_buf.GetSize() / 3 / 32 * 32;
+  uint32_t offset = tmp_buf.GetSize() / 3U / 32U * 32U;
 
-  ASCENDC_ASSERT(offset > AscendC::ONE_REPEAT_BYTE_SIZE,{
-    KERNEL_LOG(KERNEL_ERROR, "sign api tmpbuf is too small, tmpbuf is %d!", tmp_buf.GetSize());
-  });
+  ASCENDC_ASSERT(offset > AscendC::ONE_REPEAT_BYTE_SIZE,
+                 { KERNEL_LOG(KERNEL_ERROR, "sign api tmpbuf is too small, tmpbuf is %d!", tmp_buf.GetSize()); });
 
   // Prepare float type tensor for src
   AscendC::LocalTensor<float> float_src = tmp_buf.template ReinterpretCast<float>();
@@ -57,5 +68,7 @@ inline __aicore__ void SignExtend(const AscendC::LocalTensor<T> &dst, const Asce
     CastExtend(float_src, src[calc_size], size - calc_size, sharedTmpBuffer);
     AscendC::Sign(float_dst, float_src, sharedTmpBuffer, size - calc_size);
     CastExtend(dst[calc_size], float_dst, size - calc_size, sharedTmpBuffer);
-    }
+  }
 }
+
+#endif  // __ASCENDC_API_SIGN_H__

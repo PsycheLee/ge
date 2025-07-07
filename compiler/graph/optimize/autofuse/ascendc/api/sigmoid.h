@@ -7,14 +7,13 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_SIGMOID_H__
-#define __ASCEND_API_SIGMOID_H__
+#ifndef __ASCENDC_API_SIGMOID_H__
+#define __ASCENDC_API_SIGMOID_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
-__aicore__ inline void CalcDenominator(const LocalTensor<T>& dst, const LocalTensor<T>& src, const uint32_t cal_cnt)
-{
+__aicore__ inline void CalcDenominator(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t cal_cnt) {
   struct UnaryRepeatParams repeatParams;
   AscendC::SetMaskCount();
   AscendC::SetVectorMask<T, MaskMode::COUNTER>(cal_cnt);
@@ -30,9 +29,8 @@ __aicore__ inline void CalcDenominator(const LocalTensor<T>& dst, const LocalTen
 }
 
 template <typename T>
-inline __aicore__ void SigmoidExtend(const LocalTensor<T>& dst, const LocalTensor<T>& src, const uint32_t cal_cnt,
-  LocalTensor<uint8_t>& tmp_buf)
-{
+inline __aicore__ void SigmoidExtend(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t cal_cnt,
+                                     LocalTensor<uint8_t> &tmp_buf) {
   uint32_t one_blk_num = KernelUtils::BlkSize<T>();
   LocalTensor<T> ones = tmp_buf.template ReinterpretCast<T>();
   Duplicate(ones, (T)1.0, one_blk_num);
@@ -69,4 +67,4 @@ inline __aicore__ void SigmoidExtend(const LocalTensor<T>& dst, const LocalTenso
     AscendC::Div(dst[calc_size], ones, dst[calc_size], div_repeat.blockNumber * one_blk_num, 1, div_repeat);
   }
 }
-#endif // __ASCEND_API_SIGMOID_H__
+#endif  // __ASCENDC_API_SIGMOID_H__

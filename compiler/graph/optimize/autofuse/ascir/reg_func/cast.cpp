@@ -17,13 +17,12 @@
 
 namespace ge {
 namespace ascir {
-std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcCastTmpSize(const ge::AscNode &node)
-{
-    Expression TmpSize = ge::Symbol(8192);
-    ge::TmpBufDesc desc = {TmpSize, -1};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-    return tmpBufDescs;
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcCastTmpSize(const ge::AscNode &node) {
+  Expression TmpSize = ge::Symbol(8192);
+  ge::TmpBufDesc desc = {TmpSize, -1};
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
+  tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+  return tmpBufDescs;
 }
-}
-}
+}  // namespace ascir
+}  // namespace ge

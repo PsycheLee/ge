@@ -7,41 +7,38 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_POW_H__
-#define __ASCEND_API_POW_H__
+#ifndef __ASCENDC_API_POW_H__
+#define __ASCENDC_API_POW_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
 inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
-                           const AscendC::LocalTensor<T> &src2, const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
-{
-    Power(dst, src1, src2, tmp_buf, calCount);
+                           const AscendC::LocalTensor<T> &src2, const uint32_t calCount,
+                           AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  Power(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
-inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1,
-                           const T &src2, const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
-{
-    Power(dst, src1, src2, tmp_buf, calCount);
+inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src1, const T &src2,
+                           const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  Power(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
-inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1,
-                           const AscendC::LocalTensor<T> &src2, const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
-{
-    Power(dst, src1, src2, tmp_buf, calCount);
+inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, const AscendC::LocalTensor<T> &src2,
+                           const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  Power(dst, src1, src2, tmp_buf, calCount);
 }
 
 template <typename T>
-inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1,
-                           const T &src2, const uint32_t calCount, AscendC::LocalTensor<uint8_t> &tmp_buf)
-{
+inline __aicore__ void Pow(const AscendC::LocalTensor<T> &dst, const T &src1, const T &src2, const uint32_t calCount,
+                           AscendC::LocalTensor<uint8_t> &tmp_buf) {
   // 把Scalar的输入1改成Tensor
-  LocalTensor<T> src1_buf = tmp_buf[0].template ReinterpretCast<T>();
+  LocalTensor<T> src1_buf = tmp_buf.template ReinterpretCast<T>();
   LocalTensor<uint8_t> left_tmp_buf = tmp_buf[ONE_BLK_SIZE].template ReinterpretCast<uint8_t>();
-  Duplicate(src1_buf[0], src1, KernelUtils::BlkSize<T>(), left_tmp_buf);
+  Duplicate(src1_buf, src1, KernelUtils::BlkSize<T>(), left_tmp_buf);
   // 调用基础API：tensor+scalar
   Power(dst, src1_buf, src2, left_tmp_buf, calCount);
 }
-#endif // __ASCEND_API_POW_H__
+#endif  // __ASCENDC_API_POW_H__

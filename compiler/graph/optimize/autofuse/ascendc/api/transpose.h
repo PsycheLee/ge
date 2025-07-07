@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_TRANSPOSE_H__
-#define __ASCEND_API_TRANSPOSE_H__
+#ifndef __ASCENDC_API_TRANSPOSE_H__
+#define __ASCENDC_API_TRANSPOSE_H__
 
 #include "kernel_operator.h"
 
@@ -58,11 +58,11 @@ struct ConfusionTransposeNLast4DTiling {
   uint32_t fourthDimCnt;
 };
 
-/*3维非尾轴转置场景，尾轴较小时，需要进行UB重拍，UB内使用DataCopy重排*/
+/* 3维非尾轴转置场景，尾轴较小时，需要进行UB重排，UB内使用DataCopy重排 */
 template <typename T>
 __aicore__ inline void ConfusionTransposeNLast3DCompute(const LocalTensor<T> &dstTensor,
                                                         const LocalTensor<T> &srcTensor,
-                                                        ConfusionTransposeNLast3DTiling &tiling) {
+                                                        const ConfusionTransposeNLast3DTiling &tiling) {
   AscendC::DataCopyParams dataCopyParams;
 
   dataCopyParams.blockCount = tiling.blockCount;
@@ -75,11 +75,11 @@ __aicore__ inline void ConfusionTransposeNLast3DCompute(const LocalTensor<T> &ds
   }
 }
 
-/*4维非尾轴转置场景，尾轴较小时，需要进行UB重拍，UB内使用DataCopy重排*/
+/* 4维非尾轴转置场景，尾轴较小时，需要进行UB重拍，UB内使用DataCopy重排*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNLast4DCompute(const LocalTensor<T> &dstTensor,
                                                         const LocalTensor<T> &srcTensor,
-                                                        ConfusionTransposeNLast4DTiling &tiling) {
+                                                        const ConfusionTransposeNLast4DTiling &tiling) {
   AscendC::DataCopyParams dataCopyParams;
 
   dataCopyParams.blockCount = tiling.blockCount;
@@ -95,10 +95,10 @@ __aicore__ inline void ConfusionTransposeNLast4DCompute(const LocalTensor<T> &ds
   }
 }
 
-/*3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   021 */
+/* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   021 */
 template <typename T>
 __aicore__ inline void ConfusionTranspose021Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                    ConfusionTranspose3DTiling &tiling) {
+                                                    const ConfusionTranspose3DTiling &tiling) {
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
 
@@ -139,10 +139,10 @@ __aicore__ inline void ConfusionTranspose021Compute(const LocalTensor<T> &dstTen
   }
 }
 
-/*3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   210 */
+/* 3维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   210 */
 template <typename T>
 __aicore__ inline void ConfusionTranspose210Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                    ConfusionTranspose3DTiling &tiling) {
+                                                    const ConfusionTranspose3DTiling &tiling) {
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
 
@@ -184,12 +184,12 @@ __aicore__ inline void ConfusionTranspose210Compute(const LocalTensor<T> &dstTen
   }
 }
 
-/*4维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   0321 */
+/* 4维尾轴转置场景，需要进行UB重拍，UB内使用TransDataTo5HD重排   0321 */
 template <typename T>
 struct AddressSetupParams {
   const LocalTensor<T> &dstTensor;
   const LocalTensor<T> &srcTensor;
-  ConfusionTranspose4DTiling &tiling;
+  const ConfusionTranspose4DTiling &tiling;
   int32_t b;
   int32_t h;
   int32_t i;
@@ -236,7 +236,7 @@ __aicore__ inline void SetupSrcAddresses(uint64_t srcLocalList[], const AddressS
 
 template <typename T>
 __aicore__ inline void ConfusionTranspose0321Compute(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                     ConfusionTranspose4DTiling &tiling) {
+                                                     const ConfusionTranspose4DTiling &tiling) {
   uint64_t dstLocalList[NCHW_CONV_ADDR_LIST_SIZE];
   uint64_t srcLocalList[NCHW_CONV_ADDR_LIST_SIZE];
 
@@ -268,49 +268,50 @@ __aicore__ inline void ConfusionTransposeNd2Nd10(const LocalTensor<T> &dstTensor
 /* scene8：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s1, s0, s2], format:"ND"} */
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd102(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                  ConfusionTransposeNLast3DTiling &tiling) {
+                                                  const ConfusionTransposeNLast3DTiling &tiling) {
   ConfusionTransposeNLast3DCompute(dstTensor, srcTensor, tiling);
 }
 
 /* scene9：{ shape:[s0,s1,s2,s3], format:"ND"} -->{ shape:[s0,s2,s1,s3], format:"ND"}*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd0213(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                   ConfusionTransposeNLast4DTiling &tiling) {
+                                                   const ConfusionTransposeNLast4DTiling &tiling) {
   ConfusionTransposeNLast4DCompute(dstTensor, srcTensor, tiling);
 }
 
 /*scene10：{ shape:[s0,s1,s2,s3], format:"ND"} -->{ shape:[s2,s1,s0,s3], format:"ND"}*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd2103(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                   ConfusionTransposeNLast4DTiling &tiling) {
+                                                   const ConfusionTransposeNLast4DTiling &tiling) {
   ConfusionTransposeNLast4DCompute(dstTensor, srcTensor, tiling);
 }
 
 /*scene11：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s0, s2, s1], format:"ND"}*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd021(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                  ConfusionTranspose3DTiling &tiling) {
+                                                  const ConfusionTranspose3DTiling &tiling) {
   ConfusionTranspose021Compute(dstTensor, srcTensor, tiling);
 }
 
 /*scene12：{ shape:[s0,s1,s2], format:"ND"} -->{ shape:[s2, s1, s0], format:"ND"}*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd210(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                  ConfusionTranspose3DTiling &tiling) {
+                                                  const ConfusionTranspose3DTiling &tiling) {
   ConfusionTranspose210Compute(dstTensor, srcTensor, tiling);
 }
 
 /*scene13：{ shape:[s0,s1,s2,s3], format:"ND"} -->{ shape:[s0,s3,s2,s1], format:"ND"}*/
 template <typename T>
 __aicore__ inline void ConfusionTransposeNd2Nd0321(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
-                                                   ConfusionTranspose4DTiling &tiling) {
+                                                   const ConfusionTranspose4DTiling &tiling) {
   ConfusionTranspose0321Compute(dstTensor, srcTensor, tiling);
 }
 
 template <typename T>
 __aicore__ inline void ConfusionTransposeImpl(const LocalTensor<T> &dstTensor, const LocalTensor<T> &srcTensor,
                                               const LocalTensor<uint8_t> &sharedTmpBuffer,
-                                              AutoFuseTransposeType transposeType, ConfusionTransposeTiling &tiling) {
+                                              AutoFuseTransposeType transposeType,
+                                              ConfusionTransposeTiling &tiling) {
   if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_ONLY) {
     ConfusionTransposeNd2Nd10(dstTensor, srcTensor, reinterpret_cast<ConfusionTransposeOnlyTiling &>(tiling));
   } else if (transposeType == AutoFuseTransposeType::TRANSPOSE_ND2ND_102) {
@@ -345,6 +346,6 @@ __aicore__ inline void ConfusionTranspose(const LocalTensor<T> &dstTensor, const
   ConfusionTransposeImpl<T>(dstTensor, srcTensor, tmpBuffer, transposeType, tiling);
 }
 
-}  // namespace autofusetranspose
+}  // namespace codegen
 
-#endif
+#endif  // __ASCENDC_API_TRANSPOSE_H__

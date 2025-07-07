@@ -80,10 +80,14 @@ bool CollectInputDtypes(const ge::AscNodePtr &node, std::vector<ge::DataType> &i
 
     switch (ir_input_type) {
       case ge::IrInputType::kIrInputRequired:
-        if (!ProcessRequiredInput(node, index, count, input_dtypes)) return false;
+        if (!ProcessRequiredInput(node, index, count, input_dtypes)) {
+          return false;
+        }
         break;
       case ge::IrInputType::kIrInputDynamic:
-        if (!ProcessDynamicInput(node, index, count, input_dtypes)) return false;
+        if (!ProcessDynamicInput(node, index, count, input_dtypes)) {
+          return false;
+        }
         break;
       default:
         PyErr_Format(PyExc_TypeError, "%s %s unsupported input type %ld at ir index %zu", op_desc->GetNamePtr(),
@@ -95,8 +99,8 @@ bool CollectInputDtypes(const ge::AscNodePtr &node, std::vector<ge::DataType> &i
   return true;
 }
 
-bool DoInference(const ge::AscNodePtr &node, InferDtypeFunc infer_func,
-                 const std::vector<ge::DataType> &input_dtypes, std::vector<ge::DataType> &output_dtyps) {
+bool DoInference(const ge::AscNodePtr &node, InferDtypeFunc infer_func, const std::vector<ge::DataType> &input_dtypes,
+                 std::vector<ge::DataType> &output_dtyps) {
   // 收集非DT_UNDEFINED的预定义输出类型
   bool for_infer = true;
   for (const auto &tensor : node->outputs()) {
@@ -167,7 +171,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   auto self = reinterpret_cast<SizeExpr::Object *>(self_pyobject);
   // asc.SizeExpr() = 1
   if (num == nullptr) {
-    auto symbol = new (std::nothrow)ge::Symbol(1);
+    auto symbol = new (std::nothrow) ge::Symbol(1);
     if (symbol == nullptr) {
       return -1;
     }
@@ -177,7 +181,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 
   // ascir.SizeExpr(const_var)
   if (PyLong_Check(num) == kPythonSuccess) {
-    auto symbol = new(std::nothrow) ge::Symbol(PyLong_AsLong(num));
+    auto symbol = new (std::nothrow) ge::Symbol(PyLong_AsLong(num));
     if (symbol == nullptr) {
       return -1;
     }
@@ -193,7 +197,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 
 int SizeExpr::Init(PyObject *self_pyobject, const ge::Expression &expr) {
   auto self = reinterpret_cast<SizeExpr::Object *>(self_pyobject);
-  auto expression = new(std::nothrow) ge::Expression(expr);
+  auto expression = new (std::nothrow) ge::Expression(expr);
   if (expression == nullptr) {
     return -1;
   }
@@ -330,9 +334,7 @@ PyMemberDef Operator::members[] = {{"name", T_OBJECT_EX, offsetof(Operator::Obje
 
 PyMethodDef Operator::methods[] = {{nullptr}};
 
-PyTypeObject Operator::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject Operator::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 void Operator::Dealloc(PyObject *self_pyobject) {
   auto self = reinterpret_cast<Operator::Object *>(self_pyobject);
@@ -571,6 +573,8 @@ PyObject *HintGraph::FromGraph(ge::AscGraph *graph) {
   graph_object->name = PyUnicode_FromString(graph->GetName().c_str());
   graph_object->graph = new ge::AscGraph(graph->GetName().c_str());
   if (graph_object->graph == nullptr) {
+    Py_DECREF(graph_object->name);
+    delete graph_object;
     return nullptr;
   }
 
@@ -661,7 +665,8 @@ PyMemberDef HintGraph::members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Ob
 
 PyMethodDef HintGraph::methods[] = {
     {"create_size", reinterpret_cast<PyCFunction>(HintGraph::CreateSize), METH_VARARGS, "Create a size variable"},
-    {"create_axis", reinterpret_cast<PyCFunction>(HintGraph::CreateAxis), METH_VARARGS | METH_KEYWORDS, "Create an axis"},
+    {"create_axis", reinterpret_cast<PyCFunction>(HintGraph::CreateAxis), METH_VARARGS | METH_KEYWORDS,
+     "Create an axis"},
     {"set_axis_map", reinterpret_cast<PyCFunction>(HintGraph::SetAxisMap), METH_VARARGS, "Set graph axismap"},
     {"get_input_num", reinterpret_cast<PyCFunction>(HintGraph::GetInputNum), METH_NOARGS, "Get graph input num"},
     {"get_output_num", reinterpret_cast<PyCFunction>(HintGraph::GetOutputNum), METH_NOARGS, "Get graph output num"},
@@ -670,9 +675,7 @@ PyMethodDef HintGraph::methods[] = {
     {"infer_dtypes", reinterpret_cast<PyCFunction>(HintGraph::InferDtype), METH_NOARGS, "Infer dtypes"},
     {nullptr}};
 
-PyTypeObject HintGraph::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject HintGraph::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
 
 /** HintComputeGraph */
@@ -728,15 +731,12 @@ PyObject *HintComputeGraph::GetName(PyObject *self_pyobject) {
 
 PyMemberDef HintComputeGraph::members[] = {{nullptr}};
 PyMethodDef HintComputeGraph::methods[] = {
-  {"get_info", reinterpret_cast<PyCFunction>(HintComputeGraph::GetInfo), METH_NOARGS, "Get compute graph info"},
-  {"get_name", reinterpret_cast<PyCFunction>(HintComputeGraph::GetName), METH_NOARGS, "Get compute graph name"},
-  {nullptr}};
+    {"get_info", reinterpret_cast<PyCFunction>(HintComputeGraph::GetInfo), METH_NOARGS, "Get compute graph info"},
+    {"get_name", reinterpret_cast<PyCFunction>(HintComputeGraph::GetName), METH_NOARGS, "Get compute graph name"},
+    {nullptr}};
 
-PyTypeObject HintComputeGraph::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject HintComputeGraph::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
-
 
 /** FusedGraph */
 namespace pyascir {
@@ -762,6 +762,7 @@ int FusedGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) 
     return -1;
   }
   auto self = reinterpret_cast<FusedGraph::Object *>(self_pyobject);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(self == nullptr, -1, "self is nullptr");
   self->graph = ge::ComGraphMakeShared<ge::ComputeGraph>(graph_name);
   if (self->graph == nullptr) {
     return -1;
@@ -770,12 +771,9 @@ int FusedGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) 
 }
 
 PyMemberDef FusedGraph::members[] = {{nullptr}};
-PyMethodDef FusedGraph::methods[] = {
-    {nullptr}};
+PyMethodDef FusedGraph::methods[] = {{nullptr}};
 
-PyTypeObject FusedGraph::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject FusedGraph::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
 
 /** ShapeInfo */
@@ -791,7 +789,7 @@ void ShapeInfo::Dealloc(PyObject *self_pyobject) {
 PyObject *ShapeInfo::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   (void)args;
   (void)kwargs;
-  ShapeInfo::Object* self = reinterpret_cast<ShapeInfo::Object *>(type->tp_alloc(type, 0));
+  ShapeInfo::Object *self = reinterpret_cast<ShapeInfo::Object *>(type->tp_alloc(type, 0));
   if (self != nullptr) {
     self->shape_info = std::map<std::string, std::string>();
   }
@@ -808,9 +806,7 @@ int ShapeInfo::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 PyMemberDef ShapeInfo::members[] = {{nullptr}};
 PyMethodDef ShapeInfo::methods[] = {{nullptr}};
 
-PyTypeObject ShapeInfo::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject ShapeInfo::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
 
 /** ScheduleResult */
@@ -845,13 +841,11 @@ PyGetSetDef ScheduleResult::GetSetters[] = {
 };
 
 PyMethodDef ScheduleResult::methods[] = {
-    {"add_schedule_group", reinterpret_cast<PyCFunction>(ScheduleResult::_add_schedule_group), METH_VARARGS | METH_KEYWORDS, nullptr},
-    {nullptr, nullptr, 0, nullptr}
-};
+    {"add_schedule_group", reinterpret_cast<PyCFunction>(ScheduleResult::_add_schedule_group),
+     METH_VARARGS | METH_KEYWORDS, nullptr},
+    {nullptr, nullptr, 0, nullptr}};
 
-PyTypeObject ScheduleResult::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject ScheduleResult::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 PyObject *ScheduleResult::FromScheduleResult(ascir::ScheduleResult &schedule_result) {
   auto object = reinterpret_cast<ScheduleResult::Object *>(ScheduleResult::New(&ScheduleResult::type, nullptr, nullptr));
@@ -942,14 +936,14 @@ PyObject *FusedScheduledResult::GetOutputNum(PyObject *self_pyobject) {
 
 PyMemberDef FusedScheduledResult::members[] = {{nullptr}};
 PyMethodDef FusedScheduledResult::methods[] = {
-    {"get_input_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetInputNum), METH_NOARGS, "Get graph input num"},
-    {"get_output_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetOutputNum), METH_NOARGS, "Get graph output num"},
+    {"get_input_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetInputNum), METH_NOARGS,
+     "Get graph input num"},
+    {"get_output_num", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetOutputNum), METH_NOARGS,
+     "Get graph output num"},
     {"get_name", reinterpret_cast<PyCFunction>(FusedScheduledResult::GetName), METH_NOARGS, "Get graph name"},
     {nullptr}};
 
-PyTypeObject FusedScheduledResult::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject FusedScheduledResult::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
 
 namespace {

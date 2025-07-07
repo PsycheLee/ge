@@ -1,20 +1,31 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_SCALAR_DIV_H__
+#define __ASCENDC_API_SCALAR_DIV_H__
+
 #include "kernel_operator.h"
 
 template <typename T, bool IS_SCALAR_LATTER = true>
-inline __aicore__ void Divs(const LocalTensor<T>& dst, const LocalTensor<T>& src, const T constant_x,
-  const uint32_t calc_cnt, LocalTensor<uint8_t>& tmp_buf)
-{
-  uint32_t calc_size = 0;
+inline __aicore__ void Divs(const LocalTensor<T> &dst, const LocalTensor<T> &src, const T constant_x,
+                            const uint32_t calc_cnt, LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t calc_size = 0U;
   uint32_t one_blk_num = KernelUtils::BlkSize<T>();
   LocalTensor<T> tmp = tmp_buf.template ReinterpretCast<T>();
   Duplicate(tmp, constant_x, one_blk_num);
-  PipeBarrier<PIPE_V>();
-  BinaryRepeatParams binary_param(1, 1, 0, 8, 8, 0);
+  AscendC::PipeBarrier<PIPE_V>();
+  BinaryRepeatParams binary_param(1U, 1U, 0U, 8U, 8U, 0U);
   if constexpr (!IS_SCALAR_LATTER) {
-    binary_param.src0BlkStride = 0;
-    binary_param.src1BlkStride = 1;
-    binary_param.src0RepStride = 0;
-    binary_param.src1RepStride = 8;
+    binary_param.src0BlkStride = 0U;
+    binary_param.src1BlkStride = 1U;
+    binary_param.src0RepStride = 0U;
+    binary_param.src1RepStride = 8U;
   }
   const uint32_t one_rpt_num = KernelUtils::RptSize<T>();
   const uint32_t repeat_times = calc_cnt / one_rpt_num;
@@ -51,3 +62,5 @@ inline __aicore__ void Divs(const LocalTensor<T>& dst, const LocalTensor<T>& src
   AscendC::SetMaskNorm();
   AscendC::ResetMask();
 }
+
+#endif  // __ASCENDC_API_SCALAR_DIV_H__

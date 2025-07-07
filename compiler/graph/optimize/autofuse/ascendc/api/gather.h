@@ -1,23 +1,21 @@
 /**
-* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
-* Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
-* Please refer to the License for details. You may not use this file except in compliance with the License.
-* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
-* INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
-* See LICENSE in the root of the software repository for the full text of the License.
-*/
-#ifndef __ASCEND_API_GATHER_H__
-#define __ASCEND_API_GATHER_H__
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_GATHER_H__
+#define __ASCENDC_API_GATHER_H__
 
 #include "kernel_operator.h"
 
 template <typename T1, typename T2>
-inline __aicore__ void GatherUbNotFullLoad(const LocalTensor<T1>& dst,
-                                           const GlobalTensor<T1>& src0,
-                                           const GlobalTensor<T2>& src1,
-                                           uint32_t vectorized_axis_size,
-                                           LocalTensor<uint8_t>& tmp_buf) {
+inline __aicore__ void GatherUbNotFullLoad(const LocalTensor<T1> &dst, const GlobalTensor<T1> &src0,
+                                           const GlobalTensor<T2> &src1, uint32_t vectorized_axis_size,
+                                           LocalTensor<uint8_t> &tmp_buf) {
   AscendC::DataCopyExtParams param_src1;
   param_src1.blockCount = 1;
   param_src1.blockLen = vectorized_axis_size * sizeof(T2);
@@ -38,10 +36,10 @@ inline __aicore__ void GatherUbNotFullLoad(const LocalTensor<T1>& dst,
 }
 
 template <typename T1, typename T2>
-inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1>& dst, const GlobalTensor<T1>& src0,
-                                        const GlobalTensor<T2>& src1, uint32_t param_last_axis_size,
+inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1> &dst, const GlobalTensor<T1> &src0,
+                                        const GlobalTensor<T2> &src1, uint32_t param_last_axis_size,
                                         uint32_t vectorized_axis_size, uint32_t param_last_axis_bytes,
-                                        uint32_t vectorized_axis_bytes, LocalTensor<uint8_t>& tmp_buf) {
+                                        uint32_t vectorized_axis_bytes, LocalTensor<uint8_t> &tmp_buf) {
   AscendC::DataCopyExtParams param_src0;
   param_src0.blockCount = 1;
   param_src0.blockLen = param_last_axis_size * sizeof(T1);
@@ -104,20 +102,17 @@ inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1>& dst, const Global
 }
 
 template <typename T1, typename T2>
-inline __aicore__ void GatherExtend(const LocalTensor<T1>& dst,
-                                    const GlobalTensor<T1>& src0,
-                                    const GlobalTensor<T2>& src1,
-                                    uint32_t param_last_axis_size,
-                                    uint32_t vectorized_axis_size,
-                                    LocalTensor<uint8_t>& tmp_buf) {
-  if (tmp_buf.GetSize() < vectorized_axis_size * sizeof(T2)) { // tmpbuffer小于向量化轴空间，param和indices都从GM取数据
+inline __aicore__ void GatherExtend(const LocalTensor<T1> &dst, const GlobalTensor<T1> &src0,
+                                    const GlobalTensor<T2> &src1, uint32_t param_last_axis_size,
+                                    uint32_t vectorized_axis_size, LocalTensor<uint8_t> &tmp_buf) {
+  if (tmp_buf.GetSize() < vectorized_axis_size * sizeof(T2)) {  // tmpbuffer小于向量化轴空间，param和indices都从GM取数据
     for (uint32_t i = 0; i < vectorized_axis_size; i++) {
       T2 index = src1.GetValue(i);
       T1 value = src0.GetValue(static_cast<uint64_t>(index));
       dst.SetValue(i, value);
     }
   } else {
-    uint32_t param_last_axis_bytes =  AscendC::AlignUp(param_last_axis_size * sizeof(T1), ONE_BLK_SIZE);;
+    uint32_t param_last_axis_bytes = AscendC::AlignUp(param_last_axis_size * sizeof(T1), ONE_BLK_SIZE);
     uint32_t vectorized_axis_bytes = AscendC::AlignUp(vectorized_axis_size * sizeof(T2), ONE_BLK_SIZE);
     uint32_t ub_full_load_bytes = 0;
     if constexpr (AscendC::IsSameType<T2, int64_t>::value) {
@@ -125,12 +120,13 @@ inline __aicore__ void GatherExtend(const LocalTensor<T1>& dst,
     } else {
       ub_full_load_bytes = param_last_axis_bytes + vectorized_axis_bytes;
     }
-    if (tmp_buf.GetSize() < ub_full_load_bytes) { // tmpbuffer大于向量化轴空间，小于param尾轴空间+向量化轴空间，indices从UB取数据
+    if (tmp_buf.GetSize() <
+        ub_full_load_bytes) {  // tmpbuffer大于向量化轴空间，小于param尾轴空间+向量化轴空间，indices从UB取数据
       GatherUbNotFullLoad(dst, src0, src1, vectorized_axis_size, tmp_buf);
-    } else { // tmpbuffer大于param尾轴空间+向量化轴空间，param和indices都从UB取数据
+    } else {  // tmpbuffer大于param尾轴空间+向量化轴空间，param和indices都从UB取数据
       GatherUbFullLoad(dst, src0, src1, param_last_axis_size, vectorized_axis_size, param_last_axis_bytes,
                        vectorized_axis_bytes, tmp_buf);
     }
   }
 }
-#endif // __ASCEND_API_GATHER_H__
+#endif  // __ASCENDC_API_GATHER_H__

@@ -7,14 +7,14 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_RECIPROCAL_H__
-#define __ASCEND_API_RECIPROCAL_H__
+#ifndef __ASCENDC_API_RECIPROCAL_H__
+#define __ASCENDC_API_RECIPROCAL_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
 inline __aicore__ void ReciprocalExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
-  const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
+                                        const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
   // Initialize ones tensor with 1.0
   LocalTensor<T> ones = tmp_buf.template ReinterpretCast<T>();
   uint32_t one_blk_num = KernelUtils::BlkSize<T>();
@@ -50,4 +50,5 @@ inline __aicore__ void ReciprocalExtend(const AscendC::LocalTensor<T> &dst, cons
     Div(dst[calc_size], ones, src[calc_size], div_repeat.blockNumber * one_blk_num, 1, div_repeat);
   }
 }
-#endif
+
+#endif  // __ASCENDC_API_RECIPROCAL_H__

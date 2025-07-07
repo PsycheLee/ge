@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_CAST_H__
-#define __ASCEND_API_CAST_H__
+#ifndef __ASCENDC_API_CAST_H__
+#define __ASCENDC_API_CAST_H__
 
 #include "kernel_operator.h"
 
@@ -88,7 +88,7 @@ inline __aicore__ void CastWithTwoTransfer(const AscendC::LocalTensor<OutT> &dst
 
 template <typename InT, typename OutT>
 inline __aicore__ void CastWithOr(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
-                                           const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
+                                  const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
   LocalTensor<int16_t> src_tmp = src.template ReinterpretCast<int16_t>();
   LocalTensor<int16_t> dst_tmp = dst.template ReinterpretCast<int16_t>();
   AscendC::Or(dst_tmp, src_tmp, src_tmp, size * sizeof(InT) / sizeof(int16_t));
@@ -97,11 +97,10 @@ inline __aicore__ void CastWithOr(const AscendC::LocalTensor<OutT> &dst, const A
 template <typename InT, typename OutT>
 inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
                                   const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
-  if constexpr (
-    (AscendC::SupportType<InT, uint32_t, int32_t>() && AscendC::SupportType<OutT, uint32_t, int32_t>()) ||
-    (AscendC::SupportType<InT, uint16_t, int16_t>() && AscendC::SupportType<OutT, uint16_t, int16_t>()) ||
-    (AscendC::SupportType<InT, uint8_t, int8_t>() && AscendC::SupportType<OutT, uint8_t, int8_t>()) ||
-    (AscendC::SupportType<InT, uint64_t, int64_t>() && AscendC::SupportType<OutT, uint64_t, int64_t>())) {
+  if constexpr ((AscendC::SupportType<InT, uint32_t, int32_t>() && AscendC::SupportType<OutT, uint32_t, int32_t>()) ||
+                (AscendC::SupportType<InT, uint16_t, int16_t>() && AscendC::SupportType<OutT, uint16_t, int16_t>()) ||
+                (AscendC::SupportType<InT, uint8_t, int8_t>() && AscendC::SupportType<OutT, uint8_t, int8_t>()) ||
+                (AscendC::SupportType<InT, uint64_t, int64_t>() && AscendC::SupportType<OutT, uint64_t, int64_t>())) {
     CastWithOr(dst, src, size, tmp_buf);
   } else if constexpr (AscendC::IsSameType<InT, uint8_t>::value && !AscendC::IsSameType<OutT, half>::value) {
     // if input type is uint8_t, first cast it to half, then cast from half to dst type
@@ -142,9 +141,8 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
   uint32_t dst_offset = 0;
   uint32_t src_offset = 0;
   for (uint32_t inner_for = 0; inner_for < repeat_throw_for_extent; inner_for++) {
-    AscendC::Cast<OutT, InT, false>(dst[dst_offset],
-                                    src[src_offset],
-                                    GetRoundMode<InT, OutT>(), last_dim, MAX_REPEAT_TIMES,
+    AscendC::Cast<OutT, InT, false>(dst[dst_offset], src[src_offset], GetRoundMode<InT, OutT>(), last_dim,
+                                    MAX_REPEAT_TIMES,
                                     {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
     dst_offset += dst_scalar;
     src_offset += src_scalar;
@@ -158,9 +156,10 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
 
 template <typename InT, typename OutT>
 inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &dst,
-                                                                 const AscendC::LocalTensor<InT> &src, const uint32_t first_dim, const uint32_t last_dim,
-                                                                 const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
-                                                                 const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
+                                              const AscendC::LocalTensor<InT> &src, const uint32_t first_dim,
+                                              const uint32_t last_dim, const uint32_t input_last_dim_stride,
+                                              const uint32_t output_last_dim_stride, const uint32_t dtype_size,
+                                              LocalTensor<uint8_t> &tmp_buf) {
   if (input_last_dim_stride == output_last_dim_stride) {
     AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), output_last_dim_stride * first_dim);
     return;
@@ -169,8 +168,7 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
   uint32_t repeat_times = first_dim;
   if (last_dim <= elem_in_one_repeat) {
     // 尾轴小于一个repeat的数据量，则将倒数第二根轴作为repeat, 其余轴作为for循环外抛
-    CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride,
-                                      last_dim);
+    CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride, last_dim);
   } else {
     uint32_t element_extent = last_dim / elem_in_one_repeat;
     uint32_t element_reminder = last_dim - element_extent * elem_in_one_repeat;
@@ -183,8 +181,8 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
       }
       if (element_reminder != 0) {
         CastExtendWithMaskMode<InT, OutT>(dst[element_extent * elem_in_one_repeat],
-                                          src[element_extent * elem_in_one_repeat], repeat_times,
-                                          input_last_dim_stride, output_last_dim_stride, element_reminder);
+                                          src[element_extent * elem_in_one_repeat], repeat_times, input_last_dim_stride,
+                                          output_last_dim_stride, element_reminder);
       }
     } else {
       for (uint32_t outer_for = 0; outer_for < repeat_times; outer_for++) {
@@ -201,8 +199,8 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
                                   const uint32_t first_dim, const uint32_t last_dim,
                                   const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                   const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
-  CastExtendWithMaskMode<InT, OutT>(dst, src, first_dim, last_dim, input_last_dim_stride,
-    output_last_dim_stride, dtype_size, tmp_buf);
+  CastExtendWithMaskMode<InT, OutT>(dst, src, first_dim, last_dim, input_last_dim_stride, output_last_dim_stride,
+                                    dtype_size, tmp_buf);
 }
 
-#endif  // __ASCEND_API_CAST_H__
+#endif  // __ASCENDC_API_CAST_H__

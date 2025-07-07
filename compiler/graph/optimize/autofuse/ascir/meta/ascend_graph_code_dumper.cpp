@@ -58,7 +58,7 @@ static const std::map<ge::DataType, std::string> ge_dtype_2_python_type = {
 };
 
 void GeneratePythonHeader(std::ofstream &output_file, const std::string &graph_type) {
-  output_file << "# Python code to construct "<< graph_type << "\n";
+  output_file << "# Python code to construct " << graph_type << "\n";
   output_file << "from autofuse.pyautofuse import ascir\n";
   output_file << "from autofuse.pyautofuse import Autofuser, AutofuserOptions\n\n";
 }
@@ -69,43 +69,59 @@ void GeneratePythonFooter(std::ofstream &output_file) {
   output_file << "tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)\n";
 }
 
-void FloatHandle(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string) {
+void FloatHandle(const AscNodeAttr *asc_node_attr, const std::string &name, std::string &value_string) {
   float value;
-  if (asc_node_attr->ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
+  GE_CHK_BOOL_EXEC(asc_node_attr != nullptr, return, "asc_node_attr is nullptr");
+  auto &ir_attr = asc_node_attr->ir_attr;
+  GE_CHK_BOOL_EXEC(ir_attr != nullptr, return, "asc_node_attr->ir_attr is nullptr");
+  if (ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
     return;
   }
   value_string = std::to_string(value);
 }
 
-void Int64Handle(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string) {
+void Int64Handle(const AscNodeAttr *asc_node_attr, const std::string &name, std::string &value_string) {
   int64_t value;
-  if (asc_node_attr->ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
+  GE_CHK_BOOL_EXEC(asc_node_attr != nullptr, return, "asc_node_attr is nullptr");
+  auto &ir_attr = asc_node_attr->ir_attr;
+  GE_CHK_BOOL_EXEC(ir_attr != nullptr, return, "asc_node_attr->ir_attr is nullptr");
+  if (ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
     return;
   }
   value_string = std::to_string(value);
 }
 
-void StringHandle(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string) {
+void StringHandle(const AscNodeAttr *asc_node_attr, const std::string &name, std::string &value_string) {
   std::string value;
-  if (asc_node_attr->ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
+  GE_CHK_BOOL_EXEC(asc_node_attr != nullptr, return, "asc_node_attr is nullptr");
+  auto &ir_attr = asc_node_attr->ir_attr;
+  GE_CHK_BOOL_EXEC(ir_attr != nullptr, return, "asc_node_attr->ir_attr is nullptr");
+  if (ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
     return;
   }
   value_string = "'" + value + "'";
 }
 
-void ExpressionHandle(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string) {
+void ExpressionHandle(const AscNodeAttr *asc_node_attr, const std::string &name, std::string &value_string) {
   ge::Expression value;
-  if (asc_node_attr->ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
+  GE_CHK_BOOL_EXEC(asc_node_attr != nullptr, return, "asc_node_attr is nullptr");
+  auto &ir_attr = asc_node_attr->ir_attr;
+  GE_CHK_BOOL_EXEC(ir_attr != nullptr, return, "asc_node_attr->ir_attr is nullptr");
+  if (ir_attr->GetAttrValue(name, value) == GRAPH_FAILED) {
     return;
   }
   value_string = value.Serialize().get();
 }
 
-using handle_ptr = void (*)(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string);
-std::unordered_map<std::string, handle_ptr> IrAttrHandleMap = {
-  {"float", FloatHandle}, {"int64_t", Int64Handle}, {"std::string", StringHandle},
-  {"ge::Expression", ExpressionHandle}
-};
+using handle_ptr = void (*)(
+    const AscNodeAttr *asc_node_attr, 
+    const std::string &name, 
+    std::string &value_string
+);
+std::unordered_map<std::string, handle_ptr> IrAttrHandleMap = {{"float", FloatHandle},
+                                                               {"int64_t", Int64Handle},
+                                                               {"std::string", StringHandle},
+                                                               {"ge::Expression", ExpressionHandle}};
 
 bool IsNodeWithIrInputs(const NodePtr &node) {
   const auto &op_desc = node->GetOpDesc();
@@ -130,7 +146,8 @@ std::string GetOutputName(const NodePtr &src_node, uint32_t idx) {
   GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_ranges));
 
   for (auto ir_output_2_range : ir_output_2_ranges) {
-    if (idx >= ir_output_2_range.second.first && idx < ir_output_2_range.second.first +  ir_output_2_range.second.second) {
+    if (idx >= ir_output_2_range.second.first &&
+        idx < ir_output_2_range.second.first + ir_output_2_range.second.second) {
       GE_ASSERT_TRUE(ir_output_2_range.first < ir_outputs.size());
       if (ir_outputs.at(ir_output_2_range.first).second == ge::IrOutputType::kIrOutputDynamic) {
         return ir_outputs.at(ir_output_2_range.first).first + "[" + std::to_string(idx - ir_output_2_range.first) + "]";
@@ -144,7 +161,8 @@ std::string GetOutputName(const NodePtr &src_node, uint32_t idx) {
   return out_name_iter->second;
 }
 
-std::string GetPythonNodeNameByOriginName(const std::string &origin_name, const std::shared_ptr<NameGenerator> &name_generator) {
+std::string GetPythonNodeNameByOriginName(const std::string &origin_name,
+                                          const std::shared_ptr<NameGenerator> &name_generator) {
   const auto &name_mapping_info = name_generator->GetNameMapping();
   const auto &iter = name_mapping_info.find(origin_name);
   if (iter == name_mapping_info.end()) {
@@ -156,8 +174,8 @@ std::string GetPythonNodeNameByOriginName(const std::string &origin_name, const 
 
 std::string GenerateDataTypeCode(ge::DataType dtype) {
   auto iter = ge_dtype_2_python_type.find(dtype);
-  GE_WARN_ASSERT(iter != ge_dtype_2_python_type.end(),
-                 "DataType [%s] is not supported by python now", TypeUtils::DataTypeToSerialString(dtype).c_str());
+  GE_WARN_ASSERT(iter != ge_dtype_2_python_type.end(), "DataType [%s] is not supported by python now",
+                 TypeUtils::DataTypeToSerialString(dtype).c_str());
   return iter->second;
 }
 
@@ -198,23 +216,18 @@ std::string GenerateAxisStrideCode(const std::vector<ge::Expression> &strides) {
   axis_strides_code += "]";
   return axis_strides_code;
 }
-}
+}  // namespace
 
-void PythonCodeDumper::GenerateInputCode(const std::string &op_name,
-                                         const std::string &input_name,
-                                         const NodePtr &src_node,
-                                         uint32_t out_idx,
-                                         std::ostream &output_file) {
+void PythonCodeDumper::GenerateInputCode(const std::string &op_name, const std::string &input_name,
+                                         const NodePtr &src_node, uint32_t out_idx, std::ostream &output_file) {
   std::string out_name = GetOutputName(src_node, out_idx);
-  output_file << op_name << "." << input_name << " = " << GetPythonNodeNameByOriginName(src_node->GetName(), name_generator_) << "."
-              << out_name << "\n";
+  output_file << op_name << "." << input_name << " = "
+              << GetPythonNodeNameByOriginName(src_node->GetName(), name_generator_) << "." << out_name << "\n";
 }
 
 Status PythonCodeDumper::GenerateDynamicInputCode(const Node::Vistor<std::pair<NodePtr, OutDataAnchorPtr>> &src_nodes,
-                                                  size_t start_index, size_t count,
-                                                  const std::string &op_name,
-                                                  const std::string &input_name,
-                                                  std::ostream &output_file) {
+                                                  size_t start_index, size_t count, const std::string &op_name,
+                                                  const std::string &input_name, std::ostream &output_file) {
   std::string dynamic_inputs_code = "[";
   for (size_t i = start_index; i < start_index + count; ++i) {
     GE_ASSERT_TRUE(i < src_nodes.size());
@@ -326,13 +339,14 @@ void PythonCodeDumper::GenerateGraphInstance(const AscGraph &asc_graph, std::ost
   output_file << "graph = ascir.HintGraph(" << "\"" << asc_graph.GetName() << "\"" << ")\n";
   for (const auto &size_var : asc_graph.GetAllSizeVar()) {
     if (!size_var->expr.IsConstExpr()) {
-      output_file << size_var->expr.Str().get() << " = graph.create_size(" << "\"" << size_var->expr.Str().get() << "\"" << ")\n";
+      output_file << size_var->expr.Str().get() << " = graph.create_size(" << "\"" << size_var->expr.Str().get() << "\""
+                  << ")\n";
     }
   }
   asis_ptrs = asc_graph.GetAllAxis();
-  for (const auto &axis: asis_ptrs) {
-    output_file << axis->name << " = " << "" << "graph.create_axis(" << "\"" << axis->name << "\"" << ", " << axis->size.Str().get()
-                << ")\n";
+  for (const auto &axis : asis_ptrs) {
+    output_file << axis->name << " = " << "" << "graph.create_axis(" << "\"" << axis->name << "\"" << ", "
+                << axis->size.Str().get() << ")\n";
   }
 }
 
@@ -342,8 +356,8 @@ Status PythonCodeDumper::GenerateTensorCode(const NodePtr &node, std::ostream &o
   GE_ASSERT_NOTNULL(op_desc);
   const auto &ir_outputs = op_desc->GetIrOutputs();
   if (ir_outputs.size() != op_desc->GetAllOutputsDescSize()) {
-    GELOGW("%s %s has output ir size %zu but has out tensor desc size %zu",
-           op_desc->GetNamePtr(), op_desc->GetTypePtr(), ir_outputs.size(), op_desc->GetAllOutputsDescSize());
+    GELOGW("%s %s has output ir size %zu but has out tensor desc size %zu", op_desc->GetNamePtr(),
+           op_desc->GetTypePtr(), ir_outputs.size(), op_desc->GetAllOutputsDescSize());
     return SUCCESS;
   }
 
@@ -431,8 +445,9 @@ void PythonCodeDumperFused::GenerateFooter(std::ofstream &output_file) const {
   GeneratePythonFooter(output_file);
 }
 
-Status PythonCodeDumperFused::GenerateDataEdgeCodeWithOutIr(const Node::Vistor<std::pair<NodePtr, OutDataAnchorPtr>> &src_nodes,
-                                                            const NodePtr &dst_node, std::ofstream &output_file) {
+Status PythonCodeDumperFused::GenerateDataEdgeCodeWithOutIr(
+    const Node::Vistor<std::pair<NodePtr, OutDataAnchorPtr>> &src_nodes, const NodePtr &dst_node,
+    std::ofstream &output_file) {
   const auto &op_desc = dst_node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   if (src_nodes.empty()) {
@@ -490,7 +505,9 @@ Status PythonCodeDumperFused::DumpAscGraphNode(const NodePtr &node, std::ofstrea
   }
   output_file << "    return graph\n";
 
-  output_file << "\n" << node_name_of_python_ << " = ascir.ops." << node->GetType() << "('" << node->GetName() << "', Get" << node_name_of_python_ << "(), graph)" << std::endl;
+  output_file << "\n"
+              << node_name_of_python_ << " = ascir.ops." << node->GetType() << "('" << node->GetName() << "', Get"
+              << node_name_of_python_ << "(), graph)" << std::endl;
 
   code_dumper_asc_graph_.node_name_of_python_ = node_name_of_python_;
   const auto &input_nodes = node->GetInDataNodesAndAnchors();
@@ -505,7 +522,7 @@ Status PythonCodeDumperFused::Dump(const ComputeGraph &graph, const std::string 
   GenerateHeader(output_file);
   GenerateGraphInstance(graph, output_file);
   auto nodes = graph.GetAllNodes();
-  for (const auto &node: nodes) {
+  for (const auto &node : nodes) {
     if (node->GetType() == "AscGraph" || node->GetType() == "AscBackend") {
       GE_ASSERT_SUCCESS(DumpAscGraphNode(node, output_file));
       continue;
@@ -523,5 +540,5 @@ Status PythonCodeDumperFused::Dump(const ComputeGraph &graph, const std::string 
   return SUCCESS;
 }
 
-}
-}
+}  // namespace ascir
+}  // namespace ge

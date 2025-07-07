@@ -1,11 +1,20 @@
-#ifndef __ASCEND_API_RSQRT_H__
-#define __ASCEND_API_RSQRT_H__
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_RSQRT_H__
+#define __ASCENDC_API_RSQRT_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
-inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src, const uint32_t size,
-                 LocalTensor<uint8_t> &tmp_buf) {
+inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<T> &src,
+                                   const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
   uint32_t offset = 0;
 
   // Initialize ones tensor with 1.0
@@ -30,7 +39,7 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
   max_repeat = max_repeat > MAX_REPEAT_NUM ? MAX_REPEAT_NUM : max_repeat;
   const int max_repeat_calc_size = max_repeat * ONE_REPEAT_BYTE_SIZE / sizeof(float);
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
-    if constexpr(std::is_same<T, float>::value) {
+    if constexpr (std::is_same<T, float>::value) {
       Sqrt(float_sqrt[0], src[calc_size], max_repeat_calc_size);
       Div(dst[calc_size], ones[0], float_sqrt[0], ONE_REPEAT_BYTE_SIZE / sizeof(float), max_repeat, div_repeat);
     } else {
@@ -74,4 +83,5 @@ inline __aicore__ void RsqrtExtend(const AscendC::LocalTensor<T> &dst, const Asc
   }
   return;
 }
-#endif
+
+#endif  // __ASCENDC_API_RSQRT_H__

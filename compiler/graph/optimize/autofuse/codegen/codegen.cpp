@@ -20,7 +20,7 @@ constexpr size_t kKernelMaxIoNum = 190U;
 const std::string kKernelTaskTypeAIVOnly = "KERNEL_TYPE_AIV_ONLY";
 const std::string kKernelTaskTypeMixAIVOneZero = "KERNEL_TYPE_MIX_AIV_1_0";
 
-std::string GetKernelTaskType(const ascir::FusedScheduledResult& schedule_results) {
+std::string GetKernelTaskType(const ascir::FusedScheduledResult &schedule_results) {
   return schedule_results.workspace_nodes.size() != 0 ? kKernelTaskTypeMixAIVOneZero : kKernelTaskTypeAIVOnly;
 }
 
@@ -28,47 +28,43 @@ std::string GetKernelTaskType(const ascir::FusedScheduledResult& schedule_result
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
-Status Codegen::Generate(const ascir::FusedScheduledResult& fused_schedule_result,
-                         CodegenResult &result) const {
+Status Codegen::Generate(const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
   // fot UT/ST shape info stub
   std::map<std::string, std::string> shape_info;
   return this->Generate(shape_info, fused_schedule_result, result);
 }
 
-Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult& fused_schedule_result,
+Status Codegen::GenerateForInductor(const ascir::FusedScheduledResult &fused_schedule_result,
                                     CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true),
-    "Codegen generate kernel failed");
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, true), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   result.tiling = GenerateTilingForInductor(fused_schedule_result);
-  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED,
-    "result.tiling(%s) is invalid", result.tiling.c_str());
+  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED, "result.tiling(%s) is invalid",
+                         result.tiling.c_str());
   return ge::SUCCESS;
 }
 
 Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
-                         const ascir::FusedScheduledResult& fused_schedule_result,
-                         CodegenResult &result) const {
-  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false),
-    "Codegen generate kernel failed");
+                         const ascir::FusedScheduledResult &fused_schedule_result, CodegenResult &result) const {
+  GE_CHK_STATUS_RET(GenerateKernel(fused_schedule_result, result.kernel, false), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(fused_schedule_result);
   result.tiling = GenerateTiling(fused_schedule_result, shape_info);
-  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED,
-    "result.tiling(%s) is invalid", result.tiling.c_str());
+  GE_CHK_BOOL_RET_STATUS(result.tiling != ascgen_utils::INVALID_TILING, ge::FAILED, "result.tiling(%s) is invalid",
+                         result.tiling.c_str());
   return ge::SUCCESS;
 }
 
-std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult& fused_schedule_result) const {
+std::string Codegen::GenerateTilingData(const ascir::FusedScheduledResult &fused_schedule_result) const {
   std::stringstream ss;
   ss << TilingData("Autofuse").Generate(fused_schedule_result);
   return ss.str();
 }
 
-std::string Codegen::GenerateTilingForInductor(const ascir::FusedScheduledResult& fused_schedule_result) const {
+std::string Codegen::GenerateTilingForInductor(const ascir::FusedScheduledResult &fused_schedule_result) const {
   return this->tiling_lib_.GenerateForInductor(fused_schedule_result);
 }
 
-std::string Codegen::GenerateTiling(const ascir::FusedScheduledResult& fused_schedule_result,
+std::string Codegen::GenerateTiling(const ascir::FusedScheduledResult &fused_schedule_result,
                                     const std::map<std::string, std::string> &shape_info) const {
   return this->tiling_lib_.Generate(fused_schedule_result, shape_info);
 }
@@ -79,7 +75,7 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
   return gen.GenInferShapeFunc(symbol_shape_str, shape_info);
 }
 
-Status Codegen::GenerateKernel(const ascir::FusedScheduledResult& fused_schedule_result, std::string &result,
+Status Codegen::GenerateKernel(const ascir::FusedScheduledResult &fused_schedule_result, std::string &result,
                                bool is_inductor) const {
   const auto io_num = fused_schedule_result.input_nodes.size() + fused_schedule_result.output_nodes.size();
   bool use_list_tensor = io_num >= kMaxUnfoldedIoNum;
@@ -88,9 +84,8 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult& fused_schedule
     GE_ASSERT_TRUE(io_num < kKernelMaxIoNum, "Too many io, io num is %zu", io_num);
   }
   std::string graph_name = ascgen_utils::GenValidName(fused_schedule_result.fused_graph_name.GetString());
-  GELOGI("kernel_name = %s, num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
-         graph_name.c_str(), fused_schedule_result.input_nodes.size(),
-         fused_schedule_result.output_nodes.size(),
+  GELOGI("kernel_name = %s, num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d", graph_name.c_str(),
+         fused_schedule_result.input_nodes.size(), fused_schedule_result.output_nodes.size(),
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
   std::string kernel_task_type = GetKernelTaskType(fused_schedule_result);
@@ -98,7 +93,7 @@ Status Codegen::GenerateKernel(const ascir::FusedScheduledResult& fused_schedule
   return Kernel::GenKernelFuncByTilingKey(fused_schedule_result, ss, result, use_list_tensor, is_inductor);
 }
 
-std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {
+std::string Codegen::GenGetKernelAndJson(const std::string &kernel_path, const std::string &json_path) const {
   // 当前只获取kernel，后续计划json也会打包起来
   (void)json_path;
   std::stringstream ss;
@@ -116,7 +111,7 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   std::streamsize kernel_file_size = kernel_file.tellg();
   kernel_file.seekg(0, std::ios::beg);
   std::vector<uint8_t> kernel_data(kernel_file_size);
-  kernel_file.read(reinterpret_cast<char*>(kernel_data.data()), kernel_file_size);
+  kernel_file.read(reinterpret_cast<char *>(kernel_data.data()), kernel_file_size);
   kernel_file.close();
 
   ss << "#include <cstdint>" << std::endl;

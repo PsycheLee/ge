@@ -126,8 +126,7 @@ uint64_t InferFuseType(const ge::AscGraph &graph) {
       {ge::ComputeType::kComputeReduce, ge::loop::FuseType::kReduction},
       {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat},
       {ge::ComputeType::kComputeTranspose, ge::loop::FuseType::kTranspose},
-      {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather}
-  };
+      {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather}};
 
   uint64_t fuse_type = (1UL << static_cast<uint64_t>(ge::loop::FuseType::kExtern));
   if (optimize::AscGraphInfoComplete::CompleteApiInfo(graph) == ge::SUCCESS) {
@@ -193,7 +192,7 @@ int ApiInfo::set(PyObject *self, PyObject *value, void *closure) {
       {"load", ge::ComputeType::kComputeLoad},           {"gather", ge::ComputeType::kComputeGather},
       {"store", ge::ComputeType::kComputeStore},         {"elemwise", ge::ComputeType::kComputeElewise},
       {"broadcast", ge::ComputeType::kComputeBroadcast}, {"reduce", ge::ComputeType::kComputeReduce},
-      {"transpose", ge::ComputeType::kComputeTranspose},  {"concat", ge::ComputeType::kComputeConcat},
+      {"transpose", ge::ComputeType::kComputeTranspose}, {"concat", ge::ComputeType::kComputeConcat},
       {"gather", ge::ComputeType::kComputeGather},
   };
 
@@ -244,9 +243,7 @@ PyGetSetDef ApiInfo::GetSetters[] = {
     {"compute_type", ApiInfo::get, ApiInfo::set, "Compute type.", nullptr}, {nullptr} /* Sentinel */
 };
 
-PyTypeObject ApiInfo::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject ApiInfo::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 class SchedInfo {
  public:
@@ -318,13 +315,10 @@ PyObject *SchedInfo::FromAscNode(ge::AscNodeAttr &node_attr) {
 }
 
 PyGetSetDef SchedInfo::GetSetters[] = {
-    {"axis", SchedInfo::get_axis, SchedInfo::set_axis, "Axis of scheduler.", nullptr},
-    {nullptr} /* Sentinel */
+    {"axis", SchedInfo::get_axis, SchedInfo::set_axis, "Axis of scheduler.", nullptr}, {nullptr} /* Sentinel */
 };
 
-PyTypeObject SchedInfo::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject SchedInfo::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 template <typename OpType>
 class IrAttr {
  public:
@@ -495,16 +489,14 @@ PyGetSetDef OpsOperatorOutput::GetSetters[] = {
     {nullptr} /* Sentinel */
 };
 
-PyTypeObject OpsOperatorOutput::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+PyTypeObject OpsOperatorOutput::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 void OpsOperatorOutput::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 
 int OpsOperatorOutput::SetDtype(PyObject *self, PyObject *value, void *closure) {
-  (void) closure;
+  (void)closure;
   auto dtype = PyLong_AsLong(value);
   auto self_ = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (self_->attr_holder == nullptr) {
@@ -516,7 +508,7 @@ int OpsOperatorOutput::SetDtype(PyObject *self, PyObject *value, void *closure) 
 }
 
 PyObject *OpsOperatorOutput::GetDtype(PyObject *self, void *closure) {
-  (void) closure;
+  (void)closure;
   auto self_ = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (self_->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -528,7 +520,7 @@ PyObject *OpsOperatorOutput::GetDtype(PyObject *self, void *closure) {
 }
 
 PyObject *OpsOperatorOutput::GetAxis(PyObject *self, void *closure) {
-  (void) closure;
+  (void)closure;
   auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -544,7 +536,7 @@ PyObject *OpsOperatorOutput::GetAxis(PyObject *self, void *closure) {
 }
 
 int OpsOperatorOutput::SetAxis(PyObject *self, PyObject *value, void *closure) {
-  (void) closure;
+  (void)closure;
   auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -568,7 +560,7 @@ int OpsOperatorOutput::SetAxis(PyObject *self, PyObject *value, void *closure) {
 }
 
 PyObject *OpsOperatorOutput::GetStrides(PyObject *self, void *closure) {
-  (void) closure;
+  (void)closure;
   auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -604,7 +596,7 @@ int OpsOperatorOutput::SetStrides(PyObject *self, PyObject *value, void *closure
 }
 
 PyObject *OpsOperatorOutput::GetRepeats(PyObject *self, void *closure) {
-  (void) closure;
+  (void)closure;
   auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -619,7 +611,7 @@ PyObject *OpsOperatorOutput::GetRepeats(PyObject *self, void *closure) {
 }
 
 int OpsOperatorOutput::SetRepeats(PyObject *self, PyObject *value, void *closure) {
-  (void) closure;
+  (void)closure;
   auto operator_output = ge::PtrToPtr<PyObject, OpsOperatorOutput::Object>(self);
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -674,6 +666,7 @@ PyMemberDef OpsOperatorOutput::CreateMember(const char *name, Py_ssize_t offset)
 struct OpsOperatorTypeObject {
  private:
   PyTypeObject pytype;
+
  public:
   std::string op_type;
   std::vector<std::pair<std::string, ge::IrInputType>> input_defs;
@@ -696,6 +689,7 @@ struct OpsOperatorTypeObject {
    */
   PyTypeObject &GetPyType();
   static OpsOperatorTypeObject &GetOpsType(PyTypeObject *type);
+
  private:
   std::vector<PyMemberDef> members;
   std::vector<PyMethodDef> methods;
@@ -761,17 +755,18 @@ class OpsOperator {
         ge::NodeUtilsEx::SetNodeToOperator(*op, node);
       } else {
         PyErr_SetString(PyExc_TypeError, "The start node requires the graph to be passed in as an input parameter.");
+        delete op;
         return -1;
       }
     }
     auto self = ge::PtrToPtr<PyObject, Object>(self_pyobject);
     self->op_base.name = PyUnicode_FromString(name_ptr);
     ge::AscendString op_type;
-    PY_ASSERT_GRAPH_SUCCESS(op->GetOpType(op_type),"Get op_type failed.");
+    PY_ASSERT_GRAPH_SUCCESS(op->GetOpType(op_type), "Get op_type failed.");
     self->op_base.type = PyUnicode_FromString(op_type.GetString());
     self->op_base.op = op;
     self->op = op;
-    self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());;
+    self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());
     for (size_t i = 0UL; i < op->GetOutputsSize(); ++i) {
       PY_ASSERT(i < ops_type.output_defs.size());
       PY_ASSERT(ops_type.output_defs[i].second != ge::kIrOutputDynamic,
@@ -1008,14 +1003,14 @@ auto GetValidatedIrAttr(PyObject *self, const char *attr_type_name) -> AttrDefTy
   return target_attr;
 }
 
-#define DEFINE_IR_ATTR_ACCESSORS(OpType, AttrType, AttrName, ValueType, CheckFunc, ConvFunc, ReverseConvFunc, \
-                                 SetMethod, GetMethod)                                                        \
-  template <>                                                                                                 \
-  PyObject *OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName>::_getter(PyObject *self, void *closure) {       \
-    (void)closure;                                                                                            \
-    auto *attr = GetValidatedIrAttr<ge::ascir_op::OpType, ge::ascir_op::OpType::AttrType>(self, #AttrType);   \
-    ValueType v;                                                                                              \
-    return attr ? (attr->GetMethod(v), ConvFunc(v)) : nullptr;                                                \
+#define DEFINE_IR_ATTR_ACCESSORS(OpType, AttrType, AttrName, ValueType, CheckFunc, ConvFunc, ReverseConvFunc,      \
+                                 SetMethod, GetMethod)                                                             \
+  template <>                                                                                                      \
+  PyObject *OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName>::_getter(PyObject *self, void *closure) {            \
+    (void)closure;                                                                                                 \
+    auto *attr = GetValidatedIrAttr<ge::ascir_op::OpType, ge::ascir_op::OpType::AttrType>(self, #AttrType);        \
+    ValueType v;                                                                                                   \
+    return attr ? (attr->GetMethod(v), ConvFunc(v)) : nullptr;                                                     \
   }                                                                                                                \
   template <>                                                                                                      \
   int OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName>::_setter(PyObject *self, PyObject *value, void *closure) { \
@@ -1034,8 +1029,8 @@ DEFINE_IR_ATTR_ACCESSORS(Output, AscOutputIrAttrDef, kIndexAttr, int64_t, PyLong
                          SetIndex, GetIndex)
 DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, kExprAttr, int64_t, PyLong_Check, PyLong_FromLong,
                          PyLong_AsLong, SetExpr, GetExpr)
-DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong,
-                         PyLong_AsLong, SetAxis, GetAxis)
+DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetAxis, GetAxis)
 
 DEFINE_IR_ATTR_ACCESSORS(
     Scalar, AscScalarIrAttrDef, kValueAttr, std::string, PyUnicode_Check,
@@ -1095,8 +1090,8 @@ struct AutoRegAttrHandle {
 template <typename OpType, auto Attr>
 struct AutoRegAttrHandle<OpType, Attr> {
   static void RegHandle(std::vector<PyGetSetDef> &getsetters) {
-    getsetters.push_back({Attr, OpsOperatorIrAttr<OpType, Attr>::_getter,
-                          OpsOperatorIrAttr<OpType, Attr>::_setter, "", nullptr});
+    getsetters.push_back(
+        {Attr, OpsOperatorIrAttr<OpType, Attr>::_getter, OpsOperatorIrAttr<OpType, Attr>::_setter, "", nullptr});
   }
 };
 // 支持后续可能出现的一个op有多个属性的情况
@@ -1228,7 +1223,8 @@ PyMethodDef UtilsMethods[] = {
     {"dump", UtilsDumpGraph, METH_VARARGS, "Dump graph"},
     {"deserialize", reinterpret_cast<PyCFunction>(pyascir::UtilsDeserialize), METH_VARARGS, "info deserialize"},
     {"duration_record", reinterpret_cast<PyCFunction>(pyascir::UtilsDurationRecord), METH_VARARGS, "duration record"},
-    {"report_durations", reinterpret_cast<PyCFunction>(pyascir::UtilsReportDurations), METH_VARARGS, "report durations"},
+    {"report_durations", reinterpret_cast<PyCFunction>(pyascir::UtilsReportDurations), METH_VARARGS,
+     "report durations"},
     {NULL}};
 }
 
@@ -1288,7 +1284,7 @@ std::vector<pyascir::OpsOperatorTypeObject> kOpsOperators = {
     REGISTERED_OPS
 #undef OP
 };
-}
+}  // namespace
 
 void pyascir_type_init() {
   using namespace pyascir;

@@ -25,7 +25,7 @@ constexpr uint32_t kAddrListSize = 16;
 Status ConcatApiCall::ParseAttr(const ascir::NodeView &node) {
   // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
   GE_ASSERT_SUCCESS(ApiCall::ParseAttr(node));
-  (void) ge::AttrUtils::GetBool(node->GetOpDesc(), "_concat_small_tail", use_concat_small_tail_api_);
+  (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_concat_small_tail", use_concat_small_tail_api_);
   node_ = node;
   return ge::SUCCESS;
 }
@@ -67,12 +67,11 @@ Status ConcatApiCall::Generate(const TPipe &tpipe, const vector<ascir::AxisId> &
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::GenConcatApiCall(const TPipe &tpipe,
-                                       const vector<std::reference_wrapper<const Tensor>> &inputs,
+Status ConcatApiCall::GenConcatApiCall(const TPipe &tpipe, const vector<std::reference_wrapper<const Tensor>> &inputs,
                                        const vector<std::reference_wrapper<const Tensor>> &outputs,
                                        string &result) const {
-  GE_CHK_BOOL_RET_STATUS((!inputs.empty()) && (!outputs.empty()),
-                         ge::FAILED, "Codegen input or output tensor is empty");
+  GE_CHK_BOOL_RET_STATUS((!inputs.empty()) && (!outputs.empty()), ge::FAILED,
+                         "Codegen input or output tensor is empty");
   const auto &x0 = inputs[0].get();
   const auto &y = outputs[0].get();
   size_t concat_dim;
@@ -97,35 +96,26 @@ Status ConcatApiCall::GenConcatApiCall(const TPipe &tpipe,
       GenConcatTilingForAllAligned(concat_tiling, tpipe.tiler, ss);
       GenSrcTensors(inputs, dtype_name, ss);
       ss << "ConcatAllAligned<" << dtype_name << ", " << inputs.size() << ">("
-         << tpipe.tiler.ActualSize(concat_tiling.total_rows_expr)
-         << ", " << "concat_tiling"
-         << ", " << y
-         << ", " << "concat_src_tensors"
+         << tpipe.tiler.ActualSize(concat_tiling.total_rows_expr) << ", " << "concat_tiling"
+         << ", " << y << ", " << "concat_src_tensors"
          << ");" << std::endl;
     } else {
       // 生成concat dim
       ss << "uint32_t concat_dim = " << concat_dim << ";" << std::endl;
       GenConcatParams(inputs, y, tpipe.tiler, dtype_name, ss);
-      ss << "ConcatExtend<"
-         << dtype_name
-         << ", " << y.vectorized_axis.size() << ", "
-         << std::to_string(inputs.size())
-         << ">(dst_params, srcs_params, concat_dim, "
-         << tpipe.tmp_buf
-         << ");" << std::endl;
+      ss << "ConcatExtend<" << dtype_name << ", " << y.vectorized_axis.size() << ", " << std::to_string(inputs.size())
+         << ">(dst_params, srcs_params, concat_dim, " << tpipe.tmp_buf << ");" << std::endl;
     }
   }
   result = ss.str();
   return ge::SUCCESS;
 }
 
-void ConcatApiCall::GenConcatParams(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                                    const Tensor &y,
-                                    const Tiler &tiler,
-                                    const string &dtype_name,
-                                    std::stringstream &ss) {
+void ConcatApiCall::GenConcatParams(const std::vector<std::reference_wrapper<const Tensor>> &inputs, const Tensor &y,
+                                    const Tiler &tiler, const string &dtype_name, std::stringstream &ss) {
   ss << "const ConcatParams<" + dtype_name + ", " << y.vectorized_axis.size() << ">"
-     << " dst_params = {" << std::endl << ".shape  = {";
+     << " dst_params = {" << std::endl
+     << ".shape  = {";
   for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
     auto pos = y.vectorized_axis_pos[i];
     ss << tiler.Size(y.axis_size[pos], true);
@@ -141,14 +131,11 @@ void ConcatApiCall::GenConcatParams(const std::vector<std::reference_wrapper<con
     }
   }
 
-  ss << "}," << std::endl << ".tensor = &" << y << "," << std::endl
-     << "};" << std::endl;
+  ss << "}," << std::endl << ".tensor = &" << y << "," << std::endl << "};" << std::endl;
 
   // 生成concat输入参数
   ss << "const ConcatParams<" + dtype_name + ", " << y.vectorized_axis.size() << "> srcs_params["
-     << std::to_string(inputs.size())
-     << "] = {"
-     << std::endl;
+     << std::to_string(inputs.size()) << "] = {" << std::endl;
 
   for (auto &input : inputs) {
     const auto &x = input.get();
@@ -167,26 +154,22 @@ void ConcatApiCall::GenConcatParams(const std::vector<std::reference_wrapper<con
         ss << ", ";
       }
     }
-    ss << "}," << std::endl << ".tensor = &" << x << "," << std::endl
-       << "}," << std::endl;
+    ss << "}," << std::endl << ".tensor = &" << x << "," << std::endl << "}," << std::endl;
   }
   ss << "};" << std::endl;
 }
 
 Status ConcatApiCall::ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &concat_dim) {
-  GELOGD("x0_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s",
-         x0.name.c_str(),
+  GELOGD("x0_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", x0.name.c_str(),
          VectorToStr(x0.axis).c_str(), VectorToStr(x0.axis_size).c_str(), VectorToStr(x0.axis_strides).c_str(),
          VectorToStr(x0.vectorized_axis).c_str(), VectorToStr(x0.vectorized_axis_pos).c_str(),
          VectorToStr(x0.vectorized_strides).c_str());
-  GELOGD("y_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s",
-         y.name.c_str(),
+  GELOGD("y_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", y.name.c_str(),
          VectorToStr(y.axis).c_str(), VectorToStr(y.axis_size).c_str(), VectorToStr(y.axis_strides).c_str(),
          VectorToStr(y.vectorized_axis).c_str(), VectorToStr(y.vectorized_axis_pos).c_str(),
          VectorToStr(y.vectorized_strides).c_str());
 
-  GE_CHK_BOOL_RET_STATUS(x0.vectorized_axis.size() == y.vectorized_axis.size(),
-                         ge::FAILED,
+  GE_CHK_BOOL_RET_STATUS(x0.vectorized_axis.size() == y.vectorized_axis.size(), ge::FAILED,
                          "Codegen concat input output vectorized axis not equal");
   // 遍历向量化轴, 确定concat轴
   bool find_concat_dim = false;
@@ -203,10 +186,8 @@ Status ConcatApiCall::ParseConcatDim(const Tensor &x0, const Tensor &y, size_t &
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::InitializeTiling(size_t concat_dim,
-                                       const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                       const Tensor &y,
-                                       ConcatApiCall::ConcatTiling &tiling) {
+Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                       const Tensor &y, ConcatApiCall::ConcatTiling &tiling) {
   auto data_type_size = ge::GetSizeByDataType(y.dtype);
   GE_ASSERT_TRUE(data_type_size > 0);
   tiling.data_type_size = static_cast<uint32_t>(data_type_size);
@@ -235,10 +216,8 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim,
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::CalcTiling(size_t concat_dim,
-                                 const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                 const Tensor &y,
-                                 ConcatApiCall::ConcatTiling &tiling) const {
+Status ConcatApiCall::CalcTiling(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                 const Tensor &y, ConcatApiCall::ConcatTiling &tiling) const {
   const uint32_t kScaleToB16 = tiling.data_type_size / sizeof(uint16_t);
   const uint32_t kEltNumPerBlock = kAddrListSize * kDataBlockSize / tiling.data_type_size;
 
@@ -256,11 +235,9 @@ Status ConcatApiCall::CalcTiling(size_t concat_dim,
   }
 
   tiling.dst_row_num_unit = tiling.dst_dim_size * kScaleToB16;
-  tiling.max_repeat_times =
-      (tiling.tmp_buf_size >> 10U) / (tiling.dst_dim_size / tiling.gcd);
+  tiling.max_repeat_times = (tiling.tmp_buf_size >> 10U) / (tiling.dst_dim_size / tiling.gcd);
   // 非尾块, 每次loop的结果元素个数
-  tiling.max_element_num =
-      tiling.max_repeat_times * (tiling.dst_dim_size / tiling.gcd) * kEltNumPerBlock;
+  tiling.max_element_num = tiling.max_repeat_times * (tiling.dst_dim_size / tiling.gcd) * kEltNumPerBlock;
   // 非尾块, 每次loop的原始行数
   tiling.max_orig_row_num = tiling.max_element_num / tiling.dst_dim_size;
   tiling.first_copy_repeat_times = tiling.max_repeat_times * kAddrListSize / kScaleToB16 / tiling.gcd;
@@ -268,15 +245,12 @@ Status ConcatApiCall::CalcTiling(size_t concat_dim,
   tiling.per_repeat_size = (tiling.dst_dim_size / tiling.gcd) * kEltNumPerBlock;
   CalcTilingForInputs(concat_dim, inputs, kEltNumPerBlock, tiling);
   GELOGI("ConcatTiling: gcd=%u, tmp_buf_size=%u, max_repeat_times=%u, max_element_num=%u, max_orig_row_num=%u",
-         tiling.gcd, tiling.tmp_buf_size, tiling.max_repeat_times, tiling.max_element_num,
-         tiling.max_orig_row_num);
+         tiling.gcd, tiling.tmp_buf_size, tiling.max_repeat_times, tiling.max_element_num, tiling.max_orig_row_num);
   return ge::SUCCESS;
 }
 
-Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
-                                          const vector<std::reference_wrapper<const Tensor>> &inputs,
-                                          size_t block_size,
-                                          ConcatApiCall::ConcatTiling &concat_tiling) {
+Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim, const vector<std::reference_wrapper<const Tensor>> &inputs,
+                                          size_t block_size, ConcatApiCall::ConcatTiling &concat_tiling) {
   uint32_t buffer_offset = 0;
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
     auto &x = inputs[input_index].get();
@@ -299,10 +273,8 @@ Status ConcatApiCall::CalcTilingForInputs(size_t concat_dim,
         (concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[input_index] / concat_tiling.gcd) * block_size);
     concat_tiling.any_padded = (concat_tiling.any_padded || concat_tiling.is_padded[input_index]);
     GE_CHK_BOOL_ONLY_LOG(concat_tiling.is_padded[input_index],
-                         "Input[%zu] tensor is not continuous, axes = %s, strides = %s",
-                         input_index,
-                         VectorToStr(x.vectorized_axis).c_str(),
-                         VectorToStr(x.vectorized_strides).c_str());
+                         "Input[%zu] tensor is not continuous, axes = %s, strides = %s", input_index,
+                         VectorToStr(x.vectorized_axis).c_str(), VectorToStr(x.vectorized_strides).c_str());
   }
   return ge::SUCCESS;
 }
@@ -344,10 +316,8 @@ void ConcatApiCall::DefineConcatTiling(const ConcatApiCall::ConcatTiling &tiling
   ss << "};" << std::endl;
 }
 
-void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling,
-                                        const std::string &dtype_name,
-                                        const Tiler &tiler,
-                                        std::stringstream &ss) {
+void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling, const std::string &dtype_name,
+                                        const Tiler &tiler, std::stringstream &ss) {
   size_t index = 0;
   std::set<int64_t> concat_axis_sizes;
   bool any_padded = false;
@@ -372,8 +342,7 @@ void ConcatApiCall::DefineConcatContext(ConcatApiCall::ConcatTiling &tiling,
   ss << "concat_context.input_list = &input_list;" << std::endl;
 }
 
-void ConcatApiCall::DefineInputList(const ConcatTiling &tiling,
-                                    const std::string &dtype_name,
+void ConcatApiCall::DefineInputList(const ConcatTiling &tiling, const std::string &dtype_name,
                                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                     std::stringstream &ss) {
   ss << "ConcatInputList<" << dtype_name << ", " << inputs.size() << "> input_list {" << std::endl;
@@ -401,8 +370,8 @@ Status ConcatApiCall::ResolveAlignment(ConcatApiCall::ConcatTiling &tiling) {
     auto size = ge::Symbol(tiling.data_type_size) * tiling.src_col_sizes[index];
     if (ge::sym::Mod(size, ge::Symbol(kDataBlockSize)) != ge::ops::Zero) {
       tiling.all_aligned = false;
-      GELOGI("input[%zu] size = %s, is not aligned",
-             index, ge::SymbolicUtils::ToString(tiling.src_col_sizes[index]).c_str());
+      GELOGI("input[%zu] size = %s, is not aligned", index,
+             ge::SymbolicUtils::ToString(tiling.src_col_sizes[index]).c_str());
       return ge::SUCCESS;
     }
     if (tiling.src_col_sizes[index].IsConstExpr()) {
@@ -416,8 +385,7 @@ Status ConcatApiCall::ResolveAlignment(ConcatApiCall::ConcatTiling &tiling) {
   return ge::SUCCESS;
 }
 
-void ConcatApiCall::GenConcatTilingForAllAligned(const ConcatApiCall::ConcatTiling &tiling,
-                                                 const Tiler &tiler,
+void ConcatApiCall::GenConcatTilingForAllAligned(const ConcatApiCall::ConcatTiling &tiling, const Tiler &tiler,
                                                  std::stringstream &ss) {
   const auto qualifier = tiling.all_static ? "constexpr " : "const ";
   ss << qualifier;
@@ -437,8 +405,7 @@ void ConcatApiCall::GenConcatTilingForAllAligned(const ConcatApiCall::ConcatTili
 }
 
 void ConcatApiCall::GenSrcTensors(const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                                  const std::string &dtype_name,
-                                  std::stringstream &ss) {
+                                  const std::string &dtype_name, std::stringstream &ss) {
   ss << "LocalTensor<" << dtype_name << "> concat_src_tensors[] { ";
   for (auto &input : inputs) {
     const auto &x = input.get();

@@ -17,9 +17,8 @@
 
 namespace ge {
 namespace ascir {
-std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcClipByValueTmpSize(const ge::AscNode &node)
-{
-    return CalcDefaultTmpSize(node);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcClipByValueTmpSize(const ge::AscNode &node) {
+  return CalcDefaultTmpSize(node);
 }
-}
-}
+}  // namespace ascir
+}  // namespace ge

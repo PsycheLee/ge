@@ -34,30 +34,55 @@ constexpr size_t Axis_2 = 2U;
 constexpr size_t Axis_3 = 3U;
 
 bool inline IsTranposeType10(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_2) && (output_vectorized_axis[Axis_0] == Axis_1) && (output_vectorized_axis[Axis_1] == Axis_0)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_2) && (output_vectorized_axis[Axis_0] == Axis_1) &&
+           (output_vectorized_axis[Axis_1] == Axis_0))
+              ? true
+              : false);
 }
 
 bool inline IsTranposeType102(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_1) && (output_vectorized_axis[Axis_1] == Axis_0) && (output_vectorized_axis[Axis_2] == Axis_2)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_1) &&
+           (output_vectorized_axis[Axis_1] == Axis_0) && (output_vectorized_axis[Axis_2] == Axis_2))
+              ? true
+              : false);
 }
 bool inline IsTranposeType021(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_0) && (output_vectorized_axis[Axis_1] == Axis_2) && (output_vectorized_axis[Axis_2] == Axis_1)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_0) &&
+           (output_vectorized_axis[Axis_1] == Axis_2) && (output_vectorized_axis[Axis_2] == Axis_1))
+              ? true
+              : false);
 }
 
 bool inline IsTranposeType210(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_2) && (output_vectorized_axis[Axis_1] == Axis_1) && (output_vectorized_axis[Axis_2] == Axis_0)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_3) && (output_vectorized_axis[Axis_0] == Axis_2) &&
+           (output_vectorized_axis[Axis_1] == Axis_1) && (output_vectorized_axis[Axis_2] == Axis_0))
+              ? true
+              : false);
 }
 bool inline IsTranposeType0213(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_0) && (output_vectorized_axis[Axis_1] == Axis_2) && (output_vectorized_axis[Axis_2] == Axis_1) && (output_vectorized_axis[Axis_3] == Axis_3)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_0) &&
+           (output_vectorized_axis[Axis_1] == Axis_2) && (output_vectorized_axis[Axis_2] == Axis_1) &&
+           (output_vectorized_axis[Axis_3] == Axis_3))
+              ? true
+              : false);
 }
 bool inline IsTranposeType2103(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_2) && (output_vectorized_axis[Axis_1] == Axis_1) && (output_vectorized_axis[Axis_2] == Axis_0) && (output_vectorized_axis[Axis_3] == Axis_3)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_2) &&
+           (output_vectorized_axis[Axis_1] == Axis_1) && (output_vectorized_axis[Axis_2] == Axis_0) &&
+           (output_vectorized_axis[Axis_3] == Axis_3))
+              ? true
+              : false);
 }
 bool inline IsTranposeType0321(std::vector<uint32_t> &output_vectorized_axis) {
-    return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_0) && (output_vectorized_axis[Axis_1] == Axis_3) && (output_vectorized_axis[Axis_2] == Axis_2) && (output_vectorized_axis[Axis_3] == Axis_1)) ? true : false);
+  return (((output_vectorized_axis.size() == Dim_Num_4) && (output_vectorized_axis[Axis_0] == Axis_0) &&
+           (output_vectorized_axis[Axis_1] == Axis_3) && (output_vectorized_axis[Axis_2] == Axis_2) &&
+           (output_vectorized_axis[Axis_3] == Axis_1))
+              ? true
+              : false);
 }
 
-Status TransposeApiCall::CodeGenGetTransposeType(const Tensor &inputs, const Tensor &outputs, AutoFuseTransposeType &transpose_type) const {
+Status TransposeApiCall::CodeGenGetTransposeType(const Tensor &inputs, const Tensor &outputs,
+                                                 AutoFuseTransposeType &transpose_type) const {
   std::vector<uint32_t> output_vectorized_axis;
   /* 在输入tensor的axis中搜索输出的axis索引，生成对应的permute向量 */
   for (auto output_axis : outputs.vectorized_axis) {
@@ -81,20 +106,23 @@ Status TransposeApiCall::CodeGenGetTransposeType(const Tensor &inputs, const Ten
       oss << output_vectorized_axis[i];
     }
     GELOGE(ge::FAILED, "Transpose convert permute to transposetype failed, sizes = %d, %d_%d_%d_%d\n",
-           output_vectorized_axis.size(), output_vectorized_axis[Axis_0], output_vectorized_axis[Axis_1], output_vectorized_axis[Axis_2], output_vectorized_axis[Axis_3]);
+           output_vectorized_axis.size(), output_vectorized_axis[Axis_0], output_vectorized_axis[Axis_1],
+           output_vectorized_axis[Axis_2], output_vectorized_axis[Axis_3]);
     return ge::FAILED;
   }
   return ge::SUCCESS;
 }
 
 Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  std::string &result) const {
   auto x = inputs[0].get();
   auto y = outputs[0].get();
 
   std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed", static_cast<int32_t>(y.dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+                    static_cast<int32_t>(y.dtype));
   GELOGI("Tensor::DtypeName(y.dtype) == %s", dtype_name.c_str());
 
   /* 将permute转化为transposeType */
@@ -103,60 +131,62 @@ Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   /* 计算transposeType */
   AutoFuseTransposeType transpose_type;
   GE_ASSERT_SUCCESS(CodeGenGetTransposeType(x, y, transpose_type));
-  std::vector<std::string> transTypeValue = {"TRANSPOSE_ND2ND_ONLY", "TRANSPOSE_ND2ND_102", "TRANSPOSE_ND2ND_0213", "TRANSPOSE_ND2ND_2103", "TRANSPOSE_ND2ND_021", "TRANSPOSE_ND2ND_210", "TRANSPOSE_ND2ND_0321", "TRANSPOSE_INVALID"};
+  std::vector<std::string> transTypeValue = {"TRANSPOSE_ND2ND_ONLY", "TRANSPOSE_ND2ND_102", "TRANSPOSE_ND2ND_0213",
+                                             "TRANSPOSE_ND2ND_2103", "TRANSPOSE_ND2ND_021", "TRANSPOSE_ND2ND_210",
+                                             "TRANSPOSE_ND2ND_0321", "TRANSPOSE_INVALID"};
   GE_ASSERT_TRUE((uint8_t)transpose_type < transTypeValue.size());
-  ss << "AutoFuseTransposeType transposeType = AutoFuseTransposeType::" << transTypeValue[(uint8_t)transpose_type] << ";" << std::endl;
+  ss << "AutoFuseTransposeType transposeType = AutoFuseTransposeType::" << transTypeValue[(uint8_t)transpose_type]
+     << ";" << std::endl;
 
   /* 获取TilingData */
   uint32_t tiling_case_id = tpipe.tiler.GetTilingCaseId();
-  std::string apiTilingDataString = "t."+ this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
-  ss << "ConfusionTransposeTiling apiTilingData = " << apiTilingDataString <<";" << std::endl;
-  ss << "codegen::ConfusionTranspose<" << dtype_name << ">" << "("
-     << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-     << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-          << "transposeType, apiTilingData);" << std::endl;
+  std::string apiTilingDataString = "t." + this->api_tiling_data_field + "_" + std::to_string(tiling_case_id);
+  ss << "ConfusionTransposeTiling apiTilingData = " << apiTilingDataString << ";" << std::endl;
+  ss << "codegen::ConfusionTranspose<" << dtype_name << ">" << "(" << y << "["
+     << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
+     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+     << "transposeType, apiTilingData);" << std::endl;
 
   result = ss.str();
   return ge::SUCCESS;
 }
 
-
 Status TransposeApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  std::string &result) const {
-    std::vector<reference_wrapper<const Tensor>> input_tensors;
-    for (const auto& in: this->inputs) {
-      auto tensor_ptr = tpipe.GetTensor(in->id);
-      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-      input_tensors.emplace_back(*tensor_ptr);
-    }
+                                  std::string &result) const {
+  std::vector<reference_wrapper<const Tensor>> input_tensors;
+  for (const auto &in : this->inputs) {
+    auto tensor_ptr = tpipe.GetTensor(in->id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    input_tensors.emplace_back(*tensor_ptr);
+  }
 
-    std::vector<reference_wrapper<const Tensor>> output_tensors;
-    for (const auto& out: this->outputs) {
-      auto tensor_ptr = tpipe.GetTensor(out.id);
-      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-      output_tensors.emplace_back(*tensor_ptr);
-    }
+  std::vector<reference_wrapper<const Tensor>> output_tensors;
+  for (const auto &out : this->outputs) {
+    auto tensor_ptr = tpipe.GetTensor(out.id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
+  }
 
-    stringstream ss;
-    // apicall pre process
-    std::string pre_result;
-    GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-                      "Codegen generate API call pre_p failed");
-    ss << pre_result;
+  stringstream ss;
+  // apicall pre process
+  std::string pre_result;
+  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
+                    "Codegen generate API call pre_p failed");
+  ss << pre_result;
 
-    std::string local_result;
-    GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
-                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
-    ss << local_result;
+  std::string local_result;
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
+  ss << local_result;
 
-    // apicall post precess
-    std::string post_result;
-    GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-                      "Codegen generate API call post_p failed");
-    ss << post_result;
+  // apicall post precess
+  std::string post_result;
+  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
+                    "Codegen generate API call post_p failed");
+  ss << post_result;
 
-    result = ss.str();
-    return ge::SUCCESS;
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 Status TransposeApiCall::ParseAttr(const ascir::NodeView &node) {
@@ -165,12 +195,10 @@ Status TransposeApiCall::ParseAttr(const ascir::NodeView &node) {
 
   /* 只有非Transpose节点才异常，当前处理位于Tranpose节点下，无需判断异常 */
   GE_ASSERT_SUCCESS(GetApiTilingFieldName(node, this->api_tiling_data_field));
-  GELOGD("TilingData解析成功，device_type:%s, host_type:%s,  name:%s\n",
-         this->device_api_tiling_data_type.c_str(),
-         this->host_api_tiling_data_type.c_str(),
-         this->api_tiling_data_field.c_str());
+  GELOGD("TilingData解析成功，device_type:%s, host_type:%s,  name:%s\n", this->device_api_tiling_data_type.c_str(),
+         this->host_api_tiling_data_type.c_str(), this->api_tiling_data_field.c_str());
   return ge::SUCCESS;
 }
 
 REGISTER_API_CALL_INFO(Transpose, TransposeApiCall, Transpose);
-}
+}  // namespace codegen

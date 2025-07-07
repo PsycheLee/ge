@@ -476,6 +476,7 @@ int CodeGen::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)args;
   auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
   auto options = new codegen::CodegenOptions();
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(options == nullptr, -1 ,"self is nullptr");
 
   if (kwds != nullptr) {
     PyObject *tiling_lib_path_kwarg = PyDict_GetItemString(kwds, "tiling_lib_path");

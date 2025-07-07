@@ -24,8 +24,9 @@ using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
 Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                                  const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                                  std::string &result) const {
   size_t x1_idx = 0;
   size_t x2_idx = 1;
 
@@ -38,39 +39,35 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
   if (is_scalar_scene && (this->api_name_ != "BitwiseAndExtend" && this->api_name_ != "FloorDivExtend")) {
     std::string dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name),
-      "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
-    std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
-    ss << this->api_name_ << "ScalarExtend(" << y<< "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-     << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-     << x2_scalar << ", "
-     << x1.actual_size << ", "
-     << tpipe.tmp_buf
-     <<");"<< std::endl;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
+                      static_cast<int32_t>(x2.dtype));
+    std::string x2_scalar =
+        x2.need_gen_get_value_of_ub_scalar ? ("(" + dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
+    ss << this->api_name_ << "ScalarExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+       << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2_scalar << ", "
+       << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
   } else {
-    ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-     << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-     << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-     << x1.actual_size << ", "
-     << tpipe.tmp_buf
-     <<");"<< std::endl;
+    ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
+       << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2 << "["
+       << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], " << x1.actual_size << ", " << tpipe.tmp_buf
+       << ");" << std::endl;
   }
 
   result = ss.str();
   return ge::SUCCESS;
 }
 
-
-Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
+Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                                  std::string &result) const {
   std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (const auto& in : this->inputs) {
+  for (const auto &in : this->inputs) {
     auto tensor_ptr = tpipe.GetTensor(in->id);
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
     input_tensors.emplace_back(*tensor_ptr);
   }
 
   std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (const auto& out : this->outputs) {
+  for (const auto &out : this->outputs) {
     auto tensor_ptr = tpipe.GetTensor(out.id);
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
     output_tensors.emplace_back(*tensor_ptr);
@@ -80,18 +77,18 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   // apicall pre process
   std::string pre_result;
   GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-    "Codegen generate API call pre_p failed");
+                    "Codegen generate API call pre_p failed");
   ss << pre_result;
 
   std::string local_result;
-  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors,local_result),
-                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
   ss << local_result;
 
   // apicall post process
   std::string post_result;
   GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-    "Codegen generate API call post_p failed");
+                    "Codegen generate API call post_p failed");
   ss << post_result;
 
   result = ss.str();
@@ -102,4 +99,4 @@ REGISTER_API_CALL_INFO(LogicalOr, BinaryTmpApiCall, LogicalOr);
 REGISTER_API_CALL_INFO(LogicalAnd, BinaryTmpApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(BitwiseAnd, BinaryTmpApiCall, BitwiseAndExtend);
 REGISTER_API_CALL_INFO(FloorDiv, BinaryTmpApiCall, FloorDivExtend);
-}
+}  // namespace codegen

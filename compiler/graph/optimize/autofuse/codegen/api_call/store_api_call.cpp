@@ -1,5 +1,5 @@
 /* Copyright (c) 2025 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
+ * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
@@ -16,7 +16,7 @@ namespace codegen {
 Status StoreApiCall::ParseAttr(const ascir::NodeView &node) {
   // 存在多个Store写同一个Tensor不同offset的场景, repeats用当前Store节点的
   repeats_ = node->outputs[0U].attr.repeats;
-  (void) node->attr.ir_attr->GetAttrValue("offset", api_attr.offset);
+  (void)node->attr.ir_attr->GetAttrValue("offset", api_attr.offset);
   return ge::SUCCESS;
 }
 

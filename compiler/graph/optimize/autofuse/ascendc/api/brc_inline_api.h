@@ -7,22 +7,22 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_BRC_INLINE_API_H__
-#define __ASCEND_API_BRC_INLINE_API_H__
+#ifndef __ASCENDC_API_BRC_INLINE_API_H__
+#define __ASCENDC_API_BRC_INLINE_API_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
 inline __aicore__ void BinaryBrcInlineApiWithTwoVectorizedAxis(
-  LocalTensor<T>& dstLocal, LocalTensor<T>& src0Local, LocalTensor<T>& src1Local,
-  const std::vector<int64_t>& shape,  // 输出的两个向量化轴的repeate.由于都是对齐的，直接取repeate
-  const uint8_t is_input0_block_brc,  // index0是否支持广播
-  const uint8_t is_input1_block_brc,  // index1是否支持广播
-  const int64_t first_axis_v_stride,  // 首轴v_stride
-  const int64_t dtype_size,
-  void (*FUNC1)(const LocalTensor<T>&, const LocalTensor<T>&, const LocalTensor<T>&, const int32_t&),
-  void (*FUNC2)(const LocalTensor<T>&, const LocalTensor<T>&, const LocalTensor<T>&, uint64_t, const uint8_t, const BinaryRepeatParams&)
-){
+    LocalTensor<T> &dstLocal, LocalTensor<T> &src0Local, LocalTensor<T> &src1Local,
+    const std::vector<int64_t> &shape,  // 输出的两个向量化轴的repeate.由于都是对齐的，直接取repeate
+    const uint8_t is_input0_block_brc,  // index0是否支持广播
+    const uint8_t is_input1_block_brc,  // index1是否支持广播
+    const int64_t first_axis_v_stride,  // 首轴v_stride
+    const int64_t dtype_size,
+    void (*FUNC1)(const LocalTensor<T> &, const LocalTensor<T> &, const LocalTensor<T> &, const int32_t &),
+    void (*FUNC2)(const LocalTensor<T> &, const LocalTensor<T> &, const LocalTensor<T> &, uint64_t, const uint8_t,
+                  const BinaryRepeatParams &)) {
   int64_t element = shape[1];
   int64_t block = shape[0];
   int64_t elem_in_one_repeat = 256 / dtype_size;
@@ -32,10 +32,10 @@ inline __aicore__ void BinaryBrcInlineApiWithTwoVectorizedAxis(
   if (cut_quotient >= block) {
     // 将block层外抛作为for循环，原有的element整体使用counter模式
     for (int64_t outer_for = 0; outer_for < block; outer_for++) {
-        FUNC1(dstLocal[outer_for * first_axis_v_stride], src0Local[outer_for * first_axis_v_stride * is_input0_block_brc],
-              src1Local[outer_for * first_axis_v_stride * is_input1_block_brc], element);
+      FUNC1(dstLocal[outer_for * first_axis_v_stride], src0Local[outer_for * first_axis_v_stride * is_input0_block_brc],
+            src1Local[outer_for * first_axis_v_stride * is_input1_block_brc], element);
     }
-    return ;
+    return;
   }
   // 切分系数小于for循环长度， 则将for循环作为repeat层，将切分系数外抛作为for循环
   uint8_t dst_block_stride = 1;
@@ -46,31 +46,31 @@ inline __aicore__ void BinaryBrcInlineApiWithTwoVectorizedAxis(
   uint8_t src1_repeat_stride = dst_repeat_stride * is_input1_block_brc;
   for (int64_t outer_for = 0; outer_for < cut_quotient; outer_for++) {
     while (block > 255) {
-        FUNC2(dstLocal[outer_for * elem_in_one_repeat], src0Local[outer_for * elem_in_one_repeat], 
-              src1Local[outer_for * elem_in_one_repeat], elem_in_one_repeat, 255, 
-              {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, 
-               src0_repeat_stride, src1_repeat_stride});
-        block -= 255;
+      FUNC2(dstLocal[outer_for * elem_in_one_repeat], src0Local[outer_for * elem_in_one_repeat],
+            src1Local[outer_for * elem_in_one_repeat], elem_in_one_repeat, 255,
+            {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, src0_repeat_stride,
+             src1_repeat_stride});
+      block -= 255;
     }
-    FUNC2(dstLocal[outer_for * elem_in_one_repeat], src0Local[outer_for * elem_in_one_repeat], 
+    FUNC2(dstLocal[outer_for * elem_in_one_repeat], src0Local[outer_for * elem_in_one_repeat],
           src1Local[outer_for * elem_in_one_repeat], elem_in_one_repeat, block,
-          {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, 
-           src0_repeat_stride, src1_repeat_stride});
+          {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, src0_repeat_stride,
+           src1_repeat_stride});
   }
   //  处理尾块
   if (cut_reminder > 0) {
     while (block > 255) {
-        FUNC2(dstLocal[cut_quotient * elem_in_one_repeat], src0Local[cut_quotient * elem_in_one_repeat], 
-              src1Local[cut_quotient * elem_in_one_repeat], cut_reminder, block, 
-              {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, 
-               src0_repeat_stride, src1_repeat_stride});
-        block -= 255;
+      FUNC2(dstLocal[cut_quotient * elem_in_one_repeat], src0Local[cut_quotient * elem_in_one_repeat],
+            src1Local[cut_quotient * elem_in_one_repeat], cut_reminder, block,
+            {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, src0_repeat_stride,
+             src1_repeat_stride});
+      block -= 255;
     }
-    FUNC2(dstLocal[cut_quotient * elem_in_one_repeat], src0Local[cut_quotient * elem_in_one_repeat], 
+    FUNC2(dstLocal[cut_quotient * elem_in_one_repeat], src0Local[cut_quotient * elem_in_one_repeat],
           src1Local[cut_quotient * elem_in_one_repeat], cut_reminder, block,
-          {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, 
-           src0_repeat_stride, src1_repeat_stride});
+          {dst_block_stride, src0_block_stride, src1_block_stride, dst_repeat_stride, src0_repeat_stride,
+           src1_repeat_stride});
   }
 }
 
-#endif // __ASCEND_API_BRC_INLINE_API_H__
+#endif  // __ASCENDC_API_BRC_INLINE_API_H__

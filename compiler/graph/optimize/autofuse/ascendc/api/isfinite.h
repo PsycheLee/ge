@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef __ASCEND_API_IS_FINITE_H__
-#define __ASCEND_API_IS_FINITE_H__
+#ifndef __ASCENDC_API_ISFINITE_H__
+#define __ASCENDC_API_ISFINITE_H__
 
 #include "kernel_operator.h"
 
@@ -103,4 +103,4 @@ inline __aicore__ void IsFiniteExtend(const AscendC::LocalTensor<uint8_t> &dst, 
       size - calc_size, (size - calc_size) * RATIO, 1);
   }
 }
-#endif // __ASCEND_API_IS_FINITE_H__
+#endif // __ASCENDC_API_ISFINITE_H__

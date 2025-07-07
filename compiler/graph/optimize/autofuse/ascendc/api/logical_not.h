@@ -1,3 +1,15 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_LOGICAL_NOT_H__
+#define __ASCENDC_API_LOGICAL_NOT_H__
+
 #include "kernel_operator.h"
 
 inline __aicore__ void do_logical_not(LocalTensor<half> ones, LocalTensor<half> half_not, BinaryRepeatParams sub_repeat,
@@ -158,3 +170,5 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
     }
   }
 }
+
+#endif  // __ASCENDC_API_LOGICAL_NOT_H__

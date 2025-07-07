@@ -48,14 +48,12 @@ Expression CalcForSmallTailKernel(AscNodeOutputs &node_outputs, uint32_t concat_
   auto concat_dim_size_expr = node_outputs[0U].attr.repeats[concat_dim];
   int64_t concat_dim_size = -1;
   // 小尾轴时output concat dim必然为常量
-  (void) concat_dim_size_expr.GetConstValue(concat_dim_size);
+  (void)concat_dim_size_expr.GetConstValue(concat_dim_size);
   auto scale = (concat_dim_size + ALIGNSIZE16 - 1) / ALIGNSIZE16 * TWO;
   return ge::Symbol(BASIC_TMP_SIZE * scale);
 }
 
-Expression CalcForDefaultKernel(AscNodeInputs &node_inputs,
-                                uint32_t concat_dim,
-                                bool flag) {
+Expression CalcForDefaultKernel(AscNodeInputs &node_inputs, uint32_t concat_dim, bool flag) {
   Expression max_axis_size = ge::Symbol(0);
   if (flag) {
     for (uint32_t i = 1; i < node_inputs.Size(); ++i) {
@@ -73,17 +71,17 @@ Expression CalcForDefaultKernel(AscNodeInputs &node_inputs,
   auto type_size = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
   Expression min_tmp_buf_size = ge::Symbol(0);
   if (type_size == TYPESIZEEQ8) {
-    min_tmp_buf_size = (sym::Align(ge::Symbol(FOUR) * max_axis_size, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_8)) *
-        ge::Symbol(TMPSIZEOF8_4);
+    min_tmp_buf_size =
+        (sym::Align(ge::Symbol(FOUR) * max_axis_size, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_8)) * ge::Symbol(TMPSIZEOF8_4);
   } else if (type_size == TYPESIZEEQ4) {
-    min_tmp_buf_size = (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_4)) *
-        ge::Symbol(TMPSIZEOF8_4);
+    min_tmp_buf_size =
+        (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE8) + ge::Symbol(ALIGNPAD_4)) * ge::Symbol(TMPSIZEOF8_4);
   } else if (type_size == TYPESIZEEQ2) {
-    min_tmp_buf_size = (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE16) + ge::Symbol(ALIGNPAD_2)) *
-        ge::Symbol(TMPSIZEOF2);
+    min_tmp_buf_size =
+        (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE16) + ge::Symbol(ALIGNPAD_2)) * ge::Symbol(TMPSIZEOF2);
   } else if (type_size == TYPESIZEEQ1) {
-    min_tmp_buf_size = (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE32) + ge::Symbol(ALIGNPAD_1)) *
-        ge::Symbol(TMPSIZEOF1);
+    min_tmp_buf_size =
+        (sym::Align(ge::Symbol(TWO) * max_axis_size, ALIGNSIZE32) + ge::Symbol(ALIGNPAD_1)) * ge::Symbol(TMPSIZEOF1);
   }
   return min_tmp_buf_size;
 }
@@ -97,7 +95,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
     return tmp_buf_desc;
   }
 
-  bool flag = false; // 是否尾轴合并
+  bool flag = false;  // 是否尾轴合并
   uint32_t concat_dim = 0;
   for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
     if (node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i]) {
@@ -108,17 +106,15 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
     }
   }
   bool concat_small_tail = false;
-  (void) ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", concat_small_tail);
-  const auto tmp_buf_size = concat_small_tail ? CalcForSmallTailKernel(node_outputs, concat_dim) :
-                            CalcForDefaultKernel(node_inputs, concat_dim, flag);
+  (void)ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", concat_small_tail);
+  const auto tmp_buf_size = concat_small_tail ? CalcForSmallTailKernel(node_outputs, concat_dim)
+                                              : CalcForDefaultKernel(node_inputs, concat_dim, flag);
   auto min_tmp_buf_size = sym::Max(ge::Symbol(BASIC_TMP_SIZE), tmp_buf_size);
   min_tmp_buf_size = sym::Min(ge::Symbol(MAX_TMP_SIZE), min_tmp_buf_size);
   ge::TmpBufDesc desc = {min_tmp_buf_size, -1};
   tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-  GELOGD("%s is_small_tail = %d, calc_buf_size = %s, min_tmp_buf_size = %s",
-         node.GetNamePtr(),
-         static_cast<int32_t>(concat_small_tail),
-         ge::SymbolicUtils::ToString(tmp_buf_size).c_str(),
+  GELOGD("%s is_small_tail = %d, calc_buf_size = %s, min_tmp_buf_size = %s", node.GetNamePtr(),
+         static_cast<int32_t>(concat_small_tail), ge::SymbolicUtils::ToString(tmp_buf_size).c_str(),
          ge::SymbolicUtils::ToString(min_tmp_buf_size).c_str());
   return tmp_buf_desc;
 }

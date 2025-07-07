@@ -7,8 +7,8 @@
 * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 * See LICENSE in the root of the software repository for the full text of the License.
 */
-#ifndef __ASCEND_API_REMOVEPAD_H__
-#define __ASCEND_API_REMOVEPAD_H__
+#ifndef __ASCENDC_API_REMOVEPAD_H__
+#define __ASCENDC_API_REMOVEPAD_H__
 
 #include "kernel_operator.h"
 
@@ -42,4 +42,4 @@ inline __aicore__ void RemovePadExtend(const LocalTensor<T>& dst,
   params.src1RepeatStride = 0;
   AscendC::GatherMask(dst, src, mask, true, last_axis_actual_size, params, rsvd_cnt);
 }
-#endif // __ASCEND_API_REMOVEPAD_H__
+#endif // __ASCENDC_API_REMOVEPAD_H__

@@ -24,71 +24,71 @@ using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
 Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
-    const auto& x1 = inputs[0].get();
-    const auto& x2 = inputs[1].get();
-    const auto& y = outputs[0].get();
-    GELOGD("x1, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
-           static_cast<int32_t>(x1.is_constant),
-           static_cast<int32_t>(x1.is_ub_scalar),
-           static_cast<int32_t>(x1.need_gen_get_value_of_ub_scalar));
-    GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
-           static_cast<int32_t>(x2.is_constant),
-           static_cast<int32_t>(x2.is_ub_scalar),
-           static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
-    stringstream ss;
-    const bool x1_is_scalar_scene = (x1.is_constant) || (x1.is_ub_scalar && x1.need_gen_get_value_of_ub_scalar);
-    const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-    GE_CHK_BOOL_RET_STATUS(!(x1_is_scalar_scene && x2_is_scalar_scene), ge::FAILED,
-      "Current api name %s not support all inputs are scalar inputs.", this->api_name_.c_str());
-    // api层面x1 x2 dtype类型一样
-    std::string x1_dtype_name;
-    std::string x2_dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, x1_dtype_name),
-                      "Codegen get data type:%d failed", static_cast<int32_t>(x1.dtype));
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, x2_dtype_name),
-                      "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
-    GE_ASSERT_TRUE(x1_dtype_name == x2_dtype_name, "x1_dtype_name:%s, x2_dtype_name:%s",
-                   x1_dtype_name.c_str(), x2_dtype_name.c_str());
+                            const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                            const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                            std::string &result) const {
+  const auto &x1 = inputs[0].get();
+  const auto &x2 = inputs[1].get();
+  const auto &y = outputs[0].get();
+  GELOGD("x1, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+         static_cast<int32_t>(x1.is_constant), static_cast<int32_t>(x1.is_ub_scalar),
+         static_cast<int32_t>(x1.need_gen_get_value_of_ub_scalar));
+  GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+         static_cast<int32_t>(x2.is_constant), static_cast<int32_t>(x2.is_ub_scalar),
+         static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
+  stringstream ss;
+  const bool x1_is_scalar_scene = (x1.is_constant) || (x1.is_ub_scalar && x1.need_gen_get_value_of_ub_scalar);
+  const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
+  GE_CHK_BOOL_RET_STATUS(!(x1_is_scalar_scene && x2_is_scalar_scene), ge::FAILED,
+                         "Current api name %s not support all inputs are scalar inputs.", this->api_name_.c_str());
+  // api层面x1 x2 dtype类型一样
+  std::string x1_dtype_name;
+  std::string x2_dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, x1_dtype_name), "Codegen get data type:%d failed",
+                    static_cast<int32_t>(x1.dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, x2_dtype_name), "Codegen get data type:%d failed",
+                    static_cast<int32_t>(x2.dtype));
+  GE_ASSERT_TRUE(x1_dtype_name == x2_dtype_name, "x1_dtype_name:%s, x2_dtype_name:%s", x1_dtype_name.c_str(),
+                 x2_dtype_name.c_str());
 
-    std::string x1_scalar = x1.need_gen_get_value_of_ub_scalar ? ("(" + x1_dtype_name + ")" + x1.ub_scalar_name) : x1.Str();
-    std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
+  std::string x1_scalar =
+      x1.need_gen_get_value_of_ub_scalar ? ("(" + x1_dtype_name + ")" + x1.ub_scalar_name) : x1.Str();
+  std::string x2_scalar =
+      x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
 
-    ss << this->api_name_ << "("
-       << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "; // 输出
-    if (x1_is_scalar_scene) {
-      ss << x1_scalar << ", ";  // 输入1
-    } else {
-      ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";  // 输入1
-    }
-    if (x2_is_scalar_scene) {
-      ss << x2_scalar << ", ";  // 输入2
-    } else {
-      ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
-    }
-    if (x1_is_scalar_scene) {
-      // x1为scalar, cnt为x2.actual_size
-      ss << x2.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-    } else {
-      // x2为scalar或都为tensor的场景, cnt以x1.actual_size为准
-      ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-    }
-    result = ss.str();
-    return ge::SUCCESS;
+  ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";  // 输出
+  if (x1_is_scalar_scene) {
+    ss << x1_scalar << ", ";  // 输入1
+  } else {
+    ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";  // 输入1
+  }
+  if (x2_is_scalar_scene) {
+    ss << x2_scalar << ", ";  // 输入2
+  } else {
+    ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
+  }
+  if (x1_is_scalar_scene) {
+    // x1为scalar, cnt为x2.actual_size
+    ss << x2.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+  } else {
+    // x2为scalar或都为tensor的场景, cnt以x1.actual_size为准
+    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+  }
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
-
-Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
+Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                            std::string &result) const {
   std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (const auto& in : this->inputs) {
+  for (const auto &in : this->inputs) {
     auto tensor_ptr = tpipe.GetTensor(in->id);
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
     input_tensors.emplace_back(*tensor_ptr);
   }
 
   std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (const auto& out : this->outputs) {
+  for (const auto &out : this->outputs) {
     auto tensor_ptr = tpipe.GetTensor(out.id);
     GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
     output_tensors.emplace_back(*tensor_ptr);
@@ -98,18 +98,18 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
   // apicall pre process
   std::string pre_result;
   GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-    "Codegen generate API call pre_p failed");
+                    "Codegen generate API call pre_p failed");
   ss << pre_result;
 
   std::string local_result;
-  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors,local_result),
-                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
   ss << local_result;
 
   // apicall post process
   std::string post_result;
   GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-    "Codegen generate API call post_p failed");
+                    "Codegen generate API call post_p failed");
   ss << post_result;
 
   result = ss.str();
@@ -117,4 +117,4 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
 }
 
 REGISTER_API_CALL_INFO(Pow, PowApiCall, Pow);
-}
+}  // namespace codegen

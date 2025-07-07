@@ -17,8 +17,7 @@
 
 namespace ge {
 namespace ascir {
-std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &node)
-{
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &node) {
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
   std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf;
@@ -45,23 +44,23 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &n
     }
   }
   if (node_inputs[0].attr.dtype == ge::DT_UINT8 || node_inputs[0].attr.dtype == ge::DT_INT8) {
-    constexpr uint32_t align_size = 16;
-    constexpr uint32_t half_size = 2;
+    constexpr uint32_t align_size = 16U;
+    constexpr uint32_t half_size = 2U;
     // when input is u8/s8, we need to cast input before calc and cast to output after calc,
     // so the tmp_buffer size need to be the sum of input_size and output_size and 8192
     auto input_aligned_size = sym::Mul(sym::Align(a_axis_size, align_size), ge::Symbol(half_size));
     auto output_aligned_size =
-      sym::Mul(sym::Align(sym::Mul(a_axis_size, b_axis_size), align_size), ge::Symbol(half_size));
+        sym::Mul(sym::Align(sym::Mul(a_axis_size, b_axis_size), align_size), ge::Symbol(half_size));
     total_size = input_aligned_size + output_aligned_size + total_size;
   } else {
-    total_size = sym::Mul(sym::Mul(a_axis_size, b_axis_size),
-      ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) + total_size;
+    total_size =
+        sym::Mul(sym::Mul(a_axis_size, b_axis_size), ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) +
+        total_size;
   }
   return GetTmpBuffer(total_size);
 }
 
-bool NeedExtraTmpBuf(const ge::AscNode &node)
-{
+bool NeedExtraTmpBuf(const ge::AscNode &node) {
   constexpr size_t dim_three = 3U;
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
@@ -73,8 +72,8 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
     return true;
   }
   if (!(node_outputs[0].attr.vectorized_axis.size() >= dim_three &&
-    node_outputs[0].attr.vectorized_axis.size() == node_inputs[0].attr.vectorized_axis.size()) ||
-    node_inputs[0].attr.vectorized_strides.back() != 0) {
+        node_outputs[0].attr.vectorized_axis.size() == node_inputs[0].attr.vectorized_axis.size()) ||
+      node_inputs[0].attr.vectorized_strides.back() != 0) {
     return false;
   }
   bool prev_status = false;
@@ -82,8 +81,8 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
   for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
     bool cur_status = node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i];
     if (cur_status != prev_status) {
-        brc_num = prev_status ? brc_num + 1 : brc_num;
-        prev_status = cur_status;
+      brc_num = prev_status ? brc_num + 1 : brc_num;
+      prev_status = cur_status;
     }
   }
   brc_num = prev_status ? brc_num + 1 : brc_num;
@@ -91,13 +90,12 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
   return brc_num == double_axes;
 }
 
-std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBroadCastTmpSize(const ge::AscNode &node)
-{
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBroadCastTmpSize(const ge::AscNode &node) {
   if (NeedExtraTmpBuf(node)) {
     return GetExtraTmpBuf(node);
   } else {
     return CalcDefaultTmpSize(node);
   }
 }
-}
-}
+}  // namespace ascir
+}  // namespace ge

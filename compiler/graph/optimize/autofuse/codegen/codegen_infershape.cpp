@@ -61,7 +61,7 @@ static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
 )";
   return file_header_str;
 }
-}
+}  // namespace
 
 std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                              const std::map<std::string, std::string> &shape_info) const {

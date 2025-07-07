@@ -23,8 +23,8 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-std::string CalGatherOuterAxesSize(const std::vector<ascir::AxisId> param_outer_axes,
-                                   const std::vector<ascir::AxisId> indices_axes, size_t index, const TPipe &tpipe) {
+std::string CalGatherOuterAxesSize(const std::vector<ascir::AxisId> &param_outer_axes,
+                                   const std::vector<ascir::AxisId> &indices_axes, size_t index, const TPipe &tpipe) {
   stringstream ss;
   ss << "(";
   for (size_t i = index + 1; i < param_outer_axes.size(); i++) {
@@ -37,8 +37,8 @@ std::string CalGatherOuterAxesSize(const std::vector<ascir::AxisId> param_outer_
   return ss.str();
 }
 
-std::string CalGatherOuterAxesIndex(std::string outer_axis_offset, const std::vector<ascir::AxisId> param_outer_axes,
-                                    const std::vector<ascir::AxisId> indices_axes, const TPipe &tpipe) {
+std::string CalGatherOuterAxesIndex(std::string outer_axis_offset, const std::vector<ascir::AxisId> &param_outer_axes,
+                                    const std::vector<ascir::AxisId> &indices_axes, const TPipe &tpipe) {
   stringstream ss;
   for (size_t i = 0; i < param_outer_axes.size(); i++) {
     auto outer_axis = tpipe.tiler.GetAxis(param_outer_axes[i]);
@@ -58,8 +58,8 @@ bool IsAxisInParamAxes(ascir::AxisId axis_id, const std::vector<ascir::AxisId> &
   return false;
 }
 std::string CalGatherOuterAxisOffset(const std::vector<ascir::AxisId> &current_axis,
-                                     const std::vector<ascir::AxisId> &param_inner_axes, ascir::AxisId tile_inner_axis_id,
-                                     const TPipe &tpipe) {
+                                     const std::vector<ascir::AxisId> &param_inner_axes,
+                                     ascir::AxisId tile_inner_axis_id, const TPipe &tpipe) {
   stringstream ss;
   std::vector<ascir::AxisId> gather_outer_axis_id;
   std::vector<ascir::SizeExpr> gather_outer_axis_strides;
@@ -119,12 +119,12 @@ std::string CalGatherParamOffset(const std::vector<ascir::AxisId> &param_axis, s
     }
     ss << "1 + ";
   }
-  const auto& outer_axis = tpipe.tiler.GetAxis(inner_vectorized_axis.split_pair_other_id);
+  const auto &outer_axis = tpipe.tiler.GetAxis(inner_vectorized_axis.split_pair_other_id);
   ss << " + " << outer_axis << " * " << tpipe.tiler.Size(inner_vectorized_axis.size) << ";" << std::endl;
   return ss.str();
 }
 
-std::string CalGatherIndicesAxesSize(const std::vector<ascir::AxisId> indices_axes, const TPipe &tpipe) {
+std::string CalGatherIndicesAxesSize(const std::vector<ascir::AxisId> &indices_axes, const TPipe &tpipe) {
   stringstream ss;
   ss << "(";
   for (size_t i = 0; i < indices_axes.size(); i++) {
@@ -139,9 +139,9 @@ std::string GenerateNonLastAxisGather(const std::vector<ascir::AxisId> &current_
                                       const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                                       int64_t gather_axis, const TPipe &tpipe) {
   stringstream ss;
-  const auto& x1 = inputs[0].get(); // param_gm
-  const auto& x2 = inputs[1].get(); // indices_gm
-  const auto& y = outputs[0].get(); // dst_ub
+  const auto &x1 = inputs[0].get();  // param_gm
+  const auto &x2 = inputs[1].get();  // indices_gm
+  const auto &y = outputs[0].get();  // dst_ub
   if (y.vectorized_axis.size() > 1) {
     auto axis0 = tpipe.tiler.GetAxis(y.vectorized_axis[0]);
     auto axis1 = tpipe.tiler.GetAxis(y.vectorized_axis[1]);
@@ -158,8 +158,8 @@ std::string GenerateNonLastAxisGather(const std::vector<ascir::AxisId> &current_
     std::string indices_value = x2.Str() + ".GetValue(indices_index)";
     ss << "auto param_offset = " << CalGatherParamOffset(x1.axis, indices_value, gather_axis, axis1, tpipe);
 
-    ss << "DataCopyPadExtend(" << y << "[" << axis0 << " * " << tpipe.tiler.Size(y.vectorized_strides[0]) << "], "
-       << x1 << "[param_offset], 1, " << axis1.actual_size << ", 0, 0);" << std::endl;
+    ss << "DataCopyPadExtend(" << y << "[" << axis0 << " * " << tpipe.tiler.Size(y.vectorized_strides[0]) << "], " << x1
+       << "[param_offset], 1, " << axis1.actual_size << ", 0, 0);" << std::endl;
     ss << "}" << std::endl;
   } else {
     auto axis0 = tpipe.tiler.GetAxis(y.vectorized_axis[0]);
@@ -180,12 +180,13 @@ std::string GenerateNonLastAxisGather(const std::vector<ascir::AxisId> &current_
 }
 
 Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                               std::string &result) const {
   std::stringstream ss;
-  const auto& x1 = inputs[0].get(); // param_gm
-  const auto& x2 = inputs[1].get(); // indices_gm
-  const auto& y = outputs[0].get(); // dst_ub
+  const auto &x1 = inputs[0].get();  // param_gm
+  const auto &x2 = inputs[1].get();  // indices_gm
+  const auto &y = outputs[0].get();  // dst_ub
   DataCopyParams param_x1;
   DataCopyParams param_x2;
   DataCopyParams param;
@@ -203,8 +204,8 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   } else {
     if (x1.axis_size.size() == 1) {
       ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
-         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
+         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");"
+         << std::endl;
     } else {
       string first_merge_axis = "0";
       string block_inner_axis;
@@ -214,13 +215,12 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
         }
       }
       if (block_inner_axis.length() > 1) {
-        first_merge_axis  = block_inner_axis.substr(0, block_inner_axis.length() - 1); // 获取合轴之后的首轴未切分的轴
+        first_merge_axis = block_inner_axis.substr(0, block_inner_axis.length() - 1);  // 获取合轴之后的首轴未切分的轴
       }
       std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
       x1_offset = first_merge_axis + " * " + param_last_axis_size;
       ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
-         << param_last_axis_size << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
+         << param_last_axis_size << ", " << y.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
     }
   }
   result = ss.str();
@@ -228,49 +228,49 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 }
 
 Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  std::string &result) const {
-    std::vector<reference_wrapper<const Tensor>> input_tensors;
-    for (const auto& in: this->inputs) {
-      auto tensor_ptr = tpipe.GetTensor(in->id);
-      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-      input_tensors.emplace_back(*tensor_ptr);
-    }
+                               std::string &result) const {
+  std::vector<reference_wrapper<const Tensor>> input_tensors;
+  for (const auto &in : this->inputs) {
+    auto tensor_ptr = tpipe.GetTensor(in->id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    input_tensors.emplace_back(*tensor_ptr);
+  }
 
-    std::vector<reference_wrapper<const Tensor>> output_tensors;
-    for (const auto& out: this->outputs) {
-      auto tensor_ptr = tpipe.GetTensor(out.id);
-      GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
-      output_tensors.emplace_back(*tensor_ptr);
-    }
+  std::vector<reference_wrapper<const Tensor>> output_tensors;
+  for (const auto &out : this->outputs) {
+    auto tensor_ptr = tpipe.GetTensor(out.id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "Check[Param] tensor_ptr is nullptr");
+    output_tensors.emplace_back(*tensor_ptr);
+  }
 
-    stringstream ss;
-    // apicall pre process
-    std::string pre_result;
-    GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
-                      "Codegen generate API call pre_p failed");
-    ss << pre_result;
+  stringstream ss;
+  // apicall pre process
+  std::string pre_result;
+  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
+                    "Codegen generate API call pre_p failed");
+  ss << pre_result;
 
-    std::string local_result;
-    GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
-                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
-    ss << local_result;
+  std::string local_result;
+  GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                    "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
+  ss << local_result;
 
-    // apicall post precess
-    std::string post_result;
-    GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
-                      "Codegen generate API call post_p failed");
-    ss << post_result;
+  // apicall post precess
+  std::string post_result;
+  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
+                    "Codegen generate API call post_p failed");
+  ss << post_result;
 
-    result = ss.str();
-    return ge::SUCCESS;
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 Status GatherApiCall::ParseAttr(const ascir::NodeView &node) {
   GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
-    "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
+                          "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
   GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
   return ge::SUCCESS;
 }
 
 REGISTER_API_CALL_INFO(Gather, GatherApiCall, GatherExtend);
-}
+}  // namespace codegen

@@ -1,13 +1,25 @@
 
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCENDC_API_DUPLICATE_H__
+#define __ASCENDC_API_DUPLICATE_H__
+
 #include "kernel_operator.h"
 
 template <typename T>
 inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src, const uint32_t size,
-                                 AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  uint16_t bit_00 = src & 0xFFFF;                                  // 最低16位
-  uint16_t bit_16 = src >> 16 & 0xFFFF;                            // 次低16位
-  uint16_t bit_32 = src >> 32 & 0xFFFF;                            // 次高16位
-  uint16_t bit_48 = src >> 48 & 0xFFFF;                            // 最高16位
+                                      AscendC::LocalTensor<uint8_t> &tmp_buf) {
+  uint16_t bit_00 = src & 0xFFFF;                            // 最低16位
+  uint16_t bit_16 = src >> 16 & 0xFFFF;                      // 次低16位
+  uint16_t bit_32 = src >> 32 & 0xFFFF;                      // 次高16位
+  uint16_t bit_48 = src >> 48 & 0xFFFF;                      // 最高16位
   uint32_t cal_cnt = size * (sizeof(T) / sizeof(uint16_t));  // int64 -> int16
 
   constexpr uint32_t TRANSPOSE_MIN_NUM = 16;
@@ -30,9 +42,9 @@ inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src,
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 13], bit_16, TRANSPOSE_MIN_NUM);
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 14], bit_32, TRANSPOSE_MIN_NUM);
   Duplicate(init_buf[TRANSPOSE_MIN_NUM * 15], bit_48, TRANSPOSE_MIN_NUM);
-  pipe_barrier(PIPE_V);
+  AscendC::PipeBarrier<PIPE_V>();
   Transpose(init_buf, init_buf);
-  pipe_barrier(PIPE_V);
+  AscendC::PipeBarrier<PIPE_V>();
   AscendC::LocalTensor<uint16_t> new_dst = dst.template ReinterpretCast<uint16_t>();
   CopyRepeatParams params;
   params.srcStride = 0;
@@ -46,7 +58,7 @@ inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src,
   // do max repeat once time
   for (; calc_size + MAX_RPT_SIZE <= cal_cnt; calc_size += MAX_RPT_SIZE) {
     Copy(new_dst[calc_size], init_buf, ONE_RPT_SIZE, MAX_REPEAT_NUM, params);
-    pipe_barrier(PIPE_V);
+    AscendC::PipeBarrier<PIPE_V>();
   }
 
   // do left repeats
@@ -55,7 +67,7 @@ inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src,
     uint32_t do_size = left_rpt_num * KernelUtils::RptSize<uint16_t>();
     Copy(new_dst[calc_size], init_buf, ONE_RPT_SIZE, left_rpt_num, params);
     calc_size += do_size;
-    pipe_barrier(PIPE_V);
+    AscendC::PipeBarrier<PIPE_V>();
   }
 
   // do left blocks
@@ -63,7 +75,7 @@ inline __aicore__ void DuplicateInt64(const AscendC::LocalTensor<T> &dst, T src,
     uint32_t left_size = cal_cnt - calc_size;
     uint32_t mask = KernelUtils::SizeAlign(left_size, KernelUtils::BlkSize<uint16_t>());
     Copy(new_dst[calc_size], init_buf, mask, 1, params);
-    pipe_barrier(PIPE_V);
+    AscendC::PipeBarrier<PIPE_V>();
   }
 }
 
@@ -102,3 +114,5 @@ inline __aicore__ void Duplicate(const AscendC::LocalTensor<int8_t> &dst, int8_t
                                  AscendC::LocalTensor<uint8_t> &tmp_buf) {
   Duplicate(dst, src, size);
 }
+
+#endif  // __ASCENDC_API_DUPLICATE_H__
