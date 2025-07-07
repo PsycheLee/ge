@@ -1471,7 +1471,8 @@ graphStatus GetTransposePerms(const NodePtr &node, std::vector<int64_t> &perm) {
 
 graphStatus LowerTranspose(const NodePtr &node) {
   //暂时添加环境变量控制是否启用
-  if (!std::getenv("ENABLE_LOWER_TRANSPOSE")) {
+  if (!ge::AutoFuseConfig::LoweringConfig().experimental_lowering_transpose &&
+      !std::getenv("ENABLE_LOWER_TRANSPOSE")) {
     return GRAPH_FAILED;
   }
 

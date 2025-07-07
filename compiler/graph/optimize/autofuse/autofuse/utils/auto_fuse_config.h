@@ -133,6 +133,7 @@ class AutoFuseConfig {
     bool experimental_lowering_reduce{false};
     bool experimental_lowering_concat{false};
     bool experimental_lowering_slice{false};
+    bool experimental_lowering_transpose{false};
   };
 
  public:
@@ -179,6 +180,27 @@ class AutoFuseConfig {
                                                                      improve_precision_blacklist.end());
   }
 
+  void LoweringEnableConfigUpdate(bool &enableSwitch, const std::string &nodeName,
+                                  const std::unordered_map<std::string, std::string> &all_flags)
+  {
+    auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
+    if (enable_lowering_node_types != all_flags.end()) {
+      std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
+      enableSwitch = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(), nodeName) !=
+                     autofuse_lowering_node_types.end();
+      auto disable_lowering_node_types = all_flags.find("--autofuse_disable_pass");
+      if (disable_lowering_node_types != all_flags.end()) {
+        autofuse_lowering_node_types = Split(disable_lowering_node_types->second, ',');
+        bool disableSwitch = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
+                                       nodeName) != autofuse_lowering_node_types.end();
+        if (disableSwitch && enableSwitch) {
+          GELOGW("%s for --autofuse_disable_pass and --autofuse_enable_pass can not be set", nodeName.c_str());
+          enableSwitch = false;
+        }
+      }
+    }
+  }
+
   void UpdateAutoFuseConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseEnv(all_flags);
@@ -186,38 +208,12 @@ class AutoFuseConfig {
     bool enable_lowering_concat = false;
     bool enable_lowering_reduce = false;
     bool enable_lowering_slice = false;
-    if (enable_lowering_node_types != all_flags.end()) {
-      std::vector<std::string> autofuse_lowering_node_types = Split(enable_lowering_node_types->second, ',');
-      enable_lowering_concat = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                         "concat") != autofuse_lowering_node_types.end();
-      enable_lowering_reduce = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                         "reduce") != autofuse_lowering_node_types.end();
-      enable_lowering_slice = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                        "slice") != autofuse_lowering_node_types.end();
+    bool enable_lowering_transpose = false;
 
-      auto disable_lowering_node_types = all_flags.find("--autofuse_disable_pass");
-      if (disable_lowering_node_types != all_flags.end()) {
-        autofuse_lowering_node_types = Split(disable_lowering_node_types->second, ',');
-        bool disable_lowering_concat = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                                 "concat") != autofuse_lowering_node_types.end();
-        bool disable_lowering_reduce = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                                 "reduce") != autofuse_lowering_node_types.end();
-        bool disable_lowering_slice = std::find(autofuse_lowering_node_types.begin(), autofuse_lowering_node_types.end(),
-                                                "slice") != autofuse_lowering_node_types.end();
-        if (disable_lowering_concat && enable_lowering_concat) {
-            GELOGW("Concat for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
-          enable_lowering_concat = false;
-        }
-        if (disable_lowering_reduce && enable_lowering_reduce) {
-          GELOGW("Reduce for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
-          enable_lowering_reduce = false;
-        }
-        if (disable_lowering_slice && enable_lowering_slice) {
-          GELOGW("Slice for --autofuse_disable_pass and --autofuse_enable_pass can not be set");
-          enable_lowering_slice = false;
-        }
-      }
-    }
+    LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_concat, "reduce", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_concat, "slice", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_concat, "transpose", all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
@@ -225,6 +221,9 @@ class AutoFuseConfig {
         enable_lowering_reduce|| ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);;
     this->lowering_strategy_config_.experimental_lowering_slice =
         enable_lowering_slice|| ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
+    this->lowering_strategy_config_.experimental_lowering_transpose =
+        enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
+
     UpdateImprovePrecisionBlacklist(all_flags);
     return;
   }
