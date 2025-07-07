@@ -53,7 +53,7 @@ Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_siz
   return SUCCESS;
 }
 
-Status RunContextUtil::CreateRtModelResources(uint32_t notify_num, uint32_t event_num,
+Status RunContextUtil::CreateRtModelResources(uint32_t stream_num, uint32_t notify_num, uint32_t event_num,
                                               uint32_t label_num) {
   // Create rt model
   rtError_t rt_ret = rtModelCreate(&rt_model_, 0);
@@ -61,6 +61,27 @@ Status RunContextUtil::CreateRtModelResources(uint32_t notify_num, uint32_t even
     REPORT_CALL_ERROR("E19999", "call rtModelCreate failed, ret:%d,", static_cast<int32_t>(rt_ret));
     GELOGE(RT_FAILED, "[Call][RtModelCreate] failed. rt_ret = %d", static_cast<int32_t>(rt_ret));
     return RT_FAILED;
+  }
+
+  // Create rt Stream and bind with model
+  for (uint32_t i = 0; i < stream_num; ++i) {
+    rtStream_t stream = nullptr;
+    rt_ret = rtStreamCreate(&stream, 0);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "call rtStreamCreate failed, ret:%d, index:%u,",
+                        static_cast<int32_t>(rt_ret), i);
+      GELOGE(RT_FAILED, "[Call][RtStreamCreate] failed. rt_ret = %d, index = %u", static_cast<int32_t>(rt_ret), i);
+      return RT_FAILED;
+    }
+    stream_list_.emplace_back(stream);
+
+    rt_ret = rtModelBindStream(rt_model_, stream, 0);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "call rtModelBindStream failed, ret:%d, index:%u,",
+                        static_cast<int32_t>(rt_ret), i);
+      GELOGE(RT_FAILED, "[Bind][StreamAndModel] failed. rt_ret = %d, index = %u", static_cast<int32_t>(rt_ret), i);
+      return RT_FAILED;
+    }
   }
 
   // Create rt notify
@@ -107,6 +128,16 @@ Status RunContextUtil::CreateRtModelResources(uint32_t notify_num, uint32_t even
 
 void RunContextUtil::DestroyRtModelResources() noexcept {
   rtError_t rt_ret;
+  for (size_t i = 0U; i < stream_list_.size(); i++) {
+    // Unbind stream to model first
+    (void)rtModelUnbindStream(rt_model_, stream_list_[i]);
+    rt_ret = rtStreamDestroy(stream_list_[i]);
+    if (rt_ret != RT_ERROR_NONE) {
+      GELOGW("Destroy stream failed. rt_ret = %d, index = %zu.", static_cast<int32_t>(rt_ret), i);
+    }
+  }
+  stream_list_.clear();
+
   for (size_t i = 0U; i < event_list_.size(); i++) {
     rt_ret = rtEventDestroy(event_list_[i]);
     if (rt_ret != RT_ERROR_NONE) {
@@ -130,7 +161,7 @@ void RunContextUtil::DestroyRtModelResources() noexcept {
     }
   }
   label_list_.clear();
-  
+
   if (rt_model_ != nullptr) {
     rt_ret = rtModelDestroy(rt_model_);
     if (rt_ret != RT_ERROR_NONE) {
@@ -149,6 +180,16 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
     GELOGE(PARAM_INVALID, "[Check][Param] CreateRunContext param graph is null. session_id=%lu", session_id);
     return PARAM_INVALID;
   }
+
+  uint32_t stream_num = 0;
+  if (!AttrUtils::GetInt(&model, ATTR_MODEL_STREAM_NUM, stream_num)) {
+    REPORT_INNER_ERROR("E19999", "Get Attr:%s failed from model, session_id:%lu,",
+                       ATTR_MODEL_STREAM_NUM.c_str(), session_id);
+    GELOGE(INTERNAL_ERROR, "[Get][Attr] %s failed from model. session_id=%lu",
+           ATTR_MODEL_STREAM_NUM.c_str(), session_id);
+    return INTERNAL_ERROR;
+  }
+  GELOGD("Stream_num = %u", stream_num);
 
   uint32_t notify_num = 0;
   if (!AttrUtils::GetInt(&model, ATTR_MODEL_NOTIFY_NUM, notify_num)) {
@@ -180,7 +221,7 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   }
   GELOGD("Label_num = %u", label_num);
 
-  Status ret = CreateRtModelResources(notify_num, event_num, label_num);
+  Status ret = CreateRtModelResources(stream_num, notify_num, event_num, label_num);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Create][RtModelResources] failed. session_id=%lu", session_id);
     DestroyRtModelResources();
@@ -193,6 +234,7 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   PrintMemInfo();
   run_context_ = {};
   run_context_.model = rt_model_;
+  run_context_.stream = nullptr;
   run_context_.sessionId = session_id;
   run_context_.dataMemSize = data_mem_size_;
   run_context_.dataMemBase = data_mem_base_;
@@ -201,6 +243,7 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   run_context_.weightMemSize = weight_mem_size_;
   run_context_.weightMemBase = weight_mem_base_;
   run_context_.weightsBuffer = buffer;
+  run_context_.graphStreamList = stream_list_;
   run_context_.graphEventList = event_list_;
   run_context_.graphLabelList = label_list_;
   run_context_.graphNotifyList = notify_list_;

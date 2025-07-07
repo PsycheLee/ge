@@ -1241,7 +1241,6 @@ static void MockGenerateTask() {
   };
 
   MockForGenerateTask("AiCoreLib", aicore_func);
-  MockForGenerateTask("AIcoreEngine", aicore_func);
 }
 
 static void MockAIcoreEngineEnGenerateTask() {
