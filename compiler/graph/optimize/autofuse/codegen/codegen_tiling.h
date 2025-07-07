@@ -81,6 +81,8 @@ namespace codegen {
     std::string GenGetWorkspaceSizeFunc(const std::string &tiling, const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data, uint32_t index,
                                           const std::unordered_map<std::string, std::string> &sym_map) const;
+    std::string GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& fused_schedule_result,
+                                      const std::map<std::string, std::string> &shape_info) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }

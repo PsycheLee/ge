@@ -47,7 +47,7 @@ auto Mod(Ta left, Tb right) ->
 class InferShapeSymbolEvalContext : public gert::InferShapeContext {
  public:
   const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
-    auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+    auto *tensor = GetInputPointer<gert::Tensor>(data_index + 1);
     if (tensor == nullptr) {
       return nullptr;
     }

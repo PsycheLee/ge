@@ -155,6 +155,7 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
   // 判断是否为静态shape接口
   ss << GenCheckStaticShapeFunc();
+  ss << this->GenDfxInputSymbolInfo(fused_schedule_result, shape_info);
   ss << "#endif" << std::endl;
 
   return ss.str();
@@ -764,7 +765,7 @@ namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
     public:
       const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
-        auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+        auto *tensor = GetInputPointer<gert::Tensor>(data_index + 1);
         if (tensor == nullptr) {
           return nullptr;
         }
@@ -802,8 +803,8 @@ namespace gert {
   ss << "{" << std::endl;
   if (!IsEmptyTensorSence(fused_schedule_result)) {
     ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
-    ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
-    ss << "  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_size - 1);" << std::endl;
+    ss << "  auto input_data_num =  extend_context->GetInputValue<size_t>(0U);" << std::endl;
+    ss << "  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_data_num + 1);" << std::endl;
     ss << shape_dim_def.str();
     ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
     ss << "  uint32_t workspace_size;" << std::endl;
@@ -985,7 +986,7 @@ std::string TilingLib::GenTilingCacheFunc(const ascir::FusedScheduledResult &fus
   uint32_t index = 0U;
   std::stringstream ss_tmp;
 
-  for (auto vars : fused_schedule_result.origin_vars) {
+  for (const auto& vars : fused_schedule_result.origin_vars) {
     if (!(vars.IsConstExpr())) {
       std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
@@ -1014,4 +1015,47 @@ std::string TilingLib::GenTilingCacheFunc(const ascir::FusedScheduledResult &fus
 
   return ss.str();
 }
-}  // namespace codegen
+
+std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& fused_schedule_result,
+                                             const std::map<std::string, std::string> &shape_info) const {
+  std::stringstream ss;
+  ss << R"(extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
+{
+  if (size == 0) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::string symbol_info;)" << std::endl;
+
+  bool first_sym = true;
+  for (const auto& vars : fused_schedule_result.origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
+      auto it = shape_info.find(var_define);
+      if (it != shape_info.end()) {
+        ss << "  auto " << it->first << " = " << it->second << ";" << std::endl;
+        ss << "  symbol_info += (\"";
+        if (first_sym) {
+          first_sym = false;
+        } else {
+          ss << ", ";
+        }
+        ss  << it->first << ": \" + std::to_string(" << it->first << "));" << std::endl;
+        ss << std::endl;
+      }
+    }
+  }
+  ss << R"(
+  if (symbol_info.empty()) {
+    out_symbol_info[0] = '\0';
+    return ge::GRAPH_SUCCESS;
+  }
+  symbol_info += ".";
+  if (strncpy_s(out_symbol_info, size, symbol_info.c_str(), std::min(symbol_info.size(), size - 1)) != 0) {
+    return ge::GRAPH_FAILED;
+  }
+  return ge::GRAPH_SUCCESS;
+})" << std::endl;
+  std::cout << ss.str().c_str() << std::endl;
+  return ss.str();
+}
+}

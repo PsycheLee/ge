@@ -220,7 +220,7 @@ namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
     public:
       const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
-        auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+        auto *tensor = GetInputPointer<gert::Tensor>(data_index + 1);
         if (tensor == nullptr) {
           return nullptr;
         }
@@ -277,8 +277,8 @@ extern "C" ge::graphStatus TilingParse(gert::SymbolTilingParseContext *context) 
 extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
 {
   auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);
-  auto input_size = extend_context->GetInputNum();
-  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_size - 1);
+  auto input_data_num =  extend_context->GetInputValue<size_t>(0U);
+  auto parse = extend_context->GetInputValue<AfTilingParseData*>(input_data_num + 1);
   auto tiling_data =  context->GetTilingData<AutofuseTilingData>();
   uint32_t workspace_size;
   uint64_t block_dim;
@@ -301,6 +301,23 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
 }
 extern "C" bool AutofuseIsStaticShape() {
   return optiling::IsStaticShape();
+}
+extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
+{
+  if (size == 0) {
+    return ge::GRAPH_SUCCESS;
+  }
+  std::string symbol_info;
+
+  if (symbol_info.empty()) {
+    out_symbol_info[0] = '\0';
+    return ge::GRAPH_SUCCESS;
+  }
+  symbol_info += ".";
+  if (strncpy_s(out_symbol_info, size, symbol_info.c_str(), std::min(symbol_info.size(), size - 1)) != 0) {
+    return ge::GRAPH_FAILED;
+  }
+  return ge::GRAPH_SUCCESS;
 }
 #endif
 
