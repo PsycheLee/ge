@@ -522,6 +522,7 @@ static std::shared_ptr<ge::AscGraph> CreatGatherAscGraph(ge::AscGraph &graph) {
   ge::ascir_op::Data x2("data2", graph);
   x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x2.attr.sched.loop_axis = e.id;
+  x2.y.dtype = DT_INT32;
   *x2.y.axis = {a.id, b.id};
   *x2.y.repeats = {ONE, C};
   *x2.y.strides = {ZERO, ONE};

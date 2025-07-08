@@ -430,17 +430,45 @@ bool IsInBlackList2(const NodePtr &node) {
   return (blacklist2.find(node_type) != blacklist2.end());
 }
 
-// 内部代码写死的升精度黑名单，没有ComputeElewise节点不需要升精度
-Status IsAllNodesInBlacklist1(const AscGraph &asc_graph) {
+// 如果在黑名单，不做升精度但是dtype又不是后端支持的类型，报错提示检查升精度黑名单
+Status CheckNodeDtype(const NodePtr &node) {
+  std::vector<NodePtr> peer_out_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(node, peer_out_nodes));
+  std::vector<DataType> input_dtypes;
+  std::vector<DataType> expect_output_dtypes;
+  for (auto &peer_out_node : peer_out_nodes) {
+    GeTensorDescPtr peer_output_tensor_desc;
+    GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
+    const auto peer_output_dtype = peer_output_tensor_desc->GetDataType();
+    input_dtypes.push_back(peer_output_dtype);
+  }
+  GeTensorDescPtr output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc));
+  const auto output_dtype = output_tensor_desc->GetDataType();
+  expect_output_dtypes.push_back(output_dtype);
+
+  if (ge::ascir::CommonInferDtype(node->GetType(), input_dtypes, expect_output_dtypes) != SUCCESS) {
+    GELOGE(FAILED,
+           "Node(%s %s) with dtype(%s) is not supported. Do not configure it in autofuse_enhance_precision_blacklist",
+           node->GetName().c_str(), node->GetType().c_str(), TypeUtils::DataTypeToSerialString(output_dtype).c_str());
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status IsAllNodesInBlacklist(const AscGraph &asc_graph, bool &is_in_blacklist) {
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
-    // 既不在内部写死升精度黑名单，又不在外部配置升精度黑名单
-    if ((!IsInBlackList1(node)) && (!IsInBlackList2(node))) {
-      GELOGI("graph %s has ComputeElewise node, which is not in improve precision blacklist config.",
-             asc_graph.GetName().c_str());
-      return false;
+    if (IsInBlackList1(node)) {
+      // 在内部写死升精度黑名单, doing nothing
+    } else if (IsInBlackList2(node)) {
+      // 在外部配置升精度黑名单, 如果dtype不是后端支持的类型则报错
+      GE_ASSERT_SUCCESS(CheckNodeDtype(node));
+    } else {
+      // 既不在内部写死升精度黑名单，又不在外部配置升精度黑名单，则走默认升精度
+      is_in_blacklist = false;
     }
   }
-  return true;
+  return SUCCESS;
 }
 
 Status GetTypeToNodesFromGraph(AscGraph &asc_graph,
@@ -473,7 +501,9 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
-  if(IsAllNodesInBlacklist1(asc_graph)) {
+  bool is_in_blacklist = true;
+  GE_ASSERT_SUCCESS(IsAllNodesInBlacklist(asc_graph, is_in_blacklist));
+  if(is_in_blacklist) {
     GELOGI("graph %s all nodes are in blacklist, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
@@ -496,11 +526,7 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   for (const auto &node : type_to_nodes[kScalarType]) {
     // Scalar是个常量，前面没有节点,后面也没有load节点，导致不会插入cast，就直接改dtype从fp16/bf16升精度到fp32
     auto out_nodes = node->GetOutNodes();
-    // scalar直接链接store不需要修改类型
-    if ((out_nodes.size() == 1U) && (out_nodes.at(0)->GetType() == kStoreType)) {
-      GELOGI("scalar(%s) link to store, don't improve precision.", node->GetName().c_str());
-      continue;
-    }
+    // scalar直接链接store不需要修改类型,在内部写死升精度黑名单会判断scalar直连store场景不做升精度处理
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_BF16, DT_FLOAT));
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_FLOAT16, DT_FLOAT));
   }
