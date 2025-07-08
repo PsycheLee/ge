@@ -141,7 +141,7 @@ Status DumpManager::RegisterCallBackFunc(const std::string &func,
 
 Status DumpManager::ReloadDumpInfo(const DumpProperties &dump_properties) {
   const auto iter = callback_map_.find(kReloadDumpFuncName);
-  if (iter == callback_map_.cend()) {
+  if (iter == callback_map_.end()) {
     GELOGW("Can not find Load func.");
     return SUCCESS;
   }
@@ -154,7 +154,7 @@ Status DumpManager::UnloadDumpInfo(const DumpProperties &dump_properties) {
     return SUCCESS;
   }
   const auto iter = callback_map_.find(kUnloadDumpFuncName);
-  if (iter == callback_map_.cend()) {
+  if (iter == callback_map_.end()) {
     GELOGW("Can not find Unload func.");
     return SUCCESS;
   }
@@ -296,8 +296,7 @@ Status DumpManager::SetNormalDumpConf(const DumpConfig &dump_config, DumpPropert
     dump_properties.SetDumpStep(dump_config.dump_step);
 
     if (!dump_config.dump_data.empty()) {
-      if ((strcmp(dump_config.dump_data.c_str(), "tensor") == 0) ||
-          (strcmp(dump_config.dump_data.c_str(), "stats") == 0)) {
+      if ((dump_config.dump_data == "tensor") || (dump_config.dump_data == "stats")) {
         GELOGI("Dump data is %s", dump_config.dump_data.c_str());
         dump_properties.SetDumpData(dump_config.dump_data);
       } else {
