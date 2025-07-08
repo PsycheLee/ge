@@ -54,12 +54,12 @@
   time_of##stage += ge::GetCurrentTimestamp() - startUsec_##stage; \
   call_num_of##stage++
 
-#define GE_TIMESTAMP_CALLNUM_END(stage, stage_name)                                                                \
-  GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call num is %lu", (stage_name), time_of##stage, \
-          call_num_of##stage)
+#define GE_TIMESTAMP_CALLNUM_END(stage, stage_name)                                                                   \
+  GELOGI("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call count is %lu", (stage_name), time_of##stage, \
+         call_num_of##stage)
 
 #define GE_TIMESTAMP_CALLNUM_EVENT_END(stage, stage_name)                                                           \
-  GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call num is %lu", (stage_name), time_of##stage, \
+  GEEVENT("[GEPERFTRACE] The time cost of %s is [%lu] micro seconds, call count is %lu", (stage_name), time_of##stage, \
           call_num_of##stage)
 
 #define RETURN_IF_ERROR_WITH_TIMESTAMP_NAME(var_name, prefix, func, ...)  \
