@@ -16,8 +16,8 @@
 #include "framework/common/ge_types.h"
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
-#include "dflow/base/model/flow_model_om_saver.h"
-#include "dflow/inc/flow_model.h"
+#include "pne/model/flow_model_om_saver.h"
+#include "framework/pne/flow_model_helper.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "common/llm_inner_types.h"

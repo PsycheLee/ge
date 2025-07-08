@@ -13,11 +13,11 @@
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_scope.h"
-#include "dflow/compiler/process_node_engine.h"
-#include "dflow/compiler/ps/ps_process_node_engine.h"
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "pne/process_node_engine.h"
+#include "pne/ps/ps_process_node_engine.h"
+#include "pne/npu/npu_process_node_engine_impl.h"
 #include "exec_runtime/execution_runtime.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

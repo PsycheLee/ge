@@ -53,7 +53,7 @@
 #include "common/model/ge_model.h"
 #include "framework/executor/ge_executor.h"
 #include "common/model/external_allocator_manager.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "register/op_impl_space_registry.h"

@@ -10,7 +10,7 @@
 #include "decoder_manager.h"
 #include <algorithm>
 #include <numeric>
-#include "dflow/inc/data_flow/model_pp.h"
+#include "pne/data_flow/model_pp.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/type_utils.h"

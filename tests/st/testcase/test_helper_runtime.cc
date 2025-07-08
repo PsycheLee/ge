@@ -92,9 +92,9 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "init_ge.h"
 
-#include "dflow/compiler/udf/udf_process_node_engine.h"
-#include "dflow/compiler/ps/ps_process_node_engine.h"
-#include "dflow/base/manager/process_node_engine_manager.h"
+#include "compiler/pne/udf/udf_process_node_engine.h"
+#include "compiler/pne/ps/ps_process_node_engine.h"
+#include "base/pne/manager/process_node_engine_manager.h"
 #include "exec_runtime/deploy/model_events_builder.h"
 #include "external/flow_graph/data_flow.h"
 #include "proto/dflow.pb.h"

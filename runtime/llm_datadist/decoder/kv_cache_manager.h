@@ -13,7 +13,7 @@
 #include "common/blocking_queue.h"
 #include "common/llm_inner_types.h"
 #include "common/llm_utils.h"
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "pne/data_flow_graph/data_flow_operators.h"
 #include "common/llm_blocking_queue.h"
 #include "decoder/batch_manager.h"
 #include "decoder/decoder_model_executor.h"

@@ -17,10 +17,10 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "graph/operator_factory_impl.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/reshard/reshard_task_handler.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/reshard/reshard_task_handler_factory.h"
+#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/tensor_parallel/reshard/reshard_task_handler.h"
+#include "pne/partition/parallel_partition/tensor_parallel/reshard/reshard_task_handler_factory.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

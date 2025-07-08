@@ -28,7 +28,7 @@ target_include_directories(llm_wrapper PRIVATE
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/dflow/deployer
+        ${AIR_CODE_DIR}/runtime/heterogeneous
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge

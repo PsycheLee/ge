@@ -8,6 +8,7 @@
 # ======================================================================================================================
 
 add_subdirectory(slice)
+add_subdirectory(pne/data_flow)
 if (BUILD_METADEF)
     add_subdirectory(ascgen-dev)
 endif()
@@ -99,11 +100,9 @@ set(SRC_BASE_LIST
     "common/model/ge_root_model.cc"
     "common/model/external_allocator_manager.cc"
     "common/global_variables/diagnose_switch.cc"
-    "${AIR_CODE_DIR}/dflow/base/model/flow_model.cc"
-    "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_loader.cc"
-    "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_saver.cc"
-    "${AIR_CODE_DIR}/dflow/base/manager/process_node_engine_manager.cc"
-    "${AIR_CODE_DIR}/dflow/base/manager/heterogeneous_var_manager.cc"
+    "pne/model/flow_model.cc"
+    "pne/model/flow_model_om_loader.cc"
+    "pne/model/flow_model_om_saver.cc"
     "common/model/model_relation.cc"
     "common/helper/model_parser_base.cc"
     "common/helper/model_saver.cc"
@@ -131,6 +130,8 @@ set(SRC_BASE_LIST
     "exec_runtime/deploy/model_events_builder.cc"
     "exec_runtime/execution_runtime.cc"
     "common/profiling/profiling_definitions.cc"
+    "pne/manager/process_node_engine_manager.cc"
+    "pne/manager/heterogeneous_var_manager.cc"
     "common/op_so_store/op_so_store.cc"
     "common/preload/partition/model_partition_base.cc"
     "common/preload/partition/model_desc_partition.cc"
@@ -188,7 +189,6 @@ target_compile_options(ge_common PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTION})
 
 target_include_directories(ge_common PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
@@ -250,7 +250,6 @@ target_compile_options(ge_common_base PRIVATE ${AIR_COMMON_DYNAMIC_COMPILE_OPTIO
 
 target_include_directories(ge_common_base PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework

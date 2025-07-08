@@ -10,8 +10,8 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_pipeline_partitioner.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_strategy_parser.h"
+#include "pne/partition/parallel_partition/parallel_pipeline_partitioner.h"
+#include "pne/partition/parallel_partition/parallel_strategy_parser.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"
 #include "hybrid/common/npu_memory_allocator.h"

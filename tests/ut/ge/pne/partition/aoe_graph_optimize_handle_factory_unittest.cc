@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "plugin/graph_optimize/aoe_graph_optimize_handle_factory.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
 #include "framework/common/op/ge_op_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/util/mem_utils.h"

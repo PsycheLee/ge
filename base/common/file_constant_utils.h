@@ -16,7 +16,7 @@
 #include "ge/ge_api_error_codes.h"
 #include "graph/op_desc.h"
 #include "graph/ge_tensor.h"
-#include "dflow/inc/flow_model.h"
+#include "framework/pne/flow_model.h"
 #include "graph/manager/graph_external_weight_manager.h"
 #include "nlohmann/json.hpp"
 

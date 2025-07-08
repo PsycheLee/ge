@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/graph_slice/local_partition_state.h"
+#include "pne/partition/parallel_partition/tensor_parallel/graph_slice/local_partition_state.h"
 #include <gtest/gtest.h>
 #include "common/ge_inner_error_codes.h"
 #include "external/ge/ge_api_error_codes.h"
