@@ -576,7 +576,7 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
   EXPECT_EQ(diff_count, 0);
 }
 
-TEST(TestApiConcat, Test_concat_inter_axis) {
+TEST(TestApiConcat, Test_concat_inter_axis_001) {
    std::vector<std::vector<uint32_t>> input1_shape = {{3, 4, 133}};
    std::vector<std::vector<uint32_t>> input2_shape = {{3, 4, 133}};
    std::vector<std::vector<uint32_t>> output_shape = {{3, 8, 133}};
@@ -588,7 +588,43 @@ TEST(TestApiConcat, Test_concat_inter_axis) {
   }
 }
 
-TEST(TestApiConcat, Test_concat_last_axis_and_vectorized_axis_great_than_2) {
+TEST(TestApiConcat, Test_concat_inter_axis_002) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{3, 1, 133}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{3, 1, 133}};
+  std::vector<std::vector<uint32_t>> output_shape = {{3, 2, 133}};
+ for (auto idx = 0; idx < input1_shape.size(); idx++) {
+   TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+ }
+}
+
+TEST(TestApiConcat, Test_concat_inter_axis_003) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{3, 1, 133}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{3, 8, 133}};
+  std::vector<std::vector<uint32_t>> output_shape = {{3, 9, 133}};
+ for (auto idx = 0; idx < input1_shape.size(); idx++) {
+   TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+ }
+}
+
+TEST(TestApiConcat, Test_concat_inter_axis_004) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{3, 1, 1}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{3, 1, 1}};
+  std::vector<std::vector<uint32_t>> output_shape = {{3, 2, 1}};
+ for (auto idx = 0; idx < input1_shape.size(); idx++) {
+   TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+   TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 1);
+ }
+}
+
+TEST(TestApiConcat, Test_concat_last_axis_and_vectorized_axis_great_than_2_001) {
    std::vector<std::vector<uint32_t>> input1_shape = {{3, 4, 133}};
    std::vector<std::vector<uint32_t>> input2_shape = {{3, 4, 133}};
    std::vector<std::vector<uint32_t>> output_shape = {{3, 4, 133 * 2}};
@@ -598,6 +634,18 @@ TEST(TestApiConcat, Test_concat_last_axis_and_vectorized_axis_great_than_2) {
     TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
     TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
   }
+}
+
+TEST(TestApiConcat, Test_concat_last_axis_and_vectorized_axis_great_than_2_002) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{3, 1, 133}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{3, 1, 133}};
+  std::vector<std::vector<uint32_t>> output_shape = {{3, 1, 133 * 2}};
+ for (auto idx = 0; idx < input1_shape.size(); idx++) {
+   TestConcatExtendInterAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+   TestConcatExtendInterAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+   TestConcatExtendInterAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+   TestConcatExtendInterAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx], 2);
+ }
 }
 
 template<class ConcatContextType>

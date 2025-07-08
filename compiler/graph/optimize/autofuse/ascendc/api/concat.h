@@ -600,41 +600,31 @@ inline __aicore__ void MultipleInputsMergeConcat(const ConcatParams<T, dim_size>
   return;
 }
 
+template <int dim_size>
+inline __aicore__ uint32_t MultiplyShapeRange(const uint32_t (&shape)[dim_size], int start, int end) {
+  uint32_t result = 1;
+  for (int i = start; i < end; i++) {
+    result *= shape[i];
+  }
+  return result;
+}
+
 // concat dim前边的所有轴合成一根轴，concat dim及后边的轴合成一根轴
 template <typename T, int dim_size, int input_num>
 inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst, const ConcatParams<T, dim_size> srcs[input_num],
                                  const uint32_t concat_dim, ConcatParams<T, kMergedDimNum> &merge_dst,
                                  ConcatParams<T, kMergedDimNum> *merge_srcs) {
-  merge_dst.shape[0] = 1;
-  merge_dst.stride[0] = dst.stride[concat_dim - 1];
-  merge_dst.shape[1] = 1;
   merge_dst.stride[1] = 1;
   merge_dst.tensor = dst.tensor;
-  for (int i = 0; i < dim_size; i++) {
-    if (i < concat_dim) {
-      merge_dst.shape[0] = merge_dst.shape[0] * dst.shape[i];
-    } else {
-      merge_dst.shape[1] = merge_dst.shape[1] * dst.shape[i];
-    }
-  }
-
+  merge_dst.shape[1] = MultiplyShapeRange<dim_size>(dst.shape, concat_dim, dim_size);
+  merge_dst.stride[0] = KernelUtils::BlkAlign<T>(merge_dst.shape[1]);
+  merge_dst.shape[0] = MultiplyShapeRange<dim_size>(dst.shape, 0, concat_dim);
   for (int i = 0; i < input_num; i++) {
-    merge_srcs[i].shape[0] = 1;
-    merge_srcs[i].stride[0] = srcs[i].stride[concat_dim - 1];
-    if (concat_dim != dim_size - 1) {
-      merge_srcs[i].shape[1] = srcs[i].stride[dim_size - 2];
-    } else {
-      merge_srcs[i].shape[1] = srcs[i].shape[dim_size - 1];
-    }
-    merge_srcs[i].stride[1] = 1;
     merge_srcs[i].tensor = srcs[i].tensor;
-    for (int j = 0; j < dim_size; j++) {
-      if (j < concat_dim) {
-        merge_srcs[i].shape[0] = merge_srcs[i].shape[0] * srcs[i].shape[j];
-      } else if (j < dim_size - 1) {
-        merge_srcs[i].shape[1] = merge_srcs[i].shape[1] * srcs[i].shape[j];
-      }
-    }
+    merge_srcs[i].stride[1] = 1;
+    merge_srcs[i].shape[1] = MultiplyShapeRange<dim_size>(srcs[i].shape, concat_dim, dim_size);
+    merge_srcs[i].stride[0] = KernelUtils::BlkAlign<T>(merge_srcs[i].shape[1]);
+    merge_srcs[i].shape[0] = MultiplyShapeRange<dim_size>(srcs[i].shape, 0, concat_dim);
   }
 }
 
