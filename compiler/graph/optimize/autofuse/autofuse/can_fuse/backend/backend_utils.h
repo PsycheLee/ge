@@ -39,6 +39,7 @@ struct NodeFuseInfo;
 struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;
 using AxisPairSet = std::set<AxisPair, ComparePairs>;
+using NodeAttrPair = std::pair<std::unique_ptr<AscNodeAttr>, std::unique_ptr<AscTensorAttr>>;
 
 struct ComparePairs {
   bool operator()(const AxisPair &lhs, const AxisPair &rhs) const {
@@ -674,6 +675,28 @@ class BackendUtils {
    * @return 如果输入节点是最简单的Load操作，则返回true；否则返回false
    */
   static bool CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index, std::vector<ViewOpAttrInfo> &attr_infos);
+
+  /*
+   * 该函数用于将origin_node中的AscNodeAttr和AscTensorAttr进行备份，将其依次放在backup_node_attr_and_tensor_attr中
+   * 如果备份成功返回SUCCESS，否则返回FAILED。
+   *
+   * @param origin_node 需要备份的节点
+   * @param backup_node_attr_and_tensor_attr 保存备份的属性的结构
+   * @return 如果备份成功返回SUCCESS，否则返回FAILED
+   */
+  static Status BackupNodeAscTensorAttrAndAscNodeAttr(const NodePtr &origin_node,
+                                                      NodeAttrPair &backup_node_attr_and_tensor_attr);
+
+  /*
+   * 该函数用于将backup_node_attr_and_tensor_attr中备份的两个属性还原到load_node中。
+   * 如果还原成功返回SUCCESS，失败返回FAILED。
+   *
+   * @param load_node 需要恢复属性的节点
+   * @param backup_node_attr_and_tensor_attr 保存备份的属性的结构
+   * @return 如果恢复成功返回SUCCESS，否则返回FAILED
+   */
+  static Status RecoverNodeAscTensorAttrAndAscNodeAttr(const NodePtr &load_node,
+                                                       NodeAttrPair &backup_node_attr_and_tensor_attr);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,

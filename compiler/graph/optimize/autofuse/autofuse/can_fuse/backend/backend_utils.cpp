@@ -1017,6 +1017,8 @@ Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std:
 Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
                                     const NodePtr &data_node, const NodePtr &load_node) {
   std::vector<NodePtr> load_nodes;
+  NodeAttrPair backup_node_attr_and_tensor_attr;
+  GE_ASSERT_SUCCESS(BackupNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
   GE_ASSERT_SUCCESS(FindPrefaceLoadNodes(store_peer_node->GetOutDataAnchor(0), load_nodes));
   for (const auto &pre_load_node : load_nodes) {
     const auto &load_in_anchor = pre_load_node->GetInDataAnchor(0);
@@ -1034,6 +1036,8 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, pre_data_node));
+      // 如果前序load不包含view操作，需要用原始的load_node进行处理，因此需要用备份的tensor_attr和node_attr恢复/还原load_node对应的attr
+      GE_ASSERT_SUCCESS(RecoverNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node, pre_load_node));
     } else {
       // 如果前序load包含view操作，需要先反推出view具体操作，然后应用到当前data上
@@ -2519,6 +2523,51 @@ bool BackendUtils::CurNodeInputIsSimplestLoad(const NodePtr &node, const int32_t
     return CurNodeInputIsSimplestLoad(asc_node, in_anchor_idx, attr_infos);
   }
   return false;
+}
+
+Status BackendUtils::BackupNodeAscTensorAttrAndAscNodeAttr(const NodePtr &origin_node,
+                                                           NodeAttrPair &backup_node_attr_and_tensor_attr) {
+  auto origin_op_desc = origin_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(origin_op_desc);
+  auto origin_output_desc = origin_op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(origin_output_desc);
+  AscTensorAttr *origin_output_attr = origin_output_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(origin_output_attr);
+  AscNodeAttr *origin_node_attr = origin_op_desc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(origin_node_attr);
+
+  std::unique_ptr<AscTensorAttr> asc_tensor_attr = std::make_unique<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(asc_tensor_attr);
+  asc_tensor_attr->repeats = origin_output_attr->repeats;
+  asc_tensor_attr->strides = origin_output_attr->strides;
+  asc_tensor_attr->axis = origin_output_attr->axis;
+
+  std::unique_ptr<AscNodeAttr> asc_node_attr = std::make_unique<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(asc_node_attr);
+  asc_node_attr->sched.axis = origin_node_attr->sched.axis;
+
+  backup_node_attr_and_tensor_attr.first = std::move(asc_node_attr);
+  backup_node_attr_and_tensor_attr.second = std::move(asc_tensor_attr);
+
+  return SUCCESS;
+}
+
+Status BackendUtils::RecoverNodeAscTensorAttrAndAscNodeAttr(const NodePtr &load_node,
+                                                            NodeAttrPair &backup_node_attr_and_tensor_attr) {
+  auto op_desc = load_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto output_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_desc);
+  AscTensorAttr *output_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(output_attr);
+  AscNodeAttr *node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(node_attr);
+
+  output_attr->repeats = backup_node_attr_and_tensor_attr.second->repeats;
+  output_attr->strides = backup_node_attr_and_tensor_attr.second->strides;
+  output_attr->axis = backup_node_attr_and_tensor_attr.second->axis;
+  node_attr->sched.axis = backup_node_attr_and_tensor_attr.first->sched.axis;
+  return SUCCESS;
 }
 
 }  // namespace ge
