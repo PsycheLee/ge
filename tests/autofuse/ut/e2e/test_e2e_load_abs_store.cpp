@@ -300,7 +300,7 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
   return ge::GRAPH_SUCCESS;
 }
 extern "C" bool AutofuseIsStaticShape() {
-  return optiling::IsStaticShape();
+  return true;
 }
 extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {

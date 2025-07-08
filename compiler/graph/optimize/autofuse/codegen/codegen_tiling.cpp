@@ -153,8 +153,9 @@ std::string TilingLib::TilingFuncDef(const ascir::FusedScheduledResult &fused_sc
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << this->GenExternTilingFunc(fused_schedule_result, shape_info, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenTilingCacheFunc(fused_schedule_result, shape_info);
-  // 判断是否为静态shape接口
-  ss << GenCheckStaticShapeFunc();
+  // 生成判断是否为静态shape的接口
+  bool is_static = IsStaticSchedResult(fused_schedule_result);
+  ss << GenCheckStaticShapeFunc(is_static);
   ss << this->GenDfxInputSymbolInfo(fused_schedule_result, shape_info);
   ss << "#endif" << std::endl;
 
@@ -875,8 +876,9 @@ std::string TilingLib::ExternFunctionDeclare(const ascir::FusedScheduledResult &
   ss << "(" << tiling << "*)tiling_data);" << std::endl;
   ss << "}" << std::endl;
 
-  // 判断是否为静态shape接口
-  ss << GenCheckStaticShapeFunc();
+  // 生成判断是否为静态shape的接口
+  bool is_static = IsStaticSchedResult(fused_schedule_result);
+  ss << GenCheckStaticShapeFunc(is_static);
   return ss.str();
 }
 
@@ -960,10 +962,10 @@ std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
   return ss.str();
 }
 
-std::string TilingLib::GenCheckStaticShapeFunc() const {
+std::string TilingLib::GenCheckStaticShapeFunc(bool is_static) const {
   std::stringstream ss;
   ss << "extern \"C\" bool AutofuseIsStaticShape() {" << std::endl;
-  ss << "  return optiling::IsStaticShape();" << std::endl;
+  ss << "  return " << (is_static ? "true" : "false") << ";" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }

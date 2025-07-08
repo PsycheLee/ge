@@ -77,7 +77,7 @@ namespace codegen {
                                      std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     void TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_t graph_num, size_t res_num, size_t group_num,
                                       std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
-    std::string GenCheckStaticShapeFunc() const;
+    std::string GenCheckStaticShapeFunc(bool is_static) const;
     std::string GenGetWorkspaceSizeFunc(const std::string &tiling, const ascir::FusedScheduledResult &fused_schedule_result) const;
     std::string GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, const std::string &tiling_data, uint32_t index,
                                           const std::unordered_map<std::string, std::string> &sym_map) const;
