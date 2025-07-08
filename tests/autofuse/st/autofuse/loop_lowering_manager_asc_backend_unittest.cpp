@@ -3670,32 +3670,32 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleApplyAdamD) {
     m.SetSymbolShape({"s0", "s1", "s2"});
     auto v = es_graph_->CreateInput(2, "v", nullptr);
     v.SetSymbolShape({"s0", "s1", "s2"});
-    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
-    beta1_powerr.SetSymbolShape({});
-    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
-    beta2_powerr.SetSymbolShape({});
-    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.08});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
     lr.SetSymbolShape({});
-    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
     beta1.SetSymbolShape({});
-    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
     beta2.SetSymbolShape({});
-    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
     epsilon.SetSymbolShape({});
-    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
     grad.SetSymbolShape({"s0", "s1", "s2"});
-    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad);
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad);
     rst.var.SetSymbolShape({"s0", "s1", "s2"});
     rst.m.SetSymbolShape({"s0", "s1", "s2"});
     rst.v.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(rst.var, 0);
     es_graph_->SetOutput(rst.m, 1);
-    es_graph_->SetOutput(rst.v, 1);
+    es_graph_->SetOutput(rst.v, 2);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
@@ -3715,57 +3715,29 @@ tmp4 = ascir.Data(Data_2, [])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Data(Data_3, [])
-tmp6.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp7 = ascir.Load(Load_3, [tmp6])
-tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp8 = ascir.Data(Data_4, [])
-tmp8.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp9 = ascir.Load(Load_4, [tmp8])
+tmp6 = ascir.Scalar(Scalar_0, [])
+tmp7 = ascir.Scalar(Scalar_1, [])
+tmp8 = ascir.Scalar(Scalar_2, [])
+tmp9 = ascir.Data(Data_3, [])
 tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp10 = ascir.Data(Data_5, [])
-tmp10.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp11 = ascir.Load(Load_5, [tmp10])
-tmp11.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp12 = ascir.Data(Data_6, [])
-tmp12.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp13 = ascir.Load(Load_6, [tmp12])
-tmp13.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp14 = ascir.Data(Data_7, [])
-tmp14.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp15 = ascir.Load(Load_7, [tmp14])
-tmp15.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp16 = ascir.Data(Data_8, [])
-tmp16.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp17 = ascir.Load(Load_8, [tmp16])
-tmp17.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp18 = ascir.Data(Data_9, [])
-tmp18.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp19 = ascir.Load(Load_9, [tmp18])
-tmp19.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp20 = ascir.Scalar(Scalar_0, [])
-tmp21 = ascir.Sub(Sub_0, [tmp19, tmp3])
-tmp22 = ascir.Sub(Sub_1, [tmp20, tmp13])
-tmp23 = ascir.Mul(Mul_0, [tmp22, tmp21])
-tmp24 = ascir.Add(Add_0, [tmp3, tmp23])
-tmp25 = ascir.Sub(Sub_2, [tmp20, tmp7])
-tmp26 = ascir.Sub(Sub_3, [tmp20, tmp9])
-tmp27 = ascir.Sqrt(Sqrt_0, [tmp26])
-tmp28 = ascir.Div(Div_0, [tmp27, tmp25])
-tmp29 = ascir.Mul(Mul_1, [tmp11, tmp28])
-tmp30 = ascir.Mul(Mul_2, [tmp19, tmp19])
-tmp31 = ascir.Sub(Sub_4, [tmp30, tmp5])
-tmp32 = ascir.Sub(Sub_5, [tmp20, tmp15])
-tmp33 = ascir.Mul(Mul_3, [tmp32, tmp31])
-tmp34 = ascir.Add(Add_1, [tmp5, tmp33])
-tmp35 = ascir.Sqrt(Sqrt_1, [tmp34])
-tmp36 = ascir.Add(Add_2, [tmp17, tmp35])
-tmp37 = ascir.Div(Div_1, [tmp24, tmp36])
-tmp38 = ascir.Mul(Mul_4, [tmp29, tmp37])
-tmp39 = ascir.Sub(Sub_6, [tmp1, tmp38])
-tmp40 = ascir.Store(Store_0, [tmp39])
-tmp40.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp41 = ascir.Output(Output_0, [tmp40])
+tmp10 = ascir.Load(Load_3, [tmp9])
+tmp10.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp11 = ascir.Sub(Sub_0, [tmp10, tmp3])
+tmp12 = ascir.Mul(Mul_0, [tmp6, tmp11])
+tmp13 = ascir.Add(Add_0, [tmp3, tmp12])
+tmp14 = ascir.Scalar(Scalar_3, [])
+tmp15 = ascir.Mul(Mul_1, [tmp10, tmp10])
+tmp16 = ascir.Sub(Sub_1, [tmp15, tmp5])
+tmp17 = ascir.Mul(Mul_2, [tmp7, tmp16])
+tmp18 = ascir.Add(Add_1, [tmp5, tmp17])
+tmp19 = ascir.Sqrt(Sqrt_0, [tmp18])
+tmp20 = ascir.Add(Add_2, [tmp8, tmp19])
+tmp21 = ascir.Div(Div_0, [tmp13, tmp20])
+tmp22 = ascir.Mul(Mul_3, [tmp14, tmp21])
+tmp23 = ascir.Sub(Sub_2, [tmp1, tmp22])
+tmp24 = ascir.Store(Store_0, [tmp23])
+tmp24.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp25 = ascir.Output(Output_0, [tmp24])
 )");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
@@ -3776,22 +3748,17 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp3 = ascir.Load(Load_1, [tmp2])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Data(Data_1, [])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Data(Data_2, [])
+tmp4 = ascir.Load(Load_1, [tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Scalar(Scalar_0, [])
-tmp7 = ascir.Sub(Sub_0, [tmp5, tmp1])
-tmp8 = ascir.Sub(Sub_1, [tmp6, tmp3])
-tmp9 = ascir.Mul(Mul_0, [tmp8, tmp7])
-tmp10 = ascir.Add(Add_0, [tmp1, tmp9])
-tmp11 = ascir.Store(Store_0, [tmp10])
-tmp11.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp12 = ascir.Output(Output_0, [tmp11])
+tmp5 = ascir.Sub(Sub_0, [tmp4, tmp1])
+tmp6 = ascir.Mul(Mul_0, [tmp2, tmp5])
+tmp7 = ascir.Add(Add_0, [tmp1, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
@@ -3802,23 +3769,18 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp3 = ascir.Load(Load_1, [tmp2])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Data(Data_1, [])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Data(Data_2, [])
+tmp4 = ascir.Load(Load_1, [tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Scalar(Scalar_0, [])
-tmp7 = ascir.Mul(Mul_0, [tmp5, tmp5])
-tmp8 = ascir.Sub(Sub_0, [tmp7, tmp1])
-tmp9 = ascir.Sub(Sub_1, [tmp6, tmp3])
-tmp10 = ascir.Mul(Mul_1, [tmp9, tmp8])
-tmp11 = ascir.Add(Add_0, [tmp1, tmp10])
-tmp12 = ascir.Store(Store_0, [tmp11])
-tmp12.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp13 = ascir.Output(Output_0, [tmp12])
+tmp5 = ascir.Mul(Mul_0, [tmp4, tmp4])
+tmp6 = ascir.Sub(Sub_0, [tmp5, tmp1])
+tmp7 = ascir.Mul(Mul_1, [tmp2, tmp6])
+tmp8 = ascir.Add(Add_0, [tmp1, tmp7])
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
 
@@ -3830,32 +3792,32 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleApplyAdamD1) {
     m.SetSymbolShape({"s0", "s1", "s2"});
     auto v = es_graph_->CreateInput(2, "v", nullptr);
     v.SetSymbolShape({"s0", "s1", "s2"});
-    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
-    beta1_powerr.SetSymbolShape({});
-    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
-    beta2_powerr.SetSymbolShape({});
-    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.08});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
     lr.SetSymbolShape({});
-    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
     beta1.SetSymbolShape({});
-    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
     beta2.SetSymbolShape({});
-    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
     epsilon.SetSymbolShape({});
-    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
     grad.SetSymbolShape({"s0", "s1", "s2"});
-    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad, false, true);
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, false, true);
     rst.var.SetSymbolShape({"s0", "s1", "s2"});
     rst.m.SetSymbolShape({"s0", "s1", "s2"});
     rst.v.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(rst.var, 0);
     es_graph_->SetOutput(rst.m, 1);
-    es_graph_->SetOutput(rst.v, 1);
+    es_graph_->SetOutput(rst.v, 2);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
@@ -3875,60 +3837,33 @@ tmp4 = ascir.Data(Data_2, [])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp5 = ascir.Load(Load_2, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Data(Data_3, [])
-tmp6.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp7 = ascir.Load(Load_3, [tmp6])
-tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp8 = ascir.Data(Data_4, [])
-tmp8.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp9 = ascir.Load(Load_4, [tmp8])
-tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp10 = ascir.Data(Data_5, [])
-tmp10.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp11 = ascir.Load(Load_5, [tmp10])
+tmp6 = ascir.Scalar(Scalar_0, [])
+tmp7 = ascir.Scalar(Scalar_1, [])
+tmp8 = ascir.Scalar(Scalar_2, [])
+tmp9 = ascir.Scalar(Scalar_3, [])
+tmp10 = ascir.Data(Data_3, [])
+tmp10.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp11 = ascir.Load(Load_3, [tmp10])
 tmp11.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp12 = ascir.Data(Data_6, [])
-tmp12.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp13 = ascir.Load(Load_6, [tmp12])
-tmp13.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp14 = ascir.Data(Data_7, [])
-tmp14.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp15 = ascir.Load(Load_7, [tmp14])
-tmp15.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp16 = ascir.Data(Data_8, [])
-tmp16.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp17 = ascir.Load(Load_8, [tmp16])
-tmp17.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp18 = ascir.Data(Data_9, [])
-tmp18.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp19 = ascir.Load(Load_9, [tmp18])
-tmp19.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp20 = ascir.Scalar(Scalar_0, [])
-tmp21 = ascir.Sub(Sub_0, [tmp19, tmp3])
-tmp22 = ascir.Sub(Sub_1, [tmp20, tmp13])
-tmp23 = ascir.Mul(Mul_0, [tmp22, tmp21])
-tmp24 = ascir.Add(Add_0, [tmp3, tmp23])
-tmp25 = ascir.Sub(Sub_2, [tmp20, tmp7])
-tmp26 = ascir.Sub(Sub_3, [tmp20, tmp9])
-tmp27 = ascir.Sqrt(Sqrt_0, [tmp26])
-tmp28 = ascir.Div(Div_0, [tmp27, tmp25])
-tmp29 = ascir.Mul(Mul_1, [tmp11, tmp28])
-tmp30 = ascir.Mul(Mul_2, [tmp19, tmp19])
-tmp31 = ascir.Sub(Sub_4, [tmp30, tmp5])
-tmp32 = ascir.Sub(Sub_5, [tmp20, tmp15])
-tmp33 = ascir.Mul(Mul_3, [tmp32, tmp31])
-tmp34 = ascir.Add(Add_1, [tmp5, tmp33])
-tmp35 = ascir.Sqrt(Sqrt_1, [tmp34])
-tmp36 = ascir.Add(Add_2, [tmp17, tmp35])
-tmp37 = ascir.Mul(Mul_4, [tmp22, tmp19])
-tmp38 = ascir.Mul(Mul_5, [tmp24, tmp13])
-tmp39 = ascir.Add(Add_3, [tmp38, tmp37])
-tmp40 = ascir.Div(Div_1, [tmp39, tmp36])
-tmp41 = ascir.Mul(Mul_6, [tmp29, tmp40])
-tmp42 = ascir.Sub(Sub_6, [tmp1, tmp41])
-tmp43 = ascir.Store(Store_0, [tmp42])
-tmp43.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp44 = ascir.Output(Output_0, [tmp43])
+tmp12 = ascir.Sub(Sub_0, [tmp11, tmp3])
+tmp13 = ascir.Mul(Mul_0, [tmp7, tmp12])
+tmp14 = ascir.Add(Add_0, [tmp3, tmp13])
+tmp15 = ascir.Scalar(Scalar_4, [])
+tmp16 = ascir.Mul(Mul_1, [tmp11, tmp11])
+tmp17 = ascir.Sub(Sub_1, [tmp16, tmp5])
+tmp18 = ascir.Mul(Mul_2, [tmp8, tmp17])
+tmp19 = ascir.Add(Add_1, [tmp5, tmp18])
+tmp20 = ascir.Sqrt(Sqrt_0, [tmp19])
+tmp21 = ascir.Add(Add_2, [tmp9, tmp20])
+tmp22 = ascir.Mul(Mul_3, [tmp7, tmp11])
+tmp23 = ascir.Mul(Mul_4, [tmp14, tmp6])
+tmp24 = ascir.Add(Add_3, [tmp23, tmp22])
+tmp25 = ascir.Div(Div_0, [tmp24, tmp21])
+tmp26 = ascir.Mul(Mul_5, [tmp15, tmp25])
+tmp27 = ascir.Sub(Sub_2, [tmp1, tmp26])
+tmp28 = ascir.Store(Store_0, [tmp27])
+tmp28.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp29 = ascir.Output(Output_0, [tmp28])
 )");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
@@ -3939,22 +3874,17 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp3 = ascir.Load(Load_1, [tmp2])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Data(Data_1, [])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Data(Data_2, [])
+tmp4 = ascir.Load(Load_1, [tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Scalar(Scalar_0, [])
-tmp7 = ascir.Sub(Sub_0, [tmp5, tmp1])
-tmp8 = ascir.Sub(Sub_1, [tmp6, tmp3])
-tmp9 = ascir.Mul(Mul_0, [tmp8, tmp7])
-tmp10 = ascir.Add(Add_0, [tmp1, tmp9])
-tmp11 = ascir.Store(Store_0, [tmp10])
-tmp11.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp12 = ascir.Output(Output_0, [tmp11])
+tmp5 = ascir.Sub(Sub_0, [tmp4, tmp1])
+tmp6 = ascir.Mul(Mul_0, [tmp2, tmp5])
+tmp7 = ascir.Add(Add_0, [tmp1, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp9 = ascir.Output(Output_0, [tmp8])
 )");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
@@ -3965,24 +3895,60 @@ tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
-tmp3 = ascir.Load(Load_1, [tmp2])
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Data(Data_1, [])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Data(Data_2, [])
+tmp4 = ascir.Load(Load_1, [tmp3])
 tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp5 = ascir.Load(Load_2, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp6 = ascir.Scalar(Scalar_0, [])
-tmp7 = ascir.Mul(Mul_0, [tmp5, tmp5])
-tmp8 = ascir.Sub(Sub_0, [tmp7, tmp1])
-tmp9 = ascir.Sub(Sub_1, [tmp6, tmp3])
-tmp10 = ascir.Mul(Mul_1, [tmp9, tmp8])
-tmp11 = ascir.Add(Add_0, [tmp1, tmp10])
-tmp12 = ascir.Store(Store_0, [tmp11])
-tmp12.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp13 = ascir.Output(Output_0, [tmp12])
+tmp5 = ascir.Mul(Mul_0, [tmp4, tmp4])
+tmp6 = ascir.Sub(Sub_0, [tmp5, tmp1])
+tmp7 = ascir.Mul(Mul_1, [tmp2, tmp6])
+tmp8 = ascir.Add(Add_0, [tmp1, tmp7])
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
 )");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleApplyAdamD2_beta1_power_eq_1) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto m = es_graph_->CreateInput(1, "m", nullptr);
+    m.SetSymbolShape({"s0", "s1", "s2"});
+    auto v = es_graph_->CreateInput(2, "v", nullptr);
+    v.SetSymbolShape({"s0", "s1", "s2"});
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{1.0});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
+    lr.SetSymbolShape({});
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
+    beta1.SetSymbolShape({});
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
+    beta2.SetSymbolShape({});
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
+    epsilon.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, false, true);
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    rst.m.SetSymbolShape({"s0", "s1", "s2"});
+    rst.v.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.m, 1);
+    es_graph_->SetOutput(rst.v, 2);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
 }
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleApplyGradientDescent) {

@@ -2161,32 +2161,32 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering) {
     m.SetSymbolShape({"s0", "s1", "s2"});
     auto v = es_graph_->CreateInput(2, "v", nullptr);
     v.SetSymbolShape({"s0", "s1", "s2"});
-    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
-    beta1_powerr.SetSymbolShape({});
-    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
-    beta2_powerr.SetSymbolShape({});
-    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.08});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
     lr.SetSymbolShape({});
-    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
     beta1.SetSymbolShape({});
-    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
     beta2.SetSymbolShape({});
-    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
     epsilon.SetSymbolShape({});
-    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
     grad.SetSymbolShape({"s0", "s1", "s2"});
-    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad);
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad);
     rst.var.SetSymbolShape({"s0", "s1", "s2"});
     rst.m.SetSymbolShape({"s0", "s1", "s2"});
     rst.v.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(rst.var, 0);
     es_graph_->SetOutput(rst.m, 1);
-    es_graph_->SetOutput(rst.v, 1);
+    es_graph_->SetOutput(rst.v, 2);
   }();
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
@@ -2196,81 +2196,56 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering) {
 "tmp2 = ops.Load(\"m:0\")\n"
 "tmp3 = ops.Load(\"v:0\")\n"
 "tmp4 = ops.Load(\"v:0\")\n"
-"tmp5 = ops.Load(\"beta1_powerr:0\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(0.230000)\")\n"
 "tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Load(\"beta2_powerr:0\")\n"
+"tmp7 = ops.Scalar(\"DT_FLOAT(0.950000)\")\n"
 "tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Load(\"lr:0\")\n"
+"tmp9 = ops.Scalar(\"DT_FLOAT(0.530000)\")\n"
 "tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
-"tmp11 = ops.Load(\"beta1:0\")\n"
-"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
-"tmp13 = ops.Load(\"beta2:0\")\n"
-"tmp14 = ops.Broadcast(tmp13, \"[]->[d0, d1, d2]\")\n"
-"tmp15 = ops.Load(\"epsilon:0\")\n"
-"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
-"tmp17 = ops.Load(\"grad:0\")\n"
-"tmp18 = ops.Load(\"grad:0\")\n"
-"tmp19 = ops.Load(\"grad:0\")\n"
-"tmp20 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp21 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp22 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp23 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp24 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
-"tmp25 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
-"tmp26 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
-"tmp27 = ops.Broadcast(tmp23, \"[]->[d0, d1, d2]\")\n"
-"tmp28 = ops.Sub(tmp19, tmp2)\n"
-"tmp29 = ops.Sub(tmp27, tmp12)\n"
-"tmp30 = ops.Mul(tmp29, tmp28)\n"
-"tmp31 = ops.Add(tmp2, tmp30)\n"
-"tmp32 = ops.Sub(tmp27, tmp6)\n"
-"tmp33 = ops.Sub(tmp27, tmp8)\n"
-"tmp34 = ops.Sqrt(tmp33)\n"
-"tmp35 = ops.Div(tmp34, tmp32)\n"
-"tmp36 = ops.Mul(tmp10, tmp35)\n"
-"tmp37 = ops.Mul(tmp19, tmp19)\n"
-"tmp38 = ops.Sub(tmp37, tmp4)\n"
-"tmp39 = ops.Sub(tmp27, tmp14)\n"
-"tmp40 = ops.Mul(tmp39, tmp38)\n"
-"tmp41 = ops.Add(tmp4, tmp40)\n"
-"tmp42 = ops.Sqrt(tmp41)\n"
-"tmp43 = ops.Add(tmp16, tmp42)\n"
-"tmp44 = ops.Div(tmp31, tmp43)\n"
-"tmp45 = ops.Mul(tmp36, tmp44)\n"
-"tmp46 = ops.Sub(tmp0, tmp45)\n"
-"tmp47 = ops.Store(\"ApplyAdamD_0:0\", tmp46)\n");
+"tmp11 = ops.Load(\"grad:0\")\n"
+"tmp12 = ops.Load(\"grad:0\")\n"
+"tmp13 = ops.Load(\"grad:0\")\n"
+"tmp14 = ops.Sub(tmp13, tmp2)\n"
+"tmp15 = ops.Mul(tmp6, tmp14)\n"
+"tmp16 = ops.Add(tmp2, tmp15)\n"
+"tmp17 = ops.Scalar(\"DT_FLOAT(0.122373)\")\n"
+"tmp18 = ops.Broadcast(tmp17, \"[]->[d0, d1, d2]\")\n"
+"tmp19 = ops.Mul(tmp13, tmp13)\n"
+"tmp20 = ops.Sub(tmp19, tmp4)\n"
+"tmp21 = ops.Mul(tmp8, tmp20)\n"
+"tmp22 = ops.Add(tmp4, tmp21)\n"
+"tmp23 = ops.Sqrt(tmp22)\n"
+"tmp24 = ops.Add(tmp10, tmp23)\n"
+"tmp25 = ops.Div(tmp16, tmp24)\n"
+"tmp26 = ops.Mul(tmp18, tmp25)\n"
+"tmp27 = ops.Sub(tmp0, tmp26)\n"
+"tmp28 = ops.Store(\"ApplyAdamD_6:0\", tmp27)\n");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   ASSERT_FALSE(asc_kernel1.IsExternKernel());
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
 "tmp1 = ops.Load(\"m:0\")\n"
-"tmp2 = ops.Load(\"beta1:0\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(0.230000)\")\n"
 "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
 "tmp4 = ops.Load(\"grad:0\")\n"
-"tmp5 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Sub(tmp4, tmp1)\n"
-"tmp8 = ops.Sub(tmp6, tmp3)\n"
-"tmp9 = ops.Mul(tmp8, tmp7)\n"
-"tmp10 = ops.Add(tmp1, tmp9)\n"
-"tmp11 = ops.Store(\"ApplyAdamD_0:1\", tmp10)\n");
+"tmp5 = ops.Sub(tmp4, tmp1)\n"
+"tmp6 = ops.Mul(tmp3, tmp5)\n"
+"tmp7 = ops.Add(tmp1, tmp6)\n"
+"tmp8 = ops.Store(\"ApplyAdamD_6:1\", tmp7)\n");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
   ASSERT_FALSE(asc_kernel2.IsExternKernel());
   EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
 "tmp1 = ops.Load(\"v:0\")\n"
-"tmp2 = ops.Load(\"beta2:0\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(0.950000)\")\n"
 "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
 "tmp4 = ops.Load(\"grad:0\")\n"
 "tmp5 = ops.Load(\"grad:0\")\n"
-"tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
-"tmp8 = ops.Mul(tmp5, tmp5)\n"
-"tmp9 = ops.Sub(tmp8, tmp1)\n"
-"tmp10 = ops.Sub(tmp7, tmp3)\n"
-"tmp11 = ops.Mul(tmp10, tmp9)\n"
-"tmp12 = ops.Add(tmp1, tmp11)\n"
-"tmp13 = ops.Store(\"ApplyAdamD_0:2\", tmp12)\n");
+"tmp6 = ops.Mul(tmp5, tmp5)\n"
+"tmp7 = ops.Sub(tmp6, tmp1)\n"
+"tmp8 = ops.Mul(tmp3, tmp7)\n"
+"tmp9 = ops.Add(tmp1, tmp8)\n"
+"tmp10 = ops.Store(\"ApplyAdamD_6:2\", tmp9)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
@@ -2281,21 +2256,21 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
     m.SetSymbolShape({"s0", "s1", "s2"});
     auto v = es_graph_->CreateInput(2, "v", nullptr);
     v.SetSymbolShape({"s0", "s1", "s2"});
-    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
-    beta1_powerr.SetSymbolShape({});
-    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
-    beta2_powerr.SetSymbolShape({});
-    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.08});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
     lr.SetSymbolShape({});
-    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
     beta1.SetSymbolShape({});
-    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
     beta2.SetSymbolShape({});
-    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
     epsilon.SetSymbolShape({});
-    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
     grad.SetSymbolShape({"s0", "s1", "s2"});
-    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad, false, true);
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, false, true);
     rst.var.SetSymbolShape({"s0", "s1", "s2"});
     rst.m.SetSymbolShape({"s0", "s1", "s2"});
     rst.v.SetSymbolShape({"s0", "s1", "s2"});
@@ -2306,7 +2281,7 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
 
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
@@ -2316,92 +2291,104 @@ TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
 "tmp2 = ops.Load(\"m:0\")\n"
 "tmp3 = ops.Load(\"v:0\")\n"
 "tmp4 = ops.Load(\"v:0\")\n"
-"tmp5 = ops.Load(\"beta1_powerr:0\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(0.770000)\")\n"
 "tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Load(\"beta2_powerr:0\")\n"
-"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Load(\"lr:0\")\n"
-"tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
-"tmp11 = ops.Load(\"beta1:0\")\n"
-"tmp12 = ops.Load(\"beta1:0\")\n"
-"tmp13 = ops.Load(\"beta1:0\")\n"
+"tmp7 = ops.Scalar(\"DT_FLOAT(0.230000)\")\n"
+"tmp8 = ops.Scalar(\"DT_FLOAT(0.230000)\")\n"
+"tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+"tmp10 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+"tmp11 = ops.Scalar(\"DT_FLOAT(0.950000)\")\n"
+"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
+"tmp13 = ops.Scalar(\"DT_FLOAT(0.530000)\")\n"
 "tmp14 = ops.Broadcast(tmp13, \"[]->[d0, d1, d2]\")\n"
-"tmp15 = ops.Broadcast(tmp13, \"[]->[d0, d1, d2]\")\n"
-"tmp16 = ops.Broadcast(tmp13, \"[]->[d0, d1, d2]\")\n"
-"tmp17 = ops.Load(\"beta2:0\")\n"
-"tmp18 = ops.Broadcast(tmp17, \"[]->[d0, d1, d2]\")\n"
-"tmp19 = ops.Load(\"epsilon:0\")\n"
-"tmp20 = ops.Broadcast(tmp19, \"[]->[d0, d1, d2]\")\n"
-"tmp21 = ops.Load(\"grad:0\")\n"
-"tmp22 = ops.Load(\"grad:0\")\n"
-"tmp23 = ops.Load(\"grad:0\")\n"
-"tmp24 = ops.Load(\"grad:0\")\n"
-"tmp25 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp26 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp27 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp28 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp29 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp30 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
-"tmp31 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
-"tmp32 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
-"tmp33 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
-"tmp34 = ops.Broadcast(tmp29, \"[]->[d0, d1, d2]\")\n"
-"tmp35 = ops.Sub(tmp24, tmp2)\n"
-"tmp36 = ops.Sub(tmp34, tmp16)\n"
-"tmp37 = ops.Mul(tmp36, tmp35)\n"
-"tmp38 = ops.Add(tmp2, tmp37)\n"
-"tmp39 = ops.Sub(tmp34, tmp6)\n"
-"tmp40 = ops.Sub(tmp34, tmp8)\n"
-"tmp41 = ops.Sqrt(tmp40)\n"
-"tmp42 = ops.Div(tmp41, tmp39)\n"
-"tmp43 = ops.Mul(tmp10, tmp42)\n"
-"tmp44 = ops.Mul(tmp24, tmp24)\n"
-"tmp45 = ops.Sub(tmp44, tmp4)\n"
-"tmp46 = ops.Sub(tmp34, tmp18)\n"
-"tmp47 = ops.Mul(tmp46, tmp45)\n"
-"tmp48 = ops.Add(tmp4, tmp47)\n"
-"tmp49 = ops.Sqrt(tmp48)\n"
-"tmp50 = ops.Add(tmp20, tmp49)\n"
-"tmp51 = ops.Sub(tmp34, tmp16)\n"
-"tmp52 = ops.Mul(tmp51, tmp24)\n"
-"tmp53 = ops.Mul(tmp38, tmp16)\n"
-"tmp54 = ops.Add(tmp53, tmp52)\n"
-"tmp55 = ops.Div(tmp54, tmp50)\n"
-"tmp56 = ops.Mul(tmp43, tmp55)\n"
-"tmp57 = ops.Sub(tmp0, tmp56)\n"
-"tmp58 = ops.Store(\"ApplyAdamD_0:0\", tmp57)\n");
+"tmp15 = ops.Load(\"grad:0\")\n"
+"tmp16 = ops.Load(\"grad:0\")\n"
+"tmp17 = ops.Load(\"grad:0\")\n"
+"tmp18 = ops.Load(\"grad:0\")\n"
+"tmp19 = ops.Sub(tmp18, tmp2)\n"
+"tmp20 = ops.Mul(tmp10, tmp19)\n"
+"tmp21 = ops.Add(tmp2, tmp20)\n"
+"tmp22 = ops.Scalar(\"DT_FLOAT(0.122373)\")\n"
+"tmp23 = ops.Broadcast(tmp22, \"[]->[d0, d1, d2]\")\n"
+"tmp24 = ops.Mul(tmp18, tmp18)\n"
+"tmp25 = ops.Sub(tmp24, tmp4)\n"
+"tmp26 = ops.Mul(tmp12, tmp25)\n"
+"tmp27 = ops.Add(tmp4, tmp26)\n"
+"tmp28 = ops.Sqrt(tmp27)\n"
+"tmp29 = ops.Add(tmp14, tmp28)\n"
+"tmp30 = ops.Mul(tmp10, tmp18)\n"
+"tmp31 = ops.Mul(tmp21, tmp6)\n"
+"tmp32 = ops.Add(tmp31, tmp30)\n"
+"tmp33 = ops.Div(tmp32, tmp29)\n"
+"tmp34 = ops.Mul(tmp23, tmp33)\n"
+"tmp35 = ops.Sub(tmp0, tmp34)\n"
+"tmp36 = ops.Store(\"ApplyAdamD_6:0\", tmp35)\n");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   ASSERT_FALSE(asc_kernel1.IsExternKernel());
   EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
 "tmp1 = ops.Load(\"m:0\")\n"
-"tmp2 = ops.Load(\"beta1:0\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(0.230000)\")\n"
 "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
 "tmp4 = ops.Load(\"grad:0\")\n"
-"tmp5 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
-"tmp7 = ops.Sub(tmp4, tmp1)\n"
-"tmp8 = ops.Sub(tmp6, tmp3)\n"
-"tmp9 = ops.Mul(tmp8, tmp7)\n"
-"tmp10 = ops.Add(tmp1, tmp9)\n"
-"tmp11 = ops.Store(\"ApplyAdamD_0:1\", tmp10)\n");
+"tmp5 = ops.Sub(tmp4, tmp1)\n"
+"tmp6 = ops.Mul(tmp3, tmp5)\n"
+"tmp7 = ops.Add(tmp1, tmp6)\n"
+"tmp8 = ops.Store(\"ApplyAdamD_6:1\", tmp7)\n");
 
   loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
   ASSERT_FALSE(asc_kernel2.IsExternKernel());
   EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
 "tmp1 = ops.Load(\"v:0\")\n"
-"tmp2 = ops.Load(\"beta2:0\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(0.950000)\")\n"
 "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
 "tmp4 = ops.Load(\"grad:0\")\n"
 "tmp5 = ops.Load(\"grad:0\")\n"
-"tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-"tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
-"tmp8 = ops.Mul(tmp5, tmp5)\n"
-"tmp9 = ops.Sub(tmp8, tmp1)\n"
-"tmp10 = ops.Sub(tmp7, tmp3)\n"
-"tmp11 = ops.Mul(tmp10, tmp9)\n"
-"tmp12 = ops.Add(tmp1, tmp11)\n"
-"tmp13 = ops.Store(\"ApplyAdamD_0:2\", tmp12)\n");
+"tmp6 = ops.Mul(tmp5, tmp5)\n"
+"tmp7 = ops.Sub(tmp6, tmp1)\n"
+"tmp8 = ops.Mul(tmp3, tmp7)\n"
+"tmp9 = ops.Add(tmp1, tmp8)\n"
+"tmp10 = ops.Store(\"ApplyAdamD_6:2\", tmp9)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering2_beta1_power_eq_1) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto m = es_graph_->CreateInput(1, "m", nullptr);
+    m.SetSymbolShape({"s0", "s1", "s2"});
+    auto v = es_graph_->CreateInput(2, "v", nullptr);
+    v.SetSymbolShape({"s0", "s1", "s2"});
+    auto beta1_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{1});
+    beta1_power.SetSymbolShape({});
+    auto beta2_power = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.25});
+    beta2_power.SetSymbolShape({});
+    auto lr = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.13});
+    lr.SetSymbolShape({});
+    auto beta1 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.77});
+    beta1.SetSymbolShape({});
+    auto beta2 = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.05});
+    beta2.SetSymbolShape({});
+    auto epsilon = CreateConst(*es_graph_, ge::DT_FLOAT, {}, std::vector<float>{0.53});
+    epsilon.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdamD(var, m, v, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, false, true);
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    rst.m.SetSymbolShape({"s0", "s1", "s2"});
+    rst.v.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.m, 1);
+    es_graph_->SetOutput(rst.v, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdamD_6");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopNodeLoweringUT, ApplyGradientDescentLowering) {

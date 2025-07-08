@@ -789,6 +789,29 @@ loop::LoopVar ScalarBroadcast2Size(const std::string &face, ge::DataType dtype, 
   rst = loop::Broadcast(rst, status);
   return rst;
 }
+
+using TensorValue = std::variant<float, int8_t, int32_t, uint8_t, int16_t, uint16_t, uint32_t>;
+template <typename Func>
+string ProcessScalarTensor(const vector<ge::Tensor> &tensors, Func&& func) {
+  GE_ASSERT(!tensors.empty());
+  vector<TensorValue> scalar_tensors;
+  const ge::DataType dtype = tensors[0].GetDataType();
+  for (auto &tensor : tensors) {
+    GE_ASSERT(tensor.GetDataType() == dtype);
+    const void* data = tensor.GetData();
+    switch (dtype) {
+      case ge::DT_FLOAT:   scalar_tensors.emplace_back(*reinterpret_cast<const float*>(data)); break;
+      case ge::DT_INT8:    scalar_tensors.emplace_back(*reinterpret_cast<const int8_t*>(data)); break;
+      case ge::DT_INT32:   scalar_tensors.emplace_back(*reinterpret_cast<const int32_t*>(data)); break;
+      case ge::DT_UINT8:   scalar_tensors.emplace_back(*reinterpret_cast<const uint8_t*>(data)); break;
+      case ge::DT_INT16:   scalar_tensors.emplace_back(*reinterpret_cast<const int16_t*>(data)); break;
+      case ge::DT_UINT16:  scalar_tensors.emplace_back(*reinterpret_cast<const uint16_t*>(data)); break;
+      case ge::DT_UINT32:  scalar_tensors.emplace_back(*reinterpret_cast<const uint32_t*>(data)); break;
+      default: return "";
+    }
+  }
+  return func(scalar_tensors);
+}
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -2361,43 +2384,89 @@ REGISTER_LOWERING(ApplyAdagradD) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(ApplyAdamD) {
-  loop::Index broadcasted;
-  std::vector<loop::Index> indices;
-  vector<InDataAnchorPtr> indata_anchors;
-  for (auto &in_anchor : node->GetAllInDataAnchors()) {
-    indata_anchors.emplace_back(in_anchor);
-  }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
-  GE_WARN_ASSERT(indices.size() == 10U);
-  auto var =  loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
-  auto m = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
-  auto v = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
-  auto beta1_power = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices[3], broadcasted);
-  auto beta2_power = loop::Broadcast(loop::Load(node->GetInDataAnchor(4)), indices[4], broadcasted);
-  auto lr = loop::Broadcast(loop::Load(node->GetInDataAnchor(5)), indices[5], broadcasted);
-  auto beta1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(6)), indices[6], broadcasted);
-  auto beta2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(7)), indices[7], broadcasted);
-  auto epsilon = loop::Broadcast(loop::Load(node->GetInDataAnchor(8)), indices[8], broadcasted);
-  auto grad = loop::Broadcast(loop::Load(node->GetInDataAnchor(9)), indices[9], broadcasted);
-  bool use_nesterov = false;
-  (void)AttrUtils::GetBool(node->GetOpDesc(), "use_nesterov", use_nesterov);
+graphStatus CalculateApplyAdamDScalarStr(const NodePtr &node, string &sub_beta1, string &sub_beta2, string &lr_str) {
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor beta1_power, beta2_power, beta1, beta2, lr;
+  GE_WARN_ASSERT(op.GetInputConstData("beta1_power", beta1_power) == ge::SUCCESS,
+                 "Skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(op.GetInputConstData("beta2_power", beta2_power) == ge::SUCCESS,
+                 "Skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(op.GetInputConstData("beta1", beta1) == ge::SUCCESS,
+                 "Skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(op.GetInputConstData("beta2", beta2) == ge::SUCCESS,
+                 "Skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(op.GetInputConstData("lr", lr) == ge::SUCCESS, "Skip lowering node %s %s as failed to get tensor",
+                 node->GetNamePtr(), node->GetTypePtr());
 
+  vector<ge::Tensor> inputs_sub1 = {beta1};
+  vector<ge::Tensor> inputs_sub2 = {beta2};
+  vector<ge::Tensor> inputs_lr = {lr, beta1_power, beta2_power};
+  sub_beta1 = ProcessScalarTensor(inputs_sub1, [](const vector<TensorValue> &scalar_tensors) -> string {
+    return std::visit(
+        [](auto &&beta1) -> string {
+          using tensor_type = std::decay_t<decltype(beta1)>;
+          tensor_type result = static_cast<tensor_type>(1) - beta1;
+          return std::to_string(result);
+        },
+        scalar_tensors[0]);
+  });
+  sub_beta2 = ProcessScalarTensor(inputs_sub2, [](const vector<TensorValue> &scalar_tensors) -> string {
+    return std::visit(
+        [](auto &&beta2) -> string {
+          using tensor_type = std::decay_t<decltype(beta2)>;
+          tensor_type result = static_cast<tensor_type>(1) - beta2;
+          return std::to_string(result);
+        },
+        scalar_tensors[0]);
+  });
+  lr_str = ProcessScalarTensor(inputs_lr, [](const vector<TensorValue> &scalar_tensors) -> string {
+    constexpr size_t beta2_power_idx = 2;
+    return std::visit(
+        [](auto &&lr, auto &&beta1_power, auto &&beta2_power) -> string {
+          using tensor_type = std::decay_t<decltype(lr)>;
+          if (static_cast<tensor_type>(beta1_power) - static_cast<tensor_type>(1) < 1e-7 &&
+              static_cast<tensor_type>(beta1_power) - static_cast<tensor_type>(1) > -1e-7) {
+            GELOGW("ApplyAdamD beta1_power must not be equal to 1");
+            return "";
+          }
+          tensor_type result = lr * (std::sqrt(static_cast<tensor_type>(1) - beta2_power)) / (static_cast<tensor_type>(1) - beta1_power);
+          return std::to_string(result);
+        },
+        scalar_tensors[0], scalar_tensors[1], scalar_tensors[beta2_power_idx]);
+  });
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ApplyAdamD) {
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_WARN_ASSERT(src != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_WARN_ASSERT(desc != nullptr);
   auto dtype = desc->GetDataType();
-  auto one = loop::Scalar("1", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(broadcasted.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(broadcasted.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  one = loop::Broadcast(one, status);
+  std::vector<ge::Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  string sub_beta1_str, sub_beta2_str, lr_str;
+  GE_WARN_ASSERT(CalculateApplyAdamDScalarStr(node, sub_beta1_str, sub_beta2_str, lr_str) == GRAPH_SUCCESS);;
+  GE_WARN_ASSERT(!sub_beta1_str.empty() && !sub_beta2_str.empty() && !lr_str.empty());
 
-  m = loop::Add(m, loop::Mul(loop::Sub(one, beta1), loop::Sub(grad, m)));
-  lr = loop::Mul(lr, loop::Div(loop::Sqrt(loop::Sub(one, beta2_power)), loop::Sub(one, beta1_power)));
-  v = loop::Add(v, loop::Mul(loop::Sub(one, beta2), loop::Sub(loop::Mul(grad, grad), v)));
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto var =  loop::Load(node->GetInDataAnchor(0));
+  auto m = loop::Load(node->GetInDataAnchor(1));
+  auto v = loop::Load(node->GetInDataAnchor(2));
+  auto beta1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(6)), status);
+  auto sub_beta1 = ScalarBroadcast2Size(sub_beta1_str, dtype, dims.size());
+  auto sub_beta2 = ScalarBroadcast2Size(sub_beta2_str, dtype, dims.size());
+  auto epsilon = loop::Broadcast(loop::Load(node->GetInDataAnchor(8)), status);
+  auto grad = loop::Load(node->GetInDataAnchor(9));
+  bool use_nesterov = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "use_nesterov", use_nesterov);
+
+  m = loop::Add(m, loop::Mul(sub_beta1, loop::Sub(grad, m)));
+  auto lr = ScalarBroadcast2Size(lr_str, dtype, dims.size());
+  v = loop::Add(v, loop::Mul(sub_beta2, loop::Sub(loop::Mul(grad, grad), v)));
   if (use_nesterov) {
-    var = loop::Sub(var, loop::Mul(lr, loop::Div(loop::Add(loop::Mul(m, beta1), loop::Mul(loop::Sub(one, beta1), grad)), loop::Add(epsilon, loop::Sqrt(v)))));
+    var = loop::Sub(var, loop::Mul(lr, loop::Div(loop::Add(loop::Mul(m, beta1), loop::Mul(sub_beta1, grad)), loop::Add(epsilon, loop::Sqrt(v)))));
   } else {
     var = loop::Sub(var, loop::Mul(lr, loop::Div(m, loop::Add(epsilon, loop::Sqrt(v)))));
   }
