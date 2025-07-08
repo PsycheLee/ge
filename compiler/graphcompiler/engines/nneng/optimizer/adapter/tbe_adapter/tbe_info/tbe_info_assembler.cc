@@ -181,7 +181,8 @@ const std::map<ge::DataType, SetConstValueWithDtypePtr> TbeInfoAssembler::set_co
     {ge::DT_INT32, std::make_shared<SetConstValueWithDtype>(SetConstValue<int32_t>)},
     {ge::DT_UINT32, std::make_shared<SetConstValueWithDtype>(SetConstValue<uint32_t>)},
     {ge::DT_INT64, std::make_shared<SetConstValueWithDtype>(SetConstValue<int64_t>)},
-    {ge::DT_UINT64, std::make_shared<SetConstValueWithDtype>(SetConstValue<uint64_t>)}};
+    {ge::DT_UINT64, std::make_shared<SetConstValueWithDtype>(SetConstValue<uint64_t>)},
+    {ge::DT_BOOL, std::make_shared<SetConstValueWithDtype>(SetConstValue<bool>)}};
 
 /* The map of estimated execution time to amplified blocknum.
  * {4800, 8} means if execution time is less than 4800ns,
