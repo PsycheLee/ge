@@ -204,16 +204,15 @@ class AutoFuseConfig {
   void UpdateAutoFuseConfigByEnv() {
     std::unordered_map<std::string, std::string> all_flags;
     (void)ReadAutoFuseEnv(all_flags);
-    auto enable_lowering_node_types = all_flags.find("--autofuse_enable_pass");
     bool enable_lowering_concat = false;
     bool enable_lowering_reduce = false;
     bool enable_lowering_slice = false;
     bool enable_lowering_transpose = false;
 
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
-    LoweringEnableConfigUpdate(enable_lowering_concat, "reduce", all_flags);
-    LoweringEnableConfigUpdate(enable_lowering_concat, "slice", all_flags);
-    LoweringEnableConfigUpdate(enable_lowering_concat, "transpose", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_reduce, "reduce", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_slice, "slice", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
