@@ -16,7 +16,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "plugin/graph_optimize/graph_optimize_o1_strategy.h"
 #include "plugin/graph_optimize/graph_optimize_o2_strategy.h"
-#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "plugin/graph_optimize/semi_auto_graph_optimize_strategy.h"
 #include "common/plugin/plugin_caller.h"
 #include "macro_utils/dt_public_unscope.h"

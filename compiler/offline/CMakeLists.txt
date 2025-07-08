@@ -42,6 +42,7 @@ target_compile_definitions(atc_static PRIVATE ${COMPILE_DEFINITIONS})
 
 target_include_directories(atc_static PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
+        ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/compiler
         ${AIR_CODE_DIR}/inc

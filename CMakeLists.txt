@@ -165,6 +165,7 @@ add_subdirectory(compiler)
 add_subdirectory(runner)
 add_subdirectory(python)
 add_subdirectory(parser)
+add_subdirectory(dflow)
 
 if (GE_DT)
     add_subdirectory(tests)

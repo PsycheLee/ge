@@ -10,11 +10,11 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/parallel_partition/parallel_partitioner.h"
-#include "pne/partition/parallel_partition/parallel_strategy_parser.h"
-#include "pne/partition/parallel_partition/parallel_option_parser.h"
-#include "pne/manager/process_node_engine_manager.h"
-#include "pne/udf/udf_process_node_engine.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_partitioner.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_strategy_parser.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "common/path_utils.h"
 #include "common/env_path.h"
 #include "graph/partition/base_partitioner.h"

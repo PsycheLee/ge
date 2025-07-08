@@ -44,17 +44,17 @@
 #include "external/flow_graph/flow_graph.h"
 #include "inc/graph/utils/tensor_utils.h"
 #include "pne/flow_model.h"
-#include "pne/model/flow_model_om_loader.h"
+#include "dflow/base/model/flow_model_om_loader.h"
 
-#include "pne/model/flow_model_om_saver.h"
+#include "dflow/base/model/flow_model_om_saver.h"
 #include "slog/toolchain/slog.h"
 #include "tests/depends/faker/space_registry_faker.h"
 
 #include "macro_utils/dt_public_scope.h"
 #include "compiler/init/gelib.h"
 #include "compiler/graph/manager/graph_manager.h"
-#include "pne/cpu/cpu_process_node_engine.h"
-#include "pne/manager/process_node_engine_manager.h"
+#include "dflow/compiler/cpu/cpu_process_node_engine.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
 #include "graph/ge_local_context.h"
 #include "macro_utils/dt_public_unscope.h"
 

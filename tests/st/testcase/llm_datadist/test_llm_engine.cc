@@ -25,7 +25,7 @@
 
 #include "common/llm_utils.h"
 #include "common/llm_notification.h"
-#include "framework/pne/flow_model_helper.h"
+#include "dflow/inc/data_flow/flow_model_helper.h"
 
 #include "compiler/inc/kernel_factory.h"
 #include "external/graph/operator_factory.h"
@@ -39,7 +39,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "pne/flow_model.h"
 
-#include "pne/model/flow_model_om_saver.h"
+#include "dflow/base/model/flow_model_om_saver.h"
 #include "slog/toolchain/slog.h"
 #include "tests/depends/faker/space_registry_faker.h"
 #include "depends/mmpa/src/mmpa_stub.h"

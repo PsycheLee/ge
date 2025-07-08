@@ -34,7 +34,9 @@ graphengine:
       - inc/framework/pne/
       - inc/framework/runtime/
       - runner/
-      - runtime/heterogeneous
+      - dflow/base/
+      - dflow/compiler/
+      - dflow/deployer/
       - runtime/llm_datadist
       - runtime/stub
       - runtime/v1
@@ -80,8 +82,8 @@ graphengine:
       - base/CMakeLists.txt
       - base/ascgen-dev
       - base/parser
-      - runtime/heterogeneous/daemon/deployer_daemon.cc
-      - runtime/heterogeneous/common/utils/process_utils.cc
+      - dflow/deployer/daemon/deployer_daemon.cc
+      - dflow/deployer/common/utils/process_utils.cc
       - compiler/pne/udf/system_utils.cc
       - executor/hybrid/hybrid_davinci_model_stub.cc
       - build.sh
