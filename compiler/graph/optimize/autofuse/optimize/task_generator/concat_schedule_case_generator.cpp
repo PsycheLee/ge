@@ -598,7 +598,6 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     stride_ *= value;
   }
   GELOGD("stride = %ld", stride_);
-
   const auto &all_in_data_anchors = concat_node_->GetAllInDataAnchorsPtr();
   for (size_t i = 0UL; i < all_in_data_anchors.size(); ++i) {
     const auto &repeats = concat_node_->inputs[i].attr.repeats;
@@ -613,7 +612,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     if (!expr.IsConstExpr() || (multi_ref_input_indices_.count(i) > 0)
         || ((size * dtype_size_) > kGroupEltSizeThreshold)) {
       if (index_start_ != -1) {
-        GroupEnd(i);
+        SubmitGroup(i, kGroupTypeNone);
       }
       groups_.emplace_back(ConcatGroup{i, i + 1, kGroupTypeNone, -1});
       continue;
@@ -623,20 +622,27 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
       GroupStart(static_cast<int64_t>(i), new_group_type, size);
       continue;
     }
-    // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
-    if ((group_type_ != new_group_type) ||
-        ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
-        (i - index_start_ >= kMaxInputNum)) {
-      SubmitGroup(i, size, new_group_type);
+    if (NeedSubmit(i, size, new_group_type)) {
+      SubmitGroup(i, new_group_type);
+      if (index_start_ == -1) {
+        GroupStart(static_cast<int64_t>(i), new_group_type, size);
+      }
     } else {
       UpdateStatus(i, size);
     }
   }
   if (index_start_ != -1) {
-    SubmitGroup(all_in_data_anchors.size(), 0, kGroupTypeNone);
+    SubmitGroup(all_in_data_anchors.size(), kGroupTypeNone);
   }
   MergeSmallGroups(groups);
   return ge::SUCCESS;
+}
+
+bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, int32_t new_group_type) const {
+  // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
+  return (group_type_ != new_group_type) ||
+      ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
+      (i - index_start_ >= kMaxInputNum);
 }
 
 void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
@@ -694,13 +700,10 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
   last_aligned_size_ = -1;
 }
 
-void ConcatGroupPartitioner::SubmitGroup(size_t index, int64_t size, int32_t new_group_type) {
+void ConcatGroupPartitioner::SubmitGroup(size_t index, int32_t new_group_type) {
   GroupEnd(index);
   if ((index_start_ != -1) && (group_type_ != new_group_type)) {
     GroupEnd(index);
-  }
-  if (index_start_ == -1) {
-    GroupStart(static_cast<int64_t>(index), new_group_type, size);
   }
 }
 
@@ -753,7 +756,7 @@ std::vector<const ge::Node *> ConcatGroupPartitioner::FindRootNodes(const ge::No
   return root_nodes;
 }
 
-int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(int32_t group_type) {
+int64_t ConcatGroupPartitioner::GetSizeLimitByGroupType(int32_t group_type) const {
   return group_type_to_limit_.at(group_type);
 }
 

@@ -6607,3 +6607,54 @@ TEST_F(TestOptimizer, ConcatTailDim_SplitConcat_1648_inputs) {
   }
   EXPECT_EQ(groups.size(), 36);
 }
+
+TEST_F(TestOptimizer, ConcatTailDim_SplitConcatStatiThenDynamic) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  std::vector<std::string> concat_dim_sizes{"4", "s1", "s2", "s3"};
+  auto s0 = graph.CreateSizeVar("s0");
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    if (concat_dim_sizes[i][0] == 's') {
+      s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    } else {
+      s_i = graph.CreateSizeVar(std::strtol(concat_dim_sizes[i].c_str(), nullptr, 10));
+    }
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT16;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT16;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  std::vector<std::vector<std::string>> results;
+  for (const auto &group : groups) {
+    std::cout << "start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::vector<std::string> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                                  concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
+    results.emplace_back(dims);
+  }
+  EXPECT_EQ(results.size(), 4);
+  EXPECT_EQ(results[0], (std::vector<std::string>{"4"}));
+  EXPECT_EQ(results[1], (std::vector<std::string>{"s1"}));
+  EXPECT_EQ(results[2], (std::vector<std::string>{"s2"}));
+  EXPECT_EQ(results[3], (std::vector<std::string>{"s3"}));
+}

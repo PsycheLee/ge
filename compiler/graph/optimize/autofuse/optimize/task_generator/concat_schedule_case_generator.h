@@ -110,13 +110,14 @@ class ConcatGroupPartitioner {
   void GroupEnd(size_t index_end);
   void GroupStart(int64_t index_start, int32_t group_type, int64_t size);
   static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
-  int64_t GetSizeLimitByGroupType(int32_t group_type);
+  int64_t GetSizeLimitByGroupType(int32_t group_type) const;
   int32_t GetGroupType(int64_t size) const;
   void MergeSmallGroups(std::vector<ConcatGroup> &groups);
   static bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs);
   void ConvertToDefaultIfTooSmall();
   void UpdateStatus(size_t index, int64_t size);
-  void SubmitGroup(size_t index, int64_t size, int32_t new_group_type);
+  bool NeedSubmit(size_t i, int64_t size, int32_t new_group_type) const;
+  void SubmitGroup(size_t index, int32_t new_group_type);
 
   static constexpr int32_t kGroupTypeDefault = 0;
   static constexpr int32_t kGroupTypeAligned = 1;
