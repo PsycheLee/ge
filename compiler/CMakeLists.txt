@@ -157,6 +157,7 @@ set(COMPILER_SRC_LIST
     "graph/build/run_context_util.cc"
     "graph/build/stream_graph_optimizer.cc"
     "graph/build/task_generator.cc"
+    "graph/build/task_generator_utils.cc"
     "graph/build/graph_compile_summary_impl.cc"
     "graph/build/profiling_task_utils.cc"
     "graph/common/trans_op_creator.cc"

@@ -372,7 +372,7 @@ auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::T
   }
 
   auto op_desc = node.GetOpDesc();
-  op_desc->SetOpKernelLibName("AIcoreEngine");
+  op_desc->SetOpKernelLibName("AiCoreLib");
   size_t arg_size = 100;
   std::vector<uint8_t> args(arg_size, 0);
   domi::TaskDef task_def;

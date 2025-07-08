@@ -58,7 +58,7 @@ class GraphBuilder {
                                         const int64_t origin_memory_size, const int64_t zero_copy_size,
                                         const int64_t last_append_ws_size) const;
   Status GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr, ComputeGraphPtr &comp_graph,
-                     Graph2SubGraphInfoList &subgraph_map, uint64_t session_id = INVALID_SESSION_ID) const;
+                     Graph2SubGraphInfoList &subgraph_map, uint64_t session_id = INVALID_SESSION_ID);
   Status SetInputSize(const ge::NodePtr &node_ptr);
   Status UpdateDataInputSize(const ge::NodePtr &node_ptr) const;
   Status UpdateParentNodeOutputSize(const ge::ComputeGraphPtr &graph, const ge::NodePtr &parent_node_ptr) const;
@@ -87,11 +87,15 @@ class GraphBuilder {
   Status CalcLogIdAndSetAttr(const OpDescPtr &op_desc, const std::vector<int64_t> &trace_nodes,
                              const int64_t node_index, const int64_t start_id) const;
   static bool IsDataDirectConnNetoutput(ComputeGraphPtr &comp_graph);
+  Status ReGetTaskInfo(const ComputeGraphPtr &comp_graph, uint64_t session_id, Model &model);
 
   int32_t build_mode_;
 
   std::map<std::string, int32_t> stream_max_parallel_num_;
   bool hcom_parallel_;
+
+  std::map<ComputeGraphPtr, RunContext> graph_2_run_context_;
+  std::map<ComputeGraphPtr, std::unique_ptr<TaskGenerator>> graph_2_task_generator_;
 
   EnginePartitioner graph_partitioner_;
 };
