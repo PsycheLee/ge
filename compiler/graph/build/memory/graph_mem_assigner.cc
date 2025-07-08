@@ -33,7 +33,7 @@
 #include "graph/types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
-#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
+#include "pne/partition/parallel_partition/parallel_option_parser.h"
 #include "graph/ge_context.h"
 #include "common/platform_info_util.h"
 #include "common/compile_profiling/ge_call_wrapper.h"

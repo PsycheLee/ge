@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "gtest/gtest.h"
-#include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
+#include "pne/data_flow_graph/data_flow_graph_utils.h"
 
 using namespace testing;
 namespace ge {

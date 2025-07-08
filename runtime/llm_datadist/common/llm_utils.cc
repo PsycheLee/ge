@@ -21,7 +21,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/tensor_adapter.h"
 #include "graph/utils/tensor_utils.h"
-#include "dflow/inc/data_flow/model_pp.h"
+#include "pne/data_flow/model_pp.h"
 #include "llm_datadist/llm_datadist.h"
 
 namespace llm {

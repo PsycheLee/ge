@@ -19,7 +19,7 @@
 #include "macro_utils/dt_public_scope.h"
 #include "common/config/json_parser.h"
 #include "macro_utils/dt_public_unscope.h"
-#include "dflow/deployer/common/utils/deploy_location.h"
+#include "heterogeneous/common/utils/deploy_location.h"
 
 using namespace std;
 namespace ge {

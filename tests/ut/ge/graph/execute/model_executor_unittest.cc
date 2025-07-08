@@ -22,7 +22,7 @@
 #include "graph/manager/mem_manager.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
+#include "pne/manager/heterogeneous_var_manager.h"
 #include "compiler/graph/build/graph_compile_summary_impl.h"
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/common/model/external_allocator_manager.h"

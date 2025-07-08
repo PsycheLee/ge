@@ -23,7 +23,7 @@
 #include "common/llm_utils.h"
 #include "common/block_space_manager.h"
 #include "common/flow_graph_manager.h"
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "pne/data_flow_graph/data_flow_operators.h"
 #include "decoder/decoder_scheduler.h"
 #include "common/link_manager.h"
 

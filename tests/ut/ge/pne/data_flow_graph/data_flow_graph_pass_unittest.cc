@@ -9,11 +9,11 @@
 
 #include <gtest/gtest.h>
 
-#include "dflow/compiler/data_flow_graph/convert_batch_attr_to_udf_pass.h"
-#include "dflow/compiler/data_flow_graph/data_flow_graph_prune_pass.h"
+#include "pne/data_flow_graph/convert_batch_attr_to_udf_pass.h"
+#include "pne/data_flow_graph/data_flow_graph_prune_pass.h"
 #include "external/flow_graph/data_flow.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "pne/data_flow_graph/data_flow_operators.h"
 
 using namespace testing;
 

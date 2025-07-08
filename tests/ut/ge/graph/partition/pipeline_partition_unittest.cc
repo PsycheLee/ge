@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "dflow/compiler/partition/pipeline_partition/pipeline_partitioner.h"
+#include "pne/partition/pipeline_partition/pipeline_partitioner.h"
 #include "compute_graph.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "utils/graph_utils.h"

@@ -23,8 +23,9 @@
 #include "util/mem_utils.h"
 #include "framework/common/types.h"
 #include "graph/parallelism/tensor_parallel_attrs.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
-#include "dflow/compiler/partition/parallel_partition/tensor_parallel/partition_state.h"
+#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "pne/partition/parallel_partition/tensor_parallel/partition_state.h"
+#include "pne/manager/heterogeneous_var_manager.h"
 #include "graph/utils/type_utils.h"
 
 namespace ge {

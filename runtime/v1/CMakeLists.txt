@@ -224,7 +224,6 @@ target_compile_definitions(ge_executor PRIVATE
 
 target_include_directories(ge_executor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
@@ -282,7 +281,6 @@ target_compile_definitions(ge_executor_shared PRIVATE
 
 target_include_directories(ge_executor_shared PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler
@@ -352,7 +350,6 @@ target_compile_definitions(davinci_executor PRIVATE
 
 target_include_directories(davinci_executor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/inc
@@ -441,7 +438,6 @@ target_compile_definitions(hybrid_executor PRIVATE
 
 target_include_directories(hybrid_executor PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${AIR_CODE_DIR}
     ${AIR_CODE_DIR}/base
     ${AIR_CODE_DIR}/runtime/v2
     ${AIR_CODE_DIR}/compiler

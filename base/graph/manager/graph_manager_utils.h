@@ -31,7 +31,7 @@
 #include "graph/model.h"
 #include "common/model/ge_model.h"
 #include "common/model/ge_root_model.h"
-#include "dflow/inc/flow_model.h"
+#include "framework/pne/flow_model.h"
 #include "external/register/register_fmk_types.h"
 #include "external/ge/ge_api_types.h"
 #include "external/ge/ge_graph_compile_summary.h"

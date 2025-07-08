@@ -14,7 +14,7 @@
 
 #include "common/model/executor.h"
 #include "graph/execute/graph_executor.h"
-#include "dflow/base/manager/heterogeneous_var_manager.h"
+#include "pne/manager/heterogeneous_var_manager.h"
 
 namespace ge {
 class ModelExecutor : public Executor {
