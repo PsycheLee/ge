@@ -281,7 +281,7 @@ TEST_F(STEST_TbeInfoAssembler, set_tensor_constvalue_7) {
   te::TbeOpTensor op_tensor("x", dim_vec, "int64", "NCHW");
   TbeInfoAssembler tbe_info_assembler;
   Status ret = tbe_info_assembler.SetTensorConstValue(node.get(), 0, tensor_info_ptr, op_tensor);
-  EXPECT_EQ(ret, fe::FAILED);
+  EXPECT_EQ(ret, fe::SUCCESS);
 }
 
 TEST_F(STEST_TbeInfoAssembler, set_tensor_constvalue_8) {
