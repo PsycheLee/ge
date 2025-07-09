@@ -2096,9 +2096,9 @@ TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering) {
 "tmp6 = ops.Load(\"var:0\")\n"
 "tmp7 = ops.Load(\"lr:0\")\n"
 "tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
-"tmp9 = ops.Rsqrt(tmp5)\n"
+"tmp9 = ops.Sqrt(tmp5)\n"
 "tmp10 = ops.Mul(tmp8, tmp3)\n"
-"tmp11 = ops.Mul(tmp10, tmp9)\n"
+"tmp11 = ops.Div(tmp10, tmp9)\n"
 "tmp12 = ops.Sub(tmp6, tmp11)\n"
 "tmp13 = ops.Store(\"ApplyAdagradD_0:0\", tmp12)\n");
 
@@ -2141,9 +2141,9 @@ TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering1) {
 "tmp2 = ops.Load(\"var:0\")\n"
 "tmp3 = ops.Load(\"lr:0\")\n"
 "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-"tmp5 = ops.Rsqrt(tmp0)\n"
+"tmp5 = ops.Sqrt(tmp0)\n"
 "tmp6 = ops.Mul(tmp4, tmp1)\n"
-"tmp7 = ops.Mul(tmp6, tmp5)\n"
+"tmp7 = ops.Div(tmp6, tmp5)\n"
 "tmp8 = ops.Sub(tmp2, tmp7)\n"
 "tmp9 = ops.Store(\"ApplyAdagradD_0:0\", tmp8)\n");
 

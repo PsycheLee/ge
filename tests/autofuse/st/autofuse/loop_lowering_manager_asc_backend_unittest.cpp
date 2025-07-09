@@ -3568,9 +3568,9 @@ tmp8 = ascir.Data(Data_3, [])
 tmp8.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
 tmp9 = ascir.Load(Load_3, [tmp8])
 tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp10 = ascir.Rsqrt(Rsqrt_0, [tmp5])
+tmp10 = ascir.Sqrt(Sqrt_0, [tmp5])
 tmp11 = ascir.Mul(Mul_1, [tmp9, tmp3])
-tmp12 = ascir.Mul(Mul_2, [tmp11, tmp10])
+tmp12 = ascir.Div(Div_0, [tmp11, tmp10])
 tmp13 = ascir.Sub(Sub_0, [tmp7, tmp12])
 tmp14 = ascir.Store(Store_0, [tmp13])
 tmp14.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
@@ -3639,9 +3639,9 @@ tmp6 = ascir.Data(Data_3, [])
 tmp6.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
 tmp7 = ascir.Load(Load_3, [tmp6])
 tmp7.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp8 = ascir.Rsqrt(Rsqrt_0, [tmp1])
+tmp8 = ascir.Sqrt(Sqrt_0, [tmp1])
 tmp9 = ascir.Mul(Mul_0, [tmp7, tmp3])
-tmp10 = ascir.Mul(Mul_1, [tmp9, tmp8])
+tmp10 = ascir.Div(Div_0, [tmp9, tmp8])
 tmp11 = ascir.Sub(Sub_0, [tmp5, tmp10])
 tmp12 = ascir.Store(Store_0, [tmp11])
 tmp12.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}

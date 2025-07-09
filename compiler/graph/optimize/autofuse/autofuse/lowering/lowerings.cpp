@@ -2378,7 +2378,7 @@ REGISTER_LOWERING(ApplyAdagradD) {
   }
   auto var = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices_var[0], broadcasted_var);
   auto lr = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices_var[2], broadcasted_var);
-  auto update_step = loop::Mul(loop::Mul(lr, loop::Broadcast(grad, indices_var[3], broadcasted_var)), loop::Rsqrt(accum));
+  auto update_step = loop::Div(loop::Mul(lr, loop::Broadcast(grad, indices_var[3], broadcasted_var)), loop::Sqrt(accum));
   var = loop::Sub(var, update_step);
   loop::Store(node->GetOutDataAnchor(0), var);
   return GRAPH_SUCCESS;
