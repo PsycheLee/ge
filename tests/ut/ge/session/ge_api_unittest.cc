@@ -48,12 +48,14 @@
 #include "ge_running_env/fake_engine.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
+#include "nlohmann/json.hpp"
 
 using namespace std;
 
 extern ge::SessionManager *GetSessionManager();
 
 namespace ge {
+using Json = nlohmann::json;
 namespace {
 class FakeLabelMaker : public LabelMaker {
  public:
@@ -179,6 +181,9 @@ TEST_F(UtestGeApi, ge_initialize_modify_mixlist) {
   std::map<std::string, std::string> options = {
     {ge::MODIFY_MIXLIST, "/mixlist.json"}
   };
+  Json option_name_map;
+  option_name_map.emplace("ge.enableSmallChannel", "enable_small_channel");
+  options.insert({ge::OPTION_NAME_MAP, option_name_map.dump()});
   auto ret = GEInitialize(options);
   ASSERT_NE(ret, SUCCESS);
 }
