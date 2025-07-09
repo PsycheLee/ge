@@ -61,9 +61,9 @@ void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<Ge
   }
 }
 namespace {
-const int32_t kDumpStatus = 0;
-const int32_t kDecimalSystem = 10;
-const int32_t kSocVersionLen = 50;
+constexpr int32_t kDumpStatus = 0;
+constexpr int32_t kDecimalSystem = 10;
+constexpr int32_t kSocVersionLen = 50;
 
 Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options) {
   auto iter = options.find(OPTION_EXEC_DISABLE_REUSED_MEMORY);
@@ -121,7 +121,7 @@ void SetSessionDeviceId() {
   if (GetContext().GetOption("ge.session_device_id", str_session_device_id) == SUCCESS) {
     GELOGI("Option session device id has set, value is %s.", str_session_device_id.c_str());
     try {
-      uint32_t session_device_id = static_cast<uint32_t>(std::stoi(str_session_device_id.c_str()));
+      const uint32_t session_device_id = static_cast<uint32_t>(std::stoi(str_session_device_id.c_str()));
       GetContext().SetCtxDeviceId(session_device_id);
     } catch (...) {
       GELOGW("Option session device id is invalid, value is %s.", str_session_device_id.c_str());
@@ -136,10 +136,11 @@ InnerSession::InnerSession(uint64_t session_id, const std::map<std::string, std:
     : is_initialized_(false), session_id_(session_id), options_(options) {}
 
 Status InnerSession::InitializeVarManager() {
-  int32_t version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
-  const int32_t DEFAULT_JOB_ID = 0;
+  const int32_t version = static_cast<int32_t>(SessionVersion::ClOUD_VERSION);
+  constexpr int32_t DEFAULT_JOB_ID = 0;
   GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
-  Status ret = VarManager::Instance(session_id_)->Init(version, session_id_, GetContext().DeviceId(), DEFAULT_JOB_ID);
+  const Status ret =
+      VarManager::Instance(session_id_)->Init(version, session_id_, GetContext().DeviceId(), DEFAULT_JOB_ID);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][VarManager] failed.");
     REPORT_CALL_ERROR("E19999", "VarManager init failed, InnerSession:%lu.", session_id_);
@@ -155,7 +156,7 @@ Status InnerSession::Initialize() {
   }
   GE_CHK_STATUS_RET(PlatformInfoUtil::parseAicoreNumOption(options_));
 
-  std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
+  const std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
   if (it == options_.end()) {
     char version[kSocVersionLen] = {0};
     rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
@@ -167,7 +168,7 @@ Status InnerSession::Initialize() {
     options_.insert(std::make_pair(ge::SOC_VERSION, version));
   }
 
-  logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
+  logLevel_ = static_cast<uint8_t>(dlog_getlevel(GE_MODULE_NAME, nullptr));
   // If the global options and the session options are duplicated, the session options is preferred.
   auto all_options = options_;
   {
@@ -200,7 +201,7 @@ Status InnerSession::Initialize() {
   UpdateThreadContext(std::map<std::string, std::string>{});
 
   SetSessionDeviceId();
-  GE_CHK_STATUS_RET(rtSetDevice(GetContext().DeviceId()), "Set device failed.");
+  GE_CHK_STATUS_RET(rtSetDevice(static_cast<int32_t>(GetContext().DeviceId())), "Set device failed.");
 
   ModelHelper model_helper;
   GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
@@ -253,7 +254,7 @@ Status InnerSession::Finalize() {
 Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std::string> &options) {
   static std::mutex mu;
   std::lock_guard<std::mutex> lk(mu);
-  auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
+  const auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
   if (ExecutionRuntime::GetInstance() == nullptr) {
     if (is_heterogeneous) {
       GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
@@ -350,7 +351,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
     GELOGD("Set graph session_graph_id attr to [%s]", session_graph_id.c_str());
   }
   for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
-    AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+    (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
   }
   UpdateThreadContext(options);
   Status ret = graph_manager_.AddGraph(graph_id, graph, options, domi::GetContext());
@@ -361,7 +362,7 @@ Status InnerSession::AddGraph(uint32_t graph_id, const Graph &graph,
   }
   const uint32_t device_id = GetContext().DeviceId();
   GELOGD("The device id is %u", device_id);
-  ProfilingInit::Instance().SetDeviceIdByModelId(graph_id, device_id);
+  (void)ProfilingInit::Instance().SetDeviceIdByModelId(graph_id, device_id);
   ProfilingManager::Instance().SetGraphIdToDeviceMap(graph_id, device_id);
   GELOGI("[InnerSession:%lu] Add graph success, graph_id=%u.", session_id_, graph_id);
   return SUCCESS;
@@ -396,18 +397,18 @@ Status InnerSession::LoadGraph(const uint32_t graph_id,
   for (const auto &iter : options) {
     GELOGI("Get option key[%s] value[%s].", iter.first.GetString(), iter.second.GetString());
     if (graph_options.find(iter.first.GetString()) == graph_options.end()) {
-      graph_options.emplace(iter.first.GetString(), iter.second.GetString());
+      (void)graph_options.emplace(iter.first.GetString(), iter.second.GetString());
     }
   }
 
   FlowModelPtr ge_root_model = graph_node->GetFlowModel();
   GE_CHECK_NOTNULL(ge_root_model);
   UpdateThreadContext(graph_options);
-  auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
+  const auto ret = graph_manager_.LoadGraph(graph_id, ge_root_model, graph_node, stream);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Load][Graph] Failed, graph_id:%u.", graph_node->GetGraphId());
     for (const auto &iter : options) {
-      graph_options.erase(iter.first.GetString());
+      (void)graph_options.erase(iter.first.GetString());
     }
     return ret;
   }
@@ -460,7 +461,7 @@ Status InnerSession::AddGraphWithCopy(uint32_t graph_id, const Graph &graph,
     GELOGD("Set graph session_graph_id attr to [%s]", session_graph_id.c_str());
   }
   for (auto sub_graph : compute_graph->GetAllSubgraphs()) {
-    AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
+    (void)AttrUtils::SetStr(*sub_graph, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id);
   }
   UpdateThreadContext(options);
   Status ret = graph_manager_.AddGraphWithCopy(graph_id, graph, options, domi::GetContext());
@@ -568,7 +569,7 @@ void InnerSession::UpdateThreadContextOptimize(uint32_t graph_id) {
   GetThreadLocalContext().SetGlobalOption(global_options);
   auto it = global_options.find(ge::SOC_VERSION);
   if (it != global_options.end()) {
-    rtError_t rt_ret = rtSetSocVersion(it->second.c_str());
+    const rtError_t rt_ret = rtSetSocVersion(it->second.c_str());
     if (rt_ret != RT_ERROR_NONE) {
       GELOGW("Set soc version %s failed. ret:0x%X", it->second.c_str(), rt_ret);
     }
@@ -675,9 +676,9 @@ Status InnerSession::RunGraphDistribute(uint32_t graph_id,
 
 Status InnerSession::RemoveGraph(uint32_t graph_id) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
-  auto device_id = GetContext().DeviceId();
+  const auto device_id = GetContext().DeviceId();
   GELOGD("Remove device id %u", device_id);
-  ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
+  (void)ProfilingInit::Instance().UnsetDeviceIdByModelId(graph_id, device_id);
   UpdateThreadContext(graph_id);
   Status ret = graph_manager_.RemoveGraph(graph_id);
   if (ret != SUCCESS) {
@@ -696,7 +697,7 @@ Status InnerSession::RegisterCallBackFunc(
     const std::function<Status(uint32_t, const std::map<std::string, ge::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
-  Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
+  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
     REPORT_CALL_ERROR("E19999",
@@ -714,7 +715,7 @@ Status InnerSession::RegisterCallBackFunc(
     const std::function<Status(uint32_t, const std::map<AscendString, ge::Tensor> &)> &callback) {
   std::lock_guard<std::mutex> lock(resource_mutex_);
   UpdateThreadContext(std::map<std::string, std::string>{});
-  Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
+  const Status ret = graph_manager_.RegisterCallBackFunc(key, callback);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Register][CallBackFunc] failed, InnerSession:%lu register %s.", session_id_, key.c_str());
     REPORT_CALL_ERROR("E19999",
@@ -733,8 +734,8 @@ Status InnerSession::BuildGraph(uint32_t graph_id, const std::vector<InputTensor
   std::vector<ge::GeTensor> ge_inputs;
   for (auto const &input : inputs) {
     std::vector<int64_t> input_dims;
-    std::transform(input.dims.begin(), input.dims.end(), std::back_inserter(input_dims),
-                   [](int64_t x) -> int64_t { return x; });
+    (void)std::transform(input.dims.begin(), input.dims.end(), std::back_inserter(input_dims),
+                         [](int64_t x) -> int64_t { return x; });
     GeShape input_shape(input_dims);
     GeTensorDesc input_tensor_desc;
     input_tensor_desc.SetShape(input_shape);
@@ -1001,10 +1002,10 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
 Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
                                        const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
   UpdateThreadContext(graph_id);
-  std::vector<GeTensor> inputs_for_build;
   FlowModelPtr flow_model = nullptr;
   Status ret = SUCCESS;
   {
+    std::vector<GeTensor> inputs_for_build;
     // build is not support parallel
     std::lock_guard<std::mutex> lock(build_run_mutex_);
     ret = graph_manager_.BuildGraph(graph_id, inputs_for_build, flow_model, session_id_, true);
@@ -1030,7 +1031,7 @@ Status InnerSession::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint
 }
 
 Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                                 const DataFlowInfo &info, int32_t timeout) {
+                                 const DataFlowInfo &info, int32_t timeout) const {
   FlowModelPtr flow_model = graph_manager_.GetFlowModel(graph_id);
   if (flow_model == nullptr) {
     GELOGE(FAILED, "[Get][FlowModel] failed. Please make sure graph has been build before feed raw data, "
@@ -1040,7 +1041,7 @@ Status InnerSession::FeedRawData(uint32_t graph_id, const std::vector<RawData> &
     return FAILED;
   }
   GE_CHECK_NOTNULL(flow_model, ", InnerSession:%lu graph_id=%u.", session_id_, graph_id);
-  auto model_id = flow_model->GetModelId();
+  const auto model_id = flow_model->GetModelId();
   auto heterogeneous_executor = ModelManager::GetInstance().GetHeterogeneousModelExecutor(model_id);
   GE_CHECK_NOTNULL(heterogeneous_executor, ",  model_id:%u.", model_id);
   const auto ret = heterogeneous_executor->FeedRawData(raw_data_list, index, info, timeout);
@@ -1200,7 +1201,7 @@ Status InnerSession::PaRemapped(const uint64_t va, const uint64_t new_pa, const 
   GE_ASSERT_TRUE(!(ordered_graph_ids.empty()), "[PaRemapped][Graph]there is no graph, InnerSession:%ld", session_id_);
   Status ret;
   std::vector<std::pair<uint64_t, uint64_t>> cross_ranges;
-  for (const auto graph_id : ordered_graph_ids) {
+  for (const GraphId graph_id : ordered_graph_ids) {
     ret = graph_manager_.PaRemapped(graph_id, va, new_pa, len, cross_ranges);
     if (ret == FAILED) {
       GELOGW("[PaRemapped] va[%lu] pa[%lu] can not remap, graph id:%u.", va, new_pa, graph_id);
@@ -1251,7 +1252,7 @@ Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &i
     ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
   }
   FlowModelPtr flow_model = nullptr;
-  Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, flow_model, session_id_, true);
+  const Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, flow_model, session_id_, true);
   GE_ASSERT_SUCCESS(ret, "[CompileGraph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
   GELOGI("[InnerSession:%lu] CompileGraph success, graph_id=%u.", session_id_, graph_id);
   return ret;
