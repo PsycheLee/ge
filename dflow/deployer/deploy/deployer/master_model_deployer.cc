@@ -191,7 +191,7 @@ Status MasterModelDeployer::PrepareFlowGwInfos(std::string rank_table_str,
                                "Failed to get rank id, device info[%s]", device_info.DebugString().c_str());
         flowgw_info.rank_table = rank_table_str;
         flowgw_info.rank_id = rank_id;
-        GELOGI("Get device rank info sucess, device[%s], rank_id = %d", device_info.DebugString().c_str(), rank_id);
+        GELOGI("Get device rank info success, device[%s], rank_id = %d", device_info.DebugString().c_str(), rank_id);
       }
       flowgw_info.device_info = &device_info;
       deploy_flowgw_infos[key] = flowgw_info;

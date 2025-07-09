@@ -170,9 +170,9 @@ HcclResult HcclApiStub::HcclBatchGet(HcclComm comm,
 }
 
 HcclResult HcclApiStub::HcclRemapRegistedMemory(HcclComm *comm,
-                                                  HcclMem *memInfoArray,
-                                                  uint64_t commSize,
-                                                  uint64_t arraySize) {
+                                                HcclMem *memInfoArray,
+                                                uint64_t commSize,
+                                                uint64_t arraySize) {
   return HCCL_SUCCESS;
 }
 

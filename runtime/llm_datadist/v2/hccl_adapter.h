@@ -32,8 +32,8 @@ using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, Hcc
                                         rtStream_t stream);
 using HcclBatchGetFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                         rtStream_t stream);
-using HcclRemapRegistedMemoryFunc = HcclResult (*)(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
-                                                   uint64_t arraySize);
+using HcclRemapRegisteredMemoryFunc = HcclResult (*)(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+                                                     uint64_t arraySize);
 
 using HcclRegisterGlobalMemFunc = HcclResult (*)(HcclMem *mem, void **memHandle);
 using HcclDeregisterGlobalMemFunc = HcclResult (*)(void *memHandle);
@@ -62,8 +62,8 @@ class HcclAdapter {
                           rtStream_t stream);
   HcclResult HcclBatchGet(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
                           rtStream_t stream) const;
-  HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
-                                     uint64_t arraySize) const;
+  HcclResult HcclRemapRegisteredMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+                                       uint64_t arraySize) const;
   HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);
   HcclResult HcclDeregisterGlobalMem(void *memHandle);
   HcclResult HcclCommBindMem(HcclComm comm, void *memHandle);
@@ -91,7 +91,7 @@ class HcclAdapter {
   HcclCommDestroyFunc hccl_comm_destroy_func_{};
   HcclBatchPutFunc hccl_batch_put_func_{};
   HcclBatchGetFunc hccl_batch_get_func_{};
-  HcclRemapRegistedMemoryFunc hccl_remap_registed_memory_func_{};
+  HcclRemapRegisteredMemoryFunc hccl_remap_registered_memory_func_{};
   HcclRegisterGlobalMemFunc hccl_register_global_mem_func_{};
   HcclDeregisterGlobalMemFunc hccl_deregister_global_mem_func_{};
   HcclCommBindMemFunc hccl_comm_bind_mem_func_{};

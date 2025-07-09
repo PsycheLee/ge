@@ -32,6 +32,7 @@ class LLMDataDistBase {
     (void) clusters;
     (void) rets;
     (void) timeout;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -41,6 +42,7 @@ class LLMDataDistBase {
     (void) rets;
     (void) timeout;
     (void) force_flag;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -50,11 +52,13 @@ class LLMDataDistBase {
     (void) cache_desc;
     (void) cache;
     (void) cache_keys;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status DeallocateCache(int64_t cache_id) {
     (void) cache_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -62,6 +66,7 @@ class LLMDataDistBase {
     (void) cache_id;
     (void) cache_key;
     (void) pull_cache_param;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -69,6 +74,7 @@ class LLMDataDistBase {
     (void) cache_id;
     (void) cache_key;
     (void) pull_cache_param;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -78,12 +84,14 @@ class LLMDataDistBase {
     (void) dst_cache_entry;
     (void) copy_cache_param;
     (void) device_ids;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options) {
     (void) role;
     (void) options;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -94,6 +102,7 @@ class LLMDataDistBase {
     (void) block_size;
     (void) type;
     (void) block_mapping;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -108,12 +117,14 @@ class LLMDataDistBase {
 
   virtual ge::Status Unlink(uint64_t comm_id) {
     (void) comm_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) {
     (void) comm_id;
     (void) status;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -121,21 +132,25 @@ class LLMDataDistBase {
     (void) cache_desc;
     (void) cache;
     (void) cache_keys;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status RemoveCacheKey(const CacheKey &cache_key) {
     (void) cache_key;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status CopyCache(const CopyCacheParam &copy_cache_param) {
     (void) copy_cache_param;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status CheckCapacity(const size_t seq_len) {
     (void) seq_len;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -144,16 +159,19 @@ class LLMDataDistBase {
     (void) task_id;
     (void) transfer_cache_config;
     (void) transfer_block_config;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   virtual ge::Status UnregisterCache(int64_t cache_id) {
     (void) cache_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
-  virtual ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+  virtual ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
     (void) mem_infos;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 };

@@ -420,7 +420,7 @@ Status ProxyDynamicModelExecutor::DoDequeue(const int32_t device_id, const uint3
   int32_t retry_num = 0;
   const int32_t total_timeout = timeout;
   int32_t left_wait_time = total_timeout;
-  GELOGD("Begin to do dequeue req msg mbuf, device_id = %d, queue_id = %u, timeout=%d",
+  GELOGD("Begin to do dequeue req msg mbuf, device_id = %d, queue_id = %u, timeout = %dms",
          device_id, queue_id, total_timeout);
   Status status = SUCCESS;
   while (dispatcher_running_flag_) {
@@ -460,11 +460,11 @@ Status ProxyDynamicModelExecutor::DoDequeue(const int32_t device_id, const uint3
 
 Status ProxyDynamicModelExecutor::DequeueMbuf(const int32_t device_id, const uint32_t queue_id,
                                               rtMbufPtr_t &mbuf, const int32_t timeout) const {
-  GELOGD("Begin to dequeue mbuf, device_id = %d, queue_id = %u, timeout = %d.", device_id, queue_id, timeout);
+  GELOGD("Begin to dequeue mbuf, device_id = %d, queue_id = %u, timeout = %dms.", device_id, queue_id, timeout);
   uint64_t data_buffer_size = 0U;
   const auto ret = rtMemQueuePeek(device_id, queue_id, &data_buffer_size, timeout);
   if (ret != RT_ERROR_NONE) {
-    GELOGD("Finish to call rtMemQueuePeek, device_id = %d, queue_id = %u, timeout = %d, ret = %d.",
+    GELOGD("Finish to call rtMemQueuePeek, device_id = %d, queue_id = %u, timeout = %dms, ret = %d.",
            device_id, queue_id, timeout, ret);
     return RT_ERROR_TO_GE_STATUS(ret);
   }
@@ -480,13 +480,13 @@ Status ProxyDynamicModelExecutor::DequeueMbuf(const int32_t device_id, const uin
   rtMemQueueBuff_t queue_buff = {control_data, head_size, &queue_buff_info, 1U};
   GE_CHK_RT_RET(rtMemQueueDeQueueBuff(device_id, queue_id, &queue_buff, timeout));
   GE_DISMISS_GUARD(mbuf);
-  GELOGD("Success to dequeue mbuf, device_id = %d, queue_id = %u, timeout = %d.", device_id, queue_id, timeout);
+  GELOGD("Success to dequeue mbuf, device_id = %d, queue_id = %u, timeout = %dms.", device_id, queue_id, timeout);
   return SUCCESS;
 }
 
 Status ProxyDynamicModelExecutor::EnqueueMbuf(const int32_t device_id, const uint32_t queue_id,
                                               rtMbufPtr_t mbuf, const int32_t timeout) const {
-  GELOGD("Begin to enqueue mbuf, device_id = %d, queue_id = %u, timeout = %d.", device_id, queue_id, timeout);
+  GELOGD("Begin to enqueue mbuf, device_id = %d, queue_id = %u, timeout = %dms.", device_id, queue_id, timeout);
   void *control_data = nullptr;
   void *data_buffer = nullptr;
   uint64_t head_size = 0UL;
@@ -497,7 +497,7 @@ Status ProxyDynamicModelExecutor::EnqueueMbuf(const int32_t device_id, const uin
   rtMemQueueBuffInfo queue_buf_info = {data_buffer, data_buffer_size};
   rtMemQueueBuff_t queue_buf = {control_data, head_size, &queue_buf_info, 1U};
   GE_CHK_RT_RET(rtMemQueueEnQueueBuff(device_id, queue_id, &queue_buf, timeout));
-  GELOGD("Success to enqueue mbuf, device_id = %d, queue_id = %u, timeout = %d.", device_id, queue_id, timeout);
+  GELOGD("Success to enqueue mbuf, device_id = %d, queue_id = %u, timeout = %dms.", device_id, queue_id, timeout);
   return SUCCESS;
 }
 
