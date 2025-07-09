@@ -115,7 +115,7 @@ class SuperKernelV2TaskInfo : public TaskInfo {
                                   std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
 
   Status AssembleTilingSinkTensors(std::map<int32_t ,std::map<size_t, gert::AddrRefreshedTensor>> &index_to_tensor);
-  void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size);
+  void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) const;
   Status AssembleIoByArgsFormat();
   void AppendIoAddr(const uint64_t addr, const uint64_t addr_type);
   Status AppendWorkspaceAddr(size_t node_idx, int32_t ir_idx);

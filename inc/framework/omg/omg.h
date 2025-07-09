@@ -55,6 +55,8 @@ GE_FUNC_VISIBILITY domi::Status ParseGraph(ge::Graph &graph, const std::map<std:
                                            const char *op_conf = nullptr, const char *target = nullptr,
                                            RunMode run_mode = RunMode::GEN_OM_MODEL, bool is_dynamic_input = false);
 
+GE_FUNC_VISIBILITY domi::Status CheckParamForAirInput(ge::Graph &graph);
+
 
 /**
  * @ingroup domi_omg
