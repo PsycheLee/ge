@@ -51,6 +51,21 @@ ge::Status InitFuseGraphOpTensor(const ge::ComputeGraphPtr &graph) {
   }
   return ge::SUCCESS;
 }
+
+const static std::unordered_set<std::string> kUnsupportedV1CtrlOps{
+    "StreamActive", "StreamSwitch", "StreamMerge", "Exit",          "Switch",
+    "Merge",        "Enter",        "RefEnter",    "NextIteration", "RefNextIteration"};
+
+static bool HasUnsupportedControlOp(const ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetDirectNode()) {
+    if (kUnsupportedV1CtrlOps.count(node->GetType()) > 0UL) {
+      GELOGD("Cannot apply can_fuse to graph [%s] with unsupported node [%s].", graph->GetName().c_str(),
+             node->GetTypePtr());
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 REG_OP(AscBackend)
@@ -103,11 +118,16 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
           std::chrono::duration_cast<std::chrono::microseconds>(end_lowering - start_lowering).count());
   GE_DUMP(graph, "AutoFuser_AfterLowering");
 
-  ge::FusionStrategySolver fusion_strategy_solver(counter_);
-  // fuse前做反推，保证反推后的ascgraph跟torch一致，参照torch实现反推transpose和broadcast
   GE_ASSERT_SUCCESS(asc_adapt::GeFallback(graph));
-  GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
-  GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
+  bool disable_can_fuse = HasUnsupportedControlOp(graph);
+  if (!disable_can_fuse) {
+    ge::FusionStrategySolver fusion_strategy_solver(counter_);
+    // fuse前做反推，保证反推后的ascgraph跟torch一致，参照torch实现反推transpose和broadcast
+    GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
+    GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
+  } else {
+    GELOGI("Skip can_fuse for graph %s as it contains v1 control types op", graph->GetName().c_str());
+  }
 
   auto start_lifting = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(lowerer.Lifting(graph));
