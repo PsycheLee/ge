@@ -19,7 +19,7 @@
 namespace ge {
 Status SingleOpManager::GetOpFromModel(const std::string &model_name, const ModelData &model_data,
                                        void *const stream, SingleOp **const single_op, const uint64_t model_id) {
-  GELOGI("GetOpFromModel in. model name = %s, model id = %lu", model_name.c_str(), model_id);
+  GELOGI("GetOpFromModel in. model name = %s, model id = %" PRIu64, model_name.c_str(), model_id);
   if (single_op == nullptr) {
     GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "[Check][Param:single_op] is null.");
     REPORT_INNER_ERROR("E10412", "input param single_op is nullptr, check invalid");
@@ -47,7 +47,7 @@ Status SingleOpManager::GetOpFromModel(const std::string &model_name, const Mode
 
 Status SingleOpManager::ReleaseResource(const void *const stream) {
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(stream));
-  GELOGI("ReleaseResource in. resource id = 0x%lx", static_cast<uint64_t>(resource_id));
+  GELOGI("ReleaseResource in. resource id = 0x%" PRIx64, static_cast<uint64_t>(resource_id));
   const std::lock_guard<std::recursive_mutex> lk(mutex_);
   const auto it = stream_resources_.find(resource_id);
   if (it == stream_resources_.end()) {
@@ -86,7 +86,7 @@ StreamResource *SingleOpManager::GetResource(const uintptr_t resource_id, rtStre
 Status SingleOpManager::GetDynamicOpFromModel(const std::string &model_name, const ModelData &model_data,
                                               void *const stream, DynamicSingleOp **const single_op,
                                               const uint64_t model_id) {
-  GELOGI("GetOpFromModel in, model name = %s, model id = %lu", model_name.c_str(), model_id);
+  GELOGI("GetOpFromModel in, model name = %s, model id = %" PRIu64, model_name.c_str(), model_id);
   RegisterTilingFunc();
 
   GE_CHECK_NOTNULL(single_op);

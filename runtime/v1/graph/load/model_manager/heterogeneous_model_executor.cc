@@ -542,7 +542,7 @@ Status HeterogeneousModelExecutor::GetIndicesToTensorDesc(const ComputeGraphPtr 
       GELOGE(PARAM_INVALID, "Failed to get data index, node name = %s", node->GetName().c_str());
       return PARAM_INVALID;
     }
-    GELOGD("Data index of node [%s] = [%ld]", node->GetName().c_str(), index);
+    GELOGD("Data index of node [%s] = [%" PRId64 "]", node->GetName().c_str(), index);
     auto input_desc = node->GetOpDesc()->MutableOutputDesc(kDataOutputIndexVal0);
     GE_CHECK_NOTNULL(input_desc);
     (void)indices_to_tensor_descs.emplace(index, input_desc);
@@ -665,7 +665,8 @@ Status HeterogeneousModelExecutor::SetTensorInfo(std::map<std::string, GeTensorD
                                                            tensor_desc->GetDataType(),
                                                            tensor_raw_size),
                             "Failed to calc tensor raw size, queue name = %s", queue_name.c_str());
-    GELOGD("index = %zu, queue name = %s, shape = [%s], tensor raw size = %ld, padded size = %ld, notiling = %d",
+    GELOGD("index = %zu, queue name = %s, shape = [%s], tensor raw size = %" PRId64 ", "
+           "padded size = %" PRId64 ", notiling = %d",
            i,
            queue_name.c_str(),
            tensor_desc->GetShape().ToString().c_str(),
@@ -673,7 +674,8 @@ Status HeterogeneousModelExecutor::SetTensorInfo(std::map<std::string, GeTensorD
            tensor_size,
            static_cast<int32_t>(is_no_tiling));
     if ((!is_no_tiling) && ((tensor_raw_size < 0) || (tensor_size < 0))) {
-      GELOGE(UNSUPPORTED, "Dynamic shape is not supported yet, raw/padded size = %ld/%ld, shape of queue[%s] = [%s]",
+      GELOGE(UNSUPPORTED, "Dynamic shape is not supported yet, raw/padded size = %" PRId64 "/%" PRId64 ", "
+             "shape of queue[%s] = [%s]",
              tensor_raw_size,
              tensor_size,
              queue_name.c_str(),
@@ -926,7 +928,7 @@ Status HeterogeneousModelExecutor::PrepareSubmodelInputsDistribute(const std::ve
       GE_CHECK_LE(index, static_cast<int32_t>(ge_inputs.size()) - 1);
       submodel_inputs[i] = std::move(ge_inputs[static_cast<size_t>(index)]);
     }
-    GELOGI("Prepare submodel input[%zu] shape:%s, data:[0x%lx][%zu], pls:%d", i,
+    GELOGI("Prepare submodel input[%zu] shape:%s, data:[0x%" PRIx64 "][%zu], pls:%d", i,
            submodel_inputs[i].GetTensorDesc().GetShape().ToString().c_str(), submodel_inputs[i].GetData().GetData(),
            submodel_inputs[i].GetData().GetSize(), submodel_inputs[i].GetTensorDesc().GetPlacement());
   }
@@ -991,7 +993,7 @@ Status HeterogeneousModelExecutor::PrepareModelOutputsDistribute(std::vector<GeT
     outputs[index] = std::move(TensorAdapter::AsTensor(ge_tensor));
     GE_ASSERT_TRUE(rtMemcpy(outputs[index].GetData(), data_size, submodel_outputs[i].MutableData().GetData(), data_size,
                             RT_MEMCPY_DEVICE_TO_HOST) == RT_ERROR_NONE);
-    GELOGI("Return output[%zu][%zu] with copy from 0x%lx to 0x%lx, size:%zu", i, index,
+    GELOGI("Return output[%zu][%zu] with copy from 0x%" PRIx64 " to 0x%" PRIx64 ", size:%zu", i, index,
            submodel_outputs[i].MutableData().GetData(), outputs[index].GetData(), data_size);
   }
   return SUCCESS;
@@ -1006,7 +1008,7 @@ Status HeterogeneousModelExecutor::FreeDeviceDataDistribute() {
       GE_MAKE_GUARD(reset_device, [device_id]() { GE_CHK_RT(rtDeviceReset(device_id)); });
       for (auto addr : item.second) {
         GE_FREE_RT_LOG(addr);
-        GELOGI("Free addr:0x%lx", addr);
+        GELOGI("Free addr:0x%" PRIx64, addr);
       }
     }
     dev_model_id_to_addrs.clear();
@@ -1308,7 +1310,7 @@ Status HeterogeneousModelExecutor::EnqueueFusionInputs(const std::map<DeployQueu
                                                  fill_func,
                                                  control_info),
                       "Failed to enqueue input, model id = %u, queue id = %u", model_id_, queue_attr.queue_id);
-    GELOGD("Enqueue input successfully, model id = %u, queue id = %u, size = %lu",
+    GELOGD("Enqueue input successfully, model id = %u, queue id = %u, size = %" PRIu64,
            model_id_, queue_attr.queue_id, total_size);
   }
   return SUCCESS;
@@ -1412,7 +1414,7 @@ Status HeterogeneousModelExecutor::EnqueueInputTensors(const ContinuousTensorLis
                                                  inputs.GetBuffer(), inputs.GetBufferSize(), control_info),
                       "Failed to enqueue fusion input, model id = %u, queue id = %u",
                       model_id_, fusion_queue_attr.queue_id);
-    GELOGD("Enqueue fusion inputs successfully, model id = %u, fusion queue id = %u, size = %lu",
+    GELOGD("Enqueue fusion inputs successfully, model id = %u, fusion queue id = %u, size = %" PRIu64,
            model_id_, fusion_queue_attr.queue_id, inputs.GetBufferSize());
   } else {
     std::map<DeployQueueAttr, std::vector<GeTensor>> fusion_inputs;
@@ -1423,7 +1425,7 @@ Status HeterogeneousModelExecutor::EnqueueInputTensors(const ContinuousTensorLis
       fusion_inputs[queue_attr].emplace_back(TensorAdapter::AsGeTensor(item));
     }
     GE_CHK_STATUS_RET(EnqueueFusionInputs(fusion_inputs, control_info), "Failed to enqueue fusion inputs.");
-    GELOGD("Enqueue fusion inputs successfully, model id = %u, size = %lu",
+    GELOGD("Enqueue fusion inputs successfully, model id = %u, size = %" PRIu64,
            model_id_, inputs.GetBufferSize());
   }
 
@@ -1497,9 +1499,9 @@ Status HeterogeneousModelExecutor::DequeueOutputTensors(std::vector<GeTensor> &o
     control_info.end_of_sequence_flag = false;
     std::shared_ptr<AlignedPtr> aligned_ptr = nullptr;
     if (!output_is_no_tiling_[i]) {
-      GELOGD("MakeShared start size=%ld", output_tensor_raw_size);
+      GELOGD("MakeShared start size=%" PRId64, output_tensor_raw_size);
       aligned_ptr = MakeShared<AlignedPtr>(output_tensor_raw_size, kAlignmentVal64);
-      GELOGD("MakeShared end size=%ld", output_tensor_raw_size);
+      GELOGD("MakeShared end size=%" PRId64, output_tensor_raw_size);
       GE_CHECK_NOTNULL(aligned_ptr);
       if (ExecutionRuntime::IsHeterogeneous()) {
         control_info.skip_size = sizeof(RuntimeTensorDesc);
@@ -1512,7 +1514,7 @@ Status HeterogeneousModelExecutor::DequeueOutputTensors(std::vector<GeTensor> &o
       continue;
     }
     GELOGD(
-        "Dequeue output[%zu] successfully, model id = %u, queue id = %u, size = %ld, notiling = %d",
+        "Dequeue output[%zu] successfully, model id = %u, queue id = %u, size = %" PRId64 ", notiling = %d",
         i, model_id_, queue_attr.queue_id, output_tensor_raw_size, static_cast<int32_t>(output_is_no_tiling_[i]));
     if (control_info.end_of_sequence_flag) {
       end_of_sequence_num++;
@@ -1771,7 +1773,7 @@ bool HeterogeneousModelExecutor::FindGroupEntryIndexFromCache(DeployPlan::DstGro
     auto groups_iter = cache_iter->second.find(group_info.routes.size());
     if (groups_iter != cache_iter->second.end()) {
       group_entry_index_and_name = groups_iter->second;
-      GELOGI("DynamicSched, found routelabel cache info, trans_id=%lu, route_label=%u,"
+      GELOGI("DynamicSched, found routelabel cache info, trans_id=%" PRIu64 ", route_label=%u,"
           " group_entry_index=%d", trans_id, route_label, group_entry_index_and_name.first);
       const std::lock_guard<std::mutex> lk2(queue_status_mu_);
       ProcAfterFindGroupEntry(group_info, group_entry_index_and_name.first);
@@ -1851,7 +1853,8 @@ void HeterogeneousModelExecutor::DeleteInvalidCache() {
     const auto &route_labels = head_iter->second;
     for (uint32_t route_label : route_labels) {
       routelabel_cache_info_.erase({trans_id, route_label});
-      GELOGD("DynamicSched, delete route label cache info, trans_id=%lu, route_label=%u.", trans_id, route_label);
+      GELOGD("DynamicSched, delete route label cache info, trans_id=%" PRIu64 ", route_label=%u.",
+        trans_id, route_label);
     }
     (void)cached_trans_ids_.erase(head_iter);
   }
@@ -1899,7 +1902,7 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
   }
   uint32_t root_model_id = queue_infos.root_model_id();
   GELOGI("DynamicSched FlowgwRequest info: node_id=%d, input_index=%d, queue_id=%d, device_type=%d, device_id=%d,"
-      " logic_id=%d, logic_group_id=%d, model_uuid=%u, trans_id=%lu, route_label=%u, root_model_id=%u,"
+      " logic_id=%d, logic_group_id=%d, model_uuid=%u, trans_id=%" PRIu64 ", route_label=%u, root_model_id=%u,"
       " queue_infos_index=%d", node_id, datagw_input_index, queue_id, device_type, device_id, logic_id,
       logic_group_id, uuid, trans_id, route_label, root_model_id, queue_infos_index);
 
@@ -1920,7 +1923,7 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
       group_entry_index_and_name;
     (void)cached_trans_ids_[trans_id].emplace(route_label);
     DeleteInvalidCache();
-    GELOGD("DynamicSched add sched cache info: uuid=%u, trans_id=%lu, route_label=%u,"
+    GELOGD("DynamicSched add sched cache info: uuid=%u, trans_id=%" PRIu64 ", route_label=%u,"
         " logic_group_id=%d, group_entry_index=%d, cached_trans_ids size=%zu.",
         uuid, trans_id, route_label, logic_group_id, group_entry_index_and_name.first, cached_trans_ids_.size());
   }
@@ -1941,7 +1944,7 @@ Status HeterogeneousModelExecutor::DynamicSchedProc(const domi::FlowgwRequest &f
   queue_infos_rsp->set_root_model_id(root_model_id);
   queue_infos_rsp->set_need_cache(need_flowgw_cache);
   GELOGI("DynamicSched FlowgwResponse info: queue_id=%d, device_type=%d, device_id=%d, logic_id=%d, logic_group_id=%d,"
-      " model_uuid=%u, trans_id=%lu, route_label=%u, choose_logic_id=%d, root_model_id=%u, queue_infos_index=%d,"
+      " model_uuid=%u, trans_id=%" PRIu64 ", route_label=%u, choose_logic_id=%d, root_model_id=%u, queue_infos_index=%d,"
       " entry_logic_id=%d, group_num=%u, mul_submodel_id=%u, need_flowgw_cache=%d, choose_instance_name=%s.",
       queue_id, device_type, device_id,
       logic_id, logic_group_id, uuid, trans_id, route_label, group_entry_index_and_name.first, root_model_id,
@@ -2515,8 +2518,8 @@ Status HeterogeneousModelExecutor::FeedFlowMsg(const std::vector<uint32_t> &inde
 void HeterogeneousModelExecutor::DynamicSchedInfoClear() {
   const std::lock_guard<std::mutex> lk(queue_status_mu_);
   queue_status_info_.clear();
-  GEEVENT("DynamicSched, scheding data: Total(us)=%lu, Cnt=%lu, Per duration(ns)=%lu, Max duration(ns)=%lu,"
-      " Greater 100us cnt=%lu", duration_total_ / kMicrosecondToNanosecond, cnt_total_,
+  GEEVENT("DynamicSched, scheding data: Total(us)=%" PRIu64 ", Cnt=%" PRIu64 ", Per duration(ns)=%" PRIu64 ", "
+      "Max duration(ns)=%" PRIu64 ", Greater 100us cnt=%" PRIu64, duration_total_ / kMicrosecondToNanosecond, cnt_total_,
       (duration_total_ / (cnt_total_ != 0ULL ? cnt_total_ : 1ULL)), duration_max_, duration_size_);
   duration_total_ = 0ULL;
   cnt_total_ = 0ULL;
@@ -2678,7 +2681,8 @@ Status HeterogeneousModelExecutor::AlignFetchData(const std::vector<uint32_t> &f
       auto current_time = std::chrono::steady_clock::now();
       int64_t elapsed_time = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
       if (elapsed_time >= timeout) {
-        GELOGE(status, "Dequeue output[%u] timeout, model id=%u, queue id=%u, timeout=%d ms, elapsed_time=%ld ms",
+        GELOGE(status, "Dequeue output[%u] timeout, model id=%u, queue id=%u, "
+               "timeout=%d ms, elapsed_time=%" PRId64 " ms",
                queue_idx, model_id_, queue_id, timeout, elapsed_time);
         break;
       }

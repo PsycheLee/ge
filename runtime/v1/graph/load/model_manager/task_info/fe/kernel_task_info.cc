@@ -453,7 +453,7 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   GELOGD("node[%s] is_n_batch_spilt %d", op_desc_->GetName().c_str(), static_cast<int32_t>(is_n_batch_spilt_));
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_FUSION_GROUP_KEY, group_key_);
   has_group_key_ = (group_key_ != kInvalidGroupKey);
-  GELOGD("node[%s] has_group_key_ %d, group key is [%ld]", op_desc_->GetName().c_str(),
+  GELOGD("node[%s] has_group_key_ %d, group key is [%" PRId64 "]", op_desc_->GetName().c_str(),
          static_cast<int32_t>(has_group_key_), group_key_);
   ctx_.opIndex = context.op_index();
 
@@ -788,7 +788,7 @@ Status KernelTaskInfo::DistributeAicoreTask() {
 
   GELOGI(
       "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, is no need h2d copy : %u, "
-      "tiling key: %lu, block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
+      "tiling key: %" PRIu64 ", block dim: %u, stream_id: %u, task_id: %u, local memory size: %u.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
       args_ex_.isNoNeedH2DCopy, tiling_key_, block_dim_, stream_id_, task_id_, local_memory_size_);
   is_support_redistribute_ = true;
@@ -803,7 +803,7 @@ Status KernelTaskInfo::UpdateRunInfoByTilingResult(const optiling::utils::OpRunI
   const auto workspaces = run_info->GetAllWorkspaces();
   op_desc_->SetWorkspaceBytes(workspaces);
   GELOGI(
-      "Update run info of %s, block dim: %u, tiling key: %lu, clear atomic: %d, workspace size: %zu, "
+      "Update run info of %s, block dim: %u, tiling key: %" PRIu64 ", clear atomic: %d, workspace size: %zu, "
       "local memory size: %u.",
       op_desc_->GetName().c_str(), block_dim_, tiling_key_, static_cast<int32_t>(clear_atomic_), workspaces.size(),
       local_memory_size_);
@@ -1151,8 +1151,8 @@ Status KernelTaskInfo::AssembleShapeInfoAddrs(const std::vector<ArgDesc> &dynami
     GE_ASSERT(level2_addr_idx[i] < io_addrs_.size());
     // addr to ptr offset
     io_addrs_[level2_addr_idx[i]] = PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
-    GELOGD("Set ptr_offset idx:[%zu], addr:[%lx] value:[%lx]", ptr_offset_idx, io_addrs_[level2_addr_idx[i]],
-           io_addrs_[ptr_offset_idx]);
+    GELOGD("Set ptr_offset idx:[%zu], addr:[%" PRIx64 "] value:[%" PRIx64 "]",
+      ptr_offset_idx, io_addrs_[level2_addr_idx[i]], io_addrs_[ptr_offset_idx]);
     // copy shape_infos
     (void)io_addrs_.insert(io_addrs_.cend(), shape_info.cbegin(), shape_info.cend());
     (void)io_addr_mem_types_.insert(io_addr_mem_types_.cend(), shape_info.size(), kAbsoluteMemType);
@@ -1269,7 +1269,7 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
           GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, node));
         }
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
-        GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
+        GELOGD("platform_infos_addr = %" PRIu64, reinterpret_cast<uint64_t>(platform_infos_addr));
 
         // 添加atomic index 信息
         bool is_args_exception_enable = false;
@@ -1319,7 +1319,8 @@ Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefr
   const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL)
                         ? PtrToValue(args_)
                         : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
-  GELOGI("tiling sink task[%u] args[0x%lx] for [%s]", static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
+  GELOGI("tiling sink task[%u] args[0x%" PRIx64 "] for [%s]",
+    static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
   for (auto tiling_idx : args_format_holder_.tiling_depends_input_idx) {
     index_to_tensor[tiling_idx].device_addr = args + rt_tensor_size * tensor_cnt + rt_tensor_offset;
     gert::Tensor *host_tensor =
@@ -1334,7 +1335,7 @@ Status KernelTaskInfo::AssembleTilingSinkTensors(std::map<size_t, gert::AddrRefr
     GE_ASSERT(addr_idx < io_addr_mem_types_.size(), "Tensor addr index [%zu] is invalid, io mem type size:[%zu].",
               addr_idx, io_addr_mem_types_.size());
     io_addr_mem_types_[addr_idx] = input_mem_types_[tiling_idx];
-    GELOGI("Set tensor addr index [%zu] memory type with [%lu] by input idx:[%zu]", addr_idx,
+    GELOGI("Set tensor addr index [%zu] memory type with [%" PRIu64 "] by input idx:[%zu]", addr_idx,
            input_mem_types_[tiling_idx], tiling_idx);
 
     index_to_tensor[tiling_idx].host_addr = host_tensor;
@@ -1354,14 +1355,14 @@ Status KernelTaskInfo::AppendWorkspaceAddr(int32_t ir_idx) {
     GE_ASSERT(idx < workspace_addrs_.size(), "workspace index[%zu] is output of workspace addrs range[%zu]",
               idx, workspace_addrs_.size());
     AppendIoAddr(workspace_addrs_[idx], workspace_mem_types_[idx]);
-    GELOGI("op[%s], workspace_addrs_[%zu] = 0x%lx, workspace_mem_types_[%zu] = %lu", op_desc_->GetName().c_str(), idx,
-           workspace_addrs_[idx], idx, workspace_mem_types_[idx]);
+    GELOGI("op[%s], workspace_addrs_[%zu] = 0x%" PRIx64 ", workspace_mem_types_[%zu] = %" PRIu64,
+      op_desc_->GetName().c_str(), idx, workspace_addrs_[idx], idx, workspace_mem_types_[idx]);
     if (task_type_ == RT_MODEL_TASK_PREPROCESS_KERNEL && kernel_type_ == ccKernelType::CUST_AI_CPU) {
       const std::vector<int64_t> v_workspace_bytes = op_desc_->GetWorkspaceBytes();
       GE_ASSERT(idx < v_workspace_bytes.size(), "workspace index[%zu] is output of workspace bytes range[%zu]",
                 idx, v_workspace_bytes.size());
       AppendIoAddr(v_workspace_bytes[idx], kAbsoluteMemType);
-      GELOGI("preprocess custom op[%s], v_workspace_bytes[%zu] = %ld", op_desc_->GetName().c_str(), idx,
+      GELOGI("preprocess custom op[%s], v_workspace_bytes[%zu] = %" PRId64, op_desc_->GetName().c_str(), idx,
              v_workspace_bytes[idx]);
     }
   }
@@ -1930,7 +1931,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
       // Used for the length of the workspace where logs are dumped by the custom sink operator.
       args_size_ += sizeof(uint64_t);
     }
-    GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%lu], final size is [%u]",
+    GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%" PRIu64 "], final size is [%u]",
            op_desc_->GetNamePtr(), context.args_format().c_str(), format_args_size, args_size_);
   }
 
@@ -2219,7 +2220,8 @@ Status KernelTaskInfo::SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::v
         const uint64_t session_id = davinci_model_->GetRuntimeParam().session_id;
         if ((davinci_model_->GetRuntimeParam().var_size > 0U) &&
             VarManager::Instance(session_id)->IsVarAddr(input_offsets[args_index] - inner_offset)) {
-          GELOGI("Node:%s input:%lu is var, no need zero copy refresh.", op_desc->GetName().c_str(), args_index);
+          GELOGI("Node:%s input:%" PRIu64 " is var, no need zero copy refresh.",
+            op_desc->GetName().c_str(), args_index);
           continue;
         }
       }
@@ -2389,7 +2391,7 @@ Status KernelTaskInfo::InitPreprocessTask(const OpDescPtr &op_desc) {
     return FAILED;
   }
   args_ = ValueToPtr(PtrToValue(args_) + args_format_holder_.sink_tensor_size + sizeof(aicpu::AicpuParamHead));
-  GELOGI("Update preprocess task args[0x%lx] so_name[%s] for op[%s]", args_, so_name_.c_str(),
+  GELOGI("Update preprocess task args[0x%" PRIx64 "] so_name[%s] for op[%s]", args_, so_name_.c_str(),
          op_desc->GetName().c_str());
   return SUCCESS;
 }
@@ -2549,7 +2551,7 @@ void KernelTaskInfo::InitDumpArgs(const size_t offset) {
   if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
     dump_flag_ |= RT_KERNEL_CUSTOM_AICPU;
   }
-  GELOGD("Op[%s], dump_flag_[%u], dump_args_[0x%lx]", op_desc_->GetName().c_str(), dump_flag_, dump_args_);
+  GELOGD("Op[%s], dump_flag_[%u], dump_args_[0x%" PRIx64 "]", op_desc_->GetName().c_str(), dump_flag_, dump_args_);
 }
 
 bool KernelTaskInfo::SetHasMemoryLog() {
@@ -2616,7 +2618,7 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
 
   (void)AttrUtils::GetBool(op_desc_, ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op_);
   GELOGI(
-      "op:%s ext_info: session_id: %lu, deploy_type_flag: %d, qos_level_flag: %u, all_shape: %d, "
+      "op:%s ext_info: session_id: %" PRIu64 ", deploy_type_flag: %d, qos_level_flag: %u, all_shape: %d, "
       "aicpu_workspace_type: %d, is_blocking_op:%d",
       op_desc_->GetName().c_str(), davinci_model_->GetSessionId(), deploy_type_flag_, qos_level_flag_,
       static_cast<int32_t>(all_shape), static_cast<int32_t>(has_space_type),

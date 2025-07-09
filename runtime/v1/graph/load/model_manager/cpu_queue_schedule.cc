@@ -201,7 +201,8 @@ Status CpuTaskZeroCopy::Init(std::vector<uintptr_t> &mbuf_list,
     addr_map_info.dst_addr_list = PtrToValue(dst_addr_);
     args = &addr_map_info;
     args_size_ = static_cast<uint32_t>(sizeof(AddrMapInfo));
-    GELOGI("src_addr_list is %lu, dst_addr_list is %lu", addr_map_info.src_addr_list, addr_map_info.dst_addr_list);
+    GELOGI("src_addr_list is %" PRIu64 ", dst_addr_list is %" PRIu64,
+      addr_map_info.src_addr_list, addr_map_info.dst_addr_list);
   } else {
     AddrMapInfoV2 *const addr_map_info_v2 = PtrToPtr<uint8_t, AddrMapInfoV2>(&buff[0]);
     GE_CHK_RT_RET(rtMalloc(&no_tiling_addr_, no_tilings_.size() * sizeof(int32_t), RT_MEMORY_HBM,
@@ -235,7 +236,8 @@ Status CpuTaskZeroCopy::Init(std::vector<uintptr_t> &mbuf_list,
     *fusion_offsets = PtrToValue(fusion_offsets_addr_);
     args = PtrToPtr<uint8_t, void>(&buff[0]);
     args_size_ = static_cast<uint32_t>(sizeof(AddrMapInfoV2) + addr_map_info_v2->len);
-    GELOGI("src_addr_list is %lu, dst_addr_list is %lu, is_no_tiling_list is %lu, len %u, args_size_ is %u",
+    GELOGI("src_addr_list is %" PRIu64 ", dst_addr_list is %" PRIu64 ", "
+           "is_no_tiling_list is %" PRIu64 ", len %u, args_size_ is %u",
            addr_map_info_v2->src_addr_list, addr_map_info_v2->dst_addr_list, addr_map_info_v2->is_no_tiling_list,
            addr_map_info_v2->len, args_size_);
   }
@@ -456,7 +458,7 @@ Status CpuTaskMarkStep::Init(const GroupInfo &group_info, const std::string &dum
     GE_CHK_RT_RET(rtMemset(step_id, sizeof(uint64_t), 0U, sizeof(uint64_t)));
   }
   mark_step_info.step_id_addr = step_id_addr;
-  GELOGI("[MarkStep] group_total_count[%u], group_index[%u], step_id_addr: 0x%lx, dump_step: %s, is_head: %d.",
+  GELOGI("[MarkStep] group_total_count[%u], group_index[%u], step_id_addr: 0x%" PRIx64 ", dump_step: %s, is_head: %d.",
          mark_step_info.group_total_count, mark_step_info.group_index, mark_step_info.step_id_addr,
          mark_step_info.dump_step, static_cast<int32_t>(mark_step_info.is_head));
 
@@ -757,7 +759,7 @@ Status CpuTaskProcessInputsMemCopy::Init(const std::vector<uintptr_t> &mbuf_list
   addr_map_info.data_len_list = PtrToValue(len_list_);
   addr_map_info.input_fusion_offset_list = PtrToValue(input_fusion_offset_list_);
   args_size_ = static_cast<uint32_t>(sizeof(InputCopyAddrMapInfo));
-  GELOGI("src_addr_list is 0x%lx, dst_addr_list is 0x%lx, data_len_addr is 0x%lx",
+  GELOGI("src_addr_list is 0x%" PRIx64 ", dst_addr_list is 0x%" PRIx64 ", data_len_addr is 0x%" PRIx64,
          addr_map_info.src_addr_list, addr_map_info.dst_addr_list, addr_map_info.data_len_list);
   GE_CHK_RT_RET(rtMalloc(&args_, static_cast<uint64_t>(args_size_), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   GE_PRINT_DYNAMIC_MEMORY(rtMalloc, "args data.", args_size_);
@@ -815,7 +817,7 @@ Status CpuTaskProcessInputsShapeCheck::Init(const std::vector<uintptr_t> &mbuf_l
   ShapeValidationInfo shape_validation_info = {};
   shape_validation_info.validation_num = shape_validation.size();
   shape_validation_info.validation_info_device_addr = PtrToValue(shape_validation_addr_);
-  GELOGI("Addr of shape validation info is 0x%lx.", shape_validation_addr_);
+  GELOGI("Addr of shape validation info is 0x%" PRIx64 ".", shape_validation_addr_);
   GE_CHK_RT_RET(rtMalloc(&args_, sizeof(ShapeValidationInfo), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
   GE_CHK_RT_RET(rtMemcpy(args_, sizeof(ShapeValidationInfo), &shape_validation_info, sizeof(ShapeValidationInfo),
                          RT_MEMCPY_HOST_TO_DEVICE));

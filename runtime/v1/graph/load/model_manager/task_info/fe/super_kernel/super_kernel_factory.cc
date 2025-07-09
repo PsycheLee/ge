@@ -97,9 +97,9 @@ Status SuperKernelFactory::FuseKernels(const std::vector<const void *> &stub_fun
     // store two uint64_t address
     // address divided by 4 because of 32bits encoding, call offset will *4 when calculating
     nav_table[i * kFusedKernelSizeUnit] = PtrToValue(sub_device_func) / 4U;
-    GELOGD("SKT: CALL offet %lu", nav_table[i * kFusedKernelSizeUnit]);
+    GELOGD("SKT: CALL offet %" PRIu64, nav_table[i * kFusedKernelSizeUnit]);
     nav_table[(i * kFusedKernelSizeUnit) + 1U] = PtrToValue(args_addr_list[i]);
-    GELOGD("SKT: fuseKernels args base address %lu", nav_table[(i * kFusedKernelSizeUnit) + 1U]);
+    GELOGD("SKT: fuseKernels args base address %" PRIu64, nav_table[(i * kFusedKernelSizeUnit) + 1U]);
   }
   hbm_nav_table_addr = davinci_model->MallocDynamicMemory(static_cast<size_t>(nav_table_size));
   GE_ASSERT_NOTNULL(hbm_nav_table_addr);

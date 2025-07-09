@@ -42,30 +42,32 @@ class TsMemMall {
     constexpr uint64_t kTsMemAligment = 64U;   // Malloc for 64 bits align
     constexpr uint64_t kTsMemAlignMask = kTsMemAligment - 1U;
     if (size == 0U) {
-      GELOGW("[Check][Param] Acquire mem block failed, size:%lu", size);
+      GELOGW("[Check][Param] Acquire mem block failed, size:%" PRIu64, size);
       return nullptr;
     }
     if (CheckUint64AddOverflow(size, kTsMemAlignMask) != SUCCESS) {
-      GELOGE(RT_FAILED, "[Check][Param] Acquire mem block failed, size:%lu add align_mask:%lu will overflow:", size,
-             kTsMemAlignMask);
+      GELOGE(RT_FAILED, "[Check][Param] Acquire mem block failed, size:%" PRIu64 " add align_mask:%" PRIu64
+        " will overflow:", size, kTsMemAlignMask);
       return nullptr;
     }
     const uint64_t bytes = (size + kTsMemAlignMask) & static_cast<uint64_t>(~kTsMemAlignMask);
     if (bytes > kMaxTsMemBlock) {
-      GELOGW("Acquire TS memory may not physical continuity, size: %lu", bytes);
+      GELOGW("Acquire TS memory may not physical continuity, size: %" PRIu64, bytes);
     }
 
     const std::lock_guard<std::mutex> lock(mem_mutex_);
     const auto it = mem_store_size_.find(offset);
     if (it != mem_store_size_.end()) {
-      GELOGI("Acquire TS memory: %p, offset: %ld, size: %lu, align: %lu", it->second, offset, size, bytes);
+      GELOGI("Acquire TS memory: %p, offset: %" PRId64 ", size: %" PRIu64 ", align: %" PRIu64,
+        it->second, offset, size, bytes);
       return it->second;
     }
 
     void *addr = nullptr;
     GE_CHK_RT_EXEC(rtMalloc(&addr, bytes, mem_type_, GE_MODULE_NAME_U16), return nullptr);
 
-    GELOGI("Acquire TS memory: %p, offset: %ld, size: %lu, align: %lu", addr, offset, size, bytes);
+    GELOGI("Acquire TS memory: %p, offset: %" PRId64 ", size: %" PRIu64 ", align: %" PRIu64,
+      addr, offset, size, bytes);
     mem_store_size_[offset] = addr;
     mem_store_addr_[addr] = offset;
     return addr;

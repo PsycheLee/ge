@@ -99,7 +99,8 @@ Status AiCpuTaskBuilder::BuildTask(ge::AiCpuTask &task, const SingleOpModelParam
   task.task_info_ = kernel_def_.task_info();
   task.kernel_id_ = kernel_id;
 
-  GELOGI("[TASK_INFO] %lu/%s %s", kernel_id, task.op_type_.c_str(), BuildTaskUtils::GetTaskInfo(op_desc_).c_str());
+  GELOGI("[TASK_INFO] %" PRIu64 "/%s %s",
+    kernel_id, task.op_type_.c_str(), BuildTaskUtils::GetTaskInfo(op_desc_).c_str());
   return SUCCESS;
 }
 }  // namespace ge

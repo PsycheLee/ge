@@ -582,6 +582,17 @@ TEST_F(UtestModelManagerModelManager, test_data_input_tensor) {
   EXPECT_EQ(PARAM_INVALID, ret);    // HybridDavinciModel::impl_ is null.
 }
 
+TEST_F(UtestModelManagerModelManager, test_launch_kernel_cust_aicpu_resource_id_not_found) {
+  ModelManager mm;
+  uintptr_t resource_id = 2;
+  std::vector<char> kernel_bin(256);
+  auto &cust_resource = mm.cust_aicpu_so_[resource_id];
+  auto tbe_kernel = std::shared_ptr<OpKernelBin>(new OpKernelBin("deleteCustOp", std::move(kernel_bin)));
+  cust_resource["deleteCustOp"] = {tbe_kernel, 2UL};
+  EXPECT_FALSE(mm.cust_aicpu_so_.empty());
+  EXPECT_EQ(mm.LaunchKernelCustAicpuSo("deleteCustOp"), SUCCESS);
+}
+
 TEST_F(UtestModelManagerModelManager, test_launch_kernel_cust_aicpu) {
   ModelManager mm;
 
@@ -980,6 +991,26 @@ TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueParamFromGeRootModel
   ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, false), INTERNAL_ERROR);
 }
 
+TEST_F(UtestModelManagerModelManager, TestLoadModelWithQueueParamNeedUpdateSessionId) {
+  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
+  auto root_model = std::make_shared<GeRootModel>();
+  root_model->Initialize(root_graph);
+  uint32_t model_id = 1;
+  ModelManager model_manager;
+  ModelQueueParam model_queue_param{};
+  model_queue_param.input_queues = {};
+  model_queue_param.output_queues = {};
+  model_queue_param.input_queues_attrs = {};
+  model_queue_param.output_queues_attrs = {};
+  model_queue_param.group_policy = 0;
+  model_queue_param.is_dynamic_sched = true;
+  model_queue_param.need_report_status = true;
+  root_model->subgraph_instance_name_to_model_[root_graph->GetName()] = std::make_shared<GeModel>();
+  // test with need_update_session_id true
+  ASSERT_EQ(model_manager.LoadModelWithQueueParam(model_id, root_model, model_queue_param, 0, true), ACL_ERROR_GE_EXEC_MODEL_QUEUE_ID_INVALID);
+  ASSERT_EQ(model_manager.model_map_.count(model_id), 0);
+}
+
 TEST_F(UtestModelManagerModelManager, Cal_follow_stream_sum) {
   std::multimap<int64_t, uint64_t> hccl_stream_map = {{1, 10}, {1, 20}, {2, 10}, {2, 5}};
   uint64_t result = ModelUtils::CalFollowStreamSum(hccl_stream_map);
@@ -1090,6 +1121,27 @@ TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionMultiDeviceFailed) {
   mm.DestroyAicpuSession(0, false);
   EXPECT_EQ(mm.sess_id_to_device_ids_.size(), 1);
   RuntimeStub::Reset();
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionWithSocketClosed) {
+  ModelManager mm;
+  GetContext().SetCtxDeviceId(0);
+  mm.sess_id_to_device_ids_[0] = {0};
+  g_runtime_stub_mock = "rtCtxGetCurrent";
+  mm.SetSocketCloseStatus(true);
+  mm.DestroyAicpuSession(0, false);
+  EXPECT_NE(mm.sess_id_to_device_ids_.size(), 0);
+  g_runtime_stub_mock = "";
+}
+
+TEST_F(UtestModelManagerModelManager, DestroyAicpuSessionWithSingleDevice) {
+  ModelManager mm;
+  GetContext().SetCtxDeviceId(0);
+  mm.sess_id_to_device_ids_[0] = {0};
+  g_runtime_stub_mock = "rtCtxGetCurrent";
+  mm.DestroyAicpuSession(0, true, 1);
+  EXPECT_NE(mm.sess_id_to_device_ids_.size(), 0);
+  g_runtime_stub_mock = "";
 }
 
 TEST_F(UtestModelManagerModelManager, SetDynamicSize) {
@@ -1591,6 +1643,13 @@ TEST_F(UtestModelManagerModelManager, MallocConstMemory_has_been_set) {
   EXPECT_EQ(MallocConstMemory(graph_id, graph_node, external_allocator), SUCCESS);
 }
 
+TEST_F(UtestModelManagerModelManager, CalcTensorSizeByShape_MulOverflow_Test) {
+  GeShape shape;
+  shape.AppendDim(INT64_MAX);
+  DataType data_type = ge::DT_STRING;
+  size_t ret_tensor_size;
+  CalcTensorSizeByShape(shape, data_type, ret_tensor_size);
+}
 
 TEST_F(UtestModelManagerModelManager, MallocOutputsMemory_AppRefreshable) {
   GraphNodePtr graph_node;

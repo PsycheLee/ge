@@ -65,7 +65,7 @@ Status TbeTaskBuilder::DoRegisterBinary(const OpKernelBin &kernel_bin, void **co
     ret = rtDevBinaryRegister(&binary, bin_handle);
   }
   if (ret != RT_ERROR_NONE) {
-    GELOGE(FAILED, "[DoRegister][Binary] failed, bin key = %s, core_type = %ld, rt ret = %d", stub_name_.c_str(),
+    GELOGE(FAILED, "[DoRegister][Binary] failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d", stub_name_.c_str(),
         param.core_type, static_cast<int32_t>(ret));
     REPORT_CALL_ERROR("E19999", "DoRegisterBinary failed, bin key = %s, core_type = %" PRId64 ", rt ret = %d",
         stub_name_.c_str(), param.core_type, static_cast<int32_t>(ret));
@@ -375,9 +375,9 @@ Status TbeTaskBuilder::InitTilingInfo(TbeOpTask &task) {
   GELOGD("Start alloc tiling data of node %s.", op_desc_->GetName().c_str());
   int64_t max_size = -1;
   (void)AttrUtils::GetInt(op_desc_, GetKeyForOpParamSize(), max_size);
-  GELOGD("Got op param size by key: %s, ret = %ld", GetKeyForOpParamSize().c_str(), max_size);
+  GELOGD("Got op param size by key: %s, ret = %" PRId64, GetKeyForOpParamSize().c_str(), max_size);
   if (max_size < 0) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Get][Int] %s Invalid op_param_size: %ld.",
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Get][Int] %s Invalid op_param_size: %" PRId64 ".",
         op_desc_->GetName().c_str(), max_size);
     REPORT_CALL_ERROR("E19999", "AttrUtils::GetInt failed, %s Invalid op_param_size: %" PRId64 ".",
         op_desc_->GetName().c_str(), max_size);

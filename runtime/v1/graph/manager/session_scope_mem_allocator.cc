@@ -40,11 +40,11 @@ uint8_t *SessionScopeMemAllocator::Malloc(size_t size, const uint64_t session_id
   if (memory_allocator_ == nullptr) {
     return nullptr;
   }
-  GELOGI("Start malloc memory, size:%zu, session id:%lu device id:%u", size, session_id, device_id);
+  GELOGI("Start malloc memory, size:%zu, session id:%" PRIu64 " device id:%u", size, session_id, device_id);
   const std::string purpose = "Memory for session scope";
   const auto ptr = memory_allocator_->MallocMemory(purpose, size, device_id);
   if (ptr == nullptr) {
-    GELOGE(FAILED, "Malloc failed, no enough memory for size:%zu, session_id:%lu device_id:%u", size,
+    GELOGE(FAILED, "Malloc failed, no enough memory for size:%zu, session_id:%" PRIu64 " device_id:%u", size,
            session_id, device_id);
     return nullptr;
   }
@@ -55,7 +55,7 @@ uint8_t *SessionScopeMemAllocator::Malloc(size_t size, const uint64_t session_id
 }
 
 Status SessionScopeMemAllocator::Free(const uint64_t session_id, const uint32_t device_id) {
-  GELOGI("Free session:%lu memory, device id:%u.", session_id, device_id);
+  GELOGI("Free session:%" PRIu64 " memory, device id:%u.", session_id, device_id);
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   const auto it = allocated_memory_.find(session_id);
   if (it == allocated_memory_.end()) {
