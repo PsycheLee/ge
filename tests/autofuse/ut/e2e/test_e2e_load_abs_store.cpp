@@ -304,7 +304,7 @@ extern "C" bool AutofuseIsStaticShape() {
 }
 extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {
-  if (size == 0) {
+  if (out_symbol_info == nullptr || size == 0) {
     return ge::GRAPH_SUCCESS;
   }
   std::string symbol_info;

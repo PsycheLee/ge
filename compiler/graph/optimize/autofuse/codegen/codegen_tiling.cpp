@@ -1023,7 +1023,7 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& 
   std::stringstream ss;
   ss << R"(extern "C" ge::graphStatus DfxInputSymbolInfo(gert::TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {
-  if (size == 0) {
+  if (out_symbol_info == nullptr || size == 0) {
     return ge::GRAPH_SUCCESS;
   }
   std::string symbol_info;)" << std::endl;
@@ -1057,7 +1057,6 @@ std::string TilingLib::GenDfxInputSymbolInfo(const ascir::FusedScheduledResult& 
   }
   return ge::GRAPH_SUCCESS;
 })" << std::endl;
-  std::cout << ss.str().c_str() << std::endl;
   return ss.str();
 }
 }
