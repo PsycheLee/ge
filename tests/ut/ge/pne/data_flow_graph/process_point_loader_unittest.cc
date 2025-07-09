@@ -10,7 +10,7 @@
 #include <fstream>
 #include "gtest/gtest.h"
 #include "nlohmann/json.hpp"
-#include "pne/data_flow_graph/process_point_loader.h"
+#include "dflow/compiler/data_flow_graph/process_point_loader.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "proto/dflow.pb.h"
 #include "graph/utils/graph_utils.h"

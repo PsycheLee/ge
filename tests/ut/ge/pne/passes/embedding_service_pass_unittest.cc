@@ -12,7 +12,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "init/gelib.h"
 #include "macro_utils/dt_public_scope.h"
-#include "pne/passes/embedding_service_pass.h"
+#include "dflow/compiler/passes/embedding_service_pass.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace testing;

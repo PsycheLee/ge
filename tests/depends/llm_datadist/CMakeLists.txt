@@ -33,7 +33,7 @@ set(LLM_ENGINE_BASE_SRCS
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/compiler/pne/data_flow_graph/data_flow_operators.cc"
+        "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/mmpa_stub.cc"
 )
@@ -62,7 +62,7 @@ target_include_directories(llm_engine_base PRIVATE
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
-        ${AIR_CODE_DIR}/runtime/heterogeneous
+        ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge

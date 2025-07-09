@@ -22,8 +22,8 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
-#include "pne/model/flow_model_om_saver.h"
-#include "pne/manager/heterogeneous_var_manager.h"
+#include "dflow/base/model/flow_model_om_saver.h"
+#include "dflow/base/manager/heterogeneous_var_manager.h"
 #include "runtime/base.h"
 #include "utils/taskdef_builder.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
@@ -372,7 +372,7 @@ auto aicore_func = [](const Node &node, RunContext &context, std::vector<domi::T
   }
 
   auto op_desc = node.GetOpDesc();
-  op_desc->SetOpKernelLibName("AIcoreEngine");
+  op_desc->SetOpKernelLibName("AiCoreLib");
   size_t arg_size = 100;
   std::vector<uint8_t> args(arg_size, 0);
   domi::TaskDef task_def;

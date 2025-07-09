@@ -32,7 +32,8 @@ struct StreamSplitNodeInfo {
   const NodePtr &cur_node;
   bool is_stream_first_node;
   bool split_for_attached_stream;
-  bool is_multi_task_per_node;
+  size_t assigned_task_num;
+  int64_t stream_id;
 };
 
 struct StreamSplitSyncInfo {
@@ -41,8 +42,11 @@ struct StreamSplitSyncInfo {
   const NodePtr &cur_node;
   bool not_use_cur;
   bool split_for_attached_stream;
+  int64_t pre_stream_id;
+  int64_t next_stream_id;
 };
 using Nodes2SyncInfos = std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey>;
+using Node2AttachedStreamId2EventId = std::map<NodePtr, std::map<int64_t, std::vector<uint32_t>>, NodeCompareKey>;
 using GetStreamIdFunc = std::function<int64_t(const OpDescPtr &op_desc)>;
 struct StreamSplitHelper {
   void Init(int64_t stream_num) {
@@ -87,7 +91,11 @@ class StreamAllocator {
 
   Status AssignLogicalStreams(const std::map<std::string, int32_t> &max_parallel_num, bool hcom_parallel);
 
-  Status RefreshRealStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num);
+  Status InsertSyncNodesByLogicStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num);
+
+  Status SplitStreamAndRefreshTaskDef(
+      std::unordered_map<int64_t , std::vector<domi::TaskDef>> &node_id_2_node_tasks, int64_t &stream_num,
+      int64_t &event_num, int64_t &notify_num);
 
   const std::vector<int64_t> &GetHugeStreams() const { return huge_streams_; }
   const std::vector<uint32_t> &GetNotifyTypes() const {
@@ -95,11 +103,11 @@ class StreamAllocator {
   }
 
  private:
-  Status PreProcessOfRefreshRealStream();
-  Status RefreshRealStreamWithNotify();
-  Status RefreshRealStreamWithoutNotify();
-  Status PostProcessOfRefreshRealStream();
-  Status AssignSingleStream();
+  Status PreProcessOfInsertSyncNodes();
+  Status InsertSyncNodesWithNotify();
+  Status InserSyncNodesWithoutNotify();
+  Status PostProcessOfSplitStreams();
+  Status AssignSingleStream(const std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks);
 
   Status SetActiveStreamsByLabel();
   Status SetActiveStreamsForSubgraphs();
@@ -125,14 +133,16 @@ class StreamAllocator {
   bool IsRecvNodeActivatedBySendNode(const NodePtr &send_node_ptr, const NodePtr &recv_node_ptr) const;
   bool IsActiveAfterNextIteration(const NodePtr &active_node_ptr) const;
 
-  Status SplitStreams(std::vector<std::set<int64_t>> &split_streams);
+  Status SplitStreams(std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks,
+                      std::vector<std::set<int64_t>> &split_streams);
   Status SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_node_info, StreamSplitHelper &helper,
-                               std::vector<std::set<int64_t>> &split_streams);
+                               std::vector<std::set<int64_t>> &split_streams, std::vector<domi::TaskDef> &task_defs);
   Status SplitNodesToNewStream(const StreamSplitNodeInfo &stream_split_node_info,
                                std::vector<std::set<int64_t>> &split_streams, StreamSplitHelper &helper);
   bool NeedSpiltNewStream(int64_t stream_node_num, int64_t max_node_num_one_stream, const OpDescPtr &op_desc,
                           bool is_stream_first_node) const;
 
+  Status UpdateStreamSwitchByLogicStream();
   Status UpdateActiveStreams(const std::vector<std::set<int64_t>> &split_streams);
   void UpdateLabelStreams(const std::vector<std::set<int64_t>> &split_streams);
   Status UpdateActiveStreamsForSwitchNode(const NodePtr &switch_node);
@@ -140,7 +150,8 @@ class StreamAllocator {
   Status UpdateActiveStreamsForActiveNode(const std::vector<std::set<int64_t>> &split_streams, const NodePtr &node);
   Status UpdateActiveStreamsForSubgraphs();
   bool IsActivated(int64_t stream_id) const;
-  Status SetActiveStreamsForLoop();
+  Status SetActiveStreamsForLoop(bool is_before_split_stream = true,
+                                 const std::vector<std::set<int64_t>> &split_streams = {});
   Status CheckStreamActived() const;
 
   Status ReuseEvent(bool send_to,
@@ -163,13 +174,11 @@ class StreamAllocator {
       const ComputeGraphPtr &graph, const std::vector<uint32_t> &sync_ids,
       const std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &peer_sync_info) const;
 
-  Status InsertSyncEventNodes();
-  Status InsertSyncSendEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list,
-                                 const GetStreamIdFunc &get_stream_id_func, int32_t &total_num,
-                                 std::unordered_map<std::string, uint32_t> &sync_event_name);
-  Status InsertSyncRecvEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list,
-                                 const GetStreamIdFunc &get_stream_id_func, int32_t &total_num,
-                                 std::unordered_map<std::string, uint32_t> &sync_event_name);
+  Status GenerateSyncEventNodes(bool change_topo = true);
+  Status InsertSyncSendEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list, int64_t stream_id,
+                                 int32_t &total_num, std::unordered_map<std::string, uint32_t> &sync_event_name);
+  Status InsertSyncRecvEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list, int64_t stream_id,
+                                 int32_t &total_num, std::unordered_map<std::string, uint32_t> &sync_event_name);
   Status InsertSyncSendNotifyNode(const NodePtr &node, int32_t &total_num,
                                   std::unordered_map<std::string, uint32_t> &sync_notify_name);
   Status InsertSyncRecvNotifyNode(const NodePtr &node, int32_t &total_num,
@@ -184,18 +193,25 @@ class StreamAllocator {
                   std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) const;
 
   Status GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stream_count, uint32_t &max_task_count) const;
-  void AddTaskNum(const NodePtr &node, int64_t &task_num, bool is_multi_task_per_node);
+  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size) const;
 
   Status AddEventPair(const NodePtr &send_node, const NodePtr &recv_node, Nodes2SyncInfos &nodes_2_send_sync_infos,
                       Nodes2SyncInfos &nodes_2_recv_sync_infos);
+  Status AddAttachedStreamEventPair(const NodePtr &send_node, const NodePtr &recv_node, int64_t pre_stream_id,
+                                    int64_t next_stream_id, Node2AttachedStreamId2EventId &nodes_2_send_event,
+                                    Node2AttachedStreamId2EventId &nodes_2_recv_event);
   Status AddEventIdWhenStreamSplit(const StreamSplitSyncInfo &stream_split_sync_info);
 
   Status AddActiveNodes(const NodePtr &switch_node, const std::vector<std::string> &ori_active_label_list,
                         std::vector<std::string> &active_label_list, std::vector<NodePtr> &added_active_nodes);
   Status SetActiveStreamList(const NodePtr &active_node, const std::string &active_label);
+  Status SetActiveNodeStreamLabel(const ge::NodePtr &node, const std::string &label,
+                                  std::set<std::string> &new_active_stream_labels) const;
   Status AssignAttachedNotifyResource();
   Status AssignAttachedEventResource();
   Status CoverAllStreamByNetoutput();
+  Status SetNewTopoId();
+  void ClearNodes2SyncEvents();
 
   ComputeGraphPtr whole_graph_;
   const Graph2SubGraphInfoList &subgraphs_;
@@ -205,6 +221,7 @@ class StreamAllocator {
   uint32_t notify_num_{0};
   std::vector<uint32_t> notify_types_;
   uint32_t event_num_{0};
+  int64_t new_topo_id_{0};
   bool enable_single_stream_{false};
   // this event_type_ describe the event between logical stream, not include the event that insert in SplitStream
   // Process.
@@ -213,6 +230,8 @@ class StreamAllocator {
 
   // <stream label, std::set<stream id>>
   std::map<std::string, std::set<int64_t>> labeled_streams_;
+  std::map<NodePtr, std::set<std::string>> switch_to_has_set_labels_;
+  std::map<NodePtr, std::set<std::string>> switch_to_new_active_stream_labels_;
   std::map<std::string, std::set<NodePtr>> specific_activated_labels_;
   std::set<int64_t> specific_activated_streams_;
   std::map<int64_t, std::set<NodePtr>> specific_activated_streams_nodes_map_;
@@ -234,9 +253,14 @@ class StreamAllocator {
   // recv notify corresponding to the node
   Nodes2SyncInfos node_to_recv_notifies_;
 
-  // send events and recv events for node with attached stream
+  // send events and recv events for node with attached stream, logical stream use
   Nodes2SyncInfos attached_node_to_send_events_;
   Nodes2SyncInfos attached_node_to_recv_events_;
+
+  // send events and recv events for node with attached stream, split stream use
+  // node may have multi attached stream(SuperKernel)
+  Node2AttachedStreamId2EventId  attached_node_to_stream_id_to_send_event_id_;
+  Node2AttachedStreamId2EventId  attached_node_to_stream_id_to_recv_event_id_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_BUILD_STREAM_STREAM_ALLOCATOR_H_

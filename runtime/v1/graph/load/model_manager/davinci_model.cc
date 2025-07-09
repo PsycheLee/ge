@@ -57,6 +57,7 @@ constexpr uint32_t kModelL1FusionOpMByteSize = 2097152U;   // 2 * 1024 * 1024
 constexpr uint32_t kModelFlagOfL1Fusion = 0U;
 constexpr int32_t kInvalidStream = -1;
 constexpr int32_t kDefaultTaskNum = 1;
+constexpr int32_t kDefaultEventWaitTaskNum = 2;
 constexpr int32_t kNoTask = 0;
 constexpr int64_t kInvalidOpIndex = -1;
 constexpr int32_t kSinkModelEndOfSequence = 0x0704000A;
@@ -154,6 +155,11 @@ inline rtMemcpyKind_t GetRtMemcpyKindByPlacement(const uint32_t placement, const
     return (placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE : RT_MEMCPY_DEVICE_TO_DEVICE;
   }
   return (placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
+}
+
+bool IsEventWaitNode(const ge::OpDescPtr &op_desc) {
+  const auto &node_type = op_desc->GetTypePtr();
+  return (strcmp(node_type, "Recv") == 0) || (strcmp(node_type, "RecvMem") == 0);
 }
 
 bool IsInputOfNetoutputCanZeroCopy(const NodePtr &node, const int32_t anchor_idx) {
@@ -1207,12 +1213,20 @@ Status DavinciModel::GetTaskNumOfTaskdef(
   GE_ASSERT_TRUE(iter != op_list_.cend());
   const auto &op_desc = iter->second;
   if (AttrUtils::GetInt(op_desc, ATTR_NAME_NODE_SQE_NUM, task_num)) {
+    if(IsEventWaitNode(op_desc)) {
+      task_num++;
+    }
     GELOGD("Node: %s, type: %s, sqe num: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else if ((hccl_op_types.find(op_desc->GetType()) != hccl_op_types.cend()) &&
              AttrUtils::GetInt(op_desc, ATTR_NAME_HCCL_TASK_NUM, task_num)) {
     GELOGD("Node: %s, type: %s, hccl task num: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), task_num);
   } else {
-    task_num = kDefaultTaskNum;
+    auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
+    if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
+      task_num = kDefaultEventWaitTaskNum;
+    } else {
+      task_num = kDefaultTaskNum;
+    }
   }
 
   const uint32_t stream_id = task_def.stream_id();

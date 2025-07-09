@@ -266,7 +266,7 @@ ge::Status CommEntity::BatchPutAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("HcclBatchPut success, num = %zu, cost = %ld", op_descs.size(), cost);
+  GELOGI("HcclBatchPut success, num = %zu, cost = %ld us.", op_descs.size(), cost);
   auto &send_statistic_info = GetSendStatisticInfo(stream_to_use);
   StatisticManager::GetInstance().UpdateCost(
       cost, send_statistic_info.batch_put_times, send_statistic_info.batch_put_min_cost,
@@ -297,7 +297,7 @@ ge::Status CommEntity::BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("HcclBatchGet success, num = %zu, cost = %ld", op_descs.size(), cost);;
+  GELOGI("HcclBatchGet success, num = %zu, cost = %ld us.", op_descs.size(), cost);;
   StatisticManager::UpdateCost(
       cost, recv_statistic_info_.batch_get_times, recv_statistic_info_.batch_get_min_cost,
       recv_statistic_info_.batch_get_max_cost, recv_statistic_info_.batch_get_total_cost);

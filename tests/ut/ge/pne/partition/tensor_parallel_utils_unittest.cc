@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 #include <vector>
 
-#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/compute_graph.h"
 #include "common/ge_inner_error_codes.h"
