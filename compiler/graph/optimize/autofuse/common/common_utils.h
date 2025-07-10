@@ -26,6 +26,8 @@
 
 namespace ascgen_utils {
   const string INVALID_TILING = "invalid_tiling";
+  constexpr int32_t NOT_SUPPORT_BRC_INLINE = -1;
+
   std::string CamelToLowerSneak(const std::string& str);
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);
@@ -58,7 +60,16 @@ namespace ascgen_utils {
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,
                                  std::string& after_pre_pro_value);
+  void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
+                        std::vector<ge::Expression> &input1_repeats,
+                        std::vector<ge::Expression> &i0_meger_repeates,
+                        std::vector<ge::Expression> &i1_meger_repeates);
+  bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
+  bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
+                                  const ge::AscTensor &input1, std::vector<uint8_t> &input_idx_2_brc_inline);
+  int32_t GetBrcInlineIndex(const ge::AscNodePtr &node);
+
   std::string FormatExpression(const std::string &expression);
   template<typename T>
   T Gcd(T a, T b) {

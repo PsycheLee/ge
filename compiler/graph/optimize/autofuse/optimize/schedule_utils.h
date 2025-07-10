@@ -263,10 +263,8 @@ class ScheduleUtils {
       return is_all_zero;
     }
 
-    for (auto &in : node->inputs()) {
-      if (in == nullptr) {
-        continue;
-      }
+    for (const auto &in : node->inputs()) {
+      GE_ASSERT_NOTNULL(in);
       auto prev_node = std::dynamic_pointer_cast<ge::AscNode>(in->anchor.GetOwnerNode());
       if (IsBroadcastNeedMemUnique(prev_node, axis_ids)) {
         return true;
@@ -295,6 +293,13 @@ class ScheduleUtils {
                                   const std::vector<ge::Expression> &out_repeats);
 
   static bool IsTailAxisLessThan(const ascir::NodeView &node, const uint32_t value);
+
+  static bool IsStaticShape(const ascir::NodeView &node);
+
+  static bool IsStaticGraph(const ge::AscGraph &graph);
+
+  static Status GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
+                                     std::unique_ptr<ge::AscTensor> &tensor);
 
   static bool IsComputeNodes(const ascir::NodeView &node) {
     for (auto &out_node : node->GetOutDataNodes()) {

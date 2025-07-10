@@ -3480,7 +3480,8 @@ static bool IsLinkToBrdcst(const ascir::NodeView &node) {
   if (IsOps<Broadcast>(node)) {
     return true;
   }
-  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
+  if (IsOps<Store>(node) || IsOps<Output>(node) || IsGeneralizeBrcInlineScene(node)
+    || node->GetOutDataNodesSize() == 0U) {
     return false;
   }
   for (auto &out : node->outputs()) {
@@ -3489,7 +3490,7 @@ static bool IsLinkToBrdcst(const ascir::NodeView &node) {
     }
     for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
       auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-      if (IsOps<Broadcast>(next_node) || IsLinkToBrdcst(next_node)) {
+      if (IsOps<Broadcast>(next_node) || IsGeneralizeBrcInlineScene(next_node) || IsLinkToBrdcst(next_node)) {
         return true;
       }
     }
@@ -3560,13 +3561,12 @@ static bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::s
   if (!node_link_to_brc && !remove_pad_link_brc) {
     return false;
   }
-  for (auto &in : node->inputs()) {
-    if (in != nullptr) {
-      auto prev_node = in->anchor.GetOwnerNode();
-      if (IsNodeSplitB(std::dynamic_pointer_cast<ge::AscNode>(prev_node), tiler, enable_cache_with_condition, is_ar,
-                       true)) {
-        return true;
-      }
+  for (const auto &in_node : node->GetInDataNodes()) {
+    GE_ASSERT_NOTNULL(in_node, "Input of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
+    GE_ASSERT_NOTNULL(std::dynamic_pointer_cast<ge::AscNode>(in_node));
+    const auto &prev_node = std::dynamic_pointer_cast<ge::AscNode>(in_node);
+    if (IsNodeSplitB(prev_node, tiler, enable_cache_with_condition, is_ar, true)) {
+      return true;
     }
   }
   return false;
@@ -4675,7 +4675,11 @@ std::string Kernel::IncludeAndDefines(const std::string &kernel_task_type, bool 
 #include "utils_str.h"
   };
 
-  ss << kAscendcUtilsExtend << std::endl;
+  const static string kAscendcBrcInline = {
+    #include "brc_inline_api_str.h"
+  };
+
+  ss << kAscendcUtilsExtend << kAscendcBrcInline << std::endl;
 
   return ss.str();
 }

@@ -68,6 +68,8 @@ class Scheduler {
                      const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
   static Status UnAlignTilingCase(ascir::ImplGraph &impl_graph);
+  static bool IsNodeSupportBrcInline(const ge::NodePtr &node);
+  static Status RemoveBroadcastIfInlined(const ascir::ImplGraph &impl_graph);
   static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
@@ -130,6 +132,8 @@ class AutoSchedule {
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
   bool GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
                               std::vector<ascir::ImplGraph> &unaligned_graphs) const;
+  bool GenBrcInlineTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+                              std::vector<ascir::ImplGraph> &brc_inline_graphs) const;
   static bool IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case);
   // <graph_id, <dst_var_name, src_var>>
   std::map<size_t, std::map<std::string, ge::Expression>> var_relations_;

@@ -14,6 +14,7 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "common/checker.h"
 #include "api_call_factory.h"
 
@@ -24,9 +25,11 @@ using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
 Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                               const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                               const std::vector<std::reference_wrapper<const Tensor>> &outputs,
-                               std::string &result) const {
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+  if (generalized_brc_inline_scene) {
+    return BrcInlineGenerate(tpipe, current_axis, inputs, outputs, result);
+  }
   size_t x1_idx = 0;
   size_t x2_idx = 1;
   bool switch_scalar = false;
@@ -82,6 +85,75 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
        << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2 << "["
        << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], " << x1.actual_size << ");" << std::endl;
   }
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+std::string BinaryApicall::GetAscendApiName(const std::string &api_name) {
+  const std::string prefix = "AscendC::";
+  return api_name.find(prefix) != std::string::npos ? api_name : prefix + api_name;
+}
+
+Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+  const auto& x1 = inputs[0].get();
+  const auto& x2 = inputs[1].get();
+
+  const auto& y = outputs[0].get();
+
+  std::vector<ge::Expression> i0_v_repeates;
+  std::vector<ge::Expression> i1_v_repeates;
+
+  for (size_t i = 0UL; i < x1.vectorized_axis.size(); ++i) {
+    auto pos1 = x1.vectorized_axis_pos[i];
+    auto pos2 = x2.vectorized_axis_pos[i];
+    i0_v_repeates.push_back(x1.axis_size[pos1]);
+    i1_v_repeates.push_back(x2.axis_size[pos2]);
+  }
+
+  GELOGD("input0_v_stride: %s, input1_v_stride: %s", VectorToStr(x1.vectorized_strides).c_str(), VectorToStr(x2.vectorized_strides).c_str());
+
+  std::vector<ge::Expression> i0_meger_repeates;
+  std::vector<ge::Expression> i1_meger_repeates;
+
+  if (input_idx_2_brc_inline[0]) {
+    MegerAxisRepeate(i0_v_repeates, i1_v_repeates, i0_meger_repeates, i1_meger_repeates);
+  } else {
+    MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
+  }
+  
+  auto& meger_shape = input_idx_2_brc_inline[0] ? i1_meger_repeates : i0_meger_repeates;
+
+  std::string shape = "{" + tpipe.tiler.ActualSize(meger_shape[0]) + ", " +
+                      ge::SymbolicUtils::ToString(meger_shape[1]) + "}";
+
+  ge::Expression v_strides;
+  auto& x_in = input_idx_2_brc_inline[0] ? x1 : x2;
+  for(size_t i = 0UL; i < x_in.vectorized_axis_pos.size(); ++i) {
+    const uint32_t axis_ids = x_in.vectorized_axis_pos[i];
+    ge::Expression cur_axis_strides = y.vectorized_strides[i];
+    ge::Expression cur_axis_repeats = x_in.axis_size[axis_ids];
+    if (cur_axis_repeats != ge::Symbol(1)) {
+      break;
+    }
+    v_strides = cur_axis_strides;
+  }
+
+  int64_t type_size = GetSizeByDataType(y.dtype);
+  stringstream ss;
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
+    static_cast<int32_t>(x1.dtype));
+
+  ss << "BinaryBrcInlineApiWithTwoVectorizedAxis<" << dtype_name << ">" << "("
+    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+    << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+    << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+    << tpipe.tiler.ActualSize(meger_shape[0]) << ", " << tpipe.tiler.ActualSize(meger_shape[1])
+    << ", " << (int)(!input_idx_2_brc_inline[0]) << ", " << (int)(!input_idx_2_brc_inline[1])
+    << ", " << tpipe.tiler.ActualSize(v_strides) << ", " << (int)type_size << ", &"
+    << GetAscendApiName(this->api_name_) << ", &" << GetAscendApiName(this->api_name_) << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;
 }

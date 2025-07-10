@@ -1188,3 +1188,113 @@ TEST(CodegenKernel, MinWithSecondInputIsScalar) {
       "AscendC::Mins(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
   });
 }
+
+TEST(CodegenKernel, brc_inline_apicall_test) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x1_op("x1", graph);
+  Data x2_op("x2", graph);
+  Load load_op1("load1");
+  Load load_op2("load2");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+  graph.AddNode(add_op);
+
+
+  load_op1.x = x1_op.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id};
+  *load_op1.y.axis = {z0.id, z1.id};
+  *load_op1.y.repeats = {s0, s1};
+  *load_op1.y.strides = {s1, One};
+
+  load_op2.x = x2_op.y;
+  load_op2.attr.sched.axis = {z0.id, z1.id};
+  *load_op2.y.axis = {z0.id, z1.id};
+  *load_op2.y.repeats = {One, s1};
+  *load_op2.y.strides = {One};
+
+  add_op.x1 = load_op1.y;
+  add_op.x2 = load_op2.y;
+  add_op.attr.sched.axis = {z0.id, z1.id};
+  *add_op.y.axis = {z0.id, z1.id};
+  *add_op.y.repeats = {s0, s1};
+  *add_op.y.strides = {s1, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load1->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load1->attr.sched.loop_axis = z0.id;
+  load1->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load1->outputs[0].attr.vectorized_strides = {s1, One};
+  load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load1->outputs[0].attr.mem.tensor_id = 0;
+  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load1->outputs[0].attr.que.id = 1;
+  load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+
+  auto load2 = graph.FindNode("load2");
+  load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load2->attr.sched.loop_axis = z0.id;
+  load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.tensor_id = 2;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.que.id = 2;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+
+  auto add = graph.FindNode("add");
+  add->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  add->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  add->outputs[0].attr.vectorized_strides = {s1, One};
+  add->outputs[0].attr.dtype = ge::DT_FLOAT;
+  add->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  add->outputs[0].attr.mem.tensor_id = 3;
+  add->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  add->outputs[0].attr.que.id = 3;
+  add->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+
+  EXPECT_EQ(tpipe.AddTensor(load1->outputs[0]), 0);
+  EXPECT_EQ(tpipe.AddTensor(load2->outputs[0]), 0);
+  EXPECT_EQ(tpipe.AddTensor(add->outputs[0]), 0);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = load1->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
+
+  codegen::BinaryApicall call("Add");
+  EXPECT_EQ(call.Init(add), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
+  EXPECT_EQ(result, std::string{
+      "BinaryBrcInlineApiWithTwoVectorizedAxis<float>(local_3[0], local_0[0], local_2[0], t.s0, t.s1, 1, 0, t.s1, 4, &AscendC::Add, &AscendC::Add);\n"
+  });
+}

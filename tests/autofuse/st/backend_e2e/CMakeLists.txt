@@ -16,4 +16,4 @@ add_subdirectory(compare_x2_tensor_int64_gt_test)
 add_subdirectory(add_neg_test)
 add_subdirectory(load_to_store_and_abs_test)
 add_subdirectory(concat_all_aligned_test)
-
+add_subdirectory(brc_inline_test)

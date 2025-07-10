@@ -26,6 +26,10 @@
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
+const std::set<std::string> kBrcInlineSupportedSet = {
+    ge::ascir_op::Add::Type,     ge::ascir_op::Sub::Type,     ge::ascir_op::Mul::Type,     ge::ascir_op::Div::Type,
+    ge::ascir_op::TrueDiv::Type, ge::ascir_op::Maximum::Type, ge::ascir_op::Minimum::Type,
+};
 bool CompareByOrderInTensorAxis(const int64_t &lhs, const int64_t &rhs, const std::vector<int64_t> &tensor_axes) {
   auto iter_lhs = std::find(tensor_axes.begin(), tensor_axes.end(), lhs);
   auto iter_rhs = std::find(tensor_axes.begin(), tensor_axes.end(), rhs);
@@ -573,6 +577,60 @@ Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
   return ge::SUCCESS;
 }
 
+bool Scheduler::IsNodeSupportBrcInline(const ge::NodePtr &node) {
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  for (const auto &brc_out_node : node->GetOutDataNodes()) {
+    if (const auto &it = kBrcInlineSupportedSet.find(brc_out_node->GetType()); it == kBrcInlineSupportedSet.end()) {
+      GELOGD("[%s][%s] is not in supported list.", brc_out_node->GetTypePtr(), brc_out_node->GetNamePtr());
+      return false;
+    }
+    input_idx_2_brc_inline.clear();
+    const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(brc_out_node);
+    GE_ASSERT_NOTNULL(out_node);
+    std::unique_ptr<ge::AscTensor> input0;
+    std::unique_ptr<ge::AscTensor> input1;
+    GE_WARN_ASSERT(ScheduleUtils::GetNonBrcInputTensor(out_node, 0UL, input0) == ge::SUCCESS);
+    GE_WARN_ASSERT(ScheduleUtils::GetNonBrcInputTensor(out_node, 1UL, input1) == ge::SUCCESS);
+    if (!ascgen_utils::IsGeneralizeBrcInlineScene(out_node, *input0, *input1, input_idx_2_brc_inline)) {
+      GELOGD("[%s][%s] is not support brc inline.", out_node->GetTypePtr(), out_node->GetNamePtr());
+      return false;
+    }
+    for (size_t i = 0UL; i < input_idx_2_brc_inline.size(); ++i) {
+      if (input_idx_2_brc_inline.at(i) == 1 && brc_out_node->GetInDataNodes().at(i) != node) {
+        GELOGD("[%s][%s] support brc inline, but input[%zu] is another brc node.", out_node->GetTypePtr(),
+               out_node->GetNamePtr(), i);
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * 在optimized graph基础上，查找满足brc inline的节点并优化，具体逻辑如下：
+ * 1. 遍历所有节点，如果遇到brc节点，则逐个检查brc与其输出节点是否满足brc inline
+ * 2. 若满足brc inline，则将本brc节点删掉，计数+1。继续查找其他brc节点
+ * 3. 最后，若计数>0，返回成功；否则返回失败。
+ */
+Status Scheduler::RemoveBroadcastIfInlined(const ascir::ImplGraph &impl_graph) {
+  int32_t brc_inlined_count = 0;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_WARN_ASSERT(!ScheduleUtils::IsReduce(node), "Brc inline not support Reduce(%s) now.", node->GetNamePtr());
+    if (!ge::ops::IsOps<ge::ascir_op::Broadcast>(node)) {
+      continue;
+    }
+    GE_ASSERT_TRUE(node->GetOutDataNodesSize() > 0U);
+    if (IsNodeSupportBrcInline(node)) {
+      GELOGD("Graph[%s] find brc inline node: %s", impl_graph.GetName().c_str(), node->GetNamePtr());
+      brc_inlined_count++;
+      const auto in_data_anchor = node->GetInDataAnchor(0);
+      GE_CHECK_NOTNULL(in_data_anchor);
+      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, node, in_data_anchor->GetPeerOutAnchor()));
+    }
+  }
+  return brc_inlined_count == 0 ? ge::FAILED : ge::SUCCESS;
+}
+
 // 最后一个有效轴原始stride如果不为1，vectorized strides 需要对齐到一个block
 // 当前只对reduce场景生效，后续可以评估其他场景，放开限制
 static bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
@@ -1061,6 +1119,20 @@ bool LastAxisIsReduce(AxisGroup &axes_group) {
   return false;
 }
 
+bool AutoSchedule::GenBrcInlineTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+                                          std::vector<ascir::ImplGraph> &brc_inline_graphs) const {
+  const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_inline";
+  ascir::Graph optimized_tiling_case_graph(name.c_str());
+  GE_ASSERT_TRUE(optimized_tiling_case_graph.CopyFrom(optimized_graph));
+  if (Scheduler::RemoveBroadcastIfInlined(optimized_tiling_case_graph) == ge::SUCCESS) {
+    brc_inline_graphs.emplace_back(optimized_tiling_case_graph);
+    GELOGI("Gen brc inline tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+    return true;
+  }
+  GELOGI("Gen brc inline tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+  return false;
+}
+
 /**
  * 为不需要vector stride 32B对齐的场景，单独生成TilingCase
  */
@@ -1099,7 +1171,8 @@ Status AutoSchedule::DoAutoSchedule() {
                  graph_.GetName().c_str());
 
   bool need_unalign = ScheduleUtils::NotNeedAlignVectorStride(graph_);
-  std::vector<ascir::ImplGraph> unaligned_graphs;
+  bool is_static = ScheduleUtils::IsStaticGraph(graph_);
+  std::vector<ascir::ImplGraph> other_tiling_cases;
   size_t index = 0;
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
@@ -1113,19 +1186,23 @@ Status AutoSchedule::DoAutoSchedule() {
     }
     index++;
     // 为不需要vector stride 32B对齐的场景，单独生成TilingCase
-    if (need_unalign && GenUnalignedTilingCase(optimize_graph, tiling_case, unaligned_graphs) &&
-        IsUnalignedCaseAlwaysBetter(unaligned_graphs.back())) {
+    if (need_unalign && GenUnalignedTilingCase(optimize_graph, tiling_case, other_tiling_cases) &&
+        IsUnalignedCaseAlwaysBetter(other_tiling_cases.back())) {
       // 如果成功生成非对齐模板并且非对齐模板性能一定比原模板好，则不生成原模板
       GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
-             unaligned_graphs.back().GetName().c_str(), optimize_graph.GetName().c_str());
+             other_tiling_cases.back().GetName().c_str(), optimize_graph.GetName().c_str());
+    } else if (GenBrcInlineTilingCase(optimize_graph, tiling_case, other_tiling_cases) && is_static) {
+      // 如果成功生成brc inline模板并且inline模板是静态shape，则不生成原模板
+      GELOGI("Broadcast inline case [%s] is static, drop the original case [%s]",
+             other_tiling_cases.back().GetName().c_str(), optimize_graph.GetName().c_str());
     } else {
       // 否则需要生成原模板
       this->sch_graphs_.emplace_back(optimize_graph);
     }
   }
-  // 把非对齐TilingCase放到原TilingCase之后，便于定位分析问题
-  this->sch_graphs_.insert(this->sch_graphs_.end(), unaligned_graphs.begin(), unaligned_graphs.end());
-  unaligned_graphs.clear();
+  // 把非对齐TilingCase和inline TilingCase放到原TilingCase之后，便于定位分析问题
+  this->sch_graphs_.insert(this->sch_graphs_.end(), other_tiling_cases.begin(), other_tiling_cases.end());
+  other_tiling_cases.clear();
   return ge::SUCCESS;
 }
 

@@ -232,6 +232,47 @@ bool ScheduleUtils::IsIntervalBroadcast(const std::vector<ge::Expression> &in_re
   return brc_cnt == api_support_brc_axes_cnt && in_repeats.size() <= api_support_vec_axes_cnt;
 }
 
+/**
+ * 判断节点是否是静态Shape，要求其输出repeats不为空，因为不适合判断Scalar、Output等特殊节点
+ */
+bool ScheduleUtils::IsStaticShape(const ascir::NodeView &node) {
+  GE_WARN_ASSERT(node != nullptr);
+  GE_WARN_ASSERT(!node->outputs().empty());
+  for (const auto &node_out : node->outputs()) {
+    GE_WARN_ASSERT(!node_out->attr.repeats.empty());
+    for (const auto &repeat : node_out->attr.repeats) {
+      GE_WARN_ASSERT(repeat.IsConstExpr());
+    }
+  }
+  return true;
+}
+
+bool ScheduleUtils::IsStaticGraph(const ge::AscGraph &graph) {
+  for (const auto &node : graph.GetAllNodes()) {
+    if (!ge::ops::IsOps<ge::ascir_op::Load>(node)) {
+      continue;
+    }
+    if (!IsStaticShape(node)) {
+      return false;
+    }
+  }
+  GELOGD("Graph[%s] is static", graph.GetName().c_str());
+  return true;
+}
+
+
+Status ScheduleUtils::GetNonBrcInputTensor(const ascir::NodeView &node, const size_t index,
+                                           std::unique_ptr<ge::AscTensor> &tensor) {
+  GE_WARN_ASSERT(node != nullptr);
+  GE_ASSERT_TRUE(index < node->inputs().size());
+  GE_WARN_ASSERT(node->GetInDataNodes().at(index) != nullptr);
+  const auto &in_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(index));
+  GE_WARN_ASSERT(in_node != nullptr);
+  const auto &input = ge::ops::IsOps<ge::ascir_op::Broadcast>(in_node) ? in_node->inputs[0] : node->inputs[index];
+  tensor = ge::ComGraphMakeUnique<ge::AscTensor>(input);
+  return ge::SUCCESS;
+}
+
 bool ScheduleUtils::IsTailAxisLessThan(const ascir::NodeView &node, const uint32_t value) {
   GE_WARN_ASSERT(node != nullptr);
   GE_WARN_ASSERT(!node->outputs().empty());

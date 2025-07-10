@@ -3381,7 +3381,7 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   auto impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs.size(), 4);
 
   EXPECT_NE(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
@@ -3405,6 +3405,13 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ(impl1_remove_pad2_in_strides, "(16 * Ceiling((Rational(1 , 16) * s1 * s2))), 1, ");
   auto impl1_remove_pad2_out_strides = ExpressToStr(impl1_remove_pad2->outputs[0].attr.vectorized_strides);
   EXPECT_EQ(impl1_remove_pad2_out_strides, "(s1 * s2), 1, ");
+
+  const auto &impl3 = impl_graphs[3];
+  EXPECT_EQ("RemovePad_not_align_broadcast_0_general_4_nil_0_nil_inline", impl3.GetName());
+  EXPECT_EQ(impl3.FindNode("brc0"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc2"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc0_remove_pad"), nullptr);
+  EXPECT_EQ(impl3.FindNode("brc2_remove_pad"), nullptr);
 }
 
 /**

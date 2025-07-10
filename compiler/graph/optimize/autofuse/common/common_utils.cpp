@@ -242,7 +242,7 @@ bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result
 // 调用者保证input0_repeats, input1_repeats size相同; i0_meger_repeates, i1_meger_repeates size为0、
 // 调用者保证只有input0_repeats有广播轴
 // 按照input0_repeats为基准进行合并
-static void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
+void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
                              std::vector<ge::Expression> &input1_repeats,
                              std::vector<ge::Expression> &i0_meger_repeates,
                              std::vector<ge::Expression> &i1_meger_repeates) {
@@ -272,14 +272,8 @@ static void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
   }
 }
 
-bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline) {
-  // 目前只支持两个输入的场景
-  if (node->inputs().size() != BRC_INLINE_INPUTS_SIZE) {
-    return false;
-  }
-
-  const ge::AscTensor input0 = node->inputs[0];
-  const ge::AscTensor input1 = node->inputs[1];
+bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
+  const ge::AscTensor &input1, std::vector<uint8_t> &input_idx_2_brc_inline) {
   GE_CHK_BOOL_RET_STATUS_NOLOG((input0.attr.repeats.size() == input1.attr.repeats.size()), false);
 
   // 构造input0的向量化轴id对应的索引
@@ -357,6 +351,38 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t>
   }
 
   return false;
+}
+
+
+bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline) {
+  // 目前只支持两个输入的场景
+  if (node->inputs.Size() != BRC_INLINE_INPUTS_SIZE) {
+    return false;
+  }
+  const ge::AscTensor input0 = node->inputs[0];
+  const ge::AscTensor input1 = node->inputs[1];
+  return IsGeneralizeBrcInlineScene(node, input0, input1, input_idx_2_brc_inline);
+}
+
+bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node) {
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  bool is_brc_inline = IsGeneralizeBrcInlineScene(node, input_idx_2_brc_inline);
+  input_idx_2_brc_inline.clear();
+  return is_brc_inline;
+}
+
+int32_t GetBrcInlineIndex(const ge::AscNodePtr &node) {
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool is_brc_inline = IsGeneralizeBrcInlineScene(node, input_idx_2_brc_inline);
+  if (!is_brc_inline) {
+    return NOT_SUPPORT_BRC_INLINE;
+  }
+  for (size_t i = 0UL; i < input_idx_2_brc_inline.size(); i++) {
+    if (input_idx_2_brc_inline[i] == 1) {
+      return static_cast<int32_t>(i);
+    }
+  }
+  return NOT_SUPPORT_BRC_INLINE;
 }
 
 std::string FormatExpression(const std::string &expression) {

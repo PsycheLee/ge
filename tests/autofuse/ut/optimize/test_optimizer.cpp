@@ -5709,7 +5709,7 @@ TEST_F(TestOptimizer, BufQueAllocator_RemovePad_MemUnique) {
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 3UL);
 
   auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(
-      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2]);
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1]);
   EXPECT_EQ(impl_graph2->GetAllNodesSize(), 12);
   EXPECT_NE(impl_graph2->FindNode("broadcast1"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad"), nullptr);

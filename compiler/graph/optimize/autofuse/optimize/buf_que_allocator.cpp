@@ -15,6 +15,7 @@
 #include "schedule_utils.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph_utils.h"
+#include "common_utils.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -522,8 +523,9 @@ void BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         vecout_total.emplace(used_que_id);
       } else {
         // vec复用vec
-        output->attr.buf.id = sch_attr.reusable ?
-          SetReuseIdByPriority(vec_free[group], cur_buf_id, inplace_input_attr, inplace_reuse_attr) : cur_buf_id++;
+        output->attr.buf.id = sch_attr.reusable ? SetReuseIdByPriority(vec_free[group], cur_buf_id, inplace_input_attr,
+                                                                       inplace_reuse_attr)
+                                                : cur_buf_id++;
       }
     }
     for (const auto &input : node->inputs()) {
@@ -585,6 +587,15 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
   if (!is_reduce_mem_reuse && !ScheduleUtils::IsStore(node)) {
     tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
   }
+
+  const int32_t index = ascgen_utils::GetBrcInlineIndex(node);
+  if (index != ascgen_utils::NOT_SUPPORT_BRC_INLINE) {
+    GELOGD("Node %s(%s) supports brc inline, index=%d", node->GetTypePtr(), node->GetNamePtr(), index);
+    const auto &pre_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(index));
+    if (ScheduleUtils::IsBroadcastNeedMemUnique(pre_node, axis_ids)) {
+      tensor_attr_to_sch_attr[&pre_node->outputs[0].attr].reusable = false;
+    }
+  }
 }
 
 // broadcast前的节点分为一组
@@ -594,7 +605,8 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
 // 定义一个数据结构，重新遍历所有节点，根据节点的size，将节点分为不同的group
 // 从输入开始遍历图，找到节点所属的组，然后从那个组中获取编号，每个组维护一个队列。
 // 按照节点顺序遍历计算图，通过GetAllNodes得到的即为此顺序。
-static void GroupAllNodes(const ge::AscGraph &graph, std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+static void GroupAllNodes(const ge::AscGraph &graph,
+                          std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
                           bool is_reduce_mem_reuse) {
   // 默认：0
   // broadcast前：1
@@ -669,8 +681,8 @@ static void AllocateReuseId(const ge::AscGraph &graph,
   }
 }
 
-void BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums,
-                                          size_t &total_vecout_nums, bool is_reduce_mem_reuse) const {
+void BufQueAllocator::AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums, size_t &total_vecout_nums,
+                                          bool is_reduce_mem_reuse) const {
   (void)SetOutputTensorAttr(graph);
   std::map<ge::AscTensorAttr *, MemReuseAttr> tensor_attr_to_sch_attr;
   GroupAllNodes(graph, tensor_attr_to_sch_attr, is_reduce_mem_reuse);
