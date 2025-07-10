@@ -187,7 +187,7 @@ Status JitExecutor::RunWithCallback(UserGraphExecution &&task) {
 
   while (ep != nullptr) {
     PrepareOutputs(*ep, *outputs, ge_tensors);
-    JIT_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream_, *inputs, *outputs, ep), task);
+    GE_ASSERT_SUCCESS(ProcessAndExecuteGraphAsync(task, stream_, *inputs, *outputs, ep));
     for (size_t i = 0U; i < ge_tensors.size(); ++i) {
       JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]), task);
     }
