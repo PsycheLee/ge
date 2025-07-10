@@ -18,7 +18,6 @@ std::string GetFileHeaderDefine() {
 #include <unordered_map>
 #include "exe_graph/runtime/infer_shape_context.h"
 
-namespace gert {
 namespace {
 #define Max(a, b) ((a) > (b) ? (a) : (b))
 #define Min(a, b) ((a) < (b) ? (a) : (b))
@@ -57,7 +56,6 @@ class InferShapeSymbolEvalContext : public gert::InferShapeContext {
 static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
               "The class InferShapeSymbolEvalContext must be a POD");
 } // namespace
-} // namespace gert
 )";
   return file_header_str;
 }
@@ -74,13 +72,28 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
     common_get_input_str += (blank_space + "auto " + it.first + " = " + it.second + ";\n");
   }
 
-  printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "gert::InferShapeSymbolEvalContext *context");
+  printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "InferShapeSymbolEvalContext *context");
   printer.AddLine(common_get_input_str);
 
+  size_t expr_value_num = 0;
   for (size_t i = 0U; i < symbol_shape_str.size(); ++i) {
     printer.AddLine(blank_space + "context->GetOutputShape(" + std::to_string(i) + ")->SetDimNum(0);");
     for (const auto &sym_expr : symbol_shape_str[i]) {
-      printer.AddLine(blank_space + "context->GetOutputShape(" + std::to_string(i) + ")->AppendDim(" + sym_expr + ");");
+      std::string append_dim_code = blank_space + "context->GetOutputShape(" + std::to_string(i) + ")->AppendDim(";
+      if (sym_expr.find("Rational") != std::string::npos) {
+        std::string expr_value_name = "expr_value_" + std::to_string(expr_value_num);
+        std::string round_value_name = "round_value_" + std::to_string(expr_value_num);
+        printer.AddLine(blank_space + "double " + expr_value_name +  " = " + sym_expr + ";");
+        printer.AddLine(blank_space + "int64_t " + round_value_name + " = std::round(" + expr_value_name + ");");
+        printer.AddLine(blank_space + "if ((fabs(" + expr_value_name + " - static_cast<double>(" + round_value_name + ")) > std::numeric_limits<double>::epsilon())) {");
+        printer.AddLine(blank_space + "  return ge::GRAPH_FAILED;");
+        printer.AddLine(blank_space + "}");
+        append_dim_code += (round_value_name +");");
+        expr_value_num++;
+      } else {
+        append_dim_code += (sym_expr + ");");
+      }
+      printer.AddLine(append_dim_code);
     }
   }
 

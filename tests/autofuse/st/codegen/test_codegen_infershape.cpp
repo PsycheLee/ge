@@ -19,6 +19,9 @@
 using namespace ge;
 
 namespace {
+const std::string cmake_dir = CMAKE_BINARY_DIR;
+const std::string temp_dir = cmake_dir + "/tests/st/temp_compile_codegen_infershpe";
+
 std::pair<int, std::string> execute_command(const std::string& command) {
   std::array<char, 128> buffer;
   std::string output;
@@ -35,10 +38,12 @@ std::pair<int, std::string> execute_command(const std::string& command) {
   return {WEXITSTATUS(pclose(pipe.release())), output};
 }
 
-bool CompileCodegenCode(const std::string& code) {
-  std::string cmake_dir = CMAKE_BINARY_DIR;
+void RemoveCompileDir() {
+  std::filesystem::remove_all(temp_dir);
+}
+
+bool CompileCodegenCode(const std::string& code, bool remove_output = true) {
   // 临时目录
-  std::string temp_dir = cmake_dir + "/tests/st/temp_compile_codegen_infershpe";
   std::filesystem::remove_all(temp_dir);
   std::filesystem::create_directories(temp_dir);
   // 生成的 C++ 文件路径
@@ -55,10 +60,13 @@ bool CompileCodegenCode(const std::string& code) {
   std::string ascend_install_path = ASCEND_INSTALL_PATH;
   std::string include_path = "-I" + ascend_install_path + "/include/ ";
   // 编译代码
-  std::string compile_command = "g++ -std=c++17 " + include_path + " " + source_file;
+  std::string so_path = temp_dir + "/libcodegen_infershape.so";
+  std::string compile_command = "g++ -std=c++17 " + include_path + " -shared -fPIC -o " + so_path + " " + source_file;
   auto [compile_exit_code, compile_output] = execute_command(compile_command);
   // 清理临时目录
-  std::filesystem::remove_all(temp_dir);
+  if (remove_output) {
+    RemoveCompileDir();
+  }
   return compile_exit_code == 0;
 }
 }
@@ -104,7 +112,6 @@ TEST(CodegenInfershapeTest, TestInfershapeFuncWithLambda) {
 #include <unordered_map>
 #include "exe_graph/runtime/infer_shape_context.h"
 
-namespace gert {
 namespace {
 #define Max(a, b) ((a) > (b) ? (a) : (b))
 #define Min(a, b) ((a) < (b) ? (a) : (b))
@@ -143,9 +150,8 @@ class InferShapeSymbolEvalContext : public gert::InferShapeContext {
 static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
               "The class InferShapeSymbolEvalContext must be a POD");
 } // namespace
-} // namespace gert
 
-extern "C" ge::graphStatus InferShape(gert::InferShapeSymbolEvalContext *context)
+extern "C" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)
 {
   auto s0 = [&]() -> int64_t {
     auto *tensor = context->GetGraphInputTensor(0);
@@ -230,5 +236,46 @@ TEST(CodegenInfershapeTest, TestInfershapeFunc_Compile_OK) {
   std::map<std::string, std::string> shape_info;
   std::string code = codegen.GenerateInferShape(symbol_shape_str, shape_info);
 
+  ASSERT_TRUE(CompileCodegenCode(code));
+}
+
+TEST(CodegenInfershapeTest, Test_WithRational) {
+  codegen::CodegenOptions opt;
+  codegen::Codegen codegen(opt);
+  vector<vector<std::string>> symbol_shape_str{{"(Rational(1 , 1800000) * s5 * s6 * s7)", "(Rational(1 , 1800000) * s5)"}};
+  std::map<std::string, std::string> shape_info;
+  shape_info["s5"] = "3000";
+  shape_info["s6"] = "300";
+  shape_info["s7"] = "4";
+
+  std::string code = codegen.GenerateInferShape(symbol_shape_str, shape_info);
+
+  auto expect_code =R"(extern "C" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)
+{
+  auto s5 = 3000;
+  auto s6 = 300;
+  auto s7 = 4;
+
+  context->GetOutputShape(0)->SetDimNum(0);
+  double expr_value_0 = (Rational(1 , 1800000) * s5 * s6 * s7);
+  int64_t round_value_0 = std::round(expr_value_0);
+  if ((fabs(expr_value_0 - static_cast<double>(round_value_0)) > std::numeric_limits<double>::epsilon())) {
+    return ge::GRAPH_FAILED;
+  }
+  context->GetOutputShape(0)->AppendDim(round_value_0);
+  double expr_value_1 = (Rational(1 , 1800000) * s5);
+  int64_t round_value_1 = std::round(expr_value_1);
+  if ((fabs(expr_value_1 - static_cast<double>(round_value_1)) > std::numeric_limits<double>::epsilon())) {
+    return ge::GRAPH_FAILED;
+  }
+  context->GetOutputShape(0)->AppendDim(round_value_1);
+  return ge::GRAPH_SUCCESS;
+}
+)";
+
+  std::string func_start = "extern \"C\" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)";
+  auto func_pos = code.find(func_start);
+  auto gen_code = code.substr(func_pos, std::string(expect_code).size());
+  ASSERT_EQ(gen_code, expect_code);
   ASSERT_TRUE(CompileCodegenCode(code));
 }

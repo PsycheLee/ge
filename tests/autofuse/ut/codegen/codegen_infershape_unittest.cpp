@@ -104,7 +104,6 @@ TEST(UTestCodegenInfershape, TestInfershapeFuncWithLambda) {
 #include <unordered_map>
 #include "exe_graph/runtime/infer_shape_context.h"
 
-namespace gert {
 namespace {
 #define Max(a, b) ((a) > (b) ? (a) : (b))
 #define Min(a, b) ((a) < (b) ? (a) : (b))
@@ -143,9 +142,8 @@ class InferShapeSymbolEvalContext : public gert::InferShapeContext {
 static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
               "The class InferShapeSymbolEvalContext must be a POD");
 } // namespace
-} // namespace gert
 
-extern "C" ge::graphStatus InferShape(gert::InferShapeSymbolEvalContext *context)
+extern "C" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)
 {
   auto s0 = [&]() -> int64_t {
     auto *tensor = context->GetGraphInputTensor(0);
@@ -230,5 +228,46 @@ TEST(UTestCodegenInfershape, TestInfershapeFunc_Compile_OK) {
   std::map<std::string, std::string> shape_info;
   std::string code = codegen.GenerateInferShape(symbol_shape_str, shape_info);
 
+  ASSERT_TRUE(CompileCodegenCode(code));
+}
+
+TEST(UTestCodegenInfershape, Test_WithRational) {
+  codegen::CodegenOptions opt;
+  codegen::Codegen codegen(opt);
+  vector<vector<std::string>> symbol_shape_str{{"(Rational(1 , 1800000) * s5 * s6 * s7)", "(Rational(1 , 1800000) * s5)"}};
+  std::map<std::string, std::string> shape_info;
+  shape_info["s5"] = "3000";
+  shape_info["s6"] = "300";
+  shape_info["s7"] = "4";
+
+  std::string code = codegen.GenerateInferShape(symbol_shape_str, shape_info);
+
+  auto expect_code =R"(extern "C" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)
+{
+  auto s5 = 3000;
+  auto s6 = 300;
+  auto s7 = 4;
+
+  context->GetOutputShape(0)->SetDimNum(0);
+  double expr_value_0 = (Rational(1 , 1800000) * s5 * s6 * s7);
+  int64_t round_value_0 = std::round(expr_value_0);
+  if ((fabs(expr_value_0 - static_cast<double>(round_value_0)) > std::numeric_limits<double>::epsilon())) {
+    return ge::GRAPH_FAILED;
+  }
+  context->GetOutputShape(0)->AppendDim(round_value_0);
+  double expr_value_1 = (Rational(1 , 1800000) * s5);
+  int64_t round_value_1 = std::round(expr_value_1);
+  if ((fabs(expr_value_1 - static_cast<double>(round_value_1)) > std::numeric_limits<double>::epsilon())) {
+    return ge::GRAPH_FAILED;
+  }
+  context->GetOutputShape(0)->AppendDim(round_value_1);
+  return ge::GRAPH_SUCCESS;
+}
+)";
+
+  std::string func_start = "extern \"C\" ge::graphStatus InferShape(InferShapeSymbolEvalContext *context)";
+  auto func_pos = code.find(func_start);
+  auto gen_code = code.substr(func_pos, std::string(expect_code).size());
+  ASSERT_EQ(gen_code, expect_code);
   ASSERT_TRUE(CompileCodegenCode(code));
 }
