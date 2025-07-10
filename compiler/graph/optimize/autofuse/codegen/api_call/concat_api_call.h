@@ -25,7 +25,7 @@ class ConcatApiCall final : public ApiCall {
   struct ConcatTiling {
     uint32_t gcd = 1U;
     uint32_t tmp_buf_size = 0U;
-    uint32_t dst_dim_size = 0U;
+    uint32_t dst_col_size = 0U;
     uint32_t dst_row_num_unit = 0U;
     uint32_t max_repeat_times = 0U;
     uint32_t max_element_num = 0U;
@@ -34,16 +34,16 @@ class ConcatApiCall final : public ApiCall {
     uint32_t first_copy_repeat_times = 0U;  // for diff dim
     uint32_t last_trans_repeat_times = 0U;  // for diff dim
     bool any_padded = false;
-    bool all_aligned = true;
     bool all_static = true;
-    ge::Expression dst_col_size;
-    std::vector<uint32_t> src_dim_sizes;
-    std::vector<ge::Expression> src_col_sizes;
+    ge::Expression dst_col_size_expr;
+    std::vector<ge::Expression> src_col_size_exprs;
+    std::vector<int64_t> src_col_sizes;
     std::vector<ge::Expression> dst_offsets;
     std::vector<uint32_t> src_strides;
     std::vector<uint32_t> src_buffer_offsets;
     std::vector<uint32_t> is_padded;
-    std::vector<uint32_t> pre_concat_dim_strides;
+    std::vector<uint32_t> second_last_dim_strides;
+    std::vector<uint32_t> gather_mask_dim_sizes;
     ge::Expression total_rows_expr;
     uint32_t data_type_size = 0;
   };
@@ -67,13 +67,12 @@ class ConcatApiCall final : public ApiCall {
                             std::stringstream &ss);
   Status CalcTiling(size_t concat_dim,
                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                    const Tensor &y,
                     ConcatTiling &concat_tiling) const;
   static Status InitializeTiling(size_t concat_dim,
                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                  const Tensor &y,
                                  ConcatTiling &tiling);
-  static Status ResolveAlignment(ConcatApiCall::ConcatTiling &tiling);
+  static bool IsAllAligned(ConcatApiCall::ConcatTiling &tiling);
   static Status CalcTilingForInputs(size_t concat_dim,
                                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                     size_t block_size,

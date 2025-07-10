@@ -769,7 +769,8 @@ struct ConcatTiling {
   uint32_t src_dim_sizes[INPUT_NUM];
   uint32_t src_strides[INPUT_NUM];
   uint32_t src_buffer_offsets[INPUT_NUM];
-  uint16_t gather_mask_repeat_strides[INPUT_NUM];
+  uint16_t gather_mask_repeat_strides[INPUT_NUM]; // for remove pad
+  uint32_t gather_mask_dim_sizes[INPUT_NUM]; // for remove pad
 };
 
 template <size_t INPUT_NUM>
@@ -880,13 +881,17 @@ inline __aicore__ void RemoveInputPaddings(ConcatContextType &context,
     if (tiling.gather_mask_repeat_strides[index] == 0) {
       src_addrs[index] = context.input_list->src_tensor_base_addrs[index] + loop_index * tiling.src_strides[index];
     } else {
-      GatherMaskParams gather_mask_params{1, static_cast<uint16_t>(context.orig_row_num),
-                                          tiling.gather_mask_repeat_strides[index], 0};
+      GatherMaskParams gather_mask_params
+          {1,
+           static_cast<uint16_t>(context.orig_row_num
+               * (tiling.src_dim_sizes[index] / tiling.gather_mask_dim_sizes[index])),
+           tiling.gather_mask_repeat_strides[index],
+           0};
       uint64_t rsvd_cnt = 0;
       constexpr uint8_t kSrcPattern = 7;
       auto gather_dst = context.tmp_buf_high[tiling.src_buffer_offsets[index]];
       GatherMask(gather_dst, (*context.input_list->src_tensors[index])[loop_index * tiling.src_strides[index]],
-                 kSrcPattern, true, tiling.src_dim_sizes[index], gather_mask_params, rsvd_cnt);
+                 kSrcPattern, true, tiling.gather_mask_dim_sizes[index], gather_mask_params, rsvd_cnt);
       src_addrs[index] = reinterpret_cast<typename ConcatContextType::DataType *>(gather_dst.GetPhyAddr());
     }
   }
@@ -1027,7 +1032,6 @@ inline __aicore__ void ConcatExtendV2(ConcatContextType &context,
       last_trans_params.repeatTimes = context.repeat_times * (tiling.dst_dim_size / tiling.gcd);
       last_copy_params.blockCount = last_trans_params.repeatTimes;
     }
-
     ConcatDiffDimFirstTranspose(context, tiling, k);
     AscendC::PipeBarrier<PIPE_V>();
     int32_t dim_start = 0;

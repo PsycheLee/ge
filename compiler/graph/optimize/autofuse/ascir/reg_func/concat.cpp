@@ -25,6 +25,7 @@ constexpr int32_t FOUR = 4;
 
 constexpr int32_t BASIC_TMP_SIZE = 16384;
 constexpr int32_t MAX_TMP_SIZE = 65536;
+constexpr int32_t MAX_TMP_SIZE_FOR_SMALL_TAIL = 96 * 1024;
 
 constexpr int32_t TYPESIZEEQ8 = 8;
 constexpr int32_t TYPESIZEEQ4 = 4;
@@ -45,11 +46,14 @@ constexpr int32_t TMPSIZEOF2 = 64;
 constexpr int32_t TMPSIZEOF1 = 48;
 
 Expression CalcForSmallTailKernel(AscNodeOutputs &node_outputs, uint32_t concat_dim) {
-  auto concat_dim_size_expr = node_outputs[0U].attr.repeats[concat_dim];
-  int64_t concat_dim_size = -1;
+  auto dst_col_size_expr = node_outputs[0U].attr.repeats[concat_dim];
+  for (uint32_t i = concat_dim + 1; i < node_outputs[0U].attr.repeats.size(); ++i) {
+    dst_col_size_expr = dst_col_size_expr * node_outputs[0U].attr.repeats[i];
+  }
+  int64_t dst_col_size = -1;
   // 小尾轴时output concat dim必然为常量
-  (void)concat_dim_size_expr.GetConstValue(concat_dim_size);
-  auto scale = (concat_dim_size + ALIGNSIZE16 - 1) / ALIGNSIZE16 * TWO;
+  (void) dst_col_size_expr.GetConstValue(dst_col_size);
+  auto scale = (dst_col_size + ALIGNSIZE16 - 1) / ALIGNSIZE16 * TWO;
   return ge::Symbol(BASIC_TMP_SIZE * scale);
 }
 
@@ -128,13 +132,14 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
   (void) ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", concat_small_tail);
   const auto tmp_buf_size = concat_small_tail ? CalcForSmallTailKernel(node_outputs, concat_dim) :
                             CalcForDefaultKernel(node_inputs, concat_dim, flag);
-
-  Expression min_tmp_buf_size = ge::Symbol(0);
-  if (ge::SymbolicUtils::StaticCheckNe(tmp_buf_size, ge::Symbol(0))) {
-    min_tmp_buf_size = sym::Max(ge::Symbol(BASIC_TMP_SIZE), tmp_buf_size);
-    min_tmp_buf_size = sym::Min(ge::Symbol(MAX_TMP_SIZE), min_tmp_buf_size);
+  if (tmp_buf_size == ge::Symbol(0)) {
+    GELOGI("%s does not require tmp buf", node.GetNamePtr());
+    return {};
   }
 
+  auto min_tmp_buf_size = sym::Max(ge::Symbol(BASIC_TMP_SIZE), tmp_buf_size);
+  auto max_tmp_buf_size = concat_small_tail ? MAX_TMP_SIZE_FOR_SMALL_TAIL : MAX_TMP_SIZE;
+  min_tmp_buf_size = sym::Min(ge::Symbol(max_tmp_buf_size), min_tmp_buf_size);
   ge::TmpBufDesc desc = {min_tmp_buf_size, -1};
   tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
   GELOGD("%s is_small_tail = %d, calc_buf_size = %s, min_tmp_buf_size = %s", node.GetNamePtr(),

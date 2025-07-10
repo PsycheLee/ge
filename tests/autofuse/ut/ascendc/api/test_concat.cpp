@@ -180,6 +180,10 @@ void TestConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
   }
 
   EXPECT_EQ(diff_count, 0);
+  GmFree(x1);
+  GmFree(x2);
+  GmFree(y);
+  GmFree(expect);
 }
 
 TEST(TestApiConcat, Test_concat_last_axis) {
@@ -245,6 +249,7 @@ void Test8inputConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
   T *x8 = (T*)AscendC::GmAlloc(sizeof(T) * input8_size);
   T *y = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
   T *expect = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+  std::vector<T *> to_free{x1, x2, x3, x4, x5, x6, x7, x8, y, expect};
 
   for (int i = 0; i < input1_shape[0]; i++) {
     for (int j = 0; j < input1_shape[1]; j++) {
@@ -403,6 +408,9 @@ void Test8inputConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
   }
 
   EXPECT_EQ(diff_count, 0);
+  for (auto addr : to_free) {
+    GmFree(addr);
+  }
 }
 
 TEST(TestApiConcat, Test_8input_concat_last_axis) {
@@ -574,6 +582,10 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
   }
 
   EXPECT_EQ(diff_count, 0);
+  std::vector<T *> to_free{x1, x2, y, expect};
+  for (auto addr : to_free) {
+    GmFree(addr);
+  }
 }
 
 TEST(TestApiConcat, Test_concat_inter_axis_001) {
@@ -738,7 +750,8 @@ void TestConcatSmallTailExtend(std::vector<uint32_t> &input1_shape,
         .src_strides = {concat_tiling.max_orig_row_num * x1_stride, concat_tiling.max_orig_row_num * x2_stride},
         .src_buffer_offsets = {0, concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[0] / concat_tiling.gcd) * kEltNumPerBlock},
         // strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
-        .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32), static_cast<uint16_t>(x2_stride * sizeof(T) / 32)}
+        .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32), static_cast<uint16_t>(x2_stride * sizeof(T) / 32)},
+        .gather_mask_dim_sizes = {x1_last_axis_size, x2_last_axis_size}
     };
 
     concat_tiling.first_copy_repeat_times =
@@ -746,7 +759,6 @@ void TestConcatSmallTailExtend(std::vector<uint32_t> &input1_shape,
     concat_tiling.last_trans_repeat_times =
         concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd);
     concat_tiling.per_repeat_size = (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock;
-
 
     ConcatInputList<T, ConcatContextType::kInputNum> input_list {
         .src_tensor_base_addrs = {(T *)l_x1.GetPhyAddr(), (T *)l_x2.GetPhyAddr()},
@@ -777,6 +789,10 @@ void TestConcatSmallTailExtend(std::vector<uint32_t> &input1_shape,
   }
 
   EXPECT_EQ(diff_count, 0);
+  std::vector<T *> to_free{x1, x2, y, expect};
+  for (auto addr : to_free) {
+    GmFree(addr);
+  }
 }
 
 template<class ConcatContextType>
@@ -895,7 +911,8 @@ void TestConcatSmallTailExtend3Inputs(std::vector<uint32_t> &input1_shape,
         // strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
         .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32),
                                        static_cast<uint16_t>(x2_stride * sizeof(T) / 32),
-                                       static_cast<uint16_t>(x3_stride * sizeof(T) / 32)}
+                                       static_cast<uint16_t>(x3_stride * sizeof(T) / 32)},
+        .gather_mask_dim_sizes = {x1_last_axis_size, x2_last_axis_size, x3_last_axis_size}
     };
 
     concat_tiling.first_copy_repeat_times =
@@ -940,6 +957,170 @@ void TestConcatSmallTailExtend3Inputs(std::vector<uint32_t> &input1_shape,
   }
 
   EXPECT_EQ(diff_count, 0);
+  std::vector<T *> to_free{x1, x2, x3, y, expect};
+  for (auto addr : to_free) {
+    GmFree(addr);
+  }
+}
+
+template<class ConcatContextType>
+void TestConcatSmallTailExtend2ndLastDim(std::vector<uint32_t> &input1_shape,
+                                         std::vector<uint32_t> &input2_shape,
+                                         std::vector<uint32_t> &output_shape,
+                                         const std::vector<bool> &padded) {
+  using T = typename ConcatContextType::DataType;
+  auto input1_size = input1_shape[0] * input1_shape[1] * input1_shape[2];
+  auto input2_size = input2_shape[0] * input2_shape[1] * input2_shape[2];
+  auto output_size = output_shape[0] * output_shape[1] * output_shape[2];
+  T *x1 = (T *) AscendC::GmAlloc(sizeof(T) * input1_size);
+  T *x2 = (T *) AscendC::GmAlloc(sizeof(T) * input2_size);
+  T *y = (T *) AscendC::GmAlloc(sizeof(T) * output_size);
+  T *expect = (T *) AscendC::GmAlloc(sizeof(T) * output_size);
+
+  auto output_stride_1 = output_shape[2];
+  auto output_stride_0 = output_stride_1 * output_shape[1];
+  int32_t value = 1;
+  for (int i = 0; i < input1_shape[0]; i++) {
+    for (int j = 0; j < input1_shape[1]; j++) {
+      for (int k = 0; k < input1_shape[2]; k++) {
+        auto stride1 = input1_shape[2];
+        auto stride0 = stride1 * input1_shape[1];
+        x1[i * stride0 + j * stride1 + k] = value;
+        expect[i * output_stride_0 + j * output_stride_1 + k] = value;
+        value++;
+      }
+    }
+  }
+
+  value = 1;
+  for (int i = 0; i < input2_shape[0]; i++) {
+    for (int j = 0; j < input2_shape[1]; j++) {
+      for (int k = 0; k < input2_shape[2]; k++) {
+        auto stride1 = input2_shape[2];
+        auto stride0 = stride1 * input2_shape[1];
+        x2[i * stride0 + j * stride1 + k] = value;
+        expect[i * output_stride_0 + j * output_stride_1 + (input1_shape[1] * input1_shape[2]) + k] = value;
+        value++;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel =
+      [&padded](uint32_t first_axis_size,
+               uint32_t x1_sec_axis_size,
+               uint32_t x2_sec_axis_size,
+               uint32_t last_axis_size,
+               T *x1,
+               T *x2,
+               T *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, x2buf, ybuf, tmp;
+    uint32_t align_size = 32 / sizeof(T);
+    uint32_t x1_stride = (!padded[0]) ? last_axis_size : (last_axis_size + align_size - 1) / align_size * align_size;
+    uint32_t x2_stride = (!padded[1]) ? last_axis_size : (last_axis_size + align_size - 1) / align_size * align_size;
+    uint32_t y_stride = last_axis_size;
+    tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_sec_axis_size * x1_stride);
+    tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_sec_axis_size *x2_stride);
+    tpipe.InitBuffer(ybuf, sizeof(T) * first_axis_size * (x1_sec_axis_size + x2_sec_axis_size ) * y_stride);
+    tpipe.InitBuffer(tmp, 64 * 1024);
+
+    auto l_x1 = x1buf.Get<T>();
+    auto l_x2 = x2buf.Get<T>();
+    auto l_y = ybuf.Get<T>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    const uint32_t concat_dim = 1;
+    ConcatParams<T, 2> dst = {
+        {first_axis_size * (x1_sec_axis_size + x2_sec_axis_size), last_axis_size},
+        {last_axis_size, 1},
+        &l_y,
+    };
+
+    ConcatParams<T, 2> srcs[2] = {
+        {{first_axis_size * x1_sec_axis_size, last_axis_size}, {x1_stride, 1}, &l_x1,},
+        {{first_axis_size * x2_sec_axis_size, last_axis_size}, {x2_stride, 1}, &l_x2,},
+    };
+
+    GmToUb(l_x1, x1, srcs[0]);
+    GmToUb(l_x2, x2, srcs[1]);
+
+    auto gcd = Gcd(16U, x1_sec_axis_size * last_axis_size);
+    gcd = Gcd(gcd, x2_sec_axis_size * last_axis_size);
+    if constexpr (IsSameDim<ConcatContextType>()) {
+      gcd = 1;
+    }
+
+    const uint32_t kScaleToB16 = sizeof(T) / sizeof(uint16_t);
+    const uint32_t kEltNumPerBlock = kAddrListSize * kDataBlockSize / sizeof(T);
+    ConcatTiling<2> concat_tiling{
+        .gcd = gcd,
+        .tmp_buf_size = 64 * 1024,
+        .dst_dim_size = (x1_sec_axis_size + x2_sec_axis_size) * last_axis_size,
+        .dst_row_num_unit = concat_tiling.dst_dim_size * kScaleToB16,
+        .max_repeat_times = (concat_tiling.tmp_buf_size >> 10U) / (concat_tiling.dst_dim_size / concat_tiling.gcd),
+        .max_element_num = concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock,
+        .max_orig_row_num = concat_tiling.max_element_num / concat_tiling.dst_dim_size, // 非尾块, 每次loop的原始行数
+        .src_dim_sizes = {x1_sec_axis_size * last_axis_size, x2_sec_axis_size * last_axis_size},
+        .src_strides = {concat_tiling.max_orig_row_num * x1_stride, concat_tiling.max_orig_row_num * x2_stride},
+        .src_buffer_offsets = {0, concat_tiling.max_repeat_times * (concat_tiling.src_dim_sizes[0] / concat_tiling.gcd) * kEltNumPerBlock},
+        // strides[index] * ConcatContextType::kDataTypeSize / kDataBlockSize),
+        .gather_mask_repeat_strides = {static_cast<uint16_t>(x1_stride * sizeof(T) / 32), static_cast<uint16_t>(x2_stride * sizeof(T) / 32)},
+        .gather_mask_dim_sizes = {last_axis_size, last_axis_size}
+    };
+
+    for (size_t i = 0; i < padded.size(); ++i) {
+      if (!padded[i]) {
+        concat_tiling.gather_mask_repeat_strides[i] = 0;
+      }
+    }
+
+    concat_tiling.first_copy_repeat_times =
+        concat_tiling.max_repeat_times * kAddrListSize / kScaleToB16 / concat_tiling.gcd;
+    concat_tiling.last_trans_repeat_times =
+        concat_tiling.max_repeat_times * (concat_tiling.dst_dim_size / concat_tiling.gcd);
+    concat_tiling.per_repeat_size = (concat_tiling.dst_dim_size / concat_tiling.gcd) * kEltNumPerBlock;
+
+    ConcatInputList<T, ConcatContextType::kInputNum> input_list {
+        .src_tensor_base_addrs = {(T *)l_x1.GetPhyAddr(), (T *)l_x2.GetPhyAddr()},
+        .src_tensors = {&l_x1, &l_x2}
+    };
+    ConcatContextType context;
+    context.total_row_num = first_axis_size;
+    context.input_list = &input_list;
+    ConcatExtendV2<ConcatContextType>(context, concat_tiling, l_y, l_tmp);
+
+    UbToGm(y, l_y, dst);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+
+  ICPU_RUN_KF(kernel, 1, input1_shape[0], input1_shape[1], input2_shape[1], input2_shape[2], x1, x2, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      for (int k = 0; k < input2_shape[2]; k++) {
+        auto index = i * output_stride_0 + j * output_stride_1 + k;
+        auto diff = (double) (y[index] - expect[index]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+          if (index < 32) {
+            std::cout << index << ", " << y[index] << ", " << expect[index] << std::endl;
+          }
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+  std::vector<T *> to_free{x1, x2, y, expect};
+  for (auto addr : to_free) {
+    GmFree(addr);
+  }
 }
 
 TEST(TestApiConcat, Test_concat_small_tail_not_padded) {
@@ -1074,5 +1255,41 @@ TEST(TestApiConcat, Test_concat_same_tail_padded_s16) {
                                                                          input2_shape[idx],
                                                                          output_shape[idx],
                                                                          true);
+  }
+}
+
+TEST(TestApiConcat, Test_concat_same_2nd_last_dim_not_padded_s16) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{128, 5, 1}, {63, 5, 4}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{128, 5, 1}, {63, 8, 4}};
+  std::vector<std::vector<uint32_t>> output_shape = {{128, 10, 1}, {63, 13, 4}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatSmallTailExtend2ndLastDim<ConcatContextDiffDim<int16_t, 2>>(input1_shape[idx],
+                                                                          input2_shape[idx],
+                                                                          output_shape[idx],
+                                                                          {false, false});
+  }
+}
+
+TEST(TestApiConcat, Test_concat_same_2nd_last_dim_padded_s16) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{128, 5, 1}, {63, 5, 4}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{128, 5, 1}, {63, 8, 4}};
+  std::vector<std::vector<uint32_t>> output_shape = {{128, 10, 1}, {63, 13, 4}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatSmallTailExtend2ndLastDim<ConcatContextDiffDimPadded<int16_t, 2>>(input1_shape[idx],
+                                                                                input2_shape[idx],
+                                                                                output_shape[idx],
+                                                                                {true, true});
+  }
+}
+
+TEST(TestApiConcat, Test_concat_same_2nd_last_dim_partial_padded_s16) {
+  std::vector<std::vector<uint32_t>> input1_shape = {{128, 5, 1}, {63, 5, 4}};
+  std::vector<std::vector<uint32_t>> input2_shape = {{128, 5, 1}, {63, 8, 4}};
+  std::vector<std::vector<uint32_t>> output_shape = {{128, 10, 1}, {63, 13, 4}};
+  for (auto idx = 0; idx < input1_shape.size(); idx++) {
+    TestConcatSmallTailExtend2ndLastDim<ConcatContextDiffDimPadded<int16_t, 2>>(input1_shape[idx],
+                                                                                input2_shape[idx],
+                                                                                output_shape[idx],
+                                                                                {false, true});
   }
 }

@@ -447,10 +447,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraph<ge::DT_FLOAT>(graph, 100, 8, 16);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -482,10 +479,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraphNotLastAxis<ge::DT_FLOAT>(graph, 100, 8, 16);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -517,10 +511,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraph<ge::DT_FLOAT16>(graph, 100, 16, 48);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -552,10 +543,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraphNotLastAxis<ge::DT_FLOAT16>(graph, 100, 16, 32);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -587,10 +575,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraph<ge::DT_INT8>(graph, 100, 32, 64);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -622,10 +607,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraphNotLastAxis<ge::DT_INT8>(graph, 100, 32, 96);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -657,10 +639,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraph<ge::DT_INT64>(graph, 100, 8, 16);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**
@@ -692,10 +671,7 @@ TEST_F(CalcConcatTmpSizeTest, CalcConcatTmpSize_ShouldReturnCorrectSize_StaticGr
   CreateStaticGraphNotLastAxis<ge::DT_INT64>(graph, 100, 8, 24);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("concat");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcConcatTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  Expression minTempSize = ge::Symbol(0);
-  ASSERT_EQ(result[0]->size, minTempSize);
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+  ASSERT_EQ(result.size(), 0);
 }
 
 /**

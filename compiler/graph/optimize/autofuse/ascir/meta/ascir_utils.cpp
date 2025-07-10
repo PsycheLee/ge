@@ -42,6 +42,58 @@ bool IsStoreWithoutStride(const ge::AscNode &node) {
   GE_WARN_ASSERT(dim_num >= kMinDimNum);
   return output_tensor_attr.repeats[dim_num - 1U] == output_tensor_attr.strides[dim_num - 2U];
 }
+
+bool GetConcatDimAndColSizes(const ge::AscNode &node,
+                             std::vector<int64_t> &src_col_sizes,
+                             int64_t &dst_col_size) {
+  auto node_inputs = node.inputs;
+  auto node_outputs = node.outputs;
+  const auto &input_repeats = node_inputs[0].attr.repeats;
+  const auto &output_repeats = node_outputs[0].attr.repeats;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(input_repeats.size() != output_repeats.size(), false,
+                                 "[%s] input_repeats.size() = %zu, mismatches output_repeats.size() = %zu",
+                                 node.GetNamePtr(), input_repeats.size(), output_repeats.size());
+  auto concat_dim = std::numeric_limits<size_t>::max();
+  for (size_t i = 0U; i < input_repeats.size(); ++i) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
+      concat_dim = i;
+      break;
+    }
+  }
+  GE_WARN_ASSERT(concat_dim < input_repeats.size());
+  int64_t concat_dim_stride = 1;
+  for (size_t i = concat_dim + 1; i < input_repeats.size(); ++i) {
+    const auto &dim_size_expr = input_repeats[i];
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size_expr.IsConstExpr()), false,
+                                   "[%s] dynamic dim after concat dim, inputs = %s, outputs = %s", node.GetNamePtr(),
+                                   ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str());
+    int64_t dim_size = -1;
+    (void) dim_size_expr.GetConstValue(dim_size);
+    concat_dim_stride *= dim_size;
+  }
+  GELOGD("[%s] inputs = %s, output = %s, concat_dim = %u, concat_dim_stride = %ld",
+         node.GetNamePtr(), ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str(),
+         concat_dim, concat_dim_stride);
+  for (uint32_t i = 0U; i < node_inputs.Size(); ++i) {
+    const auto &dim_size_expr = node_inputs[i].attr.repeats[concat_dim];
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size_expr.IsConstExpr()), false,
+                                   "[%s] input[%u] concat dim = %s, not a static dim", node.GetNamePtr(), i,
+                                   dim_size_expr.Str().get());
+    int64_t dim_size = -1;
+    (void) dim_size_expr.GetConstValue(dim_size);
+    src_col_sizes.emplace_back(dim_size * concat_dim_stride);
+  }
+
+  const auto &output_dim_size_expr = node_outputs[0].attr.repeats[concat_dim];
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((!output_dim_size_expr.IsConstExpr()), false,
+                                 "[%s] output concat dim = %s, not a static dim", node.GetNamePtr(),
+                                 output_dim_size_expr.Str().get());
+  int64_t output_dim_size = -1L;
+  (void) output_dim_size_expr.GetConstValue(output_dim_size);
+  dst_col_size = output_dim_size * concat_dim_stride;
+  GELOGD("src_col_sizes = %s, dst_col_size = %ld", ge::ToString(src_col_sizes).c_str(), dst_col_size);
+  return true;
+}
 }  // namespace
 
 namespace ascir::utils {
@@ -507,55 +559,32 @@ void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_resul
 }
 
 bool UseSmallTailConcatApi(const ge::AscNode &node) {
-  constexpr uint32_t kAlignSize = 32U;
   auto node_inputs = node.inputs;
-  auto node_outputs = node.outputs;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(node_inputs.Size() <= 1U,
+                                 false, "input num = %u, do not use small tail concat api", node_inputs.Size());
   const auto dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
+  GE_WARN_ASSERT(dtype_size > 0); // 其实下一判断可以确保非0, 然而静态检查识别不了
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dtype_size != sizeof(uint16_t) && dtype_size != sizeof(uint32_t), false,
-                                 "[%s] only support dytpe size = 2 or 4, but = %d", node.GetNamePtr(), dtype_size);
-  const auto &input_repeats = node_inputs[0].attr.repeats;
-  const auto &output_repeats = node_outputs[0].attr.repeats;
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(input_repeats.size() != output_repeats.size(), false,
-                                 "[%s] input_repeats.size() = %zu, mismatches output_repeats.size() = %zu",
-                                 node.GetNamePtr(), input_repeats.size(), output_repeats.size());
-  size_t concat_dim = std::numeric_limits<size_t>::max();
-  for (size_t i = 0U; i < input_repeats.size(); ++i) {
-    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
-      concat_dim = i;
-      break;
-    }
-  }
-  // 非尾轴, 暂不优化
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((concat_dim != input_repeats.size() - 1), false, "[%s] concat dim is not tail dim",
-                                 node.GetNamePtr());
-
-  const auto &output_dim_size_expr = node_outputs[0].attr.repeats[concat_dim];
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((!output_dim_size_expr.IsConstExpr()), false,
-                                 "[%s] output concat dim = %s, not a static dim", node.GetNamePtr(),
-                                 output_dim_size_expr.Str().get());
-  std::set<int64_t> dim_sizes;
+                                 "[%s] only support dtype size = 2 or 4, but = %d", node.GetNamePtr(), dtype_size);
+  const int32_t kAlignSize = 32 / dtype_size;
+  std::vector<int64_t> src_col_sizes;
+  int64_t dst_col_size;
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(!GetConcatDimAndColSizes(node, src_col_sizes, dst_col_size),
+                                 false, "do not use small tail concat api");
   size_t aligned_cnt = 0;
   int64_t gcd = 16;
-  for (uint32_t i = 0U; i < node_inputs.Size(); ++i) {
-    const auto &dim_size_expr = node_inputs[i].attr.repeats[concat_dim];
-    GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size_expr.IsConstExpr()), false,
-                                   "[%s] input[%u] concat dim = %s, not a static dim", node.GetNamePtr(), i,
-                                   dim_size_expr.Str().get());
-    int64_t dim_size = -1;
-    (void)dim_size_expr.GetConstValue(dim_size);
-    aligned_cnt += ((dim_size * dtype_size) % kAlignSize == 0) ? 1 : 0;
-    dim_sizes.insert(dim_size);
-    gcd = ascgen_utils::Gcd(gcd, dim_size);
+  for (const auto src_col_size : src_col_sizes) {
+    aligned_cnt += (src_col_size % kAlignSize == 0) ? 1 : 0;
+    gcd = ascgen_utils::Gcd(gcd, src_col_size);
   }
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(aligned_cnt == node_inputs.Size(), false, "[%s] inputs is all aligned",
-                                 node.GetNamePtr());
-  const uint32_t kMaxDimSize = 64;  // 最大64K的tmp buffer, 只支持64
-  int64_t output_dim_size = -1;
-  (void)output_dim_size_expr.GetConstValue(output_dim_size);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (output_dim_size / gcd) > kMaxDimSize, false,
-                                 "[%s] output concat dim = %ld, gcd = %ld, not a small dim", node.GetNamePtr(), gcd,
-                                 output_dim_size);
-  if ((output_dim_size * dtype_size) % kAlignSize != 0) {
+  // 全对齐, 使用全对齐的api性能更好
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(aligned_cnt == node_inputs.Size(), false,
+                                 "[%s] inputs is all aligned", node.GetNamePtr());
+  const uint32_t kMaxColSize = 96;  // 最大96K的tmp buffer, 只支持96
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (dst_col_size / gcd) > kMaxColSize, false,
+                                 "[%s] output col_size = %ld, gcd = %ld, not a small dim", node.GetNamePtr(),
+                                 dst_col_size, gcd);
+  if (dst_col_size % kAlignSize != 0) {
     // 如果concat输出没有对齐到32byte, 则需要多次repeat, 此时store不能跳写
     GE_CHK_BOOL_RET_SPECIAL_STATUS((!IsStoreWithoutStride(node)), false,
                                    "[%s] output is not aligned and need store with strides", node.GetNamePtr());
