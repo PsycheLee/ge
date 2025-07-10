@@ -481,7 +481,6 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
     }
     GELOGD("Graph [%s] Broadcast [%s] is not redundant, skip it.", impl_graph.GetName().c_str(), node->GetNamePtr());
   }
-  ascir::utils::DumpGraph(impl_graph, "AfterRemoveRedundantBroadcastNode");
   return ge::SUCCESS;
 }
 
@@ -494,6 +493,7 @@ Status Scheduler::DoScheduler() {
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
+  ascir::utils::DumpGraph(graph_, "AfterDoTiling");
   // TTODO reduce场景待梳理后开放
   if (!ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce)) {
     GELOGD("Graph [%s] use new aligned func.", graph_.GetName().c_str());
@@ -1090,7 +1090,6 @@ Status AutoSchedule::DoAutoSchedule() {
   if (!has_gather) {
     GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   }
-  ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);

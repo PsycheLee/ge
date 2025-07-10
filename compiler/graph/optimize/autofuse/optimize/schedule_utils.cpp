@@ -10,6 +10,7 @@
 #include "schedule_utils.h"
 #include <unordered_map>
 #include <stack>
+#include <queue>
 #include <optional>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
@@ -18,52 +19,20 @@
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
-namespace optimize {
-using NodePtr = std::shared_ptr<ge::Node>;
-bool IsReduceType(const NodePtr &node) {
-  static const std::unordered_set<std::string> reduce_types = {"Sum", "Mean", "Prod", "Max", "Min", "All", "Any"};
-  return reduce_types.count(node->GetType()) > 0;
-}
-
-std::vector<NodePtr> GetParentNodesPtr(const NodePtr &node) {
-  std::vector<NodePtr> parent_nodes;
-  const auto &in_nodes = node->GetInNodes();
-  for (const auto &parent_node : in_nodes) {
-    if (parent_node != nullptr) {
-      parent_nodes.push_back(parent_node);
-    }
-  }
-  return parent_nodes;
-}
-
-std::vector<NodePtr> GetChildNodesPtr(const NodePtr &node) {
-  std::vector<NodePtr> child_nodes;
-  const auto &out_nodes = node->GetOutNodes();
-  for (const auto &child_node : out_nodes) {
-    if (child_node != nullptr) {
-      child_nodes.push_back(child_node);
-    }
-  }
-  return child_nodes;
-}
-
-bool IsMulConsumerStruct(const NodePtr &node) {
-  std::unordered_set<NodePtr> visited;
-  std::stack<NodePtr> stack;
+namespace {
+bool IsMulConsumerStruct(const ge::NodePtr &node) {
+  std::unordered_set<ge::NodePtr> visited;
+  std::stack<ge::NodePtr> stack;
   stack.push(node);
 
   while (!stack.empty()) {
     auto current = stack.top();
     stack.pop();
-
-    const auto current_parents = GetParentNodesPtr(current);
-    for (const auto &current_parent : current_parents) {
+    for (const auto &current_parent : current->GetInDataNodes()) {
       if (visited.find(current_parent) == visited.end()) {
         visited.insert(current_parent);
         stack.push(current_parent);
-
-        auto parent_childs = GetChildNodesPtr(current_parent);
-        if (parent_childs.size() > 1) {
+        if (current_parent->GetOutDataNodesSize() > 1UL) {
           return true;
         }
       }
@@ -72,6 +41,30 @@ bool IsMulConsumerStruct(const NodePtr &node) {
   return false;
 }
 
+Status FindNodeSequence(ge::Node *start_node, std::unordered_set<ge::Node *> &reduce_sequences) {
+  GE_ASSERT_NOTNULL(start_node);
+  if (reduce_sequences.count(start_node) > 0UL) {
+    return ge::SUCCESS;
+  }
+  std::queue<ge::Node *> node_queue;
+  node_queue.emplace(start_node);
+  reduce_sequences.emplace(start_node);
+  while (!node_queue.empty()) {
+    auto node = node_queue.front();
+    node_queue.pop();
+    for (auto &out_node : node->GetOutDataNodes()) {
+      GE_ASSERT_NOTNULL(out_node);
+      if (reduce_sequences.count(out_node.get()) == 0UL) {
+        reduce_sequences.emplace(out_node.get());
+        node_queue.emplace(out_node.get());
+      }
+    }
+  }
+
+  return ge::SUCCESS;
+}
+}  // namespace
+namespace optimize {
 bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
   // 如果当前节点是单输出多引用，则后继节点中只会有1个RemovePad，不会每个引用都单独去Pad。
   const auto &out_nodes = node->GetOutDataNodes();
@@ -253,34 +246,6 @@ bool ScheduleUtils::IsTailAxisLessThan(const ascir::NodeView &node, const uint32
   return last_dim * dsize < value;
 }
 
-std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {
-  std::vector<NodePtr> sequence;
-  if (start_node == nullptr) {
-    return sequence;
-  }
-  NodePtr current = start_node;
-  sequence.push_back(current);
-  while (current) {
-    auto current_childs = GetChildNodesPtr(current);
-    if (current_childs.empty()) {
-      break;
-    }
-    sequence.reserve(sequence.size() + current_childs.size());
-    sequence.insert(sequence.end(), current_childs.begin(), current_childs.end());
-    current = current_childs[0];
-  }
-  return sequence;
-}
-
-std::vector<NodePtr> FindReduceSequence(const std::vector<NodePtr> &nodes) {
-  for (const NodePtr &node : nodes) {
-    if (IsReduceType(node)) {
-      return FindNodeSequence(node);
-    }
-  }
-  return {};
-}
-
 Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
@@ -288,32 +253,37 @@ Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
                           "TopologicalSorting failed, graph:[%s].", compute_graph->GetName().c_str());
 
   bool is_need_fix_topo = false;
-  std::vector<NodePtr> nodes_sequence;
-  for (auto node : compute_graph->GetAllNodes()) {
-    if (!is_need_fix_topo && IsReduceType(node)) {
-      is_need_fix_topo = is_need_fix_topo || IsMulConsumerStruct(node);
+  for (const auto &node : graph.GetAllNodes()) {
+    if (IsReduce(node) && IsMulConsumerStruct(node)) {
+      is_need_fix_topo = true;
+      break;
     }
-    nodes_sequence.push_back(node);
   }
 
-  if (is_need_fix_topo) {
-    std::vector<NodePtr> reduce_sequence = FindReduceSequence(nodes_sequence);
-    const auto func = [&reduce_sequence, &nodes_sequence](const NodePtr &node1, const NodePtr &node2) -> bool {
-      bool is_node1_in_reduce_seq = std::find(reduce_sequence.begin(), reduce_sequence.end(), node1) != reduce_sequence.end();
-      bool is_node2_in_reduce_seq = std::find(reduce_sequence.begin(), reduce_sequence.end(), node2) != reduce_sequence.end();
-      if (is_node1_in_reduce_seq && !is_node2_in_reduce_seq) {
-        return false;
-      } else if (!is_node1_in_reduce_seq && is_node2_in_reduce_seq) {
-        return true;
-      } else {
-        auto pos1 = std::find(nodes_sequence.begin(), nodes_sequence.end(), node1) - nodes_sequence.begin();
-        auto pos2 = std::find(nodes_sequence.begin(), nodes_sequence.end(), node2) - nodes_sequence.begin();
-        return pos1 < pos2;
-      }
-    };
-
-    compute_graph->TopologicalSorting(func);
+  if (!is_need_fix_topo) {
+    return ge::SUCCESS;
   }
+
+  GELOGI("Graph [%s] will be sorting with specifical rule.", graph.GetName().c_str());
+  std::unordered_set<ge::Node *> reduce_sequences;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (IsReduce(node)) {
+      GE_ASSERT_SUCCESS(FindNodeSequence(node.get(), reduce_sequences));
+    }
+  }
+  const auto func = [&reduce_sequences](const ge::NodePtr &node1, const ge::NodePtr &node2) -> bool {
+    bool is_node1_in_reduce_seq = reduce_sequences.find(node1.get()) != reduce_sequences.end();
+    bool is_node2_in_reduce_seq = reduce_sequences.find(node2.get()) != reduce_sequences.end();
+    if (is_node1_in_reduce_seq && !is_node2_in_reduce_seq) {
+      return false;
+    } else if (!is_node1_in_reduce_seq && is_node2_in_reduce_seq) {
+      return true;
+    } else {
+      return node1->GetOpDescBarePtr()->GetId() < node2->GetOpDescBarePtr()->GetId();
+    }
+  };
+
+  compute_graph->TopologicalSorting(func);
 
   return ge::SUCCESS;
 }

@@ -322,4 +322,85 @@ TEST_F(AutoSchedulerReduceUT, Autoschedule_reduce_arar_fusion_rcore) {
   EXPECT_EQ(optimizer_.SelectLoopAxis(graph, impl_graphs, true), 0);
 }
 
+TEST_F(AutoSchedulerReduceUT, reduceSorting) {
+  ge::AscGraph graph("Reduce_ARAR");
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.attr.api.type = ge::ApiType::kAPITypeCompute;
+
+  Abs abs("abs");
+  abs.x = b0_load.y;
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.attr.api.type = ge::ApiType::kAPITypeCompute;
+
+  ge::ascir_op::Max max("max");
+  max.x = abs.y;
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  max.attr.api.type = ge::ApiType::kAPITypeCompute;
+  max.y.dtype = ge::DT_FLOAT;
+
+  Store b3_store("b3_store");
+  b3_store.x = max.y;
+  b3_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b3_store.attr.api.type = ge::ApiType::kAPITypeCompute;
+  b3_store.y.dtype = ge::DT_FLOAT;
+
+  Output buf3("buf3");
+  buf3.x = b3_store.y;
+  buf3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf3.y.dtype = ge::DT_FLOAT;
+
+  Data data2("data2", graph);
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.type = ge::ApiType::kAPITypeCompute;
+
+  Add add("add");
+  add.x1 = b0_load.y;
+  add.x2 = load2.y;
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+  add.attr.api.type = ge::ApiType::kAPITypeCompute;
+
+  ge::ascir_op::Max max2("max2");
+  max2.x = add.y;
+  max2.attr.api.compute_type = ComputeType::kComputeReduce;
+  max2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  max2.y.dtype = ge::DT_FLOAT;
+
+  Store store2("store2");
+  store2.x = max2.y;
+  store2.attr.api.compute_type = ComputeType::kComputeStore;
+  store2.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store2.y.dtype = ge::DT_FLOAT;
+
+  Output out2("out2");
+  out2.x = store2.y;
+  out2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  out2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  out2.y.dtype = ge::DT_FLOAT;
+
+  ASSERT_EQ(ScheduleUtils::TopologicalSorting(graph), SUCCESS);
+
+  auto max_node = graph.FindNode("max");
+  auto max2_node = graph.FindNode("max2");
+  auto add_node = graph.FindNode("add");
+  auto abs_node = graph.FindNode("abs");
+
+  EXPECT_TRUE(max_node->GetOpDescBarePtr()->GetId() > abs_node->GetOpDescBarePtr()->GetId());
+  EXPECT_TRUE(max_node->GetOpDescBarePtr()->GetId() > add_node->GetOpDescBarePtr()->GetId());
+  EXPECT_TRUE(max2_node->GetOpDescBarePtr()->GetId() > abs_node->GetOpDescBarePtr()->GetId());
+  EXPECT_TRUE(max2_node->GetOpDescBarePtr()->GetId() > add_node->GetOpDescBarePtr()->GetId());
+}
+
 }  // namespace optimize

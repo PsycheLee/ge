@@ -359,7 +359,6 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
       ge::GraphUtils::RemoveNodeWithoutRelink(continues_brc_node->GetOwnerComputeGraph(), continues_brc_node);
     }
   }
-  utils::DumpGraph(owner_graph, "AfterOptimizeScalarBroadcast");
   return ge::SUCCESS;
 }
 
@@ -667,6 +666,7 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
       GE_ASSERT_NOTNULL(fuse_attr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
       auto fuse_asc_graph = fuse_attr->GetAscGraph();
       GE_ASSERT_NOTNULL(fuse_asc_graph, "Cannot get ascgraph from ascbc node:[%s].", node->GetNamePtr());
+      ::ascir::utils::DumpGraph(*fuse_asc_graph, "BeforeOptimize");
       AscGraphInfoComplete::AppendOriginalSizeVar(*fuse_asc_graph, original_var_set);
       asc_backend_to_ascgraph.emplace(node, *fuse_asc_graph);
     }
@@ -976,11 +976,10 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
   GE_ASSERT_TRUE(optimize_graph.CopyFrom(hint_graph));
-  ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
-
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
+  utils::DumpGraph(optimize_graph, "AfterGraphPass");
   // 这里concat已经打破了一套轴的约束
   GE_ASSERT_SUCCESS(RemoveAllZeroStrideLoopAxis(optimize_graph), "Remove All zero stride axis failed.");
   GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
@@ -998,6 +997,7 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
 }
 
 Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused_scheduled_result) {
+  ascir::utils::DumpGraph(hint_graph, "BeforeOptimize");
   fused_scheduled_result.node_idx_to_scheduled_results.resize(1UL);
   GE_ASSERT_SUCCESS(OptimizeForHintGraph(hint_graph, fused_scheduled_result.node_idx_to_scheduled_results[0UL]),
                     "Failed to optimize for graph:[%s].", hint_graph.GetName().c_str());
@@ -1047,7 +1047,7 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   scheduled_results_cur.emplace_back(schedule_result);
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
-    ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");
+    ascir::utils::DumpGraph(grouped_graph, "BeforeAutoSchedule");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     bool is_reduce_first_stage = IsReduceFirstStage(index, schedule_task);
     std::vector<ge::AscGraph> impl_graphs;
