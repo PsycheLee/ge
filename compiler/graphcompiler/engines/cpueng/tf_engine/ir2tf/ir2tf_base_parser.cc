@@ -546,7 +546,7 @@ std::string Ir2tfBaseParser::GetConfigFilePath() const {
 }
 
 ge::Status Ir2tfBaseParser::ParseInput(const ge::Node &node, domi::tensorflow::NodeDef *node_def) const {
-  for (const auto &in_anchor : node.GetAllInDataAnchors()) {
+  for (const auto &in_anchor : node.GetAllInDataAnchorsPtr()) {
     AICPU_CHECK_NOTNULL(in_anchor->GetOwnerNode())
     std::string name = in_anchor->GetOwnerNode()->GetName();
     std::string src_output = Stringcat(in_anchor->GetIdx());
@@ -1009,7 +1009,7 @@ ge::Status Ir2tfBaseParser::HandleInputAttrMapping(const ge::Node &node,
   std::unordered_map<std::string, std::vector<domi::tensorflow::DataType>> input_data_type_map;
 
   // if input is list, input name is name+index, index starts at 1
-  auto anchor_vistor = node.GetAllInDataAnchors();
+  auto anchor_vistor = node.GetAllInDataAnchorsPtr();
   for (const auto &in_anchor : anchor_vistor) {
     int index = in_anchor->GetIdx();
     std::string name_idx = op_desc_ptr->GetInputNameByIndex(index);
