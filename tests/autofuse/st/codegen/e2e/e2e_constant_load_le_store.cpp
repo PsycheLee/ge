@@ -96,6 +96,7 @@ void ConstantLoadLeStore_AfterInferOutput(ge::AscGraph &graph) {
 
   auto y = graph.FindNode("y");
   y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->outputs[0].attr.dtype = ge::DT_UINT8;
 }
 
 void ConstantLoadLeStore_AfterGetApiInfo(ge::AscGraph &graph) {

@@ -90,11 +90,13 @@ void ShapeOneLoadBroadcastStore(std::vector<ge::AscGraph> &impl_graphs) {
   graph.AddNode(y_op);
   y_op.x = store_op.y;
   y_op.attr.sched.axis = {z0.id, z1.id};
+  y_op.y.dtype = ge::DT_FLOAT16;
 
   Output y2_op("y2");
   graph.AddNode(y2_op);
   y2_op.x = store2_op.y;
   y2_op.attr.sched.axis = {z0.id, z1.id};
+  y2_op.y.dtype = ge::DT_FLOAT16;
 
   int tensor_id = 0;
   auto x = graph.FindNode("x");

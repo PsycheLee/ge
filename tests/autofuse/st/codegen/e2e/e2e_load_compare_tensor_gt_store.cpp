@@ -109,6 +109,7 @@ void LoadCompareTensorGtStore_AfterInferOutput(ge::AscGraph &graph, ge::DataType
 
   auto y = graph.FindNode("y");
   y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->outputs[0].attr.dtype = ge::DT_INT8;
 }
 
 void LoadCompareTensorGtStore_AfterGetApiInfo(ge::AscGraph &graph) {

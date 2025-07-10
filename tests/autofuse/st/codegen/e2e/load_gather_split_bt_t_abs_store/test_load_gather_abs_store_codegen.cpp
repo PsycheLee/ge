@@ -27,7 +27,7 @@ TEST_P(E2E_Load_Gather_BT_T_Abs_Store, Gather_BT_T_AbsTest) {
 
   AutofuseTilingData tiling_data;
   float* param = (float*)AscendC::GmAlloc(param_size * sizeof(float));
-  float* indices = (float*)AscendC::GmAlloc(indices_size * sizeof(float));
+  int32_t* indices = (int32_t*)AscendC::GmAlloc(indices_size * sizeof(int32_t));
   float* output = (float*)AscendC::GmAlloc(output_size * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(output_size * sizeof(float));
 

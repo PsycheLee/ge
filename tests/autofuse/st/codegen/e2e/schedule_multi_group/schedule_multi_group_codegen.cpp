@@ -248,6 +248,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *load0.y.axis = {z0.id, z1.id};
   *load0.y.repeats = {s0, s1};
   *load0.y.strides = {s1, One};
+  load0.y.dtype = ge::DT_FLOAT16;
 
   ge::ascir_op::Abs abs("abs");
   impl_graph1.AddNode(abs);
@@ -256,6 +257,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *abs.y.axis = {z0.id, z1.id};
   *abs.y.repeats = {s0, s1};
   *abs.y.strides = {s1, One};
+  abs.y.dtype = ge::DT_FLOAT16;
 
   Store store0("store0");
   impl_graph1.AddNode(store0);
@@ -264,6 +266,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *store0.y.axis = {z0.id, z1.id};
   *store0.y.repeats = {s0, s1};
   *store0.y.strides = {s1, One};
+  store0.y.dtype = ge::DT_FLOAT16;
 
   Workspace workspace0_1("workspace0");
   impl_graph1.AddNode(workspace0_1);
@@ -292,6 +295,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *load1.y.axis = {z0.id, z1.id};
   *load1.y.repeats = {s0, s1};
   *load1.y.strides = {s1, One};
+  load1.y.dtype = ge::DT_FLOAT16;
 
   Load load2("load2");
   impl_graph2.AddNode(load2);
@@ -300,6 +304,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *load2.y.axis = {z0.id, z1.id};
   *load2.y.repeats = {s0, s1};
   *load2.y.strides = {s1, One};
+  load2.y.dtype = ge::DT_FLOAT16;
 
   Add add("add");
   impl_graph2.AddNode(add);
@@ -309,6 +314,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *add.y.axis = {z0.id, z1.id};
   *add.y.repeats = {s0, s1};
   *add.y.strides = {s1, One};
+  add.y.dtype = ge::DT_FLOAT16;
 
   Store store1("store1");
   impl_graph2.AddNode(store1);
@@ -317,6 +323,7 @@ void ConstructMultiGroupGraph(ge::AscGraph& graph, ascir::FusedScheduledResult &
   *store1.y.axis = {z0.id, z1.id};
   *store1.y.repeats = {s0, s1};
   *store1.y.strides = {s1, One};
+  store1.y.dtype = ge::DT_FLOAT16;
 
   Output output0("output0");
   impl_graph2.AddNode(output0);

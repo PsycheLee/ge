@@ -4252,10 +4252,16 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   graph.AddNode(store_op);
   graph.AddNode(y_op);
 
+  x_op.y.dtype = ge::DT_FLOAT16;
+
   load_op.x = x_op.y;
   load_op.y.dtype = ge::DT_FLOAT16;
+
   store_op.x = load_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
   y_op.x = store_op.y;
+  y_op.y.dtype = ge::DT_FLOAT16;
   store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
@@ -4328,17 +4334,29 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   graph.AddNode(store_op);
   graph.AddNode(y_op);
 
+  x1_op.y.dtype = ge::DT_FLOAT16;
+  x2_op.y.dtype = ge::DT_FLOAT16;
+  x3_op.y.dtype = ge::DT_FLOAT16;
+
   load1_op.x = x1_op.y;
+  load1_op.y.dtype = ge::DT_FLOAT16;
+
   load2_op.x = x2_op.y;
-  load1_op.y.dtype = ge::DT_UINT8;
   load2_op.y.dtype = ge::DT_FLOAT16;
+
+  load3_op.x = x3_op.y;
   load3_op.y.dtype = ge::DT_FLOAT16;
+
   add_op.x1 = load1_op.y;
   add_op.x2 = load2_op.y;
   add_op.y.dtype = ge::DT_FLOAT16;
-  store_op.x = add_op.y;
-  y_op.x = store_op.y;
   add_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+
+  store_op.x = add_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
+  y_op.x = store_op.y;
+  y_op.y.dtype = ge::DT_FLOAT16;
 
   auto x1 = graph.FindNode("x1");
   auto x2 = graph.FindNode("x2");
@@ -4415,13 +4433,13 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t local_3_size = KernelUtils::BlkAlign<uint8_t>((t.s0 - 1) + 1);\n"
+    "const uint32_t local_3_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_3_que_buf_num = 2;\n"
     "const uint32_t local_4_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_4_que_buf_num = 2;\n"
     "const uint32_t local_5_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_5_que_buf_num = 2;\n\n\n"
-    "const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(uint8_t), local_4_size * sizeof(half), local_5_size * sizeof(half), local_3_size * sizeof(uint8_t) + local_4_size * sizeof(half));\n"
+    "const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(half), local_4_size * sizeof(half), local_5_size * sizeof(half), local_3_size * sizeof(half) + local_4_size * sizeof(half));\n"
     "const uint32_t q0_buf_num = KernelUtils::Max(local_3_que_buf_num, local_4_que_buf_num, local_5_que_buf_num);\n"
     "TQue<TPosition::VECIN, 1> q0;\n"
     "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
@@ -4942,10 +4960,16 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   graph.AddNode(store_op);
   graph.AddNode(y_op);
 
+  x_op.y.dtype = ge::DT_FLOAT16;
+
   load_op.x = x_op.y;
   load_op.y.dtype = ge::DT_FLOAT16;
+
   store_op.x = load_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
   y_op.x = store_op.y;
+  y_op.y.dtype = ge::DT_FLOAT16;
   store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
@@ -5019,10 +5043,16 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   graph.AddNode(store_op);
   graph.AddNode(y_op);
 
+  x_op.y.dtype = ge::DT_FLOAT16;
+
   load_op.x = x_op.y;
   load_op.y.dtype = ge::DT_FLOAT16;
+
   store_op.x = load_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
   y_op.x = store_op.y;
+  y_op.y.dtype = ge::DT_FLOAT16;
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -5599,12 +5629,19 @@ TEST(CodegenKernel, GenerateTQueBind) {
   graph.AddNode(y_op);
   graph.AddNode(y_op_1);
 
+  x_op.y.dtype = ge::DT_FLOAT16;
+
   load_op.x = x_op.y;
   load_op.y.dtype = ge::DT_FLOAT16;
+
   store_op.x = load_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+
   y_op.x = store_op.y;
   y_op_1.x = store_op.y;
-  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+  y_op.y.dtype = ge::DT_FLOAT16;
+  y_op_1.y.dtype = ge::DT_FLOAT16;
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -5931,4 +5968,109 @@ TEST(CodegenKernel, EmptyTensorKernel) {
   EXPECT_EQ(ret, ge::SUCCESS);
 
   EXPECT_TRUE(result.find("test_graph") == result.rfind("test_graph"));
+}
+
+TEST(CodegenKernel, Kernel_DynamicInputDtypeCheck) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x1_op("x1", graph);
+  x1_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2_op("x2", graph);
+  x2_op.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1_op("load1");
+  ge::ascir_op::Load load2_op("load2");
+
+  ge::ascir_op::Concat concat_op("concat");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  // graph.AddNode(concat_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+
+  x1_op.y.dtype = ge::DT_FLOAT16;
+  x2_op.y.dtype = ge::DT_FLOAT16;
+
+  load1_op.x = x1_op.y;
+  load1_op.y.dtype = ge::DT_FLOAT16;
+
+  load2_op.x = x2_op.y;
+  load2_op.y.dtype = ge::DT_FLOAT16;
+
+  concat_op.x = {load1_op.y, load2_op.y};
+  concat_op.y.dtype = ge::DT_FLOAT16;
+
+  store_op.x = concat_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+
+  y_op.x = store_op.y;
+  y_op.y.dtype = ge::DT_FLOAT16;
+
+  auto x1 = graph.FindNode("x1");
+  auto x2 = graph.FindNode("x2");
+  auto load1 = graph.FindNode("load1");
+  auto load2 = graph.FindNode("load2");
+  auto concat = graph.FindNode("concat");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+
+  x1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.tensor_id = 1;
+
+  load1->outputs[0].attr.axis = {z0.id};
+  load1->outputs[0].attr.vectorized_axis = {z0.id};
+  load1->outputs[0].attr.vectorized_strides = {One};
+  load1->outputs[0].attr.repeats = {z0.size};
+  load1->outputs[0].attr.strides = {One};
+  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load1->outputs[0].attr.mem.tensor_id = 2;
+  load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 0;
+  load1->outputs[0].attr.que.depth = 2;
+  load1->outputs[0].attr.que.buf_num = 2;
+  load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load2->outputs[0].attr.axis = {z0.id};
+  load2->outputs[0].attr.vectorized_axis = {z0.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+  load2->outputs[0].attr.repeats = {z0.size};
+  load2->outputs[0].attr.strides = {One};
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.mem.tensor_id = 3;
+  load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.mem.reuse_id = 0;
+  load2->outputs[0].attr.que.depth = 2;
+  load2->outputs[0].attr.que.buf_num = 2;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  concat->outputs[0].attr.axis = {z0.id};
+  concat->outputs[0].attr.vectorized_axis = {z0.id};
+  concat->outputs[0].attr.vectorized_strides = {One};
+  concat->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  concat->outputs[0].attr.mem.tensor_id = 4;
+  concat->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  concat->outputs[0].attr.que.id = 2;
+  concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 5;
+
+  ::ascir::FusedScheduledResult fused_schedule_result;
+  fused_schedule_result.input_nodes.push_back(x1);
+  fused_schedule_result.input_nodes.push_back(x2);
+  fused_schedule_result.output_nodes.push_back(y);
+  codegen::Kernel kernel(graph.GetName());
+  auto ret = kernel.IsDataTypeSupported(graph);
+  EXPECT_EQ(ret, ge::SUCCESS);
 }

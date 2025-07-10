@@ -109,6 +109,7 @@ void LoadCompareUbScalarEqStore_AfterInferOutput(ge::AscGraph &graph, ge::DataTy
 
   auto y = graph.FindNode("y");
   y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->outputs[0].attr.dtype = ge::DT_UINT8;
 }
 
 void LoadCompareUbScalarEqStore_AfterGetApiInfo(ge::AscGraph &graph) {

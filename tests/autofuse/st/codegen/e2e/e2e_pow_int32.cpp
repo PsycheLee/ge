@@ -109,6 +109,7 @@ void PowInt32_AfterInferOutput(ge::AscGraph &graph, ge::DataType data_type) {
 
   auto y = graph.FindNode("y");
   y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->outputs[0].attr.dtype = data_type;
 }
 
 void PowInt32_AfterGetApiInfo(ge::AscGraph &graph) {

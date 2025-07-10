@@ -516,6 +516,7 @@ class Kernel {
   Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(std::stringstream& ss, std::unordered_set<const std::string*>& kernel_file_ptr);
+  Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
  private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
@@ -537,6 +538,14 @@ class Kernel {
                               std::set<int64_t> &output_indices,
                               const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
                               const std::map<size_t, std::string> output_index_to_name);
+  bool ProcessRequiredInput(const ge::AscNodePtr &node, size_t index, size_t count,
+                                    std::vector<ge::DataType> &input_dtypes) const;
+  bool ProcessDynamicInput(const ge::AscNodePtr &node, size_t index, size_t count,
+                                   std::vector<ge::DataType> &input_dtypes) const;
+  bool CollectInputDtypesForOutput(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
+  bool CollectInputDtypesForWorkspace(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
+  bool CollectInputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &input_dtypes) const;
+  bool CollectOutputDtypes(const ascir::NodeView &node, std::vector<ge::DataType> &output_dtypes) const;
 
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;

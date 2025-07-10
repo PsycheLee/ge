@@ -93,6 +93,7 @@ void ConstantLoadGtStore_AfterInferOutput(ge::AscGraph &graph) {
   store->outputs[0].attr.dtype = ge::DT_UINT8;
 
   auto y = graph.FindNode("y");
+  y->outputs[0].attr.dtype = ge::DT_UINT8;
 }
 
 void ConstantLoadGtStore_AfterGetApiInfo(ge::AscGraph &graph) {

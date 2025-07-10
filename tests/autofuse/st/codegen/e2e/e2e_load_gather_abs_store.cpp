@@ -33,7 +33,7 @@ void LoadGatherAbsStore_BeforeAutofuse(ge::AscGraph &graph, int64_t gather_axis,
 
   Data x2("x2");
   graph.AddNode(x2);
-  x2.y.dtype = data_type;
+  x2.y.dtype = ge::DT_INT32;
   x2.attr.sched.axis = {z5.id, z6.id};
   *x2.y.axis = {z5.id, z6.id};
   *x2.y.repeats = {s5, s6};
@@ -638,7 +638,7 @@ void LoadGather_FirstAxis_B_T_AbsStore_BeforeAutofuse(ge::AscGraph &graph, int64
 
   Data x2("x2");
   graph.AddNode(x2);
-  x2.y.dtype = data_type;
+  x2.y.dtype = ge::DT_INT32;
   x2.attr.sched.axis = {z2.id, z3.id};
   *x2.y.axis = {z2.id, z3.id};
   *x2.y.repeats = {s2, s3};

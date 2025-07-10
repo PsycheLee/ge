@@ -745,6 +745,7 @@ void LoadConcatStore_AfterInferOutput7Inputs(ge::AscGraph &graph) {
 
   auto y = graph.FindNode("y");
   y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->outputs[0].attr.dtype = (ge::DataType)concat->outputs[0].attr.dtype;
 }
 
 void LoadConcatStore_AfterGetApiInfo7Inputs(ge::AscGraph &graph) {
