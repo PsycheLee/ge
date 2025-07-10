@@ -2495,56 +2495,6 @@ REGISTER_LOWERING(ApplyGradientDescent) {
   return GRAPH_SUCCESS;
 }
 
-constexpr size_t kFormatNHWCDimSize = 4U;
-constexpr size_t kFormatNCHWDimMinSize = 2U;
-constexpr size_t kFormatNCHWCDimIdx = 1U;
-constexpr size_t kFormatNCHWDimMaxSize = 4U;
-constexpr size_t kFormatNDHWCDimSize = 5U;
-constexpr size_t kFormatNDC1HWC0DimSize = 6U;
-constexpr size_t kFormatNCDHWDimSize = 5U;
-REGISTER_LOWERING(BNTrainingReduce) {
-  GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
-  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_WARN_ASSERT(src != nullptr);
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_WARN_ASSERT(desc != nullptr);
-  auto format = desc->GetOriginFormat();
-  std::vector<ge::Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
-  loop::LoopVar sum = loop::Load(node->GetInDataAnchor(0));
-  loop::LoopVar square_sum = loop::Mul(sum, sum);
-  std::vector<size_t> reduced_axis;
-  size_t dim_num = dims.size();
-  if (format == FORMAT_NHWC) {
-    GE_WARN_ASSERT(dim_num == kFormatNHWCDimSize, "BNTrainingReduce Input x rank[%zu] can only support 4 when NHWC", dim_num);
-    reduced_axis = {0, 1, 2}; // index of C is 3
-  } else if (format == FORMAT_NCHW) {
-    GE_WARN_ASSERT(dim_num >= kFormatNCHWDimMinSize && dim_num <= kFormatNCHWDimMaxSize,
-          "BNTrainingReduce Input x rank[%zu] can only support 2 3 4 when NCHW", dim_num);
-    for (size_t i = 0; i < dim_num; i++) { // index of C is 1
-      if (i != kFormatNCHWCDimIdx) {
-        reduced_axis.emplace_back(i);
-      }
-    }
-  } else if (format == FORMAT_NDHWC) {
-    GE_WARN_ASSERT(dim_num == kFormatNDHWCDimSize, "BNTrainingReduce Input x rank[%zu] can only support 5 when NDHWC", dim_num);
-    reduced_axis = {0, 1, 2, 3}; // index of C is 4
-  } else if (format == FORMAT_NDC1HWC0) {
-    GE_WARN_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "BNTrainingReduce Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
-    reduced_axis = {0, 1, 3, 4};
-  } else if (format == FORMAT_NCDHW) {
-    GE_WARN_ASSERT(dim_num == kFormatNCDHWDimSize, "BNTrainingReduce Input x rank[%zu] can only support 5 when NCDHW", dim_num);
-    reduced_axis = {0, 2, 3, 4};
-  } else {
-    GELOGW("BNTrainingReduce origin_format only support NCHW, NHWC, NDHWC, NCDHW, NDC1HWC0, current origin_format %d", format);
-    return GRAPH_FAILED;
-  }
-
-  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), sum, dims, reduced_axis);
-  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(1), square_sum, dims, reduced_axis);
-  return GRAPH_SUCCESS;
-}
-
 REGISTER_LOWERING(BNTrainingUpdate) {
   GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
