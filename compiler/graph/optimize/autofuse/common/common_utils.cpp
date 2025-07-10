@@ -367,7 +367,7 @@ std::string FormatExpression(const std::string &expression) {
   } else {
     // 表达式里的符号值由字母+数字组成，按该规则匹配替换成tiling_data.get_<符号>()
     const std::regex symbol_regex(R"(\b(?=\w*\d)(?=\w*[a-zA-Z])\w+\b)");
-    formatted_expression = "static_cast<long int>" + std::regex_replace(expression, symbol_regex, "tiling_data.get_$&()");
+    formatted_expression = "Ceiling" + std::regex_replace(expression, symbol_regex, "tiling_data.get_$&()");
   }
   return formatted_expression;
 }

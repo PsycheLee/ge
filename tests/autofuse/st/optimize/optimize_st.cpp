@@ -25,10 +25,13 @@
 #include "graph/debug/ge_op_types.h"
 #include "autoschedule/axis_group.h"
 #include "schedule_utils.h"
+#include "attribute_group/attr_group_shape_env.h"
 #include "autofuse/utils/autofuse_attrs.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
 #include "task_generator/concat_schedule_case_generator.h"
+#include "tests/ut/expression/testcase/source_stub.h"
+#include "util/mem_utils.h"
 
 using namespace std;
 using namespace ge;
@@ -4080,8 +4083,9 @@ TEST_F(OptimizerSt, transpose_axis_group) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_2) {
@@ -4144,17 +4148,20 @@ TEST_F(OptimizerSt, transpose_axis_group_2) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_3) {
   // (0,1,2) -> (1,0,2)
   AscGraph graph("transpose_graph");
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting(false, DynamicMode::kDynamic));
+  SetCurShapeEnvContext(&shape_env);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
-  auto s2 = graph.CreateSizeVar("s2");
+  auto s2 = shape_env.CreateSymbol(256, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
@@ -4209,8 +4216,10 @@ TEST_F(OptimizerSt, transpose_axis_group_3) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 1);
+  SetCurShapeEnvContext(nullptr);
 }
 
 TEST_F(OptimizerSt, transpose_axis_group_4) {
@@ -4287,8 +4296,9 @@ TEST_F(OptimizerSt, transpose_axis_group_4) {
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
   EXPECT_EQ(res, 0);
-  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2);
   EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 1);
 }
 
 TEST_F(OptimizerSt, TestVecoutNotReusable) {
@@ -4682,103 +4692,6 @@ TEST_F(OptimizerSt, gather_last1dim) {
   EXPECT_EQ(axis_names_0, expected_0);
 }
 }  // namespace optimize
-
-TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
-  // Transpose 尾轴非转置, 大尾轴场景UT, transpose消除
-  ge::AscGraph graph("transpose_long_tail_without_UB");
-
-  auto s0 = graph.CreateSizeVar(16);
-  auto s1 = graph.CreateSizeVar(86);
-  auto s2 = graph.CreateSizeVar(1536);
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto z2 = graph.CreateAxis("z2", s2);
-
-  Data x1_op("x1", graph);
-  x1_op.ir_attr.SetIndex(0);
-  Data x2_op("x2", graph);
-  x2_op.ir_attr.SetIndex(1);
-  Data x3_op("x3", graph);
-  x3_op.ir_attr.SetIndex(2);
-
-  Load load_op1("load1");
-  Load load_op2("load2");
-  Load load_op3("load3");
-
-  std::vector<Data> all_data{x1_op, x2_op, x3_op};
-  std::vector<Load> all_load{load_op1, load_op2, load_op3};
-
-  for (size_t i = 0U; i < all_data.size(); ++i) {
-    auto &x_op = all_data[i];
-    auto &load_op = all_load[i];
-    x_op.y.dtype = ge::DT_FLOAT16;
-    x_op.attr.api.type = ge::ApiType::kAPITypeBuffer;
-    load_op.x = x_op.y;
-    load_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-    load_op.y.dtype = ge::DT_FLOAT16;
-    *load_op.y.axis = {z0.id, z1.id};
-    load_op.y.dtype = ge::DT_FLOAT16;
-    *load_op.y.repeats = {s0, s1, s2};
-    *load_op.y.strides = {s1 * s2, s2, ge::ops::One};
-  }
-  load_op1.attr.sched.axis = {z1.id, z0.id, z2.id};
-  *load_op1.y.axis = {z1.id, z0.id, z2.id};
-  *load_op1.y.repeats = {s1, s0, s2};
-  *load_op1.y.strides = {s0 * s2, s2, ge::ops::One};
-
-  ascir_op::Transpose transpose_op("transpose");
-  transpose_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-  transpose_op.x = load_op1.y;
-  transpose_op.y.dtype = ge::DT_FLOAT16;
-  *transpose_op.y.axis = {z0.id, z1.id, z2.id};
-  *transpose_op.y.strides = {s1 * s2, s2, ge::ops::One};
-  *transpose_op.y.repeats = {s0, s1, s2};
-
-  ascir_op::Add add_op("add");
-  add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-  add_op.x1 = load_op2.y;
-  add_op.x2 = load_op3.y;
-  add_op.y.dtype = ge::DT_FLOAT16;
-  *add_op.y.axis = {z0.id, z1.id, z2.id};
-  *add_op.y.strides = {s1 * s2, s2, ge::ops::One};
-  *add_op.y.repeats = {s0, s1, s2};
-
-  ascir_op::Mul mul_op("mul");
-  mul_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-  mul_op.x1 = transpose_op.y;
-  mul_op.x2 = add_op.y;
-  mul_op.y.dtype = ge::DT_FLOAT16;
-  *mul_op.y.axis = {z0.id, z1.id, z2.id};
-  *mul_op.y.strides = {s1 * s2, s2, ge::ops::One};
-  *mul_op.y.repeats = {s0, s1, s2};
-
-  Store store_op("store");
-  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-
-  store_op.x = mul_op.y;
-  store_op.y.dtype = ge::DT_FLOAT16;
-  *store_op.y.axis = {z0.id, z1.id, z2.id};
-  *store_op.y.repeats = {s0, s1, s2};
-  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
-  store_op.ir_attr.SetOffset(Symbol(0));
-
-  Output y_op("y");
-  y_op.x = store_op.y;
-  y_op.ir_attr.SetIndex(0);
-
-  std::vector<optimize::ScheduleTask> schedule_tasks;
-  optimize::OptimizerOptions options;
-  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks, options);
-  ASSERT_EQ(res, 0);
-  ASSERT_EQ(schedule_tasks.size(), 1);
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  ASSERT_EQ(compute_graph->FindNode("transpose"), nullptr);
-  for (int i = 0; i < 3; i++) {
-    EXPECT_EQ(load_op1.attr.sched.axis[i], store_op.attr.sched.axis[i]);
-    EXPECT_EQ((*load_op1.y.axis)[i], (*store_op.y.axis)[i]);
-    EXPECT_EQ((*load_op1.y.repeats)[i], (*store_op.y.repeats)[i]);
-  }
-}
 
 TEST_F(OptimizerSt, ConcatTailDim_SplitConcat) {
   ge::AscGraph graph("concat_last_dim_graph");

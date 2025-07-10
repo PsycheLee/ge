@@ -21,14 +21,32 @@ class TransposeFusionCaseGenerator : public FusionCaseGenerator {
 
  private:
   static std::vector<ge::AscNodePtr> FindTransposeNodes(const ascir::HintGraph &owner_graph);
-  bool IsTransposeNeedConvert(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node);
   Status TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node);
-  void TensorStridesRefresh(const ge::AscNodePtr &node);
   void UpdateAxisByPath(::ascir::ImplGraph &owner_graph, const ge::NodePtr &input_node,
                         std::set<ge::Node *> &visited_nodes, const std::vector<int64_t> &reordered_axis,
                         const std::vector<int64_t> &reordered_sched_axis);
   void UpdateAxis(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node);
   Status TransposeConvertProcess(ascir::HintGraph &graph, const ge::AscNodePtr &transpose_node);
+  static Status GenerateScoreFuncForUbReorder(const ascir::HintGraph &graph,
+                                      const ge::AscNodePtr &transpose_node,
+                                      std::string &score_func);
+};
+
+class TransposeScoreFunctionGenerator {
+public:
+  TransposeScoreFunctionGenerator(const ascir::HintGraph &graph, ge::AscNodePtr transpose_node);
+  ~TransposeScoreFunctionGenerator() = default;
+  Status Generate(std::string &score_func);
+
+private:
+  Status ParseRepeat();
+  Status GetScoreByExpr(int32_t &score) const;
+  void GenerateReturnValue(int32_t score);
+
+  const ascir::HintGraph *graph_;
+  ge::AscNodePtr transpose_node_;
+  ge::Expression repeat_;
+  std::stringstream ss_;
 };
 }
 #endif  // AUTOFUSE_TRANSPOSE_SCHEDULE_CASE_GENERATOR_H

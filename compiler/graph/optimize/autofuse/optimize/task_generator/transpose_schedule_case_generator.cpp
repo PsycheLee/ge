@@ -36,28 +36,6 @@ std::vector<ge::AscNodePtr> TransposeFusionCaseGenerator::FindTransposeNodes(con
   return transpose_nodes;
 }
 
-bool TransposeFusionCaseGenerator::IsTransposeNeedConvert(ascir::HintGraph &graph,
-                                                          const ge::AscNodePtr &transpose_node) {
-  const auto &input_axis = transpose_node->inputs[0].attr.axis;
-  const auto &output_axis = transpose_node->outputs[0].attr.axis;
-  // 判断是否尾轴转置，若非尾轴转置并且尾轴size大于等于512B，则需要删除Transpose
-  bool is_need_convert = false;
-  auto last_idx = input_axis.size() - 1;
-  if (input_axis[last_idx] == output_axis[last_idx]) {
-    auto last_axis_ength = transpose_node->inputs[0].attr.repeats[last_idx];
-    // 512B比较
-    auto type_size = ge::Expression(ge::Symbol(GetSizeByDataType(transpose_node->inputs[0].attr.dtype)));
-    if (type_size == 0) {
-      return false;
-    }
-    auto transpose_limit_sym_size = ge::Symbol(transposeNoNeedUBConvertSize);
-    if (ge::SymbolicUtils::StaticCheckGe(last_axis_ength, transpose_limit_sym_size / type_size) == ge::TriBool::kTrue) {
-      is_need_convert = true;
-    }
-  }
-  return is_need_convert;
-}
-
 Status TransposeFusionCaseGenerator::TransposeNodeInputsAndOutputsCheck(const ge::AscNodePtr &transpose_node) {
   const auto &transpose_in_data_nodes = transpose_node->GetInDataNodes();
   GE_ASSERT_TRUE(transpose_in_data_nodes.size() == 1UL, "%zu nodes links to transpose node:%s",
@@ -112,22 +90,87 @@ Status TransposeFusionCaseGenerator::TransposeConvertProcess(ascir::HintGraph &g
 }
 
 Status TransposeFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs, std::vector<std::string> &score_functions) {
-  auto transpose_nodes = FindTransposeNodes(graph);
+  /*
+  场景1： 尾轴转置， 需要UB重排，Transpose节点保留；
+  场景2：非尾轴转置，尾轴大于等于512Byte，不需要UB重排，Transpose删除，刷新load/store表示；
+  场景3：非尾轴转置，尾轴小于等于512Byte，需要UB重排，Transpose节点保留；
+  同时提供两套模板，后续根据打分机制来选取
+  */
+
+  const auto transpose_nodes = FindTransposeNodes(graph);
   if (transpose_nodes.size() != kExpectedTransposeNodeNum) {
     GELOGI("Transpose node num = %zu, not equal to 1, skip", transpose_nodes.size());
     return ge::SUCCESS;
   }
-  auto transpose_node = transpose_nodes.front();
 
-  // step1: 判断tranpose类型，场景1、3走Transpose保留模板（不改图），场景2走Transpose消除模板（改图）
-  // 场景1： 尾轴转置， 需要UB重排，Transpose节点保留；
-  // 场景2：非尾轴转置，尾轴大于等于512Byte，不需要UB重排，Transpose删除，刷新load/store表示；
-  // 场景3：非尾轴转置，尾轴小于等于512Byte，需要UB重排，Transpose节点保留；
-  bool transpose_need_convert = IsTransposeNeedConvert(graph, transpose_node);
-  if (transpose_need_convert == true) {
-    GE_CHK_STATUS_RET(TransposeConvertProcess(graph, transpose_node), "TransposeConvertProcess failed");
-  }
+  //生成场景1、3的模板，Transpose保留模板（不改图）
   graphs.emplace_back(graph);
+
+  //生成场景2的模板，Transpose消除模板（改图）
+  // 复制图用于生成改图模板
+  ascir::ImplGraph optimized_graph((graph.GetName() + "_group_transpose").c_str());
+  optimized_graph.CopyFrom(graph);
+
+  auto transpose_node = FindTransposeNodes(optimized_graph).front();
+  GE_CHK_STATUS_RET(TransposeConvertProcess(optimized_graph, transpose_node), "TransposeConvertProcess failed");
+  graphs.emplace_back(optimized_graph);
+
+  if (graphs.size() > 1U) {
+    transpose_node = FindTransposeNodes(graphs[0]).front();
+    score_functions.resize(2U);
+    GE_CHK_STATUS_RET(GenerateScoreFuncForUbReorder(graph, transpose_node, score_functions[0]),
+                      "Failed to generate score func");
+  }
   return ge::SUCCESS;
 }
+
+Status TransposeFusionCaseGenerator::GenerateScoreFuncForUbReorder(const ascir::HintGraph &graph,
+                                                                  const ge::AscNodePtr &transpose_node,
+                                                                  std::string &score_func) {
+  return TransposeScoreFunctionGenerator(graph, transpose_node).Generate(score_func);
 }
+
+TransposeScoreFunctionGenerator::TransposeScoreFunctionGenerator(const ascir::HintGraph &graph,
+                                                                 ge::AscNodePtr transpose_node)
+  : graph_(&graph), transpose_node_(std::move(transpose_node)){}
+
+Status TransposeScoreFunctionGenerator::ParseRepeat() {
+  const auto last_idx = transpose_node_->inputs[0].attr.axis.size() - 1;
+  repeat_ = transpose_node_->inputs[0].attr.repeats[last_idx];
+  return ge::SUCCESS;
+}
+
+Status TransposeScoreFunctionGenerator::Generate(std::string &score_func) {
+  GE_CHK_STATUS_RET(ParseRepeat());
+  ss_ << "int32_t CalcScore(const AutofuseTilingData &tiling_data) {" << std::endl;
+  int32_t score = 0;
+
+  GE_CHK_STATUS_RET(GetScoreByExpr(score));
+  GenerateReturnValue(score);
+  score_func = ss_.str();
+  return ge::SUCCESS;
+}
+
+void TransposeScoreFunctionGenerator::GenerateReturnValue(const int32_t score) {
+  ss_ << "  return " << score << ";" << std::endl;
+  ss_ << "}" << std::endl;
+}
+
+Status TransposeScoreFunctionGenerator::GetScoreByExpr(int32_t &score) const {
+  // 使用表达式值获取分数值
+  const auto last_idx = transpose_node_->inputs[0].attr.axis.size() - 1;
+  const auto &input_tail_axis = transpose_node_->inputs[0].attr.axis[last_idx];
+  const auto &output_tail_axis = transpose_node_->outputs[0].attr.axis[last_idx];
+
+  if (input_tail_axis != output_tail_axis) {
+    score = 1;
+    return ge::SUCCESS;
+  }
+  // 非尾轴转置需要根据尾轴大小确定分数
+  int32_t dim = -1;
+  GE_ASSERT_TRUE(repeat_.GetHint(dim), "Failed to get int value, expr = %s", ge::SymbolicUtils::ToString(repeat_));
+  const auto limited_size = transposeNoNeedUBConvertSize / GetSizeByDataType(transpose_node_->inputs[0].attr.dtype);
+  score = dim < limited_size ? 1 : -1;
+  return ge::SUCCESS;
+}
+}  // namespace optimize
