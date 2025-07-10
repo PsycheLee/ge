@@ -24,7 +24,7 @@ constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfo
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
 constexpr const char *kHcclBatchGetName = "HcclBatchGet";
-constexpr const char *kHcclRemapRegistedMemoryName = "HcclRemapRegistedMemory";
+constexpr const char *kHcclRemapRegisteredMemoryName = "HcclRemapRegistedMemory";
 constexpr const char *kHcclRegisterGlobalMemName = "HcclRegisterGlobalMem";
 constexpr const char *kHcclDeregisterGlobalMemName = "HcclDeregisterGlobalMem";
 constexpr const char *kHcclCommBindMemName = "HcclCommBindMem";
@@ -82,9 +82,9 @@ ge::Status HcclAdapter::LoadSo() {
   hccl_batch_get_func_ = reinterpret_cast<HcclBatchGetFunc>(mmDlsym(hetero_so_handle_, kHcclBatchGetName));
   GE_CHECK_NOTNULL(hccl_batch_get_func_, ",failed to get function:%s.", kHcclBatchGetName);
 
-  hccl_remap_registed_memory_func_ = reinterpret_cast<HcclRemapRegistedMemoryFunc>(mmDlsym(hetero_so_handle_,
-      kHcclRemapRegistedMemoryName));
-  GE_CHECK_NOTNULL(hccl_remap_registed_memory_func_, ",failed to get function:%s.", kHcclRemapRegistedMemoryName);
+  hccl_remap_registered_memory_func_ = reinterpret_cast<HcclRemapRegisteredMemoryFunc>(mmDlsym(hetero_so_handle_,
+      kHcclRemapRegisteredMemoryName));
+  GE_CHECK_NOTNULL(hccl_remap_registered_memory_func_, ",failed to get function:%s.", kHcclRemapRegisteredMemoryName);
 
   hccl_comm_prepare_func_ = reinterpret_cast<HcclCommPrepareFunc>(mmDlsym(hetero_so_handle_,
       kHcclCommPrepareName));
@@ -128,7 +128,7 @@ ge::Status HcclAdapter::UnloadSo() {
   hccl_comm_init_cluster_info_mem_func_ = nullptr;
   hccl_comm_destroy_func_ = nullptr;
   hccl_batch_put_func_ = nullptr;
-  hccl_remap_registed_memory_func_ = nullptr;
+  hccl_remap_registered_memory_func_ = nullptr;
   hccl_register_global_mem_func_ = nullptr;
   hccl_deregister_global_mem_func_ = nullptr;
   if (so_handle_ != nullptr) {
@@ -264,11 +264,11 @@ HcclResult HcclAdapter::HcclBatchGet(HcclComm comm,
   return ret;
 }
 
-HcclResult HcclAdapter::HcclRemapRegistedMemory(HcclComm *comm,
-                                                HcclMem *memInfoArray,
-                                                uint64_t commSize,
-                                                uint64_t arraySize) const {
-  auto ret = hccl_remap_registed_memory_func_(comm, memInfoArray, commSize, arraySize);
+HcclResult HcclAdapter::HcclRemapRegisteredMemory(HcclComm *comm,
+                                                  HcclMem *memInfoArray,
+                                                  uint64_t commSize,
+                                                  uint64_t arraySize) const {
+  auto ret = hccl_remap_registered_memory_func_(comm, memInfoArray, commSize, arraySize);
   return ret;
 }
 

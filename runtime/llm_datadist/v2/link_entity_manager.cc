@@ -38,7 +38,7 @@ ge::Status LinkEntityManager::DestroyEntity(uint64_t peer_cluster_id) {
   return ret;
 }
 
-ge::Status LinkEntityManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+ge::Status LinkEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
   std::lock_guard<std::mutex> lock(mutex_);
   std::vector<HcclComm> comms;
   for (const auto &it : entity_map_) {
@@ -54,14 +54,14 @@ ge::Status LinkEntityManager::RemapRegistedMemory(const std::vector<LLMMemInfo> 
     hccl_mems.emplace_back(hccl_mem);
   }
   const auto start = std::chrono::steady_clock::now();
-  auto ret = HcclAdapter::GetInstance().HcclRemapRegistedMemory(&comms[0], &hccl_mems[0],
+  auto ret = HcclAdapter::GetInstance().HcclRemapRegisteredMemory(&comms[0], &hccl_mems[0],
       comms.size(), hccl_mems.size());
   GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
-                         "Failed to invoke HcclRemapRegistedMemory, ret = %d",
+                         "Failed to invoke HcclRemapRegisteredMemory, ret = %d",
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("RemapRegistedMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
+  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
   return ge::SUCCESS;
 }
 

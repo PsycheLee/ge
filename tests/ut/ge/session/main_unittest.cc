@@ -1098,6 +1098,86 @@ TEST_F(UtestMain, MainImplTest_MindSpore_Input_Shape) {
   remove(model_1.c_str());
 }
 
+TEST_F(UtestMain, MainImplTest_MindSpore_Invalid_Input_Shape) {
+  map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  GE_MAKE_GUARD(recover_graph_cfg, [&graph_options](){
+    GetThreadLocalContext().SetGraphOption(graph_options);
+  });
+  GE_MAKE_GUARD(recover_sess_cfg, [&sess_options](){
+    GetThreadLocalContext().SetSessionOption(sess_options);
+  });
+  GE_MAKE_GUARD(recover_global_cfg, [&global_options](){
+    GetThreadLocalContext().SetGlobalOption(global_options);
+  });
+  GE_MAKE_GUARD(recover_context_cfg, [&](){
+    auto &global_options_mutex = GetGlobalOptionsMutex();
+    const std::lock_guard<std::mutex> lock(global_options_mutex);
+    auto &global_options = GetMutableGlobalOptions();
+    global_options.erase("ge.distributed_cluster_build");
+    GetThreadLocalContext().SetGlobalOption(GetMutableGlobalOptions());
+  });
+
+  std::string opp_path = "./opp/";
+  system(("mkdir -p " + opp_path).c_str());
+  setenv(kEnvName, opp_path.c_str(), 1);
+
+  std::string scene_path = opp_path + "scene.info";
+  system(("touch " + scene_path).c_str());
+  system(("echo 'os=linux' > " + scene_path).c_str());
+  system(("echo 'arch=x86_64' >> " + scene_path).c_str());
+
+  system("pwd");
+
+  std::string path_vendors = opp_path + "vendors";
+  std::string path_config = path_vendors + "/config.ini";
+  system(("mkdir -p " + path_vendors).c_str());
+  system(("echo 'load_priority=customize' > " + path_config).c_str());
+
+  std::string inner_x86_proto_path = opp_path + kInner + kOpsProtoPath;
+  system(("mkdir -p " + inner_x86_proto_path).c_str());
+  inner_x86_proto_path += kOpsProto;
+  system(("touch " + inner_x86_proto_path).c_str());
+  system(("echo 'ops proto x86 ' > " + inner_x86_proto_path).c_str());
+
+  std::string inner_x86_tiling_path = opp_path + kInner + kOpMasterPath;
+  system(("mkdir -p " + inner_x86_tiling_path).c_str());
+  inner_x86_tiling_path += kOpMaster;
+  system(("touch " + inner_x86_tiling_path).c_str());
+  system(("echo 'op tiling_x86 ' > " + inner_x86_tiling_path).c_str());
+
+  std::string model_1 = "model1";
+  auto compute_graph = MakeGraph();
+  compute_graph->TopologicalSorting();
+  Graph graph = ge::GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  graph.SaveToFile(model_1.c_str());
+  std::string output_arg = AtcFileFactory::Generatefile1("--output=", "tmp");
+  char *argv_invalid_type[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--model=model1",
+                  "--input_shape=addn1:-1,1",
+                  "--dynamic_batch_size=1,2"
+  };
+  int32_t ret = main_impl(sizeof(argv_invalid_type) / sizeof(argv_invalid_type[0]), argv_invalid_type);
+  EXPECT_NE(ret, 0);
+
+  char *argv_invalid_name[] = {"atc",
+                  "--framework=1",
+                  const_cast<char *>(output_arg.c_str()),
+                  "--soc_version=\"Ascend910\"",
+                  "--model=model1",
+                  "--input_shape=data1:-1,1",
+                  "--dynamic_batch_size=1,2"
+  };
+  ret = main_impl(sizeof(argv_invalid_name) / sizeof(argv_invalid_name[0]), argv_invalid_name);
+  EXPECT_NE(ret, 0);
+  AtcFileFactory::RemoveFile(AtcFileFactory::Generatefile1("", "tmp.om").c_str());
+  remove(model_1.c_str());
+}
+
 TEST_F(UtestMain, MainImplTest_single_air_graph_invalid_distribute_param) {
   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();

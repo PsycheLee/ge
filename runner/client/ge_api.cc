@@ -94,6 +94,13 @@ ge::Status InitProfiling(const std::map<std::string, std::string> &options) {
   return ge::SUCCESS;
 }
 
+void SetOptionNameMap(const std::map<std::string, std::string> &options) {
+  const auto iter = options.find(ge::OPTION_NAME_MAP);
+  if (iter != options.end()) {
+    (void)ge::GetContext().SetOptionNameMap(iter->second);
+  }
+}
+
 void ShutDownProfiling() {
   GELOGD("Profiling shut down.");
   ge::ProfilingInit::Instance().ShutDownProfiling();
@@ -239,6 +246,8 @@ static Status GEInitializeImpl(const std::map<std::string, std::string> &options
     REPORT_CALL_ERROR("E19999", "Init failed when pass param path_base:%s", path_base.c_str());
     return ret;
   }
+
+  SetOptionNameMap(options);
 
   // 3. check options is valid
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);

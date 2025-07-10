@@ -245,7 +245,7 @@ Status ProxyEventManager::FreeMbuf(int32_t device_id, rtMbufPtr_t mbuf) {
                     "Failed to submit alloc mbuf event.");
   GE_CHK_STATUS_RET(static_cast<uint32_t>(rsp.retCode),
                     "Failed to process alloc mbuf event, ret = %d.", rsp.retCode);
-  GELOGI("FreeMbuf sucess, device_id = %d.", device_id);
+  GELOGI("FreeMbuf success, device_id = %d.", device_id);
   return SUCCESS;
 }
 

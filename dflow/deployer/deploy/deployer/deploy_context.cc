@@ -1267,7 +1267,7 @@ Status DeployContext::InitProcessResource(const deployer::InitProcessResourceReq
                                           deployer::DeployerResponse &response) {
   GE_DISMISSABLE_GUARD(deploy_flowgw, ([&response]() {
                          response.set_error_code(FAILED);
-                         response.set_error_message("Failed to deploy rank table.");
+                         response.set_error_message("Failed to deploy rank table");
                        }));
   GE_CHK_STATUS(MemoryGroupManager::GetInstance().SetRemoteGroupCacheConfig(request.remote_group_cache_alloc_config()),
                 "[Init][ProcessResource] Failed to set remote cache config, config = %s.",

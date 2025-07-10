@@ -2531,8 +2531,8 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
                                                 const int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
-  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
-                         kQueueNeverTimeout, timeout);
+  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
+                         timeout, kQueueNeverTimeout);
   std::vector<uint32_t> msg_indexs(indexes);
   if (msg_indexs.empty()) {
     msg_indexs.resize(output_queue_attrs_.size());
@@ -2543,7 +2543,7 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
     GE_ASSERT_TRUE(index_set.size() == indexes.size(), "Fetch indexes cannot have same element, indexes=%s.",
                    ToString(indexes).c_str());
   }
-  GELOGD("Start to fetch flow msg, timeout=%d, fetch index=%s.", timeout, ToString(msg_indexs).c_str());
+  GELOGD("Start to fetch flow msg, timeout=%dms, fetch index=%s.", timeout, ToString(msg_indexs).c_str());
   size_t end_of_sequence_num = 0UL;
   Status status = SUCCESS;
   ExchangeService::ControlInfo control_info{};
@@ -2580,8 +2580,8 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
                                              DataFlowInfo &info, const int32_t timeout) {
   GE_CHK_STATUS_RET_NOLOG(GetRedeployStatus());
   GE_CHK_BOOL_RET_STATUS(ExecutionRuntime::IsHeterogeneous(), FAILED, "Fetch data is only support Heterogeneous.");
-  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout is invalid, must be >=%d, timeout=%d",
-                         kQueueNeverTimeout, timeout);
+  GE_CHK_BOOL_RET_STATUS(timeout >= kQueueNeverTimeout, FAILED, "timeout:%d is invalid, must be >=%d",
+                         timeout, kQueueNeverTimeout);
   std::vector<uint32_t> fetch_indexs(indexes);
   if (fetch_indexs.empty()) {
     fetch_indexs.resize(output_queue_attrs_.size());
@@ -2592,7 +2592,7 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
     GE_ASSERT_TRUE(index_set.size() == indexes.size(), "Fetch indexes cannot have same element, indexes=%s.",
                    ToString(indexes).c_str());
   }
-  GELOGD("Start to fetch data, timeout=%d, fetch index=%s.", timeout, ToString(fetch_indexs).c_str());
+  GELOGD("Start to fetch data, timeout=%dms, fetch index=%s.", timeout, ToString(fetch_indexs).c_str());
   if (align_attrs_.align_max_cache_num > 0) {
     return AlignFetchData(fetch_indexs, outputs, info, timeout);
   }

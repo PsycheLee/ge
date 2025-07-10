@@ -376,7 +376,7 @@ ge::Status CommLinkManager::QueryRegisterMemStatus(uint64_t comm_id, RegisterMem
   return ret;
 }
 
-ge::Status CommLinkManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+ge::Status CommLinkManager::RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
   std::lock_guard<std::mutex> map_lock(map_mutex_);
   std::vector<HcclComm> comms;
   for (auto &comm_to_status : comm_to_status_) {
@@ -393,14 +393,14 @@ ge::Status CommLinkManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &m
     hccl_mems.emplace_back(hccl_mem);
   }
   const auto start = std::chrono::steady_clock::now();
-  auto ret = HcclAdapter::GetInstance().HcclRemapRegistedMemory(&comms[0], &hccl_mems[0],
+  auto ret = HcclAdapter::GetInstance().HcclRemapRegisteredMemory(&comms[0], &hccl_mems[0],
       comms.size(), hccl_mems.size());
   GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
-                         "Failed to invoke HcclRemapRegistedMemory, ret = %d",
+                         "Failed to invoke HcclRemapRegisteredMemory, ret = %d",
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("RemapRegistedMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
+  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
   return ge::SUCCESS;
 }
 

@@ -596,7 +596,8 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
 }
 
 // 为了做到tensor.GetTensorData().GetAddr()返回地址的可刷新，这里需要做两次8字节对齐，即TensorData首地址对其以及Tensor大小的对齐
-void SuperKernelV2TaskInfo::GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) {
+void SuperKernelV2TaskInfo::GetAddrAlignedGertTensorSize(size_t &io_aligned_offset,
+                                                         size_t &double_aliged_tensor_size) const {
   gert::Tensor tensor;
   tensor.MutableTensorData();
   const size_t raw_addr_offset =

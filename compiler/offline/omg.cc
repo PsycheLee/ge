@@ -82,6 +82,26 @@ static void ParseAtcParms(const std::map<std::string, std::string> &atc_params, 
   }
 }
 
+static domi::Status CheckUserInputShape(const ComputeGraphPtr &graph) {
+  for (auto it : domi::GetContext().user_input_dims) {
+    std::string node_name = it.first;
+    ge::NodePtr node = graph->FindNode(node_name);
+    if (node == nullptr) {
+      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"}, {"input_shape", node_name});
+      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] does not exist in model",
+             node_name.c_str());
+      return PARAM_INVALID;
+    }
+    if (!OpTypeUtils::IsDataNode(node->GetType())) {
+      ErrorManager::GetInstance().ATCReportErrMessage("E10017", {"parameter", "opname"}, {"input_shape", node_name});
+      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] is not a input opname",
+             node_name.c_str());
+      return PARAM_INVALID;
+    }
+  }
+  return SUCCESS;
+}
+
 static domi::Status CheckInputShapeNode(const ComputeGraphPtr &graph, bool is_dynamic_input,
                                         const std::string &input_shape_range, RunMode run_mode) {
   if ((!is_dynamic_input) && (run_mode != RunMode::MODEL_TO_JSON) && input_shape_range.empty()) {
@@ -105,23 +125,8 @@ static domi::Status CheckInputShapeNode(const ComputeGraphPtr &graph, bool is_dy
       }
     }
   }
-  for (auto it : domi::GetContext().user_input_dims) {
-    std::string node_name = it.first;
-    ge::NodePtr node = graph->FindNode(node_name);
-    if (node == nullptr) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10016", {"parameter", "opname"}, {"input_shape", node_name});
-      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] does not exist in model",
-             node_name.c_str());
-      return PARAM_INVALID;
-    }
-    if (!OpTypeUtils::IsDataNode(node->GetType())) {
-      ErrorManager::GetInstance().ATCReportErrMessage("E10017", {"parameter", "opname"}, {"input_shape", node_name});
-      GELOGE(PARAM_INVALID, "[Check][Param]Input parameter[--input_shape]'s opname[%s] is not a input opname",
-             node_name.c_str());
-      return PARAM_INVALID;
-    }
-  }
-  return SUCCESS;
+
+  return CheckUserInputShape(graph);
 }
 
 void AddAttrsForInputNodes(const std::vector<std::string> &adjust_fp16_format_vec,
@@ -690,6 +695,12 @@ static domi::Status CheckOpNameMap(const ComputeGraphPtr &graph, const std::stri
                     GELOGE(PARAM_INVALID, "[Find][NodeType]Invalid parameter for op_name_map.");
                     return PARAM_INVALID;);
   }
+  return SUCCESS;
+}
+
+domi::Status CheckParamForAirInput(ge::Graph &graph) {
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  GE_RETURN_IF_ERROR(CheckUserInputShape(compute_graph));
   return SUCCESS;
 }
 

@@ -25,7 +25,7 @@ class LinkEntityManager : public CommEntityManager {
   ge::Status CreateEntity(const LinkEntityInfo &entity_info, LinkEntityPtr &entity_ptr);
   ge::Status DestroyEntity(uint64_t peer_cluster_id);
   EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) override;
-  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos);
+  ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos);
   size_t GetEntitySize();
   void Dump();
 

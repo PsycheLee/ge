@@ -97,10 +97,10 @@ ge::Status LLMDataDistV3::UnregisterCache(int64_t cache_id) {
   return data_cache_engine_->Unregister(cache_id);
 }
 
-ge::Status LLMDataDistV3::RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+ge::Status LLMDataDistV3::RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) {
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-  GE_CHK_STATUS_RET(link_entity_manager_->RemapRegistedMemory(mem_infos), "RemapRegistedMemory failed.");
+  GE_CHK_STATUS_RET(link_entity_manager_->RemapRegisteredMemory(mem_infos), "RemapRegisteredMemory failed.");
   return ge::SUCCESS;
 }
 

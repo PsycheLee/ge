@@ -833,7 +833,6 @@ TEST_F(AtcCommonSTest, mindspore_model_common) {
   auto path = ModelFactory::GenerateModel_1(true, true);
   std::string model_arg = "--model="+path;
   std::string output_arg = "--output="+om_path;
-
   char *argv[] = {"atc",
                   const_cast<char *>(model_arg.c_str()),
                   const_cast<char *>(output_arg.c_str()),
@@ -849,6 +848,38 @@ TEST_F(AtcCommonSTest, mindspore_model_common) {
   DUMP_GRAPH_WHEN("PreRunBegin")
   auto ret = main_impl(sizeof(argv)/sizeof(argv[0]), argv);
   EXPECT_EQ(ret, 0);
+
+  char *argv_invalid_name[] = {"atc",
+                  const_cast<char *>(model_arg.c_str()),
+                  const_cast<char *>(output_arg.c_str()),
+                  "--framework=1", // FrameworkType
+                  "--out_nodes=relu:0",
+                  "--soc_version=Ascend310",
+                  "--input_format=NCHW",
+                  "--output_type=FP32",
+                  "--status_check=0",
+                  "--host_env_os=linux",
+                  "--host_env_cpu=x86_64",
+                  "--input_shape=data_invalid:1,1",
+  };
+  ret = main_impl(sizeof(argv_invalid_name)/sizeof(argv_invalid_name[0]), argv_invalid_name);
+  EXPECT_NE(ret, 0);
+
+  char *argv_invalid_type[] = {"atc",
+                               const_cast<char *>(model_arg.c_str()),
+                               const_cast<char *>(output_arg.c_str()),
+                               "--framework=1", // FrameworkType
+                               "--out_nodes=relu:0",
+                               "--soc_version=Ascend310",
+                               "--input_format=NCHW",
+                               "--output_type=FP32",
+                               "--status_check=0",
+                               "--host_env_os=linux",
+                               "--host_env_cpu=x86_64",
+                               "--input_shape=relu1:1,1",
+  };
+  ret = main_impl(sizeof(argv_invalid_type)/sizeof(argv_invalid_type[0]), argv_invalid_type);
+  EXPECT_NE(ret, 0);
   ReInitGe(); // the main_impl will call GEFinalize, so re-init after call it
 
   CHECK_GRAPH(PreRunBegin) {

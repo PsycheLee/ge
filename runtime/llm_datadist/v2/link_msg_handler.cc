@@ -231,7 +231,7 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
     GELOGI("Success to process link cluster, local cluster_id:%lu, remote cluster_id:%lu.",
            cluster_id_, peer_exchange_info.cluster_id);
   }
-  GE_CHK_STATUS(ret, "Failed to process peer exchange info, timeout:%d", peer_exchange_info.timeout);
+  GE_CHK_STATUS(ret, "Failed to process peer exchange info, timeout:%d ms", peer_exchange_info.timeout);
   return ret;
 }
 

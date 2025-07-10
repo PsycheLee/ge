@@ -45,7 +45,7 @@ class LLMDataDistV2 : public LLMDataDistBase {
 
   ge::Status RemoveCacheKey(const CacheKey &cache_key) override;
 
-  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) override;
+  ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) override;
 
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {}) override;
 

@@ -47,7 +47,6 @@ ge::Status RegMemManager::RegisterCacheMem(int64_t cache_id,
                                            const CacheDesc &cache_desc,
                                            const std::vector<uintptr_t> &addrs,
                                            int64_t tensor_size) {
-  (void)cache_id;
   if (!cache_desc.remote_accessible) {
     GELOGI("No need to register mem, remote_accessible is false");
     return ge::SUCCESS;
@@ -68,6 +67,8 @@ ge::Status RegMemManager::RegisterCacheMem(int64_t cache_id,
     GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclRegisterGlobalMem, ret = %d",
                            static_cast<int32_t>(ret));
     mem_handles.emplace_back(mem_handle);
+    GELOGI("Register global mem[%p] success, size:%ld, placement:%u, handle:%p, cache_id:%ld",
+           mem_ptr, tensor_size, cache_desc.placement, mem_handle, cache_id);
   }
   std::lock_guard<std::mutex> lock(mutex_);
   cache_id_to_mem_handles_[cache_id] = std::move(mem_handles);
@@ -75,21 +76,22 @@ ge::Status RegMemManager::RegisterCacheMem(int64_t cache_id,
 }
 
 ge::Status RegMemManager::UnregisterCacheMem(int64_t cache_id) {
-  std::vector<void *> unregister_mem_handles;
-  {
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = cache_id_to_mem_handles_.find(cache_id);
-    if (it == cache_id_to_mem_handles_.end()) {
-      GELOGW("Failed to find register cache mem, cache_id = %ld", cache_id);
-      return ge::SUCCESS;
-    }
-    unregister_mem_handles = std::move(it->second);
-    cache_id_to_mem_handles_.erase(it);
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = cache_id_to_mem_handles_.find(cache_id);
+  if (it == cache_id_to_mem_handles_.end()) {
+    GELOGW("Failed to find register cache mem, cache_id = %ld", cache_id);
+    return ge::SUCCESS;
   }
-  for (auto handle : unregister_mem_handles) {
-    HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+
+  for (auto handle : it->second) {
+    auto ret = HcclAdapter::GetInstance().HcclDeregisterGlobalMem(handle);
+    GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED, "Failed to invoke HcclDeregisterGlobalMem, ret = %d",
+                           static_cast<int32_t>(ret));
+    GELOGI("Unregister global mem handle success, handle:%p, cache_id:%ld",
+           handle, cache_id);
   }
-  GELOGI("unregister cache:[%ld] addrs end", cache_id);
+  cache_id_to_mem_handles_.erase(it);
+  GELOGI("Unregister cache:[%ld] addrs end", cache_id);
   return ge::SUCCESS;
 }
 
@@ -99,6 +101,7 @@ vector<void *> RegMemManager::GetAllRegisterMemHandles() {
   for (const auto &it : cache_id_to_mem_handles_) {
     register_mem_handles.insert(register_mem_handles.cend(), it.second.cbegin(), it.second.cend());
   }
+  GELOGI("Get all registered mem handles, size:%zu", register_mem_handles.size());
   return register_mem_handles;
 }
 }  // namespace llm
