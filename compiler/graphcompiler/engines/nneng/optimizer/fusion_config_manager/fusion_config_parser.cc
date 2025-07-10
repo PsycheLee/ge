@@ -151,7 +151,6 @@ bool FusionConfigParser::CheckPassIsWhiteListControl(const std::string &pass_nam
     return false;
   }
   if (support_fusion_pass_vec_.empty()) {
-    FE_LOGD("Cur_soc white list is configured empty, all graph fusion pass force close.");
     return true;
   }
   auto it = std::find(support_fusion_pass_vec_.begin(), support_fusion_pass_vec_.end(), pass_name);
