@@ -1998,9 +1998,10 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   return ge::SUCCESS;
 }
 
-static bool EnableCompareMaskModeOptimize(const std::string &input_dtype) {
+static bool EnableCompareMaskModeOptimize(const std::string &input_dtype, const std::string &compare_mode) {
   std::set<std::string> candidates = {"float", "half", "int32_t"};
-  return candidates.count(input_dtype);
+  std::set<std::string> dtype_supports = {"EQ", "NE", "GT", "LE", "GE"};
+  return candidates.count(input_dtype) || (input_dtype == "int64_t" && dtype_supports.count(compare_mode));
 }
 
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -2058,7 +2059,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
          << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
          << "CMPMODE::" << compare_mode << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
     } else {
-      if (EnableCompareMaskModeOptimize(dtype_name)) {
+      if (EnableCompareMaskModeOptimize(dtype_name, compare_mode)) {
         // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
         size_t input0_strides_size = param.inputs_strides[0].size();
         std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[0].begin(),
