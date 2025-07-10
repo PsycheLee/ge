@@ -50,6 +50,10 @@ bool IsLowToUltraLowPrecision(DataType peer_output_dtype, DataType output_dtype)
   return IsLowPrecisionDataType(peer_output_dtype) && IsUltraLowPrecisionDataType(output_dtype);
 }
 
+bool IsFloatToUltraLowPrecision(DataType peer_output_dtype, DataType output_dtype) {
+  return IsFloatDataType(peer_output_dtype) && IsUltraLowPrecisionDataType(output_dtype);
+}
+
 // 判断输出多引用是不是有store
 bool IsNodeTypeInPeerInNodes(const std::string &node_type, const std::vector<NodePtr> &peer_in_nodes) {
   for (const auto &peer_in_node : peer_in_nodes) {
@@ -63,34 +67,20 @@ bool IsNodeTypeInPeerInNodes(const std::string &node_type, const std::vector<Nod
 // 判断是否需要删除节点
 bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_in_nodes, const NodePtr &peer_out_node,
                           DataType peer_output_dtype, DataType output_dtype) {
-  for (const auto &peer_in_node : peer_in_nodes) {
-    if (peer_in_node->GetType() == kStoreType) {
-      if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
-        GELOGD("Node %s is before Store node, after Load node, do not del it.", node->GetName().c_str());
-        return false;
-      } else if (IsHighPrecisionDataType(output_dtype) && IsFloatDataType(peer_output_dtype)) {
-        GELOGD("Node %s is before Store node, dtype(high precision --> float precision), need del it.", node->GetName().c_str());
-        return true;
-      }
-      GELOGD("Node %s is before Store node, and it's need to change dtype, do not del it.", node->GetName().c_str());
-      return false;
-    }
-  }
-  if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
-    if (IsFloatDataType(output_dtype) && IsHighPrecisionDataType(peer_output_dtype)) {
-      return true;
-    }
-    GELOGD("Node %s is after Load node, and it's need to change dtype, do not del it.", node->GetName().c_str());
-    return false;
-  }
   // 如果此cast实现的是fp32和fp16或者bf16之间的转换，则需要删除
   return IsFloatDataType(output_dtype) && IsFloatDataType(peer_output_dtype);
 }
 
 // 判断是否需要修改节点数据类型
-bool ShouldChangeDataType(const NodePtr &node, const std::vector<NodePtr> &peer_in_nodes, DataType output_dtype) {
+bool ShouldChangeDataType(const NodePtr &node, const std::vector<NodePtr> &peer_in_nodes, DataType peer_output_dtype,
+                          DataType output_dtype) {
   if (IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes)) {
     GELOGI("Node %s is before Store node, do not change dtype.", node->GetName().c_str());
+    return false;
+  }
+  if (IsUltraLowToLowPrecision(peer_output_dtype, output_dtype) &&
+      !asc_adapt::CheckCastDtype(peer_output_dtype, DT_FLOAT)) {
+    GELOGI("Node %s is change INT4/INT8/UINT8 to FLOAT16/BF16, do not change dtype.", node->GetName().c_str());
     return false;
   }
   return (output_dtype == DT_FLOAT16 || output_dtype == DT_BF16);
@@ -120,49 +110,22 @@ Status IsNeedInsertCastBeforeOther(const AscGraph &asc_graph, const NodePtr &oth
   return SUCCESS;
 }
 
-Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &store_node, bool &need_insert) {
+Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &store_node, bool &need_insert,
+                                   bool &is_increase_precision) {
   // 获取前驱节点
   NodePtr peer_out_node;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(store_node, peer_out_node, 0));
-
-  if (peer_out_node->GetType() == kCastType) {
-    GELOGI("node %s %s in graph %s, has cast in front of it, does not need to insert cast", store_node->GetNamePtr(),
-           store_node->GetTypePtr(), asc_graph.GetName().c_str());
-    need_insert = false;
-    return SUCCESS;
-  }
-  // store前面直连load，不做处理
-  if (peer_out_node->GetType() == kLoadType || peer_out_node->GetType() == kGatherType) {
-    GELOGI("node %s %s in graph %s, has load in front of it, does not need to insert cast", store_node->GetNamePtr(),
-           store_node->GetTypePtr(), asc_graph.GetName().c_str());
-    need_insert = false;
-    return SUCCESS;
-  }
-
   GeTensorDescPtr peer_output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
-
   GeTensorDescPtr store_output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(store_node, store_output_tensor_desc));
-
-  // store前序节点datatype不是float（非被改为float 或者 非本身是float），不需要插cast
-  if ((peer_output_tensor_desc->GetDataType() != DT_FLOAT)) {
-    GELOGI(
-        "node %s %s dtype is %s, it has node %s %s dtype is %s in front of it in graph %s, "
-        "does not need to insert cast",
-        store_node->GetNamePtr(), store_node->GetTypePtr(),
-        TypeUtils::DataTypeToSerialString(store_output_tensor_desc->GetDataType()).c_str(), peer_out_node->GetNamePtr(),
-        peer_out_node->GetTypePtr(), TypeUtils::DataTypeToSerialString(peer_output_tensor_desc->GetDataType()).c_str(),
-        store_node->GetName().c_str());
-    need_insert = false;
-    return SUCCESS;
-  }
-
-  // store跟前序节点datatype一样，不需要插cast
-  if ((store_output_tensor_desc->GetDataType() == peer_output_tensor_desc->GetDataType())) {
-    GELOGI("node %s %s dtype is %s in graph %s, does not need to insert cast", store_node->GetNamePtr(),
-           store_node->GetTypePtr(), TypeUtils::DataTypeToSerialString(store_output_tensor_desc->GetDataType()).c_str(),
-           store_node->GetName().c_str());
+  is_increase_precision = IsHighPrecisionDataType(store_output_tensor_desc->GetDataType());
+  // store和前面节点dtype一致，不做处理
+  if (peer_output_tensor_desc->GetDataType() == store_output_tensor_desc->GetDataType()) {
+    GELOGI("node %s %s in graph %s, has same dtype(%s) node in front of it, does not need to insert cast",
+           store_node->GetNamePtr(), store_node->GetTypePtr(),
+           TypeUtils::DataTypeToSerialString(store_output_tensor_desc->GetDataType()).c_str(),
+           asc_graph.GetName().c_str());
     need_insert = false;
     return SUCCESS;
   }
@@ -348,6 +311,24 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   return SUCCESS;
 }
 
+bool IsFloatToUltraLowNeedInsertCast(const NodePtr &peer_out_node, DataType peer_output_dtype, DataType output_dtype) {
+  // 非降精度到INT4、INT8、UINT8跨精度场景返回false
+  if (!IsFloatToUltraLowPrecision(peer_output_dtype, output_dtype)) {
+    return false;
+  }
+  // 支持了跨精度cast返回false
+  if (asc_adapt::CheckCastDtype(DT_FLOAT, output_dtype)) {
+    return false;
+  }
+  // load或者gather或者cast 是fp16或bf16则不需要插cast
+  if (((peer_out_node->GetType() == kLoadType) || (peer_out_node->GetType() == kGatherType) ||
+       (peer_out_node->GetType() == kCastType)) &&
+      (IsLowPrecisionDataType(peer_output_dtype))) {
+    return false;
+  }
+  return true;
+}
+
 Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   // 获取前驱节点
   NodePtr peer_out_node;
@@ -370,25 +351,11 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
     GE_ASSERT_SUCCESS(asc_adapt::DelNode(asc_graph, node));
     return SUCCESS;
   }
-  // 1、判断是否 int4/int8/uint8 升 fp16/bf16，因为当前int4/int8/uint8不支持直接升 fp32，需要在后面插入 fp16/bf16 升 fp32 的cast节点 
-  // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
-  // 3、store前面的升精度cast，不需要插cast处理
-  if (IsUltraLowToLowPrecision(peer_output_dtype, output_dtype) &&
-      !asc_adapt::CheckCastDtype(peer_output_dtype, DT_FLOAT) &&
-      !(IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes))) {
-    GE_ASSERT_SUCCESS(InsertCastToIncreasePrecision(asc_graph, node, true));
-    GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from %s to DT_FLOAT.",
-           node->GetName().c_str(), node->GetType().c_str(),
-           TypeUtils::DataTypeToSerialString(peer_output_dtype).c_str(),
-           TypeUtils::DataTypeToSerialString(output_dtype).c_str(),
-           TypeUtils::DataTypeToSerialString(output_dtype).c_str());
-    return SUCCESS;
-  }
-  // 1、判断是否 fp16/bf16 降 int4/int8/uint8，因为当前fp32不支持直接降 int4/int8/uint8，需要在前面插入 fp32 降 fp16/bf16 的cast节点
-  // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
-  // 3、load后面的降精度cast，不需要插cast处理
-  if (IsLowToUltraLowPrecision(peer_output_dtype, output_dtype) && !asc_adapt::CheckCastDtype(DT_FLOAT, output_dtype) &&
-      (peer_out_node->GetType() != kLoadType) && (peer_out_node->GetType() != kGatherType)) {
+
+  // 1、判断是否 fp16/bf16非load节点(非load节点后续流程会升为p32)或fp32的load 降 int4/int8/uint8，需要在前面插入 fp32 降 fp16/bf16 的cast节点
+  // 2、预留判断是否已支持跨精度cast（fp32不支持直接降 int4/int8/uint8），支持了跨精度则不需要再多插一个cast
+  // 3、降精度cast前面是load或cast，且load或cast是fp16/bf16，不需要插cast处理
+  if (IsFloatToUltraLowNeedInsertCast(peer_out_node, peer_output_dtype, output_dtype)) {
     GE_ASSERT_SUCCESS(InsertCastToDecreasePrecision(asc_graph, node, true));
     GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from DT_FLOAT to %s.",
            node->GetName().c_str(), node->GetType().c_str(),
@@ -399,7 +366,7 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   }
 
   // 判断是否需要修改节点数据类型
-  if (ShouldChangeDataType(node, peer_in_nodes, output_dtype)) {
+  if (ShouldChangeDataType(node, peer_in_nodes, peer_output_dtype, output_dtype)) {
     output_tensor_desc->SetDataType(DT_FLOAT);
     GELOGI("Node %s %s changed dtype from %s to %s.", node->GetName().c_str(), node->GetType().c_str(),
            TypeUtils::DataTypeToSerialString(output_dtype).c_str(),
@@ -541,8 +508,9 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   }
   for (const auto &node : type_to_nodes[kStoreType]) {
     bool is_need_insert_cast = false;
-    GE_ASSERT_SUCCESS(IsNeedInsertCastBeforeStore(asc_graph, node, is_need_insert_cast));
-    GE_ASSERT_SUCCESS(InsertCastToDecreasePrecision(asc_graph, node, is_need_insert_cast));
+    bool is_increase_precision = true;
+    GE_ASSERT_SUCCESS(IsNeedInsertCastBeforeStore(asc_graph, node, is_need_insert_cast, is_increase_precision));
+    GE_ASSERT_SUCCESS(InsertCastBeforeNode(asc_graph, node, is_need_insert_cast, is_increase_precision, {0}));
   }
   // 给ascGraph的节点按照topo id排序，后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
