@@ -30,8 +30,10 @@ ge::Status CommEntityManager::CreateEntity(uint64_t comm_id, uint64_t cluster_id
   GE_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
+  mgr_high_priority_flag_.store(true);
   std::lock_guard<std::mutex> lock(mutex_);
   (void)entity_map_.emplace(entity_id, entity);
+  mgr_high_priority_flag_.store(false);
   entity_ptr = entity;
   return ge::SUCCESS;
 }
@@ -70,6 +72,10 @@ void CommEntityManager::DeleteEntities() {
 }
 
 void CommEntityManager::HandleAllEntities() {
+  if (mgr_high_priority_flag_.load()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
   for (auto it = entity_map_.begin(); it != entity_map_.end();) {
     if ((it->second->GetCurState() == FsmState::FSM_INIT_STATE) ||
         (it->second->GetCurState() == FsmState::FSM_ERROR_STATE)) {
@@ -79,7 +85,6 @@ void CommEntityManager::HandleAllEntities() {
     if (it->second->GetProcessMutex().try_lock()) {
       std::lock_guard<std::mutex> process_lock(it->second->GetProcessMutex(), std::adopt_lock);
       if (it->second->GetCurState() == FsmState::FSM_DESTROYED_STATE) {
-        std::lock_guard<std::mutex> lock(mutex_);
         it = entity_map_.erase(it);
         continue;
       }

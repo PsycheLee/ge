@@ -49,6 +49,7 @@ class CommEntityManager {
   rtContext_t rt_context_{};
   std::atomic_uint64_t entity_id_gen_{1LU};
   CommMemManager *comm_mem_manager_{};
+  std::atomic_bool mgr_high_priority_flag_{false};
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_ENTITY_MANAGER_H_

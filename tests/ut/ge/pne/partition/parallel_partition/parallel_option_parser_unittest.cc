@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"

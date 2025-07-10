@@ -47,7 +47,7 @@
 #include "toolchain/plog.h"
 #include "common/checker.h"
 #include "framework/runtime/subscriber/global_profiler.h"
-#include "pne/model/flow_model_om_loader.h"
+#include "dflow/base/model/flow_model_om_loader.h"
 #include "lib_qos_manager.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
@@ -517,7 +517,7 @@ Session::Session(const std::map<AscendString, AscendString> &options) {
 // session destructor
 Session::~Session() {
   ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
-  GELOGT(TRACE_INIT, "Start to destruct session.");
+  GELOGT(TRACE_INIT, "Start to destroy session.");
   // 0.check init status
   if (!g_ge_initialized) {
     GELOGW("GE is not yet initialized or is finalized.");
@@ -533,17 +533,17 @@ Session::~Session() {
     ret = g_session_manager->DestroySession(session_id);
   } catch (google::protobuf::FatalException &e) {
     (void)e;
-    GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destruct][Session]Failed because get Exception.");
-    REPORT_CALL_ERROR("E19999", "Destruct session failed, get exception");
+    GELOGE(GE_CLI_SESS_DESTROY_FAILED, "[Destructor][Session]Failed: an exception occurred");
+    REPORT_CALL_ERROR("E19999", "Failed to destroy session: an exception occurred");
   }
 
   // check return status, return, update session id if success
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Destruct][Session]Failed, error code:%u.", ret);
-    REPORT_CALL_ERROR("E19999", "Destruct session failed, error code:%u.", ret);
+    GELOGE(ret, "[Destructor][Session]Failed, error code:%u.", ret);
+    REPORT_CALL_ERROR("E19999", "Destroy session failed, error code:%u.", ret);
   }
 
-  GELOGT(TRACE_STOP, "Session Destructor finished");
+  GELOGT(TRACE_STOP, "Session has been successfully destroyed");
 }
 
 // Add Graph

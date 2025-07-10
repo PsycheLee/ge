@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "pne/model/flow_model_deploy_planner.h"
+#include "dflow/compiler/model/flow_model_deploy_planner.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/passes/feature/graph_slicing_pass.h"
 

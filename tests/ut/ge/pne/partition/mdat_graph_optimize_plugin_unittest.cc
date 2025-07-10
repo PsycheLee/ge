@@ -13,7 +13,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/parallel_partition/parallel_option_parser.h"
+#include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "depends/mmpa/src/mmpa_stub.h"

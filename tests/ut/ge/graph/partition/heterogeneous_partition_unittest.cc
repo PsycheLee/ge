@@ -10,13 +10,13 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/heterogeneous_partition/heterogeneous_partitioner.h"
-#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.h"
+#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "local_engine/engine/host_cpu_engine.h"
-#include "pne/manager/process_node_engine_manager.h"
-#include "pne/npu/npu_process_node_engine.h"
-#include "pne/cpu/cpu_process_node_engine.h"
+#include "dflow/base/manager/process_node_engine_manager.h"
+#include "dflow/compiler/npu/npu_process_node_engine.h"
+#include "dflow/compiler/cpu/cpu_process_node_engine.h"
 #include "graph/normal_graph/compute_graph_impl.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/debug/ge_attr_define.h"

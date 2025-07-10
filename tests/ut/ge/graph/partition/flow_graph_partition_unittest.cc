@@ -10,7 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "macro_utils/dt_public_scope.h"
-#include "pne/partition/flow_graph_partition/flow_graph_partitioner.h"
+#include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "ge_running_env/fake_ops_kernel_builder.h"

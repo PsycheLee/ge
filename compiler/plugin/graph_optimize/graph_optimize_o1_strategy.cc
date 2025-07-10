@@ -9,8 +9,8 @@
 
 #include "plugin/graph_optimize/graph_optimize_o1_strategy.h"
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
-#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
-#include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
+#include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "framework/common/debug/log.h"
 namespace ge {
 Status GraphOptimizeO1Strategy::ParallelOptimize(const map<std::string, std::string> &input_info,
