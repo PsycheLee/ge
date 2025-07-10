@@ -363,6 +363,51 @@ TEST_F(UtestGraphMemAssigner, CleanMemInfo_Success_MergeCleanMemInfos) {
   ASSERT_TRUE(mem_vec.front().size == 12800);
 }
 
+TEST_F(UtestGraphMemAssigner, CleanMemInfo_Success_MergeCleanMemInfos_SameOffset) {
+  std::set<CleanMemInfo> info_set;
+  {
+    CleanMemInfo mem;
+    mem.offset = 0;
+    mem.size = 512;
+    info_set.insert(mem);
+  }
+  {
+    CleanMemInfo mem;
+    mem.offset = 0;
+    mem.size = 512;
+    info_set.insert(mem);
+  }
+  {
+    CleanMemInfo mem;
+    mem.offset = 512;
+    mem.size = 512;
+    info_set.insert(mem);
+  }
+  {
+    CleanMemInfo mem;
+    mem.offset = 0;
+    mem.size = 512;
+    info_set.insert(mem);
+  }
+  {
+    CleanMemInfo mem;
+    mem.offset = 0;
+    mem.size = 512;
+    info_set.insert(mem);
+  }
+  {
+    CleanMemInfo mem;
+    mem.offset = 0;
+    mem.size = 1536;
+    info_set.insert(mem);
+  }
+  ASSERT_TRUE(info_set.size() == 3U);
+  GraphMemoryAssigner assigner(nullptr);
+  const auto mem_vec = assigner.MergeCleanMemInfos(info_set, {});
+  ASSERT_TRUE(mem_vec.size() == 1U);
+  ASSERT_TRUE(mem_vec.front().size == 1536);
+}
+
 /*
  * data_1 data_2
  *   |  \  /

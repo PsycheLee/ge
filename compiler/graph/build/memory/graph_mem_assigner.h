@@ -62,7 +62,7 @@ struct CleanMemInfo {
     if (offset != other.offset) {
       return offset < other.offset;
     }
-    return size < other.offset;
+    return size < other.size;
   }
 
   bool CanMerge(const CleanMemInfo &other) const {
