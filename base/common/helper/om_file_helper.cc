@@ -284,7 +284,7 @@ ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_in
 
   uint64_t mem_offset = 0UL;
   if (is_partition_align) {
-    auto table_size = (SizeOfModelPartitionTable(*partition_table));
+    const auto table_size = (SizeOfModelPartitionTable(*partition_table));
     mem_offset = MemSizeAlign(table_size, align_bytes) - table_size;
     GELOGI("cur_ctx_index:%u, raw table size:%u, partition start offset:%u, align bytes:%u",
            cur_ctx_index, table_size, mem_offset, align_bytes);
@@ -298,9 +298,10 @@ ModelPartitionTable *OmFileSaveHelper::GetPartitionTable(const size_t cur_ctx_in
       return nullptr;
     }
 
+    std::string bool_val = is_partition_align ? "true" : "false";
     GELOGD("Partition index:%u, type:%d, size:%lu, offset:%lu, is align:%s, align bytes:%u",
            i, static_cast<int32_t>(partition.type), partition.size, mem_offset,
-           is_partition_align ? "true" : "false", align_bytes);
+           bool_val.c_str(), align_bytes);
 
     if (is_partition_align) {
       mem_offset += MemSizeAlign(partition.size, align_bytes);
