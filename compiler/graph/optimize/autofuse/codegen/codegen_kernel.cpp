@@ -1893,100 +1893,6 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
   return ge::SUCCESS;
 }
 
-Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                    std::string &result) {
-  (void)api_attr;
-  size_t x1_idx = 0;
-  size_t x2_idx = 1;
-  size_t x3_idx = 2;
-  auto x1 = inputs[x1_idx].get();
-  auto x2 = inputs[x2_idx].get();
-  auto x3 = inputs[x3_idx].get();
-  auto y = outputs[0].get();
-
-  GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
-         static_cast<int32_t>(x2.is_constant), static_cast<int32_t>(x2.is_ub_scalar),
-         static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
-  GELOGD("x3, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
-         static_cast<int32_t>(x3.is_constant), static_cast<int32_t>(x3.is_ub_scalar),
-         static_cast<int32_t>(x3.need_gen_get_value_of_ub_scalar));
-
-  // todo 暂不支持非标量且需要广播的场景
-  ApiLoopParams param;
-  std::vector<Tensor> ub_inputs;
-  std::vector<Tensor> ub_outputs;
-  ub_inputs.push_back(x1);
-  if (!x2.is_constant && !x2.need_gen_get_value_of_ub_scalar) {
-    ub_inputs.push_back(x2);
-  }
-  if (!x3.is_constant && !x3.need_gen_get_value_of_ub_scalar) {
-    ub_inputs.push_back(x3);
-  }
-  ub_outputs.push_back(y);
-  bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-  stringstream ss;
-
-  const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  const bool x3_is_scalar_scene = (x3.is_constant) || (x3.is_ub_scalar && x3.need_gen_get_value_of_ub_scalar);
-  // api层面x2 x2 dtype类型一样
-  std::string x2_dtype_name;
-  std::string x3_dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, x2_dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(x2.dtype));
-  GE_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, x3_dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(x3.dtype));
-  GE_ASSERT_TRUE(x2_dtype_name == x3_dtype_name, "x2_dtype_name:%s, x3_dtype_name:%s", x2_dtype_name.c_str(),
-                 x3_dtype_name.c_str());
-  std::string x2_scalar =
-      x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
-  std::string x3_scalar =
-      x3.need_gen_get_value_of_ub_scalar ? ("(" + x3_dtype_name + ")" + x3.ub_scalar_name) : x3.Str();
-  if (param.outer_repeats.size() == 0) {
-    ss << binaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "  // 输出
-       << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";                    // 输入1
-    if (x2_is_scalar_scene) {
-      ss << x2_scalar << ", ";  // 输入2
-    } else {
-      ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
-    }
-    if (x3_is_scalar_scene) {
-      ss << x3_scalar << ", ";  // 输入3
-    } else {
-      ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], ";  // 输入3
-    }
-    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-  } else {
-    std::stringstream ss1;
-    uint32_t index = 0U;
-    std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
-    std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
-    ss1 << binaryname << "(" << y << "[" << output_inner_offset << "], "  // 输出
-        << x1 << "[" << x1_inner_offset << "], ";                         // 输入1
-    if (x2_is_scalar_scene) {
-      ss1 << x2_scalar << ", ";  // 输入2
-    } else {
-      index++;
-      std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
-      ss1 << x2 << "[" << x2_inner_offset << "], ";  // 输入2
-    }
-    if (x3_is_scalar_scene) {
-      ss1 << x3_scalar << ", ";  // 输入3
-    } else {
-      index++;
-      std::string x3_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
-      ss1 << x3 << "[" << x3_inner_offset << "], ";  // 输入3
-    }
-    ss1 << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
-    CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
-  }
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 static bool EnableCompareMaskModeOptimize(const std::string &input_dtype, const std::string &compare_mode) {
   std::set<std::string> candidates = {"float", "half", "int32_t"};
   std::set<std::string> dtype_supports = {"EQ", "NE", "GT", "LE", "GE"};
@@ -2996,8 +2902,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Any::Type, {"Any", NonDichotomyReduceApicall}},
       {All::Type, {"All", NonDichotomyReduceApicall}},
 
-      {Where::Type, {"Where", WhereApicall}},
-      {Select::Type, {"Where", WhereApicall}},
       {RemovePad::Type, {"RemovePad", RemovePadApiCall}},
 
       {Ge::Type, {"GE", CompareApicall}},
@@ -4363,7 +4267,7 @@ bool Kernel::CollectInputDtypesForWorkspace(const ascir::NodeView &node, std::ve
   } else {
     unique_dtypes.insert(node->outputs()[0]->attr.dtype);
   }
-  
+
   GE_ASSERT_TRUE(unique_dtypes.size() == 1U, "%s %s should have uniform dtypes", node->GetNamePtr(), node->GetTypePtr());
   input_dtypes.push_back(*unique_dtypes.begin());
   return true;
@@ -5128,8 +5032,6 @@ REGISTER_API_CALL_INFO(Mean, ApiCall, Mean);
 REGISTER_API_CALL_INFO(Prod, ApiCall, Prod);
 REGISTER_API_CALL_INFO(Any, ApiCall, Any);
 REGISTER_API_CALL_INFO(All, ApiCall, All);
-REGISTER_API_CALL_INFO(Where, ApiCall, Where);
-REGISTER_API_CALL_INFO(Select, ApiCall, Where);
 REGISTER_API_CALL_INFO(Ge, ApiCall, GE);
 REGISTER_API_CALL_INFO(Eq, ApiCall, EQ);
 REGISTER_API_CALL_INFO(Ne, ApiCall, NE);
