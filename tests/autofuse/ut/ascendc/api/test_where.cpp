@@ -306,21 +306,21 @@ class TestApiWhereUT : public testing::Test {
     GmToUb(l_y, param.y, param.y_stride * param.m);
 
     if (param.x2_bcast && param.x3_bcast) {
-      Where<T, float, float, true, true>(l_y, l_x1, l_x2_, l_x3_, param.m, param.size,
+      Where<true, true>(l_y, l_x1, l_x2_, l_x3_, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE * 2);
     } else if (param.x2_bcast) {
-      Where<T, float, T, true, false>(l_y, l_x1, l_x2_, l_x3, param.m, param.size,
+      Where<true, false>(l_y, l_x1, l_x2_, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE);
     } else if (param.x3_bcast) {
-      Where<T, T, float, false, true>(l_y, l_x1, l_x2, l_x3_, param.m, param.size,
+      Where<false, true>(l_y, l_x1, l_x2, l_x3_, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE);
     } else {
-      Where<T, T, T, false, false>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
+      Where<false, false>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, 0);
     }
 
     UbToGm(param.y, l_y, param.y_stride * param.m);
@@ -357,19 +357,19 @@ class TestApiWhereUT : public testing::Test {
     if (param.x2_bcast && param.x3_bcast) {
       Where<true, true>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE * 2);
     } else if (param.x2_bcast) {
       Where<true, false>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE);
     } else if (param.x3_bcast) {
       Where<false, true>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, ONE_BLK_SIZE);
     } else {
       Where<false, false>(l_y, l_x1, l_x2, l_x3, param.m, param.size,
                                    param.y_stride, param.x1_stride,
-                                   param.x2_stride, param.x3_stride, l_tmp);
+                                   param.x2_stride, param.x3_stride, l_tmp, 0);
     }
 
     UbToGm(param.y, l_y, param.y_stride * param.m);
@@ -674,226 +674,216 @@ TEST_F(TestApiWhereUT, Where_int16) {
 // Normal
 // 场景1
 TEST_F(TestApiWhereUT, Where_X2S_X3S_float_normal) {
-  WhereNormalTest<float>(1, ONE_BLK_SIZE / sizeof(float));
-  WhereNormalTest<float>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  WhereNormalTest<float>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  WhereNormalTest<float>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+  WhereNormalTest<float>(1, ONE_BLK_SIZE / sizeof(float), 1, 1);
+  WhereNormalTest<float>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 1);
+  WhereNormalTest<float>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1, 1);
+  WhereNormalTest<float>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1, 1);
 
-  WhereNormalTest<float>(3, ONE_BLK_SIZE / sizeof(float));
-  WhereNormalTest<float>(4, ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  WhereNormalTest<float>(5, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  WhereNormalTest<float>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
-
-  WhereNormalTest<float>(15, ONE_BLK_SIZE / sizeof(float));
-  WhereNormalTest<float>(16, ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  WhereNormalTest<float>(17, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  WhereNormalTest<float>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
-
-  WhereNormalTest<float>(63, ONE_BLK_SIZE / sizeof(float));
-  WhereNormalTest<float>(64, ONE_REPEAT_BYTE_SIZE / sizeof(float));
-  WhereNormalTest<float>(65, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float));
-  WhereNormalTest<float>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float));
+  WhereNormalTest<float>(71, ONE_BLK_SIZE / sizeof(float), 1, 1);
+  WhereNormalTest<float>(71, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 1);
+  WhereNormalTest<float>(71, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1, 1);
+  WhereNormalTest<float>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1, 1);
 }
 TEST_F(TestApiWhereUT, Where_X2S_X3S_half_normal) {
-  WhereNormalTest<half>(1, ONE_BLK_SIZE / sizeof(half));
-  WhereNormalTest<half>(1, ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  WhereNormalTest<half>(1, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half));
-  WhereNormalTest<half>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half));
+  WhereNormalTest<half>(1, ONE_BLK_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(1, ONE_REPEAT_BYTE_SIZE / sizeof(half),1 , 1);
+  WhereNormalTest<half>(1, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 1);
+  WhereNormalTest<half>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 1);
 
-  WhereNormalTest<half>(3, ONE_BLK_SIZE / sizeof(half));
-  WhereNormalTest<half>(4, ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  WhereNormalTest<half>(5, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half));
-  WhereNormalTest<half>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half));
+  WhereNormalTest<half>(3, ONE_BLK_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(4, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(5, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 1);
+  WhereNormalTest<half>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 1);
 
-  WhereNormalTest<half>(15, ONE_BLK_SIZE / sizeof(half));
-  WhereNormalTest<half>(16, ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  WhereNormalTest<half>(17, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half));
-  WhereNormalTest<half>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half));
+  WhereNormalTest<half>(15, ONE_BLK_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(16, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(17, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 1);
+  WhereNormalTest<half>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 1);
 
-  WhereNormalTest<half>(63, ONE_BLK_SIZE / sizeof(half));
-  WhereNormalTest<half>(64, ONE_REPEAT_BYTE_SIZE / sizeof(half));
-  WhereNormalTest<half>(65, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half));
-  WhereNormalTest<half>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half));
+  WhereNormalTest<half>(63, ONE_BLK_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(64, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 1);
+  WhereNormalTest<half>(65, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 1);
+  WhereNormalTest<half>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 1);
 }
 TEST_F(TestApiWhereUT, Where_X2S_X3S_int64_normal) {
-  WhereNormalTest(1, ONE_BLK_SIZE / sizeof(int64_t));
-  WhereNormalTest(1, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t));
-  WhereNormalTest(1, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t));
-  WhereNormalTest(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t));
+  WhereNormalTest(1, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(1, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(1, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 1);
+  WhereNormalTest(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 1);
 
-  WhereNormalTest(3, ONE_BLK_SIZE / sizeof(int64_t));
-  WhereNormalTest(4, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t));
-  WhereNormalTest(5, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t));
-  WhereNormalTest(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t));
+  WhereNormalTest(3, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(4, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(5, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 1);
+  WhereNormalTest(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 1);
 
-  WhereNormalTest(15, ONE_BLK_SIZE / sizeof(int64_t));
-  WhereNormalTest(16, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t));
-  WhereNormalTest(17, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t));
-  WhereNormalTest(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t));
+  WhereNormalTest(15, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(16, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(17, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 1);
+  WhereNormalTest(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 1);
 
-  WhereNormalTest(63, ONE_BLK_SIZE / sizeof(int64_t));
-  WhereNormalTest(64, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t));
-  WhereNormalTest(65, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t));
-  WhereNormalTest(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t));
+  WhereNormalTest(63, ONE_BLK_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(64, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 1);
+  WhereNormalTest(65, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 1);
+  WhereNormalTest(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 1);
 }
 TEST_F(TestApiWhereUT, Where_X2S_X3S_int32_normal) {
-  WhereNormalTest<int32_t>(1, ONE_BLK_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(1, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  WhereNormalTest<int32_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
+  WhereNormalTest<int32_t>(1, ONE_BLK_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(1, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 1);
 
-  WhereNormalTest<int32_t>(3, ONE_BLK_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(5, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  WhereNormalTest<int32_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
+  WhereNormalTest<int32_t>(3, ONE_BLK_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(5, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 1);
 
-  WhereNormalTest<int32_t>(15, ONE_BLK_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(17, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  WhereNormalTest<int32_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
+  WhereNormalTest<int32_t>(15, ONE_BLK_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(17, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 1);
 
-  WhereNormalTest<int32_t>(63, ONE_BLK_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t));
-  WhereNormalTest<int32_t>(65, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t));
-  WhereNormalTest<int32_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t));
+  WhereNormalTest<int32_t>(63, ONE_BLK_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(65, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 1);
+  WhereNormalTest<int32_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 1);
 }
 TEST_F(TestApiWhereUT, Where_X2S_X3S_int16_normal) {
-  WhereNormalTest<int16_t>(1, ONE_BLK_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(1, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
-  WhereNormalTest<int16_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));
+  WhereNormalTest<int16_t>(1, ONE_BLK_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(1, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 1);
 
-  WhereNormalTest<int16_t>(3, ONE_BLK_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(5, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
-  WhereNormalTest<int16_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));
+  WhereNormalTest<int16_t>(3, ONE_BLK_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(4, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(5, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(6, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 1);
 
-  WhereNormalTest<int16_t>(15, ONE_BLK_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(17, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
-  WhereNormalTest<int16_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));
+  WhereNormalTest<int16_t>(15, ONE_BLK_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(16, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(17, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(18, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 1);
 
-  WhereNormalTest<int16_t>(63, ONE_BLK_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t));
-  WhereNormalTest<int16_t>(65, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t));
-  WhereNormalTest<int16_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t));
+  WhereNormalTest<int16_t>(63, ONE_BLK_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(64, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(65, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 1);
+  WhereNormalTest<int16_t>(66, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 1);
 }
 
 // 场景2
 TEST_F(TestApiWhereUT, Where_X2S_float_normal) {
-  WhereNormalTest<float>(1, ONE_BLK_SIZE / sizeof(float), 1);
-  WhereNormalTest<float>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
-  WhereNormalTest<float>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
-  WhereNormalTest<float>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1);
-  WhereNormalTest<float>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1);
-  WhereNormalTest<float>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
+  WhereNormalTest<float>(1, ONE_BLK_SIZE / sizeof(float), 1, 0);
+  WhereNormalTest<float>(1, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
+  WhereNormalTest<float>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
+  WhereNormalTest<float>(1, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1, 0);
+  WhereNormalTest<float>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1, 0);
+  WhereNormalTest<float>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
   WhereNormalTest<float>(1, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                     (ONE_BLK_SIZE - sizeof(float))) /
                        sizeof(float),
-                   1);
+                   1, 0);
 
-  WhereNormalTest<float>(71, ONE_BLK_SIZE / sizeof(float), 1);
-  WhereNormalTest<float>(71, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
-  // WhereNormalTest<float>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
-  WhereNormalTest<float>(71, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1);
-  WhereNormalTest<float>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1);
-  // WhereNormalTest<float>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1);
+  WhereNormalTest<float>(71, ONE_BLK_SIZE / sizeof(float), 1, 0);
+  WhereNormalTest<float>(71, ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
+  // WhereNormalTest<float>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
+  WhereNormalTest<float>(71, (ONE_BLK_SIZE - sizeof(float)) / sizeof(float), 1, 0);
+  WhereNormalTest<float>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(float), 1, 0);
+  // WhereNormalTest<float>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(float), 1, 0);
   // WhereNormalTest<float>(71, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                   (ONE_BLK_SIZE - sizeof(float))) /
   //                      sizeof(float),
-  //                  1);
+  //                  1, 0);
 }
 TEST_F(TestApiWhereUT, Where_X2S_half_normal) {
-  WhereNormalTest<half>(1, ONE_BLK_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(1, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(1, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1);
-  WhereNormalTest<half>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1);
+  WhereNormalTest<half>(1, ONE_BLK_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(1, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(1, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 0);
+  WhereNormalTest<half>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 0);
   WhereNormalTest<half>(1, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                    (ONE_BLK_SIZE - sizeof(half))) /
                       sizeof(half),
-                  1);
+                  1, 0);
 
-  WhereNormalTest<half>(71, ONE_BLK_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(71, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  // WhereNormalTest<half>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(71, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1);
-  // WhereNormalTest<half>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1);
-  WhereNormalTest<half>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1);
+  WhereNormalTest<half>(71, ONE_BLK_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(71, ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  // WhereNormalTest<half>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(71, (ONE_BLK_SIZE - sizeof(half)) / sizeof(half), 1, 0);
+  // WhereNormalTest<half>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, 0);
+  WhereNormalTest<half>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(half), 1, 0);
   // WhereNormalTest<half>(71, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                  (ONE_BLK_SIZE - sizeof(half))) /
   //                     sizeof(half),
-  //                 1);
+  //                 1, 0);
 }
 TEST_F(TestApiWhereUT, Where_X2S_int64_normal) {
-  WhereNormalTest(1, ONE_BLK_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(1, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(1, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1);
-  WhereNormalTest(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1);
+  WhereNormalTest(1, ONE_BLK_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(1, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(1, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 0);
+  WhereNormalTest(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 0);
   WhereNormalTest(1, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                    (ONE_BLK_SIZE - sizeof(int64_t))) /
                       sizeof(int64_t),
-                  1);
+                  1, 0);
 
-  WhereNormalTest(71, ONE_BLK_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(71, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  // WhereNormalTest(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(71, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1);
-  // WhereNormalTest(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1);
-  WhereNormalTest(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1);
+  WhereNormalTest(71, ONE_BLK_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(71, ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  // WhereNormalTest(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(71, (ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), 1, 0);
+  // WhereNormalTest(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), 1, 0);
+  WhereNormalTest(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), 1, 0);
   // WhereNormalTest(71, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                     (ONE_BLK_SIZE - sizeof(int64_t))) /
   //                        sizeof(int64_t),
-  //                    1);
+  //                    1, 0);
 }
 TEST_F(TestApiWhereUT, Where_X2S_int32_normal) {
-  WhereNormalTest<int32_t>(1, ONE_BLK_SIZE / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(1, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
+  WhereNormalTest<int32_t>(1, ONE_BLK_SIZE / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(1, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
   WhereNormalTest<int32_t>(1, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                             (ONE_BLK_SIZE - sizeof(int32_t))) /
                                sizeof(int32_t),
-                           1);
+                           1, 0);
 
-  WhereNormalTest<int32_t>(71, ONE_BLK_SIZE / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
-  // WhereNormalTest<int32_t>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(71, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1);
-  WhereNormalTest<int32_t>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1);
-  // WhereNormalTest<int32_t>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1);
+  WhereNormalTest<int32_t>(71, ONE_BLK_SIZE / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
+  // WhereNormalTest<int32_t>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(71, (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), 1, 0);
+  WhereNormalTest<int32_t>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), 1, 0);
+  // WhereNormalTest<int32_t>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), 1, 0);
   // WhereNormalTest<int32_t>(71, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                     (ONE_BLK_SIZE - sizeof(int32_t))) /
   //                        sizeof(int32_t),
-  //                    1);
+  //                    1, 0);
 }
 TEST_F(TestApiWhereUT, Where_X2S_int16_normal) {
-  WhereNormalTest<int16_t>(1, ONE_BLK_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(1, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1);
+  WhereNormalTest<int16_t>(1, ONE_BLK_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(1, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(1, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(1, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(1, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(1, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 0);
   WhereNormalTest<int16_t>(1, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                             (ONE_BLK_SIZE - sizeof(int16_t))) /
                                sizeof(int16_t),
-                           1);
+                           1, 0);
 
-  WhereNormalTest<int16_t>(71, ONE_BLK_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  // WhereNormalTest<int16_t>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(71, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1);
-  // WhereNormalTest<int16_t>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1);
-  WhereNormalTest<int16_t>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1);
+  WhereNormalTest<int16_t>(71, ONE_BLK_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(71, ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  // WhereNormalTest<int16_t>(71, MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(71, (ONE_BLK_SIZE - sizeof(int16_t)) / sizeof(int16_t), 1, 0);
+  // WhereNormalTest<int16_t>(71, (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int16_t), 1, 0);
+  WhereNormalTest<int16_t>(71, (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int16_t), 1, 0);
   // WhereNormalTest<int16_t>(71, ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
   //                     (ONE_BLK_SIZE - sizeof(int16_t))) /
   //                        sizeof(int16_t),
-  //                    1);
+  //                    1, 0);
 }
 
 // 场景3

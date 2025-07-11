@@ -779,18 +779,24 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<int64_t> &dst,
   }
 }
 
-template <typename T, typename T1, typename T2, bool isBcastSrc0 = false, bool isBcastSrc1 = false>
+template <bool isBcastSrc0 = false, bool isBcastSrc1 = false, typename T, typename T1, typename T2>
 inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::LocalTensor<uint8_t> &mask,
                              const AscendC::LocalTensor<T1> &src0, const AscendC::LocalTensor<T2> &src1,
                              const uint32_t first_axis, const uint32_t last_axis,
-                             const uint32_t output_last_axis_stride, const uint32_t mask_last_axis_stride,
-                             const uint32_t input0_last_axis_stride, const uint32_t input1_last_axis_stride,
-                             AscendC::LocalTensor<uint8_t> &tmp_buf) {
+                             const uint32_t output_last_axis_stride,
+                             const uint32_t mask_last_axis_stride,
+                             const uint32_t input0_last_axis_stride,
+                             const uint32_t input1_last_axis_stride,
+                             AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t used_size) {
   DoSelectParams params;
+  bool is_int64_scene = std::is_same<T, int64_t>::value && std::is_same<T1, int64_t>::value && std::is_same<T, int64_t>::value;
   if constexpr (isBcastSrc0 && isBcastSrc1) {
     // DoSelectParams params;
-    WherePartition2Buffer(tmp_buf, params, 0);
-
+    if (is_int64_scene) { /* int64 */
+      WherePartitionBufferInt64(tmp_buf, params, used_size);
+    } else {
+      WherePartition2Buffer(tmp_buf, params, used_size);
+    }
     // Prepare binary repeat params
     params.rpt_params.src0BlkStride = 0;
     params.rpt_params.src1BlkStride = 0;
@@ -800,8 +806,11 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
     params.src1_select_offset = 0;
   } else if constexpr (isBcastSrc0) {
     // DoSelectParams params;
-    WherePartition2Buffer(tmp_buf, params, 0);
-
+    if (is_int64_scene) { /* int64 */
+      WherePartitionBufferInt64(tmp_buf, params, used_size);
+    } else {
+      WherePartition2Buffer(tmp_buf, params, used_size);
+    }
     params.rpt_params.src0BlkStride = 0;
     params.rpt_params.src1BlkStride = 1;
     params.rpt_params.src0RepStride = 0;
@@ -809,8 +818,11 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
     params.src0_select_offset = 0;
   } else if constexpr (isBcastSrc1) {
     // DoSelectParams params;
-    WherePartition2Buffer(tmp_buf, params, 0);
-
+    if (is_int64_scene) { /* int64 */
+      WherePartitionBufferInt64(tmp_buf, params, used_size);
+    } else {
+      WherePartition2Buffer(tmp_buf, params, used_size);
+    }
     params.rpt_params.src0BlkStride = 1;
     params.rpt_params.src1BlkStride = 0;
     params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
@@ -818,7 +830,11 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
     params.src1_select_offset = 0;
   } else {
     // DoSelectParams params;
-    WherePartition3Buffer(tmp_buf, params, 0);
+    if (is_int64_scene) { /* int64 */
+      WherePartitionBufferInt64(tmp_buf, params, used_size);
+    } else {
+      WherePartition3Buffer(tmp_buf, params, used_size);
+    }
 
     params.rpt_params.src0BlkStride = 1;
     params.rpt_params.src1BlkStride = 1;
@@ -827,54 +843,6 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
   }
   params.rpt_params.dstBlkStride = 1;
   params.rpt_params.dstRepStride = output_last_axis_stride * sizeof(T) / ONE_BLK_SIZE;
-  params.output_stride = output_last_axis_stride;
-  params.mask_stride = mask_last_axis_stride;
-  params.input0_stride = input0_last_axis_stride;
-  params.input1_stride = input1_last_axis_stride;
-  WhereExtend<T, T1, T2>(dst, mask, src0, src1, first_axis, last_axis, params);
-}
-/**
- * int64场景
- */
-template <bool isBcastSrc0 = false, bool isBcastSrc1 = false>
-inline __aicore__ void Where(const AscendC::LocalTensor<int64_t> &dst, const AscendC::LocalTensor<uint8_t> &mask,
-                             const AscendC::LocalTensor<int64_t> &src0, const AscendC::LocalTensor<int64_t> &src1,
-                             const uint32_t first_axis, const uint32_t last_axis,
-                             const uint32_t output_last_axis_stride, const uint32_t mask_last_axis_stride,
-                             const uint32_t input0_last_axis_stride, const uint32_t input1_last_axis_stride,
-                             AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  DoSelectParams params;
-  uint32_t dtype_size = sizeof(int64_t);
-  // DoSelectParams params;
-  WherePartitionBufferInt64(tmp_buf, params, 0);
-  if constexpr (isBcastSrc0 && isBcastSrc1) {
-    // Prepare binary repeat params
-    params.rpt_params.src0BlkStride = 0;
-    params.rpt_params.src1BlkStride = 0;
-    params.rpt_params.src0RepStride = 0;
-    params.rpt_params.src1RepStride = 0;
-    params.src0_select_offset = 0;
-    params.src1_select_offset = 0;
-  } else if constexpr (isBcastSrc0) {
-    params.rpt_params.src0BlkStride = 0;
-    params.rpt_params.src1BlkStride = 1;
-    params.rpt_params.src0RepStride = 0;
-    params.rpt_params.src1RepStride = input1_last_axis_stride * dtype_size / ONE_BLK_SIZE;
-    params.src0_select_offset = 0;
-  } else if constexpr (isBcastSrc1) {
-    params.rpt_params.src0BlkStride = 1;
-    params.rpt_params.src1BlkStride = 0;
-    params.rpt_params.src0RepStride = input0_last_axis_stride * dtype_size / ONE_BLK_SIZE;
-    params.rpt_params.src1RepStride = 0;
-    params.src1_select_offset = 0;
-  } else {
-    params.rpt_params.src0BlkStride = 1;
-    params.rpt_params.src1BlkStride = 1;
-    params.rpt_params.src0RepStride = input0_last_axis_stride * dtype_size / ONE_BLK_SIZE;
-    params.rpt_params.src1RepStride = input1_last_axis_stride * dtype_size / ONE_BLK_SIZE;
-  }
-  params.rpt_params.dstBlkStride = 1;
-  params.rpt_params.dstRepStride = output_last_axis_stride * dtype_size / ONE_BLK_SIZE;
   params.output_stride = output_last_axis_stride;
   params.mask_stride = mask_last_axis_stride;
   params.input0_stride = input0_last_axis_stride;
