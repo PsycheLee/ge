@@ -3806,6 +3806,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       }
 
       std::string call;
+      
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
         bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
@@ -3813,7 +3814,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
                               current_axis.size() > kDoubleTileAxisSize;
         if (is_enable_cache && is_double_tile) {
           ss << "if (" << body.call->enable_cache_with_condition << ") {" << std::endl;
-        } else if (is_enable_cache) {
+        } else if (is_enable_cache && !this->is_graph_has_reduce_node) {
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
       }
@@ -3823,7 +3824,10 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       }
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
-        if (axis.is_split_b && body.call->enable_cache) {
+        bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
+        bool is_double_tile = IsReduceDoubleTile(tiler, tpipe, this->is_graph_has_reduce_node) &&
+                              current_axis.size() > kDoubleTileAxisSize;
+        if (is_enable_cache && (is_double_tile || !this->is_graph_has_reduce_node)) {
           ss << "}" << std::endl;
         }
       }
