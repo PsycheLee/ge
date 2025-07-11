@@ -5007,9 +5007,9 @@ void DavinciModel::Run() {
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
       GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                         stream_sync_timeout_, rt_ret);
-      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%d, ret:%d.", stream_sync_timeout_,
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
       OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
       return;
@@ -6441,7 +6441,7 @@ void DavinciModel::FreeInnerFeatureMapMem() {
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
       GE_LOGE_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-      GELOGW("[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%d, ret:%d.", stream_sync_timeout_, rt_ret);
+      GELOGW("[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_, rt_ret);
       FreeFeatureMapMem();
       return;
     }
@@ -6914,9 +6914,9 @@ Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     is_stream_sync_timeout_ = true;
     GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-    GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%d, ret:%d.", stream_sync_timeout_,
+    GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
             rt_ret);
-    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+    REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                       stream_sync_timeout_, rt_ret);
     return FAILED;
   }
@@ -7058,7 +7058,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     if (is_forbidden_stream_ && is_inner_model_stream_) {
       // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
       const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
-      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %d.", stream_sync_timeout_exe);
+      GELOGD("[NnExecute] Get stream_sync_timeout_exe: %dms.", stream_sync_timeout_exe);
       GetStageTimestampStart(kMdlExecute);
       const rtError_t rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
       GetStageTimestampEnd(kMdlExecute);
@@ -7078,9 +7078,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
       GE_LOGW_IF(rtModelAbort(rt_model_handle_) != RT_ERROR_NONE, "Abort model failed!");
-      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%d, ret:%d.", stream_sync_timeout_,
+      GELOGE(FAILED, "[Invoke][rtStreamSynchronizeWithTimeout] failed, timeout:%dms, ret:%d.", stream_sync_timeout_,
              rt_ret);
-      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%d, ret:%d.",
+      REPORT_CALL_ERROR("E19999", "rtStreamSynchronizeWithTimeout failed, stream synchronize timeout:%dms, ret:%d.",
                         stream_sync_timeout_, rt_ret);
       return FAILED;
     }
