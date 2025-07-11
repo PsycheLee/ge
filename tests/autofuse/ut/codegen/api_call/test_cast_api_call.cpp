@@ -257,7 +257,7 @@ TEST(CodegenKernel, CastApiCallTwoDimension) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CastExtend(local_1[0], local_0[0], t.s0, t.s1, ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s1)))), ((uint32_t)(int32_t)(8 * Ceiling((Rational(1 , 8) * t.s1)))), 4, tmp_buf);\n"
+    "CastExtend(local_1[0], local_0[0], t.s0, t.s1, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s1))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t.s1))))), 4, tmp_buf);\n"
   });
 }
 
@@ -343,7 +343,7 @@ TEST(CodegenKernel, CastApiCallThreeDimension) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "for( int outer_for_0 = 0; outer_for_0 < t.s0; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 8) * t.s2)) * t.s1))], local_0[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)) * t.s1))], t.s1, t.s2, ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), ((uint32_t)(int32_t)(8 * Ceiling((Rational(1 , 8) * t.s2)))), 4, tmp_buf);\n\n}\n"
+    "for( int outer_for_0 = 0; outer_for_0 < t.s0; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 8) * t.s2)) * t.s1)))], local_0[outer_for_0 * (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2)) * t.s1)))], t.s1, t.s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), (ConvertToUint32((8 * Ceiling((Rational(1 , 8) * t.s2))))), 4, tmp_buf);\n\n}\n"
   });
 }
 
@@ -428,7 +428,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   std::string result;
   call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
-    "CastExtend(local_1[0], local_0[0], t.s1, t.s2, ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), 4, tmp_buf);\n"
+    "CastExtend(local_1[0], local_0[0], t.s1, t.s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), 4, tmp_buf);\n"
   });
 }
 
@@ -547,7 +547,7 @@ TEST(CodegenKernel, CastApiCall_WithMaskMode) {
 
     std::string result;
     call.Generate(tpipe, current_axis, result);
-    std::string expect = "CastExtend(local_1[0], local_0[0], t.s1, t.s2, ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2)))), " + max_size + ", tmp_buf);\n";
+    std::string expect = "CastExtend(local_1[0], local_0[0], t.s1, t.s2, (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), (ConvertToUint32((16 * Ceiling((Rational(1 , 16) * t.s2))))), " + max_size + ", tmp_buf);\n";
     EXPECT_EQ(result, expect);
   }
 }

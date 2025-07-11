@@ -34,7 +34,7 @@ TEST_F(TilerTest, Size_ShouldReturnConstExpr_WhenSizeIsConstExpr) {
 TEST_F(TilerTest, Size_ShouldReturnIntCastedConstExpr_WhenSizeIsRational) {
   ascir::SizeExpr size = ge::sym::Rational(3, 2);
   codegen::Tiler tiler;
-  EXPECT_EQ(tiler.Size(size, false), "((uint32_t)(int32_t)Rational(3 , 2))");
+  EXPECT_EQ(tiler.Size(size, false), "(ConvertToUint32(Rational(3 , 2)))");
 }
 
 /**
@@ -56,5 +56,5 @@ TEST_F(TilerTest, ActualSize_ShouldReturnConstExpr_WhenSizeIsConstExpr) {
 TEST_F(TilerTest, ActualSize_ShouldReturnIntCastedConstExpr_WhenSizeIsRational) {
   ascir::SizeExpr size = ge::sym::Rational(3, 2);
   codegen::Tiler tiler;
-  EXPECT_EQ(tiler.ActualSize(size, false), "((uint32_t)(int32_t)Rational(3 , 2))");
+  EXPECT_EQ(tiler.ActualSize(size, false), "(ConvertToUint32(Rational(3 , 2)))");
 }

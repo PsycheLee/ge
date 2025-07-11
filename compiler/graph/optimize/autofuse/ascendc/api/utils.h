@@ -246,4 +246,16 @@ constexpr __aicore__ static inline T AfInfinity() {
   return T();
 }
 
+static constexpr float ROUND_TO_NEAREST_INT_BIAS = 0.5f;
+template<typename T>
+inline __aicore__ uint32_t ConvertToUint32(T value) {
+  if constexpr (std::is_floating_point<T>::value) {
+    // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
+    // 因此参与float计算时，aicore函数中不能直接将float转换为unsigned int，需要转换为int，再转换为unsigned int
+    return static_cast<uint32_t>(static_cast<int32_t>(value + ROUND_TO_NEAREST_INT_BIAS));
+  } else {
+    return static_cast<uint32_t>(value);
+  }
+}
+
 #endif  // __ASCENDC_API_UTILS_H__

@@ -858,7 +858,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenParamHasOnlyOneAxi
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(result, std::string{
       "GatherExtend(local_2, global_0, global_1[z1TB * (z1Tb_size * z1t_size) + z1Tb * z1t_size], "
-      "((uint32_t)(int32_t)s0), local_2_actual_size, tmp_buf);\n"
+      "(ConvertToUint32(s0)), local_2_actual_size, tmp_buf);\n"
   });
 }
 
@@ -977,7 +977,7 @@ TEST(CodegenKernel,  LoadGatherApiCall_WhenAixsIsLastAxisAndParamHasMoreThanOneA
   auto status = call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(result, std::string{
-      "GatherExtend(local_2, global_0[z0z1z2z3 * ((uint32_t)(int32_t)s4)], global_1[z5z6T * z5z6t_size],"
-      " ((uint32_t)(int32_t)s4), local_2_actual_size, tmp_buf);\n"
+      "GatherExtend(local_2, global_0[z0z1z2z3 * (ConvertToUint32(s4))], global_1[z5z6T * z5z6t_size],"
+      " (ConvertToUint32(s4)), local_2_actual_size, tmp_buf);\n"
   });
 }
