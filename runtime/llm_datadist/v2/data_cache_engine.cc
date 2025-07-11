@@ -120,7 +120,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   // in case of entity is erased here, can not delete.
   GE_CHK_BOOL_RET_STATUS((entity->GetCurState() != FsmState::FSM_DESTROYED_STATE), ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", cache_key.prompt_cluster_id);
-  GELOGI("Get lock cost:%ld",
+  GELOGI("Get lock cost:%ld us.",
          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
   TemporaryRtContext with_context(rt_context_);
   GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,

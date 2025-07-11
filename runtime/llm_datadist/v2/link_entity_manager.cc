@@ -61,7 +61,7 @@ ge::Status LinkEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();
   const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
+  GELOGI("RemapRegisteredMemory success, mem info size = %zu, cost = %ld us.", mem_infos.size(), cost);
   return ge::SUCCESS;
 }
 
