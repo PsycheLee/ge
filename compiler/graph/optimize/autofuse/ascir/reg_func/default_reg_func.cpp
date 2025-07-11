@@ -43,15 +43,21 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNod
 Expression GetInputSize(ge::AscNodeInputs &node_inputs)
 {
     uint32_t axis_id = UINT32_MAX;
-    for (auto vec_axis : node_inputs[0].attr.vectorized_axis) {
-        auto pos = std::find(node_inputs[0].attr.axis.begin(), node_inputs[0].attr.axis.end(), vec_axis);
-        GE_ASSERT_TRUE(pos != node_inputs[0].attr.axis.end(), "Incorrect axis ID in vectorized_axis");
-        axis_id = std::min(axis_id, static_cast<uint32_t>(pos - node_inputs[0].attr.axis.begin()));
+    uint32_t input_id;
+    for (int i = 0;i < node_inputs.Size(); i++) {
+      if (node_inputs[i].attr.vectorized_axis.size() != 0) {
+        input_id = i;
+      }
+    }
+    for (auto vec_axis : node_inputs[input_id].attr.vectorized_axis) {
+        auto pos = std::find(node_inputs[input_id].attr.axis.begin(), node_inputs[input_id].attr.axis.end(), vec_axis);
+        GE_ASSERT_TRUE(pos != node_inputs[input_id].attr.axis.end(), "Incorrect axis ID in vectorized_axis");
+        axis_id = std::min(axis_id, static_cast<uint32_t>(pos - node_inputs[input_id].attr.axis.begin()));
     }
     GELOGD("[GetInputSize] axis id is: %u", axis_id);
-    GELOGD("[GetInputSize] inputs[0].repeat is: %s", node_inputs[0].attr.repeats[axis_id].Str().get());
-    GELOGD("[GetInputSize] inputs[0].vectorized stride is: %s", node_inputs[0].attr.vectorized_strides[0].Str().get());
-    Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.vectorized_strides[0];
+    GELOGD("[GetInputSize] inputs[0].repeat is: %s", node_inputs[input_id].attr.repeats[axis_id].Str().get());
+    GELOGD("[GetInputSize] inputs[0].vectorized stride is: %s", node_inputs[input_id].attr.vectorized_strides[0].Str().get());
+    Expression input_size = node_inputs[input_id].attr.repeats[axis_id] * node_inputs[input_id].attr.vectorized_strides[0];
     return input_size;
 }
 
@@ -60,9 +66,15 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge:
     auto node_inputs = node.inputs;
     GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
     auto input_size = GetInputSize(node_inputs);
+    uint32_t input_id;
+    for (int i = 0;i < node_inputs.Size(); i++) {
+      if (node_inputs[i].attr.vectorized_axis.size() != 0) {
+        input_id = i;
+      }
+    }
     GELOGD("Node %s[%s] inputs[0] data type size is: %d", node.GetTypePtr(), node.GetNamePtr(),
-           GetSizeByDataType(node_inputs[0].attr.dtype));
-    Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[0].attr.dtype)) * input_size;
+           GetSizeByDataType(node_inputs[input_id].attr.dtype));
+    Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[input_id].attr.dtype)) * input_size;
     return GetTmpBuffer(total_size);
 }
 
