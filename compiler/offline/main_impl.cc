@@ -1419,11 +1419,6 @@ Status GenerateRootGraphByMultipleGraphs(const std::vector<ComputeGraphPtr> &com
 
 Status GenerateModelByMultipleGraphs(GeGenerator &ge_generator, const std::string &output,
                                      std::map<std::string, std::string> &options) {
-  const std::function<void()> callback = [&ge_generator]() {
-    (void)ge_generator.Finalize();
-    (void)GELib::GetInstance()->Finalize();
-  };
-  GE_MAKE_GUARD(release, callback);
   std::vector<ComputeGraphPtr> compute_graphs;
   std::vector<GeTensor> inputs;
   Graph graph;
@@ -1451,7 +1446,7 @@ Status GenerateModelByMultipleGraphs(GeGenerator &ge_generator, const std::strin
                       "Generate root graph by multiple graphs failed.");
     GE_CHK_STATUS_RET(InitDomiOmgContext(FLAGS_input_shape, FLAGS_input_format, "", is_dynamic_input),
                       "[Init][DomiOmgContext]ATC Generate call InitDomiOmgContext ret fail");
-
+    GE_ASSERT_SUCCESS(CheckParamForAirInput(graph));
     ret = CreateInputsForInferenceAfterCombine(graph, inputs);
     if (ret != SUCCESS) {
       GELOGE(FAILED, "[Create][InputsForInference] failed.");
@@ -1518,8 +1513,6 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
       REPORT_INPUT_ERROR("E10041", std::vector<std::string>({"parameter"}), std::vector<std::string>({FLAGS_model}));
       DOMI_LOGE("Load model from %s failed, please check model file or "
                 "input parameter[--framework] is correct", FLAGS_model.c_str());
-      (void)ge_generator.Finalize();
-      (void)GELib::GetInstance()->Finalize();
       return FAILED;
     }
 
@@ -1527,22 +1520,17 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
 
     GE_CHK_STATUS_EXEC(InitDomiOmgContext(FLAGS_input_shape, FLAGS_input_format, "", is_dynamic_input),
                        GELOGE(FAILED, "[Init][DomiOmgContext]ATC Generate call InitDomiOmgContext ret fail");
-                       (void)ge_generator.Finalize();
-                       (void)GELib::GetInstance()->Finalize();
                        return FAILED);
-
+    GE_ASSERT_SUCCESS(CheckParamForAirInput(graph));
     ret = CreateInputsForInference(graph, inputs);
     if (ret != SUCCESS) {
       GELOGE(FAILED, "[Create][InputsForInference] failed.");
       REPORT_CALL_ERROR("E19999", "CreateInputsForInference failed for input --graph and --inputs.");
-      (void)ge_generator.Finalize();
-      (void)GELib::GetInstance()->Finalize();
       return FAILED;
     }
   } else {
     std::map<std::string, std::string> atc_params;
-        SetAtcParams(atc_params, output);
-
+    SetAtcParams(atc_params, output);
     ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kParser);
     ret = ParseGraph(graph, atc_params, FLAGS_model.c_str(), FLAGS_weight.c_str(),
                      static_cast<domi::FrameworkType>(FLAGS_framework), FLAGS_op_name_map.c_str(), FLAGS_target.c_str(),
@@ -1551,8 +1539,6 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
     ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
     // in ONLY_PRE_CHECK mode, pre-checking report has already saved in ParseGraph
     if (FLAGS_mode == static_cast<int32_t>(RunMode::ONLY_PRE_CHECK)) {
-      (void)ge_generator.Finalize();
-      (void)GELib::GetInstance()->Finalize();
       if (ret != SUCCESS) {
         DOMI_LOGE("ATC precheck fail.");
         return FAILED;
@@ -1563,40 +1549,28 @@ Status GenerateModelBySingleGraph(GeGenerator &ge_generator, const std::string &
     if (ret != SUCCESS) {
       DOMI_LOGE("ATC Parse graph FAILED");
       DOMI_LOGE("ATC Generate execute failed");  // Duplicate log. (for test case
-      (void)ge_generator.Finalize();
-      (void)GELib::GetInstance()->Finalize();
       return FAILED;
     }
     if (SetOutputNodeInfo(graph, FLAGS_output_type) != SUCCESS) {
       DOMI_LOGE("Set output node info fail.");
-      (void)ge_generator.Finalize();
-      (void)GELib::GetInstance()->Finalize();
       return FAILED;
     }
   }
 
   if (SetAttrOptions(graph) != SUCCESS) {
-    (void)ge_generator.Finalize();
-    (void)GELib::GetInstance()->Finalize();
     return FAILED;
   }
 
   GE_CHK_STATUS_EXEC(CallAmctInterface(graph, options),
                      GELOGE(FAILED, "[Call][AmctInterface]ATC Generate call AmctInterface ret fail");
-                     (void)ge_generator.Finalize();
-                     (void)GELib::GetInstance()->Finalize();
                      return FAILED);
   GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   ret = GenerateOfflineModel(ge_generator, graph, output, inputs);
   if (ret != SUCCESS) {
     ErrorManager::GetInstance().ATCReportErrMessage("E10042");
     DOMI_LOGE("GE GenerateOfflineModel execute failed");
-    (void)ge_generator.Finalize();
-    (void)GELib::GetInstance()->Finalize();
     return FAILED;
   }
-  (void)ge_generator.Finalize();
-  (void)GELib::GetInstance()->Finalize();
   return SUCCESS;
 }
 
@@ -1617,6 +1591,11 @@ Status GenerateModel(std::map<std::string, std::string> &options, const std::str
     (void)GELib::GetInstance()->Finalize();
     return FAILED;
   }
+  const std::function<void()> callback = [&ge_generator]() {
+    (void)ge_generator.Finalize();
+    (void)GELib::GetInstance()->Finalize();
+  };
+  GE_MAKE_GUARD(release, callback);
   GE_CHK_STATUS_RET_NOLOG(HcclOfflineOptionBuilder::Instance().Initialize(FLAGS_soc_version, FLAGS_cluster_config));
   if (OfflineModelConfigParser::Instance().IsActive()) {
     GELOGD("Current input is multiple split graphs to generate model.");

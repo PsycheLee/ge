@@ -65,9 +65,11 @@ class LlmCacheManagerSt(unittest.TestCase):
         config = LlmConfig()
         config.device_id = 0
         config.enable_cache_manager = True
+        self.assertEqual(config.enable_cache_manager, True)
         self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), None)
         config.enable_remote_cache_accessible = False
-        self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), None)
+        self.assertEqual(config.enable_remote_cache_accessible, False)
+        self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), "0")
         config.enable_remote_cache_accessible = True
         self.assertEqual(config.gen_options().get('llm.EnableRemoteCacheAccessible'), "1")
 

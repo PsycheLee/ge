@@ -167,7 +167,6 @@ ge::Status MsgHandlerPlugin::DoAccept() {
     GE_CHK_BOOL_RET_STATUS(errno == EWOULDBLOCK, ge::FAILED,
                            "Failed to accept, error msg=%s, errno=%d",
                            strerror(errno), errno);
-    GELOGI("Try accept, msg=%s, errno=%d", strerror(errno), errno);
     return ge::SUCCESS;
   }
 

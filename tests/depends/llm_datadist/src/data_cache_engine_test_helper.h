@@ -42,7 +42,7 @@ class HcclApiStub {
   virtual HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                   rtStream_t stream);
   virtual HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
-                                               uint64_t arraySize);
+                                             uint64_t arraySize);
   virtual HcclResult HcclRegisterGlobalMem(HcclMem *mem, void **memHandle);
 
   virtual HcclResult HcclDeregisterGlobalMem(void *memHandle);

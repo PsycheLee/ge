@@ -40,7 +40,11 @@ graphStatus GetAxisDims(const gert::InferSymbolComputeContext *context, std::vec
   }
   for (size_t i = 0UL; i < axis_symbols->size(); i++) {
     int64_t dim = 0L;
-    GE_ASSERT_TRUE((*axis_symbols)[i].GetConstValue(dim));
+    if (!(*axis_symbols)[i].GetConstValue(dim)) {
+      GELOGW("SymbolicKernel compute unsupported, reason: get %zu input const value failed, node %s[%s].", i,
+             context->GetNodeName(), context->GetNodeType());
+      return UNSUPPORTED;
+    }
     axis_dims.emplace_back(dim);
   }
   return SUCCESS;

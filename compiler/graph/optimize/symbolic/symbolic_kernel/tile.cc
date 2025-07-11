@@ -48,7 +48,11 @@ graphStatus GetMultiplesDims(const gert::InferSymbolComputeContext *context, std
   multiples_dims.clear();
   for (size_t i = 0UL; i < multiples_symbols->size(); i++) {
     int64_t dim = 0L;
-    GE_ASSERT_TRUE((*multiples_symbols)[i].GetConstValue(dim));
+    if (!(*multiples_symbols)[i].GetConstValue(dim)) {
+      GELOGW("SymbolicKernel compute unsupported, reason: get %zu input const value failed, node %s[%s].", i,
+             context->GetNodeName(), context->GetNodeType());
+      return UNSUPPORTED;
+    }
     multiples_dims.emplace_back(dim);
   }
   GELOGD("%s[%s] kernel compute, GetMultiplesDims %s", context->GetNodeName(), context->GetNodeType(),

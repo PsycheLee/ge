@@ -451,7 +451,7 @@ TEST_F(LLMCommLinkManagerUTest, LinkMultipleComm) {
   dlog_setlevel(0, 3, 0);
 }
 
-TEST_F(LLMCommLinkManagerUTest, RemapRegistedMemorySuc) {
+TEST_F(LLMCommLinkManagerUTest, RemapRegisteredMemorySuc) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   LLMDataDistV2 llm_datadist(1U);
   std::map<ge::AscendString, ge::AscendString> options{};
@@ -465,7 +465,7 @@ TEST_F(LLMCommLinkManagerUTest, RemapRegistedMemorySuc) {
   EXPECT_EQ(llm_datadist.Link(cluster_name, cluster2rank, rank_table, comm_id), ge::SUCCESS);
 
   LLMMemInfo mem_info{};
-  EXPECT_EQ(llm_datadist.RemapRegistedMemory({mem_info}), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.RemapRegisteredMemory({mem_info}), ge::SUCCESS);
   llm_datadist.LLMDataDistFinalize();
 }
 }  // namespace llm

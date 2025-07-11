@@ -28,17 +28,20 @@ class LLMDataDistV3 : public LLMDataDistV2 {
     (void) cluster2rank;
     (void) rank_table;
     (void) comm_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status Unlink(uint64_t comm_id) override {
     (void) comm_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status) override {
     (void) comm_id;
     (void) status;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -47,21 +50,25 @@ class LLMDataDistV3 : public LLMDataDistV2 {
     (void) cache_desc;
     (void) cache;
     (void) cache_keys;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status DeallocateCache(int64_t cache_id) override {
     (void) cache_id;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status RemoveCacheKey(const CacheKey &cache_key) override {
     (void) cache_key;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param) override {
     (void) copy_cache_param;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -72,11 +79,13 @@ class LLMDataDistV3 : public LLMDataDistV2 {
     (void) block_size;
     (void) type;
     (void) block_mapping;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
   ge::Status CheckCapacity(const size_t seq_len) override {
     (void) seq_len;
+    GELOGE(ge::UNSUPPORTED, "The feature is not supported.");
     return ge::UNSUPPORTED;
   }
 
@@ -88,7 +97,7 @@ class LLMDataDistV3 : public LLMDataDistV2 {
 
   ge::Status UnregisterCache(int64_t cache_id) override;
 
-  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) override;
+  ge::Status RemapRegisteredMemory(const std::vector<LLMMemInfo> &mem_infos) override;
 
   ge::Status SwitchRole(const std::string &role, const std::map<std::string, std::string> &options) override;
 

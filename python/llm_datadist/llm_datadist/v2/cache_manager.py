@@ -362,8 +362,9 @@ class CacheManager(object):
             cache_id: 待解注册的Cache id
         """
         check_isinstance("cache_id", cache_id, int)
+        check_int64("cache_id", cache_id)
         ret = self._llm_datadist.unregister_cache(cache_id)
-        handle_llm_status(ret, '[unregister_cache]', cache_id)
+        handle_llm_status(ret, '[unregister_cache]', f'cache_id = {cache_id}')
         log.info('[unregister_cache] success, cache_id = %d', cache_id)
 
     def remove_cache_key(self, cache_key: CacheKey) -> None:

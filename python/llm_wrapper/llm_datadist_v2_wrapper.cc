@@ -151,9 +151,9 @@ ge::Status LLMDataDistV2Wrapper::RemoveCacheKey(const CacheKeyTuple &cache_key_t
   return llm_data_dist->RemoveCacheKey(LLMDataDistWrapper::UnpackCacheKey(cache_key_tuple));
 }
 
-ge::Status LLMDataDistV2Wrapper::RemapRegistedMemory(const std::vector<MemInfoTuple> &mem_infos) {
+ge::Status LLMDataDistV2Wrapper::RemapRegisteredMemory(const std::vector<MemInfoTuple> &mem_infos) {
   GE_CHECK_NOTNULL(llm_data_dist);
-  return llm_data_dist->RemapRegistedMemory(LLMDataDistWrapper::UnpackMemInfos(mem_infos));
+  return llm_data_dist->RemapRegisteredMemory(LLMDataDistWrapper::UnpackMemInfos(mem_infos));
 }
 
 ge::Status LLMDataDistV2Wrapper::SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,

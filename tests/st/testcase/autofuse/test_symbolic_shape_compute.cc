@@ -4475,4 +4475,40 @@ TEST_F(SymbolicShapeComputeST, test_gather_const_hostcompute_batch_dim_2_equal_t
   EXPECT_NE(result_value, nullptr);
   EXPECT_EQ(*result_value, expect_symbolic_value);
 }
+
+TEST_F(SymbolicShapeComputeST, test_symbols_value_format_invalid) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "(s0 + s1)", "s0", "3"}).data(), 4), 0);
+  auto shape1 = EsShape(data0, 3);  // DT_INT32
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "2", "s2"}).data(), 3), 0);
+  auto tile = EsTile(shape1, shape1);
+  auto const_node0 = EsCreateGraphInputWithDetails(graph_, 1, "const_node0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(const_node0, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
+
+  std::vector<int64_t> const_data1 = {4};
+  auto const_node1 = EsCreateVectorInt64(graph_, const_data1.data(), 1);
+  ASSERT_EQ(EsSetSymbolShape(const_node1, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
+  std::vector<int64_t> const_data2 = {2};
+  auto const_node2 = EsCreateVectorInt64(graph_, const_data2.data(), 1);
+  ASSERT_EQ(EsSetSymbolShape(const_node2, std::vector<const char *>({"1", "2", "2"}).data(), 3), 0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 2, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"(s0 * s1)", "(s0 + s1)", "s0", "3"}).data(), 4), 0);
+  auto shape2 = EsShape(data1, 3);  // DT_INT32
+  std::vector<int64_t> const_data3 = {-1, 1};
+  auto const_node3 = EsCreateVectorInt64(graph_, const_data3.data(), 2);
+  auto reduce_pro = EsReduceProd(const_node3, shape2, true);
+  auto strided_slice = EsStridedSlice(tile, shape1, const_node1, reduce_pro, 0, 0, 0, 0, 1);
+  ASSERT_EQ(EsSetGraphOutput(strided_slice, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType(REDUCEPROD)->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
+  ASSERT_NE(cg, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto strided_slice_node = cg->FindFirstNodeMatchType(STRIDEDSLICE);
+  ASSERT_NE(strided_slice_node, nullptr);
+  auto strided_slice_op_desc = strided_slice_node->GetOpDesc();
+  auto attr = strided_slice_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr, nullptr);
+}
 }  // namespace ge

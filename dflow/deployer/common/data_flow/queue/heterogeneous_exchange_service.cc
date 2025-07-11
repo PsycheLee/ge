@@ -1042,7 +1042,7 @@ Status HeterogeneousExchangeService::DequeueMbuf(int32_t device_id,
       return SUCCESS;
     }
     if (ret == ACL_ERROR_RT_QUEUE_EMPTY) {
-      GELOGD("[Dequeue][MBuf] failed, queue is empty, device_id = %d, queue_id = %u, left_wait_time = %d",
+      GELOGD("[Dequeue][MBuf] failed, queue is empty, device_id = %d, queue_id = %u, left_wait_time = %dms",
              device_id, queue_id, left_wait_time);
       // -1 means always wait.
       if ((left_wait_time == -1) || (left_wait_time > 0)) {

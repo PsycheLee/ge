@@ -80,8 +80,9 @@ void SetSyncTimeout(std::map<std::string, std::string> &options) {
 }
 
 void SetOptionNameMap(std::map<std::string, std::string> &options) {
-  if (options.find(ge::OPTION_NAME_MAP) != options.end()) {
-    (void)ge::GetContext().SetOptionNameMap(options[ge::OPTION_NAME_MAP]);
+  const auto iter = options.find(ge::OPTION_NAME_MAP);
+  if (iter != options.end()) {
+    (void)ge::GetContext().SetOptionNameMap(iter->second);
   }
 }
 
