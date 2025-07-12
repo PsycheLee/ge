@@ -23,8 +23,7 @@
 namespace att {
 ge::Status GoldenTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  SolverPassManager solver_pass_manager(args_manager,
-                                        args_manager.GetTilingCaseId(),
+  SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId()},
                                         config_.tiling_data_type_name,
                                         config_.open_dt,
                                         config_.training_phase);

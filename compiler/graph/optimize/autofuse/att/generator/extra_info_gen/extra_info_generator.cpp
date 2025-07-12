@@ -503,6 +503,9 @@ std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::strin
 ge::Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition) {
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : model_info_list_) {
+    if (!model_info.sub_case_tag.empty()) {
+      continue;
+    }
     // 轴对应的TilingData相关参数
     type_name_to_definition["CoreParams"] +=
         WriteCoreParamData(model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_data_vars);

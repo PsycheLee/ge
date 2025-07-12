@@ -30,13 +30,17 @@
 
 namespace att
 {
+  struct CaseIdInfo {
+    uint32_t case_id;
+    std::string sub_case_tag = "";
+  };
   class SolverPassManager
   {
   public:
-    SolverPassManager(ArgsManager args_manager, uint32_t case_id, const std::string &type_name,
+    SolverPassManager(ArgsManager args_manager, CaseIdInfo case_id_info, const std::string &type_name,
                     bool open_dt = false, bool training = false)
-        : args_manager_(args_manager), case_id_(case_id), tiling_data_type_(type_name),
-          open_dt_(open_dt), training_(training) {}
+        : args_manager_(args_manager), case_id_(case_id_info.case_id), tiling_data_type_(type_name),
+          open_dt_(open_dt), training_(training), sub_case_tag_(case_id_info.sub_case_tag) {}
     static std::string GenCommonBaseClasses(std::vector<ArgsManager> args_managers, bool open_dt=false);
     std::string GenClassPass();
     std::pair<std::string, std::string> GenFuncPass(bool force_search = false);
@@ -113,6 +117,7 @@ namespace att
 
     ArgsManager args_manager_;
     uint32_t case_id_;
+    std::string sub_case_tag_;
     std::string tiling_data_type_;
     bool open_dt_{false};
     bool training_{false};

@@ -1434,13 +1434,16 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    tiling_func_.AddLine("TilingCaseImplPtr GetTilingImplPtr(uint32_t tilingCaseId, uint32_t corenum) {");
    tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = nullptr;");
    for (const auto &model_info : tiling_model_info_) {
+     if (!model_info.sub_case_tag.empty()) {
+       continue;
+     }
      std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
      if (idx++ == 0) {
        tiling_func_.AddLine("  if (tilingCaseId == " + tiling_id_str + "u) {");
      } else {
        tiling_func_.AddLine("  } else if (tilingCaseId == " + tiling_id_str + "u) {");
      }
-     tiling_func_.AddLine("    tilingCaseImplPtr = std::make_shared<TilingCase" + tiling_id_str + "Impl>(corenum);");
+     tiling_func_.AddLine("    tilingCaseImplPtr = std::make_shared<TilingCase" + model_info.sub_case_tag + tiling_id_str + "Impl>(corenum);");
    }
    tiling_func_.AddLine("  }");
    tiling_func_.AddLine("  return tilingCaseImplPtr;");
@@ -1840,9 +1843,9 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
    GE_ASSERT_SUCCESS(GenVariableAnnotation(args_manager));
-   tiling_func_.AddLine("class TilingCase" + tiling_id + "Impl : public TilingCaseImpl {");
+   tiling_func_.AddLine("class TilingCase" + model_info.sub_case_tag + tiling_id + "Impl : public TilingCaseImpl {");
    tiling_func_.AddLine(" public:");
-   tiling_func_.AddLine("  TilingCase" + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
+   tiling_func_.AddLine("  TilingCase" + model_info.sub_case_tag + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
    if (config_.with_tiling_ctx) {
      GE_ASSERT_SUCCESS(GenCheckParams(model_info), "Generate check params failed.");
    }
@@ -2211,10 +2214,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
    for (const auto &model_info : tiling_model_info_) {
      std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
-     tiling_func_.AddLine("    TilingCase" + std::to_string(model_info.tiling_case_id) +
-                          "Impl case" + std::to_string(model_info.tiling_case_id) + "(corenum);");
-     tiling_func_.AddLine("    tilingCaseImplPtr = &case" + std::to_string(model_info.tiling_case_id) + ";");
-     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + tiling_id_str +
+     tiling_func_.AddLine("    TilingCase" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) +
+                          "Impl case" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) + "(corenum);");
+     tiling_func_.AddLine("    tilingCaseImplPtr = &case" + model_info.sub_case_tag + std::to_string(model_info.tiling_case_id) + ";");
+     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + model_info.sub_case_tag + tiling_id_str +
                           ".\");");
      if (config_.with_tiling_ctx) {
        tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, ub_ratio, tmp_tiling, tiling_data"
@@ -2223,7 +2226,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
        tiling_func_.AddLine(
            "    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, ub_ratio, tmp_tiling, tiling_data, " + tiling_id_str + "u) || ret);");
      }
-     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
+     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId " + model_info.sub_case_tag + tiling_id_str + ".\");");
      tiling_func_.AddLine("    tilingCaseImplPtr->~TilingCaseImpl();");
    }
    tiling_func_.AddLine("    if (ret) {");
@@ -2250,7 +2253,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
   
   for (const auto &model_info : tiling_model_info_) {
-      tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase" + 
+      tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase" + model_info.sub_case_tag +
                           std::to_string(model_info.tiling_case_id) + "Impl));");
   }
   
@@ -2267,11 +2270,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  ge::Status TilingCodeGenImpl::GenPGOTilingCase(const ModelInfo& model_info) {
   std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
   
-  tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + 
+  tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + model_info.sub_case_tag +
                       tiling_id_str + "Impl(corenum);");
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + 
-                      tiling_id_str + ".\");");
-  tiling_func_.AddLine("    float costCase" + tiling_id_str + " = 0;");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " +
+                       model_info.sub_case_tag + tiling_id_str + ".\");");
   tiling_func_.AddLine("    autofuse_tiling_data_tmp = *autofuseTilingData;");
   
   if (!is_uniq_group_) {
@@ -2292,8 +2294,8 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
                           GenLaunchLikeInputOutputDef(false) + "stream, workspaceSize, block_dim_vec) || ret);");
   }
   
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId " + 
-                      tiling_id_str + ".\");");
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId " +
+                       model_info.sub_case_tag + tiling_id_str + ".\");");
   tiling_func_.AddLine("    tilingCaseImplPtr->~TilingCaseImpl();");
   
   return ge::SUCCESS;
@@ -2535,6 +2537,9 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    std::set<std::string> fixed_var_name;
    std::set<size_t> tiling_keys;
    for (const auto &model_info : tiling_model_info_) {
+     if (!model_info.sub_case_tag.empty()) {
+       continue;
+     }
      tiling_keys.insert(model_info.schedule_group_ident.asc_graph_id);
    }
    for (const size_t tiling_key : tiling_keys) {

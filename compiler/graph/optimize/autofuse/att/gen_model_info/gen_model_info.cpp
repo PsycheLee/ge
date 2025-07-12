@@ -237,6 +237,14 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
   }
 }
 
+void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &model_info,
+                    std::vector<AttAxisPtr> &tiling_R_arg_list) {
+  ModelInfo model_info_tiling_R = model_info;
+  model_info_tiling_R.arg_list = tiling_R_arg_list;
+  model_info_tiling_R.sub_case_tag = "R";
+  model_info_list.emplace_back(model_info_tiling_R);
+}
+
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                              const std::map<std::string, std::string> &options) {
   GE_ASSERT_SUCCESS(CheckKeyValid(graph_list));
@@ -245,13 +253,14 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
+    std::vector<AttAxisPtr> tiling_R_arg_list;
     TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
     GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
     GetThreadLocalContext().SetOption(options);
     GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
       ArgListReorder arg_list_reorder(tuning_space);
-      GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list), "Sort arg list failed.");
+      GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), "Sort arg list failed.");
     }
     if (options.find(kDumpDebugInfo) != options.end()) {
       SketchGenerator sketch_gen(graph, tuning_space);
@@ -273,6 +282,9 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
       ApiTilingParams params{graph, tiling_data_type, type};
       GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
                         "Generate api tiling info failed.");
+    }
+    if (!tiling_R_arg_list.empty()) {
+      ProcessTilingR(model_info_list, model_info, tiling_R_arg_list);
     }
     model_info_list.emplace_back(model_info);
     tiling_key++;

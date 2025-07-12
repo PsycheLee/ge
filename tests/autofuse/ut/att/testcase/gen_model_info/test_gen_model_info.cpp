@@ -406,6 +406,39 @@ Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
+Status BuildTilingRudeceAscendGraph(ge::AscGraph &graph) {
+  auto R = ge::Symbol("R");
+  auto A = ge::Symbol("A");
+  auto r = graph.CreateAxis("r", R);
+  auto a = graph.CreateAxis("a", A);
+  auto [rT, rt] = graph.TileSplit(r.id);
+  auto [rTB, rTb] = graph.BlockSplit(rT->id);
+  auto [aT, at] = graph.TileSplit(a.id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {r, a});
+  LOOP(*rT) {
+    LOOP(*rTB) {
+      LOOP(*rTb) {
+        LOOP(*aT) {
+          auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+          auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+          (*broadcast.repeats)[2] = ge::Symbol(100);  // rTb
+          (*broadcast.strides)[2] = ge::Symbol(100);
+          (*broadcast.repeats)[3] = ge::Symbol(1);  // rt
+          (*broadcast.strides)[3] = ge::Symbol(0);
+          (*broadcast.repeats)[4] = ge::Symbol(200);  // at
+          (*broadcast.strides)[4] = ge::Symbol(200);
+          auto store1 = Store("store1", broadcast);
+          auto output1 = Output("output1", store1);
+        }
+      }
+    }
+  }
+  auto broadcast1 = graph.FindNode("broadcast");
+  GE_ASSERT_NOTNULL(broadcast1);
+  broadcast1->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
 Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
   auto ND = ge::Symbol("ND");
   auto nd = graph.CreateAxis("nd", ND);
@@ -815,6 +848,52 @@ TEST_F(TestGenModelInfo, gen_schedule_group_cache_success)
   EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_func), true);
   // TTODO 当前仅检查是否有生成使能cache后的字符串，后续需要增加端到端验证用例
   EXPECT_NE(tiling_func.find("SaveCache(input_shapes, tmp_tiling, *cache)"), std::string::npos);
+}
+
+TEST_F(TestGenModelInfo, gen_schedule_group_reduce_tile_r)
+{
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildTilingRudeceAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::FusedScheduledResult fused_schedule_result;
+  std::vector<ascir::ScheduledResult> scheduled_results;
+  fused_schedule_result.fused_graph_name = "FlashSoftmax";
+  for (int i = 0; i < 2; ++i) {
+    ascir::ScheduleGroup schedule_group;
+    schedule_group.impl_graphs.emplace_back(graph_normal);
+    ascir::ScheduledResult scheduled_result;
+    scheduled_result.schedule_groups.emplace_back(schedule_group);
+    scheduled_results.emplace_back(scheduled_result);
+  }
+  fused_schedule_result.node_idx_to_scheduled_results.emplace_back(scheduled_results);
+  std::string tiling_func;
+  std::ofstream oss;
+  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
+  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  FusedParsedScheduleResult all_model_infos;
+  GetModelInfoMap(fused_schedule_result, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode("FlashSoftmax", all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("FlashSoftmax_tiling_data.h", std::ios::out);
+  oss << tiling_res["graph_normalTilingData"];
+  oss.close();
+  EXPECT_EQ(GenTilingImplAutoFuseV3("FlashSoftmax", fused_schedule_result, options, tiling_func), true);
+  EXPECT_NE(tiling_func.find("tilingCaseImplPtr = &caseR1101"), std::string::npos);
 }
 
 TEST_F(TestGenModelInfo, gen_schedule_group_with_var_relation)

@@ -152,6 +152,7 @@ struct ReuseScheduleGroup {
 using ReuseScheduleGroupPtr = std::shared_ptr<ReuseScheduleGroup>;
 struct ModelInfo {
   uint32_t tiling_case_id;
+  std::string sub_case_tag; // Reduce切R，优先切R轴的模板
   Expr workspace_size;  // 用于描述workspace占用
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL

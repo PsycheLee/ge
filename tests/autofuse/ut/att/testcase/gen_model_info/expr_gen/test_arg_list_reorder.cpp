@@ -144,7 +144,8 @@ TEST_F(TestArgListReorder, case0)
   //End Define
 
   ArgListReorder arg_list_reorder(tuning_space_);
-  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list), ge::SUCCESS);
+  std::vector<AttAxisPtr> tiling_R_arg_list;
+  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), ge::SUCCESS);
   std::map<std::string, size_t> arg_id_map;
   for (size_t i=0; i < model_info.arg_list.size(); i++) {
     auto arg = model_info.arg_list[i];
@@ -233,7 +234,8 @@ TEST_F(TestArgListReorder, case1)
   //End Define
 
   ArgListReorder arg_list_reorder(tuning_space_);
-  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list), ge::SUCCESS);
+  std::vector<AttAxisPtr> tiling_R_arg_list;
+  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), ge::SUCCESS);
   std::map<std::string, size_t> arg_id_map;
   for (size_t i=0; i < model_info.arg_list.size(); i++) {
     auto arg = model_info.arg_list[i];
@@ -313,7 +315,8 @@ TEST_F(TestArgListReorder, case2)
   //End Define
 
   ArgListReorder arg_list_reorder(tuning_space_);
-  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list), ge::SUCCESS);
+  std::vector<AttAxisPtr> tiling_R_arg_list;
+  EXPECT_EQ(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), ge::SUCCESS);
   std::map<std::string, size_t> arg_id_map;
   for (size_t i=0; i < model_info.arg_list.size(); i++) {
     auto arg = model_info.arg_list[i];

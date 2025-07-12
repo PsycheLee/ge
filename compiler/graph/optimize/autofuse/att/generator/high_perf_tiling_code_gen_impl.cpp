@@ -79,14 +79,14 @@ ge::Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
 
 ge::Status HighPerfTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
+  SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId()}, config_.tiling_data_type_name);
   tiling_func_.AddLine(solver_pass_manager.GenClassPass());
   return ge::SUCCESS;
 }
 
 ge::Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
+  SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId()}, config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
   GenGetSetTilingImpl(model_info);
   const auto codes = solver_pass_manager.GenFuncPass();
   tiling_func_.AddLine(codes.first);
@@ -116,7 +116,7 @@ ge::Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info)
   uint32_t input_id = 0u;
   ArgsManager args_manager(model_info);
   args_manager.Process(false);
-  SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(),
+  SolverPassManager solver_pass_manager(args_manager, {args_manager.GetTilingCaseId()},
                 config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
   auto input_vars = args_manager.GetInputVars();
   auto hardware_cons = args_manager.GetTotalHardwareCons();

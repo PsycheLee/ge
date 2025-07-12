@@ -81,6 +81,28 @@ bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, cons
   return false;
 }
 
+bool IsReduceAxisBlockSplit(const std::vector<SubAxisPtr> &all_axes, const std::set<std::string> &reduce_axis_ori_axes_set) {
+  for (const auto &axis : all_axes) {
+    if (axis->is_bind_multi_core){
+      GELOGI("axis[%s] bind multi core", axis->name.c_str());
+      for (auto orig_axis : axis->orig_axis_name) {
+        GELOGI("bind multi core axis[%s] has orig_axis: [%s]", axis->name.c_str(), orig_axis.c_str());
+        if (reduce_axis_ori_axes_set.find(orig_axis) != reduce_axis_ori_axes_set.end()) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+void SaveReduceAxisOrig(SubAxis *reduce_axis, std::set<std::string> &reduce_axis_ori_axes_set) {
+  for (SubAxis *ori_axis : reduce_axis->orig_axis) {
+    GELOGI("reduce axis ori set add: [%s]", ori_axis->name.c_str());
+    reduce_axis_ori_axes_set.insert(ori_axis->name);
+  }
+}
+
 // 查找特殊轴，目前仅支持reduce/broadcast和最内轴，后续如果有其余特殊轴在这里扩展
 void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
@@ -89,6 +111,7 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
     }
     const auto &input_tensors = node.inputs;
     const auto &output_tensors = node.outputs;
+    std::set<std::string> reduce_axis_ori_axes_set;
     for (const auto &tensor : input_tensors) {
       for (size_t i = 0; i < tensor->dim_info.size(); i++) {
         auto dim = tensor->dim_info[i];
@@ -96,6 +119,7 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
         auto stride = tensor->stride[i];
         if (CheckReduce(dim, repeat, stride, output_tensors)) {
           GELOGI("find reduce axis %s from node %s", dim->name.c_str(), node.name.c_str());
+          SaveReduceAxisOrig(dim, reduce_axis_ori_axes_set);
           reduce_map_.insert({dim->name, true});
         }
         if (CheckBroadcast(dim, repeat, stride, output_tensors)) {
@@ -108,6 +132,7 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
         }
       }
     }
+    tiling_R_ = tiling_R_ || IsReduceAxisBlockSplit(tuning_space_->sub_axes, reduce_axis_ori_axes_set);
   }
 }
 
@@ -149,7 +174,7 @@ ge::Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_ax
 // 这里有一个冲突点，z0z1t是reduce轴，z2t是非reduce轴以及最内轴，但是连边的时候优先连的是reduce轴
 // 即z0z1t->z2t, 在连最内轴的group到非最内轴的group的时候，会尝试将z2t->z0z1t，这里似乎冲突，但是图数据结构中
 // 连边操作会判环，如果z0z1t->z2t, z2t->z0z1t会成环，因此不会连z2t->z0z1t，这样也是遵循reduce轴优先级高于最内轴这条原则
-ge::Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
+ge::Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list, bool tiling_R) {
   // 父轴优先连，体现规则1
   GE_ASSERT_SUCCESS(InitArgListPriorityGraph(arg_list), "init arg list graph failed");
   FindSpecialArgs(arg_list);
@@ -176,20 +201,46 @@ ge::Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &a
       non_innermost_dim_arg_names.push_back(arg->name);
     }
   }
-  // reduce>broadcast>innermost_dim，体现规则2，3，4
-  GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), "add edge from reduce to non reduce failed");
-  GE_ASSERT_SUCCESS(AddEdgeGroups(broadcast_arg_names, non_broadcast_arg_names),
-                    "add edge from broadcast to non broadcast failed");
-  GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
-                    "add edge from innermost dim to non innermost dim failed");
+  if (!tiling_R) {
+    // reduce>broadcast>innermost_dim，体现规则2，3，4
+    GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), "add edge from reduce to non reduce failed");
+    GE_ASSERT_SUCCESS(AddEdgeGroups(broadcast_arg_names, non_broadcast_arg_names),
+                      "add edge from broadcast to non broadcast failed");
+    GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
+                      "add edge from innermost dim to non innermost dim failed");
+  } else {
+    // innermost_dim>broadcast>reduce
+    GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
+                      "add edge from innermost dim to non innermost dim failed");
+    GE_ASSERT_SUCCESS(AddEdgeGroups(broadcast_arg_names, non_broadcast_arg_names),
+                      "add edge from broadcast to non broadcast failed");
+    GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), "add edge from reduce to non reduce failed");
+  }
   return ge::SUCCESS;
 }
 
+std::vector<AttAxisPtr> GetNewArgList(const std::vector<size_t> &topo_order, const std::vector<AttAxisPtr> &arg_list) {
+  std::vector<AttAxisPtr> new_arg_list;
+  for (auto &arg_id : topo_order) {
+    if ((arg_id >= 1) && (arg_id <= arg_list.size())) {
+      new_arg_list.emplace_back(arg_list[arg_id - 1]);
+    }
+  }
+  GE_ASSERT_TRUE(new_arg_list.size() == arg_list.size(), "arg list size is not equal after reorder");
+  GELOGI("After reorder, Arglist size is [%zu]", new_arg_list.size());
+  for (size_t i = 0; i < new_arg_list.size(); i++) {
+    auto &arg = new_arg_list[i];
+    GELOGI("arg[%s], id is [%zu]", arg->name.c_str(), i);
+  }
+  return new_arg_list;
+}
+
 // 排序的入口函数
-ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
+ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list, vector<AttAxisPtr> &tiling_R_arg_list) {
   // arg_list为空非法
   GE_ASSERT_TRUE(!arg_list.empty(), "arg list is empty");
-  graph_ = std::make_shared<ArgPriorityGraph>(arg_list.size());
+  graph_ = ge::MakeShared<ArgPriorityGraph>(arg_list.size());
+  GE_ASSERT_NOTNULL(graph_, "Create graph_ failed.");
   GELOGI("Before reorder ArgList:");
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
@@ -199,20 +250,16 @@ ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   // 构建最终优先级连边图
   GE_ASSERT_SUCCESS(BuildArgListPriorityGraph(arg_list), "build arg list graph failed");
   // 拓扑排序返回排序后的结果
-  auto topo_order = graph_->TopologicalSort();
-  std::vector<AttAxisPtr> new_arg_list;
-  for (auto &arg_id : topo_order) {
-    if ((arg_id >= 1) && (arg_id <= arg_list.size())) {
-      new_arg_list.emplace_back(arg_list[arg_id - 1]);
-    }
+  std::vector<AttAxisPtr> new_arg_list = GetNewArgList(graph_->TopologicalSort(), arg_list);
+  if (tiling_R_) {
+    GELOGI("ReduceAxis BlockSplit, another reorder ArgList:");
+    graph_ = ge::MakeShared<ArgPriorityGraph>(arg_list.size());
+    GE_ASSERT_NOTNULL(graph_, "Create graph_ failed.");
+    GE_ASSERT_SUCCESS(BuildArgListPriorityGraph(arg_list, true), "build tiling_R arg list graph failed");
+    std::vector<AttAxisPtr> tiling_R_new_arg_list = GetNewArgList(graph_->TopologicalSort(), arg_list);
+    tiling_R_arg_list = tiling_R_new_arg_list;
   }
-  GE_ASSERT_TRUE(new_arg_list.size() == arg_list.size(), "arg list size is not equal after reorder");
   arg_list = new_arg_list;
-  GELOGI("After reorder ArgList:, Arglist size is [%zu]", new_arg_list.size());
-  for (size_t i = 0; i < arg_list.size(); i++) {
-    auto &arg = arg_list[i];
-    GELOGI("arg[%s], id is [%zu]", arg->name.c_str(), i);
-  }
   return ge::SUCCESS;
 }
 }  // namespace att

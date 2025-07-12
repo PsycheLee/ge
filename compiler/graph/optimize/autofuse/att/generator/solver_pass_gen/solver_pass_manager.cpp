@@ -469,7 +469,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
     arg_prompt_align_map[input_var] = args_manager_.GetVarPromptAlignValue(input_var);
     AddConcatInnerDims(input_var, concat_inner_dims);
   }
-  AxesReorderSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
+  AxesReorderSolverGen solver_gen("case" + sub_case_tag_ + std::to_string(case_id_), tiling_data_type_);
   solver_gen.SetArgAlignMap(arg_align_map);
   solver_gen.SetArgPromptAlignMap(arg_prompt_align_map);
   solver_gen.SetTotalCutCons(args_manager_.GetTotalCutCons());

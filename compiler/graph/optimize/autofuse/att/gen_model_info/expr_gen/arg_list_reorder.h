@@ -25,6 +25,7 @@
 #include "parser/tuning_space.h"
 #include "base/model_info.h"
 #include "axes_priority_reg/axes_priority_reg.h"
+#include "common/util/mem_utils.h"
 
 namespace att {
 // 表征轴优先级的图结构， a->b表示a的优先级高于b
@@ -176,13 +177,12 @@ class ArgListReorder {
  public:
   explicit ArgListReorder(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~ArgListReorder() = default;
-
   // 排序ArgList入口函数
-  ge::Status SortArgList(vector<AttAxisPtr> &arg_list);
+  ge::Status SortArgList(vector<AttAxisPtr> &arg_list, vector<AttAxisPtr> &tiling_R_arg_list);
 
  private:
   // 核心函数保持原名
-  ge::Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
+  ge::Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list, bool tiling_R = false);
   ge::Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
 
   // 变量名改为下划线
@@ -192,6 +192,7 @@ class ArgListReorder {
   std::map<std::string, bool> innermost_dim_map_;
   TuningSpacePtr tuning_space_;
   ArgPriorityGraphPtr graph_;
+  bool tiling_R_ = false;
 
   // 成员函数保持原名
   bool CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride,
