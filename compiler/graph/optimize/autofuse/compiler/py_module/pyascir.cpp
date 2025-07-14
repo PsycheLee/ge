@@ -1266,7 +1266,6 @@ static int OpsModule_init(PyObject *ascir_module) {
       std::pair{"HintComputeGraph", &pyascir::HintComputeGraph::type},
       std::pair{"FusedGraph", &pyascir::FusedGraph::type},
       std::pair{"ShapeInfo", &pyascir::ShapeInfo::type},
-      std::pair{"ScheduleResult", &pyascir::ScheduleResult::type},
   };
   for (auto [name, type] : module_types) {
     if (PyType_Ready(type) < 0) {

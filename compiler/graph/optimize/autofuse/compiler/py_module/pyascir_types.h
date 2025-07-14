@@ -153,26 +153,6 @@ class ShapeInfo {
   static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
 };
 
-class ScheduleResult {
- public:
-  struct Object {
-    PyObject_HEAD
-    ascir::ScheduleResult schedule_result;
-  };
-
-  static PyTypeObject type;
-  static PyMemberDef members[];
-  static PyMethodDef methods[];
-  static PyGetSetDef GetSetters[];
-
-  static PyObject* FromScheduleResult(ascir::ScheduleResult &schedule_result);
-  static void Dealloc(PyObject* self_pyobject);
-  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
-  static int32_t Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* _add_schedule_group(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* _get_schedule_groups(PyObject* self_pyobject);
-};
-
 class FusedScheduledResult {
  public:
   struct Object {

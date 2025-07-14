@@ -809,90 +809,6 @@ PyMethodDef ShapeInfo::methods[] = {{nullptr}};
 PyTypeObject ShapeInfo::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 }  // namespace pyascir
 
-/** ScheduleResult */
-namespace pyascir {
-void ScheduleResult::Dealloc(PyObject *self_pyobject) {
-  Py_TYPE(self_pyobject)->tp_free(self_pyobject);
-}
-
-PyObject *ScheduleResult::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  (void)args;
-  (void)kwargs;
-  auto self = reinterpret_cast<ScheduleResult::Object *>(type->tp_alloc(type, 0));
-  if (self == nullptr) {
-    return nullptr;
-  }
-
-  return reinterpret_cast<PyObject *>(self);
-}
-
-int32_t ScheduleResult::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  (void)self_pyobject;
-  (void)args;
-  (void)kwargs;
-  return 0;
-}
-
-PyMemberDef ScheduleResult::members[] = {{nullptr}};
-
-PyGetSetDef ScheduleResult::GetSetters[] = {
-    {"schedule_groups", reinterpret_cast<getter>(ScheduleResult::_get_schedule_groups), nullptr, "schedule groups"},
-    {nullptr} /* Sentinel */
-};
-
-PyMethodDef ScheduleResult::methods[] = {
-    {"add_schedule_group", reinterpret_cast<PyCFunction>(ScheduleResult::_add_schedule_group),
-     METH_VARARGS | METH_KEYWORDS, nullptr},
-    {nullptr, nullptr, 0, nullptr}};
-
-PyTypeObject ScheduleResult::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
-
-PyObject *ScheduleResult::FromScheduleResult(ascir::ScheduleResult &schedule_result) {
-  auto object = reinterpret_cast<ScheduleResult::Object *>(ScheduleResult::New(&ScheduleResult::type, nullptr, nullptr));
-  if (object == nullptr) {
-    return nullptr;
-  }
-
-  object->schedule_result = std::move(schedule_result);
-  Py_INCREF(object);
-  return reinterpret_cast<PyObject *>(object);
-}
-
-PyObject *ScheduleResult::_add_schedule_group(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  (void)kwargs;
-  PyObject *list_impl_graphs = nullptr;
-  if (PyArg_ParseTuple(args, "O", &list_impl_graphs) == kPythonFail) {
-    return PyErr_Format(PyExc_TypeError, "Expect one arg: a list of impl graphs.");
-  }
-  std::vector<ge::AscGraph> impl_graphs;
-  for (Py_ssize_t i = 0; i < PyList_Size(list_impl_graphs); i++) {
-    auto graph = reinterpret_cast<pyascir::HintGraph::Object *>(PyList_GetItem(list_impl_graphs, i));
-    if (PyObject_IsInstance(reinterpret_cast<PyObject *>(graph), reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonFail) {
-      return PyErr_Format(PyExc_TypeError, "requires a list of impl graphs.");
-    }
-    auto &impl_graph = impl_graphs.emplace_back(graph->graph->GetName().c_str());
-    impl_graph.CopyFrom(*graph->graph);
-  }
-  auto self = reinterpret_cast<ScheduleResult::Object *>(self_pyobject);
-  self->schedule_result.schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
-  Py_RETURN_NONE;
-}
-
-PyObject *ScheduleResult::_get_schedule_groups(PyObject *self_pyobject) {
-  std::vector<ge::AscGraph> impl_graphs;
-  PyObject *list_schedule_group = PyList_New(0);
-  auto self = reinterpret_cast<ScheduleResult::Object *>(self_pyobject);
-  for (auto &schedule_group : self->schedule_result.schedule_groups) {
-    PyObject *list_impl_graphs = PyList_New(0);
-    for (auto &impl_graph : schedule_group.impl_graphs) {
-      PyList_Append(list_impl_graphs, pyascir::HintGraph::FromGraph(&impl_graph));
-    }
-    PyList_Append(list_schedule_group, list_impl_graphs);
-  }
-  return list_schedule_group;
-}
-}  // namespace pyascir
-
 /** FusedScheduledResult */
 namespace pyascir {
 void FusedScheduledResult::Dealloc(PyObject *self_pyobject) {
@@ -1039,18 +955,6 @@ void pyascir_types_type_init() {
   ShapeInfo::type.tp_members = ShapeInfo::members;
   ShapeInfo::type.tp_init = ShapeInfo::Init;
   ShapeInfo::type.tp_new = ShapeInfo::New;
-  // ScheduleResult::type
-  ScheduleResult::type.tp_name = "ScheduleResult";
-  ScheduleResult::type.tp_basicsize = sizeof(ScheduleResult::Object);
-  ScheduleResult::type.tp_itemsize = 0;
-  ScheduleResult::type.tp_dealloc = ScheduleResult::Dealloc;
-  ScheduleResult::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  ScheduleResult::type.tp_doc = "ScheduleResult object";
-  ScheduleResult::type.tp_methods = ScheduleResult::methods;
-  ScheduleResult::type.tp_members = ScheduleResult::members;
-  ScheduleResult::type.tp_getset = ScheduleResult::GetSetters;
-  ScheduleResult::type.tp_init = ScheduleResult::Init;
-  ScheduleResult::type.tp_new = ScheduleResult::New;
   // FusedScheduledResult::type
   FusedScheduledResult::type.tp_name = "FusedScheduledResult";
   FusedScheduledResult::type.tp_basicsize = sizeof(FusedScheduledResult::Object);
