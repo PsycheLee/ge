@@ -2093,6 +2093,42 @@ bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::Node *node) {
   return true;
 }
 
+// 更新父节点的offset
+Status GraphMemoryAssigner::UpdateParentNodeOutputOffset(const ge::NodePtr &node,
+                                                         int64_t output_index, int64_t offset) {
+  if (GetMemAssignerPtr() == nullptr) {
+    return SUCCESS;
+  }
+  NodeIndexIO node_index_io{node, output_index, kOut};
+  const auto &anchor_str = node_index_io.ToString();
+  const auto symbol_anchor_iter = GetMemAssignerPtr()->anchor_to_symbol_.find(anchor_str);
+  GE_ASSERT_TRUE(symbol_anchor_iter != GetMemAssignerPtr()->anchor_to_symbol_.end(), "can not find symbol by anchor %s",
+                 anchor_str.c_str());
+
+  const auto &anchor_iter =
+      GetMemAssignerPtr()->symbol_to_anchors_.find(symbol_anchor_iter->second);
+  GE_ASSERT_TRUE(anchor_iter != GetMemAssignerPtr()->symbol_to_anchors_.end(), "can not find anchor by symbol %s",
+                 symbol_anchor_iter->second.c_str());
+  for (const auto &anchor : anchor_iter->second) {
+    auto op_desc = anchor.node_ptr_->GetOpDescBarePtr();
+    if ((anchor.io_type_ != kOut) || (op_desc == nullptr)) {
+      continue;
+    }
+    if (op_desc->GetSubgraphInstanceNames().empty()) {
+      continue;
+    }
+    auto output_offsets = op_desc->GetOutputOffset();
+    if (output_offsets.size() > anchor.index_) {
+      output_offsets[anchor.index_] = offset;
+      op_desc->SetOutputOffset(output_offsets);
+      GELOGI("parent node %s(%s) output[%u] offset is updated to %lld, from node %s out_index %lld",
+             op_desc->GetNamePtr(), op_desc->GetTypePtr(), anchor.index_, offset, node->GetNamePtr(),
+             output_index);
+    }
+  }
+  return SUCCESS;
+}
+
 Status GraphMemoryAssigner::AssignAtomicOutputMemory(
     const ge::NodePtr &node, std::map<int64_t, std::vector<int64_t>> &mem_type_to_offset_end,
     std::map<int64_t, std::vector<int64_t>> &mem_type_to_real_atomic_sizes) {
@@ -2178,6 +2214,7 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
         compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
         output_index, output_list[output_index], op_desc->GetStreamId(), RT_MEMORY_HBM,
         (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
+    GE_ASSERT_SUCCESS(UpdateParentNodeOutputOffset(node, output_index, output_list[output_index]));
     CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(compute_graph_, op_desc, size, kMinLifeTime, kMaxLifeTime);
   }
 

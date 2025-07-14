@@ -4016,6 +4016,45 @@ TEST_F(UtestMemoryAssignerTest, DiffStreamEdgeExcludeData) {
   EXPECT_EQ(offset, 1456128);
 }
 
+/*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data   memset  |
+ *      |               |     |       /(ctl)   |
+ *      |               | atomic_node          |
+ *      |               |     |                |
+ *      |               |  reshape             |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+TEST_F(UtestMemoryAssignerTest, PartitionedCallWithAtomicNode_CheckOffsetSuccess) {
+  auto graph = block_mem_ut::BuildPartitionedCallWithAtomicNode();
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0U;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+
+  auto partitioned_call = graph->FindNode("partitioned_call");
+  NodePtr atomic_node = nullptr;
+  for (auto node : graph->GetAllNodes()) {
+    if (node->GetName() == "atomic_node") {
+      atomic_node = node;
+    }
+  }
+  ASSERT_NE(partitioned_call, nullptr);
+  ASSERT_NE(atomic_node, nullptr);
+  auto partitioned_call_offsets = partitioned_call->GetOpDesc()->GetOutputOffset();
+  auto atomic_node_offsets = atomic_node->GetOpDesc()->GetOutputOffset();
+  ASSERT_FALSE(partitioned_call_offsets.empty());
+  ASSERT_FALSE(atomic_node_offsets.empty());
+  EXPECT_EQ(partitioned_call_offsets.at(0), atomic_node_offsets.at(0));
+}
+
 TEST_F(UtestMemoryAssignerTest, InvalidWorkSpace) {
   DEF_GRAPH(g1) {
       CHAIN(NODE("_arg_0", DATA)
