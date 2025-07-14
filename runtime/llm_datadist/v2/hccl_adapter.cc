@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "llm_datadist/llm_error_codes.h"
 #include "v2/hccl_adapter.h"
 #include "mmpa/mmpa_api.h"
 #include "v2/statistic_manager.h"
@@ -318,5 +319,18 @@ HcclResult HcclAdapter::HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepar
         std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   }
   return ret;
+}
+
+ge::Status HcclUtils::ConvertHcclErrorCode(HcclResult hccl_result, ge::Status default_status) {
+  const static std::map<HcclResult, ge::Status> hccl_to_ge_status = {
+      {HCCL_E_PARA, ge::LLM_PARAM_INVALID},
+      {HCCL_E_TIMEOUT, ge::LLM_TIMEOUT},
+      {HCCL_E_NOT_SUPPORT, ge::UNSUPPORTED},
+  };
+  const auto &it = hccl_to_ge_status.find(hccl_result);
+  if (it != hccl_to_ge_status.cend()) {
+    return it->second;
+  }
+  return default_status;
 }
 }  // namespace llm

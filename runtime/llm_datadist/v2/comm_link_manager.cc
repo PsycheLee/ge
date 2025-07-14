@@ -113,7 +113,9 @@ ge::Status CommLinkManager::PrepareMemForRank(const EntityPtr &entity, PrepareMe
     GELOGI("HcclRegisterMem start, size:%lu, type:%d.", addr.size, static_cast<int32_t>(addr.type));
     HcclResult ret = HcclAdapter::GetInstance().HcclRegisterMem(req.comm, remote_rank, static_cast<int>(addr.type),
                                                                 addr.addr, addr.size, &mem_desc);
-    GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED, "Call HcclRegisterMem failed, ret:%d",
+    GE_CHK_BOOL_RET_STATUS(ret == HcclResult::HCCL_SUCCESS,
+                           HcclUtils::ConvertHcclErrorCode(ret, ge::LLM_LINK_FAILED),
+                           "Call HcclRegisterMem failed, ret:%d",
                            ret);
     mem_desc_vec.emplace_back(mem_desc);
     GELOGI("HcclRegisterMem suc");

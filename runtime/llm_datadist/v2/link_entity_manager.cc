@@ -15,6 +15,12 @@
 
 namespace llm {
 ge::Status LinkEntityManager::CreateEntity(const LinkEntityInfo &entity_info, LinkEntityPtr &entity_ptr) {
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto &it = entity_map_.find(entity_info.peer_cluster_id);
+    GE_CHK_BOOL_RET_STATUS(it == entity_map_.cend(), ge::LLM_ALREADY_LINK,
+                           "Link already exists, peer cluster id:%lu", entity_info.peer_cluster_id);
+  }
   LinkEntityPtr entity = ge::MakeShared<LinkEntity>(entity_info);
   GE_CHECK_NOTNULL(entity);
   GE_CHK_STATUS_RET(entity->Initialize());

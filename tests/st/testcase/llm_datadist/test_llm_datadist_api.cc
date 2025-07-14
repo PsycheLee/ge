@@ -14,6 +14,7 @@
 #include <gmock/gmock.h>
 
 #include "llm_datadist/llm_datadist.h"
+#include "llm_datadist/llm_error_codes.h"
 #include "common/llm_ge_api.h"
 #include "cache_engine_stubs.h"
 #include "graph/ge_local_context.h"
@@ -33,6 +34,13 @@ using namespace ge;
 using namespace ::testing;
 using ::testing::Invoke;
 using ::testing::Mock;
+
+namespace llm {
+class HcclApiPrepareStub : public HcclApiStub {
+  public:
+  MOCK_METHOD3(HcclCommPrepare, HcclResult(HcclComm, HcclPrepareConfig *, int32_t));
+};
+}
 namespace llm_datadist {
 class GeApiTimeoutStub : public llm::CacheEngineGeApi {
  public:
@@ -476,6 +484,65 @@ TEST_F(LlmDataDistSTest, LinkAndUnlinkLlmClustersA3) {
   std::vector<ge::Status> rets;
   EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
   EXPECT_EQ(llm_datadist_d.UnlinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+  llm_datadist_p.Finalize();
+  llm_datadist_d.Finalize();
+}
+
+TEST_F(LlmDataDistSTest, LinkLlmClustersFailed) {
+  auto hccl_stub = std::make_unique<llm::HcclApiPrepareStub>();
+  EXPECT_CALL(*hccl_stub, HcclCommPrepare).WillRepeatedly(Return(HCCL_E_TIMEOUT));
+  llm::HcclApiStub::SetStub(std::move(hccl_stub));
+
+  uint64_t prompt_cluster_id = 1U;
+  LlmDataDist llm_datadist_p(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  uint64_t decode_cluster_id = 2U;
+  LlmDataDist llm_datadist_d(decode_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::LLM_TIMEOUT);
   llm_datadist_p.Finalize();
   llm_datadist_d.Finalize();
 }
