@@ -168,7 +168,7 @@ Status TransposeScoreFunctionGenerator::GetScoreByExpr(int32_t &score) const {
   }
   // 非尾轴转置需要根据尾轴大小确定分数
   int32_t dim = -1;
-  GE_ASSERT_TRUE(repeat_.GetHint(dim), "Failed to get int value, expr = %s", ge::SymbolicUtils::ToString(repeat_));
+  GE_ASSERT_TRUE(repeat_.GetHint(dim), "Failed to get int value, expr = %s", ge::SymbolicUtils::ToString(repeat_).c_str());
   const auto limited_size = transposeNoNeedUBConvertSize / GetSizeByDataType(transpose_node_->inputs[0].attr.dtype);
   score = dim < limited_size ? 1 : -1;
   return ge::SUCCESS;
