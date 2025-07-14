@@ -170,11 +170,11 @@ bool AicpuOpsKernelInfoStore::CheckSupported(const OpDescPtr &op_desc_ptr,
   const string stridedslicegrad_op_type = "StridedSliceGrad";
   if (op_type == transdata_op_type) {
     AICPU_IF_BOOL_EXEC(!(CheckTransDataSupported(op_desc_ptr, data_types, unsupported_reason)),
-                       AICPUE_LOG_RUN_INFO("Check not supported, op[%s].", op_type.c_str());
+                       AICPUE_LOGW("Check not supported, op[%s].", op_type.c_str());
                        return false)
   } else if ((op_type == stridedslicegrad_op_type) && (engine_name_ == kTfEngine)) {
     AICPU_IF_BOOL_EXEC(!(CheckStridedSliceGradSupported(op_desc_ptr, unsupported_reason)),
-                       AICPUE_LOG_RUN_INFO("Check not supported, op[%s].", op_type.c_str());
+                       AICPUE_LOGW("Check not supported, op[%s].", op_type.c_str());
                        return false)
   }
   if (op_type == kFrameworkOp) {
@@ -212,7 +212,7 @@ bool AicpuOpsKernelInfoStore::CheckStridedSliceGradSupported(const OpDescPtr &op
 
   unsupported_reason = Stringcat("StridedSliceGrad op, data type is not the same. "
       "begin ", begin_data_type, " end ", end_data_type, " strides ", strides_data_type);
-  AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
+  AICPUE_LOGW("The %s.", unsupported_reason.c_str());
   return false;
 }
 
@@ -231,7 +231,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
   int groups  = 1;
   if (!AttrUtils::GetInt(op_desc_ptr, "groups", groups)) {
     // groups是可选属性，没有默认为1
-    AICPUE_LOG_RUN_INFO("Transdata Op does not have attr groups, using default value 1");
+    AICPUE_LOGW("Transdata Op does not have attr groups, using default value 1");
   }
 
   auto input_desc = op_desc_ptr->GetInputDesc(0);
@@ -244,7 +244,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
       ((groups <= 1) && ((input_format != FORMAT_FRACTAL_Z_C04) && (output_format != FORMAT_HWCN)));
   if (format_is_normal) {
     unsupported_reason = Stringcat("Transdata op, groups should be greater than 1, but now is ", groups);
-    AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
+    AICPUE_LOGW("The %s.", unsupported_reason.c_str());
     return false;
   }
 
@@ -295,7 +295,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
   if (!supported) {
     unsupported_reason = Stringcat("Transdata op, input format is ", input_format_str, " , output format is ",
                                    output_format_str, " is unsupported by current kernel info store.");
-    AICPUE_LOG_RUN_INFO("The %s.", unsupported_reason.c_str());
+    AICPUE_LOGW("The %s.", unsupported_reason.c_str());
   }
 
   if (supported) {
@@ -309,7 +309,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
       string err_msg = Stringcat("data_type ", type_str,
                                  " of input src is unsupported by current kernel info store. op type[Transdata]");
       unsupported_reason = err_msg;
-      AICPUE_LOG_RUN_INFO("The %s.", err_msg.c_str());
+      AICPUE_LOGW("The %s.", err_msg.c_str());
       supported = false;
     }
   }
@@ -324,7 +324,7 @@ bool AicpuOpsKernelInfoStore::CheckTransDataSupported(const OpDescPtr &op_desc_p
       string err_msg = Stringcat("data_type ", type_str,
                                  " of output dst is unsupported by current kernel info store. op type[Transdata]");
       unsupported_reason = err_msg;
-      AICPUE_LOG_RUN_INFO("The %s.", err_msg.c_str());
+      AICPUE_LOGW("The %s.", err_msg.c_str());
       supported = false;
     }
   }
