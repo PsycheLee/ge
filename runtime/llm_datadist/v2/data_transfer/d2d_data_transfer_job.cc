@@ -156,7 +156,7 @@ ge::Status D2DDataTransferJob::PullCache() {
   const auto end = std::chrono::steady_clock::now();
   const auto cost = static_cast<uint64_t>(
       std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
-  GELOGI("sync stream success, cost = %ld", cost);
+  GELOGI("sync stream success, cost = %ld us.", cost);
   auto &recv_statistic_info = comm_entity_->GetRecvStatisticInfo();
   StatisticManager::UpdateCost(cost, recv_statistic_info.pull_times, recv_statistic_info.pull_min_cost,
                                recv_statistic_info.pull_max_cost, recv_statistic_info.pull_total_cost);

@@ -205,7 +205,7 @@ ge::Status BufferStateCopy::UpdateState(BufferContext &context) const {
       auto tp_end = std::chrono::steady_clock::now();
       auto cost = std::chrono::duration_cast<std::chrono::microseconds>(tp_end - context.batch_copy_start).count();
       context.state = BufferStateTransfer::kStateId;
-      GELOGI("Buffer[%zu] changed to TRANSFER state, copy_num = %zu, copy_size = %u, cost = %ld",
+      GELOGI("Buffer[%zu] changed to TRANSFER state, copy_num = %zu, copy_size = %u, cost = %ld us.",
              context.buffer_index, context.buffer_slices.size(), context.buffer_slices.front().data_size, cost);
       context.copy_futures.clear();
     }

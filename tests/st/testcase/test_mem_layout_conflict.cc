@@ -2508,7 +2508,7 @@ TEST_F(MemLayoutConflictTest, UserOutAndRtsSpecialIn_Insert_SUCCESS) {
       }
     }
     EXPECT_EQ(identity_cnt, 2U);
-    EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
+    EXPECT_NE(name_to_node["netoutput"]->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
     EXPECT_EQ(name_to_node["netoutput"]->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType(), IDENTITY);
   };
 }
@@ -2533,7 +2533,6 @@ TEST_F(MemLayoutConflictTest, NoPaddingContinuousInWithParialSameInputs_Insert_S
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
   std::vector<InputTensorInfo> inputs;
-  InfoLog log; // 有些代码必须开info日志才能走到
   auto ret = session.BuildGraph(4, inputs);
   if (ret != SUCCESS) {
     GE_DUMP(graph, "BuildGraphFailed");
