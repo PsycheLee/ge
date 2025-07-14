@@ -132,7 +132,12 @@ ge::Expression GetTensorSize(const ge::AscTensor &tensor) {
   }
   ge::Expression tensor_size = ge::Symbol(1);
   for (const auto &repeat : tensor.attr.repeats) {
-    tensor_size = ge::sym::Mul(tensor_size, repeat);
+    if (repeat.IsConstExpr()) {
+      tensor_size = ge::sym::Mul(tensor_size, repeat);
+    } else {
+      auto repeat_ceiling = ge::sym::Add(repeat, ge::Symbol(1));
+      tensor_size = ge::sym::Mul(tensor_size, repeat_ceiling);
+    }
   }
   auto dtype_size = ge::GetSizeByDataType(tensor.attr.dtype);
   tensor_size = ge::sym::Mul(tensor_size, ge::Symbol(dtype_size));

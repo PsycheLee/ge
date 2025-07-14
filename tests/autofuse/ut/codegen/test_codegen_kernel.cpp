@@ -3853,7 +3853,7 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
     "GlobalTensor<half> global_1;\n"
     "global_1.SetGlobalBuffer((__gm__ half*)workspace);\n"
     "GlobalTensor<half> global_2;\n"
-    "global_2.SetGlobalBuffer((__gm__ half*)((__gm__ uint8_t*)(workspace) + (0 + (Max(0, (2 * t.s0 * t.s1))))));\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)((__gm__ uint8_t*)(workspace) + (0 + (Max(0, ((1 + t.s0) * (1 + t.s1) * 2))))));\n"
   });
 }
 
@@ -5771,7 +5771,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
 
   std::vector<ge::AscNodePtr> workspace_nodes = {workspace1, workspace2};
   auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
-  EXPECT_EQ(ToString(ws_size), "(Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 * s3)), (2 * s0 * s1 * s2 * s3)))");
+  EXPECT_EQ(ToString(ws_size), "(Max(Max(0, ((1 + s0) * (1 + s1) * 2)), ((1 + s0) * (1 + s1) * (1 + s2) * 2)) + Max(Max(0, ((1 + s2) * (1 + s3) * 2)), ((1 + s0) * (1 + s1) * (1 + s2) * (1 + s3) * 2)))");
 }
 
 TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
