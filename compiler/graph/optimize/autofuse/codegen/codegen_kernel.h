@@ -287,6 +287,8 @@ class TPipe : public Variable {
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
   std::string SyncMte2ToMte3(const Tensor in_tensor) const;
   void ParseQueBindings(const ascir::ImplGraph &graph);
+  std::string CalcInnerOffset(const std::vector<ascir::SizeExpr> &strides) const;
+  void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1, std::stringstream& ss, size_t cur_idx) const;
 };
 
 struct ApiCall;

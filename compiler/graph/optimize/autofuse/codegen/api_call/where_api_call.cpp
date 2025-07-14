@@ -171,31 +171,6 @@ static bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::
   return true;
 }
 
-static std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides) {
-  std::stringstream ss;
-  for (size_t i = 0; i < strides.size(); i++) {
-    ss << "outer_for_" << i << " * " << tpipe.tiler.Size(strides[i]);
-    if (i != strides.size() - 1) {
-      ss << " + ";
-    }
-  }
-  return ss.str();
-}
-
-static void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std::string> &outer_repeats,
- const std::stringstream &ss1, std::stringstream& ss, size_t cur_idx) {
-  if (cur_idx == outer_repeats.size()) {
-    return;
-  }
-  ss << "for( int outer_for_" <<cur_idx << " = 0; outer_for_" << cur_idx << " < "
-     << outer_repeats[cur_idx] << "; outer_for_" << cur_idx << "++) {" << std::endl;
-  CreateComputeNodeOuterFor(tpipe, outer_repeats, ss1, ss, cur_idx + 1);
-  if (cur_idx == outer_repeats.size() - 1) {
-    ss << ss1.str() << std::endl;
-  }
-  ss << "}" << std::endl;
-}
-
 Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
@@ -272,13 +247,13 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
-      std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+      std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
       // 计算 input stride
       uint32_t index = 0U;
       size_t input0_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input0_strides_size - 1);
-      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
 
       ss1 << this->api_name_ << "<true, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << "src0_buf[0], "
@@ -294,7 +269,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       } else {
         std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
                                                      param.outer_repeats.begin() + param.outer_repeats.size() - 1);
-        CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     } else if (x2_is_scalar_scene) {
       // Broadcast src0
@@ -304,19 +279,19 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
-      std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+      std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
       // 计算 input stride
       uint32_t index = 0U;
       size_t input0_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input0_strides_size - 1);
-      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
 
       index++;
       size_t input2_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner2_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input2_strides_size - 1);
-      std::string input2_inner_offset = input2_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner2_input_strides);
+      std::string input2_inner_offset = input2_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner2_input_strides);
 
       ss1 << this->api_name_ << "<true, false>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << "src0_buf[0], "
@@ -332,7 +307,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       } else {
         std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
                                                      param.outer_repeats.begin() + param.outer_repeats.size() - 1);
-        CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     } else if (x3_is_scalar_scene) {
       // Broadcast src1
@@ -342,19 +317,19 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
-      std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+      std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
       // 计算 input stride
       uint32_t index = 0U;
       size_t input0_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input0_strides_size - 1);
-      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
 
       index++;
       size_t input1_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner1_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input1_strides_size - 1);
-      std::string input1_inner_offset = input1_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner1_input_strides);
+      std::string input1_inner_offset = input1_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner1_input_strides);
 
       ss1 << this->api_name_ << "<false, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << x2 << "[" << input1_inner_offset << "], "  // 输入2
@@ -370,32 +345,32 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       } else {
         std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
                                                      param.outer_repeats.begin() + param.outer_repeats.size() - 1);
-        CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     } else {// 参考cast/compare
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
-      std::string output_inner_offset = output_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner_output_strides);
+      std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
       // 计算 input stride
       uint32_t index = 0U;
       size_t input0_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input0_strides_size - 1);
-      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
+      std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
 
       index++;
       size_t input1_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner1_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input1_strides_size - 1);
-      std::string input1_inner_offset = input1_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner1_input_strides);
+      std::string input1_inner_offset = input1_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner1_input_strides);
 
       index++;
       size_t input2_strides_size = param.inputs_strides[index].size();
       std::vector<ascir::SizeExpr> inner2_input_strides(param.inputs_strides[index].begin(),
                                                       param.inputs_strides[index].begin() + input2_strides_size - 1);
-      std::string input2_inner_offset = input2_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner2_input_strides);
+      std::string input2_inner_offset = input2_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner2_input_strides);
 
       ss1 << this->api_name_ << "<false, false>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << x2 << "[" << input1_inner_offset << "], "  // 输入2
@@ -411,7 +386,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       } else {
         std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
                                                      param.outer_repeats.begin() + param.outer_repeats.size() - 1);
-        CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
+        tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     }
   }
