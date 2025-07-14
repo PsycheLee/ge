@@ -3285,10 +3285,10 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   Status res = optimizer.GraphPass(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
-  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
 }
 
 TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Load) {
@@ -4169,10 +4169,10 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
   Status res = optimizer.GraphPass(graph);
   EXPECT_EQ(res, ge::SUCCESS);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13);
-  EXPECT_NE(compute_graph->FindNode("brc1"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
+  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc3"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc21"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc22"), nullptr);
   EXPECT_EQ(compute_graph->FindNode("brc23"), nullptr);

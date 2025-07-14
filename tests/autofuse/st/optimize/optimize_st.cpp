@@ -2128,18 +2128,18 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   *load1.y.repeats = {s0, s1, s2};
   *load1.y.strides = {s1 * s2, s2, ge::ops::One};
 
-  Sub sub("sub");
-  sub.attr.sched.axis = {z0.id, z1.id, z2.id};
-  sub.x1 = brc3.y;
-  sub.x2 = load1.y;
-  sub.y.dtype = ge::DT_FLOAT;
-  *sub.y.axis = {z0.id, z1.id, z2.id};
-  *sub.y.repeats = {s0, s1, s2};
-  *sub.y.strides = {s1 * s2, s2, ge::ops::One};
+  Gt gt("gt");
+  gt.attr.sched.axis = {z0.id, z1.id, z2.id};
+  gt.x1 = brc3.y;
+  gt.x2 = load1.y;
+  gt.y.dtype = ge::DT_FLOAT;
+  *gt.y.axis = {z0.id, z1.id, z2.id};
+  *gt.y.repeats = {s0, s1, s2};
+  *gt.y.strides = {s1 * s2, s2, ge::ops::One};
 
   Store store_op("store");
   store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
-  store_op.x = sub.y;
+  store_op.x = gt.y;
   *store_op.y.axis = {z0.id, z1.id, z2.id};
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.axis = {z0.id, z1.id, z2.id};

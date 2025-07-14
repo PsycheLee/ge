@@ -63,4 +63,10 @@ inline __aicore__ void Divs(const LocalTensor<T> &dst, const LocalTensor<T> &src
   AscendC::ResetMask();
 }
 
+template <typename T>
+inline __aicore__ void Divs(const LocalTensor<T>& dst, const T x, const T y) {
+  T res = x / y;
+  AscendC::Duplicate(dst, res, dst.GetSize());
+}
+
 #endif  // __ASCENDC_API_SCALAR_DIV_H__

@@ -64,4 +64,11 @@ inline __aicore__ void Subs(const LocalTensor<T> &dst, const LocalTensor<T> &src
   AscendC::SetMaskNorm();
   AscendC::ResetMask();
 }
+
+template <typename T>
+inline __aicore__ void Subs(const LocalTensor<T>& dst, const T x, const T y) {
+  T res = x - y;
+  AscendC::Duplicate(dst, res, dst.GetSize());
+}
+
 #endif  // __ASCENDC_API_SUB_H__

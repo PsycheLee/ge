@@ -62,9 +62,9 @@ const std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = 
     {Gt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
     {Le::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
     {Lt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Sub::Type, {{1}, {1}, false}},           // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Div::Type, {{1}, {1}, false}},           // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {TrueDiv::Type, {{1}, {1}, false}},       // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Sub::Type, {{0, 1}, {0, 1}, false}},     // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Div::Type, {{0, 1}, {0, 1}, false}},     // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {TrueDiv::Type, {{0, 1}, {0, 1}, false}}, // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
     {LogicalAnd::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
     {LogicalOr::Type, {{0, 1}, {1}, true}},   // API只支持索引1是scalar，调换两个输入不影响结果
     {ClipByValue::Type, {{0, 1, 2}, {0, 1, 2}, false}},

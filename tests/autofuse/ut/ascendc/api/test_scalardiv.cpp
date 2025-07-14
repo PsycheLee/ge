@@ -184,3 +184,54 @@ TEST(TestApiScalarDiv, Test_scalar_front_float) {
 
   EXPECT_EQ(diff_count, 0);
 }
+
+TEST(TestApiScalarDiv, Test_scalar_both) {
+  // 构造测试输入和预期结果
+  int calc_size = 8;
+  auto *y = (float*)AscendC::GmAlloc(sizeof(float) * calc_size);
+
+  float expect[calc_size];
+
+  const float scalar_x = 8.0f;
+  const float scalar_y = 2.0f;
+  const float expected_value = scalar_x / scalar_y;
+
+  for (int i = 0; i < calc_size; i++) {
+    expect[i] = (float)(scalar_x / scalar_y);
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](float *y) {
+    float constant_x = (float)(8.0);
+    float constant_y = (float)(2.0);
+    uint32_t cal_cnt = 8;
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> ybuf, tmp;
+    tpipe.InitBuffer(ybuf, sizeof(float) * cal_cnt);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_y = ybuf.Get<float>();
+
+    GmToUb(l_y, y, cal_cnt);
+
+    Divs<float>(l_y, constant_x, constant_y);
+
+    UbToGm(y, l_y, cal_cnt);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < calc_size; i++) {
+    auto diff = (float)(y[i] - expect[i]);
+    if (diff < -1e-5 || diff > 1e-5) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
