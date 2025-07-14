@@ -50,6 +50,8 @@ TEST_P(E2E_BackendCompareX2TensorInt64Eq_Code, CalculateCorrect) {
     x2[i] = 100;
     x3[i] = distribution(generator);
   }
+  x1[test_shape[0] + 4] = 111;
+  x3[test_shape[0] + 4] = 111;
   for (int i = 0; i < test_shape[0]; i++) {
     for (int j = 0; j < 2 * test_shape[1]; j++) {
       if (j < test_shape[1]) {
@@ -74,13 +76,13 @@ TEST_P(E2E_BackendCompareX2TensorInt64Eq_Code, CalculateCorrect) {
 
   // Count difference
   uint32_t diff_count = 0;
-  for (int i = 0; i < test_size; i++) {
+  for (int i = 0; i < test_size * 2; i++) {
     if (y[i] != expect[i]) {
       diff_count++;
     }
   }
 
-  EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  EXPECT_EQ(diff_count, 0) << " of " << test_size * 2;
 
   AscendC::GmFree(x1);
   AscendC::GmFree(x2);
@@ -91,6 +93,6 @@ TEST_P(E2E_BackendCompareX2TensorInt64Eq_Code, CalculateCorrect) {
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BackendCompareX2TensorInt64Eq_Code,
     ::testing::Values(std::vector<int>{32, 7}, // 用例输入的维度需要与构图接口的dims_size匹配
-                      std::vector<int>{32, 144},
+                      std::vector<int>{32, 150},
                       std::vector<int>{2, 272}
                       ));

@@ -50,7 +50,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
     Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
                                 ONE_REPEAT_BYTE_SIZE / sizeof(uint8_t), repeat_times, repeat_params);
     AscendC::PipeBarrier<PIPE_V>();
-    UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 8};
+    UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 4};
     Cast<uint8_t, half, true>(dst, select_out, RoundMode::CAST_NONE, mask, repeat_times, unary_repeat_params);
   } else {  // 如果last_dim轴大于256B，一次repeat做不完，
     uint32_t element_extent = last_axis / elem_in_one_repeat;
@@ -81,7 +81,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         repeat_params = {1, 1, 1, 8, 8, 8};
         Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
                                     ONE_REPEAT_BYTE_SIZE / sizeof(uint8_t), repeat_times, repeat_params);
-        UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 8};
+        UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 4};
         AscendC::PipeBarrier<PIPE_V>();
         Cast<uint8_t, half, true>(dst[outer_for * elem_in_one_repeat], select_out, RoundMode::CAST_NONE, mask,
                                   repeat_times, unary_repeat_params);
@@ -104,7 +104,7 @@ inline __aicore__ void CompareNormal(const AscendC::LocalTensor<uint8_t> &dst,  
         AscendC::PipeBarrier<PIPE_V>();
         Select<half, uint8_t, true>(select_out, compare_out, select_out, (half)0, SELMODE::VSEL_TENSOR_SCALAR_MODE,
                                     ONE_REPEAT_BYTE_SIZE / sizeof(uint8_t), repeat_times, repeat_params);
-        UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 8};
+        UnaryRepeatParams unary_repeat_params = {1, 1, dst_repeat_stride, 4};
         AscendC::PipeBarrier<PIPE_V>();
         Cast<uint8_t, half, true>(dst[element_extent * elem_in_one_repeat], select_out, RoundMode::CAST_NONE, mask,
                                   repeat_times, unary_repeat_params);
@@ -273,7 +273,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
                                             const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                             AscendC::LocalTensor<uint8_t> &tmp_buf) {
   const uint8_t dst_repeat_stride = output_last_dim_stride / ONE_BLK_SIZE; // 由于输出均为uint8_t，所以不用乘类型大小
-  const uint8_t src_repeat_stride = input_last_dim_stride * sizeof(int32_t) / ONE_BLK_SIZE;
+  const uint8_t src_repeat_stride = input_last_dim_stride * sizeof(int64_t) / ONE_BLK_SIZE;
   const uint8_t repeat_times = first_axis;
   LocalTensor<half> all_one_buf = KernelUtils::NewTensor<half>(tmp_buf, 0, KernelUtils::RptSize<half>());
   Duplicate(all_one_buf, (half)1.0f, KernelUtils::RptSize<half>());
@@ -297,7 +297,7 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
 
   // last_axis < 256B, 直接使用first_dim作为repeat_times执行
   // 临时空间不满足一条指令做完
-  if (last_axis < elem_in_one_repeat) {
+  if (last_axis <= elem_in_one_repeat) {
     const uint64_t mask = last_axis;
     BinaryRepeatParams repeat_params = {1, 1, 1, 8, src_repeat_stride, src_repeat_stride};
     AscendC::PipeBarrier<PIPE_V>();
@@ -316,14 +316,11 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
                     AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE,
                     KernelUtils::RptSize<half>(), repeat_times, repeat_params);
     AscendC::PipeBarrier<PIPE_V>();
-    unary_repeat_params = {1, 1, dst_repeat_stride, 8};
+    unary_repeat_params = {1, 1, dst_repeat_stride, 4};
     AscendC::Cast(dst, sel_res_buf, AscendC::RoundMode::CAST_NONE, mask, repeat_times, unary_repeat_params);
     AscendC::PipeBarrier<PIPE_V>();
   } else { // 如果last_dim轴大于256B，一次repeat做不完，
     uint32_t element_extent = last_axis / elem_in_one_repeat;
-    if (element_extent % 2 != 0) {
-      element_extent -= 1;
-    }
     uint32_t element_reminder = last_axis - element_extent * elem_in_one_repeat;
     if (element_extent <= repeat_times) {
       for (uint32_t outer_for = 0; outer_for < element_extent; outer_for++) {
@@ -338,20 +335,21 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
           AscendC::Sub(sub_res_buf, src0_new[outer_for * elem_in_one_repeat * 2],
                       src1_new[outer_for * elem_in_one_repeat * 2], mask * 2, repeat_times, repeat_params);
         }
-        UnaryRepeatParams unary_repeat_params = {1, 1, 8, 8};
+        UnaryRepeatParams unary_repeat_params = {1, 1, 4, 8};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Cast(cast_res_buf, sub_res_64_buf, AscendC::RoundMode::CAST_RINT, mask, repeat_times,
                       unary_repeat_params);
+        unary_repeat_params = {1, 1, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask * 2, repeat_times, unary_repeat_params);
-        repeat_params = {1, 1, 1, 8, 0, 8};
+        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(repeat_times, 2), unary_repeat_params);
+        repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
                                              AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE,
-                                             mask * 2, repeat_times, repeat_params);
+                                             128, DivCeil(repeat_times, 4), repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
-        unary_repeat_params = {1, 1, dst_repeat_stride, 8};
-        AscendC::Cast(dst[outer_for * elem_in_one_repeat], sel_res_buf, AscendC::RoundMode::CAST_NONE, mask * 2,
+        unary_repeat_params = {1, 1, dst_repeat_stride, 2};
+        AscendC::Cast(dst[outer_for * elem_in_one_repeat], sel_res_buf, AscendC::RoundMode::CAST_NONE, mask,
                       repeat_times, unary_repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
       }
@@ -367,40 +365,32 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
           AscendC::Sub(sub_res_buf, src0_new[element_extent * elem_in_one_repeat * 2],
                       src1_new[element_extent * elem_in_one_repeat * 2], mask * 2, repeat_times, repeat_params);
         }
-        UnaryRepeatParams unary_repeat_params = {1, 1, 8, 8};
+        UnaryRepeatParams unary_repeat_params = {1, 1, 4, 8};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Cast(cast_res_buf, sub_res_64_buf, AscendC::RoundMode::CAST_RINT, mask, repeat_times,
                       unary_repeat_params);
+        unary_repeat_params = {1, 1, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask * 2, repeat_times, unary_repeat_params);
-        repeat_params = {1, 1, 1, 8, 0, 8};
+        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(repeat_times, 2), unary_repeat_params);
+        repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
-                                             AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask * 2, repeat_times,
+                                             AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128, DivCeil(repeat_times, 4),
                                              repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
-        unary_repeat_params = {1, 1, dst_repeat_stride, 8};
-        AscendC::Cast(dst[element_extent * elem_in_one_repeat], sel_res_buf, AscendC::RoundMode::CAST_NONE, mask * 2,
+        unary_repeat_params = {1, 1, dst_repeat_stride, 2};
+        AscendC::Cast(dst[element_extent * elem_in_one_repeat], sel_res_buf, AscendC::RoundMode::CAST_NONE, mask,
                       repeat_times, unary_repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
       }
     } else {
-      sub_res_buf = KernelUtils::NewTensor<int32_t>(tmp_buf, ONE_REPEAT_BYTE_SIZE, last_axis * 2);
-      sub_res_64_buf = sub_res_buf.ReinterpretCast<int64_t>();
-      sub_res_reuse_buf = sub_res_buf.template ReinterpretCast<uint8_t>();
-      cast_res_buf = KernelUtils::NewTensor<float>(tmp_buf, ONE_REPEAT_BYTE_SIZE + last_axis * 2 * sizeof(int32_t),
-                                                   last_axis);
-      cmp_res_buf = KernelUtils::NewTensor<uint8_t>(sub_res_reuse_buf, 0,
-                                                    KernelUtils::BlkAlign<uint8_t>(last_axis / 8));
-      sel_res_buf = KernelUtils::NewTensor<half>(sub_res_reuse_buf, KernelUtils::BlkAlign<uint8_t>(last_axis / 8),
-                                                 last_axis);
-
+      element_reminder = last_axis - element_extent * elem_in_one_repeat;
       for (uint32_t outer_for = 0; outer_for < repeat_times; outer_for++) {
         uint64_t mask = elem_in_one_repeat;
         BinaryRepeatParams repeat_params = {1, 1, 1, 8, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
         if (src1.GetSize() * sizeof(int64_t) == 32) {
-          repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
+          repeat_params = {1, 1, 0, 8, 8, 0};
           AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2], src1_new[0], mask * 2,
                        element_extent, repeat_params);
         } else {
@@ -413,65 +403,45 @@ inline __aicore__ void CompareExtendInt64EqNe(const AscendC::LocalTensor<uint8_t
                       unary_repeat_params);
         unary_repeat_params = {1, 1, 8, 8};
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask * 2, element_extent / 2,
+        AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, DivCeil(element_extent, 2),
                                unary_repeat_params);
         repeat_params = {1, 0, 0, 8, 0, 0};
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
-                                             AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask * 4, element_extent / 4,
-                                             repeat_params);
+                                             AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128,
+                                             DivCeil(element_extent, 4), repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
         unary_repeat_params = {1, 1, 1, 2};
         AscendC::Cast(dst[outer_for * output_last_dim_stride], sel_res_buf, AscendC::RoundMode::CAST_NONE, mask,
                       element_extent, unary_repeat_params);
         AscendC::PipeBarrier<PIPE_V>();
         if (element_reminder != 0) {
-          uint32_t reminder_extent = element_extent / elem_in_one_repeat;
-          uint32_t last_reminder = element_reminder - reminder_extent * elem_in_one_repeat;
+          mask = element_reminder;
           BinaryRepeatParams repeat_params = {1, 1, 1, 8, 8, 8};
-          UnaryRepeatParams unary_repeat_params = {1, 1, 4, 8};
-          if (reminder_extent != 0) {
-            AscendC::PipeBarrier<PIPE_V>();
-            if (src1.GetSize() * sizeof(int64_t) == 32) {
-              repeat_params = {1, 1, 0, 8, src_repeat_stride, 0};
-              AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 + element_extent *
-                          elem_in_one_repeat * 2], src1_new[0], elem_in_one_repeat * 2, reminder_extent, repeat_params);
-            } else {
-              AscendC::Sub(sub_res_buf,
-                           src0_new[outer_for * input_last_dim_stride * 2 + element_extent * elem_in_one_repeat * 2],
-                           src1_new[outer_for * input_last_dim_stride * 2 + element_extent * elem_in_one_repeat * 2],
-                           elem_in_one_repeat * 2, reminder_extent, repeat_params);
-            }
-            AscendC::PipeBarrier<PIPE_V>();
-            AscendC::Cast(cast_res_buf, sub_res_64_buf, AscendC::RoundMode::CAST_RINT, elem_in_one_repeat,
-                          reminder_extent, unary_repeat_params);
-          }
-          mask = last_reminder;
           AscendC::PipeBarrier<PIPE_V>();
           if (src1.GetSize() * sizeof(int64_t) == 32) {
-            AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 +
-                (element_extent + reminder_extent) * elem_in_one_repeat * 2], src1_new[0], mask * 2, 1, repeat_params);
+            repeat_params = {1, 1, 0, 8, 8, 0};
+            AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 + element_extent *
+                         elem_in_one_repeat * 2], src1_new[0], mask * 2, 1, repeat_params);
           } else {
-            AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 + (element_extent + reminder_extent)
-                        * elem_in_one_repeat * 2], src1_new[outer_for * input_last_dim_stride * 2 + (element_extent +
-                        reminder_extent) * elem_in_one_repeat * 2], mask * 2, 1, repeat_params);
+            AscendC::Sub(sub_res_buf, src0_new[outer_for * input_last_dim_stride * 2 + element_extent *
+                         elem_in_one_repeat * 2], src1_new[outer_for * input_last_dim_stride * 2 + element_extent *
+                         elem_in_one_repeat * 2], mask * 2, 1, repeat_params);
           }
-          unary_repeat_params = {1, 1, 4, 8};
+          UnaryRepeatParams unary_repeat_params = {1, 1, 4, 8};
           AscendC::PipeBarrier<PIPE_V>();
-          AscendC::Cast(cast_res_buf[elem_in_one_repeat * reminder_extent * 2], sub_res_64_buf,
-                        AscendC::RoundMode::CAST_RINT, mask, 1, unary_repeat_params);
-          unary_repeat_params = {1, 1, 4, 4};
+          AscendC::Cast(cast_res_buf, sub_res_64_buf, AscendC::RoundMode::CAST_RINT, mask, 1, unary_repeat_params);
+          unary_repeat_params = {1, 1, 8, 8};
           AscendC::PipeBarrier<PIPE_V>();
-          AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, reminder_extent / 2 + 1,
-                                  unary_repeat_params);
-          repeat_params = {1, 1, 1, 2, 0, 4};
+          AscendC::CompareScalar(cmp_res_buf, cast_res_buf, 0.0f, mode, mask, 1, unary_repeat_params);
+          repeat_params = {1, 0, 0, 8, 0, 0};
           AscendC::PipeBarrier<PIPE_V>();
           AscendC::Select<half, uint8_t, true>(sel_res_buf, cmp_res_buf, all_one_buf, (half)0,
-                                    AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, mask, 1, repeat_params);
+                                              AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, 128, 1, repeat_params);
           AscendC::PipeBarrier<PIPE_V>();
           unary_repeat_params = {1, 1, 1, 2};
-          AscendC::Cast(dst[outer_for * elem_in_one_repeat * element_extent + element_extent * elem_in_one_repeat],
-                        sel_res_buf, AscendC::RoundMode::CAST_NONE, mask, 1, unary_repeat_params);
+          AscendC::Cast(dst[outer_for * output_last_dim_stride + element_extent * elem_in_one_repeat], sel_res_buf,
+                        AscendC::RoundMode::CAST_NONE, mask, 1, unary_repeat_params);
           AscendC::PipeBarrier<PIPE_V>();
         }
       }

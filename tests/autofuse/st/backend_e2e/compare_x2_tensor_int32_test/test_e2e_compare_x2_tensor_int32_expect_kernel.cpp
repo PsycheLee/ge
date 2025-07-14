@@ -74,13 +74,13 @@ TEST_P(E2E_BackendCompareX2TensorInt32_Code, CalculateCorrect) {
 
   // Count difference
   uint32_t diff_count = 0;
-  for (int i = 0; i < test_size; i++) {
+  for (int i = 0; i < test_size * 2; i++) {
     if (y[i] != expect[i]) {
       diff_count++;
     }
   }
 
-  EXPECT_EQ(diff_count, 0) << " of " << test_size;
+  EXPECT_EQ(diff_count, 0) << " of " << test_size * 2;
 
   AscendC::GmFree(x1);
   AscendC::GmFree(x2);
