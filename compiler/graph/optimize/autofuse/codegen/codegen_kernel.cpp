@@ -3352,7 +3352,7 @@ bool ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
   return true;
 }
 
-bool ApiCall::IsReadOutersideWrite(ascir::AxisId &target_id) {
+bool ApiCall::IsReadOutersideWrite(ascir::AxisId &target_id) const {
   uint64_t count = 0;
   uint64_t total_count = 0;
   int64_t prev_depth = INT64_MAX;

@@ -322,6 +322,7 @@ struct ApiTensor {
   ApiTensor();
 };
 
+// todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
 struct ApiAttr {
   ge::Expression offset;
   bool isNumericReduce = false;
@@ -331,39 +332,53 @@ struct ApiAttr {
 };
 
 class ApiCall {
-public:
+ public:
+  // Constructor and Destructor
+  virtual ~ApiCall() = default;
+  explicit ApiCall(const std::string &api_name) noexcept : api_name_(api_name) {}
+
+  // Public Member Function
+  virtual Status Init(const ascir::NodeView &node);
+  virtual Status ParseAttr(const ascir::NodeView &node);
+  virtual Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                            const std::vector<std::reference_wrapper<const Tensor>> &outputs,
+                            std::string &result) const;
+  Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                          std::string &result) const;
+
+  bool FreeInputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool WaitInputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool IsReadOutersideWrite(ascir::AxisId &target_id) const;
+  Status AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool create_sync = true) const;
+
+  // Public Member Variables
+  std::string api_name_;
   ascir::AxisId axis;
+  std::string type; // ascir tpye
   int64_t depth;
   ascir::ComputeUnit unit;
-  std::string type;
-  std::vector<const ApiTensor*> inputs;
   std::vector<ApiTensor> outputs;
-  ApiAttr api_attr;
-  bool enable_cache { false };
+  std::vector<const ApiTensor *> inputs;
+  bool enable_cache{false};
   std::string enable_cache_with_condition;
-  std::string api_name_;
+  // todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
+  ApiAttr api_attr;
 
-  virtual ~ApiCall() = default;
-  explicit ApiCall(const std::string& api_name) noexcept : api_name_(api_name) {}
-  virtual Status Init(const ascir::NodeView &node);
-  virtual Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
-  Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+ private:
+  bool WaitInputVector(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const;
+  bool WaitInputMte(const TPipe &tpipe, const ApiTensor *in, const Tensor &t, std::stringstream &ss) const;
+  BoolType WaitShareInputs(const TPipe &tpipe, const ApiTensor *in, const Tensor t, std::stringstream &ss) const;
+  BoolType AllocShareOutputs(const TPipe &tpipe, const ApiTensor &out, const Tensor t, std::stringstream &ss) const;
+  Status HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t, std::stringstream &ss,
+                           bool with_define) const;
 
-  virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
-  virtual Status ParseAttr(const ascir::NodeView &node);
-  bool WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t, std::stringstream &ss) const;
-  bool WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t, std::stringstream &ss) const;
-  bool WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
-  BoolType WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
-  BoolType AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
-  Status HandleVecOutAlloc(const TPipe &tpipe, const ApiTensor &out, const Tensor &t, std::stringstream &ss, bool with_define) const;
-  Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss, bool create_sync = true) const;
-  bool SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
-  bool FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
-  bool FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
-  bool IsReadOutersideWrite(ascir::AxisId &target_id);
+ private:
+ // 新增字段
+
 };
 
 struct Loop {
