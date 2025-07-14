@@ -246,8 +246,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
   std::string x3_scalar = x3.need_gen_get_value_of_ub_scalar ? ("(" + x3_dtype_name + ")" + x3.ub_scalar_name) : x3.Str();
   // 参考cast
-  if (param.outer_repeats.size() == 0) {  // 没有loop，调用原where
-    std::cout << "[Where] This is (x2_scalar/x3_scalar) in where api call" << std::endl;
+  if (param.outer_repeats.size() == 0) {  // 没有loop，调用一维where接口
     ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "  // 输出
        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";                    // 输入1
     if (x2_is_scalar_scene) {
@@ -261,10 +260,9 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], ";  // 输入3
     }
     ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-  } else {  // 有loop，调用两根轴输入的新where接口
+  } else {  // 有loop，调用两根轴输入的where接口
     std::stringstream ss1;
     if (x2_is_scalar_scene && x3_is_scalar_scene) {
-      std::cout << "[Where] This is for(x2_scalar x3_scalar) in where api call" << std::endl;
       // Broadcast src0 and src1
       ss << "LocalTensor<float> src0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
       ss << "Duplicate(src0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
@@ -299,7 +297,6 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
         CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
       }
     } else if (x2_is_scalar_scene) {
-      std::cout << "[Where] This is for(x2_scalar) in where api call" << std::endl;
       // Broadcast src0
       ss << "LocalTensor<float> src0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
       ss << "Duplicate(src0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
@@ -338,7 +335,6 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
         CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
       }
     } else if (x3_is_scalar_scene) {
-      std::cout << "[Where] This is for(x3_scalar) in where api call" << std::endl;
       // Broadcast src1
       ss << "LocalTensor<float> src1_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
       ss << "Duplicate(src1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
@@ -376,9 +372,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
                                                      param.outer_repeats.begin() + param.outer_repeats.size() - 1);
         CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
       }
-    } else {
-      // 参考cast/compare
-      std::cout << "[Where] This is for() in where api call" << std::endl;
+    } else {// 参考cast/compare
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
