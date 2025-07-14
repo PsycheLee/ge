@@ -169,7 +169,8 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
   auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(output_dim_size_);
   auto threshold = kCaseToRatio.at(case_);
   need_lifting = buffer_ratio < threshold;
-  GELOGI("concat case = %s, ratio = %ld/%ld = %f, threshold = %f, need_lifting = %d",
+  GELOGI("FusedAscBackend: %s, concat: %s, case = %s, ratio = %ld/%ld = %.15f, threshold = %f, need_lifting = %d",
+         fused_asc_backend_node_->GetNamePtr(), concat_node_->GetNamePtr(),
          kCaseToName.at(case_).c_str(), total_fused_dim_size_, output_dim_size_,
          buffer_ratio, threshold, need_lifting);
   return GRAPH_SUCCESS;
