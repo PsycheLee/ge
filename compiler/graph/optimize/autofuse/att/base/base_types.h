@@ -164,8 +164,8 @@ struct ExprCmp {
     if (!rhs.IsValid()) {
       return false;
     }
-    std::string lhs_str = lhs.Str().get();
-    std::string rhs_str = rhs.Str().get();
+    std::string lhs_str = ge::SymbolicUtils::ToString(lhs);
+    std::string rhs_str = ge::SymbolicUtils::ToString(rhs);
     auto cmp_res = lhs_str.compare(rhs_str);
     if (cmp_res < 0) {
       return true;

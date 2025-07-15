@@ -62,9 +62,9 @@ class DecisionTreeTrainer {
   void GenCache(const std::vector<std::vector<uint64_t>> &train_inputs,
                 const std::vector<std::vector<uint64_t>> &train_tilings);
   // build decision tree
-  void BuildDT(const std::vector<std::vector<uint64_t>> &input_shapes,
-               const std::vector<std::vector<uint64_t>> &output_tilings, uint64_t tiling_case_id,
-               std::vector<std::string> &dt_strs, std::vector<DecisionTreeRegressor *> &trees);
+  ge::Status BuildDT(const std::vector<std::vector<uint64_t>> &input_shapes,
+                     const std::vector<std::vector<uint64_t>> &output_tilings, uint64_t tiling_case_id,
+                     std::vector<std::string> &dt_strs, std::vector<DecisionTreeRegressor *> &trees);
   // entrance func
   void GenEntranceFunc(uint64_t out_tilings_num);
   // trainset input features

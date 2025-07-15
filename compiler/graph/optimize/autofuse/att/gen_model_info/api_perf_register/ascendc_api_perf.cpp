@@ -425,7 +425,7 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
     std::shared_ptr<IfCase> branch_a = std::make_shared<IfCase>(res_normal);
     GE_ASSERT_NOTNULL(branch_a);
     std::shared_ptr<IfCase> branch_b_1 = std::make_shared<IfCase>(res_small_blk);
-    std::shared_ptr<IfCase> branch_b_2 = std::make_shared<IfCase>(res_large_blk);
+    std::shared_ptr<IfCase> branch_b_2 = std::make_shared<IfCase>(res_large_blk); // Store大于32B非对齐场景需要重新拟合
     GE_ASSERT_NOTNULL(branch_b_1);
     GE_ASSERT_NOTNULL(branch_b_2);
     std::shared_ptr<IfCase> branch_b = std::make_shared<IfCase>(CondType::K_LT, case2, CreateExpr(0), std::move(branch_b_1), std::move(branch_b_2));

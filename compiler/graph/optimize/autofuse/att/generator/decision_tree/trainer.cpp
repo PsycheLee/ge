@@ -18,9 +18,10 @@
 #include "cache_gen/cache_gen.h"
 namespace att {
 const std::string kDtHeaderFile = "decision_tree.h";
-void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &input_shapes,
-                                  const std::vector<std::vector<uint64_t>> &output_tilings, uint64_t tiling_case_id,
-                                  std::vector<std::string> &dt_strs, std::vector<DecisionTreeRegressor *> &trees) {
+ge::Status DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &input_shapes,
+                                        const std::vector<std::vector<uint64_t>> &output_tilings,
+                                        uint64_t tiling_case_id, std::vector<std::string> &dt_strs,
+                                        std::vector<DecisionTreeRegressor *> &trees) {
   uint64_t idx = 0u;
   auto input_row = input_shapes.size();
   auto input_col = input_shapes[0].size();
@@ -47,6 +48,7 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
       labels.PrintMatToFile(tiling_func_path_ + "output_tilings_" + std::to_string(tiling_case_id) + "_" + std::to_string(idx) + ".txt");
     }
     DecisionTreeRegressor *tree = new (std::nothrow) DecisionTreeRegressor();
+    GE_ASSERT_NOTNULL(tree);
     tree->Train(input_features, labels);
     std::vector<std::string> features;
     for (size_t i = 0; i < input_features.GetCols(); i++) {
@@ -57,6 +59,7 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
     dt_strs.emplace_back(dt_str);
     idx++;
   }
+  return ge::SUCCESS;
 }
 ge::Status DecisionTreeTrainer::DoTraining() {
   GenCommCode();
@@ -69,7 +72,7 @@ ge::Status DecisionTreeTrainer::DoTraining() {
     GE_ASSERT_TRUE(!input_shapes.empty(), "input shapes is empty.");
     GE_ASSERT_TRUE(!output_tilings.empty(), "output tilings is empty.");
     std::vector<DecisionTreeRegressor *> trees;
-    BuildDT(input_shapes, output_tilings, tiling_case_id, dt_strs, trees);
+    GE_ASSERT_SUCCESS(BuildDT(input_shapes, output_tilings, tiling_case_id, dt_strs, trees));
     dtrees_.emplace(tiling_case_id, trees);
     dt_map_.emplace(tiling_case_id, dt_strs);
   }
