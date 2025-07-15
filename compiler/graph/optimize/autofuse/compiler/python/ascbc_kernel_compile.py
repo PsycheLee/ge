@@ -168,16 +168,11 @@ def ascbc_kernel_compile(
                      init_value_list=[], output_shape_depend_on_compute=[])
     extend_option = {}
     extend_option["enable_no_tiling_func_compile"] = "enable"
-    # compile_op会在当前目录生成临时文件，如果多个进程的工作目录在一起，则会互相覆盖，所以此处将工作目录设置到各进程独自的目录
-    kernel_meta_parent_dir = get_current_build_config("kernel_meta_parent_dir")
-    old_dir = os.getcwd()
-    os.chdir(kernel_meta_parent_dir);
-    try:
-        compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)
-    finally:
-        os.chdir(old_dir)
+    compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)
     kernel_bin_name = kernel_name + ".o"
     kernel_json_name = kernel_name + ".json"
-    _kernel_bin_file_ = os.path.join(kernel_meta_parent_dir, "kernel_meta", kernel_bin_name)
-    _kernel_json_file_ = os.path.join(kernel_meta_parent_dir, "kernel_meta", kernel_json_name)
+    _kernel_bin_file_ = os.path.join(get_current_build_config("kernel_meta_parent_dir"), "kernel_meta",
+                                     kernel_bin_name)
+    _kernel_json_file_ = os.path.join(get_current_build_config("kernel_meta_parent_dir"), "kernel_meta",
+                                      kernel_json_name)
     return _kernel_bin_file_, _kernel_json_file_
