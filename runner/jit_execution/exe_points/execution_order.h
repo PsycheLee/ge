@@ -41,6 +41,7 @@ class ExecutionOrder {
 
   ExecutionPoint* GetFirstPoint();
   std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape);
+  UserGraph GetUserGraph() const;
  private:
   bool HasNext(const ExecutionPoint &ep) const;
   Status AddNewSlice(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs, ExecutionPoint *&new_ep);

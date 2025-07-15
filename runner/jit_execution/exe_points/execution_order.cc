@@ -156,4 +156,8 @@ std::vector<Tensor> ExecutionOrder::GetInputTensors(bool &is_unknown_input_shape
   is_unknown_input_shape = is_unknown_input_shape_;
   return graph_inputs_;
 }
+
+UserGraph ExecutionOrder::GetUserGraph() const {
+  return user_graph_;
+}
 }  // namespace ge
