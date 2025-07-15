@@ -74,6 +74,9 @@ class SubGraphInfo {
   void SetStreamLabel(const std::string &stream_label) { stream_label_ = stream_label; }
   const std::string &GetStreamLabel() const { return stream_label_; }
 
+  void SetUserStreamLabel(const std::string &user_stream_label) { user_stream_label_ = user_stream_label; }
+  const std::string &GetUserStreamLabel() const { return user_stream_label_; }
+
   void SetEnd2PldMap(const std::unordered_map<ge::NodePtr, ge::NodePtr> &end_map) { end_to_pld_ = end_map; }
   const std::unordered_map<ge::NodePtr, ge::NodePtr> &GetEnd2PldMap() const { return end_to_pld_; }
 
@@ -89,6 +92,7 @@ class SubGraphInfo {
   GeModelPtr ge_model_ptr_;
   std::string output_names_;
   std::string stream_label_;
+  std::string user_stream_label_;
   std::unordered_map<ge::NodePtr, ge::NodePtr> end_to_pld_;
   std::unordered_map<ge::NodePtr, ge::NodePtr> pld_to_end_;
 };

@@ -75,6 +75,9 @@ Status IndependentStreamPass::Run(ComputeGraphPtr graph, const std::vector<Subgr
   std::map<std::string, std::map<std::string, int64_t>> engine_streams;
 
   for (const SubgraphPtr &subgraph : subgraphs) {
+    if (StreamUtils::HasAssignedUserStream(*subgraph)) {
+      continue;
+    }
     if (!StreamUtils::IsEngineIndependent(*subgraph)) {
       continue;
     }

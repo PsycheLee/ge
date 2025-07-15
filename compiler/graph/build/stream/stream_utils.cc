@@ -141,7 +141,13 @@ bool StreamUtils::IsEngineIndependent(const Subgraph &subgraph) { return subgrap
 
 bool StreamUtils::HasStreamLabel(const Subgraph &subgraph) { return !subgraph.subgraph_info.GetStreamLabel().empty(); }
 
+bool StreamUtils::HasUserStreamLabel(const Subgraph &subgraph) { return !subgraph.subgraph_info.GetUserStreamLabel().empty(); }
+
 bool StreamUtils::HasAssignedStream(const Subgraph &subgraph) { return subgraph.stream_id != kInvalidStream; }
+
+bool StreamUtils::HasAssignedUserStream(const Subgraph &subgraph) {
+  return subgraph.stream_id != kInvalidStream && HasUserStreamLabel(subgraph);
+}
 
 bool StreamUtils::IsFftsPlusGraph(const ComputeGraphPtr &graph) {
   const auto &functional_node = graph->GetParentNode();
