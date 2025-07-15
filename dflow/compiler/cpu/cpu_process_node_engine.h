@@ -10,14 +10,9 @@
 #ifndef COMPILE_PROCESS_NODE_ENGINE_CPU_PROCESS_NODE_ENGINE_H_
 #define COMPILE_PROCESS_NODE_ENGINE_CPU_PROCESS_NODE_ENGINE_H_
 
-#include <map>
 #include <string>
-#include <vector>
-
 #include "dflow/compiler/npu/npu_process_node_engine.h"
-#include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
-#include "graph/types.h"
 
 namespace ge {
 class CPUProcessNodeEngine : public NPUProcessNodeEngine {

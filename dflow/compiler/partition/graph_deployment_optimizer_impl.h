@@ -24,7 +24,7 @@ class GraphDeploymentOptimizerImpl {
                                               const FlowModelPtr &flow_model)>;
 
   explicit GraphDeploymentOptimizerImpl(ComputeGraphPtr &compute_graph);
-
+  virtual ~GraphDeploymentOptimizerImpl() = default;
   Status OptimizeDeployment(bool &is_partitioned);
 
   static Status PartitionByGraphDeployment(const ComputeGraphPtr &compute_graph, ComputeGraphPtr &optimized_graph);

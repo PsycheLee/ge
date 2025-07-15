@@ -128,7 +128,7 @@ Status ClusterManager::TryUntil(uint32_t wait_interval, uint32_t timeout, std::f
   }
 }
 
-std::unique_ptr<ClusterManager> ClusterManagerFactory::Create(std::string local_addr,
+std::unique_ptr<ClusterManager> ClusterManagerFactory::Create(const std::string &local_addr,
                                                               const std::vector<DeviceInfo> &devices) const {
   ClusterMemberInfo member_info;
   ClusterParser parser;

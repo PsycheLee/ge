@@ -173,7 +173,7 @@ void CpuSchedModelBuilder::AddQueueOpTask(const char_t *kernel_name, uint32_t qu
   task_param->mbuf_addr = mbuf_addr;
 }
 
-void CpuSchedModelBuilder::AddQueueBuffOpTask(const char_t *kernel_name, const QueueAttrs queue_attrs,
+void CpuSchedModelBuilder::AddQueueBuffOpTask(const char_t *kernel_name, const QueueAttrs &queue_attrs,
                                               uintptr_t mbuf_addr, uint32_t stream_id) {
   auto task_param = reinterpret_cast<QueueOpBuffTaskParam *>(
       NewTask(kernel_name, sizeof(QueueAttrs), stream_id));

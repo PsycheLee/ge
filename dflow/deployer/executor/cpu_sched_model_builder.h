@@ -59,7 +59,7 @@ class CpuSchedModelBuilder {
   void AddWaitEndGraph(uint32_t stream_id);
   void AddModelRepeat(uint32_t stream_id);
   void AddQueueOpTask(const char_t *kernel_name, uint32_t queue_id, uintptr_t mbuf_addr, uint32_t stream_id);
-  void AddQueueBuffOpTask(const char_t *kernel_name, const QueueAttrs queue_attrs,
+  void AddQueueBuffOpTask(const char_t *kernel_name, const QueueAttrs &queue_attrs,
                           uintptr_t mbuf_addr, uint32_t stream_id);
   void AddBatchDequeueOpTask(uint32_t stream_id);
   void AddBatchDequeueBuffOpTask(uint32_t stream_id);

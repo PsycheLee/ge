@@ -142,7 +142,7 @@ class FlowGwClient {
     int32_t device_id;
   };
 
-  FlowGwClient(uint32_t device_id, int32_t device_type, const std::vector<int32_t> res_ids, bool is_proxy);
+  FlowGwClient(uint32_t device_id, int32_t device_type, const std::vector<int32_t> &res_ids, bool is_proxy);
   virtual ~FlowGwClient() = default;
 
   virtual Status Initialize();

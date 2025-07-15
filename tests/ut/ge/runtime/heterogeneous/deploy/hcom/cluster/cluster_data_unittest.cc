@@ -121,4 +121,11 @@ TEST_F(ClusterDataTest, run_cluster_data_construct) {
   ConstructChief(&chief);
   ConstructMember(&member, 0);
 }
+
+TEST_F(ClusterDataTest, add_node_not_register) {
+  ClusterChiefData chief;
+  ClusterNodeInfo node{};
+  auto ret = chief.AddNode(node);
+  ASSERT_NE(ret, SUCCESS);
+}
 }  // namespace ge
