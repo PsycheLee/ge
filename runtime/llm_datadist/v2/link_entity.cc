@@ -58,7 +58,8 @@ ge::Status LinkEntity::Initialize() {
   HcclResult prepare_ret = HcclAdapter::GetInstance().HcclCommPrepare(entity_info_.comm, &prepareConfig,
                                                                       entity_info_.link_timeout);
   auto cost = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-  GE_CHK_BOOL_RET_STATUS(prepare_ret == HcclResult::HCCL_SUCCESS, ge::LLM_LINK_FAILED,
+  GE_CHK_BOOL_RET_STATUS(prepare_ret == HcclResult::HCCL_SUCCESS,
+                         HcclUtils::ConvertHcclErrorCode(prepare_ret, ge::LLM_LINK_FAILED),
                         "Call HcclCommPrepare failed, ret:%d, cost:%ld ms.", prepare_ret, cost);
   GELOGI("HcclCommPrepare success, cost=%ld ms.", cost);
 

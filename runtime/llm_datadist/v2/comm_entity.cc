@@ -25,10 +25,6 @@ constexpr uint32_t kFlagSize = 8U;
 constexpr size_t kAlignment = 4096U;
 constexpr size_t kMaxOpDescNum = 64U;
 constexpr size_t kMinRemoteMemSize = 3U;
-
-ge::Status ConvertHcclErrorCode(HcclResult hccl_result) {
-  return hccl_result == HCCL_E_PARA ? ge::LLM_PARAM_INVALID  : ge::FAILED;
-}
 }  // namespace
 
 CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
@@ -292,7 +288,7 @@ ge::Status CommEntity::BatchGetAsync(std::vector<HcclOneSideOpDesc> &op_descs, r
   const auto start = std::chrono::steady_clock::now();
   auto ret = HcclAdapter::GetInstance().HcclBatchGet(comm_, rank_id_, op_descs.data(), op_descs.size(), stream_to_use);
   GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS,
-                         ConvertHcclErrorCode(ret),
+                         HcclUtils::ConvertHcclErrorCode(ret),
                          "Failed to invoke HcclBatchGet, hccl_result = %d",
                          static_cast<int32_t>(ret));
   const auto end = std::chrono::steady_clock::now();

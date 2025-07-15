@@ -15,6 +15,9 @@
 #include "local_engine/ops_kernel_store/op/ge_deleted_op.h"
 #include "local_engine/ops_kernel_store/ge_local_ops_kernel_builder.h"
 #include "macro_utils/dt_public_unscope.h"
+#include "ge_local_context.h"
+#include "toolchain/slog.h"
+#include "optimization_option_registry.h"
 
 using namespace std;
 using namespace testing;
@@ -33,6 +36,38 @@ class UtestGeDeletedOp : public testing::Test {
 TEST_F(UtestGeDeletedOp, Normal) {
   RunContext runContext;
   OpDescPtr opdesc = std::make_shared<OpDesc>("test", "test");
+  ComputeGraphPtr graph;
+  const NodePtr node = std::make_shared<Node>(opdesc, graph);
+  std::shared_ptr<GeDeletedOp> op = std::make_shared<GeDeletedOp>(*node, runContext);
+  EXPECT_EQ(op->Run(), FAILED);
+}
+
+TEST_F(UtestGeDeletedOp, Shape) {
+  RunContext runContext;
+  OpDescPtr opdesc = std::make_shared<OpDesc>("test", "Shape");
+  GetThreadLocalContext().GetOo().Initialize({}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  ComputeGraphPtr graph;
+  const NodePtr node = std::make_shared<Node>(opdesc, graph);
+  std::shared_ptr<GeDeletedOp> op = std::make_shared<GeDeletedOp>(*node, runContext);
+  EXPECT_EQ(op->Run(), FAILED);
+}
+
+TEST_F(UtestGeDeletedOp, Shape_ConsantFoling_Off) {
+  RunContext runContext;
+  OpDescPtr opdesc = std::make_shared<OpDesc>("test", "Shape");
+  GetThreadLocalContext().GetOo().Initialize({{ge::OO_LEVEL, "O1"}, {ge::OO_CONSTANT_FOLDING, "false"}}, OptionRegistry::GetInstance().GetRegisteredOptTable());
+
+  ComputeGraphPtr graph;
+  const NodePtr node = std::make_shared<Node>(opdesc, graph);
+  std::shared_ptr<GeDeletedOp> op = std::make_shared<GeDeletedOp>(*node, runContext);
+  EXPECT_EQ(op->Run(), FAILED);
+  GetThreadLocalContext().SetGlobalOption({});
+}
+
+TEST_F(UtestGeDeletedOp, Shape_ConsantFoling_On) {
+  RunContext runContext;
+  OpDescPtr opdesc = std::make_shared<OpDesc>("test", "Shape");
+  GetThreadLocalContext().GetOo().Initialize({{ge::OO_LEVEL, "O3"}}, OptionRegistry::GetInstance().GetRegisteredOptTable());
   ComputeGraphPtr graph;
   const NodePtr node = std::make_shared<Node>(opdesc, graph);
   std::shared_ptr<GeDeletedOp> op = std::make_shared<GeDeletedOp>(*node, runContext);

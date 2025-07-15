@@ -11,14 +11,44 @@
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "local_engine/ops_kernel_store/op/op_factory.h"
+#include "ge_context.h"
+#include "ge_local_context.h"
 
 namespace ge {
 namespace ge_local {
 GeDeletedOp::GeDeletedOp(const Node &node, RunContext &run_context) : Op(node, run_context) {}
 
 Status GeDeletedOp::Run() {
-  REPORT_INNER_ERROR("E19999", "Node:%s type is %s, should be deleted by ge.", name_.c_str(), type_.c_str());
-  GELOGE(FAILED, "[Delelte][Node] Node:%s type is %s, should be deleted by ge.", name_.c_str(), type_.c_str());
+  static const std::map<std::string, std::string> kOpToExpectedOptimization = {
+    {"Size", OO_CONSTANT_FOLDING},
+    {"Shape", OO_CONSTANT_FOLDING},
+    {"ShapeN", OO_CONSTANT_FOLDING},
+    {"Rank", OO_CONSTANT_FOLDING}
+    // 可以继续扩展
+  };
+
+  // 默认提示信息
+  std::string reason = "Node:" + name_ + " type is " + type_ + ", should be deleted by ge. Please check your "
+                       "graph optimization settings.";
+
+  auto it = kOpToExpectedOptimization.find(type_);
+  if (it != kOpToExpectedOptimization.end()) {
+    const std::string &ge_option_key = it->second;
+    std::string option_name = ge::GetContext().GetReadableName(ge_option_key);
+
+    // 定制提示信息
+    std::string opt_value;
+    if (GetThreadLocalContext().GetOption(ge_option_key, opt_value) != GRAPH_SUCCESS || opt_value != "true") {
+      reason = "Node:" + name_ + " type is " + type_ +  ", should be deleted ge. But the [" + option_name +  "] "
+           "optimization option is disabled, please enable it to remove redundant nodes.";
+    } else {
+      // Option开启了但节点还存在，提示可能是关联的Pass未生效或通过optimization_switch关闭了
+      reason = "Node:" + name_ + " type is " + type_ +  ", should be deleted by ge. But it still exists, "
+           "Please check if the [" + option_name + "] optimization option relevant passes are working correctly.";
+    }
+  }
+  REPORT_INNER_ERROR("E19999", "%s", reason.c_str());
+  GELOGE(FAILED, "[Delete][Node] %s", reason.c_str());
   // Do nothing
   return FAILED;
 }
