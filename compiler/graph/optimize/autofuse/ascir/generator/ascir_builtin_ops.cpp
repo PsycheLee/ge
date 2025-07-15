@@ -164,19 +164,19 @@ REG_ASC_IR(ClipByValue).Input("x1", "T").Input("x2", "T").Input("x3", "T").Outpu
 
 // todo:Ge Eq Ne Gt Le  DT_INT64 后面根据需要放开
 REG_ASC_IR(Ge).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcGeTmpSize")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Eq).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcEqTmpSize")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Ne).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcNeTmpSize")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Gt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcGtTmpSize")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Le).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcLeTmpSize")
-    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcLtTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
