@@ -1814,11 +1814,11 @@ REGISTER_LOWERING(BroadcastTo) {
   auto shape = loop::Load(shape_anchor);
   std::vector<ge::Expression> x_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims));
-  indices.emplace_back(x_dims);
 
   std::vector<Expression> output_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
   indices.emplace_back(output_dims);
+  indices.emplace_back(x_dims);
 
   loop::Index broadcast;
   GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));

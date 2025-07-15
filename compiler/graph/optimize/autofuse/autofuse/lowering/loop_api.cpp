@@ -11,6 +11,7 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <regex>
 
 #include "common/checker.h"
 #include "graph/node.h"
@@ -149,7 +150,7 @@ LoopVar Load(const ge::InDataAnchorPtr &src) {
   auto out = src->GetPeerOutAnchor();
   GE_WARN_ASSERT(out != nullptr);
   LoopVar value;
-  if (GetScalarFromInput(src, value) == GRAPH_SUCCESS) {
+  if (GetScalarFromInput(src, value) == GRAPH_SUCCESS && value.IsValid()) {
     return value;
   }
 
@@ -302,7 +303,13 @@ KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDat
   return SetLoopKernel(dst, loop_var).Realize();
 }
 
+bool IsNumber(const std::string& s) {
+  std::regex pattern("^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$");
+  return std::regex_match(s, pattern);
+}
+
 LoopVar Scalar(std::string face, ge::DataType dtype) {
+  GE_WARN_ASSERT(IsNumber(face), "Scalar face %s is not a number", face.c_str());
   return LoopVar(std::make_shared<ScalarOp>(std::move(face), dtype));
 }
 
@@ -326,11 +333,13 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
   for (size_t i = 0U; i < src.size(); i++) {
     // 依赖符号化ShapeEnv的能力增强，例如符号化推导阶段，ge.Add([s0], [s1]) ->
     // [s0]，s1和s0会guard相等，此时判断s0和s1相等要返回true
-    if (src_p[i].Simplify() != dst_p[i].Simplify()) {
-      GE_WARN_ASSERT(src_p[i] == Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
+    if (EXPECT_SYMBOL_EQ(src_p[i], dst_p[i])) {
+      status.push_back(BroadcastOp::DimKind::NORMAL);
+    } else if (EXPECT_SYMBOL_EQ(src_p[i], Symbol(1))){
       status.push_back(BroadcastOp::DimKind::BROADCAST);
     } else {
-      status.push_back(BroadcastOp::DimKind::NORMAL);
+      GELOGW("Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
+      return LoopVar(nullptr);
     }
   }
   return LoopVar(Broadcast(op, std::move(status)));

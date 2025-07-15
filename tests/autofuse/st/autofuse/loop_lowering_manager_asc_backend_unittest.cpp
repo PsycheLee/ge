@@ -1727,11 +1727,11 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 TEST_F(LoopLoweringToAscBackendUT, SimpleBroadcastTo) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data0.SetSymbolShape({"1", "s1", "s2"});
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
-    data1.SetSymbolShape({"2"});
+    data1.SetSymbolShape({"3"});
     auto tensor = es::BroadcastTo(data0, data1);
-    tensor.SetSymbolShape({"s3", "s4", "s5"});
+    tensor.SetSymbolShape({"16", "s1", "s2"});
     es_graph_->SetOutput(tensor, 0);
   }();
 
@@ -1744,13 +1744,13 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleBroadcastTo) {
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
 
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s3, 1:s4, 2:s5])
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:16, 1:s1, 2:s2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s3, s4, s5], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, s1, s2], strides = [0, s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s3, s4, s5], strides = [(s4 * s5), s5, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [16, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
-tmp2.attr = {axis = [0, 1, 2], repeats = [s3, s4, s5], strides = [(s4 * s5), s5, 1]}
+tmp2.attr = {axis = [0, 1, 2], repeats = [16, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
@@ -2389,6 +2389,14 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleFill) {
     auto tmp7 = es::Fill(data7, value7);
     tmp7.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(tmp7, 7);
+
+    auto data8 = es_graph_->CreateInput(8, "data8", nullptr);
+    data8.SetSymbolShape({"s0", "s1", "s2"});
+    auto value8 = CreateConst(*es_graph_, DT_FLOAT, {}, std::vector<float>{1.0f/0.0f});
+    value8.SetSymbolShape({});
+    auto tmp8 = es::Fill(data8, value8);
+    tmp8.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp8, 8);
   }();
 
   auto graph = es_graph_->Build();
@@ -2422,6 +2430,7 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleFill) {
   auto tmp_desc7 = tmp7->GetOpDesc()->MutableOutputDesc(0);
   tmp_desc7->SetDataType(ge::DT_FLOAT16);
   tmp_desc7->SetOriginDataType(ge::DT_FLOAT16);
+  auto tmp8 = cg->FindNode("Fill_17");
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   vector<NodePtr> nodes = {tmp, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6};
@@ -2449,6 +2458,19 @@ tmp2 = ascir.Cast(Cast_0, [tmp1])
 tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+
+  loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(tmp8->GetOutDataAnchor(0));
+  auto asc_graph2 = asc_kernel2.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph2, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph2->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 

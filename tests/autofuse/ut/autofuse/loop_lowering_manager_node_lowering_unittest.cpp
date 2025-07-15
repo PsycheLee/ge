@@ -1237,9 +1237,9 @@ TEST_F(LoopNodeLoweringUT, LoweringBroadcastTo) {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
     x.SetSymbolShape({"s0", "s1"});
     auto shape = es_graph_->CreateInput(1, "shape", nullptr);
-    shape.SetSymbolShape({"2"});
+    shape.SetSymbolShape({"3"});
     auto broadcastto = es::BroadcastTo(x, shape);
-    broadcastto.SetSymbolShape({"s0", "s1", "s2"});
+    broadcastto.SetSymbolShape({"s2", "s0", "s1"});
     es_graph_->SetOutput(broadcastto, 0);
   }();
 
