@@ -2159,3 +2159,15 @@ TEST_F(configuration_ut, get_export_compile_stat_support_session_graph) {
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(config.GetExportCompileStat(), ExportCompileStatType::AFTER_EXEC_COMPLITE);
 }
+
+TEST_F(configuration_ut, test_get_opp_latest_path) {
+  Configuration config(AI_CORE_NAME);
+  std::string opp_path;
+  int32_t err = 0;
+  std::string home_path = "";
+  MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, home_path.c_str(), 1, err);
+  Status ret = config.GetOppLatestPath(opp_path);
+  EXPECT_EQ(ret, FAILED);
+  std::string path_env = "/home/jenkins/Ascend/ascend-toolkit/latest";
+   MM_SYS_SET_ENV(MM_ENV_ASCEND_HOME_PATH, path_env.c_str(), 1, err);
+}

@@ -55,6 +55,7 @@ enum class ENV_STR_PARAM {
   EnableAclnn,
   AscendWorkPath,
   EnableRt2,
+  AscendHomePath,
   EnvStrParamBottom
 };
 
@@ -286,6 +287,8 @@ class Configuration {
   uint64_t GetCompileTaskTraceTimeInterval() const;
 
   uint64_t GetCompileTaskTraceTimeConstThreshold() const;
+
+  Status GetOppLatestPath(std::string &opp_path) const;
 
  private:
   explicit Configuration(const string &engine_name);

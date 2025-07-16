@@ -82,6 +82,7 @@ constexpr char const *kFp16OpType = "fp16.op_type";
 constexpr char const *kOppConfigFile = "vendors/config.ini";
 constexpr char const *CONFIG_FILE_RELATIVE_PATH = "plugin/opskernel/fe_config/fe.ini";
 constexpr char const *CONFIG_OPS_RELATIVE_PATH = "../../opp/";
+constexpr char const *CONFIG_OPP_LATEST_PATH = "/opp_latest/";
 constexpr char const *kStrOpCompile = "op_compile";
 constexpr char const *kStrUbFusion = "ub_fusion";
 constexpr char const *kQuantBiasOptimze = "ge.experiment.quant_bias_optimize";
@@ -108,7 +109,8 @@ const std::map<ENV_STR_PARAM, std::tuple<mmEnvId, std::string>> kEnvParamMap {
         {ENV_STR_PARAM::AscendWorkPath, {MM_ENV_ASCEND_WORK_PATH, "ASCEND_WORK_PATH"}},
         {ENV_STR_PARAM::MinCompileResourceUsageCtrl,
           {MM_ENV_MIN_COMPILE_RESOURCE_USAGE_CTRL, "MIN_COMPILE_RESOURCE_USAGE_CTRL"}},
-        {ENV_STR_PARAM::EnableRt2, {MM_ENV_ENABLE_RUNTIME_V2, "ENABLE_RUNTIME_V2"}}
+        {ENV_STR_PARAM::EnableRt2, {MM_ENV_ENABLE_RUNTIME_V2, "ENABLE_RUNTIME_V2"}},
+        {ENV_STR_PARAM::AscendHomePath, {MM_ENV_ASCEND_HOME_PATH, "ASCEND_HOME_PATH"}}
 };
 
 const std::map<string, int64_t> kSwitchMap {{"1", 1}, {"0", 0}};
@@ -653,6 +655,30 @@ Status Configuration::InitAscendOpsPath() {
 
   ascend_ops_path_ = ascend_ops_path_ + "/";
   FE_LOGD("The path of Ascend opp is %s.", ascend_ops_path_.c_str());
+  return SUCCESS;
+}
+
+Status Configuration::GetOppLatestPath(std::string &opp_path) const {
+  FE_LOGD("Enter the get opp latest path function.");
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOME_PATH, env_value);
+  if (env_value == nullptr) {
+    FE_LOGD("Env: %s is not found.", env_value);
+    return FAILED;
+  }
+  std::string path_env = string(env_value);
+  (void)StringUtils::Trim(path_env);
+  if (path_env.empty()) {
+    FE_LOGE("Failed to get ascend home path.");
+    return FAILED;
+  }
+  opp_path = path_env + CONFIG_OPP_LATEST_PATH;
+  opp_path = GetRealPath(opp_path);
+  FE_LOGD("The path of opp_latest is %s.", opp_path.c_str());
+  if (opp_path.empty()) {
+    FE_LOGE("Failed to get opp latest path.");
+    return FAILED;
+  }
   return SUCCESS;
 }
 
