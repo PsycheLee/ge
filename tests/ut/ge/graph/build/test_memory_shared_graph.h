@@ -88,6 +88,7 @@ ComputeGraphPtr BuildAtomicCleanInputGraph();
 ComputeGraphPtr BuildAtomicCleanWorkspaceGraph();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
 ComputeGraphPtr BuildHcomWithContinuousOutputGraph();
+ComputeGraphPtr BuildPartitionedCallWithAtomicNode();
 ComputeGraphPtr BuildGraphWithOutputNotAssign();
 ComputeGraphPtr BuildNestingWrapperWithSubgraphNodeDiffStream();
 ComputeGraphPtr BuildContinuousOutInWithTwoOutIn();

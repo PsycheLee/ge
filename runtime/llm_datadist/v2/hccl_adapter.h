@@ -98,6 +98,11 @@ class HcclAdapter {
   HcclCommUnbindMemFunc hccl_comm_unbind_mem_func_{};
   HcclCommPrepareFunc hccl_comm_prepare_func_{};
 };
+
+class HcclUtils {
+ public:
+  static ge::Status ConvertHcclErrorCode(HcclResult hccl_result, ge::Status default_status = ge::FAILED);
+};
 }  // namespace llm
 
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_

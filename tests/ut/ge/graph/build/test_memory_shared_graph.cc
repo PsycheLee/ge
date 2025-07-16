@@ -3039,6 +3039,72 @@ ComputeGraphPtr BuildGraphWithOutputNotAssign() {
 }
 
 /*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data   memset  |
+ *      |               |     |       /(ctl)   |
+ *      |               | atomic_node          |
+ *      |               |     |                |
+ *      |               |  reshape             |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+ComputeGraphPtr BuildPartitionedCallWithAtomicNode() {
+  const auto inner_data = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("inner_data", inner_data)->NODE("atomic_node", CAST)->NODE("reshape", RESHAPE)->NODE("netoutput2", NETOUTPUT));
+    CHAIN(NODE("memset", MEMSET)->Ctrl()->NODE("atomic_node", CAST));
+  };
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", DATA)->NODE("a", CAST)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)->NODE("b", CAST)->NODE("netoutput1", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(g1);
+  auto parent_node = graph->FindNode("partitioned_call");
+  auto partitioned_call1_graph = ToComputeGraph(sub_1);
+  partitioned_call1_graph->SetParentNode(parent_node);
+  graph->AddSubGraph(partitioned_call1_graph);
+
+  auto atomic_node = partitioned_call1_graph->FindNode("atomic_node");
+  AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0});
+
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == NETOUTPUT) {
+      if (node->GetOwnerComputeGraph()->GetParentNode() == nullptr) {
+        continue;
+      }
+      auto op_desc = node->GetOpDesc();
+      for (uint32_t index = 0U; index < op_desc->GetInputsSize(); ++index) {
+        AttrUtils::SetInt(op_desc->MutableInputDesc(index), ATTR_NAME_PARENT_NODE_INDEX, index);
+      }
+    }
+  }
+  for (auto &node : graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  graph->TopologicalSorting();
+  return graph;
+}
+
+/*
  *  data1  data2
  *     \    /
  *       if

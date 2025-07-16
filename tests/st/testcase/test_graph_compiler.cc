@@ -993,6 +993,7 @@ Graph BuildGraphWithHcclNode() {
   auto var3 = OP_CFG(VARIABLE).TensorDesc(FORMAT_NCHW, DT_INT32, {2,3,4,5}).InCnt(0).OutCnt(1).Build("var3");
   vector<int64_t> mem_type = {0x11, 0x11};
   auto broadcast3 = OP_CFG(HCOMBROADCAST).InCnt(2).OutCnt(2).
+                    Attr(ATTR_NAME_MODIFY_INPUT, true).
                     Attr(ATTR_NAME_CONTINUOUS_INPUT, true).
                     Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, mem_type).Build("broadcast3");
 
@@ -1016,15 +1017,19 @@ Graph BuildGraphWithHcclNode() {
   auto add4 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, shape).InCnt(2).OutCnt(1).Build("add4");
 
   auto allgather1 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+    Attr(ATTR_NAME_MODIFY_INPUT, true).
     Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
     Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather1");
   auto allgather2 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 1).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 2560).Build("allgather2");
   auto allgather3 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather3");
   auto allgather4 = OP_CFG(HCOMALLGATHER).InCnt(1).OutCnt(1).TensorDesc(FORMAT_HWCN, DT_FLOAT, shape).
+      Attr(ATTR_NAME_MODIFY_INPUT, true).
       Attr(ATTR_NAME_BUFFER_POOL_ID, 0).
       Attr(ATTR_NAME_BUFFER_POOL_SIZE, 5600).Build("allgather4");
 
@@ -2714,7 +2719,7 @@ TEST_F(GraphCompilerTest, test_compile_var_read_first_then_write_var) {
   std::vector<InputTensorInfo> inputs;
   // build_graph through session
   ret = session.BuildGraph(0, inputs);
-  EXPECT_NE(ret, SUCCESS);
+  EXPECT_EQ(ret, SUCCESS);
   // `graph` is a para of lambda
   std::size_t origin_size;
   CHECK_GRAPH(PrepareAfterProcessAippStage2) {
@@ -3235,7 +3240,76 @@ TEST_F(GraphCompilerTest, test_build_memory_continuous_with_conflict) {
     EXPECT_EQ(hcom_count, 1);
   };
 }
+/*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data   memset  |
+ *      |               |     |       /(ctl)   |
+ *      |               | atomic_node          |
+ *      |               |     |                |
+ *      |               |  reshape             |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+TEST_F(GraphCompilerTest, PartitionedCallWithAtomicNode_CheckOffsetSuccess) {
+  const auto inner_data = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto reshape = OP_CFG(RELU).Attr(ATTR_NAME_REFERENCE, true).InNames({"x"}).OutNames({"x"});
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("inner_data", inner_data)->NODE("atomic_node", RELU)->NODE("reshape", reshape)->NODE("netoutput2", NETOUTPUT));
+  };
+  sub_1.Layout();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)->NODE("b", RELU)->NODE("netoutput1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetGraphUnknownFlag(false);
+  auto partitioned_call1_graph = compute_graph->GetAllSubgraphs().at(0);
+  auto netoutput2 = partitioned_call1_graph->FindNode("netoutput2");
+  AttrUtils::SetInt(netoutput2->GetOpDescBarePtr()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
 
+  auto atomic_node = partitioned_call1_graph->FindNode("atomic_node");
+  AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0});
+  std::vector<int64_t> known_shape = {1, 1, 224, 224};
+  for (auto &node : compute_graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      out_tensor->SetShape(GeShape(known_shape));
+      out_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      in_tensor->SetShape(GeShape(known_shape));
+      in_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  compute_graph->TopologicalSorting();
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  ASSERT_EQ(ret, SUCCESS);
+
+  auto partitioned_call = compute_graph->FindNode("partitioned_call");
+  ASSERT_NE(partitioned_call, nullptr);
+  EXPECT_EQ(partitioned_call->GetOpDescBarePtr()->GetOutputOffset().at(0), atomic_node->GetOpDescBarePtr()->GetOutputOffset().at(0));
+}
 /**
  *      data  data
  *        \   /
