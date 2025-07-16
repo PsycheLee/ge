@@ -892,6 +892,55 @@ TEST_F(UtestLogicalStreamAllocator, test_independent_switch_label) {
 }
 
 /**
+ * subgraph4 engine1 normal
+ * subgraph5 engine2 independent
+ *
+ * make subgraph4 subgraph5 same user_stream_label
+ *
+ * expect: subgraph4 & subgraph5 with same stream id
+ */
+TEST_F(UtestLogicalStreamAllocator, test_user_stream_label_over_independent) {
+  SubGraphInfoPtr data = CreateDataSubgraph();
+  SubGraphInfoPtr subgraph1 = CreateSubgraphWithName("sub1", "engine0", "", 1, 4);
+  SubGraphInfoPtr subgraph2 = CreateSubgraphWithName("sub2", "engine1", "label1");
+  SubGraphInfoPtr subgraph3 = CreateSubgraphWithName("sub3", "engine2", "label1");
+  SubGraphInfoPtr subgraph4 = CreateSubgraphWithName("sub4", "engine1", "user_label1");
+  subgraph4->SetUserStreamLabel("user_label1");
+  SubGraphInfoPtr subgraph5 = CreateSubgraphWithName("sub5", "engine2", "user_label1");
+  subgraph5->SetUserStreamLabel("user_label1");
+  LinkSubGraph(data, "end", subgraph1, "placeholder");
+  LinkSubGraph(subgraph1, "end1", subgraph2, "placeholder");
+  LinkSubGraph(subgraph1, "end2", subgraph3, "placeholder");
+  LinkSubGraph(subgraph1, "end3", subgraph4, "placeholder");
+  LinkSubGraph(subgraph1, "end4", subgraph5, "placeholder");
+
+  std::map<std::string, int> max_parallel_num;
+  max_parallel_num["engine0"] = 1;
+  max_parallel_num["engine1"] = 100;
+  max_parallel_num["engine2"] = 100;
+
+  EngineConfPtr conf1 = std::make_shared<EngineConf>();
+  conf1->id = "engine0";
+  conf1->independent = false;
+  EngineConfPtr conf2 = std::make_shared<EngineConf>();
+  conf2->id = "engine1";
+  conf2->independent = false;
+  EngineConfPtr conf3 = std::make_shared<EngineConf>();
+  conf3->id = "engine2";
+  conf3->independent = true;
+  vector<EngineConfPtr> confs = {conf1, conf2, conf3};
+
+  Status status =
+      AssignLogicalStreams({subgraph1, subgraph2, subgraph3, subgraph4, subgraph5},confs, max_parallel_num);
+  EXPECT_EQ(status, ge::SUCCESS);
+  EXPECT_EQ(GetStream(subgraph1), 3);
+  EXPECT_EQ(GetStream(subgraph2), 0);
+  EXPECT_EQ(GetStream(subgraph3), 2);
+  EXPECT_EQ(GetStream(subgraph4), 1);
+  EXPECT_EQ(GetStream(subgraph5), 1);
+}
+
+/**
  * subgraph without input of locate stream
  * data genmask1
  *   |    /

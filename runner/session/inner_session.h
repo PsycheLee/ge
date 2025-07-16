@@ -109,7 +109,7 @@ class InnerSession {
                             std::vector<FlowMsgPtr> &outputs, int32_t timeout);
 
   Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, int32_t timeout);
+                     const DataFlowInfo &info, int32_t timeout) const;
 
   Status CompileGraph(uint32_t graph_id);
 

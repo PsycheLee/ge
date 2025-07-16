@@ -775,8 +775,10 @@ Status ge::EnginePartitioner::AddPartitionsToGraphNode(std::vector<ge::SubGraphI
     }
 
     AddEndPldInformationToSubGraphInfo(sgi);
-    GELOGD("[EnginePartitioner]: subGraph engine name is %s, graph name is %s, stream label is %s", engine_name.c_str(),
-           sub_graph->GetName().c_str(), sgi->GetStreamLabel().empty() ? "null" : sgi->GetStreamLabel().c_str());
+    GELOGD("[EnginePartitioner]: subGraph engine name is %s, graph name is %s, stream label[%s], user stream label[%s]",
+           engine_name.c_str(), sub_graph->GetName().c_str(),
+           sgi->GetStreamLabel().empty() ? "null" : sgi->GetStreamLabel().c_str(),
+           sgi->GetUserStreamLabel().empty() ? "null" : sgi->GetUserStreamLabel().c_str());
     if (engine_name != input_subgraph_name) {  // do not add Data subGraph into SubGraphInfo
       output_subgraphs.push_back(sgi);
     } else {
@@ -803,6 +805,11 @@ Status ge::EnginePartitioner::SetMemberForSubGraphInfo(ge::SubGraphInfoPtr &sgi,
   if (AttrUtils::GetStr(sub_graph->GetDirectNodePtr().at(0)->GetOpDesc(), ATTR_NAME_STREAM_LABEL, sub_graph_stream)) {
     sgi->SetStreamLabel(sub_graph_stream);
   }
+  std::string sub_graph_user_stream;
+  if (AttrUtils::GetStr(sub_graph->GetDirectNodePtr().at(0)->GetOpDesc(), public_attr::USER_STREAM_LABEL,
+                        sub_graph_user_stream)) {
+    sgi->SetUserStreamLabel(sub_graph_user_stream);
+  }
   /// for now inputFlag is the same before and after partition. It should
   /// be changed according to the real partition
   std::vector<bool> sub_graph_input(graph_info_.input_size_, true);
@@ -824,16 +831,29 @@ bool ge::EnginePartitioner::IsMergeable(size_t parent_cluster, size_t child_clus
       !graph_info_.clusters_[parent_cluster]->user_stream_label_.empty() &&
       (graph_info_.clusters_[parent_cluster]->user_stream_label_ ==
        graph_info_.clusters_[child_cluster]->user_stream_label_)) {
+    GELOGD(
+        "Parent cluster[%zu] engine[%s] stream label[%s] user stream label[%s], child cluster[%zu] engine[%s] stream "
+        "label[%s] user stream label[%s] should merge",
+        parent_cluster, graph_info_.clusters_[parent_cluster]->engine_name_.c_str(),
+        graph_info_.clusters_[parent_cluster]->stream_label_.c_str(),
+        graph_info_.clusters_[parent_cluster]->user_stream_label_.c_str(), child_cluster,
+        graph_info_.clusters_[child_cluster]->engine_name_.c_str(),
+        graph_info_.clusters_[child_cluster]->stream_label_.c_str(),
+        graph_info_.clusters_[child_cluster]->user_stream_label_.c_str());
     return true;
   }
   // Check if parent_cluster,child_cluster has same engine or stream label
   if ((graph_info_.clusters_[parent_cluster]->engine_name_ != graph_info_.clusters_[child_cluster]->engine_name_) ||
       (graph_info_.clusters_[parent_cluster]->stream_label_ != graph_info_.clusters_[child_cluster]->stream_label_)) {
-    GELOGD("Parent cluster %zu engine %s stream label %s, child cluster %zu engine %s stream label %s can not merge",
-           parent_cluster, graph_info_.clusters_[parent_cluster]->engine_name_.c_str(),
-           graph_info_.clusters_[parent_cluster]->stream_label_.c_str(), child_cluster,
-           graph_info_.clusters_[child_cluster]->engine_name_.c_str(),
-           graph_info_.clusters_[child_cluster]->stream_label_.c_str());
+    GELOGD(
+        "Parent cluster[%zu] engine[%s] stream label[%s] user stream label[%s], child cluster[%zu] engine[%s] stream "
+        "label[%s] user stream label[%s] can not merge",
+        parent_cluster, graph_info_.clusters_[parent_cluster]->engine_name_.c_str(),
+        graph_info_.clusters_[parent_cluster]->stream_label_.c_str(),
+        graph_info_.clusters_[parent_cluster]->user_stream_label_.c_str(), child_cluster,
+        graph_info_.clusters_[child_cluster]->engine_name_.c_str(),
+        graph_info_.clusters_[child_cluster]->stream_label_.c_str(),
+        graph_info_.clusters_[child_cluster]->user_stream_label_.c_str());
     return false;
   }
   // Check if parent_cluster,child_cluster is reachable

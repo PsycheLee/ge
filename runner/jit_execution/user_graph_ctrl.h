@@ -72,6 +72,7 @@ class UserGraphControl {
   void StopQueue();
   void ExecuteUserGraph();
   void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
+  Status CompileCompleteGraph();
 
   uint32_t user_graph_id_;
   ExecutionOrder order_;
@@ -91,6 +92,7 @@ class UserGraphControl {
   std::queue<std::future<Status>> jit_futures_;
   mutable std::mutex options_mutex_;
   std::map<AscendString, AscendString> load_options_;
+  std::map<uint32_t, uint32_t> user_graph_id_to_ins_id;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
 };
 }  // namespace ge

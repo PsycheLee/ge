@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "common/tbe_handle_store/kernel_store.h"
+#include "graph/utils/math_util.h"
 
 namespace {
 constexpr uint32_t kKernelItemMagic = 0x5D776EFDU;
@@ -51,27 +52,19 @@ bool KernelStore::Build() {
     kernel_head.name_len = static_cast<uint32_t>(kernel->GetName().length());
     kernel_head.bin_len = static_cast<uint32_t>(kernel->GetBinDataSize());
 
-    GELOGD("get kernel bin name %s, addr %p, size %zu", kernel->GetName().c_str(), kernel->GetBinData(),
-           kernel->GetBinDataSize());
-    errno_t mem_ret = memcpy_s(next_buffer, remain_len, &kernel_head, sizeof(kernel_head));
-    if (mem_ret != EOK) {
-      return false;
-    }
-    next_buffer = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(next_buffer) + sizeof(kernel_head)));
+    GELOGD("get kernel bin name %s, addr %p, size %zu, remain_len %zu", kernel->GetName().c_str(), kernel->GetBinData(),
+           kernel->GetBinDataSize(), remain_len);
+    GE_ASSERT_SUCCESS(GeMemcpy(next_buffer, remain_len, PtrToPtr<KernelStoreItemHead, uint8_t>(&kernel_head), sizeof(kernel_head)));
 
-    mem_ret = memcpy_s(next_buffer, remain_len - sizeof(kernel_head), kernel->GetName().data(),
-                       static_cast<size_t>(kernel_head.name_len));
-    if (mem_ret != EOK) {
-      return false;
-    }
+    next_buffer = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(next_buffer) + sizeof(kernel_head)));
+    GE_ASSERT_SUCCESS(GeMemcpy(next_buffer, remain_len - sizeof(kernel_head),
+                               PtrToPtr<char_t, uint8_t>(kernel->GetName().data()),
+                               static_cast<size_t>(kernel_head.name_len)));
+
     next_buffer =
         PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(next_buffer) + static_cast<size_t>(kernel_head.name_len)));
-
-    mem_ret = memcpy_s(next_buffer, remain_len - sizeof(kernel_head) - kernel_head.name_len, kernel->GetBinData(),
-                       static_cast<size_t>(kernel_head.bin_len));
-    if (mem_ret != EOK) {
-      return false;
-    }
+    GE_ASSERT_SUCCESS(GeMemcpy(next_buffer, remain_len - sizeof(kernel_head) - kernel_head.name_len, kernel->GetBinData(),
+                               static_cast<size_t>(kernel_head.bin_len)));
 
     next_buffer =
         PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(next_buffer) + static_cast<size_t>(kernel_head.bin_len)));

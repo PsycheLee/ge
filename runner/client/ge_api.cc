@@ -1400,6 +1400,14 @@ CompiledGraphSummaryPtr Session::GetCompiledGraphSummary(uint32_t graph_id) {
 
 Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
+  if (EnableSliceSchedule()) {
+    GELOGE(UNSUPPORTED, "[Construct][Session]SetGraphConstMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+           sessionId_, graph_id, memory, size);
+    REPORT_INNER_ERROR("E19999", "SetGraphConstMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+                       sessionId_, graph_id, memory, size);
+    return UNSUPPORTED;
+  }
+  
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
@@ -1413,6 +1421,13 @@ Status Session::SetGraphConstMemoryBase(uint32_t graph_id, const void *const mem
 
 Status Session::UpdateGraphFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
+  if (EnableSliceSchedule()) {
+    GELOGE(UNSUPPORTED, "[Construct][Session]UpdateGraphFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+           sessionId_, graph_id, memory, size);
+    REPORT_INNER_ERROR("E19999", "UpdateGraphFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+                       sessionId_, graph_id, memory, size);
+    return UNSUPPORTED;
+  }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
@@ -1431,6 +1446,13 @@ Status Session::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, const void *co
 Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, MemoryType type, const void *const memory,
                                                        size_t size) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
+  if (EnableSliceSchedule()) {
+    GELOGE(UNSUPPORTED, "[Construct][Session]SetGraphFixedFeatureMemoryBaseWithType unsupport slice scheduler currently, session_id:%lu, graph_id:%u, type:%d, memory:%p, size:%zu",
+           sessionId_, graph_id, type, memory, size);
+    REPORT_INNER_ERROR("E19999", "SetGraphFixedFeatureMemoryBaseWithType unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+                       sessionId_, graph_id, memory, size);
+    return UNSUPPORTED;
+  }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 
@@ -1444,6 +1466,13 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
 
 Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
+  if (EnableSliceSchedule()) {
+    GELOGE(UNSUPPORTED, "[Construct][Session]UpdateGraphRefreshableFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+           sessionId_, graph_id, memory, size);
+    REPORT_INNER_ERROR("E19999", "UpdateGraphRefreshableFeatureMemoryBase unsupport slice scheduler currently, session_id:%lu, graph_id:%u, memory:%p, size:%zu",
+                       sessionId_, graph_id, memory, size);
+    return UNSUPPORTED;
+  }
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
 

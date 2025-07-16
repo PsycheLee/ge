@@ -9,6 +9,7 @@
 
 #include "user_graph_ctrl.h"
 #include "common/memory/tensor_trans_utils.h"
+#include "graph/utils/graph_utils_ex.h"
 
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
@@ -136,11 +137,37 @@ std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
   return load_options_;
 }
 
+Status UserGraphControl::CompileCompleteGraph() {
+  auto iter = user_graph_id_to_ins_id.find(user_graph_id_);
+  uint32_t instance_id = 0;
+  if (iter == user_graph_id_to_ins_id.end()) {
+    instance_id = compile_context_.GenNewGraphId();
+    ComputeGraphPtr new_graph = MakeShared<ComputeGraph>(order_.GetUserGraph().compute_graph->GetName());
+    GE_ASSERT_NOTNULL(new_graph);
+    GE_ASSERT_SUCCESS(GraphUtils::CopyComputeGraph(order_.GetUserGraph().compute_graph, new_graph));
+    Graph graph_to_add = GraphUtilsEx::CreateGraphFromComputeGraph(new_graph);
+    GE_ASSERT_SUCCESS(inner_session_.AddGraph(instance_id, graph_to_add));
+    user_graph_id_to_ins_id.emplace(user_graph_id_, instance_id);
+  } else {
+    instance_id = iter->second;
+  }
+  GELOGD("CompileGraph by inner session user_graph_id:%u instance_id:%u.", user_graph_id_, instance_id);
+  return inner_session_.CompileGraph(instance_id);
+}
+
+/*
+ * CompileGraph接口必须要对整图进行编译，因为GetCompiledGraphSummary需要获取整图编译的结果，所以如果有切图的情况都不需要进入jit的流程，因此该接口的行为如下：
+ * 1、对于图的data节点为静态tensor：a.不会切图的情况下(没有二三四类算子)在jit中正常生成EP、GEP进行编译；
+ *                                b.会切图的情况下，生成对于的ins id进行一次整图编译，在jit流程中只编译第一张slice graph
+ * 2、对于图的data节点为动态tensor：a.不会切图的情况下，生成对于的ins id直接进行整图编译，不进入jit流程(因为通过动态tensor构造的hint产生的符号以及guard没有意义，后面执行时还是要根据input重编译，因此也不需要进入jit流程)
+ *                                b.会切图的情况下，生成对于的ins id直接进行整图编译，不进入jit流程
+ */
 Status UserGraphControl::CompileGraph() {
   bool is_unknown_input_shape{false};
   auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
-    GELOGI("CompileGraph dynamic graph %u skip.", user_graph_id_);
+    GELOGI("CompileGraph dynamic graph %u need compile whole graph not by JIT.", user_graph_id_);
+    GE_ASSERT_SUCCESS(CompileCompleteGraph());
     return SUCCESS;
   }
   auto compile_task = MakeUnique<UserGraphExecution>(user_graph_id_, std::move(inputs), nullptr);
@@ -149,13 +176,23 @@ Status UserGraphControl::CompileGraph() {
   GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
-  GELOGD("Start to CompileGraph");
-  GE_ASSERT_SUCCESS(jit_executor->CompileGraph(std::move(*compile_task)));
+  auto ret = jit_executor->CompileGraph(std::move(*compile_task));
   jit_executor_pool_.BackToIdle(jit_executor);
+  if (ret == ge::GE_GRAPH_NOT_BUILT) {
+    GELOGI("CompileGraph graph %u need compile whole graph not by JIT.", user_graph_id_);
+    GE_ASSERT_SUCCESS(CompileCompleteGraph());
+  }
   return SUCCESS;
 }
 
 CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
+  CompiledGraphSummaryPtr ret{nullptr};
+  auto iter = user_graph_id_to_ins_id.find(user_graph_id_);
+  if (iter != user_graph_id_to_ins_id.end()) {
+    GE_ASSERT_SUCCESS(inner_session_.GetCompiledGraphSummary(iter->second, ret));
+    return ret;
+  }
+
   bool is_unknown_input_shape{false};
   auto inputs = order_.GetInputTensors(is_unknown_input_shape);
   if (is_unknown_input_shape) {
@@ -164,15 +201,17 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
   }
 
   GELOGI("GetCompiledGraphSummary USER_GRAPH[%u]", user_graph_id_);
-  std::vector<GeTensor> ge_tensors;
   std::vector<gert::Tensor> rt_inputs;
   rt_inputs.resize(inputs.size());
   for (size_t i = 0U; i < inputs.size(); ++i) {
     GE_ASSERT_SUCCESS(TensorTransUtils::TransTensorToGertTensor(inputs[i], rt_inputs[i]));
-    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(inputs[i]));
   }
   ExecutionPoint *ep;
-  GE_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep));
+  ep = order_.GetFirstPoint();
+  if (ep == nullptr) {
+    GELOGI("CompiledGraph is not exist. USER_GRAPH[%u]", user_graph_id_);
+    return nullptr;
+  }
   GELOGD("Get EP[%ld] of USER_GRAPH[%u] for GetCompiledGraphSummary", ep->GetId(), user_graph_id_);
   if (!ep->IsLast()) {
     GELOGD("CompiledGraph is not last");
@@ -186,7 +225,6 @@ CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary() {
   }
   GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
          gep->Compiled(), ep->GetId(), user_graph_id_);
-  CompiledGraphSummaryPtr ret{nullptr};
   GE_ASSERT_SUCCESS(compile_context_.GetCompiledGraphSummary(gep->GetCompiledGraphId(), ret));
   return ret;
 }

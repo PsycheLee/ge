@@ -74,17 +74,16 @@ Status SetOutputNameAttr(ComputeGraph &graph) {
     }
     const auto op_type = op_desc->GetType();
     if (op_type == NETOUTPUT) {
-      for (InDataAnchorPtr &in_data_anchor : node->GetAllInDataAnchors()) {
+      for (InDataAnchor *in_data_anchor : node->GetAllInDataAnchorsPtr()) {
         const OutDataAnchorPtr &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
         GE_IF_BOOL_EXEC(peer_out_anchor == nullptr, continue);
-        const NodePtr &in_node = peer_out_anchor->GetOwnerNode();
+        const auto &in_node = peer_out_anchor->GetOwnerNodeBarePtr();
         GE_CHECK_NOTNULL(in_node);
         const auto &input_desc = op_desc->GetInputDesc(static_cast<uint32_t>(in_data_anchor->GetIdx()));
-        std::string tensor_name;
-        const bool has_tensor_name = AttrUtils::GetStr(input_desc, ATTR_NAME_ORIGIN_OUTPUT_TENSOR_NAME, tensor_name);
+        auto tensor_name = AttrUtils::GetStr(input_desc, ATTR_NAME_ORIGIN_OUTPUT_TENSOR_NAME);
         std::string output_name = in_node->GetName();
-        if (has_tensor_name && (!tensor_name.empty())) {
-          output_name += ":" + std::to_string(peer_out_anchor->GetIdx()) + ":" + tensor_name;
+        if (tensor_name != nullptr) {
+          output_name += ":" + std::to_string(peer_out_anchor->GetIdx()) + ":" + *tensor_name;
         }
         output_names.push_back(output_name);
       }
@@ -404,7 +403,7 @@ Status HybridModelBuilder::GetOrCreateNodeItem(const NodePtr &node, NodeItem *&n
                                  (executor_type == NodeExecutorManager::ExecutorType::AICPU_TF) ||
                                  (executor_type == NodeExecutorManager::ExecutorType::AICPU_CUSTOM);
   std::string data_mode;
-  const bool ret = AttrUtils::GetStr(node->GetOpDesc(), ATTR_DATA_RELATED_AIPP_MODE, data_mode);
+  const bool ret = AttrUtils::GetStr(node->GetOpDescBarePtr(), ATTR_DATA_RELATED_AIPP_MODE, data_mode);
   if (ret && (data_mode == kHybridDataModeDynamic)) {
     // Dynamic aipp skip the check for sufficiency of input data.
     (void)new_node.skip_sufficiency_of_input_check_.insert(0);
@@ -524,7 +523,7 @@ Status HybridModelBuilder::ParseDependentInData(const NodeItem &node_item,
   // The input tensors become valid after computation is done for parent nodes of type DEPEND_COMPUTE.
   // Wait for these parent nodes before execution.
   const auto &ge_node = node_item.node;
-  for (const auto &in_anchor : ge_node->GetAllInDataAnchors()) {
+  for (const auto &in_anchor : ge_node->GetAllInDataAnchorsPtr()) {
     const auto &peer_anchor = in_anchor->GetPeerOutAnchor();
     if (peer_anchor == nullptr) {
       GELOGD("[%s] input [%d] does not have peer anchor", node_item.NodeName().c_str(), in_anchor->GetIdx());
@@ -891,7 +890,7 @@ Status HybridModelBuilder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, con
     REPORT_INNER_ERROR("E19999", "[Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
     return FAILED;
   }
-  const auto &parent_node = sub_graph.GetParentNode();
+  const auto &parent_node = sub_graph.GetParentNodeBarePtr();
   GE_CHECK_NOTNULL(parent_node);
 
   GE_CHK_STATUS_RET(MergeInputNodes(sub_graph),
@@ -933,8 +932,8 @@ Status HybridModelBuilder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, con
   }
 
   GELOGD("[%s] Done merging subgraph. remove it from root graph", sub_graph.GetName().c_str());
-  auto anchors = parent_node->GetAllInDataAnchors();
-  std::for_each(anchors.begin(), anchors.end(), [](InDataAnchorPtr &anchor) {
+  auto anchors = parent_node->GetAllInDataAnchorsPtr();
+  std::for_each(anchors.begin(), anchors.end(), [](InDataAnchor *anchor) {
       anchor->UnlinkAll();
   });
   root_graph->RemoveSubgraph(sub_graph.GetName());
@@ -947,7 +946,7 @@ Status HybridModelBuilder::BuildOutputMapping(GraphItem &graph_item,
   const auto output_size = node_item.num_inputs;
   graph_item.output_edges_.resize(static_cast<size_t>(output_size));
 
-  for (const auto &in_data_anchor : node_item.node->GetAllInDataAnchors()) {
+  for (const auto &in_data_anchor : node_item.node->GetAllInDataAnchorsPtr()) {
     const auto &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_out_anchor);
     const auto &src_node = peer_out_anchor->GetOwnerNode();
@@ -1045,8 +1044,8 @@ Status HybridModelBuilder::LoadGraph() {
     }
 
     // No need to update nodes in ffts plus subgraph
-    const auto &functional_node = parent_graph->GetParentNode();
-    if ((functional_node != nullptr) && IsFftsGraphNode(*functional_node->GetOpDesc())) {
+    const auto &functional_node = parent_graph->GetParentNodeBarePtr();
+    if ((functional_node != nullptr) && IsFftsGraphNode(*functional_node->GetOpDescBarePtr())) {
       continue;
     }
 
@@ -1674,9 +1673,8 @@ Status HybridModelBuilder::IndexSpecialNodes() {
     const auto op_type = node->GetType();
     GELOGD("node name = %s, node type = %s", node->GetName().c_str(), node->GetType().c_str());
     if (op_type == VARIABLE) {
-      std::string placement;
-      (void)AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT, placement);
-      if (placement == "host") {
+      auto placement = AttrUtils::GetStr(node->GetOpDesc(), ATTR_VARIABLE_PLACEMENT);
+      if ((placement != nullptr) && (*placement == "host")) {
         (void)hybrid_model_.host_variable_nodes_.emplace(node->GetName(), node);
       } else {
         (void)hybrid_model_.device_variable_nodes_.emplace(node->GetName(), node);
@@ -1715,7 +1713,7 @@ Status HybridModelBuilder::GetPeerNodeAcrossSubGraphs(const NodePtr &data_node,
   const auto &sub_graph = data_node->GetOwnerComputeGraph();
   GE_CHECK_NOTNULL(sub_graph);
   GELOGD("To get peer node of %s::%s", sub_graph->GetName().c_str(), data_node->GetName().c_str());
-  const auto &wrapped_node = data_node->GetOwnerComputeGraph()->GetParentNode();
+  const auto &wrapped_node = data_node->GetOwnerComputeGraph()->GetParentNodeBarePtr();
   if (wrapped_node == nullptr) {
     REPORT_INNER_ERROR("E19999", "parentnode of node:[%s(%s)] in root graph is nullptr.",
                        data_node->GetName().c_str(), data_node->GetType().c_str());
@@ -1878,7 +1876,7 @@ Status HybridModelBuilder::IdentifyVariableOutputs(NodeItem &node_item, const Co
     }
 
     std::string ref_var_name;
-    (void)AttrUtils::GetStr(node->GetOpDesc(), REF_VAR_SRC_VAR_NAME, ref_var_name);
+    (void)AttrUtils::GetStr(node->GetOpDescBarePtr(), REF_VAR_SRC_VAR_NAME, ref_var_name);
     if (ref_var_name.empty()) {
       continue;
     }
@@ -2304,8 +2302,8 @@ Status HybridModelBuilder::LoadDynamicSubgraph(const ComputeGraphPtr &graph, con
   graph_item->is_root_graph_ = is_root_graph;
   graph_item->node_items_.reserve(graph->GetDirectNodesSize());
 
-  const auto &functional_node = graph->GetParentNode();
-  if ((functional_node != nullptr) && IsFftsGraphNode(*functional_node->GetOpDesc())) {
+  const auto &functional_node = graph->GetParentNodeBarePtr();
+  if ((functional_node != nullptr) && IsFftsGraphNode(*functional_node->GetOpDescBarePtr())) {
     graph_item->is_ffts_graph_ = true;
   }
 
@@ -2391,13 +2389,12 @@ Status HybridModelBuilder::LoadDynamicNodeItem(GraphItem &graph_item, const Node
 Status HybridModelBuilder::ParseVarOutputs(NodeItem &node_item) const {
   for (int32_t i = 0; i < node_item.num_outputs; ++i) {
     const auto &output_tensor_desc = node_item.op_desc->GetOutputDesc(static_cast<uint32_t>(i));
-    std::string var_name;
-    (void)AttrUtils::GetStr(output_tensor_desc, ASSIGN_VAR_NAME, var_name);
-    if (var_name.empty()) {
-      (void)AttrUtils::GetStr(output_tensor_desc, REF_VAR_SRC_VAR_NAME, var_name);
+    auto var_name = AttrUtils::GetStr(output_tensor_desc, ASSIGN_VAR_NAME);
+    if (var_name == nullptr) {
+        var_name = AttrUtils::GetStr(output_tensor_desc, REF_VAR_SRC_VAR_NAME);
     }
-    if (!var_name.empty()) {
-      const auto var_node = hybrid_model_.GetVariableNode(var_name);
+    if (var_name != nullptr) {
+      const auto var_node = hybrid_model_.GetVariableNode(*var_name);
       GE_CHECK_NOTNULL(var_node);
       node_item.ref_outputs[i] = var_node;
     }
@@ -2465,12 +2462,12 @@ Status HybridModelBuilder::CollectParallelGroups(NodeItem &node_item) {
   const auto &node = node_item.node;
   const auto executor_type = NodeExecutorManager::GetInstance().ResolveExecutorType(node_item);
   if (executor_type == NodeExecutorManager::ExecutorType::HCCL) {
-    std::string parallel_group;
-    if (AttrUtils::GetStr(node->GetOpDesc(), ATTR_NAME_PARALLEL_GROUP, parallel_group)) {
-      GELOGD("[%s] Got parallel group = [%s]", node_item.NodeName().c_str(), parallel_group.c_str());
-      (void)parallel_group_to_nodes_[parallel_group].emplace(&node_item);
-      const std::set<std::string> group{parallel_group};
-      (void)node_to_parallel_groups_[&node_item].emplace(parallel_group);
+    auto parallel_group = AttrUtils::GetStr(node->GetOpDescBarePtr(), ATTR_NAME_PARALLEL_GROUP);
+    if (parallel_group != nullptr) {
+      GELOGD("[%s] Got parallel group = [%s]", node_item.NodeName().c_str(), (*parallel_group).c_str());
+      (void)parallel_group_to_nodes_[*parallel_group].emplace(&node_item);
+      const std::set<std::string> group{*parallel_group};
+      (void)node_to_parallel_groups_[&node_item].emplace(*parallel_group);
     }
   }
 
@@ -2632,23 +2629,23 @@ Status HybridModelBuilder::Convert2HostTensor(const NodePtr &node, const int64_t
 Status HybridModelBuilder::RelinkNextIteration() const {
   for (const auto &item : stream_merge_op_nodes_) {
     const auto &merge = item.second;
-    std::string node_name;
-    if (!AttrUtils::GetStr(merge->GetOpDesc(), ATTR_NAME_NEXT_ITERATION, node_name)) {
+    auto node_name = AttrUtils::GetStr(merge->GetOpDesc(), ATTR_NAME_NEXT_ITERATION);
+    if (node_name == nullptr) {
       GELOGD("[%s] no attribute[%s], not in while loop", merge->GetName().c_str(), ATTR_NAME_NEXT_ITERATION.c_str());
       continue;
     }
 
-    const auto it = next_iteration_op_nodes_.find(node_name);
+    const auto it = next_iteration_op_nodes_.find(*node_name);
     if (it == next_iteration_op_nodes_.end()) {
       GELOGE(INTERNAL_ERROR, "[Check][Param] [%s(%s)] expect NextIteration[%s] not found",
-             merge->GetName().c_str(), merge->GetType().c_str(), node_name.c_str());
+             merge->GetName().c_str(), merge->GetType().c_str(), (*node_name).c_str());
       return INTERNAL_ERROR;
     }
 
     const auto &iteration = it->second;
     if (GraphUtils::AddEdge(iteration->GetOutDataAnchor(0), merge->GetInDataAnchor(1)) != GRAPH_SUCCESS) {
       GELOGE(INTERNAL_ERROR, "[%s(%s)] -> [%s(%s)] Add edge failed",
-             node_name.c_str(), iteration->GetType().c_str(), merge->GetName().c_str(), merge->GetType().c_str());
+             (*node_name).c_str(), iteration->GetType().c_str(), merge->GetName().c_str(), merge->GetType().c_str());
       return INTERNAL_ERROR;
     }
   }
@@ -2863,24 +2860,23 @@ Status HybridModelBuilder::CreateMergeEnterGroup(const NodePtr &node, NodeItem &
 
 Status HybridModelBuilder::CreateMergeIterationGroup(const NodePtr &node, NodeItem &node_item) const {
   // NextIteration --> StreamActive {-->} StreamMerge
-  std::string node_name;
   for (const auto &src_node : node->GetInControlNodes()) {
     GE_CHECK_NOTNULL(src_node);
     if (kNextIterationOpTypes.count(src_node->GetType()) == 0U) {
       GELOGI("[%s] Skip Not NextIteration node [%s]", node->GetName().c_str(), src_node->GetName().c_str());
       continue;
     }
-
-    if (!AttrUtils::GetStr(src_node->GetOpDesc(), ATTR_NAME_NEXT_ITERATION, node_name)) {
+    auto node_name = AttrUtils::GetStr(src_node->GetOpDescBarePtr(), ATTR_NAME_NEXT_ITERATION);
+    if (node_name == nullptr) {
       GELOGE(INTERNAL_ERROR, "[Get][Attr] [%s] on input node [%s(%s)] failed",
              ATTR_NAME_NEXT_ITERATION.c_str(), src_node->GetName().c_str(), src_node->GetType().c_str());
       return INTERNAL_ERROR;
     }
 
-    const auto it = stream_merge_op_nodes_.find(node_name);
+    const auto it = stream_merge_op_nodes_.find(*node_name);
     if (it == stream_merge_op_nodes_.end()) {
       GELOGE(INTERNAL_ERROR, "[Check][Param] [%s(%s)] expect StreamMerge[%s] not found",
-             node->GetName().c_str(), node->GetType().c_str(), node_name.c_str());
+             node->GetName().c_str(), node->GetType().c_str(), (*node_name).c_str());
       return INTERNAL_ERROR;
     }
 
@@ -3014,9 +3010,9 @@ Status HybridModelBuilder::RecoverShapeConsistency(const ComputeGraph &root_grap
       const auto &output_anchor = node->GetOutDataAnchor(output_index);
       GE_CHECK_NOTNULL(output_anchor);
       for (const auto &in_data_anchor : output_anchor->GetPeerInDataAnchors()) {
-        const auto &peer_node = in_data_anchor->GetOwnerNode();
+        const auto &peer_node = in_data_anchor->GetOwnerNodeBarePtr();
         GE_CHECK_NOTNULL(peer_node);
-        const auto &peer_op_desc = peer_node->GetOpDesc();
+        const auto &peer_op_desc = peer_node->GetOpDescBarePtr();
         GE_CHECK_NOTNULL(peer_op_desc);
         const auto &peer_tensor_desc = peer_op_desc->MutableInputDesc(static_cast<uint32_t>(in_data_anchor->GetIdx()));
         GE_CHECK_NOTNULL(peer_tensor_desc);

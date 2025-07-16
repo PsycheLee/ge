@@ -63,7 +63,7 @@ class ClusterChiefData {
     return member_info_.cluster_member_num;
   }
 
-  Status AddNode(ClusterNodeInfo node);
+  Status AddNode(const ClusterNodeInfo &node);
 
   void AddMember() {
     current_member_num_++;

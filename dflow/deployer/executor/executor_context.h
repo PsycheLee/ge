@@ -149,7 +149,7 @@ class ExecutorContext {
 
   static void UpdateOptions(const deployer::Options &options);
 
-  Status UpdateProfInfo(const deployer::ExecutorRequest &request);
+  static Status UpdateProfInfo(const deployer::ExecutorRequest &request);
 
  protected:
   virtual std::unique_ptr<std::istream> CreateInputStream(const std::string &path) const;

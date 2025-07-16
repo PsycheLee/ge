@@ -17,8 +17,8 @@ ServerModelExecutor::ServerModelExecutor() {}
 
 ServerModelExecutor::~ServerModelExecutor() {}
 
-Status ServerModelExecutor::SetExecRankMapOption(const std::vector<uint64_t> inputs,
-                                                 const std::vector<uint64_t> outputs) const {
+Status ServerModelExecutor::SetExecRankMapOption(const std::vector<uint64_t> &inputs,
+                                                 const std::vector<uint64_t> &outputs) const {
   std::vector<EventNode> event_nodes;
   for (const uint64_t &input : inputs) {
     GE_CHK_BOOL_RET_STATUS(input != 0UL, PARAM_INVALID, "[Check][Input] failed, input is null.");
