@@ -346,13 +346,13 @@ void LoadConcatStore_AfterSchedulerConcatInterAxis(ge::AscGraph &graph) {
     auto [z0T, z0t] = graph.TileSplit(z0);
     auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
     vector<AxisId> vectorized_axis{z0t->id, z1, z2};
-    vector<ge::Expression> vectorized_strides{ge::sym::Align(graph.FindAxis(z1)->size * graph.FindAxis(z2)->size, 8),
-      graph.FindAxis(z2)->size, One};
+    vector<ge::Expression> vectorized_strides{graph.FindAxis(z1)->size * ge::sym::Align(graph.FindAxis(z2)->size, 8),
+      ge::sym::Align(graph.FindAxis(z2)->size, 8), One};
     uint32_t align_size = 32 / sizeof(float);
-    vector<ge::Expression> vectorized_strides_x1{ge::sym::Align(graph.FindAxis(z1_s_0)->size * graph.FindAxis(z2)->size, 8),
-      graph.FindAxis(z2)->size, One};
-    vector<ge::Expression> vectorized_strides_x2{ge::sym::Align(graph.FindAxis(z1_s_1)->size * graph.FindAxis(z2)->size, 8),
-      graph.FindAxis(z2)->size, One};
+    vector<ge::Expression> vectorized_strides_x1{graph.FindAxis(z1_s_0)->size * ge::sym::Align(graph.FindAxis(z2)->size, 8),
+      ge::sym::Align(graph.FindAxis(z2)->size, 8), One};
+    vector<ge::Expression> vectorized_strides_x2{graph.FindAxis(z1_s_1)->size * ge::sym::Align(graph.FindAxis(z2)->size, 8),
+      ge::sym::Align(graph.FindAxis(z2)->size, 8), One};
 
     // ApplySplit on x, load, abs, store
     auto x1 = graph.FindNode("x1");

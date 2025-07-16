@@ -448,9 +448,10 @@ TEST(TestApiConcat, Test_8input_concat_last_axis) {
 template<class T>
 void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
   std::vector<uint32_t> &input2_shape, std::vector<uint32_t> &output_shape, const uint32_t concat_dim) {
-  int input1_size = input1_shape[0] * input1_shape[1] * input1_shape[2];
-  int input2_size = input2_shape[0] * input2_shape[1] * input2_shape[2];
-  int output_size = output_shape[0] * output_shape[1] * output_shape[2];
+  int align = 32 / sizeof(T);
+  int input1_size = input1_shape[0] * input1_shape[1] * ((input1_shape[2] + align - 1) / align * align);
+  int input2_size = input2_shape[0] * input2_shape[1] * ((input2_shape[2] + align - 1) / align * align);
+  int output_size = output_shape[0] * output_shape[1] * ((output_shape[2] + align - 1) / align * align);
 
   T *x1 = (T*)AscendC::GmAlloc(sizeof(T) * input1_size);
   T *x2 = (T*)AscendC::GmAlloc(sizeof(T) * input2_size);
@@ -506,17 +507,19 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
     uint32_t x1_inter_stride = (x1_last_axis_size + align_size - 1) / align_size  * align_size;
     uint32_t x2_inter_stride = (x2_last_axis_size + align_size - 1) / align_size  * align_size;
     uint32_t y_stride = ((x1_last_axis_size + x2_last_axis_size) + align_size - 1) / align_size  * align_size;
+    uint32_t x1_last_axis_size_aligned = (x1_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x2_last_axis_size_aligned = (x2_last_axis_size + align_size - 1) / align_size  * align_size;
     uint32_t y_inter_size = 0;
     uint32_t y_last_size = 0;
     uint32_t y_inter_stride = 0;
     tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_inter_axis_size * x1_inter_stride);
     tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_inter_axis_size * x2_inter_stride);
     if (concat_dim == 1) {
-      x1_inter_stride = (x1_inter_axis_size * x1_last_axis_size + align_size - 1) / align_size  * align_size;
-      x2_inter_stride = (x2_inter_axis_size * x2_last_axis_size + align_size - 1) / align_size  * align_size;
+      x1_inter_stride = x1_inter_axis_size * x1_last_axis_size_aligned;
+      x2_inter_stride = x2_inter_axis_size * x2_last_axis_size_aligned;
       y_inter_size = x1_inter_axis_size + x2_inter_axis_size;
       y_last_size = x1_last_axis_size;
-      y_inter_stride = (y_inter_size * y_last_size  + align_size - 1) / align_size  * align_size;
+      y_inter_stride = y_inter_size * ((y_last_size  + align_size - 1) / align_size  * align_size);
       tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_inter_stride);
     } else {
       y_inter_size = x1_inter_axis_size;
@@ -537,11 +540,11 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
     bool inter = false;
     if (concat_dim == 1) {
       inter = true;
-      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_stride, x1_last_axis_size, 1}, &l_x1,};
-      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_stride, x2_last_axis_size, 1}, &l_x2,};
+      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_stride, x1_last_axis_size_aligned, 1}, &l_x1,};
+      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_stride, x2_last_axis_size_aligned, 1}, &l_x2,};
       dst = {
         {first_axis_size, y_inter_size, y_last_size},
-        {y_inter_stride, y_last_size, 1},
+        {y_inter_stride, x1_last_axis_size_aligned, 1},
         &l_y,
       };
     } else {
@@ -554,12 +557,12 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
       };
     }
 
-    GmToUb3D(l_x1, x1, srcs[0], inter);
-    GmToUb3D(l_x2, x2, srcs[1], inter);
+    GmToUb3D(l_x1, x1, srcs[0], false);
+    GmToUb3D(l_x2, x2, srcs[1], false);
 
     ConcatExtend<T, 3, 2>(dst, srcs, concat_dim, l_tmp);
 
-    UbToGm3D(y, l_y, dst, inter);
+    UbToGm3D(y, l_y, dst, false);
   };
 
   // 调用kernel

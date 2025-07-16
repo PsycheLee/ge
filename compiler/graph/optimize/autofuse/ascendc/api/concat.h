@@ -617,13 +617,22 @@ inline __aicore__ void MergeAxis(const ConcatParams<T, dim_size> &dst, const Con
   merge_dst.stride[1] = 1;
   merge_dst.tensor = dst.tensor;
   merge_dst.shape[1] = MultiplyShapeRange<dim_size>(dst.shape, concat_dim, dim_size);
-  merge_dst.stride[0] = KernelUtils::BlkAlign<T>(merge_dst.shape[1]);
+  merge_dst.stride[0] = KernelUtils::BlkAlign<T>(dst.shape[dim_size - 1]) *
+                        MultiplyShapeRange<dim_size>(dst.shape, concat_dim, dim_size - 1);
   merge_dst.shape[0] = MultiplyShapeRange<dim_size>(dst.shape, 0, concat_dim);
+
+  uint32_t tail_shape = 0;
   for (int i = 0; i < input_num; i++) {
     merge_srcs[i].tensor = srcs[i].tensor;
     merge_srcs[i].stride[1] = 1;
-    merge_srcs[i].shape[1] = MultiplyShapeRange<dim_size>(srcs[i].shape, concat_dim, dim_size);
-    merge_srcs[i].stride[0] = KernelUtils::BlkAlign<T>(merge_srcs[i].shape[1]);
+    if (concat_dim != dim_size - 1) {
+      tail_shape = KernelUtils::BlkAlign<T>(srcs[i].shape[dim_size - 1]);
+    } else {
+      tail_shape = srcs[i].shape[dim_size - 1];
+    }
+    merge_srcs[i].shape[1] = tail_shape * MultiplyShapeRange<dim_size>(srcs[i].shape, concat_dim, dim_size - 1);
+    merge_srcs[i].stride[0] = KernelUtils::BlkAlign<T>(srcs[i].shape[dim_size - 1]) *
+                              MultiplyShapeRange<dim_size>(srcs[i].shape, concat_dim, dim_size - 1);
     merge_srcs[i].shape[0] = MultiplyShapeRange<dim_size>(srcs[i].shape, 0, concat_dim);
   }
 }
