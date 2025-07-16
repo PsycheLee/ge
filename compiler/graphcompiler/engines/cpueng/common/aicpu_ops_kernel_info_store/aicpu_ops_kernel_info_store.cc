@@ -335,7 +335,7 @@ bool AicpuOpsKernelInfoStore::CheckInputSupported(
     const OpDescPtr &op_desc_ptr, const map<string, string> data_types,
     const map<string, string> in_out_real_name, string &unsupported_reason) const {
   uint32_t input_index = 0;
-  for (const ge::GeTensorDescPtr input_desc_ptr : op_desc_ptr->GetAllInputsDescPtr()) {
+  for (const ge::GeTensorDescPtr& input_desc_ptr : op_desc_ptr->GetAllInputsDescPtr()) {
     const string input_name = op_desc_ptr->GetInputNameByIndex(input_index);
     for (auto it = in_out_real_name.begin(); it != in_out_real_name.end(); it++) {
       const string input_real_name = it->first;
@@ -366,7 +366,7 @@ bool AicpuOpsKernelInfoStore::CheckOutputSupported(
     const OpDescPtr &op_desc_ptr, const map<string, string> data_types,
     const map<string, string> in_out_real_name, string &unsupported_reason) const {
   uint32_t output_index = 0;
-  for (const ge::GeTensorDescPtr output_desc_ptr : op_desc_ptr->GetAllOutputsDescPtr()) {
+  for (const ge::GeTensorDescPtr& output_desc_ptr : op_desc_ptr->GetAllOutputsDescPtr()) {
     const string output_name = op_desc_ptr->GetOutputNameByIndex(output_index);
     for (auto it = in_out_real_name.begin(); it != in_out_real_name.end(); it++) {
       const string output_real_name = it->first;
