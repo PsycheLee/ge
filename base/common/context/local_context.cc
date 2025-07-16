@@ -24,7 +24,6 @@ OmgContext &GetLocalOmgContext() {
   if (omg_context != nullptr) {
     return *omg_context;
   } else {
-    GELOGW("omg_context is nullptr.");
     return domi::GetContext();
   }
 }
