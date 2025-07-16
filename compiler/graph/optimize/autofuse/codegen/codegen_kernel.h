@@ -128,6 +128,18 @@ class Tensor : public Variable {
   // For GlobalTensor
   Status SetGlobalBuffer(GM_ADDR global, const std::string& offset, std::string &result) const;
 
+  bool IsUbScalar() const {
+    return is_ub_scalar && need_gen_get_value_of_ub_scalar;
+  }
+  bool IsConstScalar() const  {
+    return is_constant;
+  }
+  bool IsAnyScalar() const  {
+    return IsUbScalar() || IsConstScalar();
+  }
+  std::string GetScalarValue() const {
+    return IsUbScalar() ? ub_scalar_name : const_value;
+  }
   inline ascir::SizeExpr GetTensorSize() const {
     ascir::SizeExpr size_expr = ge::Symbol(1);
     for (size_t i = 0; i < axis_size.size(); i++) {
@@ -299,7 +311,7 @@ enum class LoopType : int8_t {
   CALL = 0,
   LOOP
 };
-enum class BoolType : int8_t { 
+enum class BoolType : int8_t {
   FALSE = 0,
   TRUE = 1,
   FAILED = 2

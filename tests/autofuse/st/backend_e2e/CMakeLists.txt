@@ -6,6 +6,7 @@ include_directories(${CODE_ROOT_DIR}/tests/st/backend_e2e)
 include(backend_e2e.cmake)
 
 add_subdirectory(add_abs_test)
+add_subdirectory(sub_abs_test)
 add_subdirectory(scalar_float_inf_test)
 add_subdirectory(add_gelu_test)
 add_subdirectory(compare_test)

@@ -30,9 +30,13 @@ private:
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
 
   static std::string GetAscendApiName(const std::string &api_name) ;
+    static bool IsUbScalar(const Tensor &tensor);
+    static bool IsConstScalar(const Tensor &tensor);
+    static bool IsAnyScalar(const Tensor &tensor);
+    static std::string GetScalarValue(const Tensor &tensor);
 private:
   bool generalized_brc_inline_scene = false;
-  std::vector<uint8_t> input_idx_2_brc_inline;    
+  std::vector<uint8_t> input_idx_2_brc_inline;
 };
 }
 #endif // __AUTOFUSE_CLIP_BY_VALUE_API_CALL_H__

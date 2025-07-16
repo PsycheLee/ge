@@ -215,7 +215,7 @@ ge::ComputeGraphPtr ShareGraph::AddAbsFusedGraph(size_t dims_size) {
  *      data
  *         |
  *      AscBc
- *         /     
+ *         /
  *      netoutput
  */
 ge::ComputeGraphPtr ShareGraph::LoadToStoreAndAbsFusedGraph(size_t dims_size) {
@@ -253,8 +253,8 @@ ge::ComputeGraphPtr ShareGraph::LoadToStoreAndAbsFusedGraph(size_t dims_size) {
  *        add
  *       /   \
  *   load0   Scalar
- *     |     
- *   data0   
+ *     |
+ *   data0
  */
 static void CreateScalarInfAddAscGraph(ge::AscGraph &graph, size_t dims_size) {
   ge::ascir_op::Data x1("data0", graph);
@@ -384,11 +384,11 @@ ge::ComputeGraphPtr ShareGraph::AddGeluFusedGraph(size_t dims_size) {
  *                 |
  *               store
  *                 |
- *              compare   
+ *              compare
  *              /       \
  *         load0      scalar0/data1->load1
- *           |          
- *         data0      
+ *           |
+ *         data0
  */
 static void CreateCompareEqAscGraph(ge::AscGraph &graph, size_t dims_size, bool is_second_input_tensor, ge::DataType dtype) {
   ge::ascir_op::Data x1("compare_data0", graph);
@@ -414,7 +414,7 @@ static void CreateCompareEqAscGraph(ge::AscGraph &graph, size_t dims_size, bool 
     scalar0.ir_attr.SetValue("1");
     eq.x2 = scalar0.y;
   }
-  
+
   eq.y.dtype =  ge::DT_UINT8;
 
   ge::ascir_op::Store x_out("store");
@@ -453,7 +453,7 @@ static void CreateCompareGtAscGraph(ge::AscGraph &graph, size_t dims_size, bool 
     scalar0.ir_attr.SetValue("1");
     gt.x2 = scalar0.y;
   }
-  
+
   gt.y.dtype =  ge::DT_UINT8;
 
   ge::ascir_op::Store x_out("store");
@@ -473,7 +473,7 @@ static void CreateCompareGtAscGraph(ge::AscGraph &graph, size_t dims_size, bool 
  *                 |
  *               store
  *                 |
- *              concat 
+ *              concat
  *               /   \
  *           load0  load1
  *             |      |
@@ -526,10 +526,81 @@ static void CreateConcatAscGraph(ge::AscGraph &graph, size_t dims_size) {
 }
 
 /**
+ *      output
+ *         |
+ *       store
+ *         |
+ *        add
+ *       /     \
+ *   load0      sub
+ *     |       /    \
+ *   data0  scalar  scalar
+ */
+ static void CreateSubAbsAscGraph(ge::AscGraph &graph, size_t dims_size) {
+  ge::ascir_op::Data x0("data0", graph);
+  x0.ir_attr.SetIndex(0);
+  ge::ascir_op::Load x1Local("load0");
+  x1Local.x = x0.y;
+
+  ge::ascir_op::Scalar scalar0("scalar0", graph);
+  scalar0.ir_attr.SetValue("2");
+  ge::ascir_op::Scalar scalar1("scalar1", graph);
+  scalar1.ir_attr.SetValue("1");
+
+  ge::ascir_op::Sub sub("subs");
+  sub.x1 = scalar0.y;
+  sub.x2 = scalar1.y;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = sub.y;
+  add.x2 = x1Local.y;
+
+  ge::ascir_op::Store x_out("store");
+  x_out.x = add.y;
+
+  ge::ascir_op::Output y("output");
+  y.x = x_out.y;
+  y.ir_attr.SetIndex(0);
+
+  ConstructVVAscGraphAxisInfo(graph, dims_size);
+}
+
+/**
+ *      NetOutput
+ *         |
+ *       AscBc
+ *      /
+ *   data0
+ */
+ ge::ComputeGraphPtr ShareGraph::SubAbsFusedGraph(size_t dims_size) {
+  auto builder = GraphBuilder("sub_abs_test");
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
+
+  auto ascbc = builder.AddNode("ascbc", "AscGraph", 1, 1);
+  auto netoutput = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc, 0);
+  builder.AddDataEdge(ascbc, 0, netoutput, 0);
+  ComputeGraphPtr compute_graph = builder.GetGraph();
+  if (compute_graph == nullptr) {
+    return nullptr;
+  }
+  auto ascbc_node = compute_graph->FindNode("ascbc");
+  ge::AscGraph sub_graph("sub_abs");
+  CreateSubAbsAscGraph(sub_graph, dims_size);
+
+  std::string sub_graph_str;
+  ge::AscGraphUtils::SerializeToReadable(sub_graph, sub_graph_str);
+  ge::AttrUtils::SetStr(ascbc_node->GetOpDescBarePtr(), "ascgraph", sub_graph_str);
+  return compute_graph;
+}
+
+/**
  *       NetOutput
  *           |
- *         asbc1  
- *         /   \ 
+ *         asbc1
+ *         /   \
  *     asbc0   data1
  *        |
  *      data0
@@ -546,7 +617,7 @@ ge::ComputeGraphPtr ShareGraph::CompareFusedGraph(size_t dims_size, bool is_seco
     data2 = builder.AddNode("data2", "Data", 0, 1);
     ge::AttrUtils::SetInt(data2->GetOpDescBarePtr(), "_parent_node_index", 2);
   }
-  
+
   int input_num = 1;
   if (is_second_input_tensor) {
     input_num = 2;

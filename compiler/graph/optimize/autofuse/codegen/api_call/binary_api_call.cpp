@@ -34,7 +34,8 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   size_t x2_idx = 1;
   bool switch_scalar = false;
   // 对于input[0]为Data节点，input[1]为Scalar节点，scheduler无法调换顺序，需要codegen调换顺序
-  if (inputs[0].get().is_constant) {
+  // input[0] input[1] 都为Scalar输入的情况不进行调换
+  if (inputs[0].get().is_constant && !(inputs[0].get().IsAnyScalar() && inputs[1].get().IsAnyScalar())) {
     x1_idx = 1;
     x2_idx = 0;
     switch_scalar = true;
@@ -53,37 +54,37 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
                     static_cast<int32_t>(x1.dtype));
   const std::string is_scalar_latter = switch_scalar ? "false" : "true";
-  if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
+
+  if (x1.IsAnyScalar() && x2.IsAnyScalar()) { // 两个输入都是Scalar
+    GE_ASSERT_TRUE(this->api_name_ == "Div" || this->api_name_ == "Sub",
+      "Not support two scalar input for Node[%s].", this->api_name_.c_str());
+    ss << this->api_name_ << "s(";
+    ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
+    ss << "(" << dtype_name << ")" << x1.GetScalarValue() << ", ";
+    ss << "(" << dtype_name << ")" << x2.GetScalarValue();
+    ss << ");" << std::endl;
+  } else if (x1.IsAnyScalar() || x2.IsAnyScalar()) { // 只有1个输入是Scalar
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
-      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "(" << y << "["
-         << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1 << "["
-         << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-         << "(" << dtype_name << ")" << x2.ub_scalar_name << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");"
-         << std::endl;
+      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
+      << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+      << "(" << dtype_name << ")" << x2.GetScalarValue() << ", "
+      << x1.actual_size << ", "
+      << tpipe.tmp_buf << ");" << std::endl;
     } else {
       ss << this->api_name_ << "s(";
-      ss << y << "[";
-      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
-      ss << x1 << "[";
-      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";
-      ss << "(" << dtype_name << ")" << x2.ub_scalar_name << ", ";
-      ss << x1.actual_size << ");" << std::endl;
+      ss << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
+      ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";
+      ss << "(" << dtype_name << ")" << x2.GetScalarValue() << ", ";
+      ss << x1.actual_size;
+      ss << ");" << std::endl;
     }
-  } else if (is_scalar) {
-    if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
-      ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "(" << y << "["
-         << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1 << "["
-         << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-         << "(" << dtype_name << ")" << x2 << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-    } else {
-      ss << this->api_name_ << "s(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
-         << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-         << "(" << dtype_name << ")" << x2 << ", " << x1.actual_size << ");" << std::endl;
-    }
-  } else {
-    ss << this->api_name_ << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
-       << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2 << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], " << x1.actual_size << ");" << std::endl;
+  } else { // 两个输入都不是Scalar
+    ss << this->api_name_ << "("
+    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+    << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
+    << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
+    << x1.actual_size << ");" << std::endl;
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -122,7 +123,7 @@ Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
   } else {
     MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
   }
-  
+
   auto& meger_shape = input_idx_2_brc_inline[0] ? i1_meger_repeates : i0_meger_repeates;
 
   std::string shape = "{" + tpipe.tiler.ActualSize(meger_shape[0]) + ", " +

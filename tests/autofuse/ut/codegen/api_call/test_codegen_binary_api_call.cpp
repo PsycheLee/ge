@@ -100,7 +100,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Divs<half, true>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+    "Divs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -295,7 +295,7 @@ TEST(CodegenKernel, Subs) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "Subs<half, true>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+    "Subs<half, true>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -380,7 +380,76 @@ TEST(CodegenKernel, SubWithFirstInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Subs<half, false>(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+      "Subs<half, false>(local_2[0], local_0[0], (half)1.0, local_0_actual_size, tmp_buf);\n"
+  });
+}
+
+TEST(CodegenKernel, SubWithDoubleInputIsScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Scalar constant_op_0("constant_0");
+  constant_op_0.ir_attr.SetValue("1.0");
+  ge::ascir_op::Sub sub_op("sub");
+  Scalar constant_op_1("constant_1");
+  constant_op_1.ir_attr.SetValue("1.0");
+  graph.AddNode(constant_op_0);
+  graph.AddNode(sub_op);
+  graph.AddNode(constant_op_1);
+  sub_op.x2 = constant_op_0.y;
+  sub_op.x1 = constant_op_1.y;
+
+  //graph.SetInputs({x_op});
+  auto constant_node_0 = graph.FindNode("constant_0");
+  constant_node_0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant_node_0->outputs[0].attr.mem.tensor_id = 0;
+  constant_node_0->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+
+
+  auto constant_node_1 = graph.FindNode("constant_1");
+  constant_node_1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant_node_1->outputs[0].attr.mem.tensor_id = 1;
+  constant_node_1->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+
+  auto sub = graph.FindNode("sub");
+  sub->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  sub->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  sub->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  sub->outputs[0].attr.mem.tensor_id = 2;
+  sub->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  sub->outputs[0].attr.que.id = 2;
+  sub->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor("1.0", constant_node_0->outputs[0], "const_x");
+  tpipe.AddTensor(sub->outputs[0]);
+  tpipe.AddTensor("1.0", constant_node_1->outputs[0], "const_y");
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = constant_node_0->outputs[0].attr.mem.tensor_id;
+  x2.id = constant_node_1->outputs[0].attr.mem.tensor_id;
+
+  codegen::BinaryApicall call("Sub");
+  EXPECT_EQ(call.Init(sub), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result, std::string{
+      "Subs(local_2[0], (float)1.0, (float)1.0);\n"
   });
 }
 
@@ -493,6 +562,8 @@ TEST(CodegenKernel, SubWithSecondInputIsUbScalar) {
       "Subs<half, true>(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size, tmp_buf);\n"
   });
 }
+
+
 
 TEST(CodegenKernel, addsApicallWithSecondInputIsUbScalar) {
   ge::AscGraph graph("test_graph");
@@ -685,7 +756,7 @@ TEST(CodegenKernel, AddWithSecondInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "Adds(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
+      "Adds(local_2[0], local_0[0], (half)1.0, local_0_actual_size);\n"
   });
 }
 
@@ -990,7 +1061,7 @@ TEST(CodegenKernel, MaxWithSecondInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "AscendC::Maxs(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
+      "AscendC::Maxs(local_2[0], local_0[0], (half)1.0, local_0_actual_size);\n"
   });
 }
 
@@ -1185,7 +1256,7 @@ TEST(CodegenKernel, MinWithSecondInputIsScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "AscendC::Mins(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
+      "AscendC::Mins(local_2[0], local_0[0], (half)1.0, local_0_actual_size);\n"
   });
 }
 
