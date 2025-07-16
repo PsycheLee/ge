@@ -1010,6 +1010,7 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused
     fused_scheduled_result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
   }
   GELOGI("AllocBufQue end");
+  TryEnableGroupParallel(fused_scheduled_result);
   ascir::utils::DumpScheduleResult(fused_scheduled_result, "AfterOptimize");
   return ge::SUCCESS;
 }
@@ -1079,4 +1080,13 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
   }
   scheduled_results.insert(scheduled_results.end(), scheduled_results_cur.begin(), scheduled_results_cur.end());
   return ge::SUCCESS;
+}
+
+void Optimizer::TryEnableGroupParallel(FusedScheduledResult &fused_scheduled_result) {
+  if (fused_scheduled_result.node_idx_to_scheduled_results.size() == 1UL) {
+    for (auto &schedule_result : fused_scheduled_result.node_idx_to_scheduled_results.front()) {
+      schedule_result.enable_group_parallel =
+          schedule_result.schedule_groups.size() > 1UL && schedule_result.var_relations.empty();
+    }
+  }
 }

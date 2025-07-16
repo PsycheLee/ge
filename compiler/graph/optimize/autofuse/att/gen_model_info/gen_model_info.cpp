@@ -246,13 +246,15 @@ void ProcessTilingR(std::vector<ModelInfo> &model_info_list, const ModelInfo &mo
 }
 
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
-                             const std::map<std::string, std::string> &options) {
+                             const std::map<std::string, std::string> &options,
+                             bool enable_group_parallel) {
   GE_ASSERT_SUCCESS(CheckKeyValid(graph_list));
   uint32_t tiling_key = 0U;
   for (auto &graph : graph_list) {
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
+    model_info.enable_group_parallel = enable_group_parallel;
     std::vector<AttAxisPtr> tiling_R_arg_list;
     TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
     GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
@@ -355,6 +357,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
         const auto &schedule_result = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id];
         GELOGD("Set score func to %s of schedule result %zu.", schedule_result.score_func.GetString());
         out_schedule_groups.score_func = schedule_result.score_func.GetString();
+        out_schedule_groups.enable_group_parallel = schedule_result.enable_group_parallel;
       }
       out_schedule_groups.asc_graph_id = asc_graph_id;
       out_schedule_groups.impl_graph_id = impl_graph_id;
@@ -362,7 +365,8 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
       // 第三层表示schedule_group_id
       for (size_t schedule_group_id = 0UL; schedule_group_id < schedule_groups.size(); schedule_group_id++) {
         auto &model_info_list = out_schedule_groups.groups_tiling_model_info[schedule_group_id];
-        GE_ASSERT_SUCCESS(GenerateModelInfo(schedule_groups[schedule_group_id], model_info_list, options),
+        GE_ASSERT_SUCCESS(GenerateModelInfo(schedule_groups[schedule_group_id], model_info_list, options,
+                                            out_schedule_groups.enable_group_parallel),
                           "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id,
                           schedule_group_id);
         for (auto &model_info : model_info_list) {

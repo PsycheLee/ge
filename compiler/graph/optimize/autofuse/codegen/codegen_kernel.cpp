@@ -698,12 +698,19 @@ void codegen::Tiler::BlockOutterAxisDefine(const ascir::AxisId id, std::stringst
 
 std::string codegen::Tiler::BlockOutterAxisDefine() {
   stringstream code;
-
   code << this->block_dim.Define("GetBlockIdx()") << std::endl;
-
+  if (enable_group_parallel_) {
+    code << "const uint32_t block_offset = " << tiling_data.name << ".ub_size;  // resue as block_offset"
+         << std::endl;
+    code << "if (block_offset != 0U) {" << std::endl
+         << "  if (" << this->block_dim.name << " < block_offset) {" << std::endl
+         << "    return;" << std::endl
+         << "  }" << std::endl
+         << "  " << this->block_dim.name << " -= block_offset;" << std::endl
+         << "}" << std::endl;
+  }
   code << "if (" << this->block_dim.name << " >= " << tiling_data.name << ".block_dim) { " << std::endl
        << "  return;" << std::endl << "}" << std::endl;
-
   for (auto &[id, axis] : this->axis_map) {
     (void)id;
     if (axis.type != ascir::Axis::Type::kAxisTypeBlockOuter) {
@@ -720,6 +727,10 @@ std::string codegen::Tiler::BlockOutterAxisDefine() {
   }
 
   return code.str();
+}
+
+void Tiler::EnableGroupParallel(bool enable_group_parallel) {
+  enable_group_parallel_ = enable_group_parallel;
 }
 
 std::string KernelUtils::Max() {
@@ -4701,6 +4712,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
             Kernel kernel(kernel_graph.GetName());
             kernel.SetUseListTensor(use_list_tensor);
             kernel.tiler.SetTilingCaseId(k);
+            kernel.tiler.EnableGroupParallel(scheduled_results[i].enable_group_parallel);
             GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
                               "Codegen parse graph failed");
             GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));

@@ -175,12 +175,14 @@ struct ModelInfo {
   std::vector<ge::AscNodePtr> input_nodes; // 获取输入schedule_results[0].input_nodes
   std::vector<ge::AscNodePtr> output_nodes; // 获取输入出schedule_results[0].output_nodes
   bool contains_heavy_op{false}; // 包含重型算子，比如where
+  bool enable_group_parallel{false}; // 使能group并行
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;
 using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
 // score_funcs: {level, {asc_graph_id, {impl_graph_id, score_func}}
 using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::map<size_t, std::string>>>;
+using EnableGroupParallels = std::map<size_t, std::map<size_t, bool>>;
 using VarRelations = std::map<size_t, std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>>>;
 // schedule result id->{score_func, group_model_infos}
 struct ParsedScheduleResult {
@@ -189,6 +191,7 @@ struct ParsedScheduleResult {
   std::string score_func;
   std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> var_relations;
   GroupsTilingModelInfo groups_tiling_model_info;
+  bool enable_group_parallel{false};
 };
 using FusedParsedScheduleResult = std::map<size_t, std::map<size_t, ParsedScheduleResult>>;
 }

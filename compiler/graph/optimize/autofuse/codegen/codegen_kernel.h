@@ -216,6 +216,7 @@ class Tiler : public Code {
   /* TilingCaseId读取 */
   uint32_t GetTilingCaseId() const;
   void SetTilingCaseId(uint32_t tilingCaseId);
+  void EnableGroupParallel(bool enable_group_parallel);
 
   // generate
   std::string Str() const override;
@@ -248,6 +249,7 @@ class Tiler : public Code {
 
  private:
   uint32_t tiling_case_id;
+  bool enable_group_parallel_ = false;
 };
 
 class TPipe : public Variable {

@@ -291,6 +291,43 @@ TEST(GeneratorUT, TestSchedGroup) {
   EXPECT_EQ(generator.GenTilingCode(op_name, fused_schedule_result, config, tiling_res), ge::SUCCESS);
 }
 
+TEST(GeneratorUT, TestSchedGroupEnableGroupParallel) {
+  ModelInfo modelInfo = CreateModelInfo();
+  FusedParsedScheduleResult fused_schedule_result;
+  auto &all_model_infos = fused_schedule_result[0];
+  std::map<size_t, std::vector<ModelInfo>> model_infos1;
+
+  model_infos1[0] = {modelInfo, modelInfo};
+  model_infos1[0][0].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[0][0].schedule_group_ident.group_id = 0;
+  model_infos1[0][0].tiling_case_id = 0;
+  model_infos1[0][1].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[0][1].schedule_group_ident.group_id = 0;
+  model_infos1[0][1].tiling_case_id = 1;
+
+  model_infos1[1] = {modelInfo};
+  model_infos1[1][0].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[1][0].schedule_group_ident.group_id = 1;
+  model_infos1[1][0].tiling_case_id = 2;
+  for (auto &model_info : model_infos1) {
+    EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_info.second), ge::SUCCESS);
+  }
+  all_model_infos[0].groups_tiling_model_info = model_infos1;
+  all_model_infos[0].impl_graph_id = 0;
+  all_model_infos[0].enable_group_parallel = true;
+
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.tiling_data_type_name = "OpTestTilingData";
+  config.gen_tiling_data = true;
+  config.gen_extra_infos = true;
+  std::map<std::string, std::string> tiling_res;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(op_name, fused_schedule_result, config, tiling_res), ge::SUCCESS);
+  EXPECT_TRUE(tiling_res["TilingFunc"].find("  ArrangeBlockOffsetsAscGraph0Result0(") != std::string::npos);
+}
+
 TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
   TilingModelInfo model_infos;
   model_infos.emplace_back(CreateModelInfo());

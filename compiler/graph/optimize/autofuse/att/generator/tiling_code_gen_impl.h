@@ -42,7 +42,8 @@ class TilingCodeGenImpl {
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
   ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
                            std::unordered_map<std::string, std::string> cache_reuse_info = {},
-                           VarRelations var_relations = {});
+                           VarRelations var_relations = {},
+                           const EnableGroupParallels &enable_group_parallels = {});
   ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,
                        std::unordered_map<std::string, std::string> cache_reuse_info = {},
                        uint32_t cache_capacity = 0);
@@ -71,6 +72,8 @@ class TilingCodeGenImpl {
   // 生成sche group的tiling函数，不支持工具场景
   ge::Status GenGetTilingForScheduleResult();
   ge::Status GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
   ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
   void GenGetScoreFuncs(const size_t asc_graph_id,
                         const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
@@ -207,6 +210,7 @@ class TilingCodeGenImpl {
   ScoreFuncs score_funcs_;
   std::unordered_map<std::string, std::string> cache_reuse_info_{};
   VarRelations var_relations_{};
+  EnableGroupParallels enable_group_parallels_{};
   uint32_t cache_capacity_{0};
   bool with_reuse_info_{false};
 

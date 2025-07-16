@@ -127,6 +127,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
   TilingModelInfo all_model_infos;
   ScoreFuncs schedule_result_score_func;
   VarRelations var_relations;
+  EnableGroupParallels enable_group_parallels;
   size_t group_num = 0UL;
   for (const auto &asc_graph_models : fused_parsed_schedule_result) {
     for (const auto &impl_graph_groups : asc_graph_models.second) {
@@ -137,6 +138,8 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
       schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][asc_graph_models.first]
                                 [impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.score_func;
       var_relations[impl_graph_groups.second.impl_graph_id] = impl_graph_groups.second.var_relations;
+      enable_group_parallels[asc_graph_models.first][impl_graph_groups.second.impl_graph_id] =
+          impl_graph_groups.second.enable_group_parallel;
     }
   }
   GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());
@@ -159,7 +162,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
     }
   }
   GenTilingParams params = {op_type, all_model_infos, config, cache_reuse_info};
-  GenTilingTail(params, tiling_res, schedule_result_score_func, var_relations);
+  GenTilingTail(params, tiling_res, schedule_result_score_func, var_relations, enable_group_parallels);
   return ge::SUCCESS;
 }
 
@@ -187,12 +190,14 @@ ge::Status TilingCodeGenerator::GenTilingBody(const GenTilingParams& params, std
 }
 
 ge::Status TilingCodeGenerator::GenTilingTail(const GenTilingParams& params, std::map<std::string, std::string> &tiling_res,
-                                              const ScoreFuncs &score_funcs, VarRelations var_relations) {
+                                              const ScoreFuncs &score_funcs, VarRelations var_relations,
+                                              const EnableGroupParallels &enable_group_parallels) {
   GELOGI("Start to gen tiling tail for %s.", params.op_type.c_str());
   TilingCodeGenImplPtr impl =
       CreateTilingCodeGenImpl(params.op_type, params.config, params.all_model_infos, score_funcs, IsUniqueGroups(params.all_model_infos));
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(params.config.type));
-  GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res, params.cache_reuse_info, var_relations), "Gen tiling tail impl failed, type[%d].",
+  GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res, params.cache_reuse_info, var_relations, enable_group_parallels),
+                    "Gen tiling tail impl failed, type[%d].",
                     static_cast<int32_t>(params.config.type));
   return ge::SUCCESS;
 }

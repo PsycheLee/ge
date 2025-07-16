@@ -290,8 +290,10 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GetOutputSize(model_info.output_size);
   GELOGD("Get constraints success.");
 
-  UpdateNeedUBMCTradeoff(model_info);
-  GELOGD("Get need ub mc tradeoff success.");
+  if (!model_info.enable_group_parallel) {
+    UpdateNeedUBMCTradeoff(model_info);
+    GELOGD("Get need ub mc tradeoff success.");
+  }
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return ge::SUCCESS;
 }

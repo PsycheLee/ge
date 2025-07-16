@@ -30,6 +30,7 @@ struct ScheduledResult {
   std::map<size_t, std::map<size_t, std::map<std::string, ge::Expression>>> var_relations;
   ge::AscendString score_func;
   bool is_reduce_mem_reuse{false};
+  bool enable_group_parallel{false};
 };
 
 struct FusedScheduledResult {

@@ -2888,6 +2888,61 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine("  }");
  }
 
+ ge::Status TilingCodeGenImpl::GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map) {
+   size_t asc_graph_id = 0UL;
+   for (const auto &asc_graph_namespace_map : namespace_map) {
+     std::stringstream ss;
+     for (const auto &result_id_and_groups : asc_graph_namespace_map.second) {
+       const auto &groups = result_id_and_groups.second;
+       if (enable_group_parallels_[asc_graph_id][result_id_and_groups.first]) {
+         // 先简单按顺序遍历，非最优
+         ss << "void ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << result_id_and_groups.first
+            << "(AutofuseTilingData &t, uint32_t aiv_num) {" << std::endl;
+         ss << "  uint32_t block_offset = 0U;" << std::endl;
+         ss << "  uint32_t block_dim = 0U;" << std::endl;
+         ss << "  uint32_t max_block_dim = std::min(std::max(t.get_block_dim() * 2U, 8U), aiv_num);" << std::endl;
+         ss << "  uint32_t actual_max_block_dim = t.get_block_dim();" << std::endl;
+         for (const auto &group_id_and_names : groups) {
+           const auto group_id = group_id_and_names.first;
+           const auto &sub_tiling_data = "t." + group_id_and_names.second.second + "_tiling_data";
+           const auto var_name = std::string("sub_tiling_data_") + std::to_string(group_id);
+           ss << "  block_dim = " << sub_tiling_data << ".get_block_dim();" << std::endl;
+           // block不够则回绕
+           ss << "  if (block_offset + block_dim > max_block_dim) {" << std::endl;
+           ss << "    block_offset = 0;" << std::endl;
+           ss << "  }" << std::endl;
+           ss << "  " << sub_tiling_data << ".set_ub_size(block_offset); // reuse ub_size as block_offset" << std::endl;
+           ss << "  block_offset += block_dim;" << std::endl;
+           ss << "  actual_max_block_dim = std::max(actual_max_block_dim, block_offset);" << std::endl;
+         }
+         ss << "  t.set_block_dim(actual_max_block_dim);" << std::endl;
+         ss << "}" << std::endl;
+       }
+     }
+     tiling_func_.AddLine(ss.str());
+     asc_graph_id++;
+   }
+   return ge::SUCCESS;
+ }
+
+ ge::Status TilingCodeGenImpl::GenEnableGroupParallelInvoke(size_t asc_graph_id,
+                                                            const AscGraphNamepspaceMap &asc_graph_namespace_map) {
+   for (const auto &result_id_and_groups : asc_graph_namespace_map) {
+     const auto result_id = result_id_and_groups.first;
+     const auto &groups = result_id_and_groups.second;
+     if (enable_group_parallels_[asc_graph_id][result_id]) {
+       std::stringstream ss;
+       ss << "  if (tiling_data.get_graph" << asc_graph_id << "_tiling_key() == " << result_id << ") {"
+          << std::endl;
+       ss << "    ArrangeBlockOffsetsAscGraph" << asc_graph_id << "Result" << result_id
+          << "(tiling_data, org_block_dim);" << std::endl;
+       ss << "  }" << std::endl;
+       tiling_func_.AddLine(ss.str());
+     }
+   }
+   return ge::SUCCESS;
+ }
+
  ge::Status TilingCodeGenImpl::GenFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map) {
    tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, TilingOption *option) {");
    size_t asc_graph_id = 0UL;
@@ -2901,6 +2956,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"[PROF]Failed to get tiling of " + asc_graph_namespace + ".\");");
      tiling_func_.AddLine("    return false;");
      tiling_func_.AddLine("  }");
+     GenEnableGroupParallelInvoke(asc_graph_id, asc_graph_namespace_map.second);
      tiling_func_.AddLine(
          "  max_block_dim = (tiling_data.get_block_dim() > max_block_dim) ? tiling_data.get_block_dim() : "
          "max_block_dim;");
@@ -3025,6 +3081,7 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
      tiling_func_.AddLine("}");
      tiling_func_.AddLine("} // namespace AscGraph" + std::to_string(asc_graph_id) + " {");
    }
+   GE_ASSERT_SUCCESS(GenEnableGroupParallelFunctions(namespace_map));
    GE_ASSERT_SUCCESS(GenFusedScheduleResultsGetTilingDefine(namespace_map));
    GE_ASSERT_SUCCESS(GenGetTilingWithCaseId(true));
    GE_ASSERT_SUCCESS(GenGetTilingOptionRange());
@@ -3161,8 +3218,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  
  ge::Status TilingCodeGenImpl::GenTilingTail(std::map<std::string, std::string> &tiling_res,
                                              std::unordered_map<std::string, std::string> cache_reuse_info,
-                                             VarRelations var_relations) {
+                                             VarRelations var_relations,
+                                             const EnableGroupParallels &enable_group_parallels) {
    var_relations_ = var_relations;
+   enable_group_parallels_ = enable_group_parallels;
    if (!(cache_reuse_info.empty())) {
      cache_reuse_info_ = cache_reuse_info;
      with_reuse_info_ = true;
