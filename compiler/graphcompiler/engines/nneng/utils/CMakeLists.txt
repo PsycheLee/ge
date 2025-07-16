@@ -22,7 +22,6 @@ target_include_directories(aicore_utils PRIVATE
         ${NN_ENG_DIR}/inc/
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
-        ${METADEF_DIR}
         ${CMAKE_BINARY_DIR}/proto/metadef_protos)
 
 target_compile_options(aicore_utils PRIVATE
@@ -70,7 +69,6 @@ target_link_libraries(aicore_utils
                 -ldl
         PUBLIC
                 air_headers
-                metadef_headers
 )
 
 if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
