@@ -85,6 +85,15 @@ TEST_F(GeApiTest, ge_init_option_invalid) {
   GEFinalize();
 }
 
+TEST_F(GeApiTest, ge_init_with_core_num) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
+  std::map<std::string, std::string> options;
+  options[AICORE_NUM] = "100|100";
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
+  EXPECT_EQ(GEFinalize(), SUCCESS);
+}
+
 TEST_F(GeApiTest, ge_session_auto_tune_invalid) {
   std::map<std::string, std::string> options;
   options.insert(pair<std::string, std::string>("ge.autoTuneMode", "invalid"));
