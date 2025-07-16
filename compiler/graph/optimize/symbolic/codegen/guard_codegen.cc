@@ -55,6 +55,8 @@ std::string GetFileHeader() {
 #include <string>
 #include <iostream>
 #include <limits>
+#include <algorithm>
+#include <initializer_list>
 #include "exe_graph/runtime/tensor.h"
 #include "securec.h"
 
@@ -108,6 +110,17 @@ bool CompareEqual(TA a, TB b) {
 #define ExpectLt(a, b) (a < b)
 #define True true
 #define False false
+#define LogicAnd(...) \
+    [&] { \
+        const bool values[] = {__VA_ARGS__}; \
+        return std::all_of(std::begin(values), std::end(values), [](bool x) { return x; }); \
+    }()
+
+#define LogicOr(...) \
+    [&] { \
+        const bool values[] = {__VA_ARGS__}; \
+        return std::any_of(std::begin(values), std::end(values), [](bool x) { return x; }); \
+    }()
 
 template <typename Ta, typename Tb>
 auto Mod(Ta left, Tb right) -> decltype(left % right) {
