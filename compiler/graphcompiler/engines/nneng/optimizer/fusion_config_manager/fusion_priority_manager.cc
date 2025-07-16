@@ -15,6 +15,7 @@
 #include<functional>
 #include "common/configuration.h"
 #include "graph/ge_local_context.h"
+#include "common/fe_context_utils.h"
 
 namespace fe {
 namespace {
@@ -539,15 +540,17 @@ bool FusionPriorityManager::CanCloseBufferFusion(const ge::ComputeGraph& graph) 
 size_t FusionPriorityManager::GetCurrentHashedKey() {
   std::string opt_val = "";
   if (ge::GetThreadLocalContext().GetOption("ge.optimizationSwitch", opt_val) != ge::GRAPH_SUCCESS) {
-    FE_LOGW("Get optimization switch failed.");
+    FE_LOGD("Get optimization switch failed.");
   }
   std::string opt_oolevel_val = "";
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_oolevel_val);
 
+  string custom_fusion_config_json_file = FEContextUtils::GetFusionSwitchFilePath();
+
   std::hash<std::string> hasher;
-  size_t res = hasher(opt_val + opt_oolevel_val);
-  FE_LOGD("Get optimization switch: %s, O3 level: %s, hashed value:%zu.", 
-          opt_val.c_str(), opt_oolevel_val.c_str(), res);
+  size_t res = hasher(opt_val + opt_oolevel_val + custom_fusion_config_json_file);
+  FE_LOGI("Get optimization switch: [%s], O3 level: [%s], custom fusion config file: [%s], hashed value: [%zu]", 
+          opt_val.c_str(), opt_oolevel_val.c_str(), custom_fusion_config_json_file.c_str(), res);
   return res;
 }
 }  // namespace fe

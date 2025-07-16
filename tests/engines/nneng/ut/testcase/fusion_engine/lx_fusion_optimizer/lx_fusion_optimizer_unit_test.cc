@@ -461,6 +461,7 @@ TEST_F(LxFusionOptimizerUT, lx_fusion_optimize_case_7) {
   context_maps.insert(std::make_pair("ge.fusionSwitchFile", fusion_switch_file_path));
   context_maps.insert(std::make_pair("ge.build_inner_model", "false"));
   ge::GetThreadLocalContext().SetGraphOption(context_maps);
+  fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_->sorted_graph_fusion_map_[FusionPriorityManager::GetCurrentHashedKey()] = pass_vec;
 
   fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_->Initialize();
 
