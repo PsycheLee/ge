@@ -392,7 +392,7 @@ class CacheManager(object):
         """
         raise_if_false(isinstance(mem_infos, list) or isinstance(mem_infos, MemInfo),
                        f"mem_infos type only support list of MemInfo or MemInfo, but got {format(type(mem_infos))}.")
-        if not isinstance(mem_infos, list) :
+        if not isinstance(mem_infos, list):
             mem_info_list = [mem_infos]
         else:
             mem_info_list = mem_infos
@@ -502,7 +502,6 @@ class CacheManager(object):
                    dst_layer_range: range = None,
                    size: int = -1,
                    tensor_num_per_layer = 2) -> None:
-
         """
         从本地向远端推送cache
 
