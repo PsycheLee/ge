@@ -32,7 +32,6 @@ namespace {
 class TilingSymbolEvalContext;
 class SymbolTilingParseContext;
 
-using TilingFunc = ge::graphStatus(*)(TilingSymbolEvalContext *);
 using GetTilingCacheKey = ge::graphStatus(*)(TilingSymbolEvalContext *);
 using TilingParse = ge::graphStatus(*)(SymbolTilingParseContext *);
 }
@@ -42,77 +41,6 @@ ge::graphStatus DlcloseSoHandles(KernelContext *context) {
   if (so_handle != nullptr) {
     (void)mmDlclose(so_handle);
   }
-  return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus SymbolTilingKernel(KernelContext *context) {
-  // 申请tilingData
-  auto input_num = context->GetInputNum();
-  GE_ASSERT_TRUE(input_num > static_cast<size_t>(SymbolTilingInputIndex::kEnd));
-  const auto input_data_num = input_num - static_cast<size_t>(SymbolTilingInputIndex::kEnd);
-  auto launch_arg = context->GetInputValue<RtKernelLaunchArgsEx *>(
-      input_data_num + static_cast<size_t>(SymbolTilingInputIndex::kLaunchArg));
-  GE_ASSERT_NOTNULL(launch_arg);
-  auto tiling_func = context->GetInputValue<TilingFunc>(
-      input_data_num + static_cast<size_t>(SymbolTilingInputIndex::kTilingFunc));
-  GE_ASSERT_NOTNULL(tiling_func);
-
-  GE_ASSERT_SUCCESS(RefreshOutputAddr(context, launch_arg));
-  GE_ASSERT_SUCCESS(tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(context)));
-
-  // codegen已做对齐
-  auto workspace_size = ((TilingContext *)context)->GetWorkspaceSizes(1);
-  GE_ASSERT_NOTNULL(workspace_size);
-  auto block_dim =
-      context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
-  KLOGI("workspace size: %zu, block dim size: %zu", *workspace_size, *block_dim);
-  return ge::GRAPH_SUCCESS;
-}
-
-ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context){
-  auto input_num = context->GetInputNum();
-  GE_ASSERT_TRUE(input_num >= static_cast<size_t>(CacheableSymbolTilingInput::kEnd));
-  const auto input_data_num = input_num - static_cast<size_t>(CacheableSymbolTilingInput::kEnd);
-
-  auto used_sym_src = context->GetInputPointer<TypedContinuousVector<int64_t>>(
-      input_data_num + static_cast<size_t>(CacheableSymbolTilingInput::kUsedSymbolSource));
-  GE_ASSERT_NOTNULL(used_sym_src);
-
-  auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(
-      input_data_num + static_cast<size_t>(CacheableSymbolTilingInput::kCacheableFwkData));
-  GE_ASSERT_NOTNULL(cacheable_fwk_data);
-  auto launch_arg = cacheable_fwk_data->fwk_data.launch_arg;
-  auto tiling_func = reinterpret_cast<TilingFunc>(cacheable_fwk_data->fwk_data.tiling_func);
-  auto &tiling_cache_mgr = cacheable_fwk_data->tiling_cache_mgr;
-
-  HashBuffer hash_buf;
-  if (used_sym_src->GetSize() == 0) {
-    hash_buf.AddParamToBuf(-1);
-  } else {
-    for (size_t i = 0; i < used_sym_src->GetSize(); ++i) {
-      auto src_value = used_sym_src->GetData()[i];
-      hash_buf.AddParamToBuf(src_value);
-    }
-  }
-  const auto cache_key = hash_buf.GetTilingCacheKey();
-  const TilingCache *tiling_cache = tiling_cache_mgr.TryFetchCache(cache_key);
-  if (tiling_cache != nullptr) {
-    KLOGI("Find cache, start to apply cache.");
-    GE_ASSERT_SUCCESS(ApplyTilingCache(context, tiling_cache->GetTilingCacheValue()));
-  } else {
-    KLOGI("Not find cache, execute tiling and add cache.");
-    GE_ASSERT_SUCCESS(RefreshOutputAddr(context, launch_arg));
-    GE_ASSERT_SUCCESS(tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(context)));
-    GE_ASSERT_SUCCESS(AddTilingCache(context, cache_key, *cacheable_fwk_data));
-  }
-  // codegen已做对齐
-  auto workspace_size = (reinterpret_cast<TilingContext *>(context))->GetWorkspaceSizes(1);
-  GE_ASSERT_NOTNULL(workspace_size);
-  auto block_dim =
-      context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim));
-  GE_ASSERT_NOTNULL(block_dim);
-  KLOGI("workspace size: %zu, block dim size: %zu", *workspace_size, *block_dim);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -170,28 +98,26 @@ ge::graphStatus GetAutofuseFuncsKernel(KernelContext *context) {
   *tiling_parse_handle = tiling_parse;
 
   auto dfx_input_symbol_info = mmDlsym(handle, "DfxInputSymbolInfo");
-  // todo 补充非null校验
+  GE_ASSERT_NOTNULL(dfx_input_symbol_info);
   *dfx_input_symbol_info_handle = dfx_input_symbol_info;
 
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus GetSymbolTilingCacheKeyKernel(KernelContext *context) {
-  // todo 兼容性上库后修改为input_data_num + 输入枚举
-  auto input_num = context->GetInputNum();
-  auto get_tiling_cache_key_func = context->GetInputValue<GetTilingCacheKey>(input_num - 2U);
+  auto input_data_num = context->GetInputValue<size_t>(0U);
+  auto get_tiling_cache_key_func = context->GetInputValue<GetTilingCacheKey>(
+      input_data_num + static_cast<size_t>(GetSymbolTilingCacheKeyInput::kGetSymbolTilingCacheKeyFunc));
   GE_ASSERT_NOTNULL(get_tiling_cache_key_func);
-  auto used_sym_src = context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
-  GE_ASSERT_NOTNULL(used_sym_src);
   GE_ASSERT_SUCCESS(get_tiling_cache_key_func(reinterpret_cast<TilingSymbolEvalContext *>(context)));
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus BuildSymbolTilingCacheKeyOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
-  // todo 兼容性上库后修改为input_data_num + 输入枚举
-  auto input_num = context->GetInputNum();
-  auto all_symbol_num = context->GetInputValue<size_t>(input_num - 1U);
+  auto input_data_num = context->GetInputValue<size_t>(0U);
+  auto all_symbol_num = context->GetInputValue<size_t>(
+      input_data_num + static_cast<size_t>(GetSymbolTilingCacheKeyInput::kAllSymbolNum));
   auto used_sym_src_av = context->GetOutput(0U);
   GE_ASSERT_NOTNULL(used_sym_src_av);
   auto used_sym_src_holder = ContinuousVector::Create<int64_t>(all_symbol_num);
@@ -201,14 +127,6 @@ ge::graphStatus BuildSymbolTilingCacheKeyOutputs(const ge::FastNode *node, Kerne
 }
 
 REGISTER_KERNEL(DlcloseSoHandles).RunFunc(DlcloseSoHandles);
-REGISTER_KERNEL(SymbolTiling)
-    .RunFunc(SymbolTilingKernel)
-    .OutputsCreator(BuildTilingOutputs)
-    .ExceptionDumpInfoFiller(FillTilingInfo)
-    .TracePrinter(PrintTilingData);
-REGISTER_KERNEL(CacheableSymbolTiling)
-    .RunFunc(CacheableSymbolTilingKernel)
-    .OutputsCreator(BuildTilingOutputs);
 REGISTER_KERNEL(SymbolTilingParse).RunFunc(SymbolTilingParseKernel);
 REGISTER_KERNEL(GetAutofuseFuncs).RunFunc(GetAutofuseFuncsKernel);
 REGISTER_KERNEL(GetSymbolTilingCacheKey)
