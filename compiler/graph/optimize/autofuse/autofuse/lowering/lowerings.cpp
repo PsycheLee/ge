@@ -1546,7 +1546,6 @@ REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(Less, loop::Lt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
 REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
-REGISTER_POINTWISE_LOWER(Ln, loop::Ln);
 REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
 REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
 REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
@@ -2492,61 +2491,6 @@ REGISTER_LOWERING(ApplyGradientDescent) {
 
   var = loop::Sub(var, loop::Mul(delta, alpha));
   loop::Store(node->GetOutDataAnchor(0), var);
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(BNTrainingUpdate) {
-  GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
-  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_WARN_ASSERT(src != nullptr && src->GetOwnerNode() != nullptr && src->GetOwnerNode()->GetOpDesc() != nullptr);
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_WARN_ASSERT(desc != nullptr);
-  auto format = desc->GetOriginFormat();
-  auto dims = desc->GetShape().GetDims();
-  GE_WARN_ASSERT(dims.size() == 4U);
-  GE_WARN_ASSERT(format == FORMAT_NHWC || format == FORMAT_NCHW, "origin_format only support NHWC or NCHW");
-  int64_t batch_size = (format == FORMAT_NHWC ? dims[0] * dims[1] * dims[2] : dims[0] * dims[2] * dims[3]);
-  GE_WARN_ASSERT(desc->GetDataType() == DT_FLOAT, "BNTrainingUpdate lowering only support float");
-  auto batch_n = ScalarBroadcast2Size(std::to_string(batch_size), DT_FLOAT, 1U);
-
-  auto batch_mean = loop::Div(loop::Load(node->GetInDataAnchor(1)), batch_n);
-  loop::Store(node->GetOutDataAnchor(3), batch_mean);
-  auto square_sum = loop::Load(node->GetInDataAnchor(2));
-  auto batch_variance = loop::Sub(loop::Div(square_sum, batch_n), loop::Mul(batch_mean, batch_mean));
-  loop::Store(node->GetOutDataAnchor(4), batch_variance);
-
-  float factor = 0.0f;
-  (void)AttrUtils::GetFloat(node->GetOpDesc(), "factor", factor);
-  auto factor_scalar = ScalarBroadcast2Size(std::to_string(factor), DT_FLOAT, 1U);
-  auto sub_scalar = ScalarBroadcast2Size(std::to_string(1.0f - factor), DT_FLOAT, 1U);
-  auto mean = loop::Add(loop::Mul(batch_mean, factor_scalar), loop::Mul(loop::Load(node->GetInDataAnchor(5)), sub_scalar));
-  loop::Store(node->GetOutDataAnchor(1), mean);
-
-  float batch_var_scaler = (batch_size != 1) ? (static_cast<float>(batch_size) / (static_cast<float>(batch_size) - 1.0f)) : 0.0f;
-  auto batch_var_scaler_scalar = ScalarBroadcast2Size(std::to_string(batch_var_scaler), DT_FLOAT, 1U);
-  auto variance = loop::Load(node->GetInDataAnchor(6));
-  variance = loop::Add(loop::Mul(loop::Mul(batch_variance, batch_var_scaler_scalar), factor_scalar), loop::Mul(variance, sub_scalar));
-  loop::Store(node->GetOutDataAnchor(2), variance);
-
-  loop::Index broadcasted;
-  std::vector<loop::Index> indices;
-  vector<InDataAnchorPtr> indata_anchors;
-  for (auto &in_anchor : node->GetAllInDataAnchors()) {
-    indata_anchors.emplace_back(in_anchor);
-  }
-  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
-  GE_ASSERT(indices.size() == 7U);
-  auto x = loop::Load(node->GetInDataAnchor(0));
-  auto scale = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices[3], broadcasted);
-  auto offset = loop::Broadcast(loop::Load(node->GetInDataAnchor(4)), indices[4], broadcasted);
-  batch_mean = loop::Broadcast(batch_mean, indices[1], broadcasted);
-  batch_variance = loop::Broadcast(batch_variance, indices[2], broadcasted);
-  float epsilon = 0;
-  (void)AttrUtils::GetFloat(node->GetOpDesc(), "epsilon", epsilon);
-  auto epsilon_scalar = ScalarBroadcast2Size(std::to_string(epsilon), DT_FLOAT, indices[0].size());
-  auto multiplier = loop::Div(scale, loop::Sqrt(loop::Add(batch_variance, epsilon_scalar)));
-  auto y = loop::Add(loop::Mul(multiplier, x), loop::Sub(offset, loop::Mul(multiplier, batch_mean)));
-  loop::Store(node->GetOutDataAnchor(0), y);
   return GRAPH_SUCCESS;
 }
 
