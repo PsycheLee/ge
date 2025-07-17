@@ -73,7 +73,7 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   static Status InitRuntimePlatform();
 
   Status UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t core_num_ini,
-                                 uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const;
+                                 uint32_t &platform_info_count, std::map<std::string, std::string> &options) const;
 
   void UpdateCoreCountWithRuntime(const std::string &key, uint32_t platform_count,
                                             const int64_t core_num_rts, uint32_t &platform_info_count) const;
@@ -81,13 +81,13 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   Status GetPlatformInfo(int32_t device_id, const std::string &soc_version, fe::PlatformInfo &platform_info,
                          int32_t &virtual_type) const;
   Status GetPlatformInfo(int32_t device_id, const std::string &soc_version, fe::PlatformInfo &platform_info,
-                         int32_t &virtual_type, const std::map<std::string, std::string> &options) const;
+                         int32_t &virtual_type, std::map<std::string, std::string> &options) const;
   Status SetPlatformInfos(const std::string &soc_version, const fe::PlatformInfo &platform_info,
                           fe::PlatFormInfos &platform_infos) const;
 
   Status GetDefaultPlatformInfo(fe::PlatformInfo &platform_info, const std::string &soc_version) const;
 
-  Status UpdatePlatfromInfoWithOption(const std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
+  Status UpdatePlatfromInfoWithOption(std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
                           const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const;
 
   Status UpdatePlatfromInfoWithRuntime(const int32_t device_id, const uint32_t ai_core_cnt_ini, const uint32_t vector_core_cnt_ini,

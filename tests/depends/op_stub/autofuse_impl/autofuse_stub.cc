@@ -169,7 +169,7 @@ graphStatus TilingParse(SymbolTilingParseContext *context) {
 
 ge::graphStatus DfxInputSymbolInfo(TilingSymbolEvalContext *context, char *out_symbol_info, size_t size)
 {
-  if (size == 0) {
+  if (out_symbol_info == nullptr || size == 0) {
     return GRAPH_SUCCESS;
   }
   std::string symbol_info;
@@ -206,7 +206,8 @@ ge::graphStatus DfxInputSymbolInfo(TilingSymbolEvalContext *context, char *out_s
     return GRAPH_SUCCESS;
   }
   symbol_info += ".";
-  std::strncpy(out_symbol_info, symbol_info.c_str(), size - 1);
-  out_symbol_info[size - 1] = '\0';
+  if (strncpy_s(out_symbol_info, size, symbol_info.c_str(), std::min(symbol_info.size(), size - 1)) != 0) {
+    return GRAPH_FAILED;
+  }
   return GRAPH_SUCCESS;
 }

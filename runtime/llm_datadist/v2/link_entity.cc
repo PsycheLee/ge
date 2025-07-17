@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include "link_entity.h"
+#include <mutex>
 #include "common/checker.h"
 #include "common/llm_utils.h"
-#include <mutex>
 
 namespace llm {
 namespace {

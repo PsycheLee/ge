@@ -182,8 +182,10 @@ TEST_F(CacheableTilingUt, CacheableTiling_Fail_CallTilingFuncFailed) {
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
   TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
+  std::string func_name = "BuildGeneralTilingCacheKey";
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
-                                               .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy))};
+                                               .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
+                                               .build_tiling_cache_key_func_name = func_name.data()};
   // 准备Tiling的输出
   auto workspace_sizes_holder = CreateWorkspaceSizesWithDummyData(16UL);
   ASSERT_NE(workspace_sizes_holder, nullptr);
@@ -229,8 +231,10 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_TilingResultAddedAndFetched) {
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
   TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
+  std::string func_name = "BuildGeneralTilingCacheKey";
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
-                                               .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy))};
+      .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
+      .build_tiling_cache_key_func_name = func_name.data()};
   const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
     const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func), .launch_arg = fake_launch_arg};
     cacheable_fwk_data.fwk_data = fwk_data;
@@ -285,12 +289,12 @@ TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkData_Ok) {
 
 TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkDataForDataDependency_Ok) {
   uint64_t data_dependency = 10UL;
-  const kernel::BuildTilingCacheKeyMode mode = kernel::BuildTilingCacheKeyMode::kSymbolTilingCacheKey;
+  std::string func_name = "BuildGeneralTilingCacheKey";
   auto run_context = KernelRunContextFaker()
       .KernelIONum(2UL, 1UL)
       .Inputs({reinterpret_cast<void *>(StubTilingFuncSuccEmpty),
                reinterpret_cast<void *>(fake_launch_arg), reinterpret_cast<void *>(data_dependency),
-               reinterpret_cast<void *>(mode)})
+               reinterpret_cast<void *>(func_name.data())})
       .Build();
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(kf_prepare_cacheable_fwk_data->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -298,7 +302,7 @@ TEST_F(CacheableTilingUt, PrepareCacheableTilingFwkDataForDataDependency_Ok) {
   const auto cacheable_fwk_data = context->GetOutputPointer<CacheableTilingFwkData>(0UL);
   ASSERT_NE(cacheable_fwk_data, nullptr);
   EXPECT_EQ(cacheable_fwk_data->data_dependency, data_dependency);
-  EXPECT_EQ(cacheable_fwk_data->build_tiling_cache_key_mode, mode);
+  EXPECT_EQ(cacheable_fwk_data->build_tiling_cache_key_func_name, func_name.data());
 }
 
 TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFetched) {
@@ -315,10 +319,11 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFe
                                                           TilingCacheLruStrategy(kCacheSizeUt, kEvictNumUt));
   ASSERT_NE(cache_strategy, nullptr);
   TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncFail), .launch_arg = fake_launch_arg};
+  std::string func_name = "BuildGeneralTilingCacheKey";
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
                                                .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
                                                .data_dependency = 3UL,
-                                               .build_tiling_cache_key_mode = BuildTilingCacheKeyMode::kGeneralTilingCacheKey};
+                                               .build_tiling_cache_key_func_name = func_name.data()};
   const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
     const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func), .launch_arg = fake_launch_arg};
     cacheable_fwk_data.fwk_data = fwk_data;
@@ -357,8 +362,10 @@ TEST_F(CacheableTilingUt, CacheableFallibleTiling_ok_TilingFuncSucc) {
   ASSERT_NE(cache_strategy, nullptr);
   kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubTilingFuncSuccEmpty),
                                     .launch_arg = fake_launch_arg};
+  std::string func_name = "BuildGeneralTilingCacheKey";
   CacheableTilingFwkData cacheable_fwk_data = {.fwk_data = fwk_data,
-      .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy))};
+      .tiling_cache_mgr = TilingCacheManager(std::move(cache_strategy)),
+      .build_tiling_cache_key_func_name = func_name.data()};
   auto context_holder =
       KernelRunContextFaker()
           .KernelIONum(1, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))

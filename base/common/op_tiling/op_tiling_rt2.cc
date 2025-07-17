@@ -382,12 +382,6 @@ void UpdateCoreNumByCoreType(const ge::OpDescPtr &op_desc, fe::PlatFormInfos &pl
   }
 #endif
 }
-
-bool HasDfxInfoFunc(void *autofuse_so_handle) {
-  std::string func_name = "DfxInputSymbolInfo";
-  auto dfx_info_func = mmDlsym(autofuse_so_handle, func_name.c_str());
-  return (dfx_info_func != nullptr);
-}
 } // namespace
 
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc) {
@@ -681,11 +675,13 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   GE_ASSERT_NOTNULL(op_desc);
   auto handle = DlopenAutofuseSo(op_desc);
   GE_ASSERT_NOTNULL(handle);
+  GE_MAKE_GUARD(close_handle, [&handle]() {
+    (void)mmDlclose(handle);
+  });
 
   auto tiling_parse_context_holder = DoTilingParse(platform_infos, op_desc, handle);
   auto tiling_parse_data = GetTilingData(tiling_parse_context_holder);
   GE_ASSERT_NOTNULL(tiling_parse_data);
-  inputs_holder.emplace_back(tiling_parse_data);
 
   // 构造输出
   std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
@@ -705,14 +701,14 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   outputs_holder[static_cast<size_t>(gert::TilingContext::kOutputTilingData)] =
       static_cast<void *>(tiling_data_holder.get());
 
-  auto autofuse_tiling_context_holder_builder = gert::KernelRunContextBuilder();
-  // todo 兼容性上库，后续删除
-  if (HasDfxInfoFunc(handle)) {
-    auto input_data_size = data_input_nodes.size();
-    autofuse_tiling_context_holder_builder.Inputs({(void*)input_data_size});
-  }
+  auto input_data_size = data_input_nodes.size();
   const auto autofuse_tiling_context_holder =
-      autofuse_tiling_context_holder_builder.Inputs(inputs_holder).Outputs(outputs_holder).Build(node->GetOpDesc());
+      gert::KernelRunContextBuilder()
+          .Inputs({(void*)input_data_size})
+          .Inputs(inputs_holder)
+          .Inputs({tiling_parse_data})
+          .Outputs(outputs_holder)
+          .Build(node->GetOpDesc());
   GE_ASSERT_NOTNULL(autofuse_tiling_context_holder.context_);
   const std::string tiling_func_name("TilingFunc");
   const auto tiling_func = reinterpret_cast<TilingFunc>(mmDlsym(handle, tiling_func_name.c_str()));
@@ -720,7 +716,6 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
   GE_ASSERT_GRAPH_SUCCESS(
       tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(autofuse_tiling_context_holder.context_)));
   GE_ASSERT_GRAPH_SUCCESS(callback(autofuse_tiling_context_holder.context_));
-  (void)mmDlclose(handle);
   return ge::GRAPH_SUCCESS;
 }
 

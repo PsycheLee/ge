@@ -1546,7 +1546,7 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
 
 Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_version,
                                     fe::PlatformInfo &platform_info, int32_t &virtual_type,
-                                    const std::map<std::string, std::string> &options) const {
+                                    std::map<std::string, std::string> &options) const {
 #ifdef __GNUC__
   if (GetDefaultPlatformInfo(platform_info, soc_version) != SUCCESS) {
     return FAILED;
@@ -1584,7 +1584,7 @@ Status ModelHelper::GetDefaultPlatformInfo(fe::PlatformInfo &platform_info, cons
   return SUCCESS;
 }
 
-Status ModelHelper::UpdatePlatfromInfoWithOption(const std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
+Status ModelHelper::UpdatePlatfromInfoWithOption(std::map<std::string, std::string> &options, const uint32_t ai_core_cnt_ini,
   const uint32_t vector_core_cnt_ini, fe::PlatformInfo &platform_info) const {
   // 用从option/context获取到的核数刷新platform info
   GE_CHK_STATUS_RET(UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, ai_core_cnt_ini,
@@ -1736,7 +1736,7 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
 
 Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, uint32_t core_num_ini,
-                                            uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const {
+                                            uint32_t &platform_info_count, std::map<std::string, std::string> &options) const {
   std::string core_num_str;
   auto iter = options.find(key);
   if (iter != options.end()) {
@@ -1751,11 +1751,24 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
   if (!core_num_str.empty()) {
     GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, core_num));
   }
-  if (core_num > 0 && std::to_string(core_num) == core_num_str && static_cast<uint32_t>(core_num) <= core_num_ini) {
+
+  // 如果options中的值大于core_num_ini， 非法，用core_num_ini刷到options中
+  if (static_cast<uint32_t>(core_num) > core_num_ini) {
+    GELOGW("The value [%d] of [%s] in options is invalid, it should not be greater than %u, use %u instead.",
+           core_num, key.c_str(), core_num_ini, core_num_ini);
+    REPORT_INNER_ERROR("W18888", "The value [%d] of [%s] in options is invalid, it should not be greater than %u, use %u instead.",
+           core_num, key.c_str(), core_num_ini, core_num_ini);
+    core_num = static_cast<int32_t>(core_num_ini);
+    // 更新options中的值
+    if (iter != options.end()) {
+      iter->second = std::to_string(core_num);
+    }
+  }
+
+  if (core_num > 0) {
     GELOGI("Change %s from platform %u to option %d.", key.c_str(), core_num_ini, core_num);
     platform_info_count = static_cast<uint32_t>(core_num);
   }
-
   return SUCCESS;
 }
 

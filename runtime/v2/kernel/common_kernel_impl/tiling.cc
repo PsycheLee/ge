@@ -212,7 +212,12 @@ ge::graphStatus DfxUpdateMemcheckWorkspaceSize(const TypedContinuousVector<int64
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus BuildGeneralTilingCacheKey(KernelContext *context, size_t data_dependency, HashBuffer &hash_buf) {
+ge::graphStatus BuildGeneralTilingCacheKey(const KernelContext *context, HashBuffer &hash_buf) {
+  auto input_num = context->GetInputNum();
+  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - 1);
+  GE_ASSERT_NOTNULL(cacheable_fwk_data);
+  auto &data_dependency = cacheable_fwk_data->data_dependency;
+
   const auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   const auto compute_node_info = extend_context->GetComputeNodeInfo();
   GE_ASSERT_NOTNULL(compute_node_info);
@@ -232,10 +237,10 @@ ge::graphStatus BuildGeneralTilingCacheKey(KernelContext *context, size_t data_d
   return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus BuildSymbolTilingCacheKey(KernelContext *context, HashBuffer &hash_buf) {
-  // todo 兼容性上库, 后续修改为input_data_num + 输入枚举
-  auto input_num = context->GetInputNum();
-  auto used_sym_src = context->GetInputPointer<TypedContinuousVector<int64_t>>(input_num - 2U);
+ge::graphStatus BuildSymbolTilingCacheKey(const KernelContext *context, HashBuffer &hash_buf) {
+  auto input_data_num = context->GetInputValue<size_t>(0U);
+  auto used_sym_src = context->GetInputPointer<TypedContinuousVector<int64_t>>(
+      input_data_num + static_cast<size_t>(CacheableSymbolTilingInput::kUsedSymbolSource));
   if (used_sym_src->GetSize() == 0) {
     hash_buf.AddParamToBuf(-1);
   } else {
@@ -246,6 +251,21 @@ ge::graphStatus BuildSymbolTilingCacheKey(KernelContext *context, HashBuffer &ha
   }
   return ge::GRAPH_SUCCESS;
 }
+using BuildTilingCacheKey = ge::graphStatus (*)(const KernelContext *, HashBuffer &hash_buf);
+
+const static std::unordered_map<std::string, BuildTilingCacheKey> kBuildTilingCacheKyeFuncs = {
+    {"BuildGeneralTilingCacheKey", BuildGeneralTilingCacheKey},
+    {"BuildSymbolTilingCacheKey", BuildSymbolTilingCacheKey}
+} ;
+
+BuildTilingCacheKey FindBuildSymbolTilingCacheKeyFunc(const std::string &func_name) {
+  const auto iter = kBuildTilingCacheKyeFuncs.find(func_name);
+  if (iter == kBuildTilingCacheKyeFuncs.end()) {
+    return nullptr;
+  }
+  return iter->second;
+}
+
 }  // namespace
 
 #define FIND_IMPL_FOR_TILING(node_type, func_name, space_registry)                                      \
@@ -445,7 +465,7 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
                args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kHit) {
       const auto cacheable_fwk_data = context->GetInputPointer<CacheableTilingFwkData>(context->GetInputNum() - 1U);
       if (cacheable_fwk_data != nullptr &&
-          cacheable_fwk_data->build_tiling_cache_key_mode == BuildTilingCacheKeyMode::kSymbolTilingCacheKey) {
+          cacheable_fwk_data->build_tiling_cache_key_func_name != nullptr) {
         ss << "Symbol Tiling ";
       } else {
         ss << "Tiling ";
@@ -556,15 +576,13 @@ ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &til
   GE_ASSERT_NOTNULL(cacheable_fwk_data);
   GE_ASSERT_NOTNULL(cacheable_fwk_data->fwk_data.launch_arg);
   auto &tiling_cache_mgr = cacheable_fwk_data->tiling_cache_mgr;
-  auto &data_dependency = cacheable_fwk_data->data_dependency;
-  auto &build_tiling_cache_key_mode = cacheable_fwk_data->build_tiling_cache_key_mode;
+  auto func_name = cacheable_fwk_data->build_tiling_cache_key_func_name;
+  GE_ASSERT_NOTNULL(func_name);
 
+  auto build_tiling_cache_key_func = FindBuildSymbolTilingCacheKeyFunc(std::string(func_name));
+  GE_ASSERT_NOTNULL(build_tiling_cache_key_func);
   HashBuffer hash_buf;
-  if (build_tiling_cache_key_mode == BuildTilingCacheKeyMode::kSymbolTilingCacheKey) {
-    GE_ASSERT_SUCCESS(BuildSymbolTilingCacheKey(context, hash_buf));
-  } else {
-    GE_ASSERT_SUCCESS(BuildGeneralTilingCacheKey(context, data_dependency, hash_buf));
-  }
+  GE_ASSERT_SUCCESS(build_tiling_cache_key_func(context, hash_buf));
   const auto cache_key = hash_buf.GetTilingCacheKey();
   const TilingCache *tiling_cache = tiling_cache_mgr.TryFetchCache(cache_key);
 
@@ -823,9 +841,9 @@ ge::graphStatus PrepareCacheableTilingFwkData(KernelContext *context) {
   const auto data_dependency =
       context->GetInputValue<size_t>(static_cast<size_t>(CacheableTilingFwkDataInput::kDataDependency));
   tiling_fwk_data->data_dependency = data_dependency;
-  const auto build_tiling_cache_key_mode = context->GetInputValue<BuildTilingCacheKeyMode>(
-      static_cast<size_t>(CacheableTilingFwkDataInput::kBuildTilingCacheKeyMode));
-  tiling_fwk_data->build_tiling_cache_key_mode = build_tiling_cache_key_mode;
+  const auto build_tiling_cache_key_func_name = context->GetInputValue<char *>(
+      static_cast<size_t>(CacheableTilingFwkDataInput::kBuildTilingCacheKeyFuncName));
+  tiling_fwk_data->build_tiling_cache_key_func_name = build_tiling_cache_key_func_name;
   return ge::GRAPH_SUCCESS;
 }
 
@@ -840,7 +858,7 @@ ge::graphStatus BuildCacheableTilingFwkDataOutput(const ge::FastNode *node, Kern
       {nullptr, nullptr},
       TilingCacheManager(std::move(tiling_cache_strategy)),
       0UL,
-      BuildTilingCacheKeyMode::kGeneralTilingCacheKey};
+      nullptr};
   GE_ASSERT_NOTNULL(fwk_data_ptr);
   fwk_data_av->SetWithDefaultDeleter(fwk_data_ptr);
   return ge::GRAPH_SUCCESS;

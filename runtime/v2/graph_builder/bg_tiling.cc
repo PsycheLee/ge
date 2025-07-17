@@ -202,29 +202,26 @@ ge::Status BuildTilingFwkDataInputs(const ge::NodePtr &node, const TilingLowerIn
 
 ge::Status BuildCacheableTilingFwkDataInputs(
     const ge::NodePtr &node, const TilingLowerInput &lower_input,
-    const size_t &data_dependency, const kernel::BuildTilingCacheKeyMode &mode,
+    const size_t &data_dependency, const std::string &build_tiling_cache_key_func_name,
     std::vector<bg::ValueHolderPtr> &tiling_input) {
   const auto tiling_func = GetTilingFunc(node, lower_input);
   GE_ASSERT_NOTNULL(tiling_func);
   const auto data_dependency_holder = bg::ValueHolder::CreateConst(&data_dependency, sizeof(data_dependency));
-  const auto tiling_cache_key_mode_holder = bg::ValueHolder::CreateConst(&mode, sizeof(mode));
+  const auto build_tiling_cache_key_func_name_holder = bg::ValueHolder::CreateConst(
+      build_tiling_cache_key_func_name.c_str(), build_tiling_cache_key_func_name.size() + 1, true);
   tiling_input.emplace_back(bg::ValueHolder::CreateSingleDataOutput(
       "PrepareCacheableTilingFwkData",
-      {tiling_func, lower_input.launch_arg, data_dependency_holder, tiling_cache_key_mode_holder}));
+      {tiling_func, lower_input.launch_arg, data_dependency_holder, build_tiling_cache_key_func_name_holder}));
   return ge::SUCCESS;
 }
 bg::ValueHolderPtr BuildSymbolTilingCacheKey(
     const std::vector<bg::ValueHolderPtr> &input_shapes, const ge::NodePtr &node,
     const TilingLowerInput &lower_inputs) {
   std::vector<bg::ValueHolderPtr> inputs_holders;
-  // todo 兼容性上库 后续删除
-  if (AutofuseNodeConveter::HasDfxInputSymbolInfo(node)) {
-    auto inputs_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
-        lower_inputs.global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
-    inputs_holders.insert(inputs_holders.end(), inputs_with_size.begin(), inputs_with_size.end());
-  } else {
-    inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
-  }
+  // input_data_size + input_shapes
+  auto inputs_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
+      lower_inputs.global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
+  inputs_holders.insert(inputs_holders.end(), inputs_with_size.begin(), inputs_with_size.end());
   // get_symbol_tiling_cache_key_func_handle
   auto get_symbol_tiling_cache_key_func_handle = AutofuseNodeConveter::GetAutofuseHandle(
       lower_inputs.global_data, node, GetAutofuseFuncsOutput::kGetTilingCacheKey);
@@ -245,71 +242,20 @@ bg::ValueHolderPtr BuildSymbolTilingParse(const ge::NodePtr &node, const TilingL
                                                  {lower_inputs.platform_info, tiling_parse_func_holder});
 }
 
-std::vector<bg::ValueHolderPtr> BuildCacheableSymbolTing(
+std::vector<bg::ValueHolderPtr> BuildCommonSymbolTilingInputs(
     const ge::NodePtr &node, const TilingLowerInput &lower_inputs,
     const std::vector<bg::ValueHolderPtr> &input_shapes) {
-  constexpr auto tiling_output_num = static_cast<size_t>(kernel::TilingExOutputIndex::kNum);
   std::vector<bg::ValueHolderPtr> inputs_holders;
-  // todo 兼容性上库后续删除
-  if (AutofuseNodeConveter::HasDfxInputSymbolInfo(node)) {
-    auto inputs_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
-        lower_inputs.global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
-    inputs_holders.insert(inputs_holders.end(), inputs_with_size.begin(), inputs_with_size.end());
-    // tiling parse
-    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
-    GE_ASSERT_NOTNULL(tiling_parse_holder);
-    inputs_holders.emplace_back(tiling_parse_holder);
-    auto get_tiling_cache_key_holder = BuildSymbolTilingCacheKey(input_shapes, node, lower_inputs);
-    GE_ASSERT_NOTNULL(get_tiling_cache_key_holder);
-    inputs_holders.emplace_back(get_tiling_cache_key_holder);
-    GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
-        node, lower_inputs, 0U, kernel::BuildTilingCacheKeyMode::kSymbolTilingCacheKey, inputs_holders));
-    return bg::ValueHolder::CreateDataOutput("CacheableTiling", inputs_holders, tiling_output_num);
-  } else {
-    inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
-    auto get_tiling_cache_key_holder = BuildSymbolTilingCacheKey(input_shapes, node, lower_inputs);
-    GE_ASSERT_NOTNULL(get_tiling_cache_key_holder);
-    inputs_holders.emplace_back(get_tiling_cache_key_holder);
-    GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
-        node, lower_inputs, 0U, kernel::BuildTilingCacheKeyMode::kSymbolTilingCacheKey, inputs_holders));
-    // tiling parse
-    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
-    GE_ASSERT_NOTNULL(tiling_parse_holder);
-    inputs_holders.emplace_back(tiling_parse_holder);
-    return bg::ValueHolder::CreateDataOutput("CacheableSymbolTiling", inputs_holders, tiling_output_num);
-  }
-}
+  // // input_data_size + input_shapes
+  auto inputs_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
+      lower_inputs.global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
+  inputs_holders.insert(inputs_holders.end(), inputs_with_size.begin(), inputs_with_size.end());
+  // tiling parse
+  auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
+  GE_ASSERT_NOTNULL(tiling_parse_holder);
+  inputs_holders.emplace_back(tiling_parse_holder);
 
-std::vector<bg::ValueHolderPtr> BuildSymbolTing(
-    const ge::NodePtr &node, const TilingLowerInput &lower_inputs,
-    const std::vector<bg::ValueHolderPtr> &input_shapes) {
-  constexpr auto tiling_output_num = static_cast<size_t>(kernel::TilingExOutputIndex::kNum);
-  std::vector<bg::ValueHolderPtr> inputs_holders;
-  // todo 兼容性上库后续删除
-  if (AutofuseNodeConveter::HasDfxInputSymbolInfo(node)) {
-    auto inputs_with_size = AutofuseNodeConveter::GetSymbolInputsWithSize(
-        lower_inputs.global_data, input_shapes, node->GetOwnerComputeGraph()->GetName());
-    inputs_holders.insert(inputs_holders.end(), inputs_with_size.begin(), inputs_with_size.end());
-    // tiling parse
-    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
-    GE_ASSERT_NOTNULL(tiling_parse_holder);
-    inputs_holders.emplace_back(tiling_parse_holder);
-    GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, inputs_holders));
-    return ValueHolder::CreateDataOutput("Tiling", inputs_holders, tiling_output_num);
-  } else {
-    inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
-    auto tiling_func = AutofuseNodeConveter::GetAutofuseHandle(
-        lower_inputs.global_data, node, GetAutofuseFuncsOutput::kTilingFunc);
-    GE_ASSERT_NOTNULL(tiling_func);
-    inputs_holders.emplace_back(tiling_func);
-    // launch_arg
-    inputs_holders.emplace_back(lower_inputs.launch_arg);
-    // tiling_parse
-    auto tiling_parse_holder = BuildSymbolTilingParse(node, lower_inputs);
-    GE_ASSERT_NOTNULL(tiling_parse_holder);
-    inputs_holders.emplace_back(tiling_parse_holder);
-    return ValueHolder::CreateDataOutput("SymbolTiling", inputs_holders, tiling_output_num);
-  }
+  return inputs_holders;
 }
 
 }  // namespace
@@ -647,10 +593,18 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   if (NeedSymbolTiling(node)) {
     GELOGD("Node %s type %s only support symbol tiling. Try turns to tiling on symbol.",
            node->GetNamePtr(), node->GetTypePtr());
+    auto inputs_holders = BuildCommonSymbolTilingInputs(node, lower_inputs, input_shapes);
+    GE_ASSERT_TRUE(!inputs_holders.empty());
     if (TilingCacheUtils::IsTilingCacheEnabled()) {
-      return BuildCacheableSymbolTing(node, lower_inputs, input_shapes);
+      auto get_tiling_cache_key_holder = BuildSymbolTilingCacheKey(input_shapes, node, lower_inputs);
+      GE_ASSERT_NOTNULL(get_tiling_cache_key_holder);
+      inputs_holders.emplace_back(get_tiling_cache_key_holder);
+      GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
+          node, lower_inputs, 0U, "BuildSymbolTilingCacheKey", inputs_holders));
+      return bg::ValueHolder::CreateDataOutput("CacheableTiling", inputs_holders, tiling_output_num);
     } else {
-      return BuildSymbolTing(node, lower_inputs, input_shapes);
+      GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, inputs_holders));
+      return ValueHolder::CreateDataOutput("Tiling", inputs_holders, tiling_output_num);
     }
   }
   // To compatible with old version tiling_fun, build differnt exe graph for tiling
@@ -670,7 +624,7 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   size_t data_dependency = 0U;
   if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
     GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
-        node, lower_inputs, data_dependency, kernel::BuildTilingCacheKeyMode::kGeneralTilingCacheKey, tiling_input));
+        node, lower_inputs, data_dependency, "BuildGeneralTilingCacheKey", tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("CacheableTiling", tiling_input, tiling_output_num);
   } else {
     GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));
@@ -721,7 +675,7 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
   size_t data_dependency = 0U;
   if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
     GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
-        node, lower_inputs, data_dependency, kernel::BuildTilingCacheKeyMode::kGeneralTilingCacheKey, tiling_input));
+        node, lower_inputs, data_dependency, "BuildGeneralTilingCacheKey", tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("CacheableFallibleTiling", tiling_input, fallible_output_num);
   } else {
     GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));

@@ -63,7 +63,7 @@ class RankTableGeneratorV2 : public RankTableGenerator {
  public:
   RankTableGeneratorV2(const std::string &local_comm_res, const std::string &peer_comm_res)
       : local_comm_res_(local_comm_res), peer_comm_res_(peer_comm_res), merged_rank_table_{} {};
-  virtual ~RankTableGeneratorV2() = default;
+  ~RankTableGeneratorV2() override = default;
   ge::Status Generate(std::string &rank_table) override;
   int32_t GetLocalRankId() override;
   int32_t GetPeerRankId() override;

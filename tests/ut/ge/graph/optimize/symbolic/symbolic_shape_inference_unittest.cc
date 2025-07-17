@@ -2721,4 +2721,36 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForGather) {
   expect_node_vec.push_back(expect_node1);
   ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, {}), SUCCESS);
 }
+
+TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastToGraphWithGuard) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  std::vector<int32_t> const_data0 = {3, 2, 3, 4};
+  std::vector<int64_t> const_dim = {4};
+  auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
+  ASSERT_NE(data0, nullptr);
+  auto broadcast_to = EsBroadcastTo(data0, const0);
+  ASSERT_EQ(EsSetGraphOutput(broadcast_to, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  DataInfo di = {ge::FORMAT_ND, DT_INT64, {-1, 3, 1}};
+  SetNoStorage(cg, "data0", di, 0);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {1, 3, 1};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  const std::set<std::string> expect_guard = {"LogicOr(ExpectEq(1, s0), ExpectEq(2, s0))", "ExpectNe(0, s0)"};
+  std::vector<Expression> expect_output_shape = {Symbol(3), Symbol(2), Symbol(3), Symbol(4)};
+
+  ExpectNodeInfo expect_node1("BroadcastTo", expect_output_shape, expect_guard, {}, {});
+  std::vector<ExpectNodeInfo> expect_node_vec;
+  expect_node_vec.push_back(expect_node1);
+  ASSERT_EQ(RunSymbolInferenceTest(cg, expect_node_vec, input_vec), SUCCESS);
+}
 } // namespace ge

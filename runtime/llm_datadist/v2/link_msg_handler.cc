@@ -28,6 +28,7 @@ static void from_json(const nlohmann::json &j, LLMExchangeInfo &l) {
   j.at("pid").get_to(l.pid);
   j.at("comm_res").get_to(l.comm_res);
   j.at("timeout").get_to(l.timeout);
+  j.at("force_link").get_to(l.force_link);
 }
 
 static void to_json(nlohmann::json &j, const LLMExchangeInfo &l) {
@@ -38,6 +39,7 @@ static void to_json(nlohmann::json &j, const LLMExchangeInfo &l) {
   j["pid"] = l.pid;
   j["comm_res"] = l.comm_res;
   j["timeout"] = l.timeout;
+  j["force_link"] = l.force_link;
 }
 
 static void from_json(const nlohmann::json &j, LLMLinkStatus &l) {
@@ -226,7 +228,7 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   }
   GELOGI("Start to process link cluster, local cluster_id:%lu, remote cluster_id:%lu, timeout:%d ms.",
          cluster_id_, peer_exchange_info.cluster_id, peer_exchange_info.timeout);
-  ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout);
+  ret = ExchangeInfoProcess(peer_exchange_info, peer_exchange_info.timeout, peer_exchange_info.force_link);
   if (ret == ge::SUCCESS) {
     GELOGI("Success to process link cluster, local cluster_id:%lu, remote cluster_id:%lu.",
            cluster_id_, peer_exchange_info.cluster_id);
@@ -279,7 +281,12 @@ ge::Status LinkMsgHandler::ConnectedProcess(int32_t fd) {
   return ge::SUCCESS;
 }
 
-ge::Status LinkMsgHandler::CreateCommEntity(const LinkEntityInfo &entity_info) {
+ge::Status LinkMsgHandler::CreateCommEntity(const LinkEntityInfo &entity_info, bool force_link) {
+  if (force_link) {
+    GE_CHK_STATUS_RET(link_entity_manager_->DestroyEntity(entity_info.peer_cluster_id),
+                      "Failed to destroy previous entity, peer cluster id:%lu.",
+                      entity_info.peer_cluster_id);
+  }
   LinkEntityPtr entity = nullptr;
   GE_CHK_STATUS_RET(link_entity_manager_->CreateEntity(entity_info, entity));
   GELOGI("Success to create comm entity:%s", entity->GetDesc().c_str());
@@ -306,7 +313,8 @@ std::string LinkMsgHandler::GetUniqueCommName(int32_t local_pid, int32_t peer_pi
   return "comm_name_" + std::to_string(*pid_set.begin()) + "_" + std::to_string(*pid_set.rbegin());
 }
 
-ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout) {
+ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout,
+                                               bool force_link) {
   auto rank_table_generator = RankTableGeneratorFactory::Create(local_comm_res_, peer_exchange_info.comm_res);
   GE_CHECK_NOTNULL(rank_table_generator);
   std::string rank_table;
@@ -332,7 +340,7 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   entity_info.link_timeout = timeout / kTimeInSec + left_time;
   entity_info.peer_cache_table_addr = peer_exchange_info.cache_table_addr;
   entity_info.peer_cache_table_size = peer_exchange_info.cache_table_size;
-  GE_CHK_STATUS_RET(CreateCommEntity(entity_info), "Failed to create comm entity");
+  GE_CHK_STATUS_RET(CreateCommEntity(entity_info, force_link), "Failed to create comm entity");
   return ge::SUCCESS;
 }
 
@@ -363,11 +371,13 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   exchange_info.pid = getpid();
   exchange_info.cluster_id = cluster_id_;
   exchange_info.timeout = timeout;
+  // The local comm does not exist; force the peer link if the peer comm exists.
+  exchange_info.force_link = link_entity_manager_->GetEntityByRemoteClusterId(cluster.remote_cluster_id) == nullptr;
   GE_CHK_STATUS_RET(SendMsg(conn_fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
   LLMExchangeInfo peer_exchange_info = {};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kConnect, peer_exchange_info), "Failed to recv connect msg");
 
-  ret = ExchangeInfoProcess(peer_exchange_info, timeout);
+  ret = ExchangeInfoProcess(peer_exchange_info, timeout, false);
   LLMLinkStatus status{};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kStatus, status), "Failed to recv status msg");
   GE_CHK_STATUS_RET(status.error_code, "Failed to check peer process ret status, error code[%u], err msg[%s]",

@@ -19,6 +19,7 @@
 #include "core/debug/kernel_tracing.h"
 #include "graph/utils/type_utils.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
+#include "aicore/converter/autofuse_node_converter.h"
 
 namespace gert {
 namespace kernel {
@@ -54,27 +55,22 @@ bool IsSymbolNode(const KernelContext *context) {
 }
 
 std::string PrintInputSymbolInfo(const KernelContext *context) {
-  auto input_num = context->GetInputNum();
-  // todo 兼容上库，后续修改
-  auto has_dfx_info = context->GetInputValue<bool>(input_num - 2);
-  if (has_dfx_info) {
-    auto input_data_num = context->GetInputValue<size_t>(0U);
-    auto all_sym_num = context->GetInputValue<size_t>(input_data_num + 1);
-    auto input_symbol_info_func = context->GetInputValue<DfxInputSymbolInfo>(input_data_num + 2);
-    GE_ASSERT_NOTNULL(input_symbol_info_func);
-    // 使用所有符号的数量预估字符串数量："s1234: 1234,"，每个符号预估长度约12，所以总长度是12乘以符号数量加上一个\0
-    size_t size = 12 * all_sym_num + 1;
-    char out_symbol_info[size];
-    if (input_symbol_info_func(context, out_symbol_info, size) != ge::GRAPH_SUCCESS) {
-      return "Symbolic infos: Get symbol info failed.";
-    }
-    if (out_symbol_info[0] == '\0') {
-      return "Symbolic infos: no symbol.";
-    }
-    return ("Symbolic infos: " + std::string(out_symbol_info));
-  } else {
-    return "Symbolic infer: symbol is from graph input";
+  auto input_data_num = context->GetInputValue<size_t>(0U);
+  auto all_sym_num = context->GetInputValue<size_t>(
+      input_data_num + static_cast<size_t>(SymbolInferShapeInput::kAllSymbolNum));
+  auto input_symbol_info_func = context->GetInputValue<DfxInputSymbolInfo>(
+      input_data_num + static_cast<size_t>(SymbolInferShapeInput::kDfxInputSymbolInfoFunc));
+  GE_ASSERT_NOTNULL(input_symbol_info_func);
+  // 使用所有符号的数量预估字符串数量："s1234: 1234,"，每个符号预估长度约12，所以总长度是12乘以符号数量加上一个\0
+  size_t size = 12 * all_sym_num + 1;
+  char out_symbol_info[size];
+  if (input_symbol_info_func(context, out_symbol_info, size) != ge::GRAPH_SUCCESS) {
+    return "Symbolic infos: Get symbol info failed.";
   }
+  if (out_symbol_info[0] == '\0') {
+    return "Symbolic infos: no symbol.";
+  }
+  return ("Symbolic infos: " + std::string(out_symbol_info));
 }
 } // namespace
 

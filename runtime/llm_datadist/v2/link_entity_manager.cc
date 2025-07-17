@@ -39,8 +39,8 @@ ge::Status LinkEntityManager::DestroyEntity(uint64_t peer_cluster_id) {
     auto entity_ret = it->second->Finalize();
     ret = entity_ret != ge::SUCCESS ? entity_ret : ret;
     entity_map_.erase(it);
+    GELOGI("Destroy entity end, peer cluster id = %lu", peer_cluster_id);
   }
-  GELOGI("Destroy entity success, peer cluster id = %lu", peer_cluster_id);
   return ret;
 }
 
