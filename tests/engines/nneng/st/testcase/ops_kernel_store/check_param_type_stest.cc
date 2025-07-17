@@ -425,7 +425,7 @@ TEST_F(STEST_FE_CHECK_PARAM_TYPE, check_param_type_success_more_than_one_input)
     bool result = test_subject.CheckParamType(test_node, op_kernel_info_ptr,
                                              input_index_name_map, output_index_name_map, reason);
 
-    EXPECT_EQ(false, result);
+    EXPECT_EQ(true, result);
 }
 
 /* Test CheckParamType, 4 input with closed name. x, y, xx1, xx2 separately,
