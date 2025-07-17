@@ -45,7 +45,7 @@ REG_ASC_IR(Store).Input("x", "T").Output("y", "T")
     .Attr<Expression>("offset");
 // todo: Broadcast DT_INT64 后面根据需要放开
 REG_ASC_IR(Broadcast).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcBroadCastTmpSize")
-    .DataType("T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_UINT16, DT_UINT32, DT_UINT64});
+    .DataType("T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_UINT16, DT_UINT32, DT_UINT64});
 REG_ASC_IR(RemovePad).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
 // todo: Nop DT_INT64 后面根据需要放开
