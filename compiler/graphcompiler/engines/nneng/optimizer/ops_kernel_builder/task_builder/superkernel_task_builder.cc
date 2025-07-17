@@ -35,6 +35,7 @@ namespace fe {
 namespace {
 const std::string kAttrHasDoneSkp = "_has_done_skp";
 const std::string kAttrTaskArgs = "_task_args";
+const std::string SPK_REUSED_BINARY = "super_kernel_reuse_binary";
 void AddFusionNodes(std::vector<ge::NodePtr> &nodes_vec,
                     std::vector<std::vector<ge::NodePtr>> &fusion_nodes) {
   if (!nodes_vec.empty()) {
@@ -60,6 +61,15 @@ void SetFirstOrLastNodeAttr(const ge::OpDescPtr &src_op_desc, const ge::OpDescPt
   if (is_last_node) {
     (void)ge::AttrUtils::SetBool(dst_op_desc, ATTR_NAME_IS_LAST_NODE, true);
   }
+}
+bool CheckTilingSinkForSK(const ge::Node &node, const bool is_tiling_sink) {
+  bool is_superkernel_reuse_binary = false;
+  (void)ge::AttrUtils::GetBool(node.GetOpDesc(), SPK_REUSED_BINARY, is_superkernel_reuse_binary);
+  FE_LOGD("Node[%s, %s] got attribute super_kernel_reuse_binary[%d].", node.GetNamePtr(), node.GetTypePtr(), is_superkernel_reuse_binary);
+  if(is_superkernel_reuse_binary && !is_tiling_sink) {
+    return false;
+  }
+  return true;
 }
 }
 
@@ -448,7 +458,15 @@ Status GenerateSubKernelExtTask(const ge::Node &node, ge::RunContext &context, s
   bool reg_flag = false;
   FE_TIMECOST_START(GenerateOpExtTask);
   GEEVENT("[FE] Begin to gen ext task for sub node[%s, %s].", node.GetNamePtr(), node.GetTypePtr());
-  if (GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
+  bool is_tiling_sink = CheckTilingSink(node);
+  // For it's designed that all those superkernel ops that has reused binary info must go to the tiling sink step,
+  // So here add a block when sk op that has reused binary not going into the tiling sink.
+  if(!CheckTilingSinkForSK(node, is_tiling_sink)) {
+    FE_LOGE("SuperKernel node[%s, %s] that has reused binary is not going into the tiling sink procedure, SK procedure failed.",
+       node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  if (GenerateOpExtTask(node, is_tiling_sink, task_defs, reg_flag) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.", 
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
@@ -515,7 +533,10 @@ Status SuperkernelTaskBuilder::GenerateSubKernelTask(const ge::ComputeGraphPtr &
               sub_node->GetNamePtr(), sub_node->GetTypePtr());
       continue;
     }
-    GenerateSubKernelExtTask(*(sub_node.get()), context, tmp_tasks);
+    if (GenerateSubKernelExtTask(*(sub_node.get()), context, tmp_tasks) != SUCCESS) {
+      REPORT_FE_ERROR("[GenSubTask] Op[%s, %s] failed to generate sub kernel ext task.", sub_node->GetNamePtr(), sub_node->GetTypePtr());
+      return FAILED;
+    }
     std::string sub_arg_format;
     GetArgFormat(tmp_tasks, sub_arg_format);
     FE_LOGI("Sub node[%s, %s] finish to gen sub tasks %zu, args_format %s.",
