@@ -512,14 +512,17 @@ TEST_F(UtestMultiBatchClonePass, compute_graph_with_getnext_sink) {
 }
 
 TEST_F(UtestMultiBatchClonePass, compute_graph_with_getnext_sink_with_subgraph) {
-  MultiBatchClonePass multi_batch_clone(0);
+  MultiBatchClonePass multi_batch_clone(1);
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+  graph->SetGraphID(1);
   GraphWithGetNextSinkWithSubgraph(graph);
   GetLocalOmgContext().need_multi_batch = true;
   GetLocalOmgContext().dynamic_node_type = GETNEXT;
   GetLocalOmgContext().dynamic_dims = "1;2;4;8";
   EXPECT_EQ(graph->GetAllSubgraphs().size(), 2);
   EXPECT_EQ(multi_batch_clone.Run(graph), SUCCESS);
+  EXPECT_EQ(graph->GetGraphID(), 1);
+  EXPECT_EQ(graph->GetSessionID(), 1);
   // EXPECT_EQ(graph->GetAllSubgraphs().size(), 12); // with metadef code
 }
 
