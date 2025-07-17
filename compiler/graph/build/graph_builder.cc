@@ -851,7 +851,12 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
       ge::MakeUnique<TaskGenerator>(get_var_mem_base, var_size, &graph_2_run_context_[comp_graph]);
   GE_ASSERT_NOTNULL(graph_2_task_generator_[comp_graph]);
   GE_ASSERT_SUCCESS(graph_2_task_generator_[comp_graph]->GetTaskInfo(comp_graph, session_id, *model_ptr));
-  GE_ASSERT_SUCCESS(ProcessAppendWs(model_ptr, comp_graph));
+  std::vector<Node *> refresh_nodes;
+  GE_ASSERT_SUCCESS(ProcessAppendWs(model_ptr, comp_graph, refresh_nodes));
+  if (!refresh_nodes.empty()) {
+    GELOGI("start to re generate task %zu", refresh_nodes.size());
+    graph_2_task_generator_[comp_graph]->GenerateTaskForNodes(refresh_nodes);
+  }
   return SUCCESS;
 }
 
@@ -912,7 +917,7 @@ Status GraphBuilder::UpdateMemAfterAppendWs(const ModelPtr &model_ptr,
 }
 
 Status GraphBuilder::RefreshNodeOffsetAfterAppendWs(const Node *node, const int64_t origin_memory_size,
-    const int64_t zero_copy_size, const int64_t last_append_ws_size) const {
+    const int64_t zero_copy_size, const int64_t last_append_ws_size, bool &need_refresh) const {
   const int64_t left = origin_memory_size - zero_copy_size;
   const int64_t right = origin_memory_size;
   bool need_ignore_type = OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType());
@@ -925,28 +930,28 @@ Status GraphBuilder::RefreshNodeOffsetAfterAppendWs(const Node *node, const int6
                    "%zu vs %zu", cur_ws_vec.size(), cur_append_ws_vec.size());
     // need to ignore append ws
     const size_t up_limit = cur_ws_vec.size() - cur_append_ws_vec.size();
-    bool need_update = false;
+    bool need_update_ws = false;
     for (size_t i = 0; i < up_limit; ++i) {
       if (IsInRange(cur_ws_vec[i], left, right)) {
-        need_update = true;
+        need_update_ws = true;
         cur_ws_vec[i] += last_append_ws_size;
       }
     }
-    if (need_update) {
+    if (need_update_ws) {
       node->GetOpDesc()->SetWorkspace(cur_ws_vec);
       GELOGI("[IMAS]after append ws, node %s refresh ws from %s to %s", node->GetNamePtr(),
              ToString(origin_ws_vec).c_str(), ToString(cur_ws_vec).c_str());
     }
     auto origin_input_offsets = node->GetOpDesc()->GetInputOffset();
     auto cur_input_offsets = node->GetOpDesc()->GetInputOffset();
-    need_update = false;
+    bool need_update_input = false;
     for (size_t i = 0; i < cur_input_offsets.size(); ++i) {
       if (IsInRange(cur_input_offsets[i], left, right)) {
-        need_update = true;
+        need_update_input = true;
         cur_input_offsets[i] += last_append_ws_size;
       }
     }
-    if (need_update) {
+    if (need_update_input) {
       node->GetOpDesc()->SetInputOffset(cur_input_offsets);
       GELOGI("[IMAS]after append ws, node %s refresh input offset from %s to %s", node->GetNamePtr(),
              ToString(origin_input_offsets).c_str(), ToString(cur_input_offsets).c_str());
@@ -954,28 +959,35 @@ Status GraphBuilder::RefreshNodeOffsetAfterAppendWs(const Node *node, const int6
 
     auto origin_output_offsets = node->GetOpDesc()->GetOutputOffset();
     auto cur_output_offsets = node->GetOpDesc()->GetOutputOffset();
-    need_update = false;
+    bool need_update_output = false;
     for (size_t i = 0; i < cur_output_offsets.size(); ++i) {
       if (IsInRange(cur_output_offsets[i], left, right)) {
-        need_update = true;
+        need_update_output = true;
         cur_output_offsets[i] += last_append_ws_size;
       }
     }
-    if (need_update) {
+    if (need_update_output) {
       node->GetOpDesc()->SetOutputOffset(cur_output_offsets);
       GELOGI("[IMAS]after append ws, node %s refresh output offset from %s to %s", node->GetNamePtr(),
              ToString(origin_output_offsets).c_str(), ToString(cur_output_offsets).c_str());
     }
+    need_refresh = (need_update_ws || need_update_input || need_update_output);
   }
   return SUCCESS;
 }
 
 Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
                                                 const int64_t origin_memory_size, const int64_t zero_copy_size,
-                                                const int64_t last_append_ws_size) const {
+                                                const int64_t last_append_ws_size,
+                                                std::vector<Node *> &refresh_nodes) const {
   for (auto &node : comp_graph->GetAllNodesPtr()) {
+    bool need_refresh = false;
     if (node->GetType() != "SuperKernel") {
-      GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(node, origin_memory_size, zero_copy_size, last_append_ws_size));
+      GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(node, origin_memory_size, zero_copy_size,
+                                                       last_append_ws_size, need_refresh));
+      if (need_refresh) {
+        refresh_nodes.emplace_back(node);
+      }
     } else {
       auto op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
@@ -985,7 +997,7 @@ Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_grap
         for (auto &sub_node : sub_graph->GetAllNodesPtr()) {
           GE_ASSERT_NOTNULL(sub_node);
           GE_ASSERT_SUCCESS(RefreshNodeOffsetAfterAppendWs(sub_node, origin_memory_size,
-              zero_copy_size, last_append_ws_size));
+              zero_copy_size, last_append_ws_size, need_refresh));
         }
       }
     }
@@ -993,7 +1005,8 @@ Status GraphBuilder::RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_grap
   return SUCCESS;
 }
 
-Status GraphBuilder::ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGraphPtr &comp_graph) const {
+Status GraphBuilder::ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGraphPtr &comp_graph,
+                                     std::vector<Node *> &refresh_nodes) const {
   std::map<int64_t, std::vector<NodePtr>> append_ws_stm_nodes;
   std::map<int64_t, int64_t> append_ws_stm_max;
   for (auto &node : comp_graph->GetAllNodes()) {
@@ -1028,7 +1041,8 @@ Status GraphBuilder::ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGra
   GE_ASSERT_TRUE(origin_memory_size >= zero_copy_size, "%ld vs %ld", origin_memory_size, zero_copy_size);
   int64_t last_append_ws_size = 0;
   GE_ASSERT_SUCCESS(UpdateMemAfterAppendWs(model_ptr, append_ws_stm_max, append_ws_stm_nodes, last_append_ws_size));
-  GE_ASSERT_SUCCESS(RefreshOffsetAfterAppendWs(comp_graph, origin_memory_size, zero_copy_size, last_append_ws_size));
+  GE_ASSERT_SUCCESS(RefreshOffsetAfterAppendWs(comp_graph, origin_memory_size, zero_copy_size,
+                                               last_append_ws_size, refresh_nodes));
   return SUCCESS;
 }
 
