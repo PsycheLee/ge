@@ -1458,4 +1458,46 @@ tmp3 = ge.AscBackend(autofuse_pointwise_1_LogicalNot_LogicalNot, [tmp2])
 tmp4 = ge.NetOutput(NetOutput, [tmp3])
 )");
 }
+
+TEST_F(LoopGraphLoweringStrategyUT, LoweringReduceSumFP16) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(data0);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    auto n = es::ReduceSumD(abs2, {2}, true);
+    n.SetSymbolShape({"s0", "s1", "1"});
+
+    es_graph_->SetOutput(n, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto data = cg->FindNode("data0");
+  auto data_desc = data->GetOpDesc()->MutableOutputDesc(0);
+  data_desc->SetDataType(DT_FLOAT16);
+  data_desc->SetOriginDataType(DT_FLOAT16);
+  auto abs = cg->FindNode("Abs_0");
+  auto abs1_desc = abs->GetOpDesc()->MutableInputDesc(0);
+  abs1_desc->SetDataType(DT_FLOAT16);
+  abs1_desc->SetOriginDataType(DT_FLOAT16);
+  auto abs_desc = abs->GetOpDesc()->MutableOutputDesc(0);
+  abs_desc->SetDataType(DT_FLOAT16);
+  abs_desc->SetOriginDataType(DT_FLOAT16);
+  auto reduce = cg->FindNode("ReduceSumD_1");
+  auto reduce_desc = reduce->GetOpDesc()->MutableInputDesc(0);
+  reduce_desc->SetDataType(DT_FLOAT16);
+  reduce_desc->SetOriginDataType(DT_FLOAT16);
+  auto reduce1_desc = reduce->GetOpDesc()->MutableOutputDesc(0);
+  reduce1_desc->SetDataType(DT_FLOAT16);
+  reduce1_desc->SetOriginDataType(DT_FLOAT16);
+  GE_DUMP(cg, "lowering");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
 }  // namespace ge

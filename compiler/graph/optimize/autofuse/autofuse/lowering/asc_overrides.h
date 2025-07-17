@@ -32,6 +32,24 @@ namespace loop {
   ir_attr_##C
 #define GET_IR_ATTR_UNIQUE(C, T, obj) GET_IR_ATTR_UNIQUE_(C, T, obj)
 #define GET_IR_ATTR(T, obj) GET_IR_ATTR_UNIQUE(__COUNTER__, T, obj)
+
+template <typename T>
+bool InferAscirDataType(const std::vector<DataType> &input_dtypes, std::vector<DataType> &output_dtypes) {
+  if (T::InferDataType(input_dtypes, output_dtypes) == SUCCESS) {
+    return true;
+  }
+  // fp16,bf16可通过精度提升转成fp32,可以跳过校验推导输出datatype；ascir部分op不支持fp32，仅让部分op进行nocheck推导
+  const std::set<string> reinfer_op = {"Sum", "Max", "Mean", "Min", "Prod"};
+  if (reinfer_op.find(T::Type) != reinfer_op.end() &&
+      std::any_of(input_dtypes.begin(), input_dtypes.end(),
+                  [](const ge::DataType &dtype) { return (dtype == ge::DT_FLOAT16 || dtype == ge::DT_BF16); })) {
+    GELOGI("Asc ir %s Inputs dtype is fp16 or bf16, infer dtype with nocheck", T::Type);
+    if (T::InferDataTypeWithNoCheck(input_dtypes, output_dtypes) == SUCCESS) {
+      return true;
+    }
+  }
+  return false;
+}
 /**
  * AscVar是在asc的loop overrides执行过程中，用于表达Ascend IR的输出值的变量，
  * 它实际代表着一个AscIR Node的输出值
@@ -938,9 +956,9 @@ class AscOverrides final : public OpOverrides {
       GE_WARN_ASSERT(!explicit_output_dtypes.empty(), "Explicit output dtype is required for %s", T::Type);
     }
     std::vector<ge::DataType> output_dtypes = explicit_output_dtypes;
-    GE_WARN_ASSERT_GRAPH_SUCCESS(T::InferDataType(input_dtypes, output_dtypes),
-                                 "Failed to infer dtype for %s with inputs %s and outputs %s", T::Type,
-                                 loop::StrJoin(input_dtypes).c_str(), loop::StrJoin(output_dtypes).c_str());
+    GE_ASSERT_TRUE(InferAscirDataType<T>(input_dtypes, output_dtypes),
+                   "Failed to infer dtype for %s with inputs %s and outputs %s", T::Type,
+                   loop::StrJoin(input_dtypes).c_str(), loop::StrJoin(output_dtypes).c_str());
     GELOGI("Infer asc ir %s with input dtypes %s got outputs %s", T::Type, loop::StrJoin(input_dtypes).c_str(),
            loop::StrJoin(output_dtypes).c_str());
     if (!dynamic_output_size.empty()) {

@@ -21,25 +21,25 @@
 
 namespace ge {
 namespace {
-Status ReduceInferDataType(loop::ReduceType reduce_type, const std::vector<DataType> &input_dtypes,
-                           std::vector<DataType> &expect_output_dtypes) {
+bool ReduceInferDataType(loop::ReduceType reduce_type, const std::vector<DataType> &input_dtypes,
+                         std::vector<DataType> &expect_output_dtypes) {
   if (reduce_type == loop::ReduceType::SUM) {
-    return ascir_op::Sum::InferDataType(input_dtypes, expect_output_dtypes);
+    return ge::loop::InferAscirDataType<ascir_op::Sum>(input_dtypes, expect_output_dtypes);
   }
   if (reduce_type == loop::ReduceType::MAX) {
-    return ascir_op::Max::InferDataType(input_dtypes, expect_output_dtypes);
+    return ge::loop::InferAscirDataType<ascir_op::Max>(input_dtypes, expect_output_dtypes);
   }
   if (reduce_type == loop::ReduceType::MEAN) {
-    return ascir_op::Mean::InferDataType(input_dtypes, expect_output_dtypes);
+    return ge::loop::InferAscirDataType<ascir_op::Mean>(input_dtypes, expect_output_dtypes);
   }
   if (reduce_type == loop::ReduceType::MIN) {
-    return ascir_op::Min::InferDataType(input_dtypes, expect_output_dtypes);
+    return ge::loop::InferAscirDataType<ascir_op::Min>(input_dtypes, expect_output_dtypes);
   }
   if (reduce_type == loop::ReduceType::PROD) {
-    return ascir_op::Prod::InferDataType(input_dtypes, expect_output_dtypes);
+    return ge::loop::InferAscirDataType<ascir_op::Prod>(input_dtypes, expect_output_dtypes);
   }
   GELOGW("Unsupported reduce type %d", reduce_type);
-  return FAILED;
+  return false;
 }
 }
 namespace loop {
@@ -303,7 +303,7 @@ graphStatus StoreReductionOp::RealizeImpl() {
 
 bool StoreReductionOp::InferDataType(const std::vector<DataType> &input_dtypes,
                                        std::vector<DataType> &expect_output_dtypes) const {
-  return (ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes) == SUCCESS);
+  return ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes);
 }
 
 graphStatus StoreConcatOp::RealizeImpl() {
@@ -338,7 +338,7 @@ bool StoreConcatOp::InferDataType(const std::vector<DataType> &input_dtypes,
 
 bool ReduceThenBroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
                                             std::vector<DataType> &expect_output_dtypes) const {
-  return (ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes) == SUCCESS);
+  return ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes);
 }
 
 bool ScalarOp::InferDataType(const std::vector<DataType> &input_dtypes,
