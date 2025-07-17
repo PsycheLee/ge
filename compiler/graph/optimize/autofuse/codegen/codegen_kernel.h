@@ -546,7 +546,8 @@ class Kernel {
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
-  Status GenerateKernelByNode(std::stringstream& ss, std::unordered_set<const std::string*>& kernel_file_ptr);
+  Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream& ss,
+                              std::unordered_set<const std::string*>& kernel_file_ptr);
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
  private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;

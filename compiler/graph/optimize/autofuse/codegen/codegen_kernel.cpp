@@ -4687,7 +4687,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
         kernel.tiler.SetTilingCaseId(i);
         GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(kernel_graph, ss, kernel_file_ptr));
         std::string tmp;
         GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
                           "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -4715,7 +4715,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
             kernel.tiler.EnableGroupParallel(scheduled_results[i].enable_group_parallel);
             GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
                               "Codegen parse graph failed");
-            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
+            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(kernel_graph, ss, kernel_file_ptr));
             std::string tmp;
             GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
                               "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
@@ -4859,7 +4859,8 @@ void Kernel::FakeTilingIds(stringstream &ss, uint32_t function_id_end) {
   }
 }
 
-Status Kernel::GenerateKernelByNode(stringstream &ss, std::unordered_set<const std::string *> &kernel_file_ptr) {
+Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream &ss,
+                                    std::unordered_set<const std::string *> &kernel_file_ptr) {
   const string kAscendcBitwise_andStr = {
     #include "bitwise_and_str.h"
   };
@@ -4991,26 +4992,15 @@ Status Kernel::GenerateKernelByNode(stringstream &ss, std::unordered_set<const s
       {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
       {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
       {FloorDiv::Type, {kAscendcFloorDivStr}}};
-  if (this->root_loop.bodys.size() == 0) {
-    GELOGE(ge::FAILED, "loop ptr is null, Kernel Generate need after parse graph");
-    return ge::FAILED;
-  }
-  Loop *root_ptr = &(this->root_loop);
-  while (root_ptr) {
-    Loop *ptr = nullptr;
-    for (const auto &loop : root_ptr->bodys) {
-      if (loop.type == LoopType::CALL && call2file.find(loop.call->type) != call2file.end()) {
-        for (const auto &file : call2file.at(loop.call->type)) {
-          if (kernel_file_ptr.find(&(file.get())) == kernel_file_ptr.end()) {
-            kernel_file_ptr.insert(&(file.get()));
-            ss << file.get();
-          }
+  for (const auto &node : graph.GetAllNodes()) {
+    if (call2file.find(node->GetType()) != call2file.end()) {
+      for (const auto &file : call2file.at(node->GetType())) {
+        if (kernel_file_ptr.find(&(file.get())) == kernel_file_ptr.end()) {
+          kernel_file_ptr.insert(&(file.get()));
+          ss << file.get();
         }
-      } else if (loop.type == LoopType::LOOP) {
-        ptr = loop.loop;
       }
     }
-    root_ptr = ptr;
   }
   return ge::SUCCESS;
 }
