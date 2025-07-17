@@ -99,7 +99,7 @@ Status CopyVarToDevice(const NodePtr &var, const formats::TransResult &trans_res
   if (ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
                       var->GetType().c_str(), static_cast<uint64_t>(trans_result.length), ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, op:%s(%s), size:%lu, ret:%d,", var->GetName().c_str(),
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, op:%s(%s), size:%" PRIu64 ", ret:%d,", var->GetName().c_str(),
            var->GetType().c_str(), trans_result.length, ret);
     return RT_FAILED;
   }
@@ -113,7 +113,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
   GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   const Status ret = VarManager::Instance(session_id)->GetVarAddr(var->GetName(), input_desc, var_logic);
   if (ret != SUCCESS) {
-    GELOGE(INTERNAL_ERROR, "[Get][VarAddr] failed, node:%s, session_id:%lu, ret:%d.", var->GetName().c_str(),
+    GELOGE(INTERNAL_ERROR, "[Get][VarAddr] failed, node:%s, session_id:%" PRIu64 ", ret:%d.", var->GetName().c_str(),
            session_id, ret);
     return INTERNAL_ERROR;
   }
@@ -122,7 +122,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
   if (var_addr == nullptr) {
     REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64 "",
                       RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
-    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, op:%s(%s), session_id:%lu",
+    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, op:%s(%s), session_id:%" PRIu64,
            RT_MEMORY_HBM, var->GetName().c_str(), var->GetType().c_str(), session_id);
     return INTERNAL_ERROR;
   }
@@ -136,7 +136,7 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
   if (var_host == nullptr) {
     REPORT_CALL_ERROR("E19999", "New host memory failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 "",
                       var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id);
-    GELOGE(OUT_OF_MEMORY, "[New][Memory] for rt-host failed, size:%ld, op:%s(%s), session_id:%lu",
+    GELOGE(OUT_OF_MEMORY, "[New][Memory] for rt-host failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64,
            var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id);
     return OUT_OF_MEMORY;
   }
@@ -147,12 +147,12 @@ Status CopyVarFromDevice(const uint64_t session_id, const NodePtr &var, std::uni
   if (rt_rslt != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
                       var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%ld, op:%s(%s), session_id:%lu, ret:%d",
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%" PRId64 ", op:%s(%s), session_id:%" PRIu64 ", ret:%d",
            var_size_bytes, var->GetName().c_str(), var->GetType().c_str(), session_id, rt_rslt);
     return RT_FAILED;
   }
 
-  GELOGD("Copy var %s from device to host, size %ld", var->GetName().c_str(), var_size_bytes);
+  GELOGD("Copy var %s from device to host, size %" PRId64, var->GetName().c_str(), var_size_bytes);
   var_data.swap(var_host);
 
   GELOGI("var_logic:%p, var_addr:%p", var_logic, var_addr);
@@ -192,7 +192,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
       const Format dst_sub_format = static_cast<Format>(GetSubFormat(dst_format));
       const int64_t src_c0_format = GetC0Value(static_cast<int32_t>(src_format));
       const int64_t dst_c0_format = GetC0Value(static_cast<int32_t>(dst_format));
-      GELOGD("Trans format from %s to %s, primary formats from %s to %s, src c0 is %ld, dts c0 is %ld, "
+      GELOGD("Trans format from %s to %s, primary formats from %s to %s, src c0 is %" PRId64 ", dts c0 is %" PRId64 ", "
              "shape %s to %s, data-type %s",
              TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_format).c_str(),
              TypeUtils::FormatToSerialString(src_primary_format).c_str(),
@@ -214,7 +214,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
                           ToString(src_shape).c_str(), ToString(dst_shape).c_str(),
                           TypeUtils::DataTypeToSerialString(data_type).c_str(), ret);
         GELOGE(INTERNAL_ERROR, "[Trans][Format] from %s to %s, primary formats from %s to %s, shape %s to %s failed, "
-                               "src c0 is %ld, dts c0 is %ld, data type %s error code %u",
+                               "src c0 is %" PRId64 ", dts c0 is %" PRId64 ", data type %s error code %u",
                TypeUtils::FormatToSerialString(src_format).c_str(), TypeUtils::FormatToSerialString(dst_format).c_str(),
                TypeUtils::FormatToSerialString(src_primary_format).c_str(),
                TypeUtils::FormatToSerialString(dst_primary_format).c_str(),
@@ -227,7 +227,7 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
       const int64_t src_data_size = (input_shape.GetShapeSize() == 0) ? 1 : input_shape.GetShapeSize();
       const auto src_data_type = trans_info.input.GetDataType();
       const auto dst_data_type = trans_info.output.GetDataType();
-      GELOGD("Trans data type from %s to %s, input shape %s, data size %ld",
+      GELOGD("Trans data type from %s to %s, input shape %s, data size %" PRId64,
              TypeUtils::DataTypeToSerialString(src_data_type).c_str(),
              TypeUtils::DataTypeToSerialString(dst_data_type).c_str(), ToString(input_shape.GetDims()).c_str(),
              src_data_size);
@@ -239,7 +239,8 @@ Status TransVarOnHost(uint8_t *const var_data, const VarTransRoad &trans_road, f
                           TypeUtils::DataTypeToSerialString(src_data_type).c_str(),
                           TypeUtils::DataTypeToSerialString(dst_data_type).c_str(),
                           ToString(input_shape.GetDims()).c_str(), src_data_size, ret);
-        GELOGE(INTERNAL_ERROR, "[Trans][DataType] from %s to %s failed, input shape %s, data size %ld, error code %u",
+        GELOGE(INTERNAL_ERROR, "[Trans][DataType] from %s to %s failed, input shape %s, "
+               "data size %" PRId64 ", error code %u",
                TypeUtils::DataTypeToSerialString(src_data_type).c_str(),
                TypeUtils::DataTypeToSerialString(dst_data_type).c_str(), ToString(input_shape.GetDims()).c_str(),
                src_data_size, ret);
@@ -275,7 +276,7 @@ Status ReAssignVarAddr(const uint64_t session_id,
   uint8_t *var_logic = nullptr;
   const Status ret = VarManager::Instance(session_id)->GetVarAddr(var_name, tensor_desc, var_logic);
   if (ret != SUCCESS) {
-    GELOGE(INTERNAL_ERROR, "[Get][VarAddr] failed, var name:%s, session_id:%lu, ret:%u",
+    GELOGE(INTERNAL_ERROR, "[Get][VarAddr] failed, var name:%s, session_id:%" PRIu64 ", ret:%u",
            var_name.c_str(), session_id, ret);
     return INTERNAL_ERROR;
   }
@@ -284,7 +285,7 @@ Status ReAssignVarAddr(const uint64_t session_id,
   if (var_addr == nullptr) {
     REPORT_CALL_ERROR("E19999", "Get variable memory addr failed, mem_type:%u, var_name:%s, session_id:%" PRIu64 ",",
                       RT_MEMORY_HBM, var_name.c_str(), session_id);
-    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, var_name:%s, session_id:%lu",
+    GELOGE(INTERNAL_ERROR, "[Get][VarMemoryAddr] failed, mem_type:%u, var_name:%s, session_id:%" PRIu64,
            RT_MEMORY_HBM, var_name.c_str(), session_id);
     return INTERNAL_ERROR;
   }
@@ -314,7 +315,7 @@ Status TransVarData(const NodePtr &var, const VarTransRoad &trans_road, const ui
   std::unique_ptr<uint8_t[]> var_data;
   if (trans_road.empty()) {
     REPORT_INNER_ERROR("E19999", "Param trans_road is empty, session_id:%" PRIu64 ", check invalid", session_id);
-    GELOGE(INTERNAL_ERROR, "[Check][Param] trans_road is empty, session_id:%lu", session_id);
+    GELOGE(INTERNAL_ERROR, "[Check][Param] trans_road is empty, session_id:%" PRIu64, session_id);
     return INTERNAL_ERROR;
   }
   const GeTensorDesc &input_desc = trans_road.begin()->input;
@@ -326,7 +327,7 @@ Status TransVarData(const NodePtr &var, const VarTransRoad &trans_road, const ui
   formats::TransResult trans_result{};
   ret = TransVarOnHost(var_data.get(), trans_road, trans_result);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Call][TransVarOnHost] failed, session_id:%lu, ret:%u", session_id, ret);
+    GELOGE(ret, "[Call][TransVarOnHost] failed, session_id:%" PRIu64 ", ret:%u", session_id, ret);
     return ret;
   }
 
@@ -338,7 +339,7 @@ Status TransVarData(const NodePtr &var, const VarTransRoad &trans_road, const ui
   /// TensorDesc needs to be removed. This change is large and needs to be performed step by step.
   ret = ReAssignVarAddr(session_id, var->GetName(), trans_road.rbegin()->output, var_device, device_id);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Call][ReAssignVarAddr] failed, session id:%lu, op:%s, ret:%u",
+    GELOGE(ret, "[Call][ReAssignVarAddr] failed, session id:%" PRIu64 ", op:%s, ret:%u",
            session_id, var->GetName().c_str(), ret);
     return ret;
   }
@@ -370,7 +371,7 @@ Status TransTensor(const uint8_t *const var_data, const NodePtr &var_src, const 
         REPORT_CALL_ERROR("E19999", "Trans data type from %s to %s failed, data size %" PRId64 ", ret:%u",
                           TypeUtils::DataTypeToSerialString(src_data_datatype).c_str(),
                           TypeUtils::DataTypeToSerialString(dst_data_datatype).c_str(), src_data_shape_size, ret);
-        GELOGE(INTERNAL_ERROR, "[Trans][DataType] from %s to %s failed, data size %ld, ret:%u",
+        GELOGE(INTERNAL_ERROR, "[Trans][DataType] from %s to %s failed, data size %" PRId64 ", ret:%u",
                TypeUtils::DataTypeToSerialString(src_data_datatype).c_str(),
                TypeUtils::DataTypeToSerialString(dst_data_datatype).c_str(), src_data_shape_size, ret);
         return ret;
@@ -392,7 +393,7 @@ Status CopyTensorFromSrcVarNode(const NodePtr &var_src,
                   REPORT_INNER_ERROR("E19999", "Param var_src or var_dst is nullptr, session_id:"
 			             "%" PRIu64 ", device_id:%u, check invalid", session_id, device_id);
                   GELOGE(FAILED, "[Check][Param] Param var_src or var_dst is nullptr, "
-			         "session_id:%lu, device_id:%u", session_id, device_id);
+			         "session_id:%" PRIu64 ", device_id:%u", session_id, device_id);
                   return FAILED);
   // src_node output_desc (fp32)
   const GeTensorDesc output_desc = var_src->GetOpDesc()->GetOutputDesc(0U);
@@ -416,7 +417,7 @@ Status CopyTensorFromSrcVarNode(const NodePtr &var_src,
   // copy from src_node
   auto ret = CopyVarFromDevice(session_id, var_src, var_src_data, output_desc, device_id);
   GE_IF_BOOL_EXEC(ret != SUCCESS,
-                  GELOGE(FAILED, "[Call][CopyVarFromDevice] failed, session id:%lu, var_src:%s",
+                  GELOGE(FAILED, "[Call][CopyVarFromDevice] failed, session id:%" PRIu64 ", var_src:%s",
                          session_id, var_src->GetName().c_str());
                   return ret);
   // trans dtype
@@ -430,7 +431,7 @@ Status CopyTensorFromSrcVarNode(const NodePtr &var_src,
   void *var_device = nullptr;
   ret = ReAssignVarAddr(session_id, var_dst->GetName(), dst_tensor_desc, var_device, device_id);
   GE_IF_BOOL_EXEC(ret != SUCCESS,
-                  GELOGE(INTERNAL_ERROR, "[Call][ReAssignVarAddr] failed, session id:%lu, var_dst:%s",
+                  GELOGE(INTERNAL_ERROR, "[Call][ReAssignVarAddr] failed, session id:%" PRIu64 ", var_dst:%s",
                          session_id, var_dst->GetName().c_str());
                   return ret);
   // copy to device
@@ -473,8 +474,8 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
       if (rt_ret != RT_ERROR_NONE) {
         REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
                           inner_session_id, inner_graph_id, rt_ret);
-        GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%lu, graph_id:%u, ret:%d.", inner_session_id,
-               inner_graph_id, rt_ret);
+        GELOGE(RT_FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%" PRIu64 ", graph_id:%u, ret:%d.",
+          inner_session_id, inner_graph_id, rt_ret);
         return RT_ERROR_TO_GE_STATUS(rt_ret);
       }
       uint32_t allocated_graph_id = 0U;
@@ -502,7 +503,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
         }
         ret = TransVarData(inner_node, *trans_road, inner_session_id, inner_device_id);
         if (ret != SUCCESS) {
-          GELOGE(INTERNAL_ERROR, "[Trans][VarData] failed, node:%s, graph_id:%u, session_id:%lu.",
+          GELOGE(INTERNAL_ERROR, "[Trans][VarData] failed, node:%s, graph_id:%u, session_id:%" PRIu64 ".",
                  inner_node->GetName().c_str(), inner_graph_id, inner_session_id);
           return INTERNAL_ERROR;
         }
@@ -514,7 +515,7 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
     std::future<Status> f = executor.commit(trans_func, node, session_id, context, graph_id, device_id,
                                             ErrorManager::GetInstance().GetErrorManagerContext());
     if (!f.valid()) {
-      GELOGE(FAILED, "[Check][Param] Future is invalid, session id:%lu, graph id:%u", session_id, graph_id);
+      GELOGE(FAILED, "[Check][Param] Future is invalid, session id:%" PRIu64 ", graph id:%u", session_id, graph_id);
       return FAILED;
     }
     vector_future.push_back(std::move(f));
@@ -534,11 +535,12 @@ Status TransVarDataUtils::TransAllVarData(const std::vector<NodePtr> &variable_n
 
 Status TransVarDataUtils::CopyVarData(const ComputeGraphPtr &compute_graph, const std::vector<NodePtr> &variable_nodes,
                                       const uint64_t session_id, const uint32_t device_id) {
-  GELOGD("CopyVarData start: session_id:%lu.", session_id);
+  GELOGD("CopyVarData start: session_id:%" PRIu64 ".", session_id);
   if (compute_graph == nullptr) {
     REPORT_INNER_ERROR("E19999", "Param compute_graph is nullptr, session_id:%" PRIu64 ", device_id:%u, check invalid.",
                        session_id, device_id);
-    GELOGE(FAILED, "[Check][Param] compute_graph is nullptr, session_id:%lu, device_id:%u.", session_id, device_id);
+    GELOGE(FAILED, "[Check][Param] compute_graph is nullptr, session_id:%" PRIu64 ", device_id:%u.",
+      session_id, device_id);
     return FAILED;
   }
 
@@ -556,8 +558,8 @@ Status TransVarDataUtils::CopyVarData(const ComputeGraphPtr &compute_graph, cons
                src_node->GetName().c_str());
         const auto ret = CopyTensorFromSrcVarNode(src_node, node, session_id, device_id);
         GE_IF_BOOL_EXEC(ret != SUCCESS,
-                        GELOGE(FAILED, "[Copy][Tensor] failed, src_node:%s, node:%s, session_id:%lu, device_id:%u",
-                               src_node->GetName().c_str(), node->GetName().c_str(), session_id, device_id);
+                        GELOGE(FAILED, "[Copy][Tensor] failed, src_node:%s, node:%s, session_id:%" PRIu64 ", "
+                          "device_id:%u", src_node->GetName().c_str(), node->GetName().c_str(), session_id, device_id);
                         return FAILED);
         // only copy once
         (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_copy_value", true);  // no need to check value

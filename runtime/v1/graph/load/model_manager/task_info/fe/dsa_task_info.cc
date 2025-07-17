@@ -230,7 +230,7 @@ Status DSATaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciMode
 
   // todo: 后面优化目标是地址和刷新信息不保存到成员变量上
   support_refresh_ = (value == static_cast<int64_t>(RT_CAPABILITY_SUPPORT));
-  GELOGI("support_refresh:%d, value:%ld", static_cast<int32_t>(support_refresh_), value);
+  GELOGI("support_refresh:%d, value:%" PRId64, static_cast<int32_t>(support_refresh_), value);
   const RuntimeParam &rts_param = davinci_model->GetRuntimeParam();
   std::vector<uint64_t> input_addr_mem_types;
   input_data_addrs_ = ModelUtils::GetInputDataAddrsValue(rts_param, op_desc, input_addr_mem_types);
@@ -268,7 +268,8 @@ Status DSATaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciMode
         static_cast<int64_t>(sizeof(uint64_t) * (input_data_addrs_.size() + output_data_addrs_.size()));
     task_run_param.args_descs.push_back({hbm_args_len_, ArgsPlacement::kArgsPlacementHbm});
     task_run_param.args_descs.push_back({kSqeArgsLen, ArgsPlacement::kArgsPlacementSqe});
-    GELOGI("opType[%s] Node name[%s], sqe args len is %ld, hbm_args len is %ld, workspace_size %ld, io size %zu.",
+    GELOGI("opType[%s] Node name[%s], sqe args len is %" PRId64 ", hbm_args len is %" PRId64 ", "
+        "workspace_size %" PRId64 ", io size %zu.",
         op_desc->GetType().c_str(), op_desc->GetName().c_str(), kSqeArgsLen, hbm_args_len_,
         workspace_size[workspace_data_addrs_.size() - 1U],
         (sizeof(uint64_t) * (input_data_addrs_.size() + output_data_addrs_.size())));

@@ -152,7 +152,7 @@ void ProfilingManager::RegisterElement(int64_t &idx, const std::string &element)
 void ProfilingManager::ProfilingTaskDescInfo(const uint32_t model_id, const int32_t device_id,
                                              const std::vector<TaskDescInfo> &task_desc_info) {
   thread_local const int32_t thread_id = mmGetTid();
-  GELOGD("[Profiling] report task info size is %lu", task_desc_info.size());
+  GELOGD("[Profiling] report task info size is %" PRIu64, task_desc_info.size());
   for (const auto &task : task_desc_info) {
     MsprofGeProfTaskData task_info{};
     const std::map<std::string, MsprofGeTaskType>::const_iterator task_iter = kTaskType2Enum.find(task.task_type);
@@ -195,7 +195,7 @@ void ProfilingManager::ProfilingTaskDescInfo(const uint32_t model_id, const int3
 void ProfilingManager::ProfilingOpInputOutInfo(const TaskDescInfo &task, const uint32_t model_id,
     const int32_t device_id, const uint64_t timestamp, const std::string &tag_name) {
   const size_t total_size = task.input_format.size() + task.output_format.size();
-  GELOGD("[Profiling] Report tensor info, size is %lu", total_size);
+  GELOGD("[Profiling] Report tensor info, size is %" PRIu64, total_size);
 
   // one tensor_info can only contain 5 tensor data.
   const size_t index = total_size / static_cast<size_t>(MSPROF_GE_TENSOR_DATA_NUM);
@@ -240,7 +240,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
     }
   }
 
-  GELOGD("[Profiling] TraceTask execute async start, index_id = %lu, model_id = %u, tag_id = %u",
+  GELOGD("[Profiling] TraceTask execute async start, index_id = %" PRIu64 ", model_id = %u, tag_id = %u",
          index_id, model_id, static_cast<uint32_t>(tag_id));
   rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   if (rt_ret != RT_ERROR_NONE) {
@@ -275,7 +275,8 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
 }
 
 void ProfilingManager::Record(const uint64_t element, const uint64_t event, const int64_t start, const int64_t end) {
-  GELOGI("Record task element hash[%lu], event hash[%lu], start[%lu], end[%lu]", element, event, start, end);
+  GELOGI("Record task element hash[%" PRIu64 "], event hash[%" PRIu64 "], start[%" PRIu64 "], end[%" PRIu64 "]",
+    element, event, start, end);
   const int32_t tid = mmGetTid();
   struct MsprofGeProfHostSchData host_sch_data;
   int32_t device_id = 0;
@@ -584,7 +585,7 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
 
   GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::GetInstance()->RegisterProfType());
   ProfilingProperties::Instance().UpdateDeviceIdModuleMap(kProfStart, module, device_list);
-  GELOGI("Prof start success, module=%lu", module);
+  GELOGI("Prof start success, module=%" PRIu64, module);
   return SUCCESS;
 }
 

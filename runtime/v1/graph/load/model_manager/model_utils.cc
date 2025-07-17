@@ -63,7 +63,7 @@ Status GetMaxVarMemSize(const RuntimeParam &runtime_param, uint64_t &max_var_mem
     max_var_mem_size = static_cast<uint64_t>(var_manager->GetVarMemSize(RT_MEMORY_HBM)) + \
                        static_cast<uint64_t>(var_manager->GetVarConstPlaceHolderMemSize(RT_MEMORY_HBM));
     max_var_mem_size = (max_var_mem_size == 0LU) ? kMemoryVarAddressSize : max_var_mem_size;
-    GELOGI("GetMaxVarMemSize max_var_mem_size = %lu.", max_var_mem_size);
+    GELOGI("GetMaxVarMemSize max_var_mem_size = %" PRIu64 ".", max_var_mem_size);
     return SUCCESS;
 }
 
@@ -105,7 +105,7 @@ void GetSpecificSoBins(const ge::GeRootModelPtr &root_model, const SoBinType so_
 bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t total_size, const int64_t offset,
                                   const int64_t size) {
   if (CheckInt64AddOverflow(offset, size) != SUCCESS) {
-    GELOGE(PARAM_INVALID, "Int64 %ld and %ld addition can result in overflow!", offset, size);
+    GELOGE(PARAM_INVALID, "Int64 %" PRId64 " and %" PRId64 " addition can result in overflow!", offset, size);
     return false;
   }
   const int64_t mem_range = offset + size;
@@ -113,7 +113,8 @@ bool ModelUtils::ValidateMemRange(const ConstOpDescPtr &op_desc, const uint64_t 
     REPORT_INNER_ERROR("E19999", "Node:%s(%s) memory out of range, offset:%" PRId64 ", size:"
                        "%" PRId64 ", exceed total size:%" PRIu64 ".", op_desc->GetName().c_str(),
                        op_desc->GetType().c_str(), offset, size, total_size);
-    GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%ld, size:%ld, exceed total size:%lu.",
+    GELOGE(OUT_OF_MEMORY, "[Check][Param]Node:%s(%s) memory out of range, offset:%" PRId64
+           ", size:%" PRId64 ", exceed total size:%" PRIu64 ".",
            op_desc->GetName().c_str(), op_desc->GetType().c_str(), offset, size, total_size);
     return false;
   }
@@ -143,7 +144,7 @@ std::vector<int64_t> ModelUtils::GetInputSize(const ConstOpDescPtr &op_desc) {
       GELOGI("Tensor has no size, op: %s, input index: %zu", op_desc->GetName().c_str(), i);
       continue);
 
-    GELOGI("GetInputSize op:[%s], index:[%zu], size:[%ld]", op_desc->GetName().c_str(), i, tensor_size);
+    GELOGI("GetInputSize op:[%s], index:[%zu], size:[%" PRId64 "]", op_desc->GetName().c_str(), i, tensor_size);
     v_input_size.push_back(tensor_size);
   }
 
@@ -174,7 +175,7 @@ std::vector<int64_t> ModelUtils::GetOutputSize(const ConstOpDescPtr &op_desc) {
 
     int64_t string_max_size = 0;
     if ((tensor_desc->GetDataType() == DT_STRING) && AttrUtils::GetInt(op_desc, "_op_max_size", string_max_size)) {
-      GELOGI("Get op max size value = %ld", string_max_size);
+      GELOGI("Get op max size value = %" PRId64, string_max_size);
       v_output_size.push_back(string_max_size);
       continue;
     }
@@ -185,7 +186,7 @@ std::vector<int64_t> ModelUtils::GetOutputSize(const ConstOpDescPtr &op_desc) {
       GELOGI("Tensor has no size, op: %s, output index: %zu", op_desc->GetName().c_str(), i);
       continue);
 
-    GELOGD("GetOutputSize op:[%s], index:[%zu], size:[%ld]", op_desc->GetName().c_str(), i, tensor_size);
+    GELOGD("GetOutputSize op:[%s], index:[%zu], size:[%" PRId64 "]", op_desc->GetName().c_str(), i, tensor_size);
     v_output_size.push_back(tensor_size);
   }
 
@@ -331,7 +332,7 @@ std::vector<ccAICPUTensor> ModelUtils::GetInputDescs(const ConstOpDescPtr &op_de
     for (int32_t j = 0; j < 4; j++) {  // 4 dims
       const int64_t tensor_dim = tensor_desc->GetShape().GetDim(static_cast<size_t>(j));
       if (tensor_dim > INT32_MAX) {
-        GELOGW("Op[%s], input tensor[%zu], dim[%d]: tensor_dim[%ld] is greater than INT32_MAX[%d]",
+        GELOGW("Op[%s], input tensor[%zu], dim[%d]: tensor_dim[%" PRId64 "] is greater than INT32_MAX[%d]",
                op_desc->GetName().c_str(), i, j, tensor_dim, INT32_MAX);
       }
       tmp.dim[j] = (j < tmp.dim_cnt) ? static_cast<int32_t>(tensor_dim) : 1;
@@ -376,7 +377,7 @@ std::vector<ccAICPUTensor> ModelUtils::GetOutputDescs(const ConstOpDescPtr &op_d
     for (int32_t j = 0; j < 4; j++) {  // 4 dims
       const int64_t tensor_dim = tensor_desc->GetShape().GetDim(static_cast<size_t>(j));
       if (tensor_dim > INT32_MAX) {
-        GELOGW("Op[%s], output tensor[%zu], dim[%d]: tensor_dim[%ld] is greater than INT32_MAX[%d]",
+        GELOGW("Op[%s], output tensor[%zu], dim[%d]: tensor_dim[%" PRId64 "] is greater than INT32_MAX[%d]",
                op_desc->GetName().c_str(), i, j, tensor_dim, INT32_MAX);
       }
       tmp.dim[j] = (j < tmp.dim_cnt) ? static_cast<int32_t>(tensor_dim) : 1;
@@ -465,7 +466,7 @@ Status ModelUtils::RefreshAddressByMemType(const RuntimeParam &model_param, cons
       mem_addr = model_param.GetMemAddr(node_mem_info.logical_offset_);
       break;
     default:
-      GELOGE(FAILED, "mem_type %lu is not supported for now.", node_mem_info.mem_type_);
+      GELOGE(FAILED, "mem_type %" PRIu64 " is not supported for now.", node_mem_info.mem_type_);
       return FAILED;
   }
   return SUCCESS;
@@ -541,8 +542,8 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
       void *const weight_addr = ValueToPtr(model_param.weight_base + static_cast<uint64_t>(data_offset));
       v_input_data_addr.push_back(weight_addr);
       mem_type.push_back(kWeightMemType);
-      GELOGI("[IMAS]GetInputDataAddrs graph_%u type[C] name[%s] input[%zu] size[%ld] memaddr[%p]", model_param.graph_id,
-             op_desc->GetName().c_str(), i, weight_size, weight_addr);
+      GELOGI("[IMAS]GetInputDataAddrs graph_%u type[C] name[%s] input[%zu] size[%" PRId64 "] memaddr[%p]",
+        model_param.graph_id, op_desc->GetName().c_str(), i, weight_size, weight_addr);
       non_const_index++;
       continue;
     }
@@ -617,7 +618,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDesc
     case RT_MEMORY_RDMA_HBM: {
       if (offset < 0) {
         REPORT_INNER_ERROR("E19999", "Param offset:%" PRId64 " < 0, check invalid", offset);
-        GELOGE(PARAM_INVALID, "[Check][Param] Param offset:%ld cannot be negative", offset);
+        GELOGE(PARAM_INVALID, "[Check][Param] Param offset:%" PRId64 " cannot be negative", offset);
         ret = PARAM_INVALID;
         break;
       }
@@ -636,7 +637,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDesc
         break;
       }
       if (model_param.logic_var_base > static_cast<uint64_t>(std::numeric_limits<int64_t>::max())) {
-        GELOGE(FAILED, "logic_var_base[%lu] is greater than int64_max[%ld] ", model_param.logic_var_base,
+        GELOGE(FAILED, "logic_var_base[%" PRIu64 "] is greater than int64_max[%" PRId64 "] ", model_param.logic_var_base,
                std::numeric_limits<int64_t>::max());
         ret = FAILED;
         break;
@@ -653,7 +654,7 @@ Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDesc
     default: {
       REPORT_INNER_ERROR("E19999", "Get mem_type:%u for offset:%" PRId64 " is unsupported, "
 		         "check invalid", mem_type, offset);
-      GELOGE(PARAM_INVALID, "[Check][Param] Get mem_type:%d for offset:%ld is unsupported, check invalid",
+      GELOGE(PARAM_INVALID, "[Check][Param] Get mem_type:%d for offset:%" PRId64 " is unsupported, check invalid",
              mem_type, offset);
       ret = PARAM_INVALID;
       break;
@@ -757,7 +758,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
     if (iter != model_param.fileconstant_addr_mapping.end()) {
       v_output_data_addr.push_back(reinterpret_cast<void *>(iter->second));
       mem_type.push_back(kConstantMemType);
-      GELOGI("Find mapping existed. index:%zu key offset:%ld, dev addr:%lx",
+      GELOGI("Find mapping existed. index:%zu key offset:%" PRId64 ", dev addr:%" PRIx64,
              i, v_output_offset[i], iter->second);
       continue;
     }
@@ -829,7 +830,7 @@ static Status FillSinkTensorDesc(RuntimeTensorDesc &sink_tensor_desc, const GeTe
   const int64_t dim_num = static_cast<int64_t>(shape.GetDimNum());
   sink_tensor_desc.shape[0] = dim_num;
   if (dim_num > kMaxDimSize) {
-    GELOGE(PARAM_INVALID, "shape dim size[%ld] out of range[%zu]", dim_num, kMaxDimSize);
+    GELOGE(PARAM_INVALID, "shape dim size[%" PRId64 "] out of range[%zu]", dim_num, kMaxDimSize);
     return FAILED;
   }
   for (int64_t i = 0; i < dim_num; i++) {
@@ -839,7 +840,7 @@ static Status FillSinkTensorDesc(RuntimeTensorDesc &sink_tensor_desc, const GeTe
   const int64_t ori_dim_num = static_cast<int64_t>(ori_shape.GetDimNum());
   sink_tensor_desc.original_shape[0] = ori_dim_num;
   if (ori_dim_num > kMaxDimSize) {
-    GELOGE(PARAM_INVALID, "original shape dim size[%ld] out of range[%zu]", ori_dim_num, kMaxDimSize);
+    GELOGE(PARAM_INVALID, "original shape dim size[%" PRId64 "] out of range[%zu]", ori_dim_num, kMaxDimSize);
     return FAILED;
   }
   for (int64_t i = 0; i < ori_dim_num; i++) {
@@ -977,7 +978,7 @@ std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_
                                                                  static_cast<uint64_t>(v_workspace_bytes[i]));
       v_workspace_data_addr.push_back(mem_addr);
       mem_type.push_back(kAicpuMemMallMemType);
-      GELOGI("[IMAS]graph_%u type[F] name[%s] aicpu workspace[%zu] offset[%ld] bytes[%ld] memaddr[%p]",
+      GELOGI("[IMAS]graph_%u type[F] name[%s] aicpu workspace[%zu] offset[%" PRId64 "] bytes[%" PRId64 "] memaddr[%p]",
              model_param.graph_id, op_desc->GetName().c_str(), i, v_workspace_offset[i], v_workspace_bytes[i],
              mem_addr);
       continue;
@@ -1035,13 +1036,14 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
     mem_type = kWeightMemType;
     runtime_base_addr = ValueToPtr(param.weight_base - param.logic_weight_base);
     max_logic_offset = param.logic_weight_base + param.weight_size;
-    GELOGI("The logic addr:0x%lx is weight address, base:0x%lx, size:%lu, mem_type:%lu.", logic_addr,
-           param.logic_weight_base, param.weight_size, mem_type);
+    GELOGI("The logic addr:0x%" PRIx64 " is weight address, base:0x%" PRIx64 ", size:%" PRIu64 ", mem_type:%" PRIu64 ".",
+      logic_addr, param.logic_weight_base, param.weight_size, mem_type);
   } else if (is_check_var_manager && (param.logic_var_base <= logic_addr)
              && (logic_addr < (param.logic_var_base + max_var_mem_size))) {
     const auto &iter = param.fileconstant_addr_mapping.find(static_cast<int64_t>(logic_addr));
     if (iter != param.fileconstant_addr_mapping.cend()) {
-      GELOGI("Find mapping existed, logic_addr:%ld, dev_addr:0x%lx", static_cast<int64_t>(logic_addr), iter->second);
+      GELOGI("Find mapping existed, logic_addr:%" PRId64 ", dev_addr:0x%" PRIx64,
+        static_cast<int64_t>(logic_addr), iter->second);
       mem_addr = PtrToPtr<void, uint8_t>(ValueToPtr(iter->second));
       GE_CHECK_NOTNULL(mem_addr);
       mem_type = kConstantMemType;
@@ -1060,8 +1062,8 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
     runtime_base_addr = ValueToPtr(param.var_base - param.logic_var_base);
     max_logic_offset = param.logic_var_base + param.var_size;
     mem_type = kVarMemType;
-    GELOGI("The logic addr:0x%lx is variable address, base:0x%lx, size:%lu", logic_addr, param.logic_var_base,
-           param.var_size);
+    GELOGI("The logic addr:0x%" PRIx64 " is variable address, base:0x%" PRIx64 ", size:%" PRIu64,
+      logic_addr, param.logic_var_base, param.var_size);
   } else if (logic_addr != 0U) {
     for (const auto &iter : param.memory_infos) {
       const auto &mem_info = iter.second;
@@ -1073,22 +1075,23 @@ Status ModelUtils::GetRtAddress(const RuntimeParam &param, const uintptr_t logic
       if ((logic_begin <= logic_addr) && (logic_addr < logic_begin + static_cast<uint64_t>(mem_info.memory_size))) {
         mem_addr = mem_info.memory_base + (logic_addr - logic_begin);
         mem_type = mem_info.memory_type;
-        GELOGI("The logic addr:0x%lx matches type [%lu] address, logic base:0x%lx, size:%lu, mem_addr:%p", logic_addr,
-               mem_type, logic_begin, mem_info.memory_size, mem_addr);
+        GELOGI("The logic addr:0x%" PRIx64 " matches type [%" PRIu64 "] address, logic base:0x%" PRIx64 ", size:%" PRIu64
+          ", mem_addr:%p", logic_addr, mem_type, logic_begin, mem_info.memory_size, mem_addr);
         return SUCCESS;
       }
     }
     mem_addr = nullptr;
     REPORT_INNER_ERROR("E19999", "Check param logic addr:0x%" PRIx64 " abnormal", static_cast<uint64_t>(logic_addr));
-    GELOGE(PARAM_INVALID, "[Check][Param] The logic addr:0x%lx is abnormal", logic_addr);
+    GELOGE(PARAM_INVALID, "[Check][Param] The logic addr:0x%" PRIx64 " is abnormal", logic_addr);
     return PARAM_INVALID;
   } else {
-    GELOGW("The logic addr is:0x%lx, base:0x%lx, size:%lu", logic_addr, param.logic_var_base, param.var_size);
+    GELOGW("The logic addr is:0x%" PRIx64 ", base:0x%" PRIx64 ", size:%" PRIu64,
+      logic_addr, param.logic_var_base, param.var_size);
   }
 
   mem_addr = PtrAdd<uint8_t>(static_cast<uint8_t *>(runtime_base_addr), static_cast<size_t>(max_logic_offset),
                              static_cast<size_t>(logic_addr));
-  GELOGI("The logic addr:0x%lx matches type [%lu] address, mem_addr:%p", logic_addr, mem_type, mem_addr);
+  GELOGI("The logic addr:0x%" PRIx64 " matches type [%" PRIu64 "] address, mem_addr:%p", logic_addr, mem_type, mem_addr);
   return SUCCESS;
 }
 
@@ -1108,14 +1111,14 @@ Status ModelUtils::SetDevice(const uint32_t device_id, const int64_t die_id) {
     rt_ret = rtSetDie(static_cast<int32_t>(die_id));
     if (rt_ret != RT_ERROR_NONE) {
       REPORT_CALL_ERROR("E19999", "Call rtSetDieId failed, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%ld, ret:%d", die_id, rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtSetDevice] rtSetDieId, die_id:%" PRId64 ", ret:%d", die_id, rt_ret);
       return RT_FAILED;
     }
   } else if (device_id != kInvalidDeviceId) {
     GE_ASSERT_RT_OK(rtSetDevice(static_cast<int32_t>(device_id)));
   } else {
     REPORT_CALL_ERROR("E19999", "Call SetDevice failed, device_id:%u, die_id:%" PRId64 "", device_id, die_id);
-    GELOGE(RT_FAILED, "[Call][SetDevice] failed, device_id:%u, die_id:%ld", device_id, die_id);
+    GELOGE(RT_FAILED, "[Call][SetDevice] failed, device_id:%u, die_id:%" PRId64, device_id, die_id);
     return RT_FAILED;
   }
   return SUCCESS;
@@ -1276,7 +1279,7 @@ uint64_t ModelUtils::CalFollowStreamSum(const std::multimap<int64_t, uint64_t> &
   for (const auto &follow_it : max_follow_stream_map) {
     need_follow_stream_num = need_follow_stream_num + follow_it.second;
   }
-  GELOGD("Need follow num is %lu", need_follow_stream_num);
+  GELOGD("Need follow num is %" PRIu64, need_follow_stream_num);
   return need_follow_stream_num;
 }
 
@@ -1330,7 +1333,8 @@ Status ModelUtils::InitRuntimeParams(const GeModelPtr &ge_model, RuntimeParam &r
 
   // 外部传入fix mem base时，fix地址优先功能生效
   bool is_fixed_prior_fm = (runtime_param.fixed_mem_base != 0U);
-  GELOGD("runtime_param.fixed_mem_base:0x%lx, is_fixed_prior_fm:%d", runtime_param.fixed_mem_base, is_fixed_prior_fm);
+  GELOGD("runtime_param.fixed_mem_base:0x%" PRIx64 ", is_fixed_prior_fm:%d",
+    runtime_param.fixed_mem_base, is_fixed_prior_fm);
 
   int64_t total_hbm_size = 0;
   const auto &memory_info_vec = GetAllMemoryTypeSize(ge_model);
@@ -1448,7 +1452,8 @@ Status ModelUtils::MallocExMem(const uint32_t device_id, RuntimeParam &runtime_p
                      "runtime_param.p2p_fixed_mem_size: %zu, mem_size:%zu", runtime_param.p2p_fixed_mem_size, mem_size);
       it.second.memory_base = PtrToPtr<void, uint8_t>(ValueToPtr(runtime_param.p2p_fixed_mem_base));
       GELOGI(
-          "graph_%u use p2p_fixed_mem_base, mem_type[RT_MEMORY_P2P_DDR] mem_type_origin[%lu] mem_addr[%p] size[%zu].",
+          "graph_%u use p2p_fixed_mem_base, mem_type[RT_MEMORY_P2P_DDR] "
+          "mem_type_origin[%" PRIu64 "] mem_addr[%p] size[%zu].",
           runtime_param.graph_id, it.first, it.second.memory_base, mem_size);
       continue;
     } else {
@@ -1460,7 +1465,8 @@ Status ModelUtils::MallocExMem(const uint32_t device_id, RuntimeParam &runtime_p
       GELOGW("Alloc extra memory failed, type:%u size: %zu", memory_type, mem_size);
     }
     GEEVENT(
-        "[IMAS]InitFeatureMap graph_%u MallocMemory type[F] mem_type[%u] mem_type_origin[%lu] mem_addr[%p] size[%zu].",
+        "[IMAS]InitFeatureMap graph_%u MallocMemory type[F] mem_type[%u] "
+        "mem_type_origin[%" PRIu64 "] mem_addr[%p] size[%zu].",
         runtime_param.graph_id, memory_type, it.first, it.second.memory_base, mem_size);
   }
   return SUCCESS;

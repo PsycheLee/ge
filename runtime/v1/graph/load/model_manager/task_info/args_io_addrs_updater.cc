@@ -50,14 +50,15 @@ Status ArgsIoAddrsUpdater::Init(std::vector<MemAllocation> &logical_mem_allocati
     const size_t id = (refreshable_flag == 1U) ? id_addr_matched : (logical_mem_allocations.size() - 1U);
     if (id_addr_matched >= logical_mem_allocations.size()) {
       REPORT_INNER_ERROR("E19999", "Can not match any logic mem item");
-      GELOGE(INTERNAL_ERROR, "addr:0x%lx can not match any logic mem item", addr);
+      GELOGE(INTERNAL_ERROR, "addr:0x%" PRIx64 " can not match any logic mem item", addr);
       return INTERNAL_ERROR;
     }
 
     MemAllocationAndOffset id_and_offset =
       {id, (addr - logical_mem_allocations[id].logical_addr), logical_mem_allocations[id_addr_matched].type};
     v_mem_allocation_id_and_offset_.emplace_back(id_and_offset);
-    GELOGI("[Args][Init] op_name:%s, op_type:%s, logical_addr[%zu]:0x%lx, id:%zu, offset:0x%lx, refreshable:%hhu.",
+    GELOGI("[Args][Init] op_name:%s, op_type:%s, logical_addr[%zu]:0x%" PRIx64 ", id:%zu, "
+           "offset:0x%" PRIx64 ", refreshable:%hhu.",
            op_info_.op_name.c_str(), op_info_.op_type.c_str(), io_index, addr, id_and_offset.id, id_and_offset.offset,
            refreshable_flag);
   }
@@ -76,7 +77,8 @@ Status ArgsIoAddrsUpdater::SetArgIoAddrs(const std::vector<uint64_t> &active_mem
     GE_ASSERT_TRUE(item.id < active_mem_base_addr.size());
     host_args_tmp[io_index] = active_mem_base_addr[item.id] + item.offset;
 
-    GELOGI("[Args][Updater] op_name:%s, op_type:%s, active_addr[%zu]:0x%lx, id:%zu, offset:0x%lx, active_base:0x%lx",
+    GELOGI("[Args][Updater] op_name:%s, op_type:%s, active_addr[%zu]:0x%" PRIx64 ", id:%zu, "
+           "offset:0x%" PRIx64 ", active_base:0x%" PRIx64,
            op_info_.op_name.c_str(), op_info_.op_type.c_str(), io_index, host_args_tmp[io_index], item.id,
            item.offset, active_mem_base_addr[item.id]);
     io_index++;

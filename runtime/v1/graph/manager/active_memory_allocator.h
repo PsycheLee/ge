@@ -36,7 +36,7 @@
     if (DLOG_DEBUG >= log_level_) {                                                                             \
       auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
       if (class_name != nullptr) {                                                                              \
-        dlog_debug(GE_MODULE_NAME, "%lu %s::%s:" fmt, GeLog::GetTid(),                                          \
+        dlog_debug(GE_MODULE_NAME, "%" PRIu64 " %s::%s:" fmt, GeLog::GetTid(),                                          \
             class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
         free(class_name);                                                                                       \
       }                                                                                                         \
@@ -48,7 +48,7 @@
     if (DLOG_INFO >= log_level_) {                                                                              \
       auto class_name = abi::__cxa_demangle(typeid(*this).name(), nullptr, nullptr, nullptr);                   \
       if (class_name != nullptr) {                                                                              \
-        dlog_info(GE_MODULE_NAME, "%lu %s::%s:" fmt, GeLog::GetTid(),                                           \
+        dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s::%s:" fmt, GeLog::GetTid(),                                           \
             class_name,  __FUNCTION__, ##__VA_ARGS__);                                                          \
         free(class_name);                                                                                       \
       }                                                                                                         \
@@ -563,11 +563,11 @@ class SessionMemAllocator {
     auto &find_mem_allocator = session_allocator_map_[session_id][device_id][memory_type][page_size];
     if (find_mem_allocator == nullptr) {
       find_mem_allocator = std::make_shared<T>(device_id, memory_type, page_size);
-      GELOGI("create session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u, page_size: %zu",
-             typeid(T).name(), session_id, device_id, memory_type, page_size);
+      GELOGI("create session allocator, typeid: %s, session_id: %llu, device_id: %" PRIu64 ", memory_type: %u, "
+        "page_size: %zu", typeid(T).name(), session_id, device_id, memory_type, page_size);
     } else {
-      GELOGI("get session allocator, typeid: %s, session_id: %llu, device_id: %lu, memory_type: %u, page_size: %zu",
-             typeid(T).name(), session_id, device_id, memory_type, page_size);
+      GELOGI("get session allocator, typeid: %s, session_id: %llu, device_id: %" PRIu64 ", memory_type: %u, "
+        "page_size: %zu", typeid(T).name(), session_id, device_id, memory_type, page_size);
     }
     return find_mem_allocator;
   }
@@ -586,7 +586,7 @@ class SessionMemAllocator {
     if (iter->second.empty()) {
       session_allocator_map_.erase(iter);
     }
-    GELOGI("remove session allocator, typeid: %s, session_id: %llu, device_id: %lu",
+    GELOGI("remove session allocator, typeid: %s, session_id: %llu, device_id: %" PRIu64,
            typeid(T).name(), session_id, device_id);
   }
 

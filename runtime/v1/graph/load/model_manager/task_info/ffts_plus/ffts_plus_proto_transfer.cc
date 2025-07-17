@@ -156,7 +156,8 @@ Status FftsPlusProtoTransfer::Transfer(const OpDescPtr &op_desc, const domi::Fft
     ffts_plus_task_info.fftsPlusSqe = ffts_plus_sqe;
     const size_t buffer_len = ctx_total_size;
     GE_CHECK_GE(desc_buf_len, buffer_len);
-    GELOGI("Init ctx begin, node %s, args_base=0x%lx, ctx_num=%d", op_desc->GetName().c_str(), args_base_, ctx_num);
+    GELOGI("Init ctx begin, node %s, args_base=0x%" PRIx64 ", ctx_num=%d",
+      op_desc->GetName().c_str(), args_base_, ctx_num);
     GE_CHK_STATUS_RET_NOLOG(InitFftsPlusCtx(ffts_plus_task_def, desc_buf, ctx_num));
   }
 
@@ -266,7 +267,7 @@ Status FftsPlusProtoTransfer::InitOpRunInfo(size_t &tiling_data_pos, uint8_t *ti
     auto &memcheck_info_cache = tiling_info_addr_pos_[tiling_info];
     const auto iter = memcheck_info_cache.find(memcheck_info);
     if (iter != memcheck_info_cache.end()) {
-      GELOGD("Has cache tiling data with pos %lu", iter->second);
+      GELOGD("Has cache tiling data with pos %" PRIu64, iter->second);
       return SUCCESS;
     }
     std::stringstream &tiling_stream = tiling_info->GetAllTilingData();
@@ -284,8 +285,8 @@ Status FftsPlusProtoTransfer::InitOpRunInfo(size_t &tiling_data_pos, uint8_t *ti
     (void)tiling_stream.rdbuf()->pubseekoff(0U, std::ios_base::beg);  // rewind
     const auto rd_len = tiling_stream.rdbuf()->sgetn(cur_data_buf, static_cast<int64_t>(tiling_data_len));
     if (static_cast<size_t>(rd_len) != tiling_data_len) {
-      GELOGE(INTERNAL_ERROR, "Copy tiling data failed, data pos: %zu, tiling size: %zu, rd_len: %ld.", tiling_data_pos,
-             tiling_data_len, rd_len);
+      GELOGE(INTERNAL_ERROR, "Copy tiling data failed, data pos: %zu, tiling size: %zu, rd_len: %" PRId64 ".",
+        tiling_data_pos, tiling_data_len, rd_len);
       return INTERNAL_ERROR;
     }
     GELOGD("Copy tiling data, op_name is %s, tiling addr is %p, data pos: %zu, tiling size: %zu.",
@@ -342,7 +343,7 @@ Status FftsPlusProtoTransfer::InitAicAivCtx(const domi::FftsPlusCtxDef &task_def
 
   const uint64_t task_param_ptr_base =
       static_cast<uint64_t>(args_base_ + (sizeof(void *) * ffts_plus_args_helper_->GetIoAddrSize()));
-  GELOGD("FftsPlusAicAivCtxDef: task param addr is %lu.", task_param_ptr_base);
+  GELOGD("FftsPlusAicAivCtxDef: task param addr is %" PRIu64 ".", task_param_ptr_base);
   ctx->taskParamPtrBaseL = static_cast<uint32_t>(task_param_ptr_base & k32BitsMask);
   ctx->taskParamPtrBaseH = static_cast<uint16_t>((task_param_ptr_base >> 32U) & k16BitsMask);
 
@@ -382,7 +383,7 @@ Status FftsPlusProtoTransfer::SetTilingDataAddr(size_t &tiling_data_len) {
     const auto iter = memcheck_info_cache.find(memcheck_info);
     if (iter != memcheck_info_cache.end()) {
       const uint64_t tiling_addr = reinterpret_cast<uint64_t>(tiling_addr_base_dev_) + iter->second;
-      GELOGD("set tiling addr, op name is %s, tiling addr is %lu, tiling data pos is %lu",
+      GELOGD("set tiling addr, op name is %s, tiling addr is %" PRIu64 ", tiling data pos is %" PRIu64,
              op_desc_->GetName().c_str(), tiling_addr, iter->second);
       ffts_plus_args_helper_->AppendAbsoluteAddrs(tiling_addr, "tiling");
       return SUCCESS;
@@ -398,7 +399,7 @@ Status FftsPlusProtoTransfer::InitManualAicAivCtx(const domi::FftsPlusCtxDef &ta
   size_t tiling_data_len = 0U;
   GELOGD("op name is %s, kernel name is %s", op_desc_->GetName().c_str(), ctx_def.kernel_name(0).c_str());
   for (int32_t i = 0; i < ctx_def.task_addr_size(); ++i) {
-    GELOGD("index %d, task addr is 0x%lx, size:%u", i, ctx_def.task_addr(i), ctx_def.task_addr_size());
+    GELOGD("index %d, task addr is 0x%" PRIx64 ", size:%u", i, ctx_def.task_addr(i), ctx_def.task_addr_size());
     if (i == (ctx_def.task_addr_size() - 1)) {
       if (SetTilingDataAddr(tiling_data_len) == SUCCESS) {
         break;
@@ -495,7 +496,8 @@ Status FftsPlusProtoTransfer::InitWriteValueCtx(const domi::FftsPlusCtxDef &task
   uint64_t mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.write_addr_base()), write_addr_base, mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic write addr base is 0x%lx.", ctx_def.write_addr_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic write addr base is 0x%" PRIx64 ".",
+      ctx_def.write_addr_base());
     return INTERNAL_ERROR;
   }
   ctx->writeAddressBaseL = static_cast<uint32_t>(PtrToValue(write_addr_base) & k32BitsMask);
@@ -522,7 +524,7 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
   }
   const uint64_t task_param_ptr_base =
       static_cast<uint64_t>(args_base_ + (sizeof(void *) * ffts_plus_args_helper_->GetIoAddrSize()));
-  GELOGD("FftsPlusMixAicAivCtxDef: task param addr is %lu.", task_param_ptr_base);
+  GELOGD("FftsPlusMixAicAivCtxDef: task param addr is %" PRIu64 ".", task_param_ptr_base);
   ctx->aicTaskParamPtrL = static_cast<uint32_t>(task_param_ptr_base & k32BitsMask);
   ctx->aicTaskParamPtrH = static_cast<uint16_t>((task_param_ptr_base >> 32U) & k16BitsMask);
   ctx->aivTaskParamPtrL = static_cast<uint32_t>(task_param_ptr_base & k32BitsMask);
@@ -536,7 +538,7 @@ Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &task_
     GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
     ffts_plus_args_helper_->MarkModelIOAddrIndex();
     ffts_plus_args_helper_->AppendIoAddrs(mode_addr);
-    GELOGD("save mode addr:0x%lx to mix_aic/mix_aiv args.", mode_addr);
+    GELOGD("save mode addr:0x%" PRIx64 " to mix_aic/mix_aiv args.", mode_addr);
   }
   if (qos_is_enable_) {
     uint32_t parallel_group_id = static_cast<uint32_t>(QosStreamGroupId::STREAM_DEFAULT_GROUP_ID);
@@ -766,8 +768,8 @@ Status FftsPlusProtoTransfer::ConstructArgsFromFormat(const domi::FftsPlusMixAic
       ffts_plus_args_helper_->AppendAbsoluteAddrs(info, "shape_info");
     }
 
-    GELOGI("Node[%s] io desc idx[%zu], io desc val[%lu], offset idx[%zu], level1 addr cnt[%zu]", op_desc_->GetNamePtr(),
-           level0_addr_idx[idx], offset_addr, ptr_offset_idx, level1_addr_cnt[idx]);
+    GELOGI("Node[%s] io desc idx[%zu], io desc val[%" PRIu64 "], offset idx[%zu], level1 addr cnt[%zu]",
+      op_desc_->GetNamePtr(), level0_addr_idx[idx], offset_addr, ptr_offset_idx, level1_addr_cnt[idx]);
     for (size_t dyn_idx = 0UL; dyn_idx < level1_addr_cnt[idx]; ++dyn_idx) {
       const int32_t dyn_addr_idx = static_cast<int32_t>(dyn_idx + dynamic_addr_start_idxes[idx].first);
       GE_ASSERT(dyn_addr_idx < ctx_def.task_addr_size(), "addr index:[%d] is out of range", dyn_addr_idx);
@@ -813,7 +815,7 @@ Status FftsPlusProtoTransfer::InitManualMixAicAivCtx(const domi::FftsPlusMixAicA
 
     int32_t index = 0;
     for (int32_t i = start_idx; i < ctx_def.task_addr_size(); ++i) {
-      GELOGD("index %u, task addr is 0x%lx", i, ctx_def.task_addr(i));
+      GELOGD("index %u, task addr is 0x%" PRIx64, i, ctx_def.task_addr(i));
       if (i == (ctx_def.task_addr_size() - 1)) {
         if (SetTilingDataAddr(tiling_data_len) == SUCCESS) {
           tiling_data_len |= kLevel2BitFlagTilingData;
@@ -1020,7 +1022,7 @@ Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_def,
   uint64_t src_mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.src_addr_base()), src_addr_base, src_mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic src addr is 0x%lx.", ctx_def.src_addr_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic src addr is 0x%" PRIx64 ".", ctx_def.src_addr_base());
     return INTERNAL_ERROR;
   }
   ctx->sourceAddressBaseL = static_cast<uint32_t>(PtrToValue(src_addr_base) & k32BitsMask);
@@ -1030,7 +1032,7 @@ Status FftsPlusProtoTransfer::InitSdmaCtx(const domi::FftsPlusCtxDef &task_def,
   uint64_t dst_mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.dst_addr_base()), dst_addr_base, dst_mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic dst addr is 0x%lx.", ctx_def.dst_addr_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic dst addr is 0x%" PRIx64 ".", ctx_def.dst_addr_base());
     return INTERNAL_ERROR;
   }
   ctx->destinationAddressBaseL = static_cast<uint32_t>(PtrToValue(dst_addr_base) & k32BitsMask);
@@ -1069,7 +1071,7 @@ Status FftsPlusProtoTransfer::InitDataCtx(const domi::FftsPlusCtxDef &task_def,
   uint64_t mem_type = kAbsoluteMemType;
   if (run_addr_handle_ != nullptr) {
     GE_ASSERT_SUCCESS(run_addr_handle_(static_cast<uintptr_t>(logic_base), addr_base, mem_type),
-                      "[Check][GetRtAddress] failed, logic addr base is 0x%lx", logic_base);
+                      "[Check][GetRtAddress] failed, logic addr base is 0x%" PRIx64, logic_base);
   }
   ctx->addressBaseL = static_cast<uint32_t>(PtrToValue(addr_base) & k32BitsMask);
   ctx->addressBaseH = static_cast<uint32_t>(PtrToValue(addr_base) >> 32U);
@@ -1092,7 +1094,7 @@ Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_def,
   if (user_data_len < static_cast<uint64_t>(kRequiredUserDataNum)) {
     REPORT_INNER_ERROR("E19999", "Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
                        kRequiredUserDataNum, static_cast<uint64_t>(user_data_len));
-    GELOGE(FAILED, "[Check][Param] Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %lu exactly",
+    GELOGE(FAILED, "[Check][Param] Length of user_data in rtFftsPlusAiCpuCtx_t should not < %d, but %" PRIu64 " exactly",
            kRequiredUserDataNum, user_data_len);
     return FAILED;
   }
@@ -1221,7 +1223,8 @@ Status FftsPlusProtoTransfer::InitAicpuFwkExtInfo(const OpDescPtr &op_desc, cons
   ext_info_addrs_.emplace_back(addr);
   GE_CHK_RT_RET(rtMemcpy(addr, sizeof(STR_FWK_OP_KERNEL), static_cast<void *>(fwk_op_kernel),
                          sizeof(STR_FWK_OP_KERNEL), RT_MEMCPY_HOST_TO_DEVICE));
-  GELOGI("Init aicpu fwk op context info Success. session id: %lu", fwk_op_kernel->fwkKernelBase.fwk_kernel.sessionID);
+  GELOGI("Init aicpu fwk op context info Success. session id: %" PRIu64,
+    fwk_op_kernel->fwkKernelBase.fwk_kernel.sessionID);
   return SUCCESS;
 }
 
@@ -1240,7 +1243,7 @@ Status FftsPlusProtoTransfer::InitAicpuExtInfo(const OpDescPtr &op_desc, const d
   // ctx_def.atm() == 0 is aicpu manual mode(only once looping), else is auto mode
   const auto thread_num = ctx_def.thread_dim();
   const size_t task_param_offset = static_cast<size_t>(ctx_def.task_param_offset());
-  GELOGI("[Init ffts plus aicpu ext info] thread num is %u, atm is %u, task_param_offset is %lu", thread_num,
+  GELOGI("[Init ffts plus aicpu ext info] thread num is %u, atm is %u, task_param_offset is %" PRIu64, thread_num,
          ctx_def.atm(), task_param_offset);
   const auto &ext_info = kernel.kernel_ext_info();
   std::shared_ptr<hybrid::AicpuExtInfoHandler> ext_handle;
@@ -1308,7 +1311,7 @@ Status FftsPlusProtoTransfer::InitAicpuTaskExtInfo(const OpDescPtr &op_desc, con
                     ext_info.size(), op_desc->GetName().c_str());
   GE_CHK_STATUS_RET(ext_handle->UpdateSessionInfoId(aicpu_get_session_id_()),
                     "[Update][SessionInfoSessionId] failed, op:%s", op_desc->GetName().c_str());
-  GELOGD("Update aicpu_task ext_info session_info session_id is %lu", aicpu_get_session_id_());
+  GELOGD("Update aicpu_task ext_info session_info session_id is %" PRIu64, aicpu_get_session_id_());
   // update bit map if ioaddrs shall be updated.
   const bool need_update = davinci_model_->IsFeatureBaseRefreshable() || davinci_model_->HasZeroCopyAddr(op_desc);
   // 1 means static(no need update), 0 means dynamic(need_update)
@@ -1426,8 +1429,8 @@ Status FftsPlusProtoTransfer::CopyTaskInfoToWorkspace(const OpDescPtr &op_desc, 
                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), workspace_data_sizes[0U],
                        task_info_addr_size, runtime_param_.mem_size);
     GELOGE(FAILED,
-           "[Check][Param] Node:%s workspace size is %ld, task info size is %zu or workspace size > total mem "
-           "size %lu, check invalid",
+           "[Check][Param] Node:%s workspace size is %" PRId64 ", task info size is %zu or workspace size > total mem "
+           "size %" PRIu64 ", check invalid",
            op_desc->GetName().c_str(), workspace_data_sizes[0U], task_info_addr_size, runtime_param_.mem_size);
     return FAILED;
   }
@@ -1453,7 +1456,7 @@ Status FftsPlusProtoTransfer::InitAicpuIoAddrs(const OpDescPtr &op_desc, const u
   const uint64_t *const thread_offset = PtrToPtr<void, uint64_t>(ValueToPtr(io_addr));
   for (size_t i = 0UL; i < io_addrs.size(); ++i) {
     const uint64_t step = thread_offset[i];
-    GELOGI("Node[%s] type[%s] index[%zu], input addr=%lx, thread_offset:[%lu]", op_desc->GetNamePtr(),
+    GELOGI("Node[%s] type[%s] index[%zu], input addr=%" PRIx64 ", thread_offset:[%" PRIu64 "]", op_desc->GetNamePtr(),
            op_desc->GetTypePtr(), i, io_addrs[i], step);
     io_addrs[i] += step;
     GE_CHK_STATUS_RET(ffts_plus_args_helper_->AppendAicpuAddrs(io_addrs[i], mem_types[i],
@@ -1467,7 +1470,7 @@ Status FftsPlusProtoTransfer::InitAicpuIoAddrs(const OpDescPtr &op_desc, const u
     if (sec_ret != EOK) {
       REPORT_CALL_ERROR("E19999", "Call memcpy_s fail, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d",
                         io_size, static_cast<uint64_t>(addrs_size), sec_ret);
-      GELOGE(FAILED, "[Call][Memcpy] failed, io_size:%zu, addrs_size:%lu, ret:%d", io_size, addrs_size, sec_ret);
+      GELOGE(FAILED, "[Call][Memcpy] failed, io_size:%zu, addrs_size:%" PRIu64 ", ret:%d", io_size, addrs_size, sec_ret);
       return FAILED;
     }
   }
@@ -1483,7 +1486,8 @@ Status FftsPlusProtoTransfer::InitCondSwitchCtx(const domi::FftsPlusCtxDef &task
   uint64_t mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.load_addr0_base()), addr_base_0, mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr0 base is 0x%lx.", ctx_def.load_addr0_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr0 base is 0x%" PRIx64 ".",
+      ctx_def.load_addr0_base());
     return INTERNAL_ERROR;
   }
   ctx->loadAddress0BaseL = static_cast<uint32_t>(PtrToValue(addr_base_0) & k32BitsMask);
@@ -1492,7 +1496,8 @@ Status FftsPlusProtoTransfer::InitCondSwitchCtx(const domi::FftsPlusCtxDef &task
   uint8_t *addr_base_1 = nullptr;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.load_addr1_base()), addr_base_1, mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr1 base is 0x%lx.", ctx_def.load_addr1_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr1 base is 0x%" PRIx64 ".",
+      ctx_def.load_addr1_base());
     return INTERNAL_ERROR;
   }
   ctx->loadAddress1BaseL = static_cast<uint32_t>(PtrToValue(addr_base_1) & k32BitsMask);
@@ -1515,7 +1520,8 @@ Status FftsPlusProtoTransfer::InitCaseCtx(const domi::FftsPlusCtxDef &task_def,
   uint64_t mem_type = kAbsoluteMemType;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.load_addr0_base()), addr_base_0, mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr0 base is 0x%lx.", ctx_def.load_addr0_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr0 base is 0x%" PRIx64 ".",
+      ctx_def.load_addr0_base());
     return INTERNAL_ERROR;
   }
   ctx->loadAddress0BaseL = static_cast<uint32_t>(PtrToValue(addr_base_0) & k32BitsMask);
@@ -1524,7 +1530,8 @@ Status FftsPlusProtoTransfer::InitCaseCtx(const domi::FftsPlusCtxDef &task_def,
   uint8_t *addr_base_1 = nullptr;
   if ((run_addr_handle_ != nullptr) &&
       (run_addr_handle_(static_cast<uintptr_t>(ctx_def.load_addr1_base()), addr_base_1, mem_type) != SUCCESS)) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr1 base is 0x%lx.", ctx_def.load_addr1_base());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress] failed, logic load addr1 base is 0x%" PRIx64 ".",
+      ctx_def.load_addr1_base());
     return INTERNAL_ERROR;
   }
   ctx->loadAddress1BaseL = static_cast<uint32_t>(PtrToValue(addr_base_1) & k32BitsMask);
@@ -1576,7 +1583,7 @@ Status FftsPlusProtoTransfer::GetThreadIoAddr(ge::AttrHolder &obj, const T &ctx_
     addr_offset.emplace_back(static_cast<uint64_t>(sub_offset));
   }
   logic_addr = static_cast<uint64_t>(ctx_def.task_addr(start_idx + idx) + static_cast<uint64_t>(sub_offset));
-  GELOGD("task base addr is %lu, offset is %ld set by %s, thread id is %u, logic addr is 0x%lx",
+  GELOGD("task base addr is %" PRIu64 ", offset is %" PRId64 " set by %s, thread id is %u, logic addr is 0x%" PRIx64,
          ctx_def.task_addr(start_idx + idx), sub_offset, set_info.c_str(), thread_id, logic_addr);
 
   ffts_plus_args_helper_->AppendIoAddrs(logic_addr);
@@ -1943,19 +1950,19 @@ Status FftsPlusProtoTransfer::GenCtxLevel1RefreshInfo(const AddrType2CtxAddrInfo
       }
       case Level1AddrType::DSA_INPUT: {
         dsa_update_ctx_helper_.input_data_refresh_infos.emplace_back(args_refresh_info);
-        GELOGI("%s %s get input data refresh info, allocation id %u, offset %lu",
+        GELOGI("%s %s get input data refresh info, allocation id %u, offset %" PRIu64,
                op_desc->GetName().c_str(), op_desc->GetType().c_str(), args_refresh_info.id, args_refresh_info.offset);
         break;
       }
       case Level1AddrType::DSA_WORKSPACE: {
         dsa_update_ctx_helper_.workspace_data_refresh_infos.emplace_back(args_refresh_info);
-        GELOGI("%s %s get workspace data real refresh info, allocation id %u, offset %lu",
+        GELOGI("%s %s get workspace data real refresh info, allocation id %u, offset %" PRIu64,
                op_desc->GetName().c_str(), op_desc->GetType().c_str(), args_refresh_info.id, args_refresh_info.offset);
         break;
       }
       case Level1AddrType::DSA_OUTPUT: {
         dsa_update_ctx_helper_.output_data_refresh_infos.emplace_back(args_refresh_info);
-        GELOGI("%s %s get output data refresh info, allocation id %u, offset %lu",
+        GELOGI("%s %s get output data refresh info, allocation id %u, offset %" PRIu64,
                op_desc->GetName().c_str(), op_desc->GetType().c_str(), args_refresh_info.id, args_refresh_info.offset);
         if (dsa_update_ctx_helper_.IsAllRealAddrReady()) {
           rtFftsPlusDsaCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusDsaCtx_t>(ctx_addr_info.rts_ctx);
@@ -2021,19 +2028,19 @@ Status FftsPlusProtoTransfer::UpdateCtxLevel1Addrs(const AddrType2CtxAddrInfo &a
       }
       case Level1AddrType::DSA_INPUT: {
         dsa_update_ctx_helper_.input_data_addrs.emplace_back(real_addr);
-        GELOGI("[IMAS] %s %s get real input data addr %lu", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        GELOGI("[IMAS] %s %s get real input data addr %" PRIu64, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                real_addr);
         break;
       }
       case Level1AddrType::DSA_WORKSPACE: {
         dsa_update_ctx_helper_.workspace_data_addrs.emplace_back(real_addr);
-        GELOGI("[IMAS] %s %s get real workspace addr %lu", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        GELOGI("[IMAS] %s %s get real workspace addr %" PRIu64, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                real_addr);
         break;
       }
       case Level1AddrType::DSA_OUTPUT: {
         dsa_update_ctx_helper_.output_data_addrs.emplace_back(real_addr);
-        GELOGI("[IMAS] %s %s get real output data addr %lu", op_desc->GetName().c_str(), op_desc->GetType().c_str(),
+        GELOGI("[IMAS] %s %s get real output data addr %" PRIu64, op_desc->GetName().c_str(), op_desc->GetType().c_str(),
                real_addr);
         if (dsa_update_ctx_helper_.IsAllRealAddrReady()) {
           rtFftsPlusDsaCtx_t *const ctx = PtrToPtr<rtFftsPlusComCtx_t, rtFftsPlusDsaCtx_t>(ctx_addr_info.rts_ctx);

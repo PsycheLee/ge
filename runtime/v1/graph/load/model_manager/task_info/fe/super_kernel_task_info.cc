@@ -79,7 +79,7 @@ Status SuperKernelV2TaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, D
 
   const size_t format_args_size = GetArgsSizeByFormat();
   args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));
-  GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%lu], final size is [%u]",
+  GELOGI("OP [%s] has formatted args_format:[%s], args size by format is [%" PRIu64 "], final size is [%u]",
           op_desc_->GetNamePtr(), context.args_format().c_str(), format_args_size, args_size_);
 
   size_t extra_size = 0U;
@@ -247,7 +247,7 @@ Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, co
         GE_ASSERT_TRUE(AttrUtils::GetInt(in_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, parent_id));
         SubNodeIoIndex sub_node_io_idx = {node_idx, in_idx, true};
         sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx] = parent_id;
-        GELOGI("subnode[%zu][%s], input idx[%lu] match to super kernel[%s] input idx[%lu]",
+        GELOGI("subnode[%zu][%s], input idx[%" PRIu64 "] match to super kernel[%s] input idx[%" PRIu64 "]",
           sub_node_io_idx.node_idx, sub_node->GetOpDesc()->GetNamePtr(), sub_node_io_idx.io_idx,
           op_desc_->GetNamePtr(), sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx]);
     }
@@ -269,7 +269,7 @@ Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, co
             AttrUtils::GetInt(dst_node->GetOpDesc()->GetInputDesc(in_id), ATTR_NAME_PARENT_NODE_INDEX, parent_id));
           SubNodeIoIndex sub_node_io_idx = {node_idx, out_idx, false};
           sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx] = parent_id;
-          GELOGI("subnode[%zu][%s], output idx[%lu] match to super kernel[%s] output idx[%lu]",
+          GELOGI("subnode[%zu][%s], output idx[%" PRIu64 "] match to super kernel[%s] output idx[%" PRIu64 "]",
             sub_node_io_idx.node_idx, sub_node->GetOpDesc()->GetNamePtr(), sub_node_io_idx.io_idx,
             op_desc_->GetNamePtr(), sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx]);
           break; // 只对应一个netoutput
@@ -290,7 +290,8 @@ void SuperKernelV2TaskInfo::InsertL0DumpList(size_t node_idx, size_t io_idx, boo
       super_kernel_io_idx += super_kernel_input_num;
     }
     GELOGI(
-      "subnode[%zu][%s] %s idx[%lu] match to super kernel[%s] %s idx[%lu] io idx[%lu] l0 dump list index[%lu]",
+      "subnode[%zu][%s] %s idx[%" PRIu64 "] match to super kernel[%s] %s idx[%" PRIu64
+      "] io idx[%" PRIu64 "] l0 dump list index[%" PRIu64 "]",
       node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
       op_desc_->GetNamePtr(), is_input ? "input" : "output",
       sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx], super_kernel_io_idx,
@@ -310,13 +311,15 @@ void SuperKernelV2TaskInfo::InsertCustToRelevantOffset(size_t node_idx, size_t i
       super_kernel_io_idx += super_kernel_input_num;
     }
     cust_to_relevant_offset_[super_kernel_io_idx] = io_addrs_.size();
-    GELOGI("subnode[%zu][%s] node idx %s idx[%lu] match to super kernel[%s] %s idx[%lu] io idx[%lu] args offset[%lu]",
+    GELOGI("subnode[%zu][%s] node idx %s idx[%" PRIu64 "] match to super kernel[%s] %s idx[%" PRIu64
+      "] io idx[%" PRIu64 "] args offset[%" PRIu64 "]",
       node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
       op_desc_->GetNamePtr(), is_input ? "input" : "output",
       sub_node_io_idx_to_super_kernel_io_idx_[sub_node_io_idx], super_kernel_io_idx,
       cust_to_relevant_offset_[super_kernel_io_idx]);
   } else {
-    GELOGI("subnode[%zu][%s] %s idx[%lu] match to super kernel[%s] %s idx[null] io idx[null] args offset[%lu]",
+    GELOGI("subnode[%zu][%s] %s idx[%" PRIu64 "] match to super kernel[%s] %s "
+      "idx[null] io idx[null] args offset[%" PRIu64 "]",
       node_idx, sub_node_op_desc_list_[node_idx]->GetNamePtr(), is_input ? "input" : "output", io_idx,
       op_desc_->GetNamePtr(), is_input ? "input" : "output", io_addrs_.size());
   }
@@ -556,7 +559,7 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
       // addr to ptr offset
       io_addrs_[addr_idx] =
         PtrToValue(args_) + static_cast<uint64_t>(ptr_offset_idx * sizeof(uint64_t));
-      GELOGI("subnode[%zu] set ptr_offset idx[%zu], addr idx[%lx] value[%lx]",
+      GELOGI("subnode[%zu] set ptr_offset idx[%zu], addr idx[%" PRIx64 "] value[%" PRIx64 "]",
         node_idx, ptr_offset_idx, addr_idx, io_addrs_[addr_idx]);
       // copy shape_infos
       (void)io_addrs_.insert(io_addrs_.cend(), shape_info.cbegin(), shape_info.cend());
@@ -625,7 +628,8 @@ Status SuperKernelV2TaskInfo::AssembleTilingSinkTensors(
     size_t tensor_cnt = 0UL;
     const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL) ?
                       PtrToValue(args_) : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
-    GELOGI("tiling sink task[%u] args[0x%lx] for [%s]", static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
+    GELOGI("tiling sink task[%u] args[0x%" PRIx64 "] for [%s]",
+      static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
     for (auto tiling_idx : sub_node_args_format_holder_list_[i].tiling_depends_input_idx) {
       index_to_tensor[i][tiling_idx].device_addr = args + rt_tensor_size * tensor_cnt + rt_tensor_offset;
       gert::Tensor *host_tensor =
@@ -640,7 +644,7 @@ Status SuperKernelV2TaskInfo::AssembleTilingSinkTensors(
       GE_ASSERT(addr_idx < io_addr_mem_types_.size(), "Tensor addr index [%zu] is invalid, io mem type size:[%zu].",
                 addr_idx, io_addr_mem_types_.size());
       io_addr_mem_types_[addr_idx] = sub_node_input_mem_types_list_[i][tiling_idx];
-      GELOGI("Set tensor addr index [%zu] memory type with [%lu] by input idx:[%zu]", addr_idx,
+      GELOGI("Set tensor addr index [%zu] memory type with [%" PRIu64 "] by input idx:[%zu]", addr_idx,
              sub_node_input_mem_types_list_[i][tiling_idx], tiling_idx);
 
       index_to_tensor[i][tiling_idx].host_addr = host_tensor;
@@ -665,7 +669,7 @@ Status SuperKernelV2TaskInfo::AssembleTilingContextArgs(int32_t node_idx, const 
         void *platform_infos_addr{nullptr};
         GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, sub_node));
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
-        GELOGD("platform_infos_addr = %lu", PtrToValue(platform_infos_addr));
+        GELOGD("platform_infos_addr = %" PRIu64, PtrToValue(platform_infos_addr));
         GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(sub_node, *davinci_model_, index_to_tensor,
                                                              platform_infos_addr, false, 0));
         tiling_context_addr = sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);

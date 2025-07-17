@@ -239,17 +239,18 @@ Status HcclTaskInfo::SetFollowStream(const ConstOpDescPtr &op_desc) {
       }
       const auto ret = CreateStream(hccl_stream_num - static_cast<int64_t>(created_stream_num), main_stream_id);
       if (ret != SUCCESS) {
-        GELOGE(RT_FAILED, "[Create][Stream] for %s failed, stream id:%ld, stream num:%lu.",
+        GELOGE(RT_FAILED, "[Create][Stream] for %s failed, stream id:%" PRId64 ", stream num:%" PRIu64 ".",
                op_desc->GetName().c_str(), main_stream_id, static_cast<uint64_t>(hccl_stream_num) - created_stream_num);
         return RT_ERROR_TO_GE_STATUS(ret);
       }
     }
-    GELOGI("Initialize hccl slave stream success, hcclStreamNum =%ld", hccl_stream_num);
+    GELOGI("Initialize hccl slave stream success, hcclStreamNum =%" PRId64, hccl_stream_num);
   } else {
-    GELOGI("need to create follow stream for %s with new mainstream %ld.", op_desc->GetName().c_str(), main_stream_id);
+    GELOGI("need to create follow stream for %s with new mainstream %" PRId64 ".",
+      op_desc->GetName().c_str(), main_stream_id);
     const auto ret = CreateStream(hccl_stream_num, main_stream_id);
     if (ret != SUCCESS) {
-      GELOGE(RT_FAILED, "[Create][Stream] for %s failed, stream id:%ld, stream num:%ld.",
+      GELOGE(RT_FAILED, "[Create][Stream] for %s failed, stream id:%" PRId64 ", stream num:%" PRId64 ".",
              op_desc->GetName().c_str(), main_stream_id, hccl_stream_num);
       return RT_ERROR_TO_GE_STATUS(ret);
     }
@@ -258,7 +259,7 @@ Status HcclTaskInfo::SetFollowStream(const ConstOpDescPtr &op_desc) {
 }
 
 Status HcclTaskInfo::CreateStream(const int64_t stream_num, const int64_t main_stream_id) {
-  GELOGI("Start to create %ld hccl stream.", stream_num);
+  GELOGI("Start to create %" PRId64 " hccl stream.", stream_num);
   const bool isOverflowDetectionOpen = GetContext().IsOverflowDetectionOpen();
   GE_ASSERT_NOTNULL(davinci_model_->GetReusableStreamAllocator());
   // task num of follow stream can not exceed that of main stream
@@ -720,7 +721,7 @@ Status HcclTaskInfo::SetWorkspace(const std::shared_ptr<OpDesc> &op_desc,
   const auto workspace_bytes = op_desc->GetWorkspaceBytes();
   if (!workspace_bytes.empty()) {
     const uint64_t workspace_mem_size_tmp = static_cast<uint64_t>(workspace_bytes[0U]);
-    GELOGI("hccl need workSpaceMemSize=%lu", workspace_mem_size_tmp);
+    GELOGI("hccl need workSpaceMemSize=%" PRIu64, workspace_mem_size_tmp);
     if (workspace_mem_size_tmp != 0U) {
       workspace_mem_size = workspace_mem_size_tmp;
       if (IsFeatureBaseRefreshable(davinci_model_)) {
@@ -915,10 +916,10 @@ Status HcclTaskInfo::AssembleAttachedRtStream(GETaskInfo &ge_task_info) const {
     if (stream_id < 0) {
       continue;
     }
-    GE_ASSERT(static_cast<size_t>(stream_id) < stream_list.size(), "[%s]'s attached stream_id [%ld] is invalid.",
+    GE_ASSERT(static_cast<size_t>(stream_id) < stream_list.size(), "[%s]'s attached stream_id [%" PRId64 "] is invalid.",
               hccl_op_desc_->GetNamePtr(), stream_id);
     ge_task_info.rt_attached_streams.push_back(stream_list[stream_id]);
-    GELOGI("[%s] get rt stream [%p] by logic stream [%ld] successfully", hccl_op_desc_->GetNamePtr(),
+    GELOGI("[%s] get rt stream [%p] by logic stream [%" PRId64 "] successfully", hccl_op_desc_->GetNamePtr(),
            stream_list[stream_id], stream_id);
   }
   return SUCCESS;

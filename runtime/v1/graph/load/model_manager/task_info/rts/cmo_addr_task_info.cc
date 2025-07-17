@@ -37,7 +37,7 @@ Status CmoAddrTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, Davinci
   const uint32_t args_mem_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(args_size_));
   args_placement_ =
       ((args_mem_type & RT_MEMORY_TS) == 0U) ? ArgsPlacement::kArgsPlacementHbm : ArgsPlacement::kArgsPlacementTs;
-  GELOGI("args mem type:%u, args size:%lu, args placement:%d", args_mem_type, args_size_, args_placement_);
+  GELOGI("args mem type:%u, args size:%" PRIu64 ", args placement:%d", args_mem_type, args_size_, args_placement_);
   task_run_param.args_descs.push_back({static_cast<int64_t>(args_size_), args_placement_});
 
   return SUCCESS;
@@ -76,12 +76,13 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
   GE_ASSERT_TRUE(shape_len > 0);
   int64_t offset{0};
   (void)AttrUtils::GetInt(op_desc_, kAttrAddrOffset, offset);
-  GELOGD("[%s] got offset [%ld], logic_addr:[%lu] size:[%ld]", op_desc_->GetNamePtr(), offset,
+  GELOGD("[%s] got offset [%" PRId64 "], logic_addr:[%" PRIu64 "] size:[%" PRId64 "]", op_desc_->GetNamePtr(), offset,
          iow_addrs.input_logic_addrs[0U].logic_addr, shape_len);
   if ((offset < 0) || (offset >= shape_len)) {
     REPORT_INNER_ERROR("E19999", "The offset %" PRId64 " should be within the range of [0, %" PRId64 ").", offset,
                        shape_len);
-    GELOGE(ge::PARAM_INVALID, "The offset [%ld] should be within the range of [0, %ld).", offset, shape_len);
+    GELOGE(ge::PARAM_INVALID, "The offset [%" PRId64 "] should be within the range of [0, %" PRId64 ").",
+      offset, shape_len);
     return ge::PARAM_INVALID;
   }
   shape_len -= offset;

@@ -115,10 +115,10 @@ Status StreamResource::DeleteOperator(const uint64_t key) {
   const auto it = op_map_.find(key);
   if (it != op_map_.end()) {
     // need to stream sync before erase
-    GELOGI("static op %lu need to be deleted, start to sync stream %p", key, stream_);
+    GELOGI("static op %" PRIu64 " need to be deleted, start to sync stream %p", key, stream_);
     GE_CHK_RT_RET(rtStreamSynchronize(stream_));
     (void)op_map_.erase(it);
-    GELOGI("static op %lu delete success", key);
+    GELOGI("static op %" PRIu64 " delete success", key);
   }
   return SUCCESS;
 }
@@ -128,10 +128,10 @@ Status StreamResource::DeleteDynamicOperator(const uint64_t key) {
   const auto it = dynamic_op_map_.find(key);
   if (it != dynamic_op_map_.end()) {
     // need to stream sync before erase
-    GELOGI("dynamic op %lu need to be deleted, start to sync stream %p", key, stream_);
+    GELOGI("dynamic op %" PRIu64 " need to be deleted, start to sync stream %p", key, stream_);
     GE_CHK_RT_RET(rtStreamSynchronize(stream_));
     (void)dynamic_op_map_.erase(it);
-    GELOGI("dynamic op %lu delete success", key);
+    GELOGI("dynamic op %" PRIu64 " delete success", key);
   }
   return SUCCESS;
 }

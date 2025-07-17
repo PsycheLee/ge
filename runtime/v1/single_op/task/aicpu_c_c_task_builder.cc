@@ -108,7 +108,7 @@ Status AiCpuCCTaskBuilder::BuildTask(AiCpuCCTask &task, const uint64_t kernel_id
 
   ret = task.SetExtInfoAndType(kernel_ext_info, kernel_id);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Set][ExtInfoAndType]failed, kernel_id=%lu.", kernel_id);
+    GELOGE(ret, "[Set][ExtInfoAndType]failed, kernel_id=%" PRIu64 ".", kernel_id);
     REPORT_CALL_ERROR("E19999", "SetExtInfoAndType failed, kernel_id=%" PRIu64 ".", kernel_id);
     return ret;
   }
@@ -124,7 +124,7 @@ Status AiCpuCCTaskBuilder::BuildTask(AiCpuCCTask &task, const uint64_t kernel_id
   task.op_type_ = op_desc_->GetName();
   task.kernel_id_ = kernel_id;
   const auto debug_info = BuildTaskUtils::GetTaskInfo(op_desc_);
-  GELOGI("[TASK_INFO] %lu/%s %s", kernel_id, task.op_type_.c_str(), debug_info.c_str());
+  GELOGI("[TASK_INFO] %" PRIu64 "/%s %s", kernel_id, task.op_type_.c_str(), debug_info.c_str());
   return SUCCESS;
 }
 }  // namespace ge

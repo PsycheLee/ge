@@ -196,7 +196,7 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
 
     int64_t data_size = 0;
     if (AttrUtils::GetInt(input_tensor, ATTR_NAME_INPUT_ORIGIN_SIZE, data_size)) {
-      GELOGI("Get aipp data size according to attr is %ld", data_size);
+      GELOGI("Get aipp data size according to attr is %" PRId64, data_size);
     } else {
       if (TensorUtils::GetTensorSizeInBytes(*input_tensor, data_size) != SUCCESS) {
         GELOGE(PARAM_INVALID, "[Get][InputSize] failed in %s, index:%u",
@@ -205,7 +205,7 @@ void DataDumper::SaveDumpTask(const OpDescInfoId &id, const std::shared_ptr<OpDe
       }
     }
 
-    GELOGI("Save input dump task: %s, id: %u, stream id: %u, data size: %ld, input index: %d, output index: %d",
+    GELOGI("Save input dump task: %s, id: %u, stream id: %u, data size: %" PRId64 ", input index: %d, output index: %d",
            data_op->GetName().c_str(), id.task_id, id.stream_id, data_size, inner_input_mapping.input_anchor_index,
            inner_input_mapping.output_anchor_index);
     op_list_.push_back({id.task_id, id.stream_id, 0U, id.thread_id, data_op, args, false,
@@ -271,7 +271,7 @@ Status DataDumper::GenerateOutput(toolkit::aicpu::dump::Output &output,
     GELOGE(PARAM_INVALID, "[Get][OutputSize] failed");
     return PARAM_INVALID;
   }
-  GELOGD("Get output size in dump is %ld.", output_size);
+  GELOGD("Get output size in dump is %" PRId64 ".", output_size);
   std::string origin_name;
   bool no_tiling_mem_type = false;
   int32_t origin_output_index = -1;
@@ -450,7 +450,7 @@ Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, tool
           GELOGE(PARAM_INVALID, "[Get][OutputSize] failed in %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
           return PARAM_INVALID;
         }
-        GELOGI("Get output size of l1_fusion_dump is %ld", output_size);
+        GELOGI("Get output size of l1_fusion_dump is %" PRId64, output_size);
         need_generate_op_buffer_ = true;
       } else {
         const auto input_size = inner_dump_info.op->GetInputsSize();
@@ -465,8 +465,8 @@ Status DataDumper::DumpOutputWithTask(const InnerDumpInfo &inner_dump_info, tool
           cur_offset = iter->second;
         }
         const uintptr_t addr = static_cast<uintptr_t>(inner_dump_info.args + (cur_offset * kAddrLength));
-        GELOGD("Dump op [%s] output[%zu], args_begin:[%lx] offset_addr:[%lx]", inner_dump_info.op->GetNamePtr(), i,
-               inner_dump_info.args, addr);
+        GELOGD("Dump op [%s] output[%zu], args_begin:[%" PRIx64 "] offset_addr:[%" PRIx64 "]",
+          inner_dump_info.op->GetNamePtr(), i, inner_dump_info.args, addr);
         GE_CHK_STATUS_RET(GenerateOutput(output, output_descs, addr, i, GetOffset(inner_dump_info, i, input_size)),
                           "[Generate][Output] failed for %s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
         task.mutable_output()->Add(std::move(output));
@@ -564,7 +564,7 @@ Status DataDumper::GenerateInput(toolkit::aicpu::dump::Input &input, const OpDes
   }
   int64_t input_size = 0;
   if (AttrUtils::GetInt(tensor_descs.at(index), ATTR_NAME_INPUT_ORIGIN_SIZE, input_size)) {
-    GELOGI("Get aipp input size according to attr is %ld", input_size);
+    GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
   } else {
     if (TensorUtils::GetTensorSizeInBytes(tensor_descs.at(index), input_size) != SUCCESS) {
       REPORT_CALL_ERROR("E19999", "Get tensor size fail");
@@ -572,7 +572,7 @@ Status DataDumper::GenerateInput(toolkit::aicpu::dump::Input &input, const OpDes
       return PARAM_INVALID;
     }
   }
-  GELOGD("Get input size in dump is %ld", input_size);
+  GELOGD("Get input size in dump is %" PRId64, input_size);
   input.set_size(static_cast<uint64_t>(input_size));
   input.set_address(static_cast<uint64_t>(addr));
   input.set_offset(offset);
@@ -680,7 +680,7 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
         GELOGI("[L1Fusion] DumpInput[%s] input[%zu] is l1 addr", inner_dump_info.op->GetName().c_str(), i);
         int64_t input_size = 0;
         if (AttrUtils::GetInt(input_descs.at(i), ATTR_NAME_INPUT_ORIGIN_SIZE, input_size)) {
-          GELOGI("Get aipp input size according to attr is %ld", input_size);
+          GELOGI("Get aipp input size according to attr is %" PRId64, input_size);
         } else {
           if (TensorUtils::GetTensorSizeInBytes(input_descs.at(i), input_size) != SUCCESS) {
             REPORT_CALL_ERROR("E19999", "Get input tensor size fail in op:%s(%s), index:%zu",
@@ -690,7 +690,7 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
             return PARAM_INVALID;
           }
         }
-        GELOGI("Get input size of l1_fusion_dump is %ld", input_size);
+        GELOGI("Get input size of l1_fusion_dump is %" PRId64, input_size);
         need_generate_op_buffer_ = true;
       } else {
         uint64_t cur_offset = i;
@@ -704,8 +704,8 @@ Status DataDumper::DumpInput(const InnerDumpInfo &inner_dump_info, toolkit::aicp
           cur_offset = iter->second;
         }
         const uintptr_t addr = inner_dump_info.args + static_cast<uintptr_t>(cur_offset * kAddrLength);
-        GELOGD("Dump op [%s] input[%zu], args_begin:[%lx] offset_addr:[%lx]", inner_dump_info.op->GetNamePtr(), i,
-               inner_dump_info.args, addr);
+        GELOGD("Dump op [%s] input[%zu], args_begin:[%" PRIx64 "] offset_addr:[%" PRIx64 "]",
+          inner_dump_info.op->GetNamePtr(), i, inner_dump_info.args, addr);
         GE_CHK_STATUS_RET(GenerateInput(input, input_descs, addr, i, GetOffset(inner_dump_info, i, 0U)),
                           "[Generate][Input] failed for op:%s, index:%zu", inner_dump_info.op->GetName().c_str(), i);
         task.mutable_input()->Add(std::move(input));
@@ -997,7 +997,7 @@ void DataDumper::DumpWorkspace(const InnerDumpInfo &inner_dump_info, toolkit::ai
         toolkit::aicpu::dump::Workspace space;
         space.set_type(toolkit::aicpu::dump::Workspace::LOG);
         space.set_size(static_cast<uint64_t>(v_workspace_size[i]));
-        GELOGI("workspace_info addr_size is: %zu %lu", inner_dump_info.space_addr.size(),
+        GELOGI("workspace_info addr_size is: %zu %" PRIu64, inner_dump_info.space_addr.size(),
                inner_dump_info.space_addr[i]);
         space.set_data_addr(inner_dump_info.space_addr[i]);
         task.mutable_space()->Add(std::move(space));
@@ -1149,10 +1149,10 @@ Status DataDumper::BuildTaskInfoForPrint(toolkit::aicpu::dump::OpMappingInfo &op
     if (ge::AttrUtils::GetInt(op_desc, kOpDfxBufferSize, buffer_size) && buffer_size > 0) {
       if (v_workspace_size.empty() || buffer_size > v_workspace_size[0]) {
         GELOGE(PARAM_INVALID, "[Check][Param] v_workspace_size is empty or buffer_size > v_workspace_size[0], "
-               "v_workspace_size[%zu], buffer_size[%ld]", v_workspace_size.size(), buffer_size);
+               "v_workspace_size[%zu], buffer_size[%" PRId64 "]", v_workspace_size.size(), buffer_size);
         return PARAM_INVALID;
       }
-      GELOGI("v_workspace_size[0] is [%ld], buffer_size is [%ld],", v_workspace_size[0], buffer_size);
+      GELOGI("v_workspace_size[0] is [%" PRId64 "], buffer_size is [%" PRId64 "],", v_workspace_size[0], buffer_size);
       toolkit::aicpu::dump::Workspace space;
       space.set_type(toolkit::aicpu::dump::Workspace::LOG);
       space.set_size(static_cast<uint64_t>(buffer_size));

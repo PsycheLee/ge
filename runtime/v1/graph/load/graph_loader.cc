@@ -246,7 +246,7 @@ Status GraphLoader::GetModelDescInfoFromMem(const ModelData &model_data, ModelIn
   while (offset < static_cast<size_t>(partition.size)) {
     ModelDescTlvConfig config;
     GE_ASSERT_SUCCESS(CheckUint64AddOverflow(offset, sizeof(uint32_t)),
-                   "[Check][Param] offset:%lu is beyond the UINT64_MAX", offset);
+                   "[Check][Param] offset:%" PRIu64 " is beyond the UINT64_MAX", offset);
     GE_CHECK_LE((offset + sizeof(uint32_t)), static_cast<size_t>(partition.size));
     const uint32_t type =
               *PtrToPtr<void, const uint32_t>(ValueToPtr(PtrToValue(partition.data) + static_cast<uint64_t>(offset)));
@@ -254,7 +254,7 @@ Status GraphLoader::GetModelDescInfoFromMem(const ModelData &model_data, ModelIn
     config.type = static_cast<int32_t>(type);
     offset += sizeof(uint32_t);
     GE_ASSERT_SUCCESS(CheckUint64AddOverflow(offset, sizeof(uint32_t)),
-                   "[Check][Param] offset:%lu is beyond the UINT64_MAX", offset);
+                   "[Check][Param] offset:%" PRIu64 " is beyond the UINT64_MAX", offset);
     GE_CHECK_LE((offset + sizeof(uint32_t)), static_cast<size_t>(partition.size));
     const uint32_t len =
               *PtrToPtr<void, const uint32_t>(ValueToPtr(PtrToValue(partition.data) + static_cast<uint64_t>(offset)));
@@ -264,7 +264,7 @@ Status GraphLoader::GetModelDescInfoFromMem(const ModelData &model_data, ModelIn
            type, len, partition.size, partition.data);
     config.value = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(partition.data) + static_cast<uint64_t>(offset)));
     GE_ASSERT_SUCCESS(CheckUint64AddOverflow(offset, static_cast<uint64_t>(len)),
-                      "[Check][Param] offset:%lu is beyond the UINT64_MAX, len:%u", offset, len);
+                      "[Check][Param] offset:%" PRIu64 " is beyond the UINT64_MAX, len:%u", offset, len);
     GE_CHECK_LE((offset + len), static_cast<size_t>(partition.size));
     offset += len;
     tlv_config.emplace_back(config);

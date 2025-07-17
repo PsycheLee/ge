@@ -172,7 +172,7 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
   if (type != ProfCommandHandleType::kProfCommandHandleFinalize) {
     command.module_index = prof_command_handle.profSwitch;
   }
-  GELOGI("Command Type: %s, data type config: 0x%lx", it->second.c_str(), command.module_index);
+  GELOGI("Command Type: %s, data type config: 0x%" PRIx64, it->second.c_str(), command.module_index);
   if ((type == ProfCommandHandleType::kProfCommandHandleStart) ||
       (type == ProfCommandHandleType::kProfCommandHandleStop)) {
     if (prof_params.size() > kDeviceListIndex) {
@@ -191,7 +191,7 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
     return RT_ERROR;
   }
 
-  GELOGI("Successfully execute profiling command type: %d, command 0x%lx.",
+  GELOGI("Successfully execute profiling command type: %d, command 0x%" PRIx64 ".",
          static_cast<int32_t>(type), command.module_index);
   return RT_ERROR_NONE;
 }
@@ -261,7 +261,7 @@ rtError_t HandleCtrlSetStepInfo(const ProfStepInfoCmd_t &prof_set_stepinfo) {
   auto &prof_mgr = ge::ProfilingManager::Instance();
   const uint64_t step_id = prof_set_stepinfo.index_id;
   const uint16_t tag_id = prof_set_stepinfo.tag_id;
-  GELOGI("[Cann Profiling] set step info, step id is %lu, tag id is %u", step_id, static_cast<uint32_t>(tag_id));
+  GELOGI("[Cann Profiling] set step info, step id is %" PRIu64 ", tag id is %u", step_id, static_cast<uint32_t>(tag_id));
   prof_mgr.SetStepInfoIndex(static_cast<int64_t>(step_id));
   const Status ret =
       gert::GlobalProfilingWrapper::ProfileStepTrace(step_id, ge::kInvalidModelId, tag_id, prof_set_stepinfo.stream);
