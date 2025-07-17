@@ -634,7 +634,7 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
 
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   EXPECT_EQ(GetModelDescInfoFromMem(&modelData, &info), SUCCESS);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
   FreeModelData(&modelData);
   GeFinalize();
 }

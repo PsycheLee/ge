@@ -47,7 +47,7 @@ static Status StartDumpThread(void) {
 Status InitDumpThread(void) {
   Status rtRet = (Status)rtDumpInit();
   if (rtRet != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "rt dump init failed. retCode=%d.", rtRet);
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "dump init failed. ret=%d.", rtRet);
     return rtRet;
   }
   return StartDumpThread();

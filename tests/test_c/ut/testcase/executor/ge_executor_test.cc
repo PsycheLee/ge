@@ -258,7 +258,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseLoadModelFromData) {
   EXPECT_EQ(GetModelDescInfo(model_id, &info), SUCCESS);
   EXPECT_EQ(VectorSize(&info.input_desc), 1);
   EXPECT_EQ(VectorSize(&info.output_desc), 1);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
   EXPECT_EQ(UnloadModel(model_id), SUCCESS);
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(1));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), 1);
@@ -349,7 +349,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
   model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
 
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
@@ -479,7 +479,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr) {
   model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
 
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
@@ -753,7 +753,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
   model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
 
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
@@ -1520,7 +1520,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseGetPartitionSize) {
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &model_data), SUCCESS);
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
-  DestoryModelInOutInfo(&info);
+  DestroyModelInOutInfo(&info);
   FreeModelData(&model_data);
   GeFinalize();
 }
