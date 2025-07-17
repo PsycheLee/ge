@@ -505,13 +505,17 @@ class LLMDataDist(object):
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
         check_isinstance("force", force, bool)
         if self._enable_local_comm_res:
-            cluster_list = [(cluster.remote_cluster_id, 0, [], cluster.remote_ip_info_list) for cluster in clusters]
+            cluster_list = []
+            for cluster in clusters:
+                check_uint64("remote_cluster_id", cluster.remote_cluster_id)
+                cluster_list.append((cluster.remote_cluster_id, 0, [], cluster.remote_ip_info_list))
             ret, rets = self._llm_datadist.unlink_clusters_v2(cluster_list, timeout, force)
         else:
-            cluster_list = [(cluster.remote_cluster_id,
-                             0,
-                             cluster.local_ip_info_list,
-                             cluster.remote_ip_info_list) for cluster in clusters]
+            cluster_list = []
+            for cluster in clusters:
+                check_uint64("remote_cluster_id", cluster.remote_cluster_id)
+                cluster_list.append((cluster.remote_cluster_id, 0, cluster.local_ip_info_list,
+                                     cluster.remote_ip_info_list))
             ret, rets = self._llm_datadist.unlink_clusters(cluster_list, timeout, force)
         return code_2_status(ret), [code_2_status(cluster_ret) for cluster_ret in rets]
 

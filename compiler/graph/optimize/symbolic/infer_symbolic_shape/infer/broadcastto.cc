@@ -37,8 +37,8 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
     if (i < diff) {
       continue;
     }
-    GE_ASSERT_TRUE(EXPECT_SYMBOL_EQ(shape->at(i), in_shape->GetDim(i - diff)) ||
-                   EXPECT_SYMBOL_EQ(in_shape->GetDim(i - diff), Symbol(1)));
+    GE_ASSERT_TRUE(EXPECT_SYMBOL_OR(sym::Eq(shape->at(i), in_shape->GetDim(i - diff)),
+                                    sym::Eq(in_shape->GetDim(i - diff), Symbol(1))));
   }
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);

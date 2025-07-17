@@ -24,6 +24,7 @@
 #include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "ge_running_env/op_reg.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 
 namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
@@ -6879,5 +6880,68 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGather) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(2), s1, s2, s3}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastToGraphWithGuard) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  std::vector<int32_t> const_data0 = {3, 2, 3, 4};
+  std::vector<int64_t> const_dim = {4};
+  auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
+  ASSERT_NE(data0, nullptr);
+  auto broadcast_to = EsBroadcastTo(data0, const0);
+  ASSERT_EQ(EsSetGraphOutput(broadcast_to, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto op_desc0 = data_node0->GetOpDesc();
+  ASSERT_NE(op_desc0, nullptr);
+  ge::AttrUtils::SetInt(op_desc0, "index", 0);
+  op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, 3, 1}));
+  op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, 3, 1}));
+  op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  op_desc0->MutableInputDesc(0)->SetOriginDataType(DT_INT64);
+  op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, 3, 1}));
+  op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, 3, 1}));
+  op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+  op_desc0->MutableOutputDesc(0)->SetOriginDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {1, 3, 1};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  const std::set<std::string> expect_guard = {"LogicOr(ExpectEq(1, s0), ExpectEq(2, s0))", "ExpectNe(0, s0)"};
+  std::vector<Expression> expect_output_shape = {Symbol(3), Symbol(2), Symbol(3), Symbol(4)};
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr1 = cg->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr1, nullptr);
+  ShapeEnvGuarder guard(attr1);
+
+  auto node_ptr = cg->FindFirstNodeMatchType("BroadcastTo");
+  ASSERT_NE(node_ptr, nullptr);
+  auto op_desc = node_ptr->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(1)->SetDataType(DT_INT32);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto symbol_shape = attr->symbolic_tensor.GetOriginSymbolShape();
+  EXPECT_EQ(symbol_shape.GetDimNum(), expect_output_shape.size());
+  EXPECT_TRUE(symbol_shape.GetDims() == expect_output_shape);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+  EXPECT_EQ(guard_infos.size(), expect_guard.size());
+  for (auto &iter : guard_infos) {
+    EXPECT_TRUE(expect_guard.find(std::string(iter.expr.Serialize().get())) != expect_guard.end());
+  }
 }
 }  // namespace ge

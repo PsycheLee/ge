@@ -254,8 +254,8 @@ static Status GetModelInOutDesc(uint8_t *data, size_t size, bool is_input, Model
     }
     (void)memcpy_s((char *)(&base_info), sizeof(ModelTensorDescBaseInfo),
                    (char *)(data + offset), sizeof(ModelTensorDescBaseInfo));
-    GELOGD("current index is %u, fomat is %d, dt id %d, name len is %u,"
-           "dims len is %u, dimsV2 is %u, shape_range is %u.",
+    GELOGD("current index %u, format %d, dataType %d, name len %u,"
+           "dims len %u, dimsV2 %u, shapeRange %u.",
            i, base_info.format, base_info.dt, base_info.name_len,
            base_info.dims_len, base_info.dimsV2_len, base_info.shape_range_len);
     offset += sizeof(ModelTensorDescBaseInfo);
@@ -296,7 +296,7 @@ static Status GetModelInOutDesc(uint8_t *data, size_t size, bool is_input, Model
   if (ret != SUCCESS) {
     return ret;
   }
-  GELOGD("get model inout info is %d success.", is_input);
+  GELOGD("get model inOut info %d success.", is_input);
   return SUCCESS;
 }
 
@@ -346,7 +346,7 @@ Status ParseModelIoDescInfo(const ModelData *modelData, uint8_t *data, size_t si
         break;
     }
     if (ret != SUCCESS) {
-      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get model inout info type[%d] failed.", config.type);
+      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get model inOut info type[%d] failed.", config.type);
       return ret;
     }
     offset += len;

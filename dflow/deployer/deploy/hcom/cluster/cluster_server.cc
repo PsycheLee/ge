@@ -84,7 +84,7 @@ class ClusterServer::Impl {
       return FAILED;
     }
     GELOGI("Server listening on %s.", server_addr.c_str());
-    auto server_wait = [&]() {
+    auto server_wait = [this]() {
       SET_THREAD_NAME(pthread_self(), "ge_dpl_csrv");
       server_->Wait();
     };

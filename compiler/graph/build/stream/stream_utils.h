@@ -55,11 +55,14 @@ class StreamUtils {
   static int64_t GetAssignedTaskNum(const NodePtr &node);
   static bool IsHcclOp(const ge::OpDesc *const op_desc);
   static bool IsFftsGraphNode(const NodePtr &node);
+
   static bool IsEngineSkip(const Subgraph &subgraph);
   static bool IsEngineAttach(const Subgraph &subgraph);
   static bool IsEngineIndependent(const Subgraph &subgraph);
   static bool HasStreamLabel(const Subgraph &subgraph);
+  static bool HasUserStreamLabel(const Subgraph &subgraph);
   static bool HasAssignedStream(const Subgraph &subgraph);
+  static bool HasAssignedUserStream(const Subgraph &subgraph);
   static bool IsEventWaitNode(const ge::NodePtr &node);
 
   static bool EnableSingleStream();

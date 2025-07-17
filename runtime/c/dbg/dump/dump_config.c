@@ -73,7 +73,7 @@ static bool IsLayerNameMatched(ModelDumpConfig * config, char *name) {
   for (size_t i = 0UL; i < layerSize; ++i) {
     char *layers = *(char **)VectorAt(&config->layers, i);
     if ((layers != NULL) && (strcmp(name, layers) == 0)) {
-      GELOGI("tlv oriop name[%s] is mathced json config layers[%s].", name, layers);
+      GELOGI("tlv op name[%s] mathces json config layers[%s].", name, layers);
       return true;
     }
   }

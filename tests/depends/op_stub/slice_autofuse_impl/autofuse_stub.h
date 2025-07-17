@@ -24,3 +24,4 @@ extern "C" size_t GetTilingDataSize();
 extern "C" ge::graphStatus InferShape(gert::InferShapeContext *context);
 extern "C" ge::graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context);
 extern "C" ge::graphStatus TilingParse(SymbolTilingParseContext *context);
+extern "C" ge::graphStatus DfxInputSymbolInfo(TilingSymbolEvalContext *context, char *out_symbol_info, size_t size);

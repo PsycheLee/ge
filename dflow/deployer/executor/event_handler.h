@@ -11,8 +11,8 @@
 #define AIR_RUNTIME_DEPLOY_EXECUTOR_EVENT_HANDLER_H_
 
 #include <string>
-#include <future>
-#include "ge/ge_api_error_codes.h"
+#include <vector>
+#include <memory>
 #include "executor/executor_context.h"
 #include "proto/deployer.pb.h"
 

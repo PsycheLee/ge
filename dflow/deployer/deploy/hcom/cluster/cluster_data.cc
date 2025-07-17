@@ -63,7 +63,7 @@ bool ClusterChiefData::CheckAndSetValidHost(const ClusterNodeInfo &node) {
   }
 }
 
-Status ClusterChiefData::AddNode(ClusterNodeInfo node) {
+Status ClusterChiefData::AddNode(const ClusterNodeInfo &node) {
   std::lock_guard<std::mutex> lock{mutex_};
   if (node.node_type == ClusterNodeType::kHost) {
     if (!CheckAndSetValidHost(node)) {

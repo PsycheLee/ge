@@ -85,10 +85,10 @@ class ClusterMemberManager : public ClusterManager {
   uint32_t timeout_;
   uint32_t wait_interval_;
 };
- 
+
 class ClusterManagerFactory {
  public:
-  std::unique_ptr<ClusterManager> Create(std::string local_addr, const std::vector<DeviceInfo> &devices) const;
+  std::unique_ptr<ClusterManager> Create(const std::string &local_addr, const std::vector<DeviceInfo> &devices) const;
 };
 }  // namespace ge
 #endif  // RUNTIME_COMMUNICATION_CLUSTER_CLUSTER_MANAGER_H_

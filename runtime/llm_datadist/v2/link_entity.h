@@ -32,7 +32,7 @@ class LinkEntity : public CommEntity {
   explicit LinkEntity(const LinkEntityInfo &info)
     : CommEntity(0U, info.peer_cluster_id, info.peer_rank_id, info.local_cluster_id, info.local_rank_id, {}),
       entity_info_(info) {};
-  virtual ~LinkEntity() = default;
+  ~LinkEntity() override = default;
   ge::Status Initialize();
   ge::Status Finalize();
   const LinkEntityInfo &GetEntityInfo() const;

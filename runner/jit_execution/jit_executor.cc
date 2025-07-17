@@ -135,6 +135,10 @@ Status JitExecutor::CompileGraph(UserGraphExecution &&task) {
   GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
          gep->Compiled(), ep->GetId(), task.user_graph_id);
   GE_ASSERT_SUCCESS(Compile(task.external_inputs, gep));
+  if (!ep->IsLast()) {
+    GELOGD("Get EP[%ld] of USER_GRAPH[%u] is not last, need compile whole graph", ep->GetId(), task.user_graph_id);
+    return ge::GE_GRAPH_NOT_BUILT;
+  }
   return SUCCESS;
 }
 

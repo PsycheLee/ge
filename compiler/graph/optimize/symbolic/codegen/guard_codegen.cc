@@ -55,6 +55,8 @@ std::string GetFileHeader() {
 #include <string>
 #include <iostream>
 #include <limits>
+#include <algorithm>
+#include <initializer_list>
 #include "exe_graph/runtime/tensor.h"
 #include "securec.h"
 
@@ -108,6 +110,17 @@ bool CompareEqual(TA a, TB b) {
 #define ExpectLt(a, b) (a < b)
 #define True true
 #define False false
+#define LogicAnd(...) \
+    [&] { \
+        const bool values[] = {__VA_ARGS__}; \
+        return std::all_of(std::begin(values), std::end(values), [](bool x) { return x; }); \
+    }()
+
+#define LogicOr(...) \
+    [&] { \
+        const bool values[] = {__VA_ARGS__}; \
+        return std::any_of(std::begin(values), std::end(values), [](bool x) { return x; }); \
+    }()
 
 template <typename Ta, typename Tb>
 auto Mod(Ta left, Tb right) -> decltype(left % right) {
@@ -204,12 +217,18 @@ graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraph
   (void)lseek(static_cast<int32_t>(src_fd), 0, SEEK_SET);
   auto ret = snprintf_s(file_path, kMaxFileNameLen, kMaxFileNameLen - 1U, "/proc/self/fd/%d", src_fd);
   GE_ASSERT_TRUE(ret >= 0, "snprintf_s failed, ret: %d", ret);
+  GE_MAKE_GUARD(close_src_fd, [&src_fd]() {
+    mmClose(src_fd);
+  });
 
   // 2. compile code to so
   char_t so_path[kMaxFileNameLen] = {"\0"};
   auto so_fd = static_cast<int32_t>(syscall(__NR_memfd_create, kSymbolCheckSoName.c_str(), 0));
   ret = snprintf_s(so_path, kMaxFileNameLen, kMaxFileNameLen - 1U, "/proc/self/fd/%d", so_fd);
   GE_ASSERT_TRUE(ret >= 0, "snprintf_s failed, ret: %d", ret);
+  GE_MAKE_GUARD(close_so_fd, [&so_fd]() {
+    mmClose(so_fd);
+  });
 
   std::string opp_path;
   GE_ASSERT_SUCCESS(GetOppPath(opp_path), "Failed to get environment variable ASCEND_OPP_PATH, please set it.");
@@ -231,15 +250,14 @@ graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraph
   // 3. read so to graph
   std::ifstream file(so_path, std::ios::binary | std::ios::ate);
   GE_ASSERT_TRUE(file.is_open());
+  GE_MAKE_GUARD(close_file, [&file]() {
+    file.close();
+  });
   std::streamsize file_size = file.tellg();
   file.seekg(0, std::ios::beg);
   std::vector<char_t> buffer(file_size);
   file.read(buffer.data(), file_size);
   GE_ASSERT_TRUE(AttrUtils::SetStr(graph, kGuardCheckSoDataResult, std::string(buffer.data(), buffer.size())));
-  // 4. close fd
-  file.close();
-  mmClose(src_fd);
-  mmClose(so_fd);
   return GRAPH_SUCCESS;
 }
 }  // namespace

@@ -64,6 +64,7 @@ TEST_F(UtestGeLib, InnerInitialize_aicore_num) {
 }
 
 TEST_F(UtestGeLib, InnerInitialize_aicore_num_invalid) {
+  dlog_setlevel(0, 0, 0);
   auto p1 = std::make_shared<GELib>();
   std::map<std::string, std::string> options;
 
@@ -79,16 +80,22 @@ TEST_F(UtestGeLib, InnerInitialize_aicore_num_invalid) {
   p1->init_flag_ = false;
   EXPECT_NE(p1->InnerInitialize(options), SUCCESS);
 
+  options[AICORE_NUM] = "2|-2";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_NE(p1->InnerInitialize(options), SUCCESS);
+
+  options[AICORE_NUM] = "100|100";
+  options[SOC_VERSION] = "Ascend910";
+  p1->init_flag_ = false;
+  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+
   // not greater than 0
   options[AICORE_NUM] = "0|20";
   options[SOC_VERSION] = "Ascend910";
   p1->init_flag_ = false;
   EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
-
-  options[AICORE_NUM] = "2|-2";
-  options[SOC_VERSION] = "Ascend910";
-  p1->init_flag_ = false;
-  EXPECT_EQ(p1->InnerInitialize(options), SUCCESS);
+  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(UtestGeLib, SystemInitialize) {

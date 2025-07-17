@@ -220,7 +220,7 @@ using namespace airut;
 class UtestGraphPartition : public testing::Test {
   protected:
     void SetUp() {
-      std::map<std::string, std::string> options;
+     std::map<std::string, std::string> options;
       EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
       auto ge_dev = GeRunningEnvFaker();
       ge_dev.Reset()
@@ -533,7 +533,8 @@ TEST_F(UtestGraphPartition, partition_with_empty_graph) {
   ASSERT_NE(ret, SUCCESS);
 }
 
-TEST_F(UtestGraphPartition, partition_with_graph) {
+TEST_F(UtestGraphPartition, partition_with_graph)
+{
   DEF_GRAPH(graph) {
     auto data_0 = OP_CFG(DATA)
         .InCnt(1)
@@ -586,6 +587,51 @@ TEST_F(UtestGraphPartition, partition_with_graph) {
   EnginePartitioner::Mode mode = EnginePartitioner::Mode::kSecondPartitioning;
   ASSERT_EQ(EnginePartitioner.Partition(root_graph, mode), SUCCESS);
   EXPECT_EQ(EnginePartitioner.GetSubGraphMap().begin()->second.size(), 3);
+  EXPECT_EQ(ge::GELib::GetInstance()->Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGraphPartition, second_partition_graph_with_user_stream_label) {
+  airut::GraphBuilder graph_builder("test");
+  auto data0 = graph_builder.AddNode("data_0", DATA, 1, 1, FORMAT_ND, DT_INT32, {16});
+  auto fake_type2_op1 = graph_builder.AddNode("fake_type2_op1", "FakeOpNpu", 1, 1, FORMAT_ND, DT_INT32, {16});
+  fake_type2_op1->GetOpDesc()->SetOpEngineName("AIcoreEngine");
+  auto fake_type2_op2 = graph_builder.AddNode("fake_type2_op2", "FakeOpNpu", 1, 1, FORMAT_ND, DT_INT32, {16});
+  fake_type2_op2->GetOpDesc()->SetOpEngineName("AIcoreEngine");
+  auto fake_type2_op3 = graph_builder.AddNode("fake_type2_op3", "FakeOpRts", 1, 1, FORMAT_ND, DT_INT32, {16});
+  fake_type2_op3->GetOpDesc()->SetOpEngineName("RTS");
+  auto fake_type2_op4 = graph_builder.AddNode("fake_type2_op4", "FakeOpRts", 1, 1, FORMAT_ND, DT_INT32, {16});
+  fake_type2_op4->GetOpDesc()->SetOpEngineName("RTS");
+  AttrUtils::SetStr(fake_type2_op4->GetOpDesc(), public_attr::USER_STREAM_LABEL, "label1");
+  AttrUtils::SetStr(fake_type2_op4->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "label1");
+  auto fake_type2_op5 = graph_builder.AddNode("fake_type2_op5", "FakeOpRts", 1, 1, FORMAT_ND, DT_INT32, {16});
+  fake_type2_op5->GetOpDesc()->SetOpEngineName("RTS");
+  AttrUtils::SetStr(fake_type2_op5->GetOpDesc(), public_attr::USER_STREAM_LABEL, "label1");
+  AttrUtils::SetStr(fake_type2_op5->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "label1");
+  auto net_output = graph_builder.AddNode("net_output", NETOUTPUT, 1, 1, FORMAT_ND, DT_INT32, {16});
+  net_output->GetOpDesc()->SetOpEngineName("GELOCAL");
+
+  graph_builder.AddDataEdge(data0, 0, fake_type2_op1, 0);
+  graph_builder.AddDataEdge(fake_type2_op1, 0, fake_type2_op2, 0);
+  graph_builder.AddDataEdge(fake_type2_op2, 0, fake_type2_op3, 0);
+  graph_builder.AddDataEdge(fake_type2_op3, 0, fake_type2_op4, 0);
+  graph_builder.AddDataEdge(fake_type2_op4, 0, fake_type2_op5, 0);
+  graph_builder.AddDataEdge(fake_type2_op5, 0, net_output, 0);
+
+  auto root_graph = graph_builder.GetGraph();
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  map<string, string> options;
+  EXPECT_EQ(ge::GELib::Initialize(options), SUCCESS);
+  EnginePartitioner EnginePartitioner;
+  EnginePartitioner::Mode mode = EnginePartitioner::Mode::kSecondPartitioning;
+  dlog_setlevel(GE_MODULE_NAME_U16, 0, 0);
+  ASSERT_EQ(EnginePartitioner.Partition(root_graph, mode), SUCCESS);
+  auto subgraph_infos = EnginePartitioner.GetSubGraphMap().begin()->second;
+  EXPECT_EQ(subgraph_infos.size(), 4);
+  for (const auto &subgraph : subgraph_infos) {
+    std::cout << "engine name " << subgraph->GetEngineName() << "label:" << subgraph->GetStreamLabel()
+              << " user label: " << subgraph->GetUserStreamLabel() << std::endl;
+  }
+  EXPECT_EQ(subgraph_infos[2]->GetUserStreamLabel(), "label1");
   EXPECT_EQ(ge::GELib::GetInstance()->Finalize(), SUCCESS);
 }
 

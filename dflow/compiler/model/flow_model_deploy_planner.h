@@ -11,9 +11,7 @@
 #define AIR_COMPILER_GRAPH_PNE_MODEL_FLOW_MODEL_DEPLOY_PLANNER_H_
 
 #include <map>
-#include <mutex>
 #include "graph/compute_graph.h"
-#include "graph/parallelism/graph_parallel_option.h"
 #include "external/ge/ge_api_types.h"
 
 namespace ge {

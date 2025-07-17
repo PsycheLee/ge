@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include "runtime/rt.h"
+#include "llm_datadist/llm_error_codes.h"
 #include "v2/hccl_mem_comm.h"
 #include "common.h"
 

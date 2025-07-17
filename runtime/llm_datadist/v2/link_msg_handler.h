@@ -34,6 +34,7 @@ struct LLMExchangeInfo {
   int32_t pid;
   std::string comm_res;
   int32_t timeout;
+  bool force_link;
 };
 
 struct LLMLinkStatus {
@@ -68,14 +69,14 @@ class LinkMsgHandler {
   size_t GetLinkSize() const;
 
  private:
-  ge::Status CreateCommEntity(const LinkEntityInfo &entity_info);
+  ge::Status CreateCommEntity(const LinkEntityInfo &entity_info, bool force_link);
   template<typename T>
   static ge::Status SendMsg(int32_t fd, LinkMsgType msg_type, const T &msg);
   template<typename T>
   static ge::Status RecvMsg(int32_t fd, LinkMsgType msg_type, T &msg);
   static ge::Status RecvMsg(int32_t fd, LinkMsgType &msg_type, std::vector<char> &msg);
   ge::Status ConnectedProcess(int32_t fd);
-  ge::Status ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout);
+  ge::Status ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout, bool force_link);
   ge::Status DisconnectInfoProcess(const LLMDisconnectInfo &peer_disconnect_info);
   ge::Status ProcessDisconnectRequest(int32_t fd, const std::vector<char> &msg);
   ge::Status ProcessConnectRequest(int32_t fd, const std::vector<char> &msg);

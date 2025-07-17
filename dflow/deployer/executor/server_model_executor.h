@@ -25,8 +25,8 @@ class ServerModelExecutor {
 
   Status LoadModel(const GeRootModelPtr &root_model, int32_t load_mode, uint32_t &model_id);
   void UnloadModel() const;
-  Status SetExecRankMapOption(const std::vector<uint64_t> inputs,
-                              const std::vector<uint64_t> outputs) const;
+  Status SetExecRankMapOption(const std::vector<uint64_t> &inputs,
+                              const std::vector<uint64_t> &outputs) const;
 
  private:
   virtual Status DoLoadModel(const shared_ptr<GeRootModel> &root_model, int32_t load_mode);

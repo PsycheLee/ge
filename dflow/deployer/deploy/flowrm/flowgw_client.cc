@@ -29,7 +29,7 @@ constexpr uint32_t kBindAllDevice = 0xffffffff;
 constexpr uint64_t kInvalidHcomHandle = UINT64_MAX;
 }  // namespace
 
-FlowGwClient::FlowGwClient(uint32_t device_id, int32_t device_type, const std::vector<int32_t> res_ids, bool is_proxy)
+FlowGwClient::FlowGwClient(uint32_t device_id, int32_t device_type, const std::vector<int32_t> &res_ids, bool is_proxy)
     : pid_(0),
       proc_status_(ProcStatus::NORMAL),
       hcom_handle_(kInvalidHcomHandle),

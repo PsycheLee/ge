@@ -31,6 +31,7 @@ void FreeModelData(ModelData *data);
 Status UnloadModel(uint32_t modelId);
 Status GetModelDescInfoFromMem(const ModelData *modelData, ModelInOutInfo *info);
 void DestoryModelInOutInfo(ModelInOutInfo *info);
+void DestroyModelInOutInfo(ModelInOutInfo *info);
 Status GeDbgInit(const char *configPath);
 Status GeDbgDeInit(void);
 Status GeNofifySetDevice(uint32_t chipId, uint32_t deviceId);
