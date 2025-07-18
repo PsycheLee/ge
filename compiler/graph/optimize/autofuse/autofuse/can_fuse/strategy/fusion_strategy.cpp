@@ -44,8 +44,12 @@ uint32_t FusionStrategy::GetMaxFusionNodeInputSize(const NodePtr &node1, const N
 
 bool FusionStrategy::OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2,
                                          const NodeFuseInfo &fuse_info) {
-  GELOGI("node1 %s(%s) and node2 %s(%s) is both horizontal and vertical: false.", node1->GetNamePtr(),
-         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-  return false;
+  bool is_both_horizontal_and_vertical =
+      !fuse_info.GetNode1ToNode2LinkMap().empty() && !fuse_info.GetSameInputMap().empty();
+  std::string is_both_horizontal_and_vertical_str = is_both_horizontal_and_vertical ? "true" : "false";
+  GELOGD("node1 %s(%s) and node2 %s(%s) is_both_horizontal_and_vertical: %s.", node1->GetNamePtr(),
+         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
+         is_both_horizontal_and_vertical_str.c_str());
+  return is_both_horizontal_and_vertical;
 }
 }  // namespace ge

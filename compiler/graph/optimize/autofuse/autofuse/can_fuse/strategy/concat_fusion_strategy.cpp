@@ -145,16 +145,5 @@ uint32_t ConcatFusionStrategy::GetMaxFusionNodeInputSize(const NodePtr &node1, c
   return max_input_nums_after_fuse;
 }
 
-bool ConcatFusionStrategy::OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2,
-                                               const NodeFuseInfo &fuse_info) {
-  bool is_both_horizontal_and_vertical =
-      !fuse_info.GetNode1ToNode2LinkMap().empty() && !fuse_info.GetSameInputMap().empty();
-  std::string is_both_horizontal_and_vertical_str = is_both_horizontal_and_vertical ? "true" : "false";
-  GELOGD("node1 %s(%s) and node2 %s(%s) is_both_horizontal_and_vertical: %s.", node1->GetNamePtr(),
-         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-         is_both_horizontal_and_vertical_str.c_str());
-  return is_both_horizontal_and_vertical;
-}
-
 REGISTER_FUSION_STRATEGY(ConcatFusionStrategy, loop::FuseType::kConcat);
 }  // namespace ge

@@ -171,6 +171,158 @@ std::shared_ptr<AscGraph> CreatBroadcastAbsAscGraph(ge::AscGraph &graph) {
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
+std::shared_ptr<AscGraph> CreatBroadcastAbsAddGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+  const Expression F = graph.CreateSizeVar("F");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+  auto f = graph.CreateAxis("F", F);
+
+  ge::ascir_op::Data x1("x1_broadcast_add", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1.y.repeats = {A, B, C, D, E, ONE};
+  *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+  ge::ascir_op::Load x1Local("x1Local_broadcast_add");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.repeats = {A, B, C, D, E, F};
+  *x1Local.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Data x2("x2_broadcast_add", graph);
+  x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x2.attr.sched.loop_axis = c.id;
+  *x2.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2.y.repeats = {A, B, C, D, E, ONE};
+  *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+  ge::ascir_op::Load x2Local("x1Local_broadcast_add");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2Local.y.repeats = {A, B, C, D, E, F};
+  *x2Local.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Add add("add_broadcast_add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *add.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *add.y.repeats = {A, B, C, D, E, F};
+  *add.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Store x_store("x_store_broadcast_abs");
+  x_store.x = add.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_store.y.repeats = {A, B, C, D, E, F};
+  *x_store.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Output x_out("x_out_broadcast_abs");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_out.y.repeats = {A, B, C, D, E, F};
+  *x_out.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
+  auto x_out_node = graph.FindNode("x_out_broadcast_abs");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
+std::shared_ptr<AscGraph> CreatAdd6Axis1OneRepeatAddGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+  const Expression F = graph.CreateSizeVar(1);
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+  auto f = graph.CreateAxis("F", F);
+
+  ge::ascir_op::Data x1("x1_broadcast_add", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1.y.repeats = {A, B, C, D, E, ONE};
+  *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+  ge::ascir_op::Load x1Local("x1Local_broadcast_add");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.repeats = {A, B, C, D, E, F};
+  *x1Local.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ZERO};
+
+  ge::ascir_op::Data x2("x2_broadcast_add", graph);
+  x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x2.attr.sched.loop_axis = c.id;
+  *x2.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2.y.repeats = {A, B, C, D, E, ONE};
+  *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE, ZERO};
+
+  ge::ascir_op::Load x2Local("x1Local_broadcast_add");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x2Local.y.repeats = {A, B, C, D, E, F};
+  *x2Local.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ZERO};
+
+  ge::ascir_op::Add add("add_broadcast_add");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *add.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *add.y.repeats = {A, B, C, D, E, F};
+  *add.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ZERO};
+
+  ge::ascir_op::Store x_store("x_store_broadcast_abs");
+  x_store.x = add.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_store.y.repeats = {A, B, C, D, E, F};
+  *x_store.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ZERO};
+
+  ge::ascir_op::Output x_out("x_out_broadcast_abs");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_out.y.repeats = {A, B, C, D, E, F};
+  *x_out.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ZERO};
+  auto x_out_node = graph.FindNode("x_out_broadcast_abs");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
 std::shared_ptr<AscGraph> CreatBroadcastAbsAfterBroadcastAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   auto ZERO = Symbol(0);
@@ -991,6 +1143,10 @@ static Status SetAttrsGroup(const NodePtr &node) {
     attr->SetAscGraph(CreatBroadcastAddAscGraph(add_graph));
   } else if (node->GetName().find("BroadCastAbs1") != std::string::npos) {
     attr->SetAscGraph(CreatBroadcastAbsAscGraph(add_graph));
+  } else if (node->GetName().find("Add6Axis1OneRepeat") != std::string::npos) {
+    attr->SetAscGraph(CreatAdd6Axis1OneRepeatAddGraph(add_graph));
+  } else if (node->GetName().find("CreatBroadcastAbsAddGraph") != std::string::npos) {
+    attr->SetAscGraph(CreatBroadcastAbsAddGraph(add_graph));
   } else if (node->GetName() == "AbsAfterReduce") {
     attr->SetAscGraph(CreatAbsAfterReduceAscGraph(add_graph));
   } else if (node->GetName() == "AbsBroadCastAfterReduce") {
@@ -1955,6 +2111,162 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_Ok) {
   ASSERT_NE(shape_env_attr, nullptr);
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+/**
+ * data1     data2
+ *    \       /|
+ *     \     / |
+ *      addn1  |
+ *        \    |
+ *         \   |
+ *          add
+ *            |
+ *        netoutput
+ */
+// element + broadcast可以垂直融合也可以水平融合，水平融合轴映射失败，垂直融合轴映射成功
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_1_Ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("CreatAdd6Axis1OneRepeatAddGraph");
+  auto add = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("CreatBroadcastAbsAddGraph");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(add));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(add));
+    CHAIN(NODE(add)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+  auto node1 = graph->FindNode("CreatAdd6Axis1OneRepeatAddGraph");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("CreatBroadcastAbsAddGraph");
+  ASSERT_NE(node2, nullptr);
+
+  auto op_desc1 = node1->GetOpDescBarePtr();
+  auto op_desc2 = node2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+
+  auto fused_desc = fused_node->GetOpDescBarePtr();
+  ASSERT_NE(fused_desc, nullptr);
+  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attr, nullptr);
+  ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
+
+  EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 12);
+  auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_broadcast_add");
+  ASSERT_NE(output, nullptr);
+
+  EXPECT_EQ(graph->GetAllNodesSize(), 4);
+
+  EXPECT_EQ(fused_node->GetInDataNodes().size(), 2);
+  EXPECT_EQ(fused_node->GetOutDataNodes().size(), 1);
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      ASSERT_NE(node->GetOpDesc(), nullptr);
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == kLoadType) {
+      ASSERT_NE(node->GetOpDesc(), nullptr);
+      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+      ASSERT_NE(attr, nullptr);
+      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+      ASSERT_NE(load_attr, nullptr);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
+    }
+  }
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
+
+/**
+ * data1     data2
+ *  | \       /|
+ *  |  \     / |
+ *  |   addn1  |
+ *  |   / \    |
+ *  |  /   \   |
+ *  add1    add2
+ *    \       /
+ *     \     /
+ *      add3
+ *       |
+ *    netoutput
+ */
+// element + broadcast可以垂直融合也可以水平融合，水平融合轴映射失败，垂直融合轴映射成功, 但是node1有输出多引用，不能融合
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_2_Ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("CreatAdd6Axis1OneRepeatAddGraph");
+  auto add1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("add1");
+  auto add2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("CreatBroadcastAbsAddGraph");
+  auto add3 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("add3");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(add1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(add1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(add2));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(add2));
+    CHAIN(NODE(add1)->EDGE(0, 0)->NODE(add3));
+    CHAIN(NODE(add1)->EDGE(0, 1)->NODE(add3));
+    CHAIN(NODE(add3)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 7);
+  auto node1 = graph->FindNode("CreatAdd6Axis1OneRepeatAddGraph");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("CreatBroadcastAbsAddGraph");
+  ASSERT_NE(node2, nullptr);
+
+  auto op_desc1 = node1->GetOpDescBarePtr();
+  auto op_desc2 = node2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+  ASSERT_EQ(fused_node, nullptr);
 }
 
 // reduce+element可以垂直融合
