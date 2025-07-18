@@ -253,6 +253,59 @@ inline Status CheckAllInputsHaveTranspose(
   return SUCCESS;
 }
 
+// 1、向上找到第一个多输入节点，2、无多输入节点则找到最后一个输出多引用节点
+inline Status FindSomePreNode(const NodePtr &cur_node, NodePtr &first_pre_mul_inputs_node,
+                              NodePtr &last_pre_outputs_mul_reference_node, std::unordered_set<NodePtr> &found_nodes,
+                              bool &if_found) {
+  NodePtr pre_node = cur_node;
+  while (!IsTerminalNode(pre_node)) {
+    std::vector<NodePtr> peer_out_nodes;
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(pre_node, peer_out_nodes));
+    std::vector<NodePtr> peer_in_nodes;
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(pre_node, peer_in_nodes, 0));
+    if (peer_out_nodes.size() > 1U) {
+      first_pre_mul_inputs_node = pre_node;
+      return SUCCESS;
+    }
+    if (peer_in_nodes.size() > 1U) {
+      last_pre_outputs_mul_reference_node = pre_node;
+    }
+    if (peer_out_nodes.size() < 1U) {
+      return SUCCESS;
+    } else {
+      pre_node = peer_out_nodes[0];
+      if (found_nodes.find(pre_node) != found_nodes.end()) {
+        if_found = true;
+        return SUCCESS;
+      }
+      found_nodes.insert(pre_node);
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status InsertTransposePro(AscGraph &asc_graph, const NodePtr &node_need_transpose,
+                                 std::vector<std::pair<int64_t, int64_t>> &transpose_info,
+                                 std::unordered_set<NodePtr> &updated_tensor_info_nodes,
+                                 std::unordered_set<NodePtr> &found_nodes) {
+  GELOGI("graph %s has transpose(%s) backward to node %s %s.", asc_graph.GetName().c_str(),
+         AutofuseUtils::VectorPairToStr(transpose_info).c_str(), node_need_transpose->GetName().c_str(),
+         node_need_transpose->GetType().c_str());
+  // 1.1、刷新了当前node(此处仅刷新当前node)后再插入transpose，否则transpose轴序不对
+  GE_ASSERT_SUCCESS(
+      UpdateTensorInfoAfterInsertTranspose(node_need_transpose, transpose_info, updated_tensor_info_nodes, true));
+  // 1.2、插入transpose
+  GE_ASSERT_SUCCESS(InsertTransposeToNode(asc_graph, node_need_transpose, transpose_info));
+  // 1.3、标记transpose为查找过的节点，避免输出多引用场景重复插
+  std::vector<NodePtr> peer_in_nodes;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node_need_transpose, peer_in_nodes, 0));
+  GE_ASSERT_TRUE(!peer_in_nodes.empty());
+  found_nodes.insert(peer_in_nodes[0]);
+  // 1.4、把当前节点前面的节点都（data、load、cast、scalar、store除外）递归重新刷轴
+  GE_ASSERT_SUCCESS(UpdatePreOutNodeTensorInfo(node_need_transpose, transpose_info, updated_tensor_info_nodes, false));
+  return SUCCESS;
+}
+
 inline Status FindAndInsertTranspose(
     AscGraph &asc_graph, const NodePtr &node,
     std::unordered_map<NodePtr, std::vector<std::pair<int64_t, int64_t>>> &fallback_node_to_transpose_info,
@@ -270,24 +323,27 @@ inline Status FindAndInsertTranspose(
                                                 transpose_info));
 
   // 第三步：根据检查结果决定处理路径
-  if (is_all_transpose_load) { // 当前节点前序load全为transpose，做插入transpose处理
+  if (is_all_transpose_load) {  // 当前节点前序load全为transpose，做插入transpose处理
     GE_ASSERT_TRUE(!transpose_info.empty());
     auto it = fallback_node_to_transpose_info.find(node);
     // 1、此输入有store不带transpose，在store前面插transpose；或者此输入非store节点，在此节点后插入transpose
     if (it == fallback_node_to_transpose_info.end()) {
-      GELOGI("graph %s has transpose(%s) backward to node %s %s.", asc_graph.GetName().c_str(),
-             AutofuseUtils::VectorPairToStr(transpose_info).c_str(), node->GetName().c_str(), node->GetType().c_str());
-      // 1.1、刷新了当前node(此处仅刷新当前node)后再插入transpose，否则transpose轴序不对
-      GE_ASSERT_SUCCESS(UpdateTensorInfoAfterInsertTranspose(node, transpose_info, updated_tensor_info_nodes, true));
-      // 1.2、插入transpose
-      GE_ASSERT_SUCCESS(InsertTransposeToNode(asc_graph, node, transpose_info));
-      // 1.3、标记transpose为查找过的节点，避免输出多引用场景重复插
-      std::vector<NodePtr> peer_in_nodes;
-      GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
-      GE_ASSERT_TRUE(!peer_in_nodes.empty());
-      found_nodes.insert(peer_in_nodes[0]);
-      // 1.4、把当前节点前面的节点都（data、load、cast、scalar、store除外）递归重新刷轴
-      GE_ASSERT_SUCCESS(UpdatePreOutNodeTensorInfo(node, transpose_info, updated_tensor_info_nodes, false));
+      NodePtr first_pre_mul_inputs_node = nullptr;
+      NodePtr last_pre_outputs_mul_reference_node = nullptr;
+      bool if_found = false;
+      GE_ASSERT_SUCCESS(
+          FindSomePreNode(node, first_pre_mul_inputs_node, last_pre_outputs_mul_reference_node, found_nodes, if_found));
+      if (first_pre_mul_inputs_node != nullptr) {
+        GE_ASSERT_SUCCESS(InsertTransposePro(asc_graph, first_pre_mul_inputs_node, transpose_info,
+                                             updated_tensor_info_nodes, found_nodes));
+      } else if (last_pre_outputs_mul_reference_node != nullptr) {
+        GE_ASSERT_SUCCESS(InsertTransposePro(asc_graph, last_pre_outputs_mul_reference_node, transpose_info,
+                                             updated_tensor_info_nodes, found_nodes));
+      } else if (if_found) {  // transpose已插入过
+        return SUCCESS;
+      } else {
+        GE_ASSERT_SUCCESS(InsertTransposePro(asc_graph, node, transpose_info, updated_tensor_info_nodes, found_nodes));
+      }
     } else if (node->GetType() == kStoreType) {
       // 2、此输入有store带transpose，则对消不插入transpose
       GELOGI("graph %s has transpose(%s) before node %s %s, don't backward.", asc_graph.GetName().c_str(),
@@ -295,7 +351,7 @@ inline Status FindAndInsertTranspose(
       // 2.1、把当前节点前面的节点都（data、load、cast、scalar、store除外）递归，重新刷轴
       GE_ASSERT_SUCCESS(UpdatePreOutNodeTensorInfo(node, transpose_info, updated_tensor_info_nodes, false));
     }
-  } else { // 3、当前节点前序load非全为transpose，遍历当前节点的前一级输入节点做递归判断
+  } else {  // 3、当前节点前序load非全为transpose，遍历当前节点的前一级输入节点做递归判断
     for (size_t i = 0U; i < node->GetInDataNodesSize(); i++) {
       const auto in_anchor = node->GetInDataAnchor(i);
       GE_ASSERT_NOTNULL(in_anchor);
@@ -307,7 +363,6 @@ inline Status FindAndInsertTranspose(
                                                updated_tensor_info_nodes, found_nodes));
     }
   }
-
   return SUCCESS;
 }
 
