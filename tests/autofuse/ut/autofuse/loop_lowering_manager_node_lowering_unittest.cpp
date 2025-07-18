@@ -1258,51 +1258,6 @@ TEST_F(LoopNodeLoweringUT, LoweringBroadcastTo) {
             "tmp2 = ops.Store(\"BroadcastTo_0:0\", tmp1)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringConfusionSoftmaxGrad) {
-  [this]() {
-    auto grad = es_graph_->CreateInput(0, "grad", nullptr);
-    grad.SetSymbolShape({"s0", "s1", "s2"});
-    auto x = es_graph_->CreateInput(1, "x", nullptr);
-    x.SetSymbolShape({"s0", "s1", "s2"});
-    auto tensor = es::ConfusionSoftmaxGrad(grad, x);
-    tensor.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(tensor, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto node = cg->FindNode("ConfusionSoftmaxGrad_0");
-  ASSERT_NE(node, nullptr);
-
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
-  ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-            "tmp0 = ops.Load(\"grad:0\")\n"
-            "tmp1 = ops.Load(\"x:0\")\n"
-            "tmp2 = ops.Load(\"x:0\")\n"
-            "tmp3 = ops.Load(\"x:0\")\n"
-            "tmp4 = ops.Load(\"x:0\")\n"
-            "tmp5 = ops.Load(\"x:0\")\n"
-            "tmp6 = ops.Load(\"x:0\")\n"
-            "tmp7 = ops.Exp(tmp6)\n"
-            "tmp8 = ops.Exp(tmp6)\n"
-            "tmp9 = ops.Exp(tmp6)\n"
-            "tmp10 = ops.Exp(tmp6)\n"
-            "tmp11 = ops.Exp(tmp6)\n"
-            "tmp12 = ops.Exp(tmp6)\n"
-            "tmp13 = ops.SumBroadcast(tmp12, dim=2)\n"
-            "tmp14 = ops.SumBroadcast(tmp12, dim=2)\n"
-            "tmp15 = ops.SumBroadcast(tmp12, dim=2)\n"
-            "tmp16 = ops.Div(tmp12, tmp15)\n"
-            "tmp17 = ops.Div(tmp12, tmp15)\n"
-            "tmp18 = ops.Div(tmp12, tmp15)\n"
-            "tmp19 = ops.Mul(tmp18, tmp18)\n"
-            "tmp20 = ops.Sub(tmp18, tmp19)\n"
-            "tmp21 = ops.Mul(tmp0, tmp20)\n"
-            "tmp22 = ops.Store(\"ConfusionSoftmaxGrad_0:0\", tmp21)\n");
-}
-
 TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2Neg) {
   [this]() {
     auto dy = es_graph_->CreateInput(0, "dy", nullptr);

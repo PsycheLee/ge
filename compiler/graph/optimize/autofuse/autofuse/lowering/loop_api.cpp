@@ -97,7 +97,7 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
 graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar &value) {
   auto out = src->GetPeerOutAnchor();
   GE_WARN_ASSERT(out != nullptr);
-  auto src_node = out->GetOwnerNode();
+  auto src_node = out->GetOwnerNodeBarePtr();
   GE_WARN_ASSERT(src_node != nullptr);
   std::vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(out, dims) == GRAPH_SUCCESS);
@@ -220,7 +220,7 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
   });
   // reduce的所有轴都为1，可由squeeze进行减轴
   if (all_one) {
-    const auto node = dst->GetOwnerNode();
+    const auto node = dst->GetOwnerNodeBarePtr();
     if (is_keep_dim) {
       GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
       return loop::Store(dst, src);
@@ -412,8 +412,8 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
 LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
                             const std::vector<Expression> &stride, const std::vector<Expression> &input_dims, bool &not_lowering) {
   if (src->GetPeerOutAnchor() != nullptr) {
-    const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNode();
-    const auto &cur_node = src->GetOwnerNode();
+    const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
+    const auto &cur_node = src->GetOwnerNodeBarePtr();
     GE_WARN_ASSERT(peer_node, nullptr);
     GE_WARN_ASSERT(cur_node, nullptr);
     GELOGI("peer node name: %s, cur node name: %s", peer_node->GetName().c_str(), cur_node->GetName().c_str());

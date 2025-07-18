@@ -178,7 +178,9 @@ class AscOverrides final : public OpOverrides {
   }
 
   [[nodiscard]] bool IsScalarGraph() const {
-    return asc_axis_.empty() || (asc_axis_repeats_.size() == 1U && asc_axis_repeats_[0] == sym::kSymbolOne);
+    return asc_axis_.empty() ||
+           (!asc_axis_.empty() && std::all_of(asc_axis_repeats_.begin(), asc_axis_repeats_.end(),
+                                              [](const Expression &exp) -> bool { return exp == sym::kSymbolOne; }));
   }
 
   [[nodiscard]] std::vector<const ge::OutDataAnchor *> GetInputs() const override {

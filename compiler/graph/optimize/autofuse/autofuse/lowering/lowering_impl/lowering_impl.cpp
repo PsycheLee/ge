@@ -970,33 +970,6 @@ REGISTER_LOWERING(BroadcastTo) {
   return GRAPH_SUCCESS;
 }
 
-REGISTER_LOWERING(ConfusionSoftmaxGrad) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
-  auto grad = loop::Load(node->GetInDataAnchor(0));
-  auto x = loop::Load(node->GetInDataAnchor(1));
-
-  // 计算Softmax输出
-  auto exp_x = loop::Exp(x);
-  std::vector<ge::Expression> x_dims;
-  auto x_src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(x_src);
-  GE_ASSERT_NOTNULL(x_src->GetOwnerNode());
-  GE_ASSERT_NOTNULL(x_src->GetOwnerNode()->GetOpDesc());
-  auto x_desc = x_src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(x_src->GetIdx());
-  GE_ASSERT_NOTNULL(x_desc);
-  GE_WARN_ASSERT(loop::GetBufferShape(x_src, x_dims) == GRAPH_SUCCESS);
-  int64_t offset = static_cast<int64_t>(x_dims.size()) - 1;
-  auto sum_exp_x = loop::ReduceThenBroadcast(loop::ReduceType::SUM, exp_x, offset);
-  auto y = loop::Div(exp_x, sum_exp_x);
-
-  // 计算Softmax梯度
-  auto y_square = loop::Mul(y, y);
-  auto softmax_grad = loop::Mul(grad, loop::Sub(y, y_square));
-
-  loop::Store(node->GetOutDataAnchor(0), softmax_grad);
-  return GRAPH_SUCCESS;
-}
-
 REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
