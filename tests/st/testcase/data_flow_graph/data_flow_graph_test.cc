@@ -29,7 +29,7 @@
 #include "graph/ge_global_options.h"
 #include "framework/common/ge_types.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "dflow/compiler/data_flow_graph/data_flow_operators.h"
 #include "init_ge.h"
 #include "macro_utils/dt_public_scope.h"
 #include "exec_runtime/execution_runtime.h"
