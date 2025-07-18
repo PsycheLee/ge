@@ -47,6 +47,10 @@ const std::map<int64_t, int32_t> kC0PowerMap = {{1, 1}, {2, 2}, {4, 3}, {8, 4}, 
                                                 {32, 6}, {64, 7}, {128, 8}, {256, 9}};
 }
 
+bool IsDynamicInputOrOutput(const InputOrOutputInfoPtr& input_output_info) {
+  return input_output_info->GetParamType() == OpParamType::DYNAMIC;
+}
+
 bool CheckInputSubString(const std::string& op_desc_input_name, const std::string& info_input_name) {
   size_t length_of_info_input_name = info_input_name.length();
   size_t length_of_op_desc_input_name = op_desc_input_name.length();
@@ -129,7 +133,8 @@ Status GetInputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_ke
 
     for (auto const& ele : input_info) {
       std::string info_input_name = ele->GetName();
-      if (CheckInputSubString(op_desc_input_name, info_input_name)) {
+      if ((!IsDynamicInputOrOutput(ele) && op_desc_input_name == info_input_name) ||
+          (IsDynamicInputOrOutput(ele) && CheckInputSubString(op_desc_input_name, info_input_name))) {
         has_found = true;
         input_map[i] = info_input_name;
         break;
@@ -183,8 +188,8 @@ Status GetOutputIndexNameMap(const ge::OpDesc &op_desc, const OpKernelInfo &op_k
     }
     for (auto const& ele : output_info) {
       std::string info_output_name = ele->GetName();
-
-      if (CheckInputSubString(op_desc_output_name, info_output_name)) {
+      if ((!IsDynamicInputOrOutput(ele) && op_desc_output_name == info_output_name) ||
+          (IsDynamicInputOrOutput(ele) && CheckInputSubString(op_desc_output_name, info_output_name))) {
         has_found = true;
         output_map[i] = info_output_name;
         break;
