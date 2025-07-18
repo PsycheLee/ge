@@ -186,15 +186,13 @@ REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufS
 REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcConcatTmpSize")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
-// todo:Select DT_INT64 后面根据需要放开    
 REG_ASC_IR(Select).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("y", "T2").CalcTmpBufSize("CalcSelectTmpSize")
     .DataType("T1", TensorType{DT_UINT8})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32});
-// todo:Where DT_INT64 后面根据需要放开
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
 
 REG_ASC_IR(Where).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("y", "T2").CalcTmpBufSize("CalcWhereTmpSize")
     .DataType("T1", TensorType{DT_UINT8})
-    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32});
+    .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
 
 // Ub2ub是在sched阶段添加的，不需要在py构图中对外体现
 // todo:Ub2ub DT_INT64 后面根据需要放开

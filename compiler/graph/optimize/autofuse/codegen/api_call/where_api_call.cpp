@@ -239,10 +239,11 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
     std::stringstream ss1;
     if (x2_is_scalar_scene && x3_is_scalar_scene) {
       // Broadcast src0 and src1
-      ss << "LocalTensor<float> src0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(src0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
-      ss << "LocalTensor<float> src1_buf = " << tpipe.tmp_buf << "[ONE_BLK_SIZE].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(src1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+
+      ss << "LocalTensor<float> " << y << "_0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
+      ss << "Duplicate(" << y << "_0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+      ss << "LocalTensor<float> " << y << "_1_buf = " << tpipe.tmp_buf << "[ONE_BLK_SIZE].template ReinterpretCast<float>();" << std::endl;
+      ss << "Duplicate(" << y << "_1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -256,8 +257,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
 
       ss1 << this->api_name_ << "<true, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
-          << "src0_buf[0], "
-          << "src1_buf[0], "
+          << y << "_0_buf[0], "
+          << y << "_1_buf[0], "
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
@@ -273,8 +274,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       }
     } else if (x2_is_scalar_scene) {
       // Broadcast src0
-      ss << "LocalTensor<float> src0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(src0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+      ss << "LocalTensor<float> " << y << "_0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
+      ss << "Duplicate(" << y << "_0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -294,13 +295,13 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       std::string input2_inner_offset = input2_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner2_input_strides);
 
       ss1 << this->api_name_ << "<true, false>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
-          << "src0_buf[0], "
+          << y << "_0_buf[0], "
           << x3 << "[" << input2_inner_offset << "], "  // 输入3
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
           << "ONE_BLK_SIZE / sizeof(float), "
-          << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
+          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tmp_buf << ", ONE_BLK_SIZE);" << std::endl;
       if (param.outer_repeats.size() == 1) {
         ss << ss1.str();
@@ -311,8 +312,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       }
     } else if (x3_is_scalar_scene) {
       // Broadcast src1
-      ss << "LocalTensor<float> src1_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(src1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+      ss << "LocalTensor<float> " << y << "_1_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
+      ss << "Duplicate(" << y << "_1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -333,11 +334,11 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 
       ss1 << this->api_name_ << "<false, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << x2 << "[" << input1_inner_offset << "], "  // 输入2
-          << "src1_buf[0], "
+          << y << "_1_buf[0], "
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
+          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << "ONE_BLK_SIZE / sizeof(float), "
           << tpipe.tmp_buf << ", ONE_BLK_SIZE);" << std::endl;
       if (param.outer_repeats.size() == 1) {
@@ -378,8 +379,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
+          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
+          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tmp_buf << ", 0);" << std::endl;
       if (param.outer_repeats.size() == 1) {
         ss << ss1.str();
