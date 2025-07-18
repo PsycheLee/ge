@@ -191,10 +191,10 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
   Status SetRole(LlmRole role, const std::map<AscendString, AscendString> &options = {});
 
   /**
-   *  @brief 进行device间建链
+   *  @brief 进行llm datadist间建链
    *  @param [in] clusters 需要建链的cluster信息
-   *  @param [out] rets 每个cluster建链结果
    *  @param [in] timeout_in_millis 超时时间，单位ms
+   *  @param [out] rets 每个cluster建链结果
    *  @return 成功:LLM_SUCCESS, 失败:其它
    */
   Status LinkLlmClusters(const std::vector<ClusterInfo> &clusters,
@@ -202,11 +202,11 @@ class ASCEND_FUNC_VISIBILITY LlmDataDist {
                          int32_t timeout_in_millis = 1000);
 
   /**
-   *  @brief 进行device间断链
-   *  @param [in] clusters 需要建链的cluster信息
-   *  @param [out] rets 每个cluster建链结果
+   *  @brief 进行llm datadist间断链
+   *  @param [in] clusters 需要断链的cluster信息
    *  @param [in] timeout_in_millis 超时时间，单位ms
    *  @param [in] force_flag 是否强制断链
+   *  @param [out] rets 每个cluster断链结果
    *  @return 成功:LLM_SUCCESS, 失败:其它
    */
   Status UnlinkLlmClusters(const std::vector<ClusterInfo> &clusters,

@@ -20,8 +20,8 @@ class LinkEntityManager : public CommEntityManager {
  public:
   LinkEntityManager() = default;
   ~LinkEntityManager() override = default;
-  ge::Status Initialize();
-  void Finalize();
+  ge::Status Initialize() const;
+  void Finalize() override;
   ge::Status CreateEntity(const LinkEntityInfo &entity_info, LinkEntityPtr &entity_ptr);
   ge::Status DestroyEntity(uint64_t peer_cluster_id);
   EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id) override;

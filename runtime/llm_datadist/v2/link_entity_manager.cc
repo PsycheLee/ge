@@ -80,7 +80,7 @@ EntityPtr LinkEntityManager::GetEntityByRemoteClusterId(const uint64_t remote_cl
   return nullptr;
 }
 
-ge::Status LinkEntityManager::Initialize() {
+ge::Status LinkEntityManager::Initialize() const {
   return ge::SUCCESS;
 }
 
