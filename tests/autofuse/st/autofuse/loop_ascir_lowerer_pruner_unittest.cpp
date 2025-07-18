@@ -26,6 +26,7 @@
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "lowering/asc_ir_lowerer.h"
+#include "lowering/lowering_impl/lowering_impl.h"
 #include "utils/auto_fuse_config.h"
 
 using namespace std;

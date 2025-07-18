@@ -18,6 +18,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
+#include "lowering/lowering_impl/lowering_impl.h"
 
 #include <gtest/gtest.h>
 

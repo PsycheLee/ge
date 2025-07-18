@@ -22,6 +22,7 @@
 
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
+#include "lowering/lowering_impl/lowering_impl.h"
 #include "lowering/asc_ir_lowerer.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"

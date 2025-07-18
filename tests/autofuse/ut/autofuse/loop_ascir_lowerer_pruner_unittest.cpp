@@ -26,6 +26,7 @@
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "lowering/asc_ir_lowerer.h"
+#include "lowering/lowering_impl/lowering_impl.h"
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
