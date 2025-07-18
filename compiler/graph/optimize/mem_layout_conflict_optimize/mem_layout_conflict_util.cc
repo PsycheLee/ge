@@ -500,6 +500,92 @@ bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const Node *node) {
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
 }
 
+// 逆向遍历输出anchor的引用链，对每个节点执行判断函数
+// 参数：  node - 起始节点
+//        out_index - 起始输出anchor索引
+//        judge_func - 判断函数，返回true表示终止遍历
+// 返回值： true - judge_func返回true
+//         false - judge_func从未返回true
+bool MemLayoutConflictUtil::TraverseRefChainReverse(const Node *const node, int32_t out_index,
+                                                    const std::function<bool(const Node *const, int32_t)>& judge_func) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(judge_func);
+  const auto out_data_anchor = node->GetOutDataAnchor(out_index).get();
+  GE_ASSERT_NOTNULL(out_data_anchor);
+
+  std::stack<OutDataAnchor *> out_anchor_stack;
+  out_anchor_stack.push(out_data_anchor);
+
+  while (!out_anchor_stack.empty()) {
+    const auto out_anchor = out_anchor_stack.top();
+    const auto cur_node = out_anchor->GetOwnerNodeBarePtr();
+    const auto cur_out_index = out_anchor->GetIdx();
+    out_anchor_stack.pop();
+
+    // 判断当前节点
+    if (judge_func(cur_node, cur_out_index)) {
+      return true;
+    }
+
+    // 继续遍历引用链
+    int32_t reuse_in_index;
+    if (GraphUtils::IsRefFromInput(cur_node->GetOutDataAnchor(cur_out_index), reuse_in_index)) {
+      auto in_anchor = cur_node->GetInDataAnchor(reuse_in_index).get();
+      if ((in_anchor != nullptr) &&
+          (in_anchor->GetPeerOutAnchor() != nullptr) &&
+          (in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr() != nullptr)) {
+        out_anchor_stack.push(in_anchor->GetPeerOutAnchor().get());
+      }
+    }
+  }
+
+  return false;
+}
+
+// 遍历输入anchor的引用链，对每个节点执行判断函数
+// 参数：  node - 起始节点
+//        in_index - 起始输入anchor索引
+//        judge_func - 判断函数，返回true表示终止遍历
+// 返回值： true - judge_func返回true
+//         false - judge_func从未返回true
+bool MemLayoutConflictUtil::TraverseRefChain(const Node *const node, int32_t in_index,
+                                             const std::function<bool(const Node *const, int32_t)>& judge_func) {
+  GE_ASSERT_NOTNULL(node);
+  GE_ASSERT_NOTNULL(judge_func);
+  const auto in_data_anchor = node->GetInDataAnchor(in_index).get();
+  GE_ASSERT_NOTNULL(in_data_anchor);
+
+  std::stack<InDataAnchor *> in_anchor_stack;
+  in_anchor_stack.push(in_data_anchor);
+
+  while (!in_anchor_stack.empty()) {
+    const auto in_anchor = in_anchor_stack.top();
+    const auto cur_node = in_anchor->GetOwnerNodeBarePtr();
+    in_anchor_stack.pop();
+
+    // 判断当前节点
+    if (judge_func(cur_node, in_anchor->GetIdx())) {
+      return true;
+    }
+    // 继续遍历引用链
+    for (const auto out_anchor : cur_node->GetAllOutDataAnchorsPtr()) {
+      int32_t reuse_in_index;
+      if ((out_anchor == nullptr) ||
+          (!GraphUtils::IsRefFromInput(cur_node->GetOutDataAnchor(out_anchor->GetIdx()), reuse_in_index)) ||
+          (reuse_in_index != in_anchor->GetIdx())) {
+        continue;
+      }
+      for (const auto peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
+        if ((peer_in_anchor != nullptr) && (peer_in_anchor->GetOwnerNodeBarePtr() != nullptr)) {
+          in_anchor_stack.push(peer_in_anchor);
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
 /*
           a    b   c
           |___|___|
