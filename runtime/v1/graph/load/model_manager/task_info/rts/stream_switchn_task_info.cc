@@ -53,7 +53,7 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
     return FAILED;
   }
   for (int32_t i = 0; i < value.size(); ++i) {
-    GELOGD("InitStreamSwitchTaskInfo, valuePtr value[%d]: %ld.", i, value[i]);
+    GELOGD("InitStreamSwitchTaskInfo, valuePtr value[%d]: %" PRId64 ".", i, value[i]);
     value_list_.emplace_back(value[i]);
   }
   value_ptr_ = &value_list_[0U];
@@ -83,7 +83,7 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   }
 
   GE_ASSERT_SUCCESS(davinci_model->DisableZeroCopy(input_ptr_));
-  GELOGI("StreamSwitchNTaskInfo %s Init Success, inputSize:%u, elementSize:%d, trueStreamID:%ld, "
+  GELOGI("StreamSwitchNTaskInfo %s Init Success, inputSize:%u, elementSize:%d, trueStreamID:%" PRId64 ", "
          "logic stream id: %u, stream:%u.",
          op_desc->GetNamePtr(), input_size_, element_size_, op_desc->GetStreamId(), task_def.stream_id(), stream_);
 

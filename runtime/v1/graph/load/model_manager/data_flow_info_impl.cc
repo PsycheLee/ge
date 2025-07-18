@@ -187,8 +187,8 @@ void DataFlowInfoUtils::InitMsgInfoByDataFlowInfo(ExchangeService::MsgInfo &msg_
       msg_info.trans_id = user_assign_trans_id;
       msg_info.data_flag |= kCustomTransIdFlagBit;
     } else {
-      GELOGW("cannot assign transaction id=%lu as no contains_n-mapping node or exception_catch not set, ignore it",
-             user_assign_trans_id);
+      GELOGW("cannot assign transaction id=%" PRIu64 " as no contains_n-mapping node or exception_catch not set, "
+        "ignore it", user_assign_trans_id);
     }
   }
 }

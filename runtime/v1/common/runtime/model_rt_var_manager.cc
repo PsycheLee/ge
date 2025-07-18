@@ -39,8 +39,8 @@ ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logi
         var_manager->Init(static_cast<int32_t>(ge::SessionVersion::ClOUD_VERSION), session_id_, device_id, 0U));
     var_manager->SetVarMemLogicBase(logic_var_base);
     var_manager->SetVarMemMaxSize(total_var_size);
-    GELOGI("Reinit var manager in session:[%lu], logic_base:[%lu], total_size:[%ld].", session_id_, logic_var_base,
-           total_var_size);
+    GELOGI("Reinit var manager in session:[%" PRIu64 "], logic_base:[%" PRIu64 "], total_size:[%" PRId64 "].",
+      session_id_, logic_var_base, total_var_size);
   }
   if (!var_manager->HasMemoryManager()) {
     var_manager->SetMemManager(&ge::MemManager::Instance());
@@ -58,7 +58,7 @@ ge::Status ModelRtVarManager::Init(const uint64_t device_id, const uint64_t logi
   auto var_mem_base = ge::PtrToValue(var_manager->GetVarMemoryBase(RT_MEMORY_HBM, device_id));
   if ((total_var_size > 0) && (var_mem_base == 0UL)) {
     GE_ASSERT_SUCCESS(var_manager->MallocVarMemory(static_cast<uint64_t>(total_var_size), device_id),
-                      "[Malloc][VarMemory] failed, total_size:%ld", total_var_size);
+                      "[Malloc][VarMemory] failed, total_size:%" PRId64, total_var_size);
   }
   return ge::SUCCESS;
 }
@@ -76,7 +76,7 @@ ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodeP
     const auto &var_desc = op_desc->GetOutputDesc(0U);
     if (!var_manager->IsVarExist(op_desc->GetName(), var_desc)) {
       GE_ASSERT_SUCCESS(var_manager->RestoreVarMem(op_desc->GetName(), op_desc, var_desc, RT_MEMORY_HBM),
-                        "Failed to restore var [%s] to var_manager, session:[%lu].", op_desc->GetNamePtr(),
+                        "Failed to restore var [%s] to var_manager, session:[%" PRIu64 "].", op_desc->GetNamePtr(),
                         session_id_);
       var_manager->SetAllocatedGraphId(node->GetName(), graph_id);
       GELOGD("Variable [%s] has been recovered by graph_id [%u].", op_desc->GetName().c_str(), graph_id);
@@ -95,8 +95,8 @@ ge::Status ModelRtVarManager::RestoreDeviceVariables(const std::vector<ge::NodeP
     (void)ge::TensorUtils::GetSize(var_desc, tensor_size);
     GE_ASSERT_TRUE(tensor_size > 0);
     var_info.var_size = static_cast<uint64_t>(tensor_size);
-    GELOGD("Variable [%s] has been collected in session [%u], addr:[%lx], size:[%ld]", op_desc->GetNamePtr(),
-           session_id_, var_info.var_addr, var_info.var_size);
+    GELOGD("Variable [%s] has been collected in session [%u], addr:[%" PRIx64 "], size:[%" PRId64 "]",
+      op_desc->GetNamePtr(), session_id_, var_info.var_addr, var_info.var_size);
   }
   return ge::SUCCESS;
 }

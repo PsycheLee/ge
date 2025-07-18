@@ -80,14 +80,6 @@ struct FixedFeatureMemory {
 
   Status UnSerializeModel(const ModelBufferData &model_buff) override;
 
-  std::string GetLogicDeviceId() const override;
-
-  Status SetLogicDeviceId(const std::string &logic_device_id) override;
-
-  std::string GetRedundantLogicDeviceId() const override;
-
-  Status SetRedundantLogicDeviceId(const std::string &logic_device_id) override;
-
   void SetWeightSize(const int64_t weight_size) { total_weight_size_ = weight_size; }
   int64_t GetWeightSize() const { return total_weight_size_; }
 
@@ -162,10 +154,6 @@ struct FixedFeatureMemory {
   std::shared_ptr<GeRootModel> Fork();
 
  private:
-  Status SetLogicDeviceId(const std::string &logic_device_id, bool is_redundant);
-
-  std::string GetLogicDeviceId(bool is_redundant) const;
-
   Status CheckAndSetSpaceRegistry();
   Status CheckAndSetOpMasterDevice();
 

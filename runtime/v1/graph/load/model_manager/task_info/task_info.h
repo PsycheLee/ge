@@ -64,13 +64,13 @@ struct MemInfo {
       return nullptr;
     }
     GE_CHK_STATUS_EXEC(CheckInt64SubOverflow(offset, logic_memory_base), return nullptr,
-        "[Get][Memory] failed,Out of range, total size:%ld, offset:%ld, logic_memory_base:%ld.", memory_size,
-        offset, logic_memory_base);
+        "[Get][Memory] failed,Out of range, total size:%" PRId64 ", offset:%" PRId64 ", logic_memory_base:%" PRId64 ".",
+        memory_size, offset, logic_memory_base);
     const int64_t real_offset = offset - logic_memory_base;
 
     GE_CHK_STATUS_EXEC(CheckInt64AddOverflow(real_offset, bytes), return nullptr,
-                       "[Get][Memory] failed,Out of range, total size:%ld, offset:%ld, bytes:%ld.", memory_size,
-                       real_offset, bytes);
+                       "[Get][Memory] failed,Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:%" PRId64 ".",
+                       memory_size, real_offset, bytes);
 
     if ((real_offset + bytes) <= memory_size) {
       return ValueToPtr(PtrToValue(memory_base) + static_cast<uint64_t>(real_offset));
@@ -78,7 +78,8 @@ struct MemInfo {
 
     REPORT_INNER_ERROR("E19999", "Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:"
 		       "%" PRId64 ".", memory_size, real_offset, bytes);
-    GELOGE(OUT_OF_MEMORY, "Out of range, total size:%ld, offset:%ld, bytes:%ld.", memory_size, real_offset, bytes);
+    GELOGE(OUT_OF_MEMORY, "Out of range, total size:%" PRId64 ", offset:%" PRId64 ", bytes:%" PRId64 ".",
+      memory_size, real_offset, bytes);
     return nullptr;
   }
 };
@@ -126,11 +127,11 @@ struct RuntimeParam {
     if ((it != sorted_memory_infos.end()) && (logic_offset >= it->logic_memory_base)
         && (logic_offset < (it->logic_memory_base + it->memory_size))) {
       memory_addr = static_cast<void *>(it->memory_base + (logic_offset - it->logic_memory_base));
-      GELOGI("logic_offset:%ld, logic_memory_base:%ld, memory_base:%p, memory_addr:%p",
+      GELOGI("logic_offset:%" PRId64 ", logic_memory_base:%" PRId64 ", memory_base:%p, memory_addr:%p",
              logic_offset, it->logic_memory_base, it->memory_base, memory_addr);
     } else {
       memory_addr = ValueToPtr(mem_base + static_cast<uint64_t>(logic_offset));
-      GELOGI("logic_offset:%ld, memory_base0x:%lx, memory_addr:%p", logic_offset, mem_base, memory_addr);
+      GELOGI("logic_offset:%" PRId64 ", memory_base0x:%" PRIx64 ", memory_addr:%p", logic_offset, mem_base, memory_addr);
     }
     return memory_addr;
   }

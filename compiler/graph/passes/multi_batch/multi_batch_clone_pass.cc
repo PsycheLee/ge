@@ -119,6 +119,7 @@ Status MultiBatchClonePass::Run(ComputeGraphPtr graph) {
                   GELOGE(OUT_OF_MEMORY, "[New][ComputeGraph] failed"); return OUT_OF_MEMORY);
   (void)AttrUtils::SetStr(branch, ATTR_NAME_SESSION_GRAPH_ID, session_graph_id_);
   branch->SetGraphID(graph->GetGraphID());
+  branch->SetSessionID(session_id_);
 
   graph->InValid();  // Will modify, need topological again.
   graph->Swap(*branch);

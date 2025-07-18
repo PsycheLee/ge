@@ -50,8 +50,8 @@ Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const Davi
     resource_type_list->push_back(stream_type);
     GE_ASSERT_TRUE(op_desc->SetExtAttr(kResourceTypes, resource_type_list));
     GE_ASSERT_EQ(rt_resource_list->size(), resource_type_list->size());
-    GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %ld successfully.", op_desc->GetNamePtr(),
-           op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
+    GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %" PRId64 " successfully.",
+      op_desc->GetNamePtr(), op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
   }
   GELOGI("start to to call op %s %s hidden func", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(hi_type);

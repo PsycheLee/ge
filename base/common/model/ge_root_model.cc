@@ -92,63 +92,6 @@ Status GeRootModel::UnSerializeModel(const ModelBufferData &model_buff) {
   return SUCCESS;
 }
 
-std::string GeRootModel::GetLogicDeviceId() const {
-  return GetLogicDeviceId(false);
-}
-
-std::string GeRootModel::GetRedundantLogicDeviceId() const {
-  return GetLogicDeviceId(true);
-}
-
-std::string GeRootModel::GetLogicDeviceId(bool is_redundant) const {
-  std::string logical_device_id;
-  const auto &root_graph = GetRootGraph();
-  if (root_graph != nullptr) {
-    const auto &it = subgraph_instance_name_to_model_.find(root_graph->GetName());
-    if (it != subgraph_instance_name_to_model_.cend()) {
-      const auto &root_model = it->second;
-      const auto attr_name = is_redundant ? ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID : ATTR_NAME_DEPLOY_DEVICE_ID;
-      if (AttrUtils::GetStr(root_model, attr_name, logical_device_id)) {
-        GELOGI("Model[%s] has logical device = %s, redundant flag = %d.",
-               root_model->GetName().c_str(), logical_device_id.c_str(), static_cast<int32_t>(is_redundant));
-      }
-    }
-  }
-  return logical_device_id;
-}
-
-Status GeRootModel::SetLogicDeviceId(const std::string &logic_device_id) {
-  return SetLogicDeviceId(logic_device_id, false);
-}
-
-Status GeRootModel::SetRedundantLogicDeviceId(const std::string &logic_device_id) {
-  return SetLogicDeviceId(logic_device_id, true);
-}
-
-Status GeRootModel::SetLogicDeviceId(const std::string &logic_device_id, bool is_redundant) {
-  const auto &root_graph = GetRootGraph();
-  GE_CHECK_NOTNULL(root_graph);
-  const auto &it = subgraph_instance_name_to_model_.find(root_graph->GetName());
-  GeModelPtr ge_model;
-  if (it == subgraph_instance_name_to_model_.end()) {
-    GELOGD("submodel root model not found, root_graph name = %s", root_graph->GetName().c_str());
-    ge_model = MakeShared<GeModel>();
-    GE_CHECK_NOTNULL(ge_model);
-    ge_model->SetGraph(root_graph);
-    (void)subgraph_instance_name_to_model_.emplace(root_graph->GetName(), ge_model);
-  } else {
-    GE_CHECK_NOTNULL(it->second);
-    ge_model = it->second;
-  }
-  const auto attr_name = is_redundant ? ATTR_NAME_REDUNDANT_DEPLOY_DEVICE_ID : ATTR_NAME_DEPLOY_DEVICE_ID;
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::SetStr(*ge_model, attr_name, logic_device_id),
-                         FAILED,
-                         "Failed to set attribute: %s", attr_name.c_str());
-  GELOGI("Model[%s] set logical device = %s, redundant flag = %d.",
-         GetModelName().c_str(), logic_device_id.c_str(), static_cast<int32_t>(is_redundant));
-  return SUCCESS;
-}
-
 const uint8_t *GeRootModel::GetOpSoStoreData() const { return op_so_store_.Data(); }
 
 size_t GeRootModel::GetOpStoreDataSize() const { return op_so_store_.DataSize(); }

@@ -118,8 +118,8 @@ uint8_t *ActiveMemoryAllocator::MallocMemory(const std::string &purpose, Logical
     GELOGI("%s", logical_memory.ToString().c_str());
   }
 
-  GELOGI("ActiveMemoryAllocator::MallocMemory device_id = %u, size = %lu used_count = %zu.", device_id, memory_size,
-         used_count_);
+  GELOGI("ActiveMemoryAllocator::MallocMemory device_id = %u, size = %" PRIu64 " used_count = %zu.",
+    device_id, memory_size, used_count_);
   return all_success ? logical_memorys[0].active_addr : nullptr;
 }
 
@@ -757,7 +757,7 @@ Status ExpandableActiveMemoryAllocatorImp::MallocPhysicalMemory(const std::strin
       }
       // 连续可用内存块加回收的内存块已经满足申请内存大小直接退出，否则会多分一块内存
       if (((recycle_count > 0U) && (pa_list_.size() == new_va_count)) || (index < static_cast<int64_t>(index_begin))) {
-        HP_LOGD("recycle_count:%zu pa_list_size:%zu new_va_count%:zu index:%ld index_begin:%zu", recycle_count,
+        HP_LOGD("recycle_count:%zu pa_list_size:%zu new_va_count%:zu index:%" PRId64 " index_begin:%zu", recycle_count,
                 pa_list_.size(), new_va_count, index, index_begin);
         break;
       }

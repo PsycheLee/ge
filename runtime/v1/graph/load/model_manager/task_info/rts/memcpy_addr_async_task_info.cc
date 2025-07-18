@@ -40,7 +40,7 @@ Status MemcpyAddrAsyncTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def,
   GE_ASSERT_GRAPH_SUCCESS(format_.GetArgsSize(op_desc_, args_size_));
   pls_ = (rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, args_size_ + kAlignment) & RT_MEMORY_TS) != 0 ?
          ArgsPlacement::kArgsPlacementTs : ArgsPlacement::kArgsPlacementHbm;
-  GELOGI("size: %zu (with extra %zu alignment addend), placement: %d, dst_max: %lu, count: %lu, kind: %d",
+  GELOGI("size: %zu (with extra %zu alignment addend), placement: %d, dst_max: %" PRIu64 ", count: %" PRIu64 ", kind: %d",
          args_size_, kAlignment, static_cast<int32_t>(pls_), dst_max_, count_, static_cast<int32_t>(kind_));
 
   uint8_t *src = nullptr;
@@ -138,7 +138,7 @@ Status MemcpyAddrAsyncTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefr
 
 Status MemcpyAddrAsyncTaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(op_desc_);
-  GELOGI("MemcpyAddrAsyncTaskInfo Distribute Start, op %s, dst_max:%lu, count:%lu, kind:%u",
+  GELOGI("MemcpyAddrAsyncTaskInfo Distribute Start, op %s, dst_max:%" PRIu64 ", count:%" PRIu64 ", kind:%u",
          op_desc_->GetName().c_str(), dst_max_, count_, kind_);
   SetTaskTag(op_desc_->GetName().c_str());
 
@@ -146,7 +146,7 @@ Status MemcpyAddrAsyncTaskInfo::Distribute() {
                                        stream_, qosCfg_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpyAsyncWithCfg failed, size:%" PRIu64 ",ret:%d", dst_max_, rt_ret);
-    GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%lu, ret:%d", dst_max_, rt_ret);
+    GELOGE(RT_FAILED, "[Call][rtMemcpyAsyncWithCfg] failed, size:%" PRIu64 ", ret:%d", dst_max_, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   GE_CHK_RT_RET(rtMemcpy(host_args_aligned_, args_size_, ValueToPtr(device_args_aligned_), args_size_,
@@ -161,13 +161,13 @@ Status MemcpyAddrAsyncTaskInfo::Distribute() {
       } else {
         *reinterpret_cast<uint64_t *>(host_addr) = u64;
       }
-      GELOGI("Write custom value[%lu] to host_addr[%p]", u64, host_addr);
+      GELOGI("Write custom value[%" PRIu64 "] to host_addr[%p]", u64, host_addr);
     }
     GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(op_desc_, iter, host_addr));
   }
 
-  GELOGI("MemcpyAddrAsyncTaskInfo Distribute Success, op %s, dst_max:%lu, count:%lu, kind:%us, stream: %p.",
-         op_desc_->GetNamePtr(), dst_max_, count_, kind_, stream_);
+  GELOGI("MemcpyAddrAsyncTaskInfo Distribute Success, op %s, dst_max:%" PRIu64 ", count:%" PRIu64
+    ", kind:%us, stream: %p.", op_desc_->GetNamePtr(), dst_max_, count_, kind_, stream_);
 
   is_support_redistribute_ = true;
 

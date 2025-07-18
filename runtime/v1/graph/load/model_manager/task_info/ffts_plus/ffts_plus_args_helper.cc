@@ -18,7 +18,8 @@ constexpr size_t kDescBufAlignedBytes = 128UL;
 namespace ge {
 
 void FftsPlusArgsHelper::AppendAbsoluteAddrs(const uint64_t rt_addr, const std::string &addr_type) {
-  GELOGD("AppendAbsoluteAddrs addr_type:[%s] ctx_op:[%s] ctx_id:[%d] idx:[%zu], logic_addr:[%lx] mem_type:[%lx]",
+  GELOGD("AppendAbsoluteAddrs addr_type:[%s] ctx_op:[%s] ctx_id:[%d] idx:[%zu], "
+         "logic_addr:[%" PRIx64 "] mem_type:[%" PRIx64 "]",
          addr_type.c_str(), ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, io_addrs_.size(), rt_addr,
          kAbsoluteMemType);
   io_addrs_.push_back(rt_addr);
@@ -35,7 +36,7 @@ void FftsPlusArgsHelper::AppendIoAddrs(const uint64_t logic_addr) {
       logic_addr_to_push = PtrToValue(mem_addr);
     }
   }
-  GELOGD("AppendIoAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], logic_addr:[%lx] iow_mem_type:[%lx]",
+  GELOGD("AppendIoAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], logic_addr:[%" PRIx64 "] iow_mem_type:[%" PRIx64 "]",
          ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, io_addrs_.size(), logic_addr_to_push, mem_type);
   io_addrs_.push_back(logic_addr_to_push);
   io_mem_types_.push_back(mem_type);
@@ -43,7 +44,7 @@ void FftsPlusArgsHelper::AppendIoAddrs(const uint64_t logic_addr) {
 }
 
 void FftsPlusArgsHelper::AppendRtIoAddrs(const uint64_t rt_addr, const uint64_t mem_type) {
-  GELOGD("AppendRtIoAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], rt_addr:[%lx] iow_mem_type:[%lx]",
+  GELOGD("AppendRtIoAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], rt_addr:[%" PRIx64 "] iow_mem_type:[%" PRIx64 "]",
          ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, io_addrs_.size(), rt_addr, mem_type);
   io_addrs_.push_back(rt_addr);
   io_mem_types_.push_back(mem_type);
@@ -52,7 +53,7 @@ void FftsPlusArgsHelper::AppendRtIoAddrs(const uint64_t rt_addr, const uint64_t 
 
 void FftsPlusArgsHelper::AppendCtxLevel1Addrs(const uint64_t logic_addr, const uint64_t iow_mem_type,
                                               const CtxAddrInfo &ctx_addr_info) {
-  GELOGD("AppendCtxLevel1Addrs ctx_op:[%s] ctx_id:[%d], idx:[%zu], addr:[%lx] iow_mem_type:[%lx]",
+  GELOGD("AppendCtxLevel1Addrs ctx_op:[%s] ctx_id:[%d], idx:[%zu], addr:[%" PRIx64 "] iow_mem_type:[%" PRIx64 "]",
          ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, level1_logic_heads_.size(), logic_addr, iow_mem_type);
   level1_logic_heads_.push_back(logic_addr);
   level1_mem_types_.push_back(iow_mem_type);
@@ -62,7 +63,7 @@ void FftsPlusArgsHelper::AppendCtxLevel1Addrs(const uint64_t logic_addr, const u
 Status FftsPlusArgsHelper::AppendAicpuAddrs(const uint64_t rt_addr, const uint64_t io_mem_type,
                                             const size_t relevant_offset) {
   // thread offset for auto thread mode, default is 0.
-  GELOGD("AppendAicpuAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], rt_addr:[%lx] iow_mem_type:[%lx]",
+  GELOGD("AppendAicpuAddrs ctx_op:[%s] ctx_id:[%d] idx:[%zu], rt_addr:[%" PRIx64 "] iow_mem_type:[%" PRIx64 "]",
          ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, aicpu_logic_heads_.size(), rt_addr, io_mem_type);
   aicpu_logic_heads_.push_back(rt_addr);
   aicpu_logic_heads_mem_types_.push_back(io_mem_type);
@@ -91,7 +92,7 @@ Status FftsPlusArgsHelper::UpdateIoAddrByIndex(const size_t index, const uint64_
     "ctx_op:[%s] ctx_id:[%d] idx:[%zu] is greater than io addr size:[%zu] or io mem size:[%zu]",
     ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, index, io_addrs_.size(), io_mem_types_.size());
   io_addrs_[index] = rt_addr;
-  GELOGD("UpdateIoAddrByIndex ctx_op:[%s] ctx_id:[%d] idx:[%zu], logic_addr:[%lx] mem_type:[%lx]",
+  GELOGD("UpdateIoAddrByIndex ctx_op:[%s] ctx_id:[%d] idx:[%zu], logic_addr:[%" PRIx64 "] mem_type:[%" PRIx64 "]",
          ctx_info_.ctx_op->GetNamePtr(), ctx_info_.ctx_id, index, io_addrs_[index], io_mem_types_[index]);
   return SUCCESS;
 }
@@ -148,8 +149,8 @@ Status FftsPlusArgsHelper::InitRuntimeAddr(DavinciModel *davinci_model) {
   const size_t aicpu_logic_heads_size = aicpu_logic_heads_.size();
   GE_ASSERT_SUCCESS(PlanUpdaterArgslayOut(davinci_model));
   GELOGI(
-      "Op %s is ready for copy to addr %p, addr_size=%lu, len=%lu, aicaiv_addr_size=%zu, level1_addr_size=%zu, "
-      "ascend_aicpu_addr_size=%zu.",
+      "Op %s is ready for copy to addr %p, addr_size=%" PRIu64 ", len=%" PRIu64 ", aicaiv_addr_size=%zu, "
+      "level1_addr_size=%zu, ascend_aicpu_addr_size=%zu.",
       op_desc_->GetNamePtr(), args_dev_, args_size_, addr_size, aicaiv_addr_size_, level1_addr_size_,
       aicpu_logic_heads_size);
   return SUCCESS;
@@ -182,7 +183,7 @@ bool FftsPlusArgsHelper::CheckAndGetArgsFormats(int64_t op_id, ArgsFormatHolder 
 }
 
 void FftsPlusArgsHelper::SaveOffsetPairs(const uint64_t cust_offset, const uint64_t relevant_offset) {
-  GELOGD("Save cust_offset [%lu] to relevant offset:[%lu]", cust_offset, relevant_offset);
+  GELOGD("Save cust_offset [%" PRIu64 "] to relevant offset:[%" PRIu64 "]", cust_offset, relevant_offset);
   cust_to_relevant_offset_[cust_offset] = relevant_offset;
 }
 

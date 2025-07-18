@@ -55,7 +55,7 @@ void DataFlowExceptionHandler::Process() {
 }
 
 Status DataFlowExceptionHandler::NotifyException(const domi::DataFlowException &data_flow_exception) {
-  GELOGI("receive exception, trans_id=%lu, scope=%s, exception_code=%d, user_context_id=%lu",
+  GELOGI("receive exception, trans_id=%" PRIu64 ", scope=%s, exception_code=%d, user_context_id=%" PRIu64,
          data_flow_exception.trans_id(), data_flow_exception.scope().c_str(), data_flow_exception.exception_code(),
          data_flow_exception.user_context_id());
   GE_CHK_BOOL_RET_STATUS(process_queue_.Push(data_flow_exception), INTERNAL_ERROR,
@@ -72,12 +72,13 @@ void DataFlowExceptionHandler::ProcessException(const domi::DataFlowException &d
   {
     std::lock_guard<std::mutex> guard(mt_for_all_exception_);
     if (all_exceptions_.find({trans_id, scope}) != all_exceptions_.cend()) {
-      GELOGI("receive repeat exception, trans_id=%lu, scope=%s", trans_id, scope.c_str());
+      GELOGI("receive repeat exception, trans_id=%" PRIu64 ", scope=%s", trans_id, scope.c_str());
       return;
     }
     if (all_exceptions_.size() >= kMaxExceptionCacheNum) {
       auto &expired = all_exceptions_.cbegin()->second;
-      GELOGI("over max, expire the oldest exception, trans_id=%lu, scope=%s, exception_code=%d, user_context_id=%lu.",
+      GELOGI("over max, expire the oldest exception, trans_id=%" PRIu64 ", scope=%s, "
+             "exception_code=%d, user_context_id=%" PRIu64 ".",
              expired.trans_id(), expired.scope().c_str(), expired.exception_code(), expired.user_context_id());
       NotifyModelIO(expired, kExceptionTypeExpired);
       NotifyExecutor(expired, kExceptionTypeExpired);
@@ -85,7 +86,7 @@ void DataFlowExceptionHandler::ProcessException(const domi::DataFlowException &d
     }
     all_exceptions_[{trans_id, scope}] = data_flow_exception;
   }
-  GELOGI("notify exception, trans_id=%lu, scope=%s, exception_code=%d, user_context_id=%lu.",
+  GELOGI("notify exception, trans_id=%" PRIu64 ", scope=%s, exception_code=%d, user_context_id=%" PRIu64 ".",
          data_flow_exception.trans_id(), data_flow_exception.scope().c_str(), data_flow_exception.exception_code(),
          data_flow_exception.user_context_id());
   NotifyModelIO(data_flow_exception, kExceptionTypeOccured);
@@ -111,7 +112,7 @@ bool DataFlowExceptionHandler::TakeWaitModelIoException(DataFlowInfo &info) {
     std::lock_guard<std::mutex> guard(mt_for_all_exception_);
     auto find_ret = all_exceptions_.find({trans_id, kModelIOExceptionScope});
     if (find_ret == all_exceptions_.cend()) {
-      GELOGW("model io exception can't found, trans_id=%lu", trans_id);
+      GELOGW("model io exception can't found, trans_id=%" PRIu64, trans_id);
       return false;
     }
     const auto &exception_info = find_ret->second;
@@ -128,7 +129,7 @@ bool DataFlowExceptionHandler::TakeWaitModelIoException(DataFlowInfo &info) {
     if (exception_context_len >= kMaxUserDataSize) {
       (void)info.SetUserData(exception_context_buf, kMaxUserDataSize);
     }
-    GELOGI("find model io exception, trans_id=%lu, exception_code=%d, user_context_id=%lu.", trans_id,
+    GELOGI("find model io exception, trans_id=%" PRIu64 ", exception_code=%d, user_context_id=%" PRIu64 ".", trans_id,
            exception_info.exception_code(), exception_info.user_context_id());
   }
   return true;

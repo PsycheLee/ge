@@ -181,7 +181,7 @@ bool IsDynamicImageSizeMatchModel(const uint64_t image_height, const uint64_t im
   }
   REPORT_INNER_ERROR("E19999", "Dynamic resolution (%" PRIu64 ",%" PRIu64 ") can not match the gear of model.",
                      image_height, image_width);
-  GELOGE(ge::FAILED, "[Check][Param]Dynamic resolution (%lu,%lu) can not match the gear of model.",
+  GELOGE(ge::FAILED, "[Check][Param]Dynamic resolution (%" PRIu64 ",%" PRIu64 ") can not match the gear of model.",
          image_height, image_width);
   return false;
 }
@@ -377,7 +377,8 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
     REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is less than ["
 		       "%" PRIu64 "], check invalid, model id:%u", length, size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-           "[Check][Param] Dynamic input size [%lu] is less than [%lu], model id:%u", length, size, model_id);
+           "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
+           length, size, model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
   }
   if (length >= sizeof(uint64_t)) {
@@ -411,7 +412,8 @@ Status GeExecutor::SetDynamicBatchSize(const uint32_t model_id, void *const dyna
   const rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &batch_size, size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy, size:%" PRIu64 " ret:%d", length, rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic batch input data failed! size:%lu ret:%d", length, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic batch input data failed! size:%" PRIu64 " ret:%d",
+      length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -431,7 +433,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
     REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], "
 		       "check invalid, model id:%u", length, dynamic_input_size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-           "[Check][Param] Dynamic input size [%lu] is less than [%lu], model id:%u",
+           "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
            length, dynamic_input_size, model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
   }
@@ -453,7 +455,7 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   if (!IsDynamicImageSizeMatchModel(image_height, image_width, batch_info)) {
     GELOGE(ACL_ERROR_GE_DYNAMIC_BATCH_SIZE_INVALID,
            "[Check][Param] The current dynamic input does not match the gear of the model, "
-           "image_height:%lu, image_width:%lu.", image_height, image_width);
+           "image_height:%" PRIu64 ", image_width:%" PRIu64 ".", image_height, image_width);
     return ACL_ERROR_GE_DYNAMIC_BATCH_SIZE_INVALID;
   }
 
@@ -470,8 +472,8 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       size, rt_ret, model_id);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d, model id:%u",
-           size, rt_ret, model_id);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", "
+      "ret:%d, model id:%u", size, rt_ret, model_id);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
@@ -482,8 +484,8 @@ Status GeExecutor::SetDynamicImageSize(const uint32_t model_id, void *const dyna
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed! size:%" PRIu64 ", ret:%d, model id:%u",
                       remain_size, rt_ret, model_id);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d, model id:%u",
-           remain_size, rt_ret, model_id);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", "
+      "ret:%d, model id:%u", remain_size, rt_ret, model_id);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   return SUCCESS;
@@ -533,7 +535,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
     REPORT_INNER_ERROR("E19999", "input dynamic size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
                        length, dynamic_input_size, model_id);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-           "[Check][Param] Dynamic input size [%lu] is less than [%lu], model id:%u",
+           "[Check][Param] Dynamic input size [%" PRIu64 "] is less than [%" PRIu64 "], model id:%u",
            length, dynamic_input_size, model_id);
     return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
   }
@@ -548,7 +550,7 @@ Status GeExecutor::SetDynamicDims(const uint32_t model_id, void *const dynamic_i
                       length - (size * i), &cur_dynamic_dims[i], size, RT_MEMCPY_HOST_TO_DEVICE);
     if (rt_ret != RT_ERROR_NONE) {
       REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", (length - (size * i)), rt_ret);
-      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%lu, ret:%d",
+      GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy dynamic resolution input data failed! size:%" PRIu64 ", ret:%d",
              (length - (size * i)), rt_ret);
       return RT_ERROR_TO_GE_STATUS(rt_ret);
     }
@@ -588,7 +590,7 @@ Status GeExecutor::GetCurDynamicDims(const uint32_t model_id, const std::vector<
     REPORT_INNER_ERROR("E19999", "Dynamic input size [%" PRIu64 "] is not equal with all data dims size [%" PRIu64 "]!",
                        static_cast<uint64_t>(dynamic_dims.size()), static_cast<uint64_t>(all_data_dims.size()));
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-           "[Check][Param] Dynamic input size [%lu] is not equal with all data dims size [%lu]!",
+           "[Check][Param] Dynamic input size [%" PRIu64 "] is not equal with all data dims size [%" PRIu64 "]!",
            dynamic_dims.size(), all_data_dims.size());
     return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
   }
@@ -600,7 +602,7 @@ Status GeExecutor::GetCurDynamicDims(const uint32_t model_id, const std::vector<
         REPORT_INNER_ERROR("E19999", "Static dims should be same, index:%zu value:%" PRIu64 " should be %" PRId64 "",
                            i, dynamic_dims[i], all_data_dims[i]);
         GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-               "[Check][Param] Static dims should be same, index:%zu value:%lu should be %ld",
+               "[Check][Param] Static dims should be same, index:%zu value:%" PRIu64 " should be %" PRId64,
                i, dynamic_dims[i], all_data_dims[i]);
         return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
       }
@@ -643,13 +645,13 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
   const uint64_t batch_num = aipp_batch_para.size();
   constexpr uint64_t real_aippParms_size = sizeof(kAippDynamicPara) - sizeof(kAippDynamicBatchPara);
   const uint64_t struct_len = (batch_num * sizeof(kAippDynamicBatchPara)) + real_aippParms_size;
-  GELOGI("Get acl input dynamic aipp data, model_id is %u, length is %lu, batch num is %lu, struct_len is %lu",
-         model_id, length, batch_num, struct_len);
+  GELOGI("Get acl input dynamic aipp data, model_id is %u, length is %" PRIu64 ", batch num is %" PRIu64 ", "
+    "struct_len is %" PRIu64, model_id, length, batch_num, struct_len);
   if (struct_len > length) {
     REPORT_INNER_ERROR("E19999", "input dynamic aipp param len:%" PRIu64 " is larger than aipp_data size:%" PRIu64 "",
                        struct_len, length);
     GELOGE(ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID,
-           "[Check][Param] input dynamic aipp param len [%lu] is larger than aipp_data size [%lu]",
+           "[Check][Param] input dynamic aipp param len [%" PRIu64 "] is larger than aipp_data size [%" PRIu64 "]",
            struct_len, length);
     return ACL_ERROR_GE_DYNAMIC_INPUT_LENGTH_INVALID;
   }
@@ -657,7 +659,7 @@ Status GeExecutor::SetDynamicAippData(const uint32_t model_id, void *const dynam
   rtError_t rt_ret = rtMemcpy(dynamic_input_addr, length, &aipp_parms, real_aippParms_size, RT_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d", length, rt_ret);
-    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy aipp_parms failed! size:%lu, ret:%d", length, rt_ret);
+    GELOGE(RT_FAILED, "[Call][RtMemcpy] memcpy aipp_parms failed! size:%" PRIu64 ", ret:%d", length, rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
   const uint64_t remain_len = length - real_aippParms_size;

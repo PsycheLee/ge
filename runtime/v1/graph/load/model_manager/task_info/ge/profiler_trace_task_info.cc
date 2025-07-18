@@ -42,11 +42,12 @@ Status ProfilerTraceTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
 }
 
 Status ProfilerTraceTaskInfo::Distribute() {
-  GELOGI("ProfilerTraceTaskInfo Distribute Start. logid = %lu. notify = %d.", log_id_, static_cast<int32_t>(notify_));
+  GELOGI("ProfilerTraceTaskInfo Distribute Start. logid = %" PRIu64 ". notify = %d.",
+    log_id_, static_cast<int32_t>(notify_));
   is_support_redistribute_ = true;
   if (((log_id_ > kProfilingMaxLogid) && (log_id_ < kProfilingArStartLogid)) ||
     (log_id_ > kProfilingArMaxLogid)) {
-    GELOGD("ProfilerTraceTaskInfo logid:%lu is out of range.", log_id_);
+    GELOGD("ProfilerTraceTaskInfo logid:%" PRIu64 " is out of range.", log_id_);
     return SUCCESS;
   }
   if ((davinci_model_ != nullptr) && (!davinci_model_->CheckModelNoInputAndOutput())) {

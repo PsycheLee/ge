@@ -37,7 +37,8 @@ Status CmoTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
   uint8_t *source_mem_addr = nullptr;
   if (ModelUtils::GetRtAddress(rts_param, static_cast<uintptr_t>(cmo_task_def.source_addr()),
                                source_mem_addr) != SUCCESS) {
-    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress]failed, logic write addr base is 0x%lx.", cmo_task_def.source_addr());
+    GELOGE(INTERNAL_ERROR, "[Check][GetRtAddress]failed, logic write addr base is 0x%" PRIx64 ".",
+      cmo_task_def.source_addr());
     return INTERNAL_ERROR;
   }
   cmo_task_info_.sourceAddr = PtrToValue(source_mem_addr);

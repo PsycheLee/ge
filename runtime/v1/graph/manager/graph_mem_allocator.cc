@@ -67,13 +67,13 @@ uint8_t *MemoryAllocator::MallocMemory(const std::string &purpose, const size_t 
   if (memory_addr == nullptr) {
     REPORT_CALL_ERROR("E19999", "Call rtMalloc fail, purpose:%s, size:%zu, device_id:%u",
                       purpose.c_str(), memory_size, device_id);
-    GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, device_id = %u, size= %lu",
+    GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, device_id = %u, size= %" PRIu64,
            device_id, memory_size);
 
     return static_cast<uint8_t *>(memory_addr);
   }
 
-  GELOGI("MemoryAllocator::MallocMemory device_id = %u, size= %lu.", device_id, memory_size);
+  GELOGI("MemoryAllocator::MallocMemory device_id = %u, size= %" PRIu64 ".", device_id, memory_size);
   GE_PRINT_DYNAMIC_MEMORY(rtMalloc, ToMallocMemInfo(purpose, memory_addr, device_id, GE_MODULE_NAME_U16).c_str(),
                           memory_size);
   return static_cast<uint8_t *>(memory_addr);
@@ -122,7 +122,7 @@ uint8_t *MemoryAllocator::MallocMemory(const std::string &purpose, const std::st
   if (memory_addr == nullptr) {
     REPORT_CALL_ERROR("E19999", "Malloc Memory fail, purpose:%s, memory_key:%s, memory_size:%zu, device_id:%u",
                       purpose.c_str(), memory_key.c_str(), memory_size, device_id);
-    GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, memory_key[%s], size = %lu, device_id:%u.",
+    GELOGE(ge::INTERNAL_ERROR, "[Malloc][Memory] failed, memory_key[%s], size = %" PRIu64 ", device_id:%u.",
            memory_key.c_str(), memory_size, device_id);
     return nullptr;
   }

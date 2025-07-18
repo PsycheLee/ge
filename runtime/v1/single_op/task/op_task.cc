@@ -446,7 +446,7 @@ Status TbeOpTask::UpdateRunInfo() {
   GE_CHK_STATUS_RET(CalcTilingInfo(), "[Calc][TilingInfo]failed.");
 
   GE_CHK_STATUS_RET(UpdateRunInfoByTilingResult(), "Update run info by tiling result failed.");
-  GELOGD("Invoking OpParaCalculate successfully. block_dim is %u, tiling_key is %lu.",
+  GELOGD("Invoking OpParaCalculate successfully. block_dim is %u, tiling_key is %" PRIu64 ".",
          block_dim_, tiling_key_);
   return SUCCESS;
 }
@@ -458,7 +458,7 @@ Status TbeOpTask::UpdateRunInfoByTilingResult() {
   cfg_.schemMode = static_cast<uint8_t>(run_info_->GetScheduleMode() & k2BitsMask);
   cfg_.localMemorySize = run_info_->GetLocalMemorySize();
   const auto workspaces = run_info_->GetAllWorkspaces();
-  GELOGI("Update run info of %s, block dim: %u, tiling key: %lu,"
+  GELOGI("Update run info of %s, block dim: %u, tiling key: %" PRIu64 ","
          "clear atomic: %d, workspace size: %zu, schedule_mode: %u, local memory size: %u.",
          op_desc_->GetName().c_str(), block_dim_, tiling_key_,
          static_cast<int32_t>(clear_atomic_), workspaces.size(),
@@ -1116,7 +1116,7 @@ Status AiCpuBaseTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs, const 
     if ((input_index < input_is_const_.size()) && (input_is_const_[input_index] == kInputIsConst)) {
       // const input no need update addr
       GE_CHECK_NOTNULL(arg_base);
-      GELOGD("AICpuTask input[%zu] addr = %lu", input_index, *arg_base);
+      GELOGD("AICpuTask input[%zu] addr = %" PRIu64, input_index, *arg_base);
       arg_base++;
       continue;
     }
@@ -1125,10 +1125,11 @@ Status AiCpuBaseTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs, const 
     const auto addr = inputs[non_const_index].data;
     const uint64_t length = inputs[non_const_index].length;
     if ((length != 0U) && (addr == nullptr)) {
-      GELOGE(PARAM_INVALID, "[Check][Addr]AiCpuTask input[%zu] addr is nullptr, length = %lu", input_index, length);
+      GELOGE(PARAM_INVALID, "[Check][Addr]AiCpuTask input[%zu] addr is nullptr, length = %" PRIu64,
+        input_index, length);
       return PARAM_INVALID;
     }
-    GELOGD("AICpuTask input[%zu] addr = %p, length = %lu.", input_index, addr, length);
+    GELOGD("AICpuTask input[%zu] addr = %p, length = %" PRIu64 ".", input_index, addr, length);
     *arg_base = static_cast<uintptr_t>(PtrToValue(addr));
     ++arg_base;
     non_const_index++;
@@ -1138,10 +1139,10 @@ Status AiCpuBaseTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs, const 
     const auto addr = outputs[i].data;
     const uint64_t length = outputs[i].length;
     if ((length != 0U) && (addr == nullptr)) {
-      GELOGE(PARAM_INVALID, "[Check][Addr]AiCpuTask output[%zu] addr is nullptr, length = %lu", i, length);
+      GELOGE(PARAM_INVALID, "[Check][Addr]AiCpuTask output[%zu] addr is nullptr, length = %" PRIu64, i, length);
       return PARAM_INVALID;
     }
-    GELOGD("AICpuTask output[%zu] addr = %p, length = %lu.", i, addr, length);
+    GELOGD("AICpuTask output[%zu] addr = %p, length = %" PRIu64 ".", i, addr, length);
     *arg_base = static_cast<uintptr_t>(PtrToValue(addr));
     ++arg_base;
   }
@@ -1259,7 +1260,7 @@ Status AiCpuTask::LaunchKernel(rtStream_t const stream) {
     return RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
-  GELOGI("[TASK_INFO] %lu/%s", kernel_id_, op_type_.c_str());
+  GELOGI("[TASK_INFO] %" PRIu64 "/%s", kernel_id_, op_type_.c_str());
 
   GELOGD("Done launch kernel successfully. task = %s", this->op_type_.c_str());
 
@@ -1281,7 +1282,8 @@ Status AiCpuBaseTask::PrepareCopyInputs(const std::vector<DataBuffer> &outputs) 
 
   for (size_t i = 0U; i < num_outputs_; ++i) {
     const auto &summary = output_summary_host_[i];
-    GELOGI("Node out[%zu] summary, shape data=0x%lx, shape data size=%lu, raw data=0x%lx, raw data size=%lu.",
+    GELOGI("Node out[%zu] summary, shape data=0x%" PRIx64 ", shape data size=%" PRIu64 ", "
+           "raw data=0x%" PRIx64 ", raw data size=%" PRIu64 ".",
            i, summary.shape_data_ptr, summary.shape_data_size,
            summary.raw_data_ptr, summary.raw_data_size);
     const auto output = outputs[i];
@@ -1371,7 +1373,7 @@ Status AiCpuBaseTask::UpdateShapeByHbmBuffer(std::vector<GeTensorDesc> &output_d
 
       for (size_t dim_idx = 0U; dim_idx < dim_num; ++dim_idx) {
         shape_dims.emplace_back(shape_addr[dim_idx]);
-        GELOGD("Node [%zu]th output dim[%zu]=%ld.", i, dim_idx, shape_addr[dim_idx]);
+        GELOGD("Node [%zu]th output dim[%zu]=%" PRId64 ".", i, dim_idx, shape_addr[dim_idx]);
       }
     }
 
@@ -1456,7 +1458,7 @@ Status AiCpuTask::InitForSummaryAndCopy() {
 
 Status AiCpuTask::SetMemCopyTask(const domi::KernelExDef &kernel_def) {
   if (kernel_def.args_size() > sizeof(STR_FWK_OP_KERNEL)) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is: %lu, but args_size is: %u",
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Size]sizeof STR_FWK_OP_KERNEL is: %" PRIu64 ", but args_size is: %u",
         sizeof(STR_FWK_OP_KERNEL), kernel_def.args_size());
     REPORT_INNER_ERROR("E19999", "[sizeof STR_FWK_OP_KERNEL is: %" PRIu64 ", but args_size is: %u",
         static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL)), kernel_def.args_size());
@@ -1706,7 +1708,7 @@ Status AiCpuCCTask::LaunchKernel(rtStream_t const stream) {
     return RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_STATUS_RET_NOLOG(GetTaskIdAndStreamId());
-  GELOGI("[TASK_INFO] %lu/%s", kernel_id_, op_type_.c_str());
+  GELOGI("[TASK_INFO] %" PRIu64 "/%s", kernel_id_, op_type_.c_str());
   GELOGD("Invoke rtCpuKernelLaunch succeeded");
 
   if (is_blocking_aicpu_op_) {
