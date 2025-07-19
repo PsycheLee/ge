@@ -223,6 +223,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
   CalcY y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
   y.x1 = rstd.y1;                 // x-mean
@@ -366,6 +367,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   biasLocal->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto mean = graph.FindNode("mean");
+  mean->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(mean,aBO->id, aBI->id);
   graph.ApplySplit(mean,aBIO->id, aBII->id);
   mean->attr.sched.loop_axis = aBIO->id;
@@ -386,6 +388,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   mean_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd = graph.FindNode("rstd");
+  rstd->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(rstd,aBO->id, aBI->id);
   graph.ApplySplit(rstd,aBIO->id, aBII->id);
   rstd->attr.sched.loop_axis = aBIO->id;
@@ -393,6 +396,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   rstd->outputs[1].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd_out = graph.FindNode("rstd_out");
+  rstd_out->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(rstd_out,aBO->id, aBI->id);
   graph.ApplySplit(rstd_out,aBIO->id, aBII->id);
   rstd_out->attr.sched.loop_axis = aBIO->id;

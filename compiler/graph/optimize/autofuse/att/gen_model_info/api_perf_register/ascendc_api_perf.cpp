@@ -19,104 +19,13 @@
 #include <algorithm>
 #include <numeric>
 #include "common/checker.h"
+#include "base/att_const_values.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ge::sym;
 namespace att {
-// mte
-static const std::string kMoveGmToL1 = "T_LoadTscm";
-static const std::string kMoveL2ToL1 = "CopyL2ToL1";
-static const std::string kMoveL1ToL0a = "T_LoadA";
-static const std::string kMoveL1ToL0b = "T_LoadB";
-static const std::string kMoveL0cToL2 = "CopyL0CToL2";
-static const std::string kMoveL0cToGm = "T_FixPipeTrans";
-static const std::string kMoveGmToUb = "Load";
-static const std::string kMoveUbToGm = "Store";
-// cube
-static const std::string kComputeCube = "T_Mmad";
-static const std::string kMatMul = "MatMul";
-// vec
-static const std::string kComputeVector = "VectorCompute";
-static const std::string kAbs = "Abs";
-static const std::string kAdds = "Adds";
-static const std::string kAdd = "Add";
-static const std::string kAnd = "And";
-static const std::string kBroadcast = "Broadcast";
-static const std::string kBrcb = "Brcb";
-static const std::string kBlockReduceMax = "BlockReduceMax";
-static const std::string kBlockReduceMin = "BlockReduceMin";
-static const std::string kCast = "Cast";
-static const std::string kCopyUbtoUb = "CopyUbtoUb";
-static const std::string kCopy = "Copy";
-static const std::string kCompareScalarEQ = "CompareScalarEQ";
-static const std::string kCompareScalarGE = "CompareScalarGE";
-static const std::string kCompareScalarGT = "CompareScalarGT";
-static const std::string kCompareScalarLE = "CompareScalarLE";
-static const std::string kCompareScalarNE = "CompareScalarNE";
-static const std::string kDiv = "Div";
-static const std::string kDuplicate = "Duplicate";
-static const std::string kErf = "Erf";
-static const std::string kExp = "Exp";
-static const std::string kLogicalAnd = "LogicalAnd";
-static const std::string kLogicalOr = "LogicalOr";
-static const std::string kLogicalNot = "LogicalNot";
-static const std::string kGather = "Gather";
-static const std::string kGatherMask = "GatherMask";
-static const std::string kMaximum = "Maximum";
-static const std::string kMaxs = "Maxs";
-static const std::string kMax = "Max";
-static const std::string kMinimum = "Minimum";
-static const std::string kMins = "Mins";
-static const std::string kMin = "Min";
-static const std::string kMuls = "Muls";
-static const std::string kMul = "Mul";
-static const std::string kNeg = "Neg";
-static const std::string kOr = "Or";
-static const std::string kReciprocal = "Reciprocal";
-static const std::string kRelu = "Relu";
-static const std::string kReduceAll = "ReduceAll";
-static const std::string kReduceAny = "ReduceAny";
-static const std::string kReduceMax = "ReduceMax";
-static const std::string kReduceMean = "ReduceMean";
-static const std::string kReduceMin = "ReduceMin";
-static const std::string kReduceSum = "ReduceSum";
-static const std::string kReduceProd = "ReduceProd";
-static const std::string kRemovePad = "RemovePad";
-static const std::string kRsqrt = "Rsqrt";
-static const std::string kSelect = "Select";
-static const std::string kSetVectorMask = "SetVectorMask";
-static const std::string kSigmoid = "Sigmoid";
-static const std::string kSign = "Sign";
-static const std::string kSqrt = "Sqrt";
-static const std::string kSub = "Sub";
-static const std::string kSum = "Sum";
-static const std::string kTanh = "Tanh";
-static const std::string kWholeReduceMax = "WholeReduceMax";
-static const std::string kWholeReduceMin = "WholeReduceMin";
-static const std::string kWholeReduceSum = "WholeReduceSum";
-static const std::string kZerosLike = "ZerosLike";
-static const std::string kWhere = "Where";
-static const std::string kGe = "Ge";
-static const std::string kEq = "Eq";
-static const std::string kNe = "Ne";
-static const std::string kGt = "Gt";
-static const std::string kLe = "Le";
-static const std::string kLt = "Lt";
 // 工具场景使用API
 static const std::string kConstant = "Constant";
-static const std::string kReduction = "Reduction";
-static const std::string kStoreReduce = "Store_Reduction";
-static const std::string kToType = "To_Type";
-static const std::string kFlashSoftmax = "FlashSoftmax";
-static const std::string kDropOut = "Dropout";
-static const std::string kCalcMean = "CalcMean";
-static const std::string kCalcRstd = "CalcRstd";
-static const std::string kCalcY = "CalcY";
-static const std::string kCalcMeanSlice = "CalcMeanSlice";
-static const std::string kCalcRstdSlice = "CalcRstdSlice";
-static const std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
-static const std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
-static const std::string kVFCalcYWelford = "VFCalcYWelford";
 
 static const std::string kUnitMTE1 = "UnitMTE1";
 static const std::string kUnitMTE2 = "UnitMTE2";
@@ -1088,7 +997,6 @@ ge::Status MatmulCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
                     [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     PerfOutputInfo &perf_res) {
-#ifdef FORMULAS_PERF
   GE_ASSERT_TRUE(input_shapes.size() >= 2U && !output_shapes.empty());
   auto a_shape = input_shapes[0].dims;
   auto b_shape = input_shapes[1].dims;
@@ -1128,10 +1036,6 @@ ge::Status MatmulCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
   auto ratio = Add(Add(ratio_a, ratio_b), ratio_c);
   ratio = Add(ratio, Add(Add(ratio_m, ratio_n), ratio_k));
   perf_res.pipe_res[PipeType::AIC_MTE2] = Div(mte2_cycle, ratio);
-#else
-  auto func_key = GetPerfFuncKey(kMatMul, input_shapes, output_shapes);
-  perf_res.pipe_res[PipeType::AIC_MTE2] = CreateExpr(func_key);
-#endif
   return ge::SUCCESS;
 }
 
@@ -2575,22 +2479,11 @@ REGISTER_EVAL_FUNC(kNe, VectorSingleOutWithOuterApi); // 先简单处理，后�
 REGISTER_EVAL_FUNC(kGt, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
 REGISTER_EVAL_FUNC(kLe, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
 REGISTER_EVAL_FUNC(kLt, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
-// 工具场景
 REGISTER_EVAL_FUNC(kConstant, VectorCompute);
-REGISTER_EVAL_FUNC(kReduction, VectorCompute);
-REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute);
-REGISTER_EVAL_FUNC(kToType, VectorCompute);
+// Cube
+REGISTER_EVAL_FUNC(kMatMul, MatmulCompute);
 REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2);
 REGISTER_EVAL_FUNC(kDropOut, DropoutCompute);
-REGISTER_EVAL_FUNC(kMatMul, MatmulCompute);
-REGISTER_EVAL_FUNC(kCalcMean, VectorCompute);
-REGISTER_EVAL_FUNC(kCalcRstd, VectorCompute);
-REGISTER_EVAL_FUNC(kCalcY, VectorCompute);
-REGISTER_EVAL_FUNC(kCalcMeanSlice, VectorCompute);
-REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute);
-REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute);
-REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute);
-REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute);
 
 REGISTER_EVAL_FUNC(kUnitMTE1, DefaultMTE1Api);
 REGISTER_EVAL_FUNC(kUnitMTE2, DefaultMTE2Api);

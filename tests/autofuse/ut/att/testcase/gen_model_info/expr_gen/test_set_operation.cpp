@@ -1,7 +1,6 @@
 #include <iostream>
 #include "gtest/gtest.h"
 #include "expr_gen/set_operation.h"
-#include "axes_priority_reg/axes_priority_reg.h"
 
 namespace att{
 class TestSetOperation : public ::testing::Test {

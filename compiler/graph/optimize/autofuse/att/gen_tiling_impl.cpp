@@ -19,7 +19,6 @@
 #include "util/duration.h"
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
-#include "decision_tree/decision_tree_gen.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "util/option_register.h"
 #include "reuse_group_utils/reuse_group_utils.h"
@@ -125,25 +124,6 @@ void InitializeConfig(TilingCodeGenConfig &generator_config, const std::map<std:
 }
 }
 
-static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
-                            TilingCodeGenConfig &generator_config, const std::string &op_name,
-                            std::map<std::string, std::string> &options) {
-  std::string config_path = options[kDTConfigPath];
-  DecisionTreeGenerator dt_gen(model_info_list, op_name, generator_config.path, generator_config.debug_mode,
-                               generator_config.high_precision, config_path);
-  if (dt_gen.GenDecisionTree() == ge::FAILED) {
-    GELOGE(ge::FAILED, "Gen decision tree failed. Turn to original version.");
-    generator_config.open_dt = false;
-  } else {
-    generator_config.open_dt = true;
-    generator_config.training_phase = false;
-  }
-  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-  generator_config.gen_extra_infos =
-      (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue);
-  return generator.GenTilingCode(op_name, model_info_list, generator_config) == ge::SUCCESS;
-}
-
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                    std::map<std::string, std::string> &options) {
   try {
@@ -171,11 +151,6 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     InitializeConfigByEnvOrIni(generator_config);
     TilingCodeGenerator generator;
     GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, model_info_list, generator_config), "Get tiling func failed.");
-    if (generator_config.open_dt && generator_config.training_phase) {
-      if (!GenDecisionTree(model_info_list, generator, generator_config, op_name, inner_options)) {
-        return false;
-      }
-    }
     return true;
   } catch (const ge::AscIRException &e) {
     GELOGE(ge::FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));

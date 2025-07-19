@@ -16,11 +16,11 @@
 
 #include <iostream>
 #include "gtest/gtest.h"
+#include "base/att_const_values.h"
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
-#include "../common/autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
 using namespace ge::ascir_op;
 namespace ascir {
@@ -75,7 +75,7 @@ bool IsFileContainsString(const std::string& filename, const std::string& search
 }
 using namespace att;
 
-class TestGenConcat : public ::testing::Test {
+class STestGenConcat : public ::testing::Test {
  public:
   static void TearDownTestCase()
   {
@@ -166,6 +166,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.strides = {R, ONE, ZERO};
 
   CalcMean mean("mean");
+  mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
   mean.x1 = x1Local.y;
   mean.x2 = x2Local.y;
   mean.x3 = biasLocal.y;
@@ -211,6 +212,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *one.y.strides = {ZERO, ZERO, ONE};
 
   CalcRstd rstd("rstd");
+  rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id, bl.id};
   rstd.x1 = mean.y3;
@@ -269,6 +271,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
   CalcY y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
   y.x1 = rstd.y1;                 // x-mean
@@ -281,6 +284,7 @@ void Concat_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   *y.y1.strides = {R, ONE, ZERO};
 
   Concat concat("concat");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat.x = {x1Local.y, x2Local.y};
   concat.attr.sched.axis = {a.id, r.id, bl.id};
   concat.y.dtype = ge::DT_FLOAT16;
@@ -868,7 +872,7 @@ Status BuildConcatGroupAscendGraphStatic(ge::AscGraph &graph) {
 }
 }
 
-TEST_F(TestGenConcat, case_axes_reorder)
+TEST_F(STestGenConcat, case_axes_reorder)
 {
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
@@ -906,7 +910,7 @@ TEST_F(TestGenConcat, case_axes_reorder)
   ret = std::system("./tiling_func_main_concat");
 }
 
-TEST_F(TestGenConcat, case_axes_reorder_got_static_shape)
+TEST_F(STestGenConcat, case_axes_reorder_got_static_shape)
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -979,7 +983,7 @@ int main() {
   EXPECT_EQ(IsFileContainsString("./info.log", "Got static graph"), true);
 }
 
-TEST_F(TestGenConcat, case_axes_reorder_got_dynamic_shape)
+TEST_F(STestGenConcat, case_axes_reorder_got_dynamic_shape)
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -1052,7 +1056,7 @@ int main() {
   EXPECT_EQ(IsFileContainsString("./info.log", "Got dynamic graph"), true);
 }
 
-TEST_F(TestGenConcat, reuse_schedule_group_with_different_input_axis_name)
+TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_name)
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -1123,7 +1127,7 @@ TEST_F(TestGenConcat, reuse_schedule_group_with_different_input_axis_name)
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
-TEST_F(TestGenConcat, reuse_schedule_group_with_different_search_axis_name)
+TEST_F(STestGenConcat, reuse_schedule_group_with_different_search_axis_name)
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -1221,7 +1225,7 @@ int main() {
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
-TEST_F(TestGenConcat, reuse_schedule_group_with_different_input_axis_order)
+TEST_F(STestGenConcat, reuse_schedule_group_with_different_input_axis_order)
 {
   ascir::ScheduleGroup schedule_group1;
   ascir::ScheduleGroup schedule_group2;
@@ -1319,7 +1323,7 @@ int main() {
   EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
-TEST_F(TestGenConcat, fused_schedule_result_reuse_schedule_group)
+TEST_F(STestGenConcat, fused_schedule_result_reuse_schedule_group)
 {
   ascir::FusedScheduledResult fused_scheduled_result;
   const std::string kFirstGraphName = "graph_nd";

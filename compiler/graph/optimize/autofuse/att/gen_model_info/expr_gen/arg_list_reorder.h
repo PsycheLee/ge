@@ -24,7 +24,6 @@
 #include <stdexcept>
 #include "parser/tuning_space.h"
 #include "base/model_info.h"
-#include "axes_priority_reg/axes_priority_reg.h"
 #include "common/util/mem_utils.h"
 
 namespace att {

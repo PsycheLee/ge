@@ -15,7 +15,7 @@
  */
 
 #include "exe_time_pass.h"
-#include "gen_model_info/axes_priority_reg/axes_priority_reg.h"
+#include "base/att_const_values.h"
 
 namespace att {
 namespace {

@@ -21,7 +21,6 @@
 #include "expr_gen/generate_tiling_expr.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "parser/ascend_graph_parser.h"
-#include "sketch_gen/sketch_gen.h"
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
 #include "util/base_types_printer.h"
@@ -263,15 +262,6 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
     if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
       ArgListReorder arg_list_reorder(tuning_space);
       GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list, tiling_R_arg_list), "Sort arg list failed.");
-    }
-    if (options.find(kDumpDebugInfo) != options.end()) {
-      SketchGenerator sketch_gen(graph, tuning_space);
-      std::string sketch;
-      std::string sketch_file_name = "sketch_" + std::to_string(tiling_key);
-      GE_ASSERT_SUCCESS(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo).back() == '/'
-                                                          ? options.at(kDumpDebugInfo) + sketch_file_name
-                                                          : options.at(kDumpDebugInfo) + "/" + sketch_file_name),
-                         "Generate sketch failed.");
     }
     const auto iter1 = options.find(kTilingScenarioType);
     const auto iter2 = options.find(kGenExtraInfo);

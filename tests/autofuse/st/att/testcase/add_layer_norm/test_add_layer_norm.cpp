@@ -16,6 +16,7 @@
 
 #include <iostream>
 #include "gtest/gtest.h"
+#include "base/att_const_values.h"
 #include "gen_model_info.h"
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
@@ -244,6 +245,7 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
   CalcY y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
   y.x1 = rstd.y1;                 // x-mean
@@ -474,6 +476,7 @@ void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::st
   *gammaLocal.y.strides = {ZERO, ONE, ZERO};
 
   CalcY y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id, bl.id};
   y.x1 = rstd.y1;                 // x-mean
@@ -593,6 +596,7 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   biasLocal->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto mean = graph.FindNode("mean");
+  mean->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(mean,aBO->id, aBI->id);
   graph.ApplySplit(mean,aBIO->id, aBII->id);
   mean->attr.sched.loop_axis = aBIO->id;
@@ -613,6 +617,7 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   mean_out->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd = graph.FindNode("rstd");
+  rstd->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(rstd,aBO->id, aBI->id);
   graph.ApplySplit(rstd,aBIO->id, aBII->id);
   rstd->attr.sched.loop_axis = aBIO->id;
@@ -620,6 +625,7 @@ void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::st
   rstd->outputs[1].attr.vectorized_axis = {aBII->id, r};
 
   auto rstd_out = graph.FindNode("rstd_out");
+  rstd_out->attr.api.unit = ge::ComputeUnit::kUnitVector;
   graph.ApplySplit(rstd_out,aBO->id, aBI->id);
   graph.ApplySplit(rstd_out,aBIO->id, aBII->id);
   rstd_out->attr.sched.loop_axis = aBIO->id;
@@ -906,6 +912,7 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.strides = {R, ONE};
 
   CalcMeanSlice mean("mean");
+  mean.attr.api.unit = ge::ComputeUnit::kUnitVector;
   mean.x1 = x1Local.y;
   mean.x2 = x2Local.y;
   mean.x3 = biasLocal.y;
@@ -934,6 +941,7 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   *x_out.y.strides = {R, ONE};
 
   CalcRstdSlice rstd("rstd");
+  rstd.attr.api.unit = ge::ComputeUnit::kUnitVector;
   rstd.attr.sched.exec_order = exec_order++;
   rstd.attr.sched.axis = {a.id, r.id};
   rstd.x1 = mean.y3;
@@ -1000,6 +1008,7 @@ void Add_Layer_Norm_Slice_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.strides = {ZERO, ONE};
 
   CalcY y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id};
   y.x1 = rstd.y1;                 // x-mean
@@ -1417,6 +1426,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   *biasLocal.y.strides = {R, ONE};
 
   VFWelfordPart1Update part1("part1");
+  part1.attr.api.unit = ge::ComputeUnit::kUnitVector;
   part1.x1 = x1Local.y;
   part1.x2 = x2Local.y;
   part1.x3 = biasLocal.y;
@@ -1458,6 +1468,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   *x_fp32_out.y.strides = {R, ONE};
 
   VFWelfordPart1Finalize part1Final("part1Final");
+  part1Final.attr.api.unit = ge::ComputeUnit::kUnitVector;
   part1Final.attr.sched.exec_order = exec_order++;
   part1Final.attr.sched.axis = {a.id, r.id};
   part1Final.x1 = part1.y3;
@@ -1533,6 +1544,7 @@ void Add_Layer_Norm_Welford_BeforeAutofuse(ascir::HintGraph &graph) {
   *gammaLocal.y.strides = {ZERO, ONE};
 
   VFCalcYWelford y("y");
+  y.attr.api.unit = ge::ComputeUnit::kUnitVector;
   y.attr.sched.exec_order = exec_order++;
   y.attr.sched.axis = {a.id, r.id};
   y.x1 = x32.y;                 // x32

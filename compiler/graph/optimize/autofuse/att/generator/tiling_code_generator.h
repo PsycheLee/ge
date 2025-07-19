@@ -20,7 +20,6 @@
 #include "base/model_info.h"
 #include "tiling_code_gen_impl.h"
 #include "generator_config.h"
-#include "decision_tree/decision_tree_gen.h"
 #include "high_perf_tiling_code_gen_impl.h"
 #include "axes_reorder_tiling_code_gen_impl.h"
 #include "golden_tiling_code_gen_impl.h"

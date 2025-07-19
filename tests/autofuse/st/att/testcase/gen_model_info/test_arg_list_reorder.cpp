@@ -2,7 +2,6 @@
 #include "gtest/gtest.h"
 #define private public
 #include "expr_gen/arg_list_reorder.h"
-#include "axes_priority_reg/axes_priority_reg.h"
 
 
 namespace att{

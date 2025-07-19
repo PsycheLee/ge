@@ -15,6 +15,7 @@
 #include <iostream>
 #include <regex>
 #include "gtest/gtest.h"
+#include "base/att_const_values.h"
 #include "tiling_code_generator.h"
 #include "gen_model_info.h"
 #include "ascir_ops.h"

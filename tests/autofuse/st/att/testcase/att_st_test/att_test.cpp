@@ -5,7 +5,6 @@
 #include "test_expr/test_stub.h"
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
-#include "generator/decision_tree/decision_tree_gen.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 
 using namespace att;
