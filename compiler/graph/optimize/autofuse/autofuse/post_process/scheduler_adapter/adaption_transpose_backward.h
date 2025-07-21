@@ -111,6 +111,15 @@ inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Ex
   return SUCCESS;
 }
 
+inline Status ApplySwapTensorInfo(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                                  std::vector<ge::Expression> &strides, bool need_update_repeats,
+                                  const std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  for (auto it = swaps.rbegin(); it != swaps.rend(); ++it) {
+    GE_ASSERT_SUCCESS(ApplySwapTensorInfo(axis, repeats, strides, need_update_repeats, *it));
+  }
+  return SUCCESS;
+}
+
 inline Status UpdateOneNodeTensorInfo(const NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                                       std::unordered_set<NodePtr> &updated_tensor_info_nodes) {
   const auto &op_desc = node->GetOpDesc();
@@ -126,7 +135,7 @@ inline Status UpdateOneNodeTensorInfo(const NodePtr &node, std::vector<std::pair
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
     GE_ASSERT_SUCCESS(
-        ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, true, transpose_info[0]));
+        ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, true, transpose_info));
     GELOGI("node %s %s after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
@@ -168,7 +177,7 @@ inline Status UpdateTensorInfoAfterInsertTranspose(const NodePtr &node,
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
     GE_ASSERT_SUCCESS(
-        ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, false, transpose_info[0]));
+        ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, false, transpose_info));
     updated_tensor_info_nodes.insert(node);
     GELOGI("node %s %s after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),

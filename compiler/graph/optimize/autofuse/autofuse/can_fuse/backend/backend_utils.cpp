@@ -59,7 +59,7 @@ Status SwapSchedAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_i
   return SUCCESS;
 }
 
-Status SwapTensorInfo(const std::vector<std::pair<int64_t, int64_t>> &transpose_info, const std::vector<int64_t> &axis,
+Status SwapTensorInfo(const std::vector<std::pair<int64_t, int64_t>> &transpose_info, std::vector<int64_t> &axis,
                       std::vector<ge::Expression> &data) {
   if (axis.empty()) {
     return SUCCESS;
@@ -74,6 +74,7 @@ Status SwapTensorInfo(const std::vector<std::pair<int64_t, int64_t>> &transpose_
     if (index2 == static_cast<size_t>(-1)) {
       return FAILED;
     }
+    std::swap(axis[index1], axis[index2]);
     std::swap(data[index1], data[index2]);
   }
   return SUCCESS;
@@ -2211,10 +2212,12 @@ Status BackendUtils::ApplyTransposeOp(const ComputeGraphPtr &graph,
              AutofuseUtils::VectorToStr(output_desc_tensor_attr->repeats).c_str(),
              AutofuseUtils::VectorToStr(output_desc_tensor_attr->strides).c_str(),
              AutofuseUtils::VectorToStr(output_desc_tensor_attr->axis).c_str());
+      auto tmp_axis1 = output_desc_tensor_attr->axis;
       GE_ASSERT_SUCCESS(
-          SwapTensorInfo(transpose_info, output_desc_tensor_attr->axis, output_desc_tensor_attr->repeats));
+          SwapTensorInfo(transpose_info, tmp_axis1, output_desc_tensor_attr->repeats));
+      auto tmp_axis2 = output_desc_tensor_attr->axis;
       GE_ASSERT_SUCCESS(
-          SwapTensorInfo(transpose_info, output_desc_tensor_attr->axis, output_desc_tensor_attr->strides));
+          SwapTensorInfo(transpose_info, tmp_axis2, output_desc_tensor_attr->strides));
       GE_ASSERT_SUCCESS(UpdateContinueStrides(output_desc_tensor_attr->repeats, output_desc_tensor_attr->strides));
       GE_ASSERT_SUCCESS(SwapSchedAxis(transpose_info, output_desc_tensor_attr->axis));
       GELOGD("swap after tensor: repeats(%s), strides(%s), axis(%s).",
