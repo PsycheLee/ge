@@ -1328,6 +1328,8 @@ class DavinciModel {
   /// @return false
   static bool IsSendRecvOp(const std::string &op_type);
 
+  static bool IsStreamActiveOp(const std::string &op_type);
+
   Status GenFmMemAllocations();
 
   Status GenFixedFmMemAllocations();
