@@ -1,7 +1,8 @@
 include(${METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
 
 add_library(ascir_builtin_ops SHARED
-        ascir_builtin_ops.cpp
+        v1/ascir_builtin_ops.cpp
+        v1/ascir_builtin_ops.cpp
         ../reg_func/pow.cpp
         ../reg_func/rsqrt.cpp
         ../reg_func/where.cpp
@@ -59,7 +60,8 @@ add_dependencies(ascir_ops_headers ascir_builtin_ops_header)
 
 ################################################################################
 target_sources(aihac_codegen PRIVATE
-    ascir_builtin_ops.cpp
+    v1/ascir_builtin_ops.cpp
+    v1/ascir_builtin_ops.cpp
     ../reg_func/pow.cpp
     ../reg_func/rsqrt.cpp
     ../reg_func/where.cpp
