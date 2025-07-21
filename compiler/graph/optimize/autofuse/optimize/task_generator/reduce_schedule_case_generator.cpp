@@ -17,7 +17,6 @@
 #include "node_utils.h"
 #include "reduce_schedule_case_generator.h"
 
-#include "flow_graph/process_point.h"
 #include "register/op_def_factory.h"
 
 #include "inc/graph/symbolizer/symbolic.h"
