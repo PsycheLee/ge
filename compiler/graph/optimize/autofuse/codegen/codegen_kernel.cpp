@@ -652,8 +652,7 @@ std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id, bool is_define)
   auto axis = this->GetAxis(id);
   if (IsInner(axis)) {
     auto from = this->GetAxis(axis.from[0]);
-    auto peer = this->GetAxis(axis.split_pair_other_id);
-    ss << (is_define ? from.AsArg() : from.Str()) << " = " << peer.Str() << " * " << this->Size(axis.size) << " + "
+    ss << (is_define ? from.AsArg() : from.Str()) << " = " << "block_dim_offset" << " + "
        << axis.Str() << ";" << std::endl;
     ss << this->CalcFromAxis(from.id, is_define);
   } else if (axis.type == Axis::Type::kAxisTypeMerged) {
@@ -3912,7 +3911,10 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       ss << "control_dis_enable_cache_a = false;" << std::endl;
       ss << "}" << std::endl;
     }
-
+    if (axis.type == Axis::Type::kAxisTypeBlockInner) {
+      auto peer = tiler.GetAxis(axis.split_pair_other_id);
+      ss << "int32_t block_dim_offset = " << peer.Str() << " * " << tiler.Size(axis.size) << ";" << std::endl;
+    }
     ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
        << "{" << std::endl;
     ss << tiler.CalcFromAxis(axis.id);
