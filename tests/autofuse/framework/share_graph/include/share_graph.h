@@ -16,6 +16,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr AddAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr SubAbsFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr ScalarInfAddFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr ScalarDivInfFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr AddGeluFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr CompareFusedGraph(size_t dims_size, bool is_second_input_tensor, ge::DataType dtype, std::string mode);
   static ge::ComputeGraphPtr AddNegFusedGraph(size_t dims_size);

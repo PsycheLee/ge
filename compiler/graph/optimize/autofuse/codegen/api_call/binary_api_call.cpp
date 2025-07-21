@@ -35,7 +35,7 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   bool switch_scalar = false;
   // 对于input[0]为Data节点，input[1]为Scalar节点，scheduler无法调换顺序，需要codegen调换顺序
   // input[0] input[1] 都为Scalar输入的情况不进行调换
-  if (inputs[0].get().is_constant && !(inputs[0].get().IsAnyScalar() && inputs[1].get().IsAnyScalar())) {
+  if (inputs[0].get().IsAnyScalar() && !(inputs[1].get().IsAnyScalar())) {
     x1_idx = 1;
     x2_idx = 0;
     switch_scalar = true;
@@ -47,7 +47,6 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
          static_cast<int32_t>(x2.is_constant), static_cast<int32_t>(x2.is_ub_scalar),
          static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
 
-  const bool is_scalar = (x2.is_constant);
   const auto &y = outputs[0].get();
   stringstream ss;
   std::string dtype_name;
