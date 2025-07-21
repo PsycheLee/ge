@@ -353,7 +353,7 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
   const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
   PrintFusionStatistics(statistics_before_fusion, statistics_after_fusion);
-  if (!asc_adapt::IsTorchType() && IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+  if (!asc_adapt::IsTorchType()) {
     GE_ASSERT_SUCCESS(PrintAndSetOriginInputAndOutput(graph));
   }
   return SUCCESS;
@@ -390,8 +390,8 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
     }
 
     if (i < max_fuse_rounds - 1U) {
-      AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i));
-      AutofuseUtils::DumpGraphToOnnx(*graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i));
+      AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i + 1U));
+      AutofuseUtils::DumpGraphToOnnx(*graph, kCanFuseDir, "RoundCanFuse" + suffix + "_" + std::to_string(i + 1U));
     }
   }
 
