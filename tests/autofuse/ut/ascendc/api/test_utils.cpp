@@ -65,6 +65,22 @@ TEST(TestUtilsApi, Mod_ShouldReturnInt_WhenNumIsInt) {
   ASSERT_NEAR(Mod(-10.0f, -3.5f), -3.0, 1e-6);
 }
 
+TEST(TestUtilsApi, Mod_ShouldReturnInt64_WhenNumIsInt64) {
+  ASSERT_EQ(Mod(5ll, 2ll), 1ll);
+  ASSERT_EQ(Mod(5ll, -2ll), 1ll);
+  ASSERT_EQ(Mod(-5ll, -2ll), -1ll);
+  ASSERT_EQ(Mod(-5ll, 2ll), -1ll);
+  ASSERT_EQ(Mod(5ull, 2ull), 1ull);
+  ASSERT_EQ(Mod(0ull, 2ull), 0);
+}
+
+TEST(TestUtilsApi, Mod_MixType) {
+  ASSERT_EQ(Mod((int32_t)5, 2u), (int32_t)1);
+  ASSERT_EQ(Mod(5u, (int32_t)-2), 1u);
+  ASSERT_EQ(Mod((int32_t)5, 2ll), (int32_t)1);
+  ASSERT_EQ(Mod(5ll, (int32_t)-2), 1ll);
+}
+
 TEST(TestUtilsApi, AfInfinityTest) {
   union  ScalarBitcodeFloat {
   __aicore__ ScalarBitcodeFloat() {}

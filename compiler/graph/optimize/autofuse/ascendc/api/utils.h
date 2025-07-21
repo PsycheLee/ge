@@ -58,15 +58,27 @@ constexpr inline __aicore__ float Rational(float a, float b) {
   return (a / b);
 }
 
-template <typename T>
-constexpr inline __aicore__ T Mod(T a, T b) {
-  if constexpr (std::is_same<T, float>::value) {
+template <typename T1, typename T2>
+constexpr inline __aicore__ T2 Mod(T1 a, T2 b) {
+  if constexpr (std::is_same<T1, float>::value || std::is_same<T2, float>::value) {
     ASCENDC_ASSERT(((b > 1e-6) || (b < -1e-6)), { KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %f!", b); });
     int64_t trunc_num = static_cast<int>(a / b);
-    return a - trunc_num * b;
+    return static_cast<T1>(a - trunc_num * b);
+  } else if constexpr (std::is_same<T1, uint64_t>::value && std::is_same<T2, uint64_t>::value) {
+    ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %d!", b); });
+    uint64_t a_tmp = static_cast<uint64_t>(a);
+    uint64_t b_tmp = static_cast<uint64_t>(b);
+    uint64_t mod_num = a_tmp % b_tmp;
+    return static_cast<uint64_t>(mod_num);
+  } else if constexpr (std::is_same<T1, uint64_t>::value || std::is_same<T2, uint64_t>::value) {
+    ASCENDC_ASSERT(true, { KERNEL_LOG(KERNEL_ERROR, "does not support mix type of uint64 because of possible overflow!"); });
+    return 0;
   } else {
     ASCENDC_ASSERT(b != 0, { KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %d!", b); });
-    return a % b;
+    int64_t a_tmp = static_cast<int64_t>(a);
+    int64_t b_tmp = static_cast<int64_t>(b);
+    int64_t mod_num = a_tmp % b_tmp;
+    return static_cast<T1>(mod_num);
   }
 }
 }  // namespace
