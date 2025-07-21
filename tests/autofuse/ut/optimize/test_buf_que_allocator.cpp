@@ -740,8 +740,100 @@ TEST(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
   output5.attr.api.compute_type = ComputeType::kComputeInvalid;
   output5.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
+  ge::ascir_op::Store store6("store6");
+  store6.x = load0.y;
+  store6.attr.api.compute_type = ComputeType::kComputeStore;
+  store6.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store6.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store6.attr.sched.axis = {z0.id};
+  *store6.y.axis = {z0.id};
+  *store6.y.repeats = {s0};
+  *store6.y.strides = {ONE};
+
+  ge::ascir_op::Output output6("output6");
+  output6.x = store6.y;
+  output6.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output6.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Store store7("store7");
+  store7.x = load1.y;
+  store7.attr.api.compute_type = ComputeType::kComputeStore;
+  store7.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store7.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store7.attr.sched.axis = {z0.id};
+  *store7.y.axis = {z0.id};
+  *store7.y.repeats = {s0};
+  *store7.y.strides = {ONE};
+
+  ge::ascir_op::Output output7("output7");
+  output7.x = store7.y;
+  output7.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output7.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Store store8("store8");
+  store8.x = load2.y;
+  store8.attr.api.compute_type = ComputeType::kComputeStore;
+  store8.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store8.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store8.attr.sched.axis = {z0.id};
+  *store8.y.axis = {z0.id};
+  *store8.y.repeats = {s0};
+  *store8.y.strides = {ONE};
+
+  ge::ascir_op::Output output8("output8");
+  output8.x = store8.y;
+  output8.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output8.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Store store9("store9");
+  store9.x = load3.y;
+  store9.attr.api.compute_type = ComputeType::kComputeStore;
+  store9.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store9.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store9.attr.sched.axis = {z0.id};
+  *store9.y.axis = {z0.id};
+  *store9.y.repeats = {s0};
+  *store9.y.strides = {ONE};
+
+  ge::ascir_op::Output output9("output9");
+  output9.x = store9.y;
+  output9.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output9.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Store store10("store10");
+  store10.x = load4.y;
+  store10.attr.api.compute_type = ComputeType::kComputeStore;
+  store10.attr.api.type = ge::ApiType::kAPITypeCompute;
+  store10.attr.api.unit = ComputeUnit::kUnitMTE3;
+  store10.attr.sched.axis = {z0.id};
+  *store10.y.axis = {z0.id};
+  *store10.y.repeats = {s0};
+  *store10.y.strides = {ONE};
+
+  ge::ascir_op::Output output10("output10");
+  output10.x = store10.y;
+  output10.attr.api.compute_type = ComputeType::kComputeInvalid;
+  output10.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
   ScheduleUtils::TopologicalSorting(graph);
   EXPECT_EQ(BufQueAllocator().AllocBufQueForSingleImplGraph(graph), ge::SUCCESS);
+
+  std::set<uint32_t> vecin_ids;
+  std::set<uint32_t> vecout_ids;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto &tensor : node->outputs()) {
+      if (tensor->attr.mem.position == Position::kPositionVecIn) {
+        vecin_ids.emplace(tensor->attr.que.id);
+      } else if (tensor->attr.mem.position == Position::kPositionVecOut) {
+        vecout_ids.emplace(tensor->attr.que.id);
+      }
+    }
+  }
+  ASSERT_TRUE(vecin_ids.size() <= 4UL);
+  ASSERT_TRUE(vecout_ids.size() <= 4UL);
 }
 
 TEST(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {

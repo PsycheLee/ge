@@ -249,13 +249,12 @@ Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, 
   size_t total_vecout_nums{0UL};
   AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums, is_reduce_mem_reuse);
 
-  bool needs_reallocation = false;
   if (total_vecin_nums > kMaxVecQueNum) {
     GELOGD("Graph [%s] occupies [%zu] vecin ques, exceeding limit [%zu]. Attempting to shorten lifetime.",
            impl_graph.GetName().c_str(), total_vecin_nums, kMaxVecQueNum);
     GE_CHK_STATUS_RET(ShortenVecinLifetime(impl_graph), "Failed to shorten vecin lifetime for graph [%s].",
                       impl_graph.GetName().c_str());
-    needs_reallocation = true;
+    AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums, is_reduce_mem_reuse);
   }
 
   if (total_vecout_nums > kMaxVecQueNum) {
@@ -263,18 +262,14 @@ Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph, 
            impl_graph.GetName().c_str(), total_vecout_nums, kMaxVecQueNum);
     GE_CHK_STATUS_RET(ShortenVecoutLifetime(impl_graph), "Failed to shorten vecout lifetime for graph [%s].",
                       impl_graph.GetName().c_str());
-    needs_reallocation = true;
+    AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums, is_reduce_mem_reuse);
   }
 
-  // 仅在需要时重新分配
-  if (needs_reallocation) {
-    AllocateWithinGroup(impl_graph, total_vecin_nums, total_vecout_nums, is_reduce_mem_reuse);
-    // 超过限制存在kernel卡死风险
-    GE_CHK_BOOL_ONLY_LOG(
-        total_vecin_nums <= kMaxVecQueNum && total_vecout_nums <= kMaxVecQueNum,
-        "Graph [%s] still exceeds queue limits after lifetime adjustment: vecin=%zu, vecout=%zu, may be error.",
-        impl_graph.GetName().c_str(), total_vecin_nums, total_vecout_nums);
-  }
+  // 超过限制存在kernel卡死风险
+  GE_CHK_BOOL_ONLY_LOG(
+      total_vecin_nums <= kMaxVecQueNum && total_vecout_nums <= kMaxVecQueNum,
+      "Graph [%s] still exceeds queue limits after lifetime adjustment: vecin=%zu, vecout=%zu, may be error.",
+      impl_graph.GetName().c_str(), total_vecin_nums, total_vecout_nums);
   return ge::SUCCESS;
 }
 
