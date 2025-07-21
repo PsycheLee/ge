@@ -36,7 +36,7 @@ void GetL0TensorSize(const ge::OpDescPtr &op_desc, std::vector<uint64_t> &tensor
     const auto data_type = input_desc->GetDataType();
     int64_t tensor_size = ge::GetSizeInBytes(shape_size, data_type);
     if (tensor_size < 0) {
-      GELOGW("Op [%s] input [%zu] tensor size [%ld] is invalid, set 0 to skip dump.", op_desc->GetNamePtr(), i,
+      GELOGW("Op [%s] input [%zu] tensor size [%" PRId64 "] is invalid, set 0 to skip dump.", op_desc->GetNamePtr(), i,
              tensor_size);
       tensor_size = 0;
     }
@@ -49,7 +49,7 @@ void GetL0TensorSize(const ge::OpDescPtr &op_desc, std::vector<uint64_t> &tensor
     const auto data_type = output_desc->GetDataType();
     int64_t tensor_size = ge::GetSizeInBytes(shape_size, data_type);
     if (tensor_size < 0) {
-      GELOGW("Op [%s] output [%zu] tensor size [%ld] is invalid, set 0 to skip dump.", op_desc->GetNamePtr(), i,
+      GELOGW("Op [%s] output [%zu] tensor size [%" PRId64 "] is invalid, set 0 to skip dump.", op_desc->GetNamePtr(), i,
              tensor_size);
       tensor_size = 0;
     }
@@ -115,7 +115,7 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
         adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] |= (kAssertWorkFlag << kDumpTypeBitNum);
       }
     }
-    GELOGI("Node[%s] idx[%zu] l0 size [%lu] cur_size[%lu]", op_desc->GetNamePtr(), i,
+    GELOGI("Node[%s] idx[%zu] l0 size [%" PRIu64 "] cur_size[%" PRIu64 "]", op_desc->GetNamePtr(), i,
            adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i], cur_size);
   }
   GE_CHK_RT_RET(rtSetExceptionExtInfo(&rt_args_size));
@@ -134,7 +134,7 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
   GE_ASSERT_TRUE(index < nums,
     "op[%s] index[%zu] is greater than l0 list size:[%zu].", op_desc->GetNamePtr(), index, nums);
   for (size_t i = 0U; i < index; ++i) {
-    GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
+    GELOGI("Node[%s] l0 size idx[%zu], val[%" PRIu64 "]", op_desc->GetNamePtr(), i, l0_size_list[i]);
   }
 
   const auto input_descs = op_desc->GetAllInputsDescPtr();
@@ -151,7 +151,8 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
       l0_size_list[i] = 0UL;
     } else if ((bit_flag == kCustomLevel2AddrFlag) || (bit_flag == kShapeLevel2AddrFlag) ||
                (bit_flag == kTilingDataAddrFlag)) {
-      GELOGI("Node[%s] l0 size idx[%zu], val[%lu], bit flag[%u]", op_desc->GetNamePtr(), i, l0_size_list[i], bit_flag);
+      GELOGI("Node[%s] l0 size idx[%zu], val[%" PRIu64 "], bit flag[%u]",
+        op_desc->GetNamePtr(), i, l0_size_list[i], bit_flag);
       continue;
     } else {
       // level1 relevant idx
@@ -164,7 +165,7 @@ Status UpdateL0ExceptionDumpInfoSize(const OpDescPtr &op_desc, std::vector<uint6
       }
     }
 
-    GELOGI("Node[%s] l0 size idx[%zu], val[%lu]", op_desc->GetNamePtr(), i, l0_size_list[i]);
+    GELOGI("Node[%s] l0 size idx[%zu], val[%" PRIu64 "]", op_desc->GetNamePtr(), i, l0_size_list[i]);
   }
 
   return SUCCESS;
@@ -191,11 +192,11 @@ Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64
   adump_addr[kAtomicIndex] = static_cast<uint64_t>(rt_args_size.atomicIndex);
   adump_addr[kSizeNumIndex] = static_cast<uint64_t>(nums);
 
-  GELOGI("Node [%s] size info atomic index idx[%zu], val[%lu], size num idx[%zu], val[%lu]",
+  GELOGI("Node [%s] size info atomic index idx[%zu], val[%" PRIu64 "], size num idx[%zu], val[%" PRIu64 "]",
     op_desc->GetNamePtr(), kAtomicIndex, adump_addr[kAtomicIndex], kSizeNumIndex, adump_addr[kSizeNumIndex]);
   for (size_t i = 0UL; i < nums; i++) {
     adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = l0_size_list[i];
-    GELOGI("Node [%s] size info idx[%zu], val[%lu]",
+    GELOGI("Node [%s] size info idx[%zu], val[%" PRIu64 "]",
       op_desc->GetNamePtr(), Adx::ADUMP_ARGS_EXCEPTION_HEAD + i, adump_addr[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i]);
   }
   GE_CHK_RT_RET(rtSetExceptionExtInfo(&rt_args_size));

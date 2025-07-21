@@ -730,7 +730,7 @@ class DavinciModel {
   Status UpdateExMemBase(const uint64_t memory_type, uint8_t *const mem_base) {
     const auto iter = runtime_param_.memory_infos.find(memory_type);
     if (iter == runtime_param_.memory_infos.end()) {
-      GELOGE(FAILED, "memory_type[0x%lx] does not exist", memory_type);
+      GELOGE(FAILED, "memory_type[0x%" PRIx64 "] does not exist", memory_type);
       return FAILED;
     }
     iter->second.memory_base = mem_base;

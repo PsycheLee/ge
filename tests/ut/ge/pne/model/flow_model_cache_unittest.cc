@@ -1101,7 +1101,9 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
   auto graph = FakeComputeGraph("root_graph");
   GELOGD("flow_model_cache after init");
 
+  constexpr const char *redundant_logic_device_id = "0:0:2:0";
   FlowModelPtr flow_model = BuildFlowModelWithOutP2pNode("flow_model1", graph);
+  flow_model->SetRedundantLogicDeviceId(redundant_logic_device_id);
   GELOGD("flow_model_cache after BuildFlowModelWithoutUdf");
 
   GraphRebuildStateCtrl ctrl;
@@ -1136,6 +1138,11 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
     ASSERT_NE(load_flow_model2, nullptr);
     EXPECT_NE(load_flow_model2->GetModelRelation(), nullptr);
     ASSERT_EQ(load_flow_model2->GetSubmodels().size(), 2);
+    EXPECT_EQ(load_flow_model2->GetLogicDeviceId(), "");
+    EXPECT_EQ(load_flow_model2->GetRedundantLogicDeviceId(), "");
+    for (const auto &submodel:load_flow_model2->GetSubmodels()) {
+      EXPECT_EQ(submodel.second->GetRedundantLogicDeviceId(), redundant_logic_device_id);
+    }
   }
 }
 

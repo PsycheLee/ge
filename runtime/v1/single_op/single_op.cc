@@ -61,12 +61,12 @@ Status CalInputsHostMemSize(const std::vector<DataBuffer> &inputs,
       inputs_size.emplace_back(input_index, input_size);
       GE_CHK_STATUS_RET(CheckInt64AddOverflow(total_size, input_size), "Total size is beyond the INT64_MAX.");
       total_size += input_size;
-      GELOGD("The [%zu]th input mem type is host, the tensor size is %ld.", input_index, input_size);
+      GELOGD("The [%zu]th input mem type is host, the tensor size is %" PRId64 ".", input_index, input_size);
     }
     input_index++;
   }
   if (static_cast<uint64_t>(total_size) > kFuzzDeviceBufferSize) {
-    GELOGE(FAILED, "[Check][Size]Total size is %ld, larger than 1M.", total_size);
+    GELOGE(FAILED, "[Check][Size]Total size is %" PRId64 ", larger than 1M.", total_size);
     return FAILED;
   }
   return SUCCESS;
@@ -85,7 +85,7 @@ Status UpdateInputsBufferAddr(const StreamResource *const stream_resource, const
     if (size <= 0U) {
       continue;
     }
-    GELOGD("Do h2d for %zu input, dst size is %zu, src length is %lu.",
+    GELOGD("Do h2d for %zu input, dst size is %zu, src length is %" PRIu64 ".",
         input_index, size, update_buffers[input_index].length);
     GE_CHK_RT_RET(rtMemcpyAsync(dst_addr, size, update_buffers[input_index].data,
         update_buffers[input_index].length, RT_MEMCPY_HOST_TO_DEVICE_EX, stream));
@@ -271,7 +271,7 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
   for (size_t i = 0U; i < num_inputs; ++i) {
     // preventing from read out of bound
     const size_t aligned_size = GetAlignedSizeFromDataBuffer(inputs[i].length);
-    GELOGI("Input [%zu], aligned_size:%zu, inputs.length:%lu, input_sizes_:%zu",
+    GELOGI("Input [%zu], aligned_size:%zu, inputs.length:%" PRIu64 ", input_sizes_:%zu",
            i, aligned_size, inputs[i].length, input_sizes_[i]);
     if (aligned_size < input_sizes_[i]) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -295,7 +295,7 @@ Status SingleOpImpl::ValidateArgs(const std::vector<DataBuffer> &inputs, const s
   for (size_t i = 0U; i < num_outputs; ++i) {
     // preventing from write out of bound
     const size_t aligned_size = GetAlignedSizeFromDataBuffer(outputs[i].length);
-    GELOGI("Output [%zu], aligned_size:%zu, outputs.length:%lu, output_sizes_:%zu",
+    GELOGI("Output [%zu], aligned_size:%zu, outputs.length:%" PRIu64 ", output_sizes_:%zu",
            i, aligned_size, outputs[i].length, output_sizes_[i]);
     if (aligned_size < output_sizes_[i]) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID,
@@ -334,7 +334,7 @@ Status SingleOpImpl::UpdateArgs(const std::vector<DataBuffer> &inputs, const std
   for (size_t i = 0U; i < arg_table_.size(); ++i) {
     std::vector<uintptr_t *> &ptr_to_arg_in_tasks = arg_table_[i];
     if (ptr_to_arg_in_tasks.empty()) {
-      GELOGW("found NO arg address to update for arg[%lu]", i);
+      GELOGW("found NO arg address to update for arg[%" PRIu64 "]", i);
       continue;
     }
 
@@ -503,7 +503,7 @@ Status DynamicSingleOpImpl::SetHostTensorValue(const std::vector<std::pair<size_
     auto ge_tensor = tensor_pool_->Acquire();
     GE_CHECK_NOTNULL(ge_tensor);
     ge_tensor->SetTensorDesc(ge_tensor_desc);
-    GELOGD("The %zu tensor input type is host, desc data type is %d, input buffer addr is %p, size is %lu.",
+    GELOGD("The %zu tensor input type is host, desc data type is %d, input buffer addr is %p, size is %" PRIu64 ".",
            input_index, static_cast<int32_t>(ge_tensor_desc.GetDataType()), input_buffers[input_index].data,
            input_buffers[input_index].length);
     if (ge_tensor->SetData(PtrToPtr<void, uint8_t>(input_buffers[input_index].data),
@@ -540,7 +540,7 @@ Status DynamicSingleOpImpl::SetHostTensorValue(const std::vector<GeTensorDesc> &
     auto ge_tensor = tensor_pool_->Acquire();
     GE_CHECK_NOTNULL(ge_tensor);
     ge_tensor->SetTensorDesc(ge_tensor_desc);
-    GELOGD("The %zu tensor input type is host, desc data type is %d, input buffer addr is %p, size is %ld.",
+    GELOGD("The %zu tensor input type is host, desc data type is %d, input buffer addr is %p, size is %" PRId64 ".",
            index, ge_tensor_desc.GetDataType(), input_buffers[index].data, input_buffers[index].length);
     if (ge_tensor->SetData(PtrToPtr<void, uint8_t>(input_buffers[index].data),
                            static_cast<size_t>(input_buffers[index].length),

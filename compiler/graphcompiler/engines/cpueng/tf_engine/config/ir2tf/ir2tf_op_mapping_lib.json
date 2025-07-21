@@ -4909,6 +4909,13 @@
                     "parserExpress":"output_0"
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "outputRefDesc":[
                 {
                     "srcInOutputName":"y",

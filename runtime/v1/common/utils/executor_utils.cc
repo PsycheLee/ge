@@ -120,7 +120,7 @@ Status ExecutorUtils::UpdateHostMemInputArgs(const std::vector<DataBuffer> &inpu
       GE_CHECK_GE(dst_len_left, aligned_len);
       dst_len_left -= aligned_len;
       host_inputs.emplace_back(std::move(host_in));
-      GELOGD("Finish to copy host mem input[%zu]. size = %lu, task arg index = %zu", input_index,
+      GELOGD("Finish to copy host mem input[%zu]. size = %" PRIu64 ", task arg index = %zu", input_index,
              inputs[input_index].length, io_index);
     }
     input_index++;
@@ -230,7 +230,7 @@ Status ExecutorUtils::InitAtomicAddrCleanIndices(const OpDescPtr &op_desc, std::
   for (const auto &iter : workspace_info) {
     for (const auto &info_iter : iter.second) {
       const int64_t workspace_index = info_iter.first;
-      GELOGD("[%s] Adding workspace index [%ld]", op_desc->GetName().c_str(), workspace_index);
+      GELOGD("[%s] Adding workspace index [%" PRId64 "]", op_desc->GetName().c_str(), workspace_index);
       GE_CHECK_GE(workspace_index, 0);
       GE_CHECK_LE(workspace_index, INT32_MAX);
       atomic_workspace_indices.emplace_back(static_cast<int32_t>(workspace_index));
@@ -238,7 +238,7 @@ Status ExecutorUtils::InitAtomicAddrCleanIndices(const OpDescPtr &op_desc, std::
   }
 
   for (const int64_t output_index : output_indices) {
-    GELOGD("[%s] Adding output index [%ld]", op_desc->GetName().c_str(), output_index);
+    GELOGD("[%s] Adding output index [%" PRId64 "]", op_desc->GetName().c_str(), output_index);
     GE_CHECK_GE(output_index, 0);
     GE_CHECK_LE(output_index, INT32_MAX);
     atomic_output_indices.emplace_back(static_cast<int32_t>(output_index));
@@ -353,7 +353,7 @@ Status ExecutorUtils::AssembleReuseBinaryArgs(const OpDescPtr &op_desc, optiling
   GE_CHK_RT_RET(rtMemcpy(tiling_data_addr, max_tiling_size, run_info.GetAllTilingData().str().data(), tiling_data_size,
                          memcpy_kind));
 
-  GELOGD("Update args of %s, block dim: %u, tiling key: %lu, tilingAddrOffset: %u,"
+  GELOGD("Update args of %s, block dim: %u, tiling key: %" PRIu64 ", tilingAddrOffset: %u,"
          "tilingDataOffset: %u, max_tiling_size: %zu, arg_size: %u.",
          op_desc->GetName().c_str(), run_info.GetBlockDim(), run_info.GetTilingKey(),
          args_ex.tilingAddrOffset, args_ex.tilingDataOffset, max_tiling_size, args_ex.argsSize);

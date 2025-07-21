@@ -245,7 +245,7 @@ Status TBEKernelHandle::FunctionRegister(const OpDescPtr &op_desc, const std::st
     binary.version = 0U;
     binary.data = tbe_kernel->GetBinData();
     binary.length = tbe_kernel->GetBinDataSize();
-    GELOGD("TBE: binary.length: %lu", binary.length);
+    GELOGD("TBE: binary.length: %" PRIu64, binary.length);
     GE_CHK_RT_RET(rtDevBinaryRegister(&binary, &bin_handle));
 
     GE_CHK_STATUS_RET(InitMetaData(op_desc, thread_index, bin_handle, prefix), "Init tvm meta data of %s failed.",
@@ -422,7 +422,7 @@ Status TBEKernelHandle::RegisterDynamicKernel(const OpDescPtr &op_desc, const st
     binary.version = 0U;
     binary.data = tbe_kernel->GetBinData();
     binary.length = tbe_kernel->GetBinDataSize();
-    GELOGD("TBE: binary.length: %lu", binary.length);
+    GELOGD("TBE: binary.length: %" PRIu64, binary.length);
     GE_CHK_RT_RET(rtRegisterAllKernel(&binary, &bin_handle));
     GE_ASSERT_SUCCESS(bin_handle_store.StoreTBEHandle(handle_key, bin_handle, tbe_kernel));
   } else {

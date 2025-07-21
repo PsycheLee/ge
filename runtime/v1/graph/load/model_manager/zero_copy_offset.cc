@@ -18,7 +18,7 @@ constexpr uint32_t kInputDataOutputIndex = 0U;
 
 Status ZeroCopyOffset::InitInputDataInfo(const int64_t output_size, void *const virtual_addr,
                                          const OpDescPtr &op_desc, bool &fusion_flag) {
-  GELOGI("[ZCPY] Start to InitInputDataInfo of %s, total data size is %ld, virtual addr is %p",
+  GELOGI("[ZCPY] Start to InitInputDataInfo of %s, total data size is %" PRId64 ", virtual addr is %p",
          op_desc->GetName().c_str(), output_size, virtual_addr);
   basic_addr_ = virtual_addr;
   op_name_ = op_desc->GetName();
@@ -42,7 +42,7 @@ Status ZeroCopyOffset::InitInputDataInfo(const int64_t output_size, void *const 
     out_count++;
     data_info_.emplace_back(output_size, PtrToValue(virtual_addr));
     relative_offset_.emplace_back(0);
-    GELOGD("[ZCPY] %s size is %ld, virtual_addr is %p.", op_desc->GetName().c_str(), output_size, virtual_addr);
+    GELOGD("[ZCPY] %s size is %" PRId64 ", virtual_addr is %p.", op_desc->GetName().c_str(), output_size, virtual_addr);
   } else {
     GELOGI("[ZCPY] set l2_fusion for %s.", op_desc->GetName().c_str());
     for (size_t index = 0U; index < zero_copy_basic_offset_.size(); ++index) {
@@ -55,8 +55,8 @@ Status ZeroCopyOffset::InitInputDataInfo(const int64_t output_size, void *const 
                                     static_cast<uint64_t>(zero_copy_relative_offset_.at(index));
         data_info_.emplace_back(output_size, out_offset);
         relative_offset_.emplace_back(zero_copy_relative_offset_.at(index));
-        GELOGI("[ZCPY] virtual_addr: %p has been l2-fusion to %lu, need copy data_size is %ld.", basic_addr_,
-               out_offset, output_size);
+        GELOGI("[ZCPY] virtual_addr: %p has been l2-fusion to %" PRIu64 ", need copy data_size is %" PRId64 ".",
+          basic_addr_, out_offset, output_size);
       }
     }
   }
@@ -79,7 +79,7 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
     return FAILED;
   }
 
-  GELOGD("Tensor size: GetSize=%ld, GetTensorSizeInBytes=%" PRId64, input_size_list[idx], size);
+  GELOGD("Tensor size: GetSize=%" PRId64 ", GetTensorSizeInBytes=%" PRId64, input_size_list[idx], size);
 
   basic_addr_ = ValueToPtr(virtual_addr_list[idx]);
   op_name_ = op_desc->GetName();
@@ -101,8 +101,8 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
     data_info_.emplace_back(size, virtual_addr_list[idx]);
     // op_desc not set l2fusion when fusion_flag is false
     relative_offset_.emplace_back(0);
-    GELOGI("[ZCPY] [no-l2-fusion] op %s idx %zu size is %ld, virtual_addr is %lu.", op_desc->GetName().c_str(), idx,
-      size, virtual_addr_list[idx]);
+    GELOGI("[ZCPY] [no-l2-fusion] op %s idx %zu size is %" PRId64 ", virtual_addr is %" PRIu64 ".",
+      op_desc->GetName().c_str(), idx, size, virtual_addr_list[idx]);
 
     return SUCCESS;
   }
@@ -123,7 +123,7 @@ Status ZeroCopyOffset::InitOutputDataInfo(const std::vector<int64_t> &input_size
     const int64_t real_data_size = ModelUtils::GetInputSize(op_desc).at(idx);
     data_info_.emplace_back(real_data_size, in_offset);
     relative_offset_.emplace_back(zero_copy_relative_offset_.at(index));
-    GELOGI("[ZCPY] [l2-fusion] virtual_addr: %p, offset: " PRIu64 ", data_size is %" PRId64, basic_addr_,
+    GELOGI("[ZCPY] [l2-fusion] virtual_addr: %p, offset: %" PRIu64 ", data_size is %" PRId64, basic_addr_,
             in_offset, real_data_size);
   }
 
@@ -150,7 +150,7 @@ Status ZeroCopyOffset::SetInputOutsideAddrs(const int64_t output_offset, const u
     outside_addrs_.emplace_back(std::move(addr_mapping));
     (void)real_virtual_addrs.insert(addr_val);
   } else {
-    GELOGI("[ZCPY] set l2-fusion for virtual_addr 0x%lx.", addr_val);
+    GELOGI("[ZCPY] set l2-fusion for virtual_addr 0x%" PRIx64 ".", addr_val);
     for (size_t i = 0U; i < zero_copy_basic_offset_.size(); ++i) {
       if (zero_copy_basic_offset_.at(i) == output_offset) {
         out_count++;
@@ -162,7 +162,7 @@ Status ZeroCopyOffset::SetInputOutsideAddrs(const int64_t output_offset, const u
         std::map<uintptr_t, std::vector<uintptr_t>> addr_mapping { {virtual_addr, {}} };
         outside_addrs_.emplace_back(std::move(addr_mapping));
         (void)real_virtual_addrs.insert(virtual_addr);
-        GELOGI("[ZCPY] virtual_addr 0x%lx has been fusion to virtual_addr 0x%lx", addr_val, virtual_addr);
+        GELOGI("[ZCPY] virtual_addr 0x%" PRIx64 " has been fusion to virtual_addr 0x%" PRIx64, addr_val, virtual_addr);
       }
     }
   }
@@ -174,7 +174,7 @@ Status ZeroCopyOffset::SetInputOutsideAddrs(const int64_t output_offset, const u
 Status ZeroCopyOffset::SetOutputOutsideAddrs(const int64_t input_offset, const bool fusion_flag,
                                              const uintptr_t addr_val,
                                              std::vector<uint64_t> &tensor_addrs) {
-  GELOGI("[ZCPY] Start to SetOutputOutsideAddrs for virtual addr 0x%lx.", addr_val);
+  GELOGI("[ZCPY] Start to SetOutputOutsideAddrs for virtual addr 0x%" PRIx64 ".", addr_val);
   size_t out_count = 0U;
   if (!fusion_flag) {
     out_count++;
@@ -182,7 +182,7 @@ Status ZeroCopyOffset::SetOutputOutsideAddrs(const int64_t input_offset, const b
     outside_addrs_.emplace_back(std::move(addr_mapping));
     tensor_addrs.emplace_back(addr_val);
   } else {
-    GELOGI("[ZCPY] set l2-fusion for virtual_addr 0x%lx", addr_val);
+    GELOGI("[ZCPY] set l2-fusion for virtual_addr 0x%" PRIx64, addr_val);
     for (size_t i = 0U; i < zero_copy_basic_offset_.size(); ++i) {
       if (zero_copy_basic_offset_.at(i) == input_offset) {
         out_count++;
@@ -195,7 +195,7 @@ Status ZeroCopyOffset::SetOutputOutsideAddrs(const int64_t input_offset, const b
         std::map<uintptr_t, std::vector<uintptr_t>> addr_mapping { {virtual_addr, {}} };
         outside_addrs_.emplace_back(std::move(addr_mapping));
         tensor_addrs.emplace_back(virtual_addr);
-        GELOGI("[ZCPY] virtual_addr 0x%lx has been fusion to virtual_addr 0x%lx", addr_val, virtual_addr);
+        GELOGI("[ZCPY] virtual_addr 0x%" PRIx64 " has been fusion to virtual_addr 0x%" PRIx64, addr_val, virtual_addr);
       }
     }
   }
@@ -215,7 +215,8 @@ void ZeroCopyOffset::SetOutsideAddrsValue(const uintptr_t outside_addr, const bo
     if (args_addrs != outside_addrs_[out_count].end()) {
       args_addrs->second.push_back(static_cast<uintptr_t>(args_base + offset));
       outside_addrs_is_tiling_[static_cast<uintptr_t>(args_base + offset)] = is_tiling;
-      GELOGD("[ZCPY] set copy input: virtual_addr: 0x%lx, task_addr: 0x%lx, args: 0x%lx, offset: %zu, is tiling: %d",
+      GELOGD("[ZCPY] set copy input: virtual_addr: 0x%" PRIx64 ", task_addr: 0x%" PRIx64 ", "
+             "args: 0x%" PRIx64 ", offset: %zu, is tiling: %d",
              outside_addr, args_base + offset, args_base, offset, static_cast<int32_t>(is_tiling));
     }
   }
@@ -224,13 +225,13 @@ void ZeroCopyOffset::SetOutsideAddrsValue(const uintptr_t outside_addr, const bo
 void ZeroCopyOffset::SetLogicalOutsideAddrs(const uintptr_t logical_addr, const bool is_tiling,
                                             const uintptr_t device_addr) {
   if (!valid_relative_offset_) {
-    GELOGD("Skip set logical addr outside device addr for 0x%lx as invalid offset", logical_addr);
+    GELOGD("Skip set logical addr outside device addr for 0x%" PRIx64 " as invalid offset", logical_addr);
     return;
   }
   for (size_t i = 0U; i < outside_addrs_.size(); ++i) {
     const auto args_addrs = outside_addrs_[i].find(logical_addr);
     if (args_addrs != outside_addrs_[i].end()) {
-      GELOGD("Set logical addr 0x%lx, is tiling: %d outside device addr 0x%lx", logical_addr,
+      GELOGD("Set logical addr 0x%" PRIx64 ", is tiling: %d outside device addr 0x%" PRIx64, logical_addr,
              static_cast<int32_t>(is_tiling), device_addr);
       args_addrs->second.push_back(device_addr);
       outside_addrs_is_tiling_[device_addr] = is_tiling;

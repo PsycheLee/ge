@@ -72,7 +72,7 @@ Status CheckHostMem(const std::vector<std::string> &dependencies, const NodePtr 
       int64_t mem_type = 0;
       if (AttrUtils::GetInt(tensor, ATTR_NAME_PLACEMENT, mem_type) &&
           ((mem_type == kMemTypeHost) || (mem_type == kMemTypeHostCompileIndependent))) {
-        GELOGD("Get hostmem from node %s, inputname: %s, mem_type = %ld.",
+        GELOGD("Get hostmem from node %s, inputname: %s, mem_type = %" PRId64 ".",
                src_node->GetName().c_str(), input_name.c_str(), mem_type);
         continue;
       }
@@ -196,7 +196,7 @@ Status SingleOpModel::ParseOpModelParams() {
         ge::ModelUtils::GetSpaceRegistries(model_helper_.GetGeRootModel(), model_params_.space_registries_));
   }
 
-  GELOGI("ParseOpModelParams(): core_type = %ld, runtime_param = %s.", model_params_.core_type,
+  GELOGI("ParseOpModelParams(): core_type = %" PRId64 ", runtime_param = %s.", model_params_.core_type,
          model_params_.runtime_param.ToString().c_str());
   return SUCCESS;
 }
@@ -245,8 +245,8 @@ Status SingleOpModel::ParseInputNode(const OpDescPtr &op_desc) {
   (void)TensorUtils::GetSize(*output_desc, tensor_size);
   input_offset_list_.emplace_back(offsets[0U]);
   input_sizes_.emplace_back(tensor_size);
-  GELOGI("[%s] parse input node: %s, size = %ld, offset = %ld.", model_name_.c_str(), op_desc->GetName().c_str(),
-         tensor_size, offsets[0U]);
+  GELOGI("[%s] parse input node: %s, size = %" PRId64 ", offset = %" PRId64 ".",
+    model_name_.c_str(), op_desc->GetName().c_str(), tensor_size, offsets[0U]);
   return SUCCESS;
 }
 
@@ -261,8 +261,8 @@ void SingleOpModel::ParseOutputNode(const OpDescPtr &op_desc) {
     (void)TensorUtils::GetSize(*input_desc, tensor_size);
     output_offset_list_.emplace_back(offsets[static_cast<size_t>(k)]);
     output_sizes_.emplace_back(tensor_size);
-    GELOGI("[%s] parse output node: %s, size = %ld, offset = %u.", model_name_.c_str(), op_desc->GetName().c_str(),
-           tensor_size, static_cast<uint32_t>(offsets[static_cast<size_t>(k)]));
+    GELOGI("[%s] parse output node: %s, size = %" PRId64 ", offset = %u.", model_name_.c_str(),
+      op_desc->GetName().c_str(), tensor_size, static_cast<uint32_t>(offsets[static_cast<size_t>(k)]));
   }
 }
 
@@ -292,7 +292,7 @@ Status SingleOpModel::LoadRootGraph() {
           ((mem_type == kMemTypeHost) || (mem_type == kMemTypeHostCompileIndependent))) {
         int32_t index_new = 0;
         (void)AttrUtils::GetInt(op_desc, ATTR_NAME_INDEX, index_new);
-        GELOGD("Node %s, index %d, has host mem, mem_type = %ld.", node->GetName().c_str(), index_new, mem_type);
+        GELOGD("Node %s, index %d, has host mem, mem_type = %" PRId64 ".", node->GetName().c_str(), index_new, mem_type);
         op_with_hostmem_[index_new] = node;
       }
       continue;
@@ -425,7 +425,7 @@ Status SingleOpModel::BuildKernelAndExTask(const domi::TaskDef &task_def, OpTask
   const auto task_type = static_cast<rtModelTaskType_t>(task_def.type());
   if (task_type == RT_MODEL_TASK_KERNEL_EX) {
     const uint64_t singleop_kernel_id = aicpu_kernel_id++;
-    GELOGI("Build singleOp TfTask, kernel_id = %lu", singleop_kernel_id);
+    GELOGI("Build singleOp TfTask, kernel_id = %" PRIu64, singleop_kernel_id);
     return BuildKernelExTask(task_def.kernel_ex(), PtrToPtr<OpTask *, AiCpuTask *>(&op_task), singleop_kernel_id);
   }
 
@@ -438,7 +438,7 @@ Status SingleOpModel::BuildKernelAndExTask(const domi::TaskDef &task_def, OpTask
     GE_CHK_STATUS_RET_NOLOG(BuildTEKernelAndTask(task_def, op_task, stream_resource));
   } else if ((kernel_type == ccKernelType::AI_CPU) || (kernel_type == ccKernelType::CUST_AI_CPU)) {
     const uint64_t singleop_kernel_id = aicpu_kernel_id++;
-    GELOGI("Build singleOp CCTask, kernel_id = %lu", singleop_kernel_id);
+    GELOGI("Build singleOp CCTask, kernel_id = %" PRIu64, singleop_kernel_id);
     GE_CHK_STATUS_RET_NOLOG(
         BuildCpuKernelTask(task_def.kernel(), PtrToPtr<OpTask *, AiCpuCCTask *>(&op_task), singleop_kernel_id));
   } else {
@@ -641,7 +641,7 @@ Status SingleOpModel::BuildKernelExTask(const domi::KernelExDef &kernel_def, AiC
   const auto builder = AiCpuTaskBuilder(iter->second->GetOpDesc(), kernel_def);
   const auto ret = builder.BuildTask(*aicpu_task, model_params_, kernel_id);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Build][Task] failed, kernel_id:%lu.", kernel_id);
+    GELOGE(ret, "[Build][Task] failed, kernel_id:%" PRIu64 ".", kernel_id);
     return ret;
   }
 
@@ -672,7 +672,7 @@ Status SingleOpModel::BuildCpuKernelTask(const domi::KernelDef &kernel_def, AiCp
   const auto builder = AiCpuCCTaskBuilder(iter->second->GetOpDesc(), kernel_def);
   const auto ret = builder.BuildTask(*aicpucc_task, kernel_id, model_params_);
   if (ret != SUCCESS) {
-    GELOGE(ret, "[Build][AiCpuCCTask]failed, kernel_id:%lu.", kernel_id);
+    GELOGE(ret, "[Build][AiCpuCCTask]failed, kernel_id:%" PRIu64 ".", kernel_id);
     REPORT_CALL_ERROR("E19999", "BuildCpuKernelTask fail for build AiCpuTask, kernel_id:%" PRIu64 ".", kernel_id);
     return ret;
   }
@@ -763,7 +763,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
     GELOGD("Building AICPU_CC task");
     AiCpuCCTask *task = nullptr;
     const uint64_t dynamic_singleop_kernel_id = aicpu_kernel_id++;
-    GELOGI("Build dynamic singleOp CCTask, kernel_id = %lu", dynamic_singleop_kernel_id);
+    GELOGI("Build dynamic singleOp CCTask, kernel_id = %" PRIu64, dynamic_singleop_kernel_id);
     GE_CHK_STATUS_RET_NOLOG(BuildCpuKernelTask(task_def.kernel(), &task, dynamic_singleop_kernel_id));
     task_ptr.reset(task);
     if (task->GetUnknownType() == DEPEND_COMPUTE) {
@@ -782,7 +782,7 @@ Status SingleOpModel::BuildTaskListForDynamicOp(StreamResource &stream_resource,
     GELOGD("Building AICPU_TF task");
     AiCpuTask *aicpu_task = nullptr;
     const uint64_t dynamic_singleop_kernel_id = aicpu_kernel_id++;
-    GELOGI("Build dynamic singleOp TfTask, kernel_id = %lu", dynamic_singleop_kernel_id);
+    GELOGI("Build dynamic singleOp TfTask, kernel_id = %" PRIu64, dynamic_singleop_kernel_id);
     GE_CHK_STATUS_RET_NOLOG(BuildKernelExTask(task_def.kernel_ex(), &aicpu_task, dynamic_singleop_kernel_id));
     task_ptr.reset(aicpu_task);
     if (aicpu_task->GetUnknownType() == DEPEND_COMPUTE) {

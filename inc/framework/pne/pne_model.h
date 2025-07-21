@@ -119,17 +119,11 @@ class PneModel {
 
   virtual uint32_t GetModelId() const { return model_id_; }
 
-  virtual std::string GetLogicDeviceId() const { return ""; }
+  virtual std::string GetLogicDeviceId() const;
 
-  virtual Status SetLogicDeviceId(const std::string &logic_device_id) {
-    const std::lock_guard<std::mutex> lk(pne_model_mutex_);
-    for (const auto &submdel : submodels_) {
-      (void)submdel.second->SetLogicDeviceId(logic_device_id);
-    }
-    return SUCCESS;
-  }
+  virtual Status SetLogicDeviceId(const std::string &logic_device_id);
 
-  virtual std::string GetRedundantLogicDeviceId() const { return ""; }
+  virtual std::string GetRedundantLogicDeviceId() const;
 
   virtual std::string GetSavedModelPath() const { return saved_model_path_; }
 
@@ -139,12 +133,7 @@ class PneModel {
 
   virtual void SetIsBuiltinModel(const bool is_builtin) { is_builtin_model_ = is_builtin; }
 
-  virtual Status SetRedundantLogicDeviceId(const std::string &logic_device_id) {
-    for (const auto &submdel : submodels_) {
-      (void)submdel.second->SetRedundantLogicDeviceId(logic_device_id);
-    }
-    return SUCCESS;
-  }
+  virtual Status SetRedundantLogicDeviceId(const std::string &logic_device_id);
 
  private:
   mutable std::mutex pne_model_mutex_;

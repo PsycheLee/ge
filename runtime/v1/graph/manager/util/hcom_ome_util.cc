@@ -137,7 +137,7 @@ Status HcomOmeUtil::GetAlignedTensorSize(const ge::GeTensorDesc &tensor_desc,
   GE_CHK_STATUS_RET(ge::TensorUtils::GetSize(tensor_desc, output_size),
                     "[Get][Size] from TensorDesc of hcom recv op failed.");
   GE_CHK_STATUS_RET(CheckInt64AddOverflow(output_size, static_cast<int64_t>(align_size)),
-                    "[Check][Param] output size = %ld and align size = %d beyond INT64_MAX after add.",
+                    "[Check][Param] output size = %" PRId64 " and align size = %d beyond INT64_MAX after add.",
                     output_size, align_size);
   output_size = (output_size + align_size - 1) / align_size * align_size;
   return SUCCESS;
@@ -204,7 +204,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
     for (uint32_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
       GE_CHECK_NOTNULL(op_desc->GetOutputDescPtr(i));
       GE_CHK_STATUS_RET(GetAlignedTensorSize(*op_desc->GetOutputDescPtr(i), align_size, total_size),
-                        "[Get][OutputSize] failed, align_size = %ld", align_size);
+                        "[Get][OutputSize] failed, align_size = %" PRId64, align_size);
     }
   } else if ((op_desc->GetType() == HCOMCOLLREMOTELOOKUPPAIRED) || (op_desc->GetType() == HCOMCOLLREMOTEUPDATEPAIRED) ||
              (op_desc->GetType() == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED) ||
@@ -214,7 +214,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
     const int64_t shape_size = op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().IsScalar() ? 1 :
                                op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().GetShapeSize();
     count = shape_size;
-    GELOGD("hcom util node %s, shapesize %ld, datasize %d.", op_desc->GetName().c_str(), shape_size, size);
+    GELOGD("hcom util node %s, shapesize %" PRId64 ", datasize %d.", op_desc->GetName().c_str(), shape_size, size);
     return SUCCESS;
   } else {
     for (uint32_t i = 0U; i < op_desc->GetInputsSize(); i++) {
@@ -232,11 +232,11 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
         GE_CHK_BOOL_RET_STATUS(rank_size != 0, PARAM_INVALID, "[Check][Param] rank size is zero");
         const int64_t shape_size = op_desc->GetInputDescPtr(static_cast<uint32_t>(i))->GetShape().GetShapeSize();
         GE_CHK_STATUS_RET(ge::CheckInt64Uint32MulOverflow(shape_size, static_cast<uint32_t>(size)),
-                          "[Check][Param] Product of shape size:%ld and size:%d beyond INT64_MAX, op:%s(%s)",
+                          "[Check][Param] Product of shape size:%" PRId64 " and size:%d beyond INT64_MAX, op:%s(%s)",
                           shape_size, size, op_desc->GetName().c_str(), op_desc->GetType().c_str());
         block_size = is_continuous_input ? GetAlignedSize(input_size) / rank_size : (shape_size * size) / rank_size;
         GE_CHK_STATUS_RET(ge::CheckInt64AddOverflow(total_size, block_size),
-                          "[Check][Param] Total size:%ld is beyond the INT64_MAX, op:%s(%s)",
+                          "[Check][Param] Total size:%" PRId64 " is beyond the INT64_MAX, op:%s(%s)",
                           total_size, op_desc->GetName().c_str(), op_desc->GetType().c_str());
         total_size = total_size + block_size;
         continue;
@@ -244,7 +244,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
       const int64_t shape_size = op_desc->GetInputDescPtr(i)->GetShape().IsScalar() ? 1 :
           op_desc->GetInputDescPtr(i)->GetShape().GetShapeSize();
       GE_CHK_STATUS_RET(ge::CheckInt64Int32MulOverflow(shape_size, size),
-                        "[Check][Param] Product of shape size:%ld and size:%d beyond INT64_MAX, op:%s(%s)",
+                        "[Check][Param] Product of shape size:%" PRId64 " and size:%d beyond INT64_MAX, op:%s(%s)",
                         shape_size, size, op_desc->GetName().c_str(), op_desc->GetType().c_str());
 
       // dynamic shape hccl op get size from output tensor desc
@@ -254,21 +254,21 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
         input_size = shape_size * size;
       }
 
-      GELOGD("hcom util node %s inputsize %ld, shapesize %ld, datasize %d.", op_desc->GetName().c_str(), input_size,
-             shape_size, size);
+      GELOGD("hcom util node %s inputsize %" PRId64 ", shapesize %" PRId64 ", datasize %d.",
+        op_desc->GetName().c_str(), input_size, shape_size, size);
       GE_CHK_STATUS_RET(CheckInt64AddOverflow(input_size, align_size),
-                        "[Check][Param] input_size:%ld and align_size:%ld beyond INT64_MAX after add.", input_size,
-                        align_size);
+                        "[Check][Param] input_size:%" PRId64 " and align_size:%" PRId64 " beyond INT64_MAX after add.",
+                        input_size, align_size);
       if (op_desc->GetType() == HCOMALLTOALL) {
         block_size = shape_size * size ;
-        GELOGI("[%s] block size = %ld", op_desc->GetName().c_str(), block_size);
+        GELOGI("[%s] block size = %" PRId64, op_desc->GetName().c_str(), block_size);
       } else if (is_allgather) {
         block_size = is_continuous_input ? GetAlignedSize(input_size) : (shape_size * size);
       } else {
         block_size = GetAlignedSize(input_size);
       }
       GE_CHK_STATUS_RET(ge::CheckInt64AddOverflow(total_size, block_size),
-                        "[Check][Param] Total size:%ld is beyond the INT64_MAX", total_size);
+                        "[Check][Param] Total size:%" PRId64 " is beyond the INT64_MAX", total_size);
       total_size = total_size + block_size;
     }
   }
@@ -277,8 +277,8 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
   count = total_size / size;
 
   GE_CHK_BOOL_EXEC((total_size % size) == 0, return PARAM_INVALID,
-                   "[Check][Param] total_size:%ld is not divisiable by size:%d.", total_size, size);
-  GELOGI("GetHcomP2pCount count = %ld, data_type = %d, op name = %s, op type = %s", count, data_type,
+                   "[Check][Param] total_size:%" PRId64 " is not divisiable by size:%d.", total_size, size);
+  GELOGI("GetHcomP2pCount count = %" PRId64 ", data_type = %d, op name = %s, op type = %s", count, data_type,
          op_desc->GetName().c_str(), op_desc->GetType().c_str());
   return SUCCESS;
 }
@@ -315,19 +315,19 @@ Status HcomOmeUtil::GetHorovodCount(const ge::ConstOpDescPtr &op_desc,
 
     const int64_t shape_size = op_desc->GetInputDescPtr(static_cast<uint32_t>(i))->GetShape().GetShapeSize();
     GE_CHK_STATUS_RET(ge::CheckInt64Int32MulOverflow(shape_size, size),
-                      "[Check][Param] Product of shape size:%ld and size:%d beyond INT64_MAX", shape_size, size);
+                      "[Check][Param] Product of shape size:%" PRId64 " and size:%d beyond INT64_MAX", shape_size, size);
     if (kernel_hccl_infos[0U].hccl_type == HVDCALLBACKALLGATHER) {
       block_size = shape_size * size;
     } else {
       GE_CHK_STATUS_RET(CheckInt64AddOverflow(input_size, align_size),
-                        "[Check][Param] input_size:%ld and align_size:%ld beyond INT64_MAX after add.",
+                        "[Check][Param] input_size:%" PRId64 " and align_size:%" PRId64 " beyond INT64_MAX after add.",
                         input_size, align_size);
       block_size = (input_size + align_size - 1) / align_size * align_size;
     }
 
     GE_CHK_BOOL_RET_STATUS(size != 0, PARAM_INVALID, "[Check][Param] Size is zero");
     GE_CHK_BOOL_EXEC((block_size % size) == 0, return PARAM_INVALID,
-                     "[Check][Param] block_size:%ld is not divisiable by size:%d.", block_size, size);
+                     "[Check][Param] block_size:%" PRId64 " is not divisiable by size:%d.", block_size, size);
     kernel_hccl_infos[i].count = block_size / size;
   }
 
@@ -414,7 +414,8 @@ Status HcomOmeUtil::GetHcclOperationType(const ge::ConstOpDescPtr &op_desc, Hccl
       REPORT_INNER_ERROR("E19999", "Attr:%s in Op:%s(%s), horovod_op_type value:%" PRId64 " is not supported now, "
                          "check invalid", ATTR_HOROVOD_ATTR_REDUCE_TYPE.c_str(),
                          op_desc->GetName().c_str(), op_desc->GetType().c_str(), horovod_op_type);
-      GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s in Op:%s(%s), horovod_op_type value:%ld is not supported now",
+      GELOGE(PARAM_INVALID, "[Check][Param] Attr:%s in Op:%s(%s), "
+             "horovod_op_type value:%" PRId64 " is not supported now",
              ATTR_HOROVOD_ATTR_REDUCE_TYPE.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str(),
              horovod_op_type);
       return PARAM_INVALID;

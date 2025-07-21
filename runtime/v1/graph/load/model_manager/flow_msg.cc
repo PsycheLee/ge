@@ -290,7 +290,7 @@ Status TensorFlowMsg::AllocTensor(const TensorDesc &tensor_desc) {
   const auto graph_ret = tensor_->SetData(tensor_data, static_cast<size_t>(tensor_raw_size), deleter);
   GE_CHK_BOOL_RET_STATUS(graph_ret == ge::GRAPH_SUCCESS, FAILED, "Failed to set tensor data.");
   GE_DISMISS_GUARD(tensor_mbuf);
-  GELOGD("Success to alloc tensor, size[%ld].", tensor_raw_size);
+  GELOGD("Success to alloc tensor, size[%" PRId64 "].", tensor_raw_size);
   return SUCCESS;
 }
 
@@ -355,7 +355,7 @@ Status TensorFlowMsg::BuildTensor(rtMbufPtr_t mbuf, const GeTensorDesc &output_d
   const auto graph_ret = tensor_->SetData(tensor_data, static_cast<size_t>(tensor_raw_size), deleter);
   GE_CHK_BOOL_RET_STATUS(graph_ret == ge::GRAPH_SUCCESS, FAILED, "Failed to set tensor data.");
   GE_DISMISS_GUARD(tensor_mbuf);
-  GELOGD("Success to build tensor, tensor size[%ld], buffer size[%lu].", tensor_raw_size, buffer_size);
+  GELOGD("Success to build tensor, tensor size[%" PRId64 "], buffer size[%" PRIu64 "].", tensor_raw_size, buffer_size);
   return SUCCESS;
 }
 
@@ -391,7 +391,7 @@ Status RawDataFlowMsg::BuildRawData(rtMbufPtr_t mbuf) {
   GE_CHK_RT_RET(rtMbufGetBuffSize(mbuf, &buffer_size));
   addr_ = buffer;
   len_ = buffer_size;
-  GELOGD("Success to build raw data, size[%lu].", buffer_size);
+  GELOGD("Success to build raw data, size[%" PRIu64 "].", buffer_size);
   return SUCCESS;
 }
 

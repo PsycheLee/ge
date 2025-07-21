@@ -97,6 +97,8 @@ class GraphBuilderTest : public testing::Test {
     Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) override {
       domi::TaskDef task_def;
       tasks.push_back(task_def);
+      AttrUtils::SetListInt(node.GetOpDesc(), "_test_task_generate_input_offset", node.GetOpDesc()->GetInputOffset());
+      AttrUtils::SetListInt(node.GetOpDesc(), "_test_task_generate_output_offset", node.GetOpDesc()->GetOutputOffset());
       if ((node.GetType() == "SuperKernel") && (need_sk_append_ws)) {
         std::vector<int64_t> append_ws_vec;
         append_ws_vec.emplace_back(100);
@@ -889,6 +891,25 @@ TEST_F(GraphBuilderTest, TestSkAppendWs) {
   EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset().size(), 1);
   EXPECT_EQ(relu_g2_node->GetOpDesc()->GetOutputOffset().size(), 1);
   EXPECT_EQ(relu_g2_node->GetOpDesc()->GetInputOffset()[0] - 512, relu_g1_node->GetOpDesc()->GetInputOffset()[0]);
+
+  std::vector<int64_t> task_gen_input_offset_relu1_g1;
+  (void)AttrUtils::GetListInt(relu_g1_node->GetOpDesc(), "_test_task_generate_input_offset", task_gen_input_offset_relu1_g1);
+  EXPECT_EQ(task_gen_input_offset_relu1_g1.size(), 0);
+  std::vector<int64_t> task_gen_input_offset_relu1_g2;
+  (void)AttrUtils::GetListInt(relu_g2_node->GetOpDesc(), "_test_task_generate_input_offset", task_gen_input_offset_relu1_g2);
+  EXPECT_EQ(task_gen_input_offset_relu1_g2.size(), 0);
+
+  auto relu2_g1_node = root_graph_1->FindNode("relu2");
+  EXPECT_NE(relu2_g1_node, nullptr);
+  auto relu2_g2_node = root_graph_2->FindNode("relu2");
+  EXPECT_NE(relu2_g2_node, nullptr);
+  std::vector<int64_t> task_gen_output_offset_relu2_g1;
+  (void)AttrUtils::GetListInt(relu2_g1_node->GetOpDesc(), "_test_task_generate_output_offset", task_gen_output_offset_relu2_g1);
+  EXPECT_EQ(task_gen_output_offset_relu2_g1.size(), 1);
+  std::vector<int64_t> task_gen_output_offset_relu2_g2;
+  (void)AttrUtils::GetListInt(relu2_g2_node->GetOpDesc(), "_test_task_generate_output_offset", task_gen_output_offset_relu2_g2);
+  EXPECT_EQ(task_gen_output_offset_relu2_g2.size(), 1);
+  EXPECT_EQ(task_gen_output_offset_relu2_g2[0] - 512, task_gen_output_offset_relu2_g1[0]);
   need_sk_append_ws = false;
 }
 

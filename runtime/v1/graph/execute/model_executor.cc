@@ -817,7 +817,7 @@ bool ModelExecutor::ReleaseMemory(const FlowModelPtr &current_flow_model, const 
     if (result != SUCCESS) {
       continue;
     }
-    GELOGI("try to UnloadGraph[%u], model[%u] which MaxUsedMemory[%lu].", graph_id, model_id, max_memory_size);
+    GELOGI("try to UnloadGraph[%u], model[%u] which MaxUsedMemory[%" PRIu64 "].", graph_id, model_id, max_memory_size);
     if (model_ids.size() > 1U) {
       result = current_ge_model->GetSessionId(model_id, session_id);
       if (result != SUCCESS) {
@@ -859,7 +859,7 @@ bool ModelExecutor::ReleaseModel(const FlowModelPtr &current_flow_model, const G
     if (davinci_model == nullptr) {
       continue;
     }
-    GELOGI("Unload graph[%u], model[%u] which stream num[%lu] event num[%lu].",
+    GELOGI("Unload graph[%u], model[%u] which stream num[%" PRIu64 "] event num[%" PRIu64 "].",
            graph_id, model_id, davinci_model->GetAllStreamNum(), davinci_model->GetEventList().size());
 
     if (davinci_model->GetAsyncMode()) {
@@ -907,23 +907,24 @@ Status ModelExecutor::GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_
       if (memory_size < zero_copy_size) {
             REPORT_CALL_ERROR("E19999", "total mem size[%" PRId64 "] is less than zero copy size[%" PRId64 "] ",
                               memory_size, zero_copy_size);
-        GELOGE(FAILED, "[Check] failed, total mem size[%ld] is less than zero copy size[%ld]",
+        GELOGE(FAILED, "[Check] failed, total mem size[%" PRId64 "] is less than zero copy size[%" PRId64 "]",
                memory_size, zero_copy_size);
         return FAILED;
       }
       non_zero_copy_mem_size = memory_size - zero_copy_size;
     }
     GE_CHK_STATUS_RET(CheckInt64AddOverflow(total_non_zero_copy_mem_size, non_zero_copy_mem_size),
-                      "total_non_zero_copy_mem_size[%ld] and non_zero_copy_mem_size[%ld] will overflow after add",
+                      "total_non_zero_copy_mem_size[%" PRId64 "] and non_zero_copy_mem_size[%" PRId64
+                      "] will overflow after add",
                       total_non_zero_copy_mem_size, non_zero_copy_mem_size);
     GE_CHK_STATUS_RET(CheckInt64AddOverflow(total_weight_size, weight_size),
-                      "total_weight_size[%ld] and weight_size[%ld] will overflow after add", total_weight_size,
-                      weight_size);
+                      "total_weight_size[%" PRId64 "] and weight_size[%" PRId64 "] will overflow after add",
+                      total_weight_size, weight_size);
     total_non_zero_copy_mem_size += non_zero_copy_mem_size;
     total_weight_size += weight_size;
     GELOGI(
-        "Graph[%u] non_zero_copy_mem_size[%ld], memory_size[%ld], zero_copy_size[%ld], "
-        "is_reuse_zero_copy_memory[%d], weight_size[%ld], Device[%u]",
+        "Graph[%u] non_zero_copy_mem_size[%" PRId64 "], memory_size[%" PRId64 "], zero_copy_size[%" PRId64 "], "
+        "is_reuse_zero_copy_memory[%d], weight_size[%" PRId64 "], Device[%u]",
         graph_node->GetGraphId(), non_zero_copy_mem_size, memory_size, zero_copy_size,
         static_cast<int32_t>(is_reuse_zero_copy_memory), weight_size, GetContext().DeviceId());
   }
@@ -932,12 +933,12 @@ Status ModelExecutor::GetMemorySizeAfterReuse(const std::vector<GeModelPtr> &ge_
     reuse = true;
   }
   GE_CHK_STATUS_RET(CheckInt64AddOverflow(total_weight_size, total_non_zero_copy_mem_size),
-                    "total_weight_size[%ld] and total_non_zero_copy_mem_size[%ld] will overflow after add",
-                    total_weight_size, total_non_zero_copy_mem_size);
+                    "total_weight_size[%" PRId64 "] and total_non_zero_copy_mem_size[%" PRId64
+                    "] will overflow after add", total_weight_size, total_non_zero_copy_mem_size);
   sum_size = total_weight_size + (reuse ? 0 : total_non_zero_copy_mem_size - malloced_feature_mem_size);
 
-  GELOGI("Graph[%u] reuse[%d], total_non_zero_copy_mem_size[%ld], malloced_feature_mem_size[%ld], sum_size[%ld], "
-         "total_weight_size[%ld], Device[%u]",
+  GELOGI("Graph[%u] reuse[%d], total_non_zero_copy_mem_size[%" PRId64 "], malloced_feature_mem_size[%" PRId64 "], "
+         "sum_size[%" PRId64 "], total_weight_size[%" PRId64 "], Device[%u]",
          graph_node->GetGraphId(), static_cast<int32_t>(reuse), total_non_zero_copy_mem_size, malloced_feature_mem_size,
          sum_size, total_weight_size, GetContext().DeviceId());
   return SUCCESS;
@@ -1009,21 +1010,21 @@ Status ModelExecutor::CheckFreeMemory(const FlowModelPtr &flow_model, const Grap
 
     weight_size = (const_mem.first != nullptr) ? 0 : weight_size;
     GE_ASSERT_SUCCESS(CheckInt64AddOverflow(memory_size, weight_size),
-        "memory_size[%ld] and weight_size[%ld] will overflow after add", memory_size, weight_size);
+        "memory_size[%" PRId64 "] and weight_size[%" PRId64 "] will overflow after add", memory_size, weight_size);
     sum_size = memory_size + weight_size;
     const auto var_manager = VarManager::Instance(session_id_);
     GE_ASSERT_NOTNULL(var_manager);
     const int64_t var_total_size = var_manager->GetVarMemSize(RT_MEMORY_HBM);
     const int64_t var_malloc_size = var_manager->GetVarMallocMemSize();
     const int64_t var_size = var_total_size - var_malloc_size;
-    GE_ASSERT_TRUE(var_size >= 0LL, "var mem size[%ld] "
-        "should larger than var malloc size[%ld], check invalid",
+    GE_ASSERT_TRUE(var_size >= 0LL, "var mem size[%" PRId64 "] "
+        "should larger than var malloc size[%" PRId64 "], check invalid",
         var_total_size, var_malloc_size);
     GE_ASSERT_SUCCESS(CheckInt64AddOverflow(var_size, sum_size),
-        "var_size[%ld] and sum_size[%ld] will overflow after add", var_size, sum_size);
+        "var_size[%" PRId64 "] and sum_size[%" PRId64 "] will overflow after add", var_size, sum_size);
     sum_size += var_size;
-    GELOGI("Graph[%u] need memory_size[%ld], "
-        "weight_size[%ld], var_size[%ld], Device[%u] free_memory_size[%zu]",
+    GELOGI("Graph[%u] need memory_size[%" PRId64 "], "
+        "weight_size[%" PRId64 "], var_size[%" PRId64 "], Device[%u] free_memory_size[%zu]",
         graph_node->GetGraphId(), memory_size, weight_size,
         var_size, GetContext().DeviceId(), free_memory);
   }

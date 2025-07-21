@@ -448,8 +448,8 @@ Status DavinciModel::InitWeightMem(const uintptr_t mem_ptr, const uintptr_t weig
       }
       is_inner_weight_base_ = true;
     }
-    GELOGI("[IMAS]InitWeightMem graph_%u MallocMemory type[W] memaddr[0x%lx] mem_size[%zu]", runtime_param_.graph_id,
-           weights_mem_base_, weights_size);
+    GELOGI("[IMAS]InitWeightMem graph_%u MallocMemory type[W] memaddr[0x%" PRIx64 "] mem_size[%zu]",
+      runtime_param_.graph_id, weights_mem_base_, weights_size);
     GE_CHK_RT_RET(rtMemcpy(ValueToPtr(weights_mem_base_), weights_size, ge_model_->GetWeightData(), weights_size,
                            RT_MEMCPY_HOST_TO_DEVICE));
     GELOGI("copy weights data to device");
@@ -540,7 +540,7 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
         return ACL_ERROR_GE_MEMORY_ALLOCATION;
       }
     }
-    GEEVENT("[IMAS]InitFeatureMapAndP2PMem graph_%u MallocMemory type[F] memaddr[0x%lx] mem_size[%zu]Bytes",
+    GEEVENT("[IMAS]InitFeatureMapAndP2PMem graph_%u MallocMemory type[F] memaddr[0x%" PRIx64 "] mem_size[%zu]Bytes",
             runtime_param_.graph_id, mem_base_, data_size);
 
     mem_base_size_ = data_size;
@@ -585,7 +585,7 @@ Status DavinciModel::InitVariableMem() {
   // malloc variable memory base
   var_mem_base_ = static_cast<uintptr_t>(
       PtrToValue(VarManager::Instance(session_id_)->GetVarMemoryBase(RT_MEMORY_HBM, GetDeviceId())));
-  GELOGI("var_mem_base_:0x%lx TotalVarMemSize():%zu", var_mem_base_, TotalVarMemSize());
+  GELOGI("var_mem_base_:0x%" PRIx64 " TotalVarMemSize():%zu", var_mem_base_, TotalVarMemSize());
   if ((TotalVarMemSize() != 0U) && (var_mem_base_ == 0U) && VarManager::Instance(session_id_)->IsVarResourceInited()) {
     const Status ret = VarManager::Instance(session_id_)->MallocVarMemory(TotalVarMemSize(), GetDeviceId());
     if (ret != SUCCESS) {
@@ -596,11 +596,11 @@ Status DavinciModel::InitVariableMem() {
     }
     var_mem_base_ = static_cast<uintptr_t>(
         PtrToValue(VarManager::Instance(session_id_)->GetVarMemoryBase(RT_MEMORY_HBM, GetDeviceId())));
-    GEEVENT("[IMAS]InitVariableMem graph_%u MallocMemory type[V] memaddr[0x%lx] mem_size[%zu]Bytes",
+    GEEVENT("[IMAS]InitVariableMem graph_%u MallocMemory type[V] memaddr[0x%" PRIx64 "] mem_size[%zu]Bytes",
             runtime_param_.graph_id, var_mem_base_, TotalVarMemSize());
   }
   runtime_param_.var_base = var_mem_base_;
-  GELOGI("runtime_param_.var_base:0x%lx", runtime_param_.var_base);
+  GELOGI("runtime_param_.var_base:0x%" PRIx64, runtime_param_.var_base);
   return SUCCESS;
 }
 
@@ -637,7 +637,7 @@ Status DavinciModel::BindModelStream() {
                  stream_list_.size());
   for (const auto &pair : stream_to_first_task_id_) {
     first_task_id_to_stream[pair.second] = pair.first;
-    GELOGI("stream id %ld, first task id %ld", pair.first, pair.second);
+    GELOGI("stream id %" PRId64 ", first task id %" PRId64, pair.first, pair.second);
   }
   for (const auto &pair : first_task_id_to_stream) {
     auto stream_id = pair.second;
@@ -729,7 +729,7 @@ Status DavinciModel::InitCopyHostInputInfos() {
     }
     auto &copy_info = copy_host_input_infos_.at(index);
     GE_ASSERT(len >= copy_info.tensor_size,
-      "host input index:%u, tensro size:%lu, len:%lu", index, copy_info.tensor_size, len);
+      "host input index:%u, tensro size:%" PRIu64 ", len:%" PRIu64, index, copy_info.tensor_size, len);
     copy_info.host_addr = ValueToPtr(host_addr);
     copy_info.device_addr = device_addr;
     // 更新io 段的基地址
@@ -737,8 +737,8 @@ Status DavinciModel::InitCopyHostInputInfos() {
     uint32_t allcation_id = input_index_to_allocation_ids_[index];
     allocation_ids_to_active_base_addr_[allcation_id] = copy_info.device_addr;
     GELOGI(
-      "[ActiveMemBase], host input index:%u, model_id:%u, id:%zu, active mem base:0x%lx, host mem base:0x%lx, len:%lu",
-      index, model_id_, allcation_id, allocation_ids_to_active_base_addr_[allcation_id], host_addr,
+      "[ActiveMemBase], host input index:%u, model_id:%u, id:%zu, active mem base:0x%" PRIx64 ", host mem base:0x%" PRIx64
+      ", len:%" PRIu64, index, model_id_, allcation_id, allocation_ids_to_active_base_addr_[allcation_id], host_addr,
       copy_info.tensor_size);
 
     host_addr += copy_info.tensor_size;
@@ -792,7 +792,7 @@ Status DavinciModel::DoTaskSink() {
 Status DavinciModel::RecoverModel() {
   uint32_t task_id = 0U;
   for(const auto& pair : stream_to_task_index_list_) {
-    GELOGI("recover stream:%lu, task num:%zu", pair.first, pair.second.size());
+    GELOGI("recover stream:%" PRIu64 ", task num:%zu", pair.first, pair.second.size());
     // 从流清理
     if (main_follow_stream_mapping_.find(pair.first) != main_follow_stream_mapping_.end()) {
       for (auto &follow_stream : main_follow_stream_mapping_[pair.first]) {
@@ -828,7 +828,7 @@ void DavinciModel::CalculateMemAllocationsHitInfo() {
   }
 
   args_manager_.SetAllocationHitCount(fm_hit_count_, model_io_hit_count_);
-  GELOGD("[mem allocation] model_id %u, fm_hit_count:0x%lx, model_io_hit_count:0x%lx.",
+  GELOGD("[mem allocation] model_id %u, fm_hit_count:0x%" PRIx64 ", model_io_hit_count:0x%" PRIx64 ".",
          model_id_, fm_hit_count_, model_io_hit_count_);
 };
 
@@ -1159,13 +1159,13 @@ void DavinciModel::PrintfModelProfOfModelLoad() {
   }
 
   for (auto &it : mdl_prof_.stage_to_timestamp) {
-      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::%s is [%lu] micro seconds.",
+      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::%s is [%" PRIu64 "] micro seconds.",
               GetModelProfStageStr(it.first), it.second);
   }
 
   for (auto &it : mdl_prof_.task_type_to_distribute_time) {
-      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::Distribute of task_type[%u] is [%lu] micro seconds,"
-      " task_num:%lu.", it.first, it.second, mdl_prof_.task_type_to_distribute_num[it.first]);
+      GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::Distribute of task_type[%u] is [%" PRIu64 "] micro seconds,"
+      " task_num:%" PRIu64 ".", it.first, it.second, mdl_prof_.task_type_to_distribute_num[it.first]);
   }
 }
 
@@ -1184,7 +1184,7 @@ void DavinciModel::PrintfModelProfOfModelExecute() {
 
   std::stringstream ss_args_update;
   args_manager_.CalculateDfxTime(ss_args_update);
-  GEEVENT("[GEPERFTRACE] graph_name:%s, graph_id:%u, model_id:%u, nnexecute_time[%lu]us, %s %s",
+  GEEVENT("[GEPERFTRACE] graph_name:%s, graph_id:%u, model_id:%u, nnexecute_time[%" PRIu64 "]us, %s %s",
     name_.c_str(), runtime_param_.graph_id, model_id_, nnexecute_t,
     ss.str().c_str(), ss_args_update.str().c_str());
 
@@ -1370,7 +1370,7 @@ Status DavinciModel::UpdateSessionId(const uint64_t session_id) {
     GELOGW("Set attr[%s] failed in updating session_id.", MODEL_ATTR_SESSION_ID.c_str());
   }
   bin_kernel_handle_.SetSessionId(session_id);
-  GELOGD("Update session id[%lu].", session_id);
+  GELOGD("Update session id[%" PRIu64 "].", session_id);
   return SUCCESS;
 }
 
@@ -1770,7 +1770,7 @@ Status DavinciModel::InitInputZeroCopy(const OpDescPtr &op_desc,
     bool is_zero_copy_block = false;
     (void)ge::AttrUtils::GetBool(op_desc->GetOutputDescPtr(kDataIndex), ATTR_IS_ZERO_COPY_BLOCK, is_zero_copy_block);
     if (!is_zero_copy_block) {
-      GELOGI("[ZCPY][disable zero copy] addrs %lu of data %s, model_id:%u.",
+      GELOGI("[ZCPY][disable zero copy] addrs %" PRIu64 " of data %s, model_id:%u.",
           virtual_addr, op_desc->GetName().c_str(), model_id_);
       const std::lock_guard<std::mutex> lk(outside_addrs_mutex_);
       GE_ASSERT_SUCCESS(copy_only_addrs_.Insert(virtual_addr));
@@ -1830,7 +1830,7 @@ void DavinciModel::ConstructFixedFmActiveMemBase() {
   for (const auto &it : fixed_fm_index_and_allocation_ids_) {
     allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)] =
         PtrToValue(runtime_param_.fixed_fm_memory_infos[static_cast<size_t>(it.first)].memory_base);
-    GELOGI("[ActiveMemBase][FIXED], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+    GELOGI("[ActiveMemBase][FIXED], model_id:%u, id:%u, active mem base:0x%" PRIx64 ", fm_idx:%u.",
            model_id_, it.second, allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)], it.first);
   }
 }
@@ -2060,15 +2060,16 @@ Status DavinciModel::GenOutputMemAllocations(const std::vector<OpDescPtr> &outpu
 
       MemAllocationAndOffset mem_allocation_and_offset{};
       const auto ret = GetMemAllocationByLogicAddr(logical_addr, mem_allocation_and_offset);
-      GELOGI("[mem allocation][output] model_id %u, output_index %u, logical_addr 0x%lx ret %u id %u offset 0x%lx.",
-          model_id_, output_index, logical_addr, ret, mem_allocation_and_offset.id, mem_allocation_and_offset.offset);
+      GELOGI("[mem allocation][output] model_id %u, output_index %u, logical_addr 0x%" PRIx64
+        " ret %u id %u offset 0x%" PRIx64 ".", model_id_, output_index, logical_addr, ret,
+        mem_allocation_and_offset.id, mem_allocation_and_offset.offset);
       if ((mem_types[i] == kVarMemType) || (ret == SUCCESS)) {
         // id = 0 indicates that the output address is within the feature map address range
         // id = 0xFFFFFFFFU indicates that the output will be copy after model execute
         uint32_t id = 0xFFFFFFFFU;
         uint64_t offset = logical_addr;
         if (mem_types[i] != kVarMemType) {
-          GE_ASSERT_TRUE(ret == SUCCESS, "not find 0x%lx in allocatin table", logical_addr);
+          GE_ASSERT_TRUE(ret == SUCCESS, "not find 0x%" PRIx64 " in allocatin table", logical_addr);
           id = static_cast<uint32_t>(mem_allocation_and_offset.id);
           offset = mem_allocation_and_offset.offset;
         }
@@ -2342,7 +2343,7 @@ Status DavinciModel::InitNetOutput(const ComputeGraphPtr &graph, const NodePtr &
     const uint64_t addr = virtual_addr_list.at(idx);
     const int64_t input_offset = input_offset_list.at(idx);
     if (output_outside_addrs.count(addr) > 0UL) {
-      GELOGI("same output_tensor_addr %lu to different input_tensor of %s", addr, op_desc->GetName().c_str());
+      GELOGI("same output_tensor_addr %" PRIu64 " to different input_tensor of %s", addr, op_desc->GetName().c_str());
       // TEMP SOLUTION: refdata can not disable zero copy. This code will be discard when static execution
       // refactoring
       if (!copy_only_addrs_.IsRefDataAddr(addr)) {
@@ -2445,7 +2446,7 @@ Status DavinciModel::GetDynamicDimsNodeInfo(const NodePtr &node) {
     netoutput_last_input_addr_ = ValueToPtr(input_addr[get_dynamic_dims_index]);
     netoutput_last_input_size_ = input_size[get_dynamic_dims_index];
     shape_of_cur_dynamic_dims_ = static_cast<size_t>(input_desc->GetShape().GetDims().at(0U));
-    GELOGD("Shape of cur dynamic dims is %zu, size is %ld, addr is %p.", shape_of_cur_dynamic_dims_,
+    GELOGD("Shape of cur dynamic dims is %zu, size is %" PRId64 ", addr is %p.", shape_of_cur_dynamic_dims_,
            netoutput_last_input_size_, netoutput_last_input_addr_);
   }
   return SUCCESS;
@@ -2527,7 +2528,7 @@ Status DavinciModel::GetRealOutputSizeOfCase(const ComputeGraphPtr &graph, const
             return FAILED;
           }
           gear_and_real_out_size_info[all_gears_info_[batch_index]] = data_size;
-          GELOGD("Get real gear index is: %zu, gear info is %s, size is %ld, tensor size is %ld",
+          GELOGD("Get real gear index is: %zu, gear info is %s, size is %" PRId64 ", tensor size is %" PRId64,
                  batch_index, ToString(all_gears_info_[batch_index]).c_str(), input_size_list[input_index], data_size);
         }
         break;
@@ -2909,7 +2910,7 @@ Status DavinciModel::BindInputQueue() {
     }
     const uint32_t data_size = static_cast<uint32_t>(it->second.GetDataInfo().at(0U).first);
     const uintptr_t data_addr = static_cast<uintptr_t>(it->second.GetDataInfo().at(0U).second);
-    GELOGI("BindInputToQueue: graph_%u index[%zu] queue id[%u] output addr[0x%lx] output size[%u]",
+    GELOGI("BindInputToQueue: graph_%u index[%zu] queue id[%u] output addr[0x%" PRIx64 "] output size[%u]",
            runtime_param_.graph_id, i, queue_id, data_addr, data_size);
 
     GE_CHK_RT_RET(rtModelBindQueue(rt_model_handle_, queue_id, RT_MODEL_INPUT_QUEUE));
@@ -3082,7 +3083,7 @@ Status DavinciModel::BindOutputQueue() {
     const uint32_t data_size = static_cast<uint32_t>(it->second.GetDataInfo().at(0U).first);
     const uint64_t data_ptr = it->second.GetDataInfo().at(0U).second;
     const uintptr_t data_addr = static_cast<uintptr_t>(data_ptr);
-    GELOGI("BindOutputToQueue: graph_%u index[%zu] queue id[%u] input addr[0x%lx] input size[%u]",
+    GELOGI("BindOutputToQueue: graph_%u index[%zu] queue id[%u] input addr[0x%" PRIx64 "] input size[%u]",
            runtime_param_.graph_id, i, queue_id, data_ptr, data_size);
 
     if (copy_only_addrs_.Count(data_ptr) != 0) {
@@ -3212,7 +3213,7 @@ Status DavinciModel::CpuPostProcess() {
     const uint32_t data_size = static_cast<uint32_t>(it->second.GetDataInfo().at(0U).first);
     const uint64_t data_addr = it->second.GetDataInfo().at(0U).second;
     const uintptr_t data_ptr = static_cast<uintptr_t>(data_addr);
-    GELOGI("CpuPostProcess: graph_%u index[%zu] input addr[0x%lx] input size[%u]",
+    GELOGI("CpuPostProcess: graph_%u index[%zu] input addr[0x%" PRIx64 "] input size[%u]",
            runtime_param_.graph_id, i, data_addr, data_size);
     ProcessStage stage;
     if (output_no_tiling_flag_[i]) {
@@ -3355,7 +3356,7 @@ Status DavinciModel::CpuStaticInputShapeValidate() {
       mbuf_list.emplace_back(input_mbuf_list_.at(static_cast<size_t>(iter->first)));
       const int32_t input_fusion_offset = input_fusion_offsets_.at(static_cast<size_t>(iter->first));
       input_fusion_offset_list.emplace_back(input_fusion_offset);
-      GELOGI("Copy input process task: index:%zu, src muff addr:0x%lx, input fusion offset:%d.", i,
+      GELOGI("Copy input process task: index:%zu, src muff addr:0x%" PRIx64 ", input fusion offset:%d.", i,
              static_cast<uint64_t>(input_mbuf_list_.at(static_cast<size_t>(iter->first))), input_fusion_offset);
     }
   }
@@ -3651,7 +3652,7 @@ Status DavinciModel::InitInputDescInfo(const OpDescPtr &op_desc) {
   int64_t input_size = 0;
   if (AttrUtils::GetInt(*op_desc->GetOutputDescPtr(0U), ATTR_NAME_SPECIAL_INPUT_SIZE, input_size) &&
       (input_size > 0)) {
-    GELOGI("data[%s] output has special size [%ld]", op_desc->GetName().c_str(), input_size);
+    GELOGI("data[%s] output has special size [%" PRId64 "]", op_desc->GetName().c_str(), input_size);
   } else {
     GE_CHK_STATUS_RET(TensorUtils::GetSize(*op_desc->GetInputDescPtr(0U), input_size),
                       "[Get][InputSize] failed in op: %s.", op_desc->GetName().c_str());
@@ -3731,7 +3732,7 @@ void DavinciModel::CreateOutput(const size_t index, const OpDescPtr &op_desc, In
 
   int64_t tensor_size = 0;
   if (AttrUtils::GetInt(input_desc, ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size) && (tensor_size > 0)) {
-    GELOGI("netoutput[%s] [%zu]th input has special size [%ld]", op_desc->GetName().c_str(), index, tensor_size);
+    GELOGI("netoutput[%s] [%zu]th input has special size [%" PRId64 "]", op_desc->GetName().c_str(), index, tensor_size);
   } else {
     (void)TensorUtils::GetTensorSizeInBytes(*input_desc, tensor_size);  // no need to check value
   }
@@ -3787,7 +3788,7 @@ static Status CopyInputForNoTiling(const InputData &input_data, const size_t dat
   }
   const auto &shape = input_data.shapes[data_idx];
   if (shape.size() > static_cast<size_t>(kMaxDimSize)) {
-    GELOGE(PARAM_INVALID, "invalid InputData, input shape[%zu]'s dim size[%zu] > kMaxDimSize[%ld]",
+    GELOGE(PARAM_INVALID, "invalid InputData, input shape[%zu]'s dim size[%zu] > kMaxDimSize[%" PRId64 "]",
            data_idx, shape.size(), kMaxDimSize);
     return PARAM_INVALID;
   }
@@ -3800,7 +3801,7 @@ static Status CopyInputForNoTiling(const InputData &input_data, const size_t dat
   GE_CHK_RT_RET(rtMemcpy(mem_addr, sizeof(RuntimeTensorDesc), &tensor_desc, sizeof(RuntimeTensorDesc),
       RT_MEMCPY_HOST_TO_DEVICE));
   mem_addr = ValueToPtr(tensor_desc.data_addr);
-  GELOGD("copy tensor desc for no tiling, data_addr:%p, dim:%ld", mem_addr, tensor_desc.shape[0]);
+  GELOGD("copy tensor desc for no tiling, data_addr:%p, dim:%" PRId64, mem_addr, tensor_desc.shape[0]);
   return SUCCESS;
 }
 
@@ -3854,7 +3855,8 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
       GE_CHK_STATUS_RET_NOLOG(CopyInputForNoTiling(input_data, data_idx, mem_addr));
     }
 
-    GELOGI("CopyPlainData memcpy graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] mem_size[%lu] datasize[%lu]",
+    GELOGI("CopyPlainData memcpy graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] "
+           "mem_size[%" PRIu64 "] datasize[%" PRIu64 "]",
            runtime_param_.graph_id, data_info.second.GetOpName().c_str(), data_idx, mem_addr, data_buf.data,
            data_size, data_buf.length);
 
@@ -3918,7 +3920,7 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     // copy input to host buffer, h2h
     const auto host_offset = merge_copy_offset->second;
     GELOGI("[InputMergeCopy] Copy2H graph_%u type[F] input[%s] index[%zu] offset[%" PRIu64
-           "] src[%p] mem_size[%lu] datasize[%lu]",
+           "] src[%p] mem_size[%" PRIu64 "] datasize[%" PRIu64 "]",
            runtime_param_.graph_id, data_info.second.GetOpName().c_str(), data_idx, host_offset, data_buf.data,
            data_size, data_buf.length);
     const auto mem_ret = GeMemcpy(input_merge_copy_mem_base_.get() + host_offset,
@@ -3953,8 +3955,8 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
     const auto &data_info = input_data_info_[data_idx];
     const uint64_t data_size = static_cast<uint64_t>(data_info.GetDataSize());
     void *mem_addr = data_info.GetBasicAddr();
-    GELOGI("[InputMergeCopy]CopyPlainData graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] mem_size[%lu]"
-           " datasize[%lu]",
+    GELOGI("[InputMergeCopy]CopyPlainData graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] mem_size[%" PRIu64 "]"
+           " datasize[%" PRIu64 "]",
            runtime_param_.graph_id, data_info.GetOpName().c_str(), data_idx, mem_addr, data_buf.data,
            data_size, data_buf.length);
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
@@ -4350,7 +4352,7 @@ static Status CheckBufferSizeValid(const bool is_dynamic, const bool is_no_tilin
     return FAILED;
   }
   if (buffer_length > data_size) {
-    GELOGW("Tensor data size=%lu, buffer size=%lu", data_size, buffer_length);
+    GELOGW("Tensor data size=%" PRIu64 ", buffer size=%" PRIu64, data_size, buffer_length);
   }
   return SUCCESS;
 }
@@ -4381,7 +4383,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
     std::vector<int64_t> output_shape;
     int64_t data_size_t = -1;
     GE_CHK_STATUS_RET(BuildOutputShapeInfo(static_cast<size_t>(output_idx), output_shape, data_size_t),
-                      "BuildOutputShapeInfo failed, output_idx:[%ld].", output_idx);
+                      "BuildOutputShapeInfo failed, output_idx:[%" PRId64 "].", output_idx);
     data_size = (data_size_t == -1) ? data_size : static_cast<uint64_t>(data_size_t);
     GE_ASSERT_TRUE((data_size <= buffer_length), "invalid buffer_length:%u, data size:%zu", buffer_length, data_size);
     if ((buffer_length == 0U) || (data_size == 0U)) {
@@ -4394,8 +4396,9 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<GeTensor> &output
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_DEVICE_TO_DEVICE;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ForceCopy%s] model_id:%u, output_index:%u, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-             "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
+      GELOGI("[ForceCopy%s] model_id:%u, output_index:%u, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
+             "dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d",
+             ((src_addr == data) ? " skip" : ""),
              model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
              src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
     }
@@ -4434,7 +4437,7 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
     std::vector<int64_t> output_shape;
     int64_t data_size_t = -1;
     GE_CHK_STATUS_RET(BuildOutputShapeInfo(static_cast<size_t>(output_idx), output_shape, data_size_t),
-                      "BuildOutputShapeInfo failed, output_idx:[%ld].", output_idx);
+                      "BuildOutputShapeInfo failed, output_idx:[%" PRId64 "].", output_idx);
     data_size = (data_size_t == -1) ? data_size : static_cast<uint64_t>(data_size_t);
     GE_ASSERT_TRUE((data_size <= buffer_length), "invalid buffer_length:%u, data size:%zu", buffer_length, data_size);
     if ((buffer_length == 0U) || (data_size == 0U)) {
@@ -4447,8 +4450,9 @@ Status DavinciModel::CopyOutputForNoZeroCopy(const std::vector<gert::Tensor> &ou
     const void *const src_addr = ValueToPtr(allocation_ids_to_active_base_addr_[id] + offset);
     const auto kind = (buffer_placement == static_cast<uint32_t>(gert::kOnDeviceHbm)) ? RT_MEMCPY_DEVICE_TO_DEVICE : RT_MEMCPY_DEVICE_TO_HOST;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-             "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", ((src_addr == data) ? " skip" : ""),
+      GELOGI("[ForceCopy%s] model_id:%u, output_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", "
+             "dst_addr:%p, dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d",
+             ((src_addr == data) ? " skip" : ""),
              model_id_, output_idx, id, offset, allocation_ids_to_active_base_addr_[id], data, buffer_length,
              src_addr, data_size, static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
     }
@@ -4560,14 +4564,15 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     }
     const bool is_no_tiling = (output_idx < output_no_tiling_flag_.size()) ? output_no_tiling_flag_[output_idx] : false;
     GE_CHK_STATUS_RET(CheckBufferSizeValid(is_dynamic_, is_no_tiling, buffer.length, mem_size),
-                      "[Check][Param] Buffer.length:%lu in output blob < data_size:%lu in output_data_info, index:%u, "
+                      "[Check][Param] Buffer.length:%" PRIu64 " in output blob < data_size:%" PRIu64
+                      " in output_data_info, index:%u, "
                       "model_id:%u.", buffer.length, mem_size, output.first, model_id_);
     // refresh copied data len
     int64_t data_size = output.second.GetDataSize();
     if (is_no_tiling || is_online_infer_dynamic_) {
       std::vector<int64_t> output_shape;
       GE_CHK_STATUS_RET(BuildOutputShapeInfo(output_idx, output_shape, data_size),
-                        "BuildOutputShapeInfo failed, output_idx:[%ld].", output_idx);
+                        "BuildOutputShapeInfo failed, output_idx:[%" PRId64 "].", output_idx);
       const auto iter = output_no_tiling_data_addr_.find(output.first);
       if (iter != output_no_tiling_data_addr_.end()) {
         output_addr = ValueToPtr(iter->second);
@@ -4575,7 +4580,8 @@ Status DavinciModel::CopyOutputDataLegacy(const OutputData &output_data) {
     }
     const uint64_t copied_size = static_cast<uint64_t>(data_size);
     kind = (is_async_mode_ && (kind == RT_MEMCPY_HOST_TO_DEVICE)) ? RT_MEMCPY_HOST_TO_DEVICE_EX : kind;
-    GELOGI("CopyPlainData memcpy %s graph_%u type[F] output[%u] dst[%p] memaddr[%p] mem_size[%lu] datasize[%lu]",
+    GELOGI("CopyPlainData memcpy %s graph_%u type[F] output[%u] dst[%p] memaddr[%p] "
+           "mem_size[%" PRIu64 "] datasize[%" PRIu64 "]",
            (is_async_mode_ ? "async" : "sync"), runtime_param_.graph_id, output.first, buffer.data, output_addr,
            copied_size, buffer.length);
     if (is_async_mode_) {
@@ -4750,7 +4756,7 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Te
     int64_t output_size = output_buffer_size_[i];
     GE_CHK_STATUS_RET_NOLOG(BuildOutputShapeInfo(i, output_shape, output_size));
 
-    GELOGI("Output size is %ld, output shape is %s.", output_size, ToString(output_shape).c_str());
+    GELOGI("Output size is %" PRId64 ", output shape is %s.", output_size, ToString(output_shape).c_str());
     output_size_info.push_back(output_size);
     output_shape_info.push_back(output_shape);
   }
@@ -4767,7 +4773,7 @@ Status DavinciModel::GenOutputTensorInfo(OutputData &output_data, std::vector<Te
     void *const data_ptr = output_buffer->MutableGet();
     output_data.blobs.push_back({data_ptr, static_cast<uint64_t>(output_size_info[i])});
     outputs.emplace_back(std::move(out_tensor));
-    GELOGD("Output index:%zu, output dims is %s, data length:%lu.",
+    GELOGD("Output index:%zu, output dims is %s, data length:%" PRIu64 ".",
            i, ToString(output_shape_info[i]).c_str(), output_size_info[i]);
   }
 
@@ -4885,7 +4891,7 @@ void DavinciModel::ConstructActiveMemBaseAddrs() {
     } else {
       allocation_ids_to_active_base_addr_[i] = logical_mem_allocations_[i].logical_addr;
     }
-    GELOGI("[ActiveMemBase], model_id:%u, id:%zu, active mem base:0x%lx", model_id_, i,
+    GELOGI("[ActiveMemBase], model_id:%u, id:%zu, active mem base:0x%" PRIx64, model_id_, i,
            allocation_ids_to_active_base_addr_[i]);
   }
 }
@@ -4897,7 +4903,8 @@ void DavinciModel::Run() {
 
   GELOGI("Model Run thread start, model_id:%u.", model_id_);
   if (ModelUtils::SetDevice(run_dev_id, GetDieId()) != SUCCESS) {
-    GELOGE(FAILED, "[Run][Setdevice] failed, model_id:%u, device_id:%u die_id:%ld.", model_id_, run_dev_id, GetDieId());
+    GELOGE(FAILED, "[Run][Setdevice] failed, model_id:%u, device_id:%u die_id:%" PRId64 ".",
+      model_id_, run_dev_id, GetDieId());
     return;
   }
   // set graphLevelSat
@@ -5039,7 +5046,7 @@ void DavinciModel::Run() {
     }
     is_first_execute_ = false;
     // model run finished
-    GELOGI("run iterator count is %lu, model_id:%u", iterator_count_, model_id_);
+    GELOGI("run iterator count is %" PRIu64 ", model_id:%u", iterator_count_, model_id_);
   }
   GELOGI("Model run end, model id:%u", model_id_);
 }
@@ -5536,7 +5543,7 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
 
     if (hccl_task_stream_set_.count(task_info->GetTaskStream()) > 0) {
       stream_to_task_index_list_[task_info->GetTaskStream()].emplace_back(static_cast<size_t>(task_index));
-      GELOGI("logic task index: %d is On stream: %lu with hccl tasks", task_index, task_info->GetTaskStream());
+      GELOGI("logic task index: %d is On stream: %" PRIu64 " with hccl tasks", task_index, task_info->GetTaskStream());
     }
 
     UpdateTaskTypeStat(static_cast<uint32_t>(task_def.type()), start_time, end_time);
@@ -5755,7 +5762,7 @@ Status DavinciModel::SetCopyOnlyOutput() {
         const auto &args_addrs = virtual_args_addr.second;
         if (args_addrs.empty()) {
           // No task feed Output addr, Need copy directly.
-          GELOGI("[ZCPY][disable zero copy] addrs 0x%lx, no task feed this output, model_id:%u.",
+          GELOGI("[ZCPY][disable zero copy] addrs 0x%" PRIx64 ", no task feed this output, model_id:%u.",
               virtual_args_addr.first, model_id_);
           if (!copy_only_addrs_.IsRefDataAddr(static_cast<uint64_t>(virtual_args_addr.first))) {
             GE_ASSERT_SUCCESS(copy_only_addrs_.Insert(static_cast<uint64_t>(virtual_args_addr.first)));
@@ -5891,7 +5898,7 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
   if (size > op_size) {
     if (logLevel_ <= DLOG_WARN) {
       GELOGW(
-        "User %s size(bytes) [%ld] is bigger than om size [%ld], "
+        "User %s size(bytes) [%" PRId64 "] is bigger than om size [%" PRId64 "], "
         "may cause inference problem, please check model input",
         model_io_type, size, op_size);
     }
@@ -5903,7 +5910,7 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
   }
   // Judge overflow first
   if (size > (kOverflowUserSize)) {
-    GELOGI("The user %s size [%ld] is smaller than model size [%ld] and is in the range of 64 bytes",
+    GELOGI("The user %s size [%" PRId64 "] is smaller than model size [%" PRId64 "] and is in the range of 64 bytes",
             model_io_type, size, op_size);
     return true;
   }
@@ -5921,7 +5928,8 @@ bool DavinciModel::CheckUserAndModelSize(const int64_t size, const int64_t op_si
                          ", op_size=" + std::to_string(op_size);
     REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}),
                        std::vector<std::string>({reason}));
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] %s size:%ld from user add align:%ld < op_size:%ld in model:%u",
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "[Check][Param] %s size:%" PRId64 " "
+           "from user add align:%" PRId64 " < op_size:%" PRId64 " in model:%u",
            model_io_type, size, kDataMemAlignSizeCompare, op_size, model_id_);
     return false;
   }
@@ -6090,9 +6098,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-           "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", model_id_, input_idx, id, offset,
-           allocation_ids_to_active_base_addr_[id], des_addr, data_size, data, buffer_length,
+      GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
+           "dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d", model_id_, input_idx, id,
+           offset, allocation_ids_to_active_base_addr_[id], des_addr, data_size, data, buffer_length,
            static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
     }
     if (is_async_mode_) {
@@ -6149,9 +6157,9 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     const auto kind = (buffer_placement == kPlaceHostData) ? RT_MEMCPY_HOST_TO_DEVICE_EX : RT_MEMCPY_DEVICE_TO_DEVICE;
     const auto src_len = buffer_length > data_size ? data_size : buffer_length;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%lx, base:0x%lx, dst_addr:%p, dst_size:%lu, "
-           "src_addr:%p, src_size:%lu, async_mode:%d, kind:%d", model_id_, input_idx, id, offset,
-           allocation_ids_to_active_base_addr_[id], des_addr, data_size, data, buffer_length,
+      GELOGI("[ForceCopy] model_id:%u, input_index:%zu, id:%zu, offset:0x%" PRIx64 ", base:0x%" PRIx64 ", dst_addr:%p, "
+           "dst_size:%" PRIu64 ", src_addr:%p, src_size:%" PRIu64 ", async_mode:%d, kind:%d", model_id_, input_idx, id,
+           offset, allocation_ids_to_active_base_addr_[id], des_addr, data_size, data, buffer_length,
            static_cast<int32_t>(is_async_mode_), static_cast<int32_t>(kind));
     }
 
@@ -6202,7 +6210,8 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
         GE_ASSERT_EOK(
           memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%lu, src host addr:%p, src len:%lu",
+            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
+            "src host addr:%p, src len:%" PRIu64,
             io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
             data, buffer_length);
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
@@ -6229,7 +6238,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
     }
 
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host:%zu.",
+      GELOGI("[%s] index:%u, user_addr:0x%" PRIx64 ", active_base_addr:0x%" PRIx64 ", pls:%s, is copy host:%zu.",
         (is_input ? "Input" : "Output"), io_idx, ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id],
         ((pls == kPlaceHostData) ? "host" : "device"),
         ((pls == kPlaceHostData) ? copy_host_input_indexes_.count(io_idx) : 0u));
@@ -6276,7 +6285,8 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
         GE_ASSERT_EOK(
           memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%lu, src host addr:%p, src len:%lu",
+            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
+            "src host addr:%p, src len:%" PRIu64,
             io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
             data, buffer_length);
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
@@ -6301,7 +6311,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
       }
     }
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host:%zu.",
+      GELOGI("[%s] index:%u, user_addr:0x%" PRIx64 ", active_base_addr:0x%" PRIx64 ", pls:%s, is copy host:%zu.",
         (is_input ? "Input" : "Output"), io_idx, ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id],
         ((pls == kPlaceHostData) ? "host" : "device"),
         ((pls == kPlaceHostData) ? copy_host_input_indexes_.count(io_idx) : 0u));
@@ -6321,7 +6331,7 @@ void DavinciModel::ConstructFmActiveMemBaseAddrs(uint32_t &ret_up, std::vector<u
     }
 
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+      GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%" PRIx64 ", fm_idx:%u.",
             model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
     }
   }
@@ -6436,7 +6446,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
 
 void DavinciModel::FreeInnerFeatureMapMem() {
   if ((mem_base_ != 0) && is_inner_mem_base_) {
-    GELOGD("Start to free inner feature mem:0x%lx", mem_base_);
+    GELOGD("Start to free inner feature mem:0x%" PRIx64, mem_base_);
     const auto rt_ret = rtStreamSynchronizeWithTimeout(rt_model_stream_, stream_sync_timeout_);
     if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
       is_stream_sync_timeout_ = true;
@@ -6465,7 +6475,7 @@ Status DavinciModel::ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
         PtrToValue(PtrToPtr<uint8_t, void>(runtime_param_.fm_memory_infos[it.first].memory_base));
       ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
       if (logLevel_ <= DLOG_INFO) {
-        GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+        GELOGI("[ActiveMemBase][FM], model_id:%u, id:%u, active mem base:0x%" PRIx64 ", fm_idx:%u.",
               model_id_, it.second, allocation_ids_to_active_base_addr_[it.second], it.first);
       }
     }
@@ -6477,7 +6487,7 @@ Status DavinciModel::ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
       allocation_ids_to_active_base_addr_[it.second] = inputs[it.first];
       ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
       if (logLevel_ <= DLOG_INFO) {
-        GELOGI("[ActiveMemBase][INPUT], model_id:%u, id:%u, active mem base:0x%lx, input_idx:%u.",
+        GELOGI("[ActiveMemBase][INPUT], model_id:%u, id:%u, active mem base:0x%" PRIx64 ", input_idx:%u.",
               model_id_, it.second, inputs[it.first], it.first);
       }
     }
@@ -6494,7 +6504,7 @@ Status DavinciModel::ConstructActiveMemBaseAddrsForKnownNode(uint32_t &ret_up,
       allocation_ids_to_active_base_addr_[it.second] = outputs[it.first];
       ret_up = std::max(ret_up, active_mem_base_id_to_plicy[it.second]);
       if (logLevel_ <= DLOG_INFO) {
-        GELOGI("[ActiveMemBase][OUTPUT], model_id:%u, id:%u, active mem base:0x%lx, output_idx:%u",
+        GELOGI("[ActiveMemBase][OUTPUT], model_id:%u, id:%u, active mem base:0x%" PRIx64 ", output_idx:%u",
               model_id_, it.second, outputs[it.first], it.first);
       }
     }
@@ -6538,8 +6548,8 @@ void DavinciModel::SetLogicalOutsideAddrs(const std::map<uintptr_t, std::set<siz
   for (const auto &logical_offsets : args_offset) {
     const bool is_tiling = (index >= tiling_list.size() ? false : tiling_list[index]);
     for (const auto &offset : logical_offsets.second) {
-      GELOGD("Set logical outside device addr for 0x%lx, is tiling:%d, offset:%lu.", logical_offsets.first,
-             static_cast<int32_t>(is_tiling), offset);
+      GELOGD("Set logical outside device addr for 0x%" PRIx64 ", is tiling:%d, offset:%" PRIu64 ".",
+        logical_offsets.first, static_cast<int32_t>(is_tiling), offset);
       for (auto &info : input_data_info_) {
         info.second.SetLogicalOutsideAddrs(logical_offsets.first, is_tiling,
                                            static_cast<uintptr_t>(args_device_addr + offset));
@@ -6606,7 +6616,7 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
   if (static_cast<size_t>(v_output_size[0U]) < tensor->GetData().size()) {
     REPORT_INNER_ERROR("E19999", "Output size:%" PRId64 " < weight size:%zu in op:%s(%s) model_id:%u, check invalid",
         v_output_size[0U], tensor->GetData().size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
-    GELOGE(PARAM_INVALID, "[Check][Param] Output size:%ld < weight size:%zu in op:%s(%s), model_id:%u",
+    GELOGE(PARAM_INVALID, "[Check][Param] Output size:%" PRId64 " < weight size:%zu in op:%s(%s), model_id:%u",
         v_output_size[0U], tensor->GetData().size(), op_desc->GetName().c_str(), op_desc->GetType().c_str(), model_id_);
     return PARAM_INVALID;
   }
@@ -6616,7 +6626,8 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
     return SUCCESS;
   }
 
-  GELOGI("[IMAS]InitConstant memcpy graph_%u type[V] name[%s] output[%d] memaddr[%p] mem_size[%lu] datasize[%zu].",
+  GELOGI("[IMAS]InitConstant memcpy graph_%u type[V] name[%s] output[%d] memaddr[%p] "
+         "mem_size[%" PRIu64 "] datasize[%zu].",
          runtime_param_.graph_id, op_desc->GetName().c_str(), 0, v_output_addr[0U], v_output_size[0U],
          tensor->GetData().size());
   const auto &var_manager = VarManager::Instance(session_id_);
@@ -6651,7 +6662,7 @@ Status DavinciModel::InitFileConstant(const NodePtr &node) {
     GELOGW("const op:%s has no weight data.", op_desc->GetName().c_str());
     return SUCCESS;
   }
-  GELOGI("[IMAS]Init FileConstant memcpy graph_%u type[V] name[%s] output[%d] memaddr[%p] mem_size[%ld]",
+  GELOGI("[IMAS]Init FileConstant memcpy graph_%u type[V] name[%s] output[%d] memaddr[%p] mem_size[%" PRId64 "]",
          runtime_param_.graph_id, op_desc->GetName().c_str(), 0, v_output_addr[0U], weight_size);
   std::string file_path;
   size_t offset = 0U;
@@ -6966,7 +6977,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   if (!task_list_.empty()) {
     // used for debug resource manager
     if (GetDumpProperties().IsDumpOpen() || GetDumpProperties().IsOpDebugOpen()) {
-      GELOGD("update step[%lu] info to device", iterator_count_);
+      GELOGD("update step[%" PRIu64 "] info to device", iterator_count_);
       GE_CHK_STATUS_RET(UpdateStepInfoWithStream(), "UpdateStepInfoWithStream failed");
     }
 
@@ -7047,7 +7058,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
     // used for debug resource manager
     if (GetDumpProperties().IsDumpOpen() || GetDumpProperties().IsOpDebugOpen()) {
       if (logLevel_ <= DLOG_DEBUG) {
-        GELOGD("update step[%lu] info to device", iterator_count_);
+        GELOGD("update step[%" PRIu64 "] info to device", iterator_count_);
       }
       GE_CHK_STATUS_RET(UpdateStepInfoWithStream(), "UpdateStepInfoWithStream failed");
     }
@@ -7207,7 +7218,7 @@ uint8_t *DavinciModel::MallocFeatureMapMem(const size_t data_size) {
     if (static_cast<size_t>(mem_allocator->MemorySize()) < data_size - fixed_mem_size_) {
       REPORT_CALL_ERROR("E19999", "Malloc feature map memory fail. malloced_memory_size[%" PRId64 "] < mem_size[%zu],"
                         " device_id[%u]", mem_allocator->MemorySize(), data_size, GetDeviceId());
-      GELOGE(ge::INTERNAL_ERROR, "Malloc feature map memory fail. malloced_memory_size[%ld] < mem_size[%zu],"
+      GELOGE(ge::INTERNAL_ERROR, "Malloc feature map memory fail. malloced_memory_size[%" PRId64 "] < mem_size[%zu],"
                                  " device_id[%u]", mem_allocator->MemorySize(), data_size, GetDeviceId());
       if (mem_allocator->FreeMemory(GetDeviceId()) != SUCCESS) {
         GELOGE(ge::INTERNAL_ERROR, "Free feature map memory fail. device_id[%u]", GetDeviceId());
@@ -7373,7 +7384,7 @@ void DavinciModel::FreeFileConstantMem() {
     if (addr_pair.second != 0UL) {
       GE_CHK_STATUS(mem_instance.FreeMemory(ValueToPtr(static_cast<uint64_t>(addr_pair.second)), GetDeviceId()),
                     "failed to free fileconstant");
-      GELOGD("Finish to free fileconstant memory. offset:%ld addr:0x%lx",
+      GELOGD("Finish to free fileconstant memory. offset:%" PRId64 " addr:0x%" PRIx64,
              addr_pair.first, addr_pair.second);
     }
   }
@@ -7382,11 +7393,11 @@ void DavinciModel::FreeFileConstantMem() {
 Status DavinciModel::TransAllVarData(const ComputeGraphPtr &graph, const std::vector<NodePtr> &variable_nodes) const {
   const uint32_t device_id = GetDeviceId();
   GE_CHK_STATUS_RET(TransVarDataUtils::TransAllVarData(variable_nodes, session_id_, runtime_param_.graph_id, device_id),
-                    "[Call][TransAllVarData] failed, graph:%s, session_id:%lu, graph_id:%u, device_id:%u",
+                    "[Call][TransAllVarData] failed, graph:%s, session_id:%" PRIu64 ", graph_id:%u, device_id:%u",
                     graph->GetName().c_str(), session_id_, runtime_param_.graph_id, device_id);
 
   GE_CHK_STATUS_RET(TransVarDataUtils::CopyVarData(graph, variable_nodes, session_id_, device_id),
-                    "[Copy][CopyVarData] failed, graph:%s, session_id:%lu, graph_id:%u, device_id:%u",
+                    "[Copy][CopyVarData] failed, graph:%s, session_id:%" PRIu64 ", graph_id:%u, device_id:%u",
                     graph->GetName().c_str(), session_id_, runtime_param_.graph_id, device_id);
   return SUCCESS;
 }
@@ -7431,17 +7442,17 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
     void *malloc_mem = MallocDynamicMemory(sizeof(uint64_t));
     GE_ASSERT_NOTNULL(malloc_mem);
     global_step_addr_ = static_cast<uintptr_t>(PtrToValue(malloc_mem));
-    GELOGI("Malloc global_step_addr: 0x%lx", global_step_addr_);
+    GELOGI("Malloc global_step_addr: 0x%" PRIx64, global_step_addr_);
     global_step_size_ = sizeof(uint64_t);
     need_free_global_step_addr_ = true;
   }
 
   if (known_node_) {
     data_dumper_.SetLoopAddr(global_step_addr_, 0U, 0U);
-    GELOGI("[Set][KnownNodeLoopAddr] succeed, global_step_addr: 0x%lx", global_step_addr_);
+    GELOGI("[Set][KnownNodeLoopAddr] succeed, global_step_addr: 0x%" PRIx64, global_step_addr_);
   } else {
     // set loop count addr
-    GELOGI("[Set][LoopAddr] succeed, global_step_addr: 0x%lx", global_step_addr_);
+    GELOGI("[Set][LoopAddr] succeed, global_step_addr: 0x%" PRIx64, global_step_addr_);
     loop_per_iter_addr_ = get_var_addr(NODE_NAME_FLOWCTRL_LOOP_PER_ITER);
     loop_cond_addr_ = get_var_addr(NODE_NAME_FLOWCTRL_LOOP_COND);
     data_dumper_.SetLoopAddr(global_step_addr_,
@@ -7559,8 +7570,8 @@ Status DavinciModel::GetTotalMemSizeExcludeZeroCopy(int64_t &total_useful_size) 
   if (runtime_param_.mem_size < static_cast<uint64_t>(runtime_param_.zero_copy_size)) {
     REPORT_CALL_ERROR("E19999", "total mem size[%" PRIu64 "] is less than zero copy size["
 		      "%" PRId64 "] ", runtime_param_.mem_size, runtime_param_.zero_copy_size);
-    GELOGE(FAILED, "[Check][TotalMemSizeExcludeZeroCopy] failed, total mem size[%lu] is less than zero copy size[%ld]",
-           runtime_param_.mem_size, runtime_param_.zero_copy_size);
+    GELOGE(FAILED, "[Check][TotalMemSizeExcludeZeroCopy] failed, total mem size[%" PRIu64 "] is less than "
+      "zero copy size[%" PRId64 "]", runtime_param_.mem_size, runtime_param_.zero_copy_size);
     return FAILED;
   }
   total_useful_size = (static_cast<int64_t>(runtime_param_.mem_size) - runtime_param_.zero_copy_size);
@@ -8023,8 +8034,8 @@ Status DavinciModel::CpuInputCopyProcess() {
     length_list.emplace_back(data_size);
     auto input_fusion_offset = input_fusion_offsets_.at(static_cast<size_t>(iter->first));
     input_fusion_offset_list.emplace_back(input_fusion_offset);
-    GELOGI("Copy input process task: index:%zu, src muff addr:0x%lx, "
-           "dst addr:0x%lx, data size:%lu, input fusion offset:%d.",
+    GELOGI("Copy input process task: index:%zu, src muff addr:0x%" PRIx64 ", "
+           "dst addr:0x%" PRIx64 ", data size:%" PRIu64 ", input fusion offset:%d.",
            i, static_cast<uint64_t>(input_mbuf_list_.at(iter->first)), data_ptr, data_size, input_fusion_offset);
   }
   if (!length_list.empty()) {
@@ -8114,7 +8125,8 @@ bool DavinciModel::IsKnownNode() const {
 }
 
 void DavinciModel::LogModelDevMemInfo() const {
-  GEEVENT("model_metrics:name=%s, alloc_dev_mem=%lu B, shared_dev_mem=%lu B, device_id=%u, rts_model_id=%u",
+  GEEVENT("model_metrics:name=%s, alloc_dev_mem=%" PRIu64 " B, shared_dev_mem=%" PRIu64
+          " B, device_id=%u, rts_model_id=%u",
           runtime_param_.graph_name.c_str(), dev_mem_statistic_.alloc_size,
           dev_mem_statistic_.shared_size, device_id_, runtime_model_id_);
 }
@@ -8131,7 +8143,7 @@ bool DavinciModel::CopyOnlyAddrCheck() const {
         const uint64_t logical_input_addr =
             logical_mem_allocations_[static_cast<size_t>(iter.second.id)].logical_addr + iter.second.offset;
         if ((copy_only_addr >= logical_input_addr) && (copy_only_addr < (logical_input_addr + iter.second.data_size))) {
-          GELOGI("[CopyOnlyAddrCheck][input] copy only addr:0x%lx match to copy info, input index:%u, %s",
+          GELOGI("[CopyOnlyAddrCheck][input] copy only addr:0x%" PRIx64 " match to copy info, input index:%u, %s",
                  copy_only_addr, iter.first, iter.second.ToString().c_str());
           return true;
         }
@@ -8151,7 +8163,7 @@ bool DavinciModel::CopyOnlyAddrCheck() const {
             logical_mem_allocations_[static_cast<size_t>(iter.second.id)].logical_addr + iter.second.offset;
         if ((copy_only_addr >= logical_output_addr)
             && (copy_only_addr < (logical_output_addr + iter.second.data_size))) {
-          GELOGI("[CopyOnlyAddrCheck][output] copy only addr:0x%lx match to copy info, output index:%u, %s",
+          GELOGI("[CopyOnlyAddrCheck][output] copy only addr:0x%" PRIx64 " match to copy info, output index:%u, %s",
                  copy_only_addr, iter.first, iter.second.ToString().c_str());
           return true;
         }
@@ -8165,13 +8177,13 @@ bool DavinciModel::CopyOnlyAddrCheck() const {
     const auto &check_allocations_func = [&]() -> void {
       for (const auto &iter : logical_mem_allocations_) {
         if ((copy_only_addr >= iter.logical_addr) && (copy_only_addr < (iter.logical_addr + iter.data_size))) {
-          GELOGW("[CopyOnlyAddrCheck][allocations] copy only addr:0x%lx match to logical mem allocations table, %s",
-                 copy_only_addr, iter.ToString().c_str());
+          GELOGW("[CopyOnlyAddrCheck][allocations] copy only addr:0x%" PRIx64 " match to logical mem allocations table, "
+            "%s", copy_only_addr, iter.ToString().c_str());
           return;
         }
       }
       GELOGW(
-          "[CopyOnlyAddrCheck][null] copy only addr:0x%lx can not find in copy info and logical mem allocations table!",
+          "[CopyOnlyAddrCheck][null] copy only addr:0x%" PRIx64 " can not find in copy info and logical mem allocations table!",
           copy_only_addr);
       return;
     };
@@ -8271,7 +8283,7 @@ Status DavinciModel::LaunchCustPlatformInfos() const {
   args_info.isNoNeedH2DCopy = 0U;
   GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,
                                           stream, RT_KERNEL_CUSTOM_AICPU));
-  GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%lu].", so_name.c_str(),
+  GELOGI("Launch custom platform infos: so_name[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
          kAicpuCustLoadPlatformInfo.c_str(), PtrToValue(stream));
   GE_CHK_RT_RET(rtStreamSynchronize(stream));
   GELOGI("Succeed to launch custom platform info task.");
@@ -8350,7 +8362,7 @@ void DavinciModel::CollectHcomRelatedStreams(const OpDescPtr &op_desc) {
       continue;
     }
     (void)hcom_attach_streams_.emplace(static_cast<uint32_t>(attach_stream_id));
-    GELOGI("hcom valid attached stream id: %ld.", attach_stream_id);
+    GELOGI("hcom valid attached stream id: %" PRId64 ".", attach_stream_id);
   }
 }
 

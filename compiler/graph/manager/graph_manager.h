@@ -35,15 +35,14 @@
 #include "graph/resource_context_mgr.h"
 #include "framework/pne/flow_model.h"
 #include "dflow/compiler/model/flow_model_builder.h"
-#include "framework/pne/process_node_engine.h"
 #include "ge/ge_allocator.h"
 #include "exe_graph/runtime/tensor.h"
 
 namespace ge {
-class GraphManager : public ProcessNodeEngineImpl {
+class GraphManager {
  public:
   GraphManager() = default;
-  ~GraphManager() override;
+  ~GraphManager();
 
   /// @ingroup ge_graph
   /// @brief graph manager init
@@ -218,9 +217,9 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   void RemoveAddGraphCondition(GraphId graph_id);
 
-  Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph) override;
+  Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph);
 
-  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override;
+  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model);
 
   Status GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> &graphs_mem_info) const;
 

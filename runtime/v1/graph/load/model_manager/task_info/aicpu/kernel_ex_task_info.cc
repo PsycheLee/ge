@@ -251,7 +251,7 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), VPtrToValue(io_addrs_),
       io_addr_mem_types_, {op_desc->GetName(), op_desc->GetType()}));
 
-  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %lu, logic stream id: %u, stream: %p",
+  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %" PRIu64 ", logic stream id: %u, stream: %p",
     op_desc_->GetName().c_str(), session_id, task_def.stream_id(), stream_);
   return SUCCESS;
 }

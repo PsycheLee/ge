@@ -145,6 +145,25 @@ TEST_F(UtestModelUtils, get_var_addr_rdma_hbm_negative_offset) {
   VarManager::Instance(runtime_param.session_id)->Destory();
 }
 
+TEST_F(UtestModelUtils, get_var_addr_with_invalid_mem_type) {
+  uint8_t test = 2;
+  uint8_t *pf = &test;
+  RuntimeParam runtime_param;
+  runtime_param.session_id = 0;
+  runtime_param.logic_var_base = 0;
+  runtime_param.var_base = reinterpret_cast<uintptr_t>(pf);
+
+  int64_t offset = -1;
+  EXPECT_EQ(VarManager::Instance(runtime_param.session_id)->Init(0, 0, 0, 0), SUCCESS);
+  VarManager::Instance(runtime_param.session_id)->SetVarMemAutoMalloc(false);
+  EXPECT_NE(VarManager::Instance(runtime_param.session_id)->var_resource_, nullptr);
+  VarManager::Instance(runtime_param.session_id)->var_resource_->var_offset_map_[offset] = INT32_MAX;
+  std::shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("test", "test");
+  void *var_addr = nullptr;
+  EXPECT_NE(ModelUtils::GetVarAddr(runtime_param, op_desc, offset, 0, var_addr), SUCCESS);
+  VarManager::Instance(runtime_param.session_id)->Destory();
+}
+
 TEST_F(UtestModelUtils, test_GetInputDataAddrs_input_const) {
   RuntimeParam runtime_param;
   uint8_t weight_base_addr = 0;
@@ -399,6 +418,55 @@ TEST_F(UtestModelUtils, GetWorkspaceDataAddrs_tensor_mem_type) {
   EXPECT_EQ(workspace_addr.at(2), nullptr);
   EXPECT_EQ(workspace_addr.at(3), static_cast<void *>(&session_scope_mem_base_addr + 0x10004000));
   EXPECT_EQ(workspace_addr.at(4), static_cast<void *>(&mem_base_addr + 0x10008000));
+}
+
+TEST_F(UtestModelUtils, test_get_input_descs_with_large_tensor_dim) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_input");
+  NodePtr add_node = CreateNode(*graph, "add", ADD, 2, 2);
+  auto op_desc = add_node->GetOpDesc();
+  GeShape InputShape;
+  InputShape.SetDimNum(1);
+  InputShape.SetDim(0, 1L + INT32_MAX);
+  op_desc->MutableInputDesc(0)->SetShape(InputShape);
+  EXPECT_NE(op_desc, nullptr);
+
+  const auto input_descs = ModelUtils::GetInputDescs(op_desc);
+  EXPECT_EQ(input_descs.size(), 2);
+
+  const auto output_descs = ModelUtils::GetOutputDescs(op_desc);
+  EXPECT_EQ(input_descs.size(), 2);
+}
+
+TEST_F(UtestModelUtils, test_get_output_descs_with_large_tensor_dim) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_output");
+  NodePtr add_node = CreateNode(*graph, "add", ADD, 2, 2);
+  auto op_desc = add_node->GetOpDesc();
+  GeShape OutputShape;
+  OutputShape.SetDimNum(1);
+  OutputShape.SetDim(0, 1L + INT32_MAX);
+  op_desc->MutableOutputDesc(0)->SetShape(OutputShape);
+  EXPECT_NE(op_desc, nullptr);
+
+  const auto input_descs = ModelUtils::GetInputDescs(op_desc);
+  EXPECT_EQ(input_descs.size(), 2);
+
+  const auto output_descs = ModelUtils::GetOutputDescs(op_desc);
+  EXPECT_EQ(input_descs.size(), 2);
+}
+
+TEST_F(UtestModelUtils, test_refresh_address_by_mem_type) {
+  RuntimeParam runtime_param;
+  uint64_t mem_type = 0;
+  ConstOpDescPtr op_desc = nullptr;
+  size_t index = 0;
+  std::string io_type = "";
+  int64_t size = 0;
+  int64_t logical_offset = 0;
+  ModelUtils::NodeMemInfo node_mem_info = {mem_type, op_desc, index, io_type, size, logical_offset};
+  node_mem_info.mem_type_ = UINT64_MAX;
+  void *mem_addr = nullptr;
+  Status ret = ModelUtils::RefreshAddressByMemType(runtime_param, node_mem_info, mem_addr);
+  EXPECT_EQ(ret, FAILED);
 }
 
 TEST_F(UtestModelUtils, test_get_weight_size) {

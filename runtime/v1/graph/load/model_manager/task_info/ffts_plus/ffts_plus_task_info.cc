@@ -182,7 +182,7 @@ Status FftsPlusTaskInfo::InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def)
       }
       shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
       for (size_t idx = 0UL; idx < shape_info.size(); idx++) {
-        GELOGI("Node [%s] idx[%zu] shape info[%ld]", op_desc->GetNamePtr(), idx, shape_info[idx]);
+        GELOGI("Node [%s] idx[%zu] shape info[%" PRId64 "]", op_desc->GetNamePtr(), idx, shape_info[idx]);
       }
       holder.shape_infos.push_back(shape_info);
     }
@@ -197,7 +197,7 @@ Status FftsPlusTaskInfo::InitShapeInfosArgs(const domi::FftsPlusCtxDef &ctx_def)
       }
       shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
       for (size_t idx = 0UL; idx < shape_info.size(); idx++) {
-        GELOGI("Node [%s] idx[%zu] shape info[%ld]", op_desc->GetNamePtr(), idx, shape_info[idx]);
+        GELOGI("Node [%s] idx[%zu] shape info[%" PRId64 "]", op_desc->GetNamePtr(), idx, shape_info[idx]);
       }
       holder.shape_infos.push_back(shape_info);
     }
@@ -341,7 +341,7 @@ Status FftsPlusTaskInfo::CreateAicpuSession(STR_FWK_OP_KERNEL &fwk_op_kernel) co
   const auto ret = ModelManager::GetInstance().CreateAicpuSession(session_id);
   if (ret != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "CreateAicpuSession fail, session_id:%" PRIu64 "", session_id);
-    GELOGE(ret, "[Create][AicpuSession] error. session id:%lu", session_id);
+    GELOGE(ret, "[Create][AicpuSession] error. session id:%" PRIu64, session_id);
     return ret;
   }
   return SUCCESS;
@@ -462,7 +462,7 @@ Status FftsPlusTaskInfo::SetCachePersistentWay(const OpDescPtr &op_desc) const {
     constexpr uint32_t advise = 0U;
     const rtError_t ret = rtMemAdvise(input_addrs[j - 1UL], static_cast<uint64_t>(tensor_size), advise);
     GE_ASSERT_TRUE(ret == RT_ERROR_NONE,
-                   "Failed to advise memory, persis id %u, error code %d, ptr addr %p, size %lu.",
+                   "Failed to advise memory, persis id %u, error code %d, ptr addr %p, size %" PRIu64 ".",
                    persistent_id, ret, input_addrs[j - 1UL], static_cast<uint64_t>(tensor_size));
   }
   return SUCCESS;

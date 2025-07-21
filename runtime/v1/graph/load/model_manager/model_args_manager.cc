@@ -244,7 +244,7 @@ Status ModelArgsManager::GenModelArgsRefreshInfosForTask(std::vector<TaskArgsRef
     m_info.offset = info.offset;
     GE_ASSERT_TRUE(info.placement < ArgsPlacement::kEnd);
     GE_ASSERT_TRUE(info.args_offset < static_cast<uint64_t>(pls_to_args[pls].len),
-        "op_name:%s, op_type:%s, args offset:%lu is more than pls:%zu, len:%d, task args refresh info:[%s]",
+        "op_name:%s, op_type:%s, args offset:%" PRIu64 " is more than pls:%zu, len:%d, task args refresh info:[%s]",
         node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str(),
         info.args_offset, pls, pls_to_args[pls].len, info.ToString().c_str());
     GE_ASSERT_TRUE(pls_to_args[pls].host_addr != nullptr);
@@ -326,8 +326,9 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
       if (it->policy != PaRemapPolicy::KSupport) {
         flag |= kNoSupport;
         pa_remap_match_nosupport_num_++;
-        GELOGI("Iow no support remap, active mem base:[0x%lx], len:[0x%lx], task info:[%s], va:[0x%lx], va len:[0x%lx],"
-          "overlap_range start:[0x%lx], overlap_range end:[0x%lx]", last_bases_[id], id_to_len_[id],
+        GELOGI("Iow no support remap, active mem base:[0x%" PRIx64 "], len:[0x%" PRIx64 "], task info:[%s], "
+          "va:[0x%" PRIx64 "], va len:[0x%" PRIx64 "],"
+          "overlap_range start:[0x%" PRIx64 "], overlap_range end:[0x%" PRIx64 "]", last_bases_[id], id_to_len_[id],
           it->ToString().c_str(), va, len, last_bases_[id] + tensor_and_va_offset_overlap_range.first,
           last_bases_[id] + tensor_and_va_offset_overlap_range.second - 1U);
       }
@@ -348,8 +349,9 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
     if (flag == kUnknown) {
       flag |= kSupport;
       pa_remap_match_support_num_++;
-      GELOGI("Iow support remap, active mem base:[0x%lx], len:[0x%lx], allocation id:[%u], va:[0x%lx], va len:[0x%lx], "
-        "overlap_range start:[0x%lx], overlap_range end:[0x%lx].",
+      GELOGI("Iow support remap, active mem base:[0x%" PRIx64 "], len:[0x%" PRIx64 "], allocation id:[%u], "
+        "va:[0x%" PRIx64 "], va len:[0x%" PRIx64 "], "
+        "overlap_range start:[0x%" PRIx64 "], overlap_range end:[0x%" PRIx64 "].",
         last_bases_[id], id_to_len_[id], id, va, len,
         allocation_and_va_overlap_range.first, allocation_and_va_overlap_range.second - 1U);
     }
@@ -360,15 +362,15 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
   }
 
   if (flag == kUnknown) {  // 全部是未识别
-    GELOGI("va unkown, va:[0x%lx], va len:[0x%lx].", va, len);
+    GELOGI("va unkown, va:[0x%" PRIx64 "], va len:[0x%" PRIx64 "].", va, len);
     return PARAM_INVALID;
   } else if ((flag & (kNoSupport)) == kNoSupport) { // 只要有一个不支持remap，返回失败
-    GELOGI("va no support remap, match support num %lu, match no support num %lu.",
+    GELOGI("va no support remap, match support num %" PRIu64 ", match no support num %" PRIu64 ".",
       pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
     return FAILED;
   } else {
     // 1)所有都支持remap 2) 部分支持+部分未识别，这两种场景未做区分，session层面根据返回的交叉区间区分是否存在未识别场景
-    GELOGI("va support remap, match support num %lu, match no support num %lu.",
+    GELOGI("va support remap, match support num %" PRIu64 ", match no support num %" PRIu64 ".",
       pa_remap_match_support_num_, pa_remap_match_nosupport_num_);
     return SUCCESS;
   }
@@ -505,7 +507,7 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(const uint64_t &offset_num
   if (logLevel_ <= DLOG_INFO) {
     for (size_t i = 0; i < args_offset_num; i++) {
       GELOGI("Print GenAddrRefreshIndexAndOffset result, model args table Index is:%d, "
-             "active mem base index is:%d, addr offset is:0x%lx", i,
+             "active mem base index is:%d, addr offset is:0x%" PRIx64, i,
              model_args_host_index[index_mutiples * i] / sizeof(uint64_t), model_args_host_offset[i]);
     }
   }
@@ -541,8 +543,9 @@ Status ModelArgsManager::GenKernelLaunchArgs(uint64_t &offset_num) {
     GE_ASSERT_SUCCESS(
       CalculateUpdateModelParamTiling(args_active_mem_base_and_host_input_size, args_offset_num * sizeof(uint64_t),
                                       block_dim_, kernel_launch_args_ptr_->tiling_data));
-    GELOGI("kernel launch is pcie bar copy, args size:%lu, tiling active mem base and host input size:%lu, "
-           "active mem base align size:%u, host input size:%lu, tiling args offset num:%lu, model args offset num:%lu",
+    GELOGI("kernel launch is pcie bar copy, args size:%" PRIu64 ", tiling active mem base and host input size:%" PRIu64
+           ", active mem base align size:%u, host input size:%" PRIu64 ", tiling args offset num:%" PRIu64
+           ", model args offset num:%" PRIu64,
            args_size, args_active_mem_base_and_host_input_size,
            active_mem_base_addr_len_align32b, host_input_size_, args_offset_num, offset_num);
   } else {
@@ -558,8 +561,8 @@ Status ModelArgsManager::GenKernelLaunchArgs(uint64_t &offset_num) {
       active_mem_base_addr_len_align32b, args_offset_num * sizeof(uint64_t),
       block_dim_, kernel_launch_args_ptr_->tiling_data));
 
-    GELOGI("kernel launch is not pcie bar copy, tiling active mem base size:%lu, tiling args offset num:%lu, "
-           "args size:%lu, host input size:%lu, malloc active mem and host input size:%lu",
+    GELOGI("kernel launch is not pcie bar copy, tiling active mem base size:%" PRIu64 ", tiling args offset num:%" PRIu64
+           ", args size:%" PRIu64 ", host input size:%" PRIu64 ", malloc active mem and host input size:%" PRIu64,
            active_mem_base_addr_len_align32b, args_offset_num, addr_update_op_args_.argsSize,
            host_input_size_, args_active_mem_base_and_host_input_size);
   }
@@ -763,7 +766,7 @@ Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   // 此处添加校验
   uint64_t *active_mem_base_addr = GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr_size; i++) {
-    GELOGI("Print Kernel Launch Args, host active mem base Index is:%d, active mem base addr is:0x%lx",
+    GELOGI("Print Kernel Launch Args, host active mem base Index is:%d, active mem base addr is:0x%" PRIx64,
             i, active_mem_base_addr[i]);
   }
 
@@ -796,7 +799,7 @@ Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   (void)rtMemcpy(device_index_table.data(), model_args_refresh_len_,
                  ValueToPtr(kernel_launch_args_ptr_->model_index_args_device_addr), model_args_refresh_len_, RT_MEMCPY_DEVICE_TO_HOST);
   for (size_t i = 0; i < model_args_refresh_len_ / sizeof(uint64_t); i++) {
-    GELOGI("Print device offset table. index:%ld, offset is:%ld, index is %d, %d.",
+    GELOGI("Print device offset table. index:%" PRId64 ", offset is:%" PRId64 ", index is %d, %d.",
           i, device_offset_table[i], device_index_table[2 * i], device_index_table[2 * i + 1]);
   }
 
@@ -805,24 +808,26 @@ Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   (void)rtMemcpy(device_active_mem_table.data(), active_mem_base_addr_size * sizeof(uint64_t),
                  ValueToPtr(kernel_launch_args_ptr_->active_mem_base_device_addr), active_mem_base_addr_size * sizeof(uint64_t), RT_MEMCPY_DEVICE_TO_HOST);
   for (size_t i = 0; i < active_mem_base_addr_size; i++) {
-    GELOGI("Print active mem base. index:%ld, value is:%ld.", i, device_active_mem_table[i]);
+    GELOGI("Print active mem base. index:%" PRId64 ", value is:%" PRId64 ".", i, device_active_mem_table[i]);
   }
 
-  GELOGI("Print kernelLaunch Op args is: model_offset_args_device_addr is:0x%lx, model_index_args_device_addr is:0x%lx,"
-         "active_mem_base_device_addr: 0x%lx, model_args_table_addr:0x%lx, workspace_addr:0x%lx, "
-         "tiling_addr:0x%lx", kernel_launch_args_ptr_->model_offset_args_device_addr,
+  GELOGI("Print kernelLaunch Op args is: model_offset_args_device_addr is:0x%" PRIx64 ", "
+         "model_index_args_device_addr is:0x%" PRIx64 ", active_mem_base_device_addr: 0x%" PRIx64 ", "
+         "model_args_table_addr:0x%" PRIx64 ", workspace_addr:0x%" PRIx64 ", tiling_addr:0x%" PRIx64,
+         kernel_launch_args_ptr_->model_offset_args_device_addr,
          kernel_launch_args_ptr_->model_index_args_device_addr, kernel_launch_args_ptr_->active_mem_base_device_addr,
          kernel_launch_args_ptr_->model_args_table_addr, kernel_launch_args_ptr_->workspace_addr,
          kernel_launch_args_ptr_->tiling_addr);
 
   for (size_t j = 0; j < model_args_len_[0] / sizeof(uint64_t); j++) {
-    GELOGI("Print model args host table, model args index is:%d, model args host tensor data addr is:0x%lx,"
-            "model device_args_addr is 0x%lx.",
+    GELOGI("Print model args host table, model args index is:%d, model args host tensor data addr is:0x%" PRIx64 ","
+            "model device_args_addr is 0x%" PRIx64 ".",
           j, *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j),
           model_args_[0].model_args_host_addr.get() + j * sizeof(uint64_t));
     if (model_args_device_addrs[j] !=
         *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j)) {
-      GELOGI("Print different args. Index: %ld, device addr is is :%ld, host addr is: %ld", j, model_args_device_addrs[j],
+      GELOGI("Print different args. Index: %" PRId64 ", device addr is is :%" PRId64 ", host addr is: %" PRId64,
+        j, model_args_device_addrs[j],
         *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j));
     }
   }
@@ -873,7 +878,8 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       active_mem_base_addr_vec.emplace_back(active_mem_base_addr[i]);
     }
     up_ = CalcUpdatePolicy(active_mem_base_addr_vec);
-    GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, zero_copy_model_io_hit_count:0x%lx, va_2_pa:%d.",
+    GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%" PRIx64 ", "
+          "zero_copy_model_io_hit_count:0x%" PRIx64 ", va_2_pa:%d.",
           GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, static_cast<int32_t>(need_dev_va_2_pa_));
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
     GetStageTimeInfo(kStageUpdateHostArgsBegin);
@@ -902,9 +908,9 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     }
     up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
-           "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
-           static_cast<int32_t>(need_dev_va_2_pa_));
+      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%" PRIx64 ", model_io_hit_count:0x%" PRIx64
+        ", update_addr_num:%" PRIu64 ", va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_,
+        dfx_info_.update_addr_num, static_cast<int32_t>(need_dev_va_2_pa_));
     }
 
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
@@ -935,9 +941,9 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       up_ = kNoNeedUpdate;
     }
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%lx, model_io_hit_count:0x%lx, update_addr_num:%u, "
-            "va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num,
-            static_cast<int32_t>(need_dev_va_2_pa_));
+      GELOGI("Begin to update model args, policy %s, fm_hit_count 0x%" PRIx64 ", model_io_hit_count:0x%" PRIx64
+        ", update_addr_num:%" PRIu64 ", va_2_pa:%d.", GetUpdatePolicyStr(up_), fm_hit_count_, model_io_hit_count_,
+        dfx_info_.update_addr_num, static_cast<int32_t>(need_dev_va_2_pa_));
     }
     GE_ASSERT_TRUE(up_ < kUpdatePolicyEnd);
     if (up_ == kNoNeedUpdate) {
@@ -1113,7 +1119,7 @@ void ModelArgsManager::PrintDfxStatistics(const uint32_t model_execute_stage) {
 
   GEEVENT(
     "[ArgsUpdate] graph_name:%s, graph_id:%u, model_id:%u, fm_refreshable:%d, known:%d, update_policy:%s, "
-    "fm_hit_cnt:%lu, mdl_io_hit_cnt:%lu, %s",
+    "fm_hit_cnt:%" PRIu64 ", mdl_io_hit_cnt:%" PRIu64 ", %s",
     dfx_info_.graph_name.c_str(), dfx_info_.graph_id, dfx_info_.model_id,
     static_cast<int32_t>(dfx_info_.fm_refreshable), static_cast<int32_t>(dfx_info_.known), GetUpdatePolicyStr(up_),
     fm_hit_count_, model_io_hit_count_, ss.str().c_str());
@@ -1606,26 +1612,26 @@ Status ModelArgsManager::GetHostInputMem(uint64_t &host_addr, uint64_t &device_a
     device_addr = model_update_data->h2d_copy_datas[0].device_addr;
     len = model_update_data->h2d_copy_datas[0].len;
     GELOGI("host input mem from model args table, model_id:%u, "
-      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy:%s",
+      "host addr:0x%" PRIx64 ", device addr:0x%" PRIx64 ", len:%" PRIu64 ", update_version:%u, is_pcie_bar_copy:%s",
       davinci_model_->GetModelId(), host_addr, device_addr, len, update_version_, is_pcie_bar_copy_ ? "true" : "false");
   } else if (update_version_ == kUpdateVersionKernelLaunch && is_pcie_bar_copy_) {
     auto &model_update_data = update_policies_to_model_data_[KUpdateHostInput];
     GE_ASSERT_TRUE((model_update_data != nullptr) && (model_update_data->h2d_copy_datas.size() == 1));
     device_addr = model_update_data->h2d_copy_datas[0].device_addr;
     GE_ASSERT_TRUE(host_input_size_ <= model_update_data->h2d_copy_datas[0].len,
-      "host_input_size:%lu, update len:%lu", host_input_size_, model_update_data->h2d_copy_datas[0].len);
+      "host_input_size:%" PRIu64 ", update len:%" PRIu64, host_input_size_, model_update_data->h2d_copy_datas[0].len);
     // 使用active membase里的长度
     len = host_input_size_;
     host_addr = PtrToValue(host_input_host_ptr_);
     GELOGI("host input mem from model args table, model_id:%u, "
-      "host addr:0x%lx, device addr:0x%lx, len:%lu, update_version:%u, is_pcie_bar_copy:%s",
+      "host addr:0x%" PRIx64 ", device addr:0x%" PRIx64 ", len:%" PRIu64 ", update_version:%u, is_pcie_bar_copy:%s",
       davinci_model_->GetModelId(), host_addr, device_addr, len, update_version_, is_pcie_bar_copy_ ? "true" : "false");
   } else if (update_version_ == kUpdateVersionKernelLaunch) {
     host_addr = PtrToValue(host_input_host_ptr_);
     device_addr = host_input_device_ptr_;
     len = host_input_size_;
-    GELOGI("host input mem from active mem base, model_id:%u, host addr:0x%lx, device addr:0x%lx, len:%lu",
-      davinci_model_->GetModelId(), host_addr, device_addr, len);
+    GELOGI("host input mem from active mem base, model_id:%u, host addr:0x%" PRIx64 ", device addr:0x%" PRIx64
+      ", len:%" PRIu64, davinci_model_->GetModelId(), host_addr, device_addr, len);
   }
 
   GE_ASSERT_TRUE((host_addr != 0U) && (device_addr != 0U));

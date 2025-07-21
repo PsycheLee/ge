@@ -252,8 +252,8 @@ Status CalcTensorSizeByShape(const GeShape &shape, DataType data_type, size_t &r
     uint32_t type_size = 0U;
     GE_ASSERT_TRUE(ge::TypeUtils::GetDataTypeLength(data_type, type_size));
     if (ge::MulOverflow(shape_size, static_cast<int64_t>(type_size), cal_size)) {
-      GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%ld] multiplied by type_size[%u] overflowed!",
-             shape_size, type_size);
+      GELOGE(ge::GRAPH_FAILED, "[Calc][TensorSizeByShape] shape_size[%" PRId64 "] "
+        "multiplied by type_size[%u] overflowed!", shape_size, type_size);
       return ge::FAILED;
     }
   } else {
@@ -466,7 +466,7 @@ Status ModelManager::KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_t
     const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
     const auto iter = model_aicpu_kernel_.find(model_key);
     if (iter != model_aicpu_kernel_.end()) {
-      GELOGD("kernel destroy session_id %lu, model_id %u, sub_model_id %u.", session_id, model_id, sub_model_id);
+      GELOGD("kernel destroy session_id %" PRIu64 ", model_id %u, sub_model_id %u.", session_id, model_id, sub_model_id);
       std::vector<uint64_t> v_aicpu_kernel = model_aicpu_kernel_.at(model_key);
       // Insert size of aicpu kernel vector in the first element
       (void)v_aicpu_kernel.insert(v_aicpu_kernel.cbegin(), v_aicpu_kernel.size());
@@ -508,7 +508,7 @@ Status ModelManager::DestroyAicpuSessionForDevice(const uint64_t session_id,
 
   const auto ret = KernelLaunchEx(aicpu::FWKAdapter::FWKOperateType::FWK_ADPT_SESSION_DESTROY, session_id, 0U, 0U);
   if (ret != SUCCESS) {
-    GELOGW("The session:%lu destroy failed, device id:%u", session_id, device_id);
+    GELOGW("The session:%" PRIu64 " destroy failed, device id:%u", session_id, device_id);
   }
 
   if (need_set_device) {
@@ -521,24 +521,24 @@ Status ModelManager::DestroyAicpuSessionForDevice(const uint64_t session_id,
 void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool single_device, const uint32_t device_id) {
   // when model execute failed because socket close, destroy aicpu session will block all process, must skip
   if (IsSocketClose()) {
-    GELOGI("socket is closed, skip destroy aicpu session, session_id:%lu", session_id);
+    GELOGI("socket is closed, skip destroy aicpu session, session_id:%" PRIu64, session_id);
     return;
   }
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
   const auto &iter = sess_id_to_device_ids_.find(session_id);
   if (iter == sess_id_to_device_ids_.cend()) {
-    GELOGI("The session : %lu not created", session_id);
+    GELOGI("The session : %" PRIu64 " not created", session_id);
     return;
   }
   rtContext_t ctx = nullptr;
   const bool has_ctx = (rtCtxGetCurrent(&ctx) == RT_ERROR_NONE);
   if (single_device) {
     if (iter->second.find(device_id) == iter->second.cend()) {
-      GELOGI("The session:%lu not create on device:%u", session_id, device_id);
+      GELOGI("The session:%" PRIu64 " not create on device:%u", session_id, device_id);
       return;
     }
     if (DestroyAicpuSessionForDevice(session_id, device_id, !has_ctx) == SUCCESS) {
-      GELOGI("The session: %lu destroyed, device id:%u", session_id, device_id);
+      GELOGI("The session: %" PRIu64 " destroyed, device id:%u", session_id, device_id);
       (void) iter->second.erase(device_id);
       if (iter->second.empty()) {
         (void) sess_id_to_device_ids_.erase(iter);
@@ -547,7 +547,7 @@ void ModelManager::DestroyAicpuSession(const uint64_t session_id, const bool sin
   } else {
     for (auto it = iter->second.cbegin(); it != iter->second.cend();) {
       if (DestroyAicpuSessionForDevice(session_id, *it, true) == SUCCESS) {
-        GELOGI("The session: %lu destroyed, device id:%u", session_id, *it);
+        GELOGI("The session: %" PRIu64 " destroyed, device id:%u", session_id, *it);
         it = iter->second.erase(it);
       } else {
         ++it;
@@ -583,7 +583,7 @@ Status ModelManager::DestroyAicpuSessionForInfer(const uint32_t model_id) {
 
 Status ModelManager::DestroyAicpuKernel(const uint64_t session_id, const uint32_t model_id,
                                         const uint32_t sub_model_id) {
-  GELOGD("destroy aicpu kernel in session id %lu, model_id %u.", session_id, model_id);
+  GELOGD("destroy aicpu kernel in session id %" PRIu64 ", model_id %u.", session_id, model_id);
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
   const std::string model_key = std::to_string(session_id) + "_" + std::to_string(model_id) + "_" +
                                 std::to_string(sub_model_id);
@@ -593,7 +593,7 @@ Status ModelManager::DestroyAicpuKernel(const uint64_t session_id, const uint32_
     if (ret != SUCCESS) {
       REPORT_CALL_ERROR("E19999", "Call KernelLaunchEx fail, model_id:%u, sub_model_id:%u, session_id:%" PRIu64 "",
                         model_id, sub_model_id, session_id);
-      GELOGE(FAILED, "[Call][KernelLaunchEx] fail, model_id:%u, sub_model_id:%u, session_id:%lu",
+      GELOGE(FAILED, "[Call][KernelLaunchEx] fail, model_id:%u, sub_model_id:%u, session_id:%" PRIu64,
              model_id, sub_model_id, session_id);
       return FAILED;
     }
@@ -1176,7 +1176,7 @@ Status ModelManager::HandleProfInitCommand(const Command &cmd_info) {
 
   const uint64_t module_index = cmd_info.module_index;
   if (ProfilingManager::Instance().ProfInit(module_index) != SUCCESS) {
-    GELOGE(FAILED, "[Handle][ProfInit] failed, module_index:%lu.", module_index);
+    GELOGE(FAILED, "[Handle][ProfInit] failed, module_index:%" PRIu64 ".", module_index);
     return FAILED;
   }
   return SUCCESS;
@@ -1184,7 +1184,7 @@ Status ModelManager::HandleProfInitCommand(const Command &cmd_info) {
 
 Status ModelManager::HandleProfFinalizeCommand(const Command &cmd_info) {
   if (ProfilingManager::Instance().ProfFinalize() != SUCCESS) {
-    GELOGE(FAILED, "[Handle][ProfFinalize] failed, moduld index: %lu.", cmd_info.module_index);
+    GELOGE(FAILED, "[Handle][ProfFinalize] failed, moduld index: %" PRIu64 ".", cmd_info.module_index);
     return FAILED;
   }
   return SUCCESS;
@@ -1228,7 +1228,7 @@ Status ModelManager::HandleProfStartCommand(const Command &cmd_info) {
   }
   const uint64_t module_index = cmd_info.module_index;
   if (ProfilingManager::Instance().ProfStartProfiling(module_index, cmd_params_map, cmd_info.cache_flag) != SUCCESS) {
-    GELOGE(FAILED, "[Handle][ProfStartProfiling] failed, module_index:%lu.", module_index);
+    GELOGE(FAILED, "[Handle][ProfStartProfiling] failed, module_index:%" PRIu64 ".", module_index);
     return FAILED;
   }
   const auto device_num_iter = cmd_params_map.find(kHeterogeneousHost);
@@ -1278,7 +1278,7 @@ Status ModelManager::HandleProfStopCommand(const Command &cmd_info) {
   }
   const uint64_t module_index = cmd_info.module_index;
   if (ProfilingManager::Instance().ProfStopProfiling(module_index, cmd_params_map) != SUCCESS) {
-    GELOGE(FAILED, "[Handle][ProfStopProfiling] failed, module_index:%lu.", module_index);
+    GELOGE(FAILED, "[Handle][ProfStopProfiling] failed, module_index:%" PRIu64 ".", module_index);
     return FAILED;
   }
   const auto device_num_iter = cmd_params_map.find(kHeterogeneousHost);
@@ -1617,7 +1617,7 @@ Status ModelManager::LoadModelOffline(const ModelData &model, const ModelParam &
   }
 
   ProfilingManager::Instance().SetGraphIdToModelMap(model_id, model_id);
-  GELOGI("Set graph id to model map, model_id: %u, runtime session_id: %lu.", model_id, new_session_id);
+  GELOGI("Set graph id to model map, model_id: %u, runtime session_id: %" PRIu64 ".", model_id, new_session_id);
 
   GE_ASSERT_SUCCESS(InitOpMasterDeviceSo(model_id, model_helper.GetGeRootModel()),
                     "Init model [%u] op master device failed", model_id);
@@ -1736,7 +1736,7 @@ Status ModelManager::LoadModelWithQueueParam(uint32_t &model_id,
     uint64_t new_session_id = SessionIdManager::GetNextSessionId();
     ret = davinci_model->UpdateSessionId(new_session_id);
     if (ret != SUCCESS) {
-      GELOGE(FAILED, "[Update][SessionId] for infer failed, SessionId:%lu.", new_session_id);
+      GELOGE(FAILED, "[Update][SessionId] for infer failed, SessionId:%" PRIu64 ".", new_session_id);
       return ret;
     }
   }
@@ -1896,7 +1896,7 @@ Status ModelManager::PaRemapped(const uint32_t model_id, const uint64_t va, cons
   const auto &davinci_model = GetModel(model_id);
   GE_ASSERT_NOTNULL(davinci_model);
 
-  GELOGI("PaRemap start model_id:%u va:%lu, new_pa:%lu, len:%lu.", model_id, va, new_pa, len);
+  GELOGI("PaRemap start model_id:%u va:%" PRIu64 ", new_pa:%" PRIu64 ", len:%" PRIu64 ".", model_id, va, new_pa, len);
   return davinci_model->PaRemapped(va, new_pa, len, cross_ranges);
 }
 
@@ -2069,7 +2069,7 @@ Status ModelManager::CreateAicpuSession(const uint64_t session_id) {
     const Status ret = KernelLaunchEx(aicpu::FWKAdapter::FWKOperateType::FWK_ADPT_SESSION_CREATE, session_id, 0U, 0U);
     if (ret == SUCCESS) {
       (void) device_ids.insert(static_cast<uint32_t>(device_id));
-      GELOGI("The session:%lu create success on device:%d", session_id, device_id);
+      GELOGI("The session:%" PRIu64 " create success on device:%d", session_id, device_id);
     }
     return ret;
   }
@@ -2100,11 +2100,11 @@ Status ModelManager::LoadCustAicpuSo(const CustAICPUKernelPtr &aicpu_kernel, con
   if (it_so_name == iter_so.end()) {
     iter_so[so_name] = {aicpu_kernel, 0UL};
     loaded = false;
-    GELOGD("LoadCustAicpuSo add aicpu so name %s, resource id %lu", so_name.c_str(), resource_id);
+    GELOGD("LoadCustAicpuSo add aicpu so name %s, resource id %" PRIu64, so_name.c_str(), resource_id);
     return SUCCESS;
   }
   loaded = true;
-  GELOGD("LoadCustAicpuSo so name %s has been loaded, resource id %lu.", so_name.c_str(), resource_id);
+  GELOGD("LoadCustAicpuSo so name %s has been loaded, resource id %" PRIu64 ".", so_name.c_str(), resource_id);
   return SUCCESS;
 }
 
@@ -2121,7 +2121,7 @@ Status ModelManager::LaunchKernelCustAicpuSo(const std::string &kernel_name) {
   const uintptr_t resource_id = static_cast<uintptr_t>(PtrToValue(rt_cur_ctx));
   const auto it = cust_aicpu_so_.find(resource_id);
   if (it == cust_aicpu_so_.end()) {
-    GELOGI("Cust aicpu so map is empty, context id %lu", resource_id);
+    GELOGI("Cust aicpu so map is empty, context id %" PRIu64, resource_id);
     return SUCCESS;
   }
 
@@ -2376,7 +2376,7 @@ Status ModelManager::LaunchKernelBuiltinAicpuSo(const std::string &kernel_name, 
     args_info.isNoNeedH2DCopy = 0U;
     GE_CHK_RT_RET(
         rtAicpuKernelLaunchWithFlag(&launch_name, 1U, &args_info, nullptr, stream, rtKernelType_t::KERNEL_TYPE_AICPU));
-    GELOGI("[OpMasterDevice][BuiltIn]Launch so[%s], kernel_name[%s], stream[%lu].", so_name.c_str(),
+    GELOGI("[OpMasterDevice][BuiltIn]Launch so[%s], kernel_name[%s], stream[%" PRIu64 "].", so_name.c_str(),
            kernel_name.c_str(), PtrToValue(stream));
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
   }
@@ -2661,7 +2661,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
     return SUCCESS;
   }
   const uint64_t res_op_nums = op_check_info_res.opListNum;
-  GELOGI("Check aicpu type, is without json: %d, res op num: %lu.",
+  GELOGI("Check aicpu type, is without json: %d, res op num: %" PRIu64 ".",
          static_cast<int32_t>(op_check_info_res.isWithoutJson), res_op_nums);
   if (res_op_nums != 0U) {
     std::vector<ReturnCode> res_ret_code_list(res_op_nums);
@@ -2675,7 +2675,7 @@ Status ModelManager::LaunchKernelCheckAicpuOp(const std::vector<std::string> &ai
     std::string fail_reason;
     for (uint64_t i = 0U; i < res_op_nums; i++) {
       const SysOpInfo &aicpu_info = res_aicpu_op_info_list.at(i);
-      GELOGI("Not support aicpu op type: %lu, kernel_type:%d, opLen:%lu, ret_code:%d", aicpu_info.opType,
+      GELOGI("Not support aicpu op type: %" PRIu64 ", kernel_type:%d, opLen:%" PRIu64 ", ret_code:%d", aicpu_info.opType,
              aicpu_info.kernelsType, aicpu_info.opLen, res_ret_code_list.at(i));
       std::vector<char> op_name(kOpNameMaxSize);
       GE_CHK_RT(rtMemcpy(op_name.data(), kOpNameMaxSize, ValueToPtr(aicpu_info.opType), aicpu_info.opLen,
@@ -3056,19 +3056,19 @@ uint8_t *ModelManager::MallocWeightsMem(const std::string &weights_mem_id, const
   if (weights_mem_ids_to_addr_info_.find(weights_mem_id) != weights_mem_ids_to_addr_info_.end()) {
     weights_mem_ids_to_addr_info_[weights_mem_id].shared_num++;
     weight_mem_base = weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_;
-    GELOGI("[WeightsMem][Reuse] weights mem id[%s] reuse memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
-           weight_mem_base, weights_size);
+    GELOGI("[WeightsMem][Reuse] weights mem id[%s] reuse memory addr[0x%" PRIx64 "] mem_size[%zu]",
+      weights_mem_id.c_str(), weight_mem_base, weights_size);
   } else {
     auto &mem_instance = MemManager::Instance().MemInstance(RT_MEMORY_HBM);
     const std::string purpose("weights memory in inference network");
     weight_mem_base = mem_instance.MallocMemory(purpose, weights_size, device_id);
-    GELOGI("[WeightsMem][Malloc] weights mem id[%s] malloc memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
-           weight_mem_base, weights_size);
+    GELOGI("[WeightsMem][Malloc] weights mem id[%s] malloc memory addr[0x%" PRIx64 "] mem_size[%zu]",
+      weights_mem_id.c_str(), weight_mem_base, weights_size);
     if (GetGraphMaxParallelModelNum() > 1) {
       weights_mem_ids_to_addr_info_[weights_mem_id].shared_num++;
       weights_mem_ids_to_addr_info_[weights_mem_id].weight_addr_ = weight_mem_base;
-      GELOGI("[WeightsMem][Store] weights mem id[%s] store memory addr[0x%lx] mem_size[%zu]", weights_mem_id.c_str(),
-             weight_mem_base, weights_size);
+      GELOGI("[WeightsMem][Store] weights mem id[%s] store memory addr[0x%" PRIx64 "] mem_size[%zu]",
+        weights_mem_id.c_str(), weight_mem_base, weights_size);
     }
   }
   return weight_mem_base;
@@ -3086,17 +3086,18 @@ Status ModelManager::FreeWeightsMem(const std::string &weights_mem_id, const uin
       GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
                         "failed to free Weight.");
       weights_mem_ids_to_addr_info_.erase(weights_mem_id);
-      GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%lx] as shared num is %lu",
+      GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%" PRIx64 "] as shared num is %" PRIu64,
              weights_mem_id.c_str(), weights_mem_base, shared_num);
     } else {
-      GELOGI("[WeightsMem][NotFree] weights mem id[%s] no need free memory addr[0x%lx] as shared num is %lu",
+      GELOGI("[WeightsMem][NotFree] weights mem id[%s] no need free memory addr[0x%" PRIx64 "] as shared num is %" PRIu64,
              weights_mem_id.c_str(), weights_mem_base, shared_num);
       --shared_num;
     }
   } else {
     GE_ASSERT_SUCCESS(mem_instance.FreeMemory(PtrToPtr<uint8_t, void>(weights_mem_base), device_id),
                       "failed to free Weight.");
-    GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%lx]", weights_mem_id.c_str(), weights_mem_base);
+    GELOGI("[WeightsMem][Free] weights mem id[%s] free memory addr[0x%" PRIx64 "]",
+      weights_mem_id.c_str(), weights_mem_base);
   }
   return SUCCESS;
 }

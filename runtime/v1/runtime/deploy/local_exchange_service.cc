@@ -269,19 +269,19 @@ Status LocalExchangeService::DequeueTensor(const int32_t device_id, const uint32
   GE_CHK_GRAPH_STATUS_RET(TensorUtils::CalcTensorMemSize(output_tensor_desc.GetShape(), output_tensor_desc.GetFormat(),
                                                          output_tensor_desc.GetDataType(), tensor_raw_size),
                           "Failed to DequeueTensor");
-  GELOGD("MakeShared start size=%ld", tensor_raw_size);
+  GELOGD("MakeShared start size=%" PRId64, tensor_raw_size);
   const auto output_aligned_ptr = MakeShared<AlignedPtr>(tensor_raw_size, kAlignmentVal64);
-  GELOGD("MakeShared end size=%ld", tensor_raw_size);
+  GELOGD("MakeShared end size=%" PRId64, tensor_raw_size);
   GE_CHECK_NOTNULL(output_aligned_ptr);
   const uint8_t *const data_addr =
       PtrAdd<uint8_t>(buff_aligned_ptr->MutableGet(), dequeue_size, sizeof(RuntimeTensorDesc));
   if (memcpy_s(output_aligned_ptr->MutableGet(), static_cast<size_t>(tensor_raw_size), data_addr,
                (dequeue_size - sizeof(RuntimeTensorDesc))) != EOK) {
-    GELOGE(FAILED, "Failed to copy output tensor data copy size = %ld", tensor_raw_size);
+    GELOGE(FAILED, "Failed to copy output tensor data copy size = %" PRId64, tensor_raw_size);
     return FAILED;
   }
   tensor.SetData(output_aligned_ptr, static_cast<uint64_t>(tensor_raw_size));
-  GELOGD("[Dequeue] ended successfully, device id = %d, queue id = %u, size = %ld", device_id, queue_id,
+  GELOGD("[Dequeue] ended successfully, device id = %d, queue id = %u, size = %" PRId64, device_id, queue_id,
          tensor_raw_size);
   return SUCCESS;
 }

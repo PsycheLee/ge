@@ -56,7 +56,7 @@ bool AlignCacheData::IsExpire(const std::chrono::steady_clock::time_point &curre
   std::chrono::duration<double> elapsed = current_time - start_time_;
   int64_t elapsed_milliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count();
   if (elapsed_milliseconds >= timeout) {
-    GELOGW("data elapsed %ld ms, reach expired time %d ms", elapsed_milliseconds, timeout);
+    GELOGW("data elapsed %" PRId64 " ms, reach expired time %d ms", elapsed_milliseconds, timeout);
     return true;
   }
   return false;
@@ -120,7 +120,7 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, TensorWithHeade
   uint64_t trans_id = tensor_with_header.msg_info.trans_id;
   uint32_t data_label = tensor_with_header.msg_info.data_label;
   if ((check_ignore_trans_id_func_ != nullptr) && check_ignore_trans_id_func_(trans_id)) {
-    GELOGW("trans_id=%lu, data_label=%u is dropped as it is ignored.", trans_id, data_label);
+    GELOGW("trans_id=%" PRIu64 ", data_label=%u is dropped as it is ignored.", trans_id, data_label);
     return SUCCESS;
   }
   std::pair<uint64_t, uint32_t> trans_id_and_data_label(trans_id, data_label);
@@ -128,7 +128,8 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, TensorWithHeade
   if (cache_find_ret == wait_align_data_.end()) {
     AlignCacheData tmp_cache_data(cache_nums_);
     auto emplace_ret = wait_align_data_.emplace(trans_id_and_data_label, std::move(tmp_cache_data));
-    GE_ASSERT_TRUE(emplace_ret.second, "add cache data failed, trans_id=%lu, data_label=%u", trans_id, data_label);
+    GE_ASSERT_TRUE(emplace_ret.second, "add cache data failed, trans_id=%" PRIu64 ", data_label=%u",
+      trans_id, data_label);
     cache_find_ret = emplace_ret.first;
   }
   auto &cache_data = cache_find_ret->second;
@@ -139,12 +140,12 @@ Status DataFlowDataAligner::PushAndAlignData(uint32_t queue_idx, TensorWithHeade
     }
   });
   GE_CHK_STATUS_RET(cache_data.Push(idx, std::move(tensor_with_header)),
-                    "save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue failed", queue_idx,
-                    trans_id, data_label, idx);
-  GELOGD("save queue_idx[%u] trans_id[%lu] data_label[%u] to the [%zu]th cache queue success.", queue_idx, trans_id,
-         data_label, idx);
+                    "save queue_idx[%u] trans_id[%" PRIu64 "] data_label[%u] to the [%zu]th cache queue failed",
+                    queue_idx, trans_id, data_label, idx);
+  GELOGD("save queue_idx[%u] trans_id[%" PRIu64 "] data_label[%u] to the [%zu]th cache queue success.",
+         queue_idx, trans_id, data_label, idx);
   if (cache_data.IsComplete()) {
-    GELOGI("trans_id[%lu] data_label[%u] align complete.", trans_id, data_label);
+    GELOGI("trans_id[%" PRIu64 "] data_label[%u] align complete.", trans_id, data_label);
     is_aligned = true;
     return cache_data.Take(output, info);
   }
@@ -179,7 +180,7 @@ void DataFlowDataAligner::ClearCacheByTransId(uint64_t trans_id) {
       ++iter;
     }
   }
-  GELOGI("clear cache by trans id=%lu, drop cache cnt=%zu, queue idxes=%s", trans_id, drop_cache_cnt,
+  GELOGI("clear cache by trans id=%" PRIu64 ", drop cache cnt=%zu, queue idxes=%s", trans_id, drop_cache_cnt,
          ToString(queue_idxes_).c_str());
 }
 
@@ -202,18 +203,19 @@ Status DataFlowDataAligner::TryTakeOverLimit(std::vector<GeTensor> &data, DataFl
     auto begin = wait_align_data_.begin();
     Status ret = begin->second.Take(data, info);
     if (begin->second.IsEmpty()) {
-      GELOGW("cache size=%zu is over limit size %u, take trans id=%lu, data label=%u finish.", wait_align_data_.size(),
-             align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
+      GELOGW("cache size=%zu is over limit size %u, take trans id=%" PRIu64 ", data label=%u finish.",
+        wait_align_data_.size(), align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
       (void)wait_align_data_.erase(begin);
     } else {
-      GELOGW("cache size=%zu is over limit size %u, take trans id=%lu, data label=%u not finish, need take next time.",
+      GELOGW("cache size=%zu is over limit size %u, take trans id=%" PRIu64 ", "
+             "data label=%u not finish, need take next time.",
              wait_align_data_.size(), align_attrs_.align_max_cache_num, begin->first.first, begin->first.second);
     }
     has_output = true;
     return ret;
   }
   while (wait_align_data_.size() > align_attrs_.align_max_cache_num) {
-    GELOGW("cache size=%zu is over limit size %u, drop trans id=%lu, data label=%u.", wait_align_data_.size(),
+    GELOGW("cache size=%zu is over limit size %u, drop trans id=%" PRIu64 ", data label=%u.", wait_align_data_.size(),
            align_attrs_.align_max_cache_num, wait_align_data_.begin()->first.first,
            wait_align_data_.begin()->first.second);
     (void)wait_align_data_.erase(wait_align_data_.begin());
@@ -237,16 +239,18 @@ Status DataFlowDataAligner::TryTakeExpired(std::vector<GeTensor> &data, DataFlow
       continue;
     }
     if (align_attrs_.drop_when_not_align) {
-      GELOGW("data trans id=%lu, data label=%u is expire, need drop it.", iter->first.first, iter->first.second);
+      GELOGW("data trans id=%" PRIu64 ", data label=%u is expire, need drop it.", iter->first.first, iter->first.second);
       iter = wait_align_data_.erase(iter);
       continue;
     }
     Status ret = iter->second.Take(data, info);
     if (iter->second.IsEmpty()) {
-      GELOGW("data trans id=%lu, data label=%u is expire, and take finish.", iter->first.first, iter->first.second);
+      GELOGW("data trans id=%" PRIu64 ", data label=%u is expire, and take finish.",
+        iter->first.first, iter->first.second);
       (void)wait_align_data_.erase(iter);
     } else {
-      GELOGW("data trans id=%lu, data label=%u is expire, and take not finish.", iter->first.first, iter->first.second);
+      GELOGW("data trans id=%" PRIu64 ", data label=%u is expire, and take not finish.",
+        iter->first.first, iter->first.second);
     }
     has_output = true;
     return ret;

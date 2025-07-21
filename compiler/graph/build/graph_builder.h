@@ -46,17 +46,18 @@ class GraphBuilder {
 
  private:
   Status CalcOpParam(const ge::ComputeGraphPtr &graph);
-  Status ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGraphPtr &comp_graph) const;
+  Status ProcessAppendWs(const ModelPtr &model_ptr, const ComputeGraphPtr &comp_graph,
+                         std::vector<Node *> &refresh_nodes) const;
   Status UpdateMemAfterAppendWs(const ModelPtr &model_ptr,
                                 const std::map<int64_t, int64_t> &append_ws_stm_max,
                                 const std::map<int64_t, std::vector<NodePtr>> &append_ws_stm_nodes,
                                 int64_t &last_append_ws_size) const;
   Status RefreshOffsetAfterAppendWs(const ComputeGraphPtr &comp_graph,
                                     const int64_t origin_memory_size, const int64_t zero_copy_size,
-                                    const int64_t last_append_ws_size) const;
+                                    const int64_t last_append_ws_size, std::vector<Node *> &refresh_nodes) const;
   Status RefreshNodeOffsetAfterAppendWs(const Node *node,
                                         const int64_t origin_memory_size, const int64_t zero_copy_size,
-                                        const int64_t last_append_ws_size) const;
+                                        const int64_t last_append_ws_size, bool &need_refresh) const;
   Status GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr, ComputeGraphPtr &comp_graph,
                      Graph2SubGraphInfoList &subgraph_map, uint64_t session_id = INVALID_SESSION_ID);
   Status SetInputSize(const ge::NodePtr &node_ptr);

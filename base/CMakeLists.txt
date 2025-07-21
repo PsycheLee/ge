@@ -100,6 +100,7 @@ set(SRC_BASE_LIST
     "common/model/external_allocator_manager.cc"
     "common/global_variables/diagnose_switch.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model.cc"
+    "${AIR_CODE_DIR}/dflow/base/model/pne_model.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_loader.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_saver.cc"
     "${AIR_CODE_DIR}/dflow/base/manager/process_node_engine_manager.cc"
