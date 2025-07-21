@@ -107,17 +107,16 @@ class ConcatGroupPartitioner {
  private:
   Status Initialize();
   Status IndexIo();
-  void GroupEnd(size_t index_end);
+  void GroupEnd(size_t index_end, int32_t new_group_type);
   void GroupStart(int64_t index_start, int32_t group_type, int64_t size);
   static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
   int64_t GetSizeLimitByGroupType(int32_t group_type) const;
   int32_t GetGroupType(int64_t size) const;
   void MergeSmallGroups(std::vector<ConcatGroup> &groups);
-  static bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs);
+  bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs) const;
   void ConvertToDefaultIfTooSmall();
   void UpdateStatus(size_t index, int64_t size);
   bool NeedSubmit(size_t i, int64_t size, int32_t new_group_type) const;
-  void SubmitGroup(size_t index, int32_t new_group_type);
 
   static constexpr int32_t kGroupTypeDefault = 0;
   static constexpr int32_t kGroupTypeAligned = 1;
@@ -125,11 +124,12 @@ class ConcatGroupPartitioner {
   static constexpr int32_t kGroupTypeNone = 3;
   static constexpr int64_t kGroupEltSizeThreshold = 1024 * 4;  // 单个足够大, 不要重复搬运
   static constexpr int64_t kMaxBlockSize = 8192;
-  static constexpr int64_t kMaxBlockSizeForSmallTail = 48;
+  static constexpr int64_t kMaxBlockSizeForSmallTail = 96;
   static constexpr int32_t kSmallTailLimit = 4;
 
   ge::AscNodePtr concat_node_;
   size_t concat_dim_;
+  uint32_t max_input_num_per_group_ = 0U;
   std::vector<ConcatGroup> groups_;
   int32_t group_type_ = -1;
   int64_t index_start_ = -1;

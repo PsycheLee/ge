@@ -5958,9 +5958,9 @@ TEST_F(TestOptimizer, ConcatTailDim_SplitConcat_412_1) {
     std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
     results.emplace_back(dims);
   }
-  EXPECT_EQ(results.size(), 11);
-  EXPECT_EQ(results[9], (std::vector<std::string>{"1", "1", "1", "1"}));
-  EXPECT_EQ(results[10], (std::vector<std::string>{"16", "16", "1", "2"}));
+  EXPECT_EQ(results.size(), 15);
+  EXPECT_EQ(results[13], (std::vector<std::string>{"1", "1", "1", "1"}));
+  EXPECT_EQ(results[14], (std::vector<std::string>{"16", "16", "1", "2"}));
 }
 
 TEST_F(TestOptimizer, ConcatTailDimStatic) {
@@ -6855,4 +6855,54 @@ TEST_F(TestOptimizer, ConcatTailDim_SplitConcatStatiThenDynamic) {
   EXPECT_EQ(results[1], (std::vector<std::string>{"s1"}));
   EXPECT_EQ(results[2], (std::vector<std::string>{"s2"}));
   EXPECT_EQ(results[3], (std::vector<std::string>{"s3"}));
+}
+
+TEST_F(TestOptimizer, ConcatTailDim_SplitConcat_continuous_small_tail) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  std::vector<int> concat_dim_sizes{412,
+                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+                                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+                                    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
+                                    16, 16, 16,};
+  auto s0 = graph.CreateSizeVar("s0");
+  auto concat_size = ge::Expression(ge::Symbol(0));
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> outputs;
+  for (size_t i = 0; i < concat_dim_sizes.size(); ++i) {
+    ge::Expression s_i;
+    s_i = graph.CreateSizeVar(concat_dim_sizes[i]);
+    concat_size = (concat_size + s_i);
+    auto data_op = std::make_shared<Data>(("Data" + std::to_string(i + 1)).c_str(), graph);
+    data_op->y.dtype = ge::DT_FLOAT;
+    *data_op->y.repeats = {s0, s_i};
+    *data_op->y.strides = {s_i, ge::ops::One};
+    data_ops.emplace_back(data_op);
+    outputs.emplace_back(data_ops.back()->y);
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = outputs;
+  concat_op.y.dtype = ge::DT_FLOAT;
+  *concat_op.y.repeats = {s0, concat_size};
+  *concat_op.y.strides = {concat_size, ge::ops::One};
+
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+
+  optimize::ConcatGroupPartitioner partitioner(concat_node, 1);
+  std::vector<optimize::ConcatGroupPartitioner::ConcatGroup> groups;
+  ASSERT_EQ(partitioner.PartitionGroups(groups), ge::SUCCESS);
+  size_t index = 0;
+  size_t last_end = 0;
+  for (const auto &group : groups) {
+    std::cout << "index: " << index << ", start: " << group.start << ", end: " << group.end << ", type: " << group.group_type << std::endl;
+    std::vector<int> dims(concat_dim_sizes.begin() + static_cast<int64_t>(group.start),
+                          concat_dim_sizes.begin() + static_cast<int64_t>(group.end));
+    std::cout << "  " << ge::ToString(dims) << "count = " << group.end - group.start << ", size = " << group.size << std::endl;
+    EXPECT_EQ(group.start, last_end);
+    last_end = group.end;
+    ++index;
+  }
+  EXPECT_EQ(groups.size(), 5);
 }

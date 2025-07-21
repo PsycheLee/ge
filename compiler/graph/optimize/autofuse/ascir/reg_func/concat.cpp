@@ -53,8 +53,12 @@ Expression CalcForSmallTailKernel(AscNodeOutputs &node_outputs, uint32_t concat_
   int64_t dst_col_size = -1;
   // 小尾轴时output concat dim必然为常量
   (void) dst_col_size_expr.GetConstValue(dst_col_size);
-  auto scale = (dst_col_size + ALIGNSIZE16 - 1) / ALIGNSIZE16 * TWO;
-  return ge::Symbol(BASIC_TMP_SIZE * scale);
+  auto scale = std::max((dst_col_size + ALIGNSIZE16 - 1) / ALIGNSIZE16, 2L);
+  auto buf_size = BASIC_TMP_SIZE * scale;
+  if (buf_size * TWO <= MAX_TMP_SIZE_FOR_SMALL_TAIL) {
+    buf_size *= TWO;
+  }
+  return ge::Symbol(buf_size);
 }
 
 bool IsAllStaticAligned(AscNodeInputs &node_inputs, uint32_t concat_dim, int32_t align_size) {

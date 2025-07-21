@@ -580,8 +580,14 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
   // 全对齐, 使用全对齐的api性能更好
   GE_CHK_BOOL_RET_SPECIAL_STATUS(aligned_cnt == node_inputs.Size(), false,
                                  "[%s] inputs is all aligned", node.GetNamePtr());
-  const uint32_t kMaxColSize = 96;  // 最大96K的tmp buffer, 只支持96
-  GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (dst_col_size / gcd) > kMaxColSize, false,
+  constexpr int64_t kSrcMaxSrcColSize = 64;
+  constexpr uint32_t kMaxDstColSize = 96;  // 最大96K的tmp buffer, 只支持96
+  for (size_t i = 0U; i < src_col_sizes.size(); ++i) {
+    GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (src_col_sizes[i] / gcd > kSrcMaxSrcColSize), false,
+                                   "[%s] input[%zu] col_size = %ld, gcd = %ld, not a small dim",
+                                   node.GetNamePtr(), i, src_col_sizes[i], gcd);
+  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS((gcd == 0) || (dst_col_size / gcd) > kMaxDstColSize, false,
                                  "[%s] output col_size = %ld, gcd = %ld, not a small dim", node.GetNamePtr(),
                                  dst_col_size, gcd);
   if (dst_col_size % kAlignSize != 0) {

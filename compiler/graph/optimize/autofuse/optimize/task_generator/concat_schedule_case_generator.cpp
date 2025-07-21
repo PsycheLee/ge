@@ -571,6 +571,8 @@ ConcatGroupPartitioner::ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_
 }
 
 Status ConcatGroupPartitioner::Initialize() {
+  constexpr uint32_t kLargeInputNum = 512;
+  // 防止group过小
   GE_ASSERT_SUCCESS(IndexIo());
   const auto &output_attr = concat_node_->outputs[0].attr;
   dtype_size_ = ge::GetSizeByDataType(output_attr.dtype);
@@ -583,6 +585,13 @@ Status ConcatGroupPartitioner::Initialize() {
   group_type_to_limit_[kGroupTypeDefault] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeAligned] = kMaxBlockSize / dtype_size_;
   group_type_to_limit_[kGroupTypeSmallTail] = kMaxBlockSizeForSmallTail;
+  const uint32_t num_inputs = concat_node_->inputs.Size();
+  const uint32_t alignment = kAlignment / static_cast<uint32_t>(dtype_size_);
+  max_input_num_per_group_ = (num_inputs / 2U + alignment - 1U) / alignment * alignment;
+  const uint32_t max_input_num = num_inputs >= kLargeInputNum ? kMaxInputNum : 32U;
+  const uint32_t min_input_num = alignment;  // 防止group过小
+  max_input_num_per_group_ = std::max(std::min(max_input_num_per_group_, max_input_num), min_input_num);
+  GELOGI("input_num = %u, max_input_num_per_group = %u", num_inputs, max_input_num_per_group_);
   return ge::SUCCESS;
 }
 
@@ -612,7 +621,7 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
     if (!expr.IsConstExpr() || (multi_ref_input_indices_.count(i) > 0)
         || ((size * dtype_size_) > kGroupEltSizeThreshold)) {
       if (index_start_ != -1) {
-        SubmitGroup(i, kGroupTypeNone);
+        GroupEnd(i, kGroupTypeNone);
       }
       groups_.emplace_back(ConcatGroup{i, i + 1, kGroupTypeNone, -1});
       continue;
@@ -623,16 +632,16 @@ Status ConcatGroupPartitioner::PartitionGroups(std::vector<ConcatGroup> &groups)
       continue;
     }
     if (NeedSubmit(i, size, new_group_type)) {
-      SubmitGroup(i, new_group_type);
+      GroupEnd(i, new_group_type);
       if (index_start_ == -1) {
         GroupStart(static_cast<int64_t>(i), new_group_type, size);
+        continue;
       }
-    } else {
-      UpdateStatus(i, size);
     }
+    UpdateStatus(i, size);
   }
   if (index_start_ != -1) {
-    SubmitGroup(all_in_data_anchors.size(), kGroupTypeNone);
+    GroupEnd(all_in_data_anchors.size(), kGroupTypeNone);
   }
   MergeSmallGroups(groups);
   return ge::SUCCESS;
@@ -642,7 +651,7 @@ bool ConcatGroupPartitioner::NeedSubmit(size_t i, int64_t size, int32_t new_grou
   // 以下场景需要提交当前group: 1. group_type不同；2. 超过size上限, 3. 超过数量上限
   return (group_type_ != new_group_type) ||
       ((cur_size_ + size) > GetSizeLimitByGroupType(group_type_)) ||
-      (i - index_start_ >= kMaxInputNum);
+      (i - index_start_ >= max_input_num_per_group_);
 }
 
 void ConcatGroupPartitioner::UpdateStatus(size_t index, int64_t size) {
@@ -660,7 +669,7 @@ void ConcatGroupPartitioner::GroupStart(int64_t index_start, int32_t group_type,
   cur_size_ = size;
 }
 
-void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
+void ConcatGroupPartitioner::GroupEnd(size_t index_end, int32_t new_group_type) {
   if (group_type_ != kGroupTypeSmallTail) {
     groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
     index_start_ = -1;
@@ -675,9 +684,11 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
     groups_.emplace_back(group);
     cur_size_ -= last_aligned_size_;
     if (last_aligned_index_ + 1 != index_end) {
-      // 如果对齐边界后还有剩下的，转为Default
       index_start_ = static_cast<int64_t>(last_aligned_index_) + 1;
-      group_type_ = kGroupTypeDefault;
+      // 如果对齐边界后还有剩下的，且group type切换，则转为Default
+      if (new_group_type != group_type_) {
+        group_type_ = kGroupTypeDefault;
+      }
     } else {
       index_start_ = -1;
     }
@@ -685,12 +696,12 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
     // 没有足够多的输入组成对齐的小尾轴concat，则将该group进行拆分
     if ((!groups_.empty()) && (groups_.back().group_type == kGroupTypeDefault)) {
       // 可以与前一个group合并
-      if (index_end - groups_.back().start < kMaxInputNum) {
+      if (index_end - groups_.back().start < max_input_num_per_group_) {
         // 如果将当前小尾轴的inputs作为default加入到前一个group中后input未达到max, 则pop出来，继续累积
         index_start_ = static_cast<int64_t>(groups_.back().start);
         groups_.pop_back();
       } else {
-        groups_.back().end = groups_.back().start + kMaxInputNum;
+        groups_.back().end = groups_.back().start + max_input_num_per_group_;
         index_start_ = static_cast<int64_t>(groups_.back().end);
       }
     }
@@ -698,12 +709,10 @@ void ConcatGroupPartitioner::GroupEnd(size_t index_end) {
   }
   last_aligned_index_ = 0;
   last_aligned_size_ = -1;
-}
 
-void ConcatGroupPartitioner::SubmitGroup(size_t index, int32_t new_group_type) {
-  GroupEnd(index);
   if ((index_start_ != -1) && (group_type_ != new_group_type)) {
-    GroupEnd(index);
+    groups_.emplace_back(ConcatGroup{static_cast<size_t>(index_start_), index_end, group_type_, cur_size_});
+    index_start_ = -1;
   }
 }
 
@@ -796,9 +805,9 @@ void ConcatGroupPartitioner::MergeSmallGroups(std::vector<ConcatGroup> &groups) 
 }
 
 bool ConcatGroupPartitioner::CanMerge(const ConcatGroupPartitioner::ConcatGroup &lhs,
-                                      const ConcatGroupPartitioner::ConcatGroup &rhs) {
+                                      const ConcatGroupPartitioner::ConcatGroup &rhs) const {
   auto total_num = (lhs.end - lhs.start) + (rhs.end - rhs.start);
-  return (total_num <= kMaxInputNum) && ((lhs.size + rhs.size) <= kMaxBlockSize);
+  return (total_num <= max_input_num_per_group_) && ((lhs.size + rhs.size) <= kMaxBlockSize);
 }
 
 void ConcatGroupPartitioner::ConvertToDefaultIfTooSmall() {

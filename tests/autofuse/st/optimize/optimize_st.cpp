@@ -4803,7 +4803,7 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {
     std::cout << "  " << ge::ToString(dims) << ", size = " << group.size << std::endl;
     results.emplace_back(dims);
   }
-  EXPECT_EQ(results.size(), 11);
-  EXPECT_EQ(results[9], (std::vector<std::string>{"1", "1", "1", "1"}));
-  EXPECT_EQ(results[10], (std::vector<std::string>{"16", "16", "1", "2"}));
+  EXPECT_EQ(results.size(), 15);
+  EXPECT_EQ(results[13], (std::vector<std::string>{"1", "1", "1", "1"}));
+  EXPECT_EQ(results[14], (std::vector<std::string>{"16", "16", "1", "2"}));
 }
