@@ -12,6 +12,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "common/checker.h"
 
 namespace ge {
@@ -119,7 +120,8 @@ Status SubgraphPass::SubgraphInputNode(const ComputeGraphPtr &graph, const NodeP
   std::vector<InDataAnchorPtr> in_anchors;
   for (const InDataAnchorPtr &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
     input_continues_required_flag =
-        input_continues_required_flag || IsInputContinuesRequired(peer_in_anchor->GetOwnerNode());
+        input_continues_required_flag ||
+        IsInputContinuesRequired(peer_in_anchor->GetOwnerNode(), peer_in_anchor->GetIdx());
     in_anchors.emplace_back(peer_in_anchor);
   }
   // Data->InputContinuesRequiredOp in subgraph need memcpy.
@@ -197,7 +199,8 @@ Status SubgraphPass::SubgraphOutputNode(const ComputeGraphPtr &graph, const Node
     std::string op_type;
     bool insert_flag =
         (NodeUtils::GetConstOpType(in_node, op_type) && !graph->GetParentGraph()->GetGraphUnknownFlag()) ||
-        IsAtomicRequired(in_node, peer_out_anchor->GetIdx()) || IsOutputContinuesRequired(in_node) ||
+        IsAtomicRequired(in_node, peer_out_anchor->GetIdx()) ||
+        IsOutputContinuesRequired(in_node, peer_out_anchor->GetIdx()) ||
         ((in_node->GetType() == DATA) && (kWhileOpTypes.count(graph->GetParentNode()->GetType()) == 0)) ||
         (!graph->GetGraphUnknownFlag() && NodeUtils::IsDynamicShape(node) &&
         (kWhileOpTypes.count(in_node->GetType()) != 0));
@@ -469,36 +472,46 @@ bool SubgraphPass::IsAtomicRequired(const NodePtr &node, int64_t out_index) cons
  * @ingroup ge
  * @brief Check is OutputContinuesRequiredOp->NetOutput
  * @param [in] node
+ * @param [in] out_index
  * @return: true for OutputContinuesRequiredOp->NetOutput / false for others
  */
-bool SubgraphPass::IsOutputContinuesRequired(const NodePtr &node) const {
-  OpDescPtr op_desc = node->GetOpDesc();
-  if (op_desc != nullptr) {
-    bool continuous_output_flag = false;
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, continuous_output_flag);
-    bool no_padding_continuous_output_flag = false;
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, no_padding_continuous_output_flag);
-    return continuous_output_flag || no_padding_continuous_output_flag;
-  }
-  return false;
+bool SubgraphPass::IsOutputContinuesRequired(const NodePtr &node, int32_t out_index) const {
+  const auto judge_func = [] (const Node *const node, int32_t out_index) {
+    (void)out_index;
+    const auto op_desc = node->GetOpDescBarePtr();
+    if (op_desc != nullptr) {
+      bool continuous_output_flag = false;
+      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_OUTPUT, continuous_output_flag);
+      bool no_padding_continuous_output_flag = false;
+      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_OUTPUT, no_padding_continuous_output_flag);
+      return continuous_output_flag || no_padding_continuous_output_flag;
+    }
+    return false;
+  };
+  return MemLayoutConflictUtil::TraverseRefChainReverse(node.get(), out_index, judge_func);
 }
 
 /**
  * @ingroup ge
  * @brief Check is InputContinuesRequiredOp->NetOutput
  * @param [in] node
+ * @param [in] in_index
  * @return: true for InputContinuesRequiredOp->NetOutput / false for others
  */
-bool SubgraphPass::IsInputContinuesRequired(const NodePtr &node) const {
-  OpDescPtr op_desc = node->GetOpDesc();
-  if (op_desc != nullptr) {
-    bool continuous_input_flag = false;
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT, continuous_input_flag);
-    bool no_padding_continuous_input_flag = false;
-    (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, no_padding_continuous_input_flag);
-    return continuous_input_flag || no_padding_continuous_input_flag;
-  }
-  return false;
+bool SubgraphPass::IsInputContinuesRequired(const NodePtr &node, int32_t in_index) const {
+  const auto judge_func = [] (const Node *const node, int32_t in_index) {
+    (void)in_index;
+    const auto op_desc = node->GetOpDescBarePtr();
+    if (op_desc != nullptr) {
+      bool continuous_input_flag = false;
+      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_CONTINUOUS_INPUT, continuous_input_flag);
+      bool no_padding_continuous_input_flag = false;
+      (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, no_padding_continuous_input_flag);
+      return continuous_input_flag || no_padding_continuous_input_flag;
+    }
+    return false;
+  };
+  return MemLayoutConflictUtil::TraverseRefChain(node.get(), in_index, judge_func);
 }
 
 /**

@@ -63,7 +63,10 @@ struct MemLayoutConflictUtil {
   static bool IsNodeOutRefFromInput(const ge::NodeIndexIO &in_anchor, const NodeIndexIOVector &all_nodes);
 
   static ge::NodeIndexIO GetRefInput(const ge::NodeIndexIO &out_anchor, const NodeIndexIOVector &all_nodes);
-
+  static bool TraverseRefChainReverse(const Node *const node, int32_t out_index,
+                                      const std::function<bool(const Node *const, int32_t)>& judge_func);
+  static bool TraverseRefChain(const Node *const node, int32_t in_index,
+                               const std::function<bool(const Node *const, int32_t)>& judge_func);
   static bool IsNoPaddingContinuousInput(const NodePtr &node);
   static bool IsNoPaddingContinuousOutput(const NodePtr &node);
   static bool IsNoPaddingContinuousInput(const Node *node);

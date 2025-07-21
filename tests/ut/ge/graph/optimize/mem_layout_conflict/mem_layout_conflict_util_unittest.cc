@@ -156,6 +156,67 @@ TEST_F(UtestMemLayoutConflictUtil, HasNotSupportPhysicalMemoryRefreshNode_return
   CheckFuncContext context{node_a, node_hcom, 0, 0, type_a, type_b, {node_a, node_hcom}, graph_info, result};
   EXPECT_FALSE(MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(context));
 }
+
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         pc
+ */
+TEST_F(UtestMemLayoutConflictUtil, TraverseRefChainReverse_Success) {
+  auto graph = MemConflictShareGraph::BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph();
+  auto refnode = graph->FindNode("refnode");
+  ASSERT_NE(refnode, nullptr);
+  bool ret = MemLayoutConflictUtil::TraverseRefChainReverse(refnode.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "a";
+  });
+  EXPECT_TRUE(ret);
+
+  auto pc = graph->FindNode("pc");
+  ASSERT_NE(pc, nullptr);
+  ret = MemLayoutConflictUtil::TraverseRefChainReverse(pc.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "a";
+  });
+  EXPECT_TRUE(ret);
+
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  ret = MemLayoutConflictUtil::TraverseRefChainReverse(b.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "a";
+  });
+  EXPECT_FALSE(ret);
+}
+
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         pc
+ */
+TEST_F(UtestMemLayoutConflictUtil, TraverseRefChain_Success) {
+  auto graph = MemConflictShareGraph::BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph();
+  auto refnode = graph->FindNode("refnode");
+  ASSERT_NE(refnode, nullptr);
+  bool ret = MemLayoutConflictUtil::TraverseRefChain(refnode.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "pc";
+  });
+  EXPECT_TRUE(ret);
+
+  auto pc = graph->FindNode("pc");
+  ASSERT_NE(pc, nullptr);
+  ret = MemLayoutConflictUtil::TraverseRefChain(pc.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "pc";
+  });
+  EXPECT_TRUE(ret);
+
+  ret = MemLayoutConflictUtil::TraverseRefChain(pc.get(), 0, [] (const Node *node, int32_t out_index) {
+    return node->GetName() == "B";
+  });
+  EXPECT_FALSE(ret);
+}
+
 /*
  *    a
  *    |

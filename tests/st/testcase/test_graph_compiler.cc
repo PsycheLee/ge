@@ -1522,7 +1522,7 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
 }
 
 TEST_F(GraphCompilerTest, test_build_select_sk_non_hccl_stream) {
-  dlog_setlevel(1,1,1);
+  dlog_setlevel(1,1,0);
   MockAIcoreEngineEnGenerateTask();
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
   DEF_GRAPH(g1) {
@@ -3235,6 +3235,85 @@ TEST_F(GraphCompilerTest, test_build_memory_continuous_with_conflict) {
     EXPECT_EQ(hcom_count, 1);
   };
 }
+
+/*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data           |
+ *      |               |     |                |
+ *      |               |  reshape1            |
+ *      |               |     |                |
+ *      |               | continue_node        |
+ *      |               |     |                |
+ *      |               |  reshape2            |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+TEST_F(GraphCompilerTest, ContinuousNodeConnectSubGraphEdgeThroughRefNode_InsertIdentitySuccess) {
+  const auto inner_data = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto reshape = OP_CFG(RELU).Attr(ATTR_NAME_REFERENCE, true).InNames({"x"}).OutNames({"x"});
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("inner_data", inner_data)->NODE("reshape1", reshape)
+              ->NODE("continue_node", RELU)->NODE("reshape2", reshape)->NODE("netoutput2", NETOUTPUT));
+  };
+  sub_1.Layout();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+              ->NODE("b", RELU)->NODE("netoutput1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetGraphUnknownFlag(false);
+  auto partitioned_call1_graph = compute_graph->GetAllSubgraphs().at(0);
+  auto netoutput2 = partitioned_call1_graph->FindNode("netoutput2");
+  AttrUtils::SetInt(netoutput2->GetOpDescBarePtr()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  auto continue_node = partitioned_call1_graph->FindNode("continue_node");
+  AttrUtils::SetBool(continue_node->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
+  AttrUtils::SetBool(continue_node->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
+  std::vector<int64_t> known_shape = {1, 1, 224, 224};
+  for (auto &node : compute_graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      out_tensor->SetShape(GeShape(known_shape));
+      out_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      in_tensor->SetShape(GeShape(known_shape));
+      in_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  compute_graph->TopologicalSorting();
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto sub_graph = graph->GetAllSubgraphs().front();
+    auto data = sub_graph->FindNode("inner_data");
+    ASSERT_NE(data, nullptr);
+    EXPECT_EQ(data->GetOutNodes().at(0)->GetType(), IDENTITY);
+    auto netoutput_node = sub_graph->FindNode("netoutput2");
+    EXPECT_EQ(netoutput_node->GetInDataNodes().at(0)->GetType(), IDENTITY);
+  };
+}
+
 /*
  *     data
  *      |

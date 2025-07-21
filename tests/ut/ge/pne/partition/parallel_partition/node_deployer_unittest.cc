@@ -287,7 +287,7 @@ TEST_F(NodeDeployerTest, TestRefData) {
   node_deployer.inputs_is_sharded_.emplace_back(true);
   node_deployer.tensor_sharding_by_input_.emplace_back(slice);
   ASSERT_EQ(node_deployer.UpdateNodeInputs(node, device_index), SUCCESS);
-  dlog_setlevel(3, 3, 3);
+  dlog_setlevel(3, 3, 0);
 }
 
 }  // namespace tp

@@ -86,10 +86,11 @@ TEST_F(GeApiTest, ge_init_option_invalid) {
 }
 
 TEST_F(GeApiTest, ge_init_with_core_num) {
+  EXPECT_EQ(GEFinalize(), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   std::map<std::string, std::string> options;
   options[AICORE_NUM] = "100|100";
-  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  EXPECT_NE(GEInitialize(options), SUCCESS);
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }

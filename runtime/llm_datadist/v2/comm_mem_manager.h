@@ -25,7 +25,7 @@ struct CommAddr {
 class CommMemManager {
  public:
   CommMemManager() = default;
-  ~CommMemManager() = default;
+  virtual ~CommMemManager() = default;
   virtual void Finalize();
   virtual ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type);
   const vector<CommAddr> &GetCommMemAddrs() const;

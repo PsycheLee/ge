@@ -19,7 +19,7 @@ namespace llm {
 class RegMemManager : public CommMemManager {
  public:
   RegMemManager() = default;
-  ~RegMemManager() = default;
+  ~RegMemManager() override = default;
   void Finalize() override;
   ge::Status RegisterCommMemAddr(void *addr, uint64_t size, HcclMemType type) override;
   ge::Status RegisterCacheMem(int64_t cache_id, const CacheDesc &cache_desc, const std::vector<uintptr_t> &addrs,
