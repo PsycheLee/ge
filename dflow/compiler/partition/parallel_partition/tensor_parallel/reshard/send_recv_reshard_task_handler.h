@@ -11,7 +11,7 @@
 #define AIR_COMPILER_PNE_PARTITION_PARALLEL_PARTITION_TENSOR_PARALLEL_RESHARD_SEND_RECV_RESHARD_TASK_HANDLER_H_
 
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/reshard/reshard_task_handler.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
 namespace tp {

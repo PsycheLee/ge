@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/inc/data_flow/flow_model_helper.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include <fstream>
 #include "graph/debug/ge_attr_define.h"
 #include "common/helper/model_parser_base.h"

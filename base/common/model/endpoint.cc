@@ -13,7 +13,7 @@
 #include "common/types.h"
 #include "common/util.h"
 #include "common/util/mem_utils.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "inc/common/checker.h"
 
 namespace ge {

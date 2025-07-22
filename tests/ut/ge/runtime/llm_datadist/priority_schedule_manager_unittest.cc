@@ -17,7 +17,7 @@
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "framework/common/ge_types.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "easy_graph/include/easy_graph/graph/graph.h"
 #include "ge_graph_dsl/include/ge_graph_dsl/op_desc/op_desc_cfg_box.h"
 #include "ge_graph_dsl/include/ge_graph_dsl/graph_dsl.h"

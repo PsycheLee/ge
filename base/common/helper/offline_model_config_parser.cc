@@ -13,7 +13,7 @@
 #include <set>
 #include <regex>
 #include "nlohmann/json.hpp"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "ge/ge_api_error_codes.h"
 #include "ge/ge_api_types.h"
 #include "common/ge_inner_error_codes.h"

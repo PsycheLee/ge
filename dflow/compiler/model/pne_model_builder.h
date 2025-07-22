@@ -11,7 +11,7 @@
 #define AIR_COMPILER_PNE_MODEL_PNE_MODEL_BUILDER_H_
 
 #include "graph/manager/graph_manager_utils.h"
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "graph/compute_graph.h"
 #include "graph/preprocess/graph_prepare.h"
 

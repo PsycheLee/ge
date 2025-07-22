@@ -14,7 +14,7 @@
 #include "nlohmann/json.hpp"
 #include "runtime/llm_datadist/common/llm_utils.h"
 #include "framework/common/helper/model_helper.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "slog/toolchain/slog.h"
 #include "common/llm_utils.h"
 #include "prompt/prompt_manager.h"
@@ -43,7 +43,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "external/flow_graph/flow_graph.h"
 #include "inc/graph/utils/tensor_utils.h"
-#include "pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 
 #include "dflow/base/model/flow_model_om_saver.h"

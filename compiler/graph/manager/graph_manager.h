@@ -33,7 +33,7 @@
 #include "common/model/ge_model.h"
 #include "common/model/executor.h"
 #include "graph/resource_context_mgr.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "dflow/compiler/model/flow_model_builder.h"
 #include "ge/ge_allocator.h"
 #include "exe_graph/runtime/tensor.h"

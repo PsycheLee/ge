@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 
 namespace ge {
 FlowModel::FlowModel(const ComputeGraphPtr &root_graph) : PneModel(root_graph) {};

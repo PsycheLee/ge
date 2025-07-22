@@ -12,7 +12,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/partition/partition_utils.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
 bool HeterogeneousBuildPolicy::IsNeedBuildSubgraph(const NodesClusterPtr &cluster) const {

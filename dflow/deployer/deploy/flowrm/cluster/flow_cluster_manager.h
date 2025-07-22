@@ -13,7 +13,7 @@
 #include <map>
 #include <string>
 #include "external/ge/ge_api_error_codes.h"
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "common/data_flow/route/rank_table_builder.h"
 #include "deploy/hcom/cluster/cluster_manager.h"
 #include "deploy/flowrm/cluster/flow_cluster_info.h"

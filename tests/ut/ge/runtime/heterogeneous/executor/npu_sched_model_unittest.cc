@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include <gtest/gtest.h>
-#include "framework/heterogeneous/npu_sched_model.h"
+#include "dflow/inc/data_flow/deploy/npu_sched_model.h"
 #include "executor/npu_sched_model_loader.h"
 #include "runtime/rt.h"
 #include "runtime_stub.h"

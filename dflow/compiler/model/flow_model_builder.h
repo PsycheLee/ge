@@ -14,7 +14,7 @@
 #include "graph/compute_graph.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/preprocess/graph_prepare.h"
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "dflow/base/manager/heterogeneous_var_manager.h"
 #include "dflow/compiler/model/flow_model_deploy_planner.h"
 #include "dflow/compiler/model/pne_model_builder.h"

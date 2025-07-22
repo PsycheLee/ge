@@ -7,14 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/compiler/npu/npu_process_node_engine.h"
+#include "npu_process_node_engine.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "common/util/error_manager/error_manager.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "framework/common/debug/ge_log.h"
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "npu_process_node_engine_impl.h"
 #include "dflow/compiler/partition/parallel_partition/parallel_partitioner.h"
 #include "graph/partition/base_partitioner.h"
 
