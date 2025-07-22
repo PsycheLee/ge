@@ -64,7 +64,6 @@ Status GetCtxTypeByCoreType(const ge::OpDescPtr &op_desc, std::string &core_type
 
 Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunContext &context,
                                             const std::string &engine_name) {
-  FE_CHECK_NOTNULL(context.model);
   FE_CHECK_NOTNULL(context.dataMemBase);
   FE_CHECK_NOTNULL(context.weightMemBase);
   context_.dataMemSize = context.dataMemSize;
