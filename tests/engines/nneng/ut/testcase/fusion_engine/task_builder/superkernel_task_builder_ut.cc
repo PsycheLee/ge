@@ -166,7 +166,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case1) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
-  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(1);
@@ -190,7 +189,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case2) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
-  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
@@ -217,7 +215,6 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
-  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);

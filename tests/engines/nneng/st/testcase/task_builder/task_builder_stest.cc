@@ -434,14 +434,10 @@ protected:
     static RunContext CreateContext()
     {
         rtStream_t stream = nullptr;
-        rtModel_t model = nullptr;
 
         assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-        assert(rtModelCreate(&model, 0) == ACL_RT_SUCCESS);
-        assert(rtModelBindStream(model, stream, 0) == ACL_RT_SUCCESS);
 
         RunContext context;
-        context.model = model;
         context.stream = stream;
         context.dataMemSize = 100;
         context.dataMemBase = (uint8_t *) (intptr_t) 1000;
@@ -453,7 +449,6 @@ protected:
     }
 
     static void DestroyContext(RunContext &context) {
-      assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
     }
 
     static bool ReadBytesFromBinaryFile(const char* path, std::vector<char>& buffer)
