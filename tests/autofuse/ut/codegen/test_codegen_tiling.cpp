@@ -351,7 +351,7 @@ TEST_F(TestCodegenTiling, MultiGroupWorkspaceSymbolTest) {
     "  uint32_t ws_size = 0;\n"
     "  if (t.graph0_tiling_key == 0) {\n"
     "    if (t.graph0_result0_g0_tiling_data.tiling_key == 0) {\n"
-    "      ws_size += Max(0, ((1 + t.graph0_result0_g1_tiling_data.s0) * (1 + t.graph0_result0_g1_tiling_data.s1) * 2));\n"
+    "      ws_size += Max(0, ((1 + t.graph0_result0_g0_tiling_data.s0) * (1 + t.graph0_result0_g0_tiling_data.s1) * 2));\n"
     "    }\n"
     "    if (t.graph0_result0_g1_tiling_data.tiling_key == 0) {\n"
     "      ws_size += Max(0, ((1 + t.graph0_result0_g1_tiling_data.s0) * (1 + t.graph0_result0_g1_tiling_data.s1) * 2));\n"

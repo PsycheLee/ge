@@ -216,14 +216,7 @@ std::string TilingLib::GenImplGraphWorkspaceSize(const ascir::ImplGraph &graph, 
   std::vector<std::pair<ge::Expression, ge::Expression>> sizes;
   for (auto &ori : ori_symbols) {
     if (!(ori.IsConstExpr())) {
-      std::string tiling_var;
-      if (sym_map.empty()) {
-        tiling_var = "t." + ge::SymbolicUtils::ToString(ori);
-      } else {
-        if (sym_map.find(ge::SymbolicUtils::ToString(ori)) != sym_map.end()) {
-          tiling_var = sym_map.at(ge::SymbolicUtils::ToString(ori)) + "." + ge::SymbolicUtils::ToString(ori);
-        }
-      }
+      std::string tiling_var = tiling_data + "." + ge::SymbolicUtils::ToString(ori);
       ge::Expression tiling_sizevar = ge::Symbol(tiling_var.c_str());
       GELOGD("GenImplGraphWorkspaceSize make tiling var set[%s:%s]", ge::SymbolicUtils::ToString(ori).c_str(),
              tiling_var.c_str());
