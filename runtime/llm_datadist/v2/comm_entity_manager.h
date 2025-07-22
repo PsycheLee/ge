@@ -27,12 +27,12 @@ class CommEntityManager {
   CommEntityManager() = default;
   virtual ~CommEntityManager() = default;
   ge::Status Initialize(bool start_service = true);
-  void Finalize();
+  virtual void Finalize();
   ge::Status CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, uint64_t local_cluster_id,
                           uint32_t local_rank_id, HcclComm comm, EntityPtr &entity_ptr);
   virtual EntityPtr GetEntityByRemoteClusterId(const uint64_t remote_cluster_id);
   std::vector<EntityPtr> QueryEntityByCommId(uint64_t comm_id);
-  virtual void Dump() const;
+  void Dump() const;
   void DeleteEntities();
   void SetCommMemManager(CommMemManager *comm_mem_manager);
 

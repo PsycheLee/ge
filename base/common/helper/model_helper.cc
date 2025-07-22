@@ -1752,17 +1752,15 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     GE_CHK_STATUS_RET(CheckCoreNumValidAndConvertToInt32(ge::GetContext().GetReadableName(AICORE_NUM), core_num_str, core_num));
   }
 
-  // 如果options中的值大于core_num_ini， 非法，用core_num_ini刷到options中
+  // 如果options中的值大于core_num_ini， 非法，直接报错
   if (static_cast<uint32_t>(core_num) > core_num_ini) {
-    GELOGW("The value [%d] of [%s] in options is invalid, it should not be greater than %u, use %u instead.",
-           core_num, key.c_str(), core_num_ini, core_num_ini);
-    REPORT_INNER_ERROR("W18888", "The value [%d] of [%s] in options is invalid, it should not be greater than %u, use %u instead.",
-           core_num, key.c_str(), core_num_ini, core_num_ini);
-    core_num = static_cast<int32_t>(core_num_ini);
-    // 更新options中的值
-    if (iter != options.end()) {
-      iter->second = std::to_string(core_num);
-    }
+    GELOGE(ge::PARAM_INVALID, "The value [%d] of [%s] in options is invalid."
+                              "Current system maximum core count is [%u], the value should not be greater than it.",
+           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
+    REPORT_INNER_ERROR("E10001", "The value [%d] of [%s] in options is invalid."
+                              "Current system maximum core count is [%u], the value should not be greater than it.",
+           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
+    return ge::PARAM_INVALID;
   }
 
   if (core_num > 0) {

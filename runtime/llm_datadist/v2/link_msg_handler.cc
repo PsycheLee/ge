@@ -254,7 +254,8 @@ ge::Status LinkMsgHandler::ProcessDisconnectRequest(int32_t fd, const std::vecto
     GELOGE(ge::LLM_PARAM_INVALID, "Failed to load disconnect info, exception:%s", e.what());
     return ge::LLM_PARAM_INVALID;
   }
-  GELOGI("Start to process disconnect cluster, local cluster_id:%lu, remote cluster_id:%lu.");
+  GELOGI("Start to process disconnect cluster, local cluster_id:%lu, remote cluster_id:%lu.",
+         cluster_id_, peer_disconnect_info.cluster_id);
   ret = DisconnectInfoProcess(peer_disconnect_info);
   if (ret == ge::SUCCESS) {
     GELOGI("Success to process disconnect cluster, local cluster_id:%lu, remote cluster_id:%lu.",

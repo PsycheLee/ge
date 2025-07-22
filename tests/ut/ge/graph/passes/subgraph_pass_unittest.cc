@@ -15,6 +15,7 @@
 #include "inc/pass_manager.h"
 #include "common/share_graph.h"
 #include "graph/utils/node_utils.h"
+#include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/tensor_utils.h"
 
 namespace ge {
@@ -728,6 +729,57 @@ TEST_F(UtestGraphPassesSubgraphPass, condition_subgraph_symbol_conflict) {
       }
     }
   }
+}
+
+/*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data           |
+ *      |               |     |                |
+ *      |               |  reshape1            |
+ *      |               |     |                |
+ *      |               | continue_node        |
+ *      |               |     |                |
+ *      |               |  reshape2            |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+TEST_F(UtestGraphPassesSubgraphPass, ContinueNodeWithSubGraphEdgeThroughRefNode_InsertMemCopy) {
+  const auto inner_data = OP_CFG(DATA).ParentNodeIndex(0);
+  const auto reshape = OP_CFG(RELU).Attr(ATTR_NAME_REFERENCE, true).InNames({"x"}).OutNames({"x"});
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("inner_data", inner_data)->NODE("reshape1", reshape)
+              ->NODE("continue_node", RELU)->NODE("reshape2", reshape)->NODE("netoutput2", NETOUTPUT));
+  };
+  sub_1.Layout();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+              ->NODE("b", RELU)->NODE("netoutput1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetGraphUnknownFlag(false);
+  auto partitioned_call1_graph = compute_graph->GetAllSubgraphs().at(0);
+  auto netoutput2 = partitioned_call1_graph->FindNode("netoutput2");
+  AttrUtils::SetInt(netoutput2->GetOpDescBarePtr()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  auto continue_node = partitioned_call1_graph->FindNode("continue_node");
+  AttrUtils::SetBool(continue_node->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
+  AttrUtils::SetBool(continue_node->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
+
+  compute_graph->TopologicalSorting();
+  PassManager pass_managers;
+  pass_managers.AddPass("SubgraphPass", new (std::nothrow) SubgraphPass);
+  EXPECT_EQ(pass_managers.Run(partitioned_call1_graph), SUCCESS);
+  EXPECT_EQ(netoutput2->GetInNodes().at(0)->GetType(), IDENTITY);
+
+  auto data_node = partitioned_call1_graph->FindNode("inner_data");
+  EXPECT_EQ(data_node->GetOutNodes().at(0)->GetType(), IDENTITY);
 }
 
 TEST_F(UtestGraphPassesSubgraphPass, hcom_to_netoutput_discard_reuse_input_attr) {

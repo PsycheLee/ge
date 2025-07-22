@@ -102,17 +102,19 @@ class SubgraphPass : public GraphPass {
    * @ingroup ge
    * @brief Check is OutputContinuesRequiredOp->NetOutput
    * @param [in] node
+   * @param [in] out_index
    * @return: true for OutputContinuesRequiredOp->NetOutput / false for others
    */
-  bool IsOutputContinuesRequired(const NodePtr &node) const;
+  bool IsOutputContinuesRequired(const NodePtr &node, int32_t out_index) const;
 
   /**
    * @ingroup ge
    * @brief Check is InputContinuesRequiredOp->NetOutput
    * @param [in] node
+   * @param [in] in_index
    * @return: true for InputContinuesRequiredOp->NetOutput / false for others
    */
-  bool IsInputContinuesRequired(const NodePtr &node) const;
+  bool IsInputContinuesRequired(const NodePtr &node, int32_t in_index) const;
 
   /**
    * @ingroup ge

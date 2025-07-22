@@ -120,7 +120,7 @@ Status DynamicModelExecutor::GetOutputRefToInput(const ComputeGraphPtr &root_gra
   for (const auto &in_anchor : (*net_output_iter)->GetAllInDataAnchorsPtr()) {
     const auto &peer_anchor = in_anchor->GetPeerOutAnchor();
     GE_CHECK_NOTNULL(peer_anchor);
-    const auto &peer_out_node = peer_anchor->GetOwnerNode();
+    const auto peer_out_node = peer_anchor->GetOwnerNodeBarePtr();
     GE_CHECK_NOTNULL(peer_out_node);
     const auto &peer_op = peer_out_node->GetOpDesc();
     GE_CHECK_NOTNULL(peer_op);
@@ -137,7 +137,7 @@ Status DynamicModelExecutor::GetOutputRefToInput(const ComputeGraphPtr &root_gra
         if (peer_node_ref_in_anchor_peer_out == nullptr) {
           continue;
         }
-        const auto &peer_node_ref_in_anchor_peer_node = peer_node_ref_in_anchor_peer_out->GetOwnerNode();
+        const auto peer_node_ref_in_anchor_peer_node = peer_node_ref_in_anchor_peer_out->GetOwnerNodeBarePtr();
         GE_CHECK_NOTNULL(peer_node_ref_in_anchor_peer_node);
         if (OpTypeUtils::IsDataNode(peer_node_ref_in_anchor_peer_node->GetType())) {
           uint32_t index = 0;

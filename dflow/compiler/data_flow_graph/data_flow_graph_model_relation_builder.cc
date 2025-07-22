@@ -12,7 +12,7 @@
 #include "framework/common/types.h"
 #include "framework/common/util.h"
 #include "graph/utils/op_type_utils.h"
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "data_flow_operators.h"
 
 namespace {
 constexpr char const *kNodeFlowInfoTypeIn = "in";

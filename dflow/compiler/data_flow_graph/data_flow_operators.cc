@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/inc/data_flow/data_flow_operators.h"
+#include "data_flow_operators.h"
 #include "common/types.h"
 
 namespace ge {

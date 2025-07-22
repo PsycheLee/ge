@@ -919,10 +919,10 @@ Status StreamAllocator::InsertOneEventInTwoNodes(const EventType insert_event_ty
       GELOGI("FFTS+ node: %s, skip inserting events.", next_desc->GetName().c_str());
       return SUCCESS;
     }
-    REPORT_INNER_ERROR("E19999", "Stream id of next_node %s(%s) should not be %ld",
-                       next_node->GetName().c_str(), next_node->GetType().c_str(), kInvalidStream);
-    GELOGE(FAILED, "[Check][Param] Stream id of next_node %s should not be %ld",
-           next_node->GetName().c_str(), kInvalidStream);
+    REPORT_INNER_ERROR("E19999", "Stream id of next_node %s(%s) is invalid, need check why assign invalid stream",
+                       next_node->GetName().c_str(), next_node->GetType().c_str());
+    GELOGE(FAILED, "[Check][Param] Stream id of next_node %s is invalid, need check why assign invalid stream",
+           next_node->GetName().c_str());
     return FAILED;
   }
 
