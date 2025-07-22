@@ -77,6 +77,14 @@ ge::graphStatus TilingForFakeNode(TilingContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus TilingForFakeNodeWithDeterminic(TilingContext *context) {
+  std::cout << "fake node tiling check deterministc" << std::endl;
+  // 确定性计算的值为1
+  auto deterministic = context->GetDeterministic();
+  EXPECT_EQ(deterministic, 1);
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus TilingParseForFakeNode(TilingParseContext *context) {
   auto compile_info = context->GetCompiledInfo<FakeNodeCompileInfo>();
   compile_info->a = 10;
@@ -131,6 +139,10 @@ IMPL_OP(FakeAicoreNode).InferShape(InferShapeForFakeNode)
                        .Tiling(TilingForFakeNode)
                        .TilingParse<FakeNodeCompileInfo>(TilingParseForFakeNode);
 
+IMPL_OP(FakeAicoreNodeWithDeterministc).InferShape(InferShapeForFakeNode)
+                                       .Tiling(TilingForFakeNodeWithDeterminic)
+                                       .TilingParse<FakeNodeCompileInfo>(TilingParseForFakeNode);
+
 IMPL_OP(FakeShapeRangeNode).InferShape(InferShapeForFakeNode)
                            .InferShapeRange(InferShapeRangeForFakeNode);
 }
@@ -179,6 +191,59 @@ TEST_F(Runtime2GetTensorKernelSystemTest, GetTensorKernelSystemTest) {
 
   auto outputs = FakeTensors({16, 2, 2, 1}, 1, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
   auto inputs = FakeTensors({16, 2, 2, 1}, 4, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+
+  ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
+
+/**
+ * 用例描述：验证算子交付件Tiling中调用GetDeterministic接口能正常获取到确定性计算信息
+ *
+ * 预置条件：
+ * 1. 写一个fake的aicore算子，在其tiling函数中调用GetDeterministic获取确定性计算信息
+ * 3. 构造一个包含以上算子的图
+ *
+ * 测试步骤：
+ * 1. 按照预制条件构造好两张图
+ * 2. lowering、加载计算图
+ * 3. 执行计算图，并在fake算子的Tiling函数中，对GetDeterministic接口获取到的确定性计算信息进行校验
+ *
+ * 预期结果：
+ * 1. 图执行成功
+ * 2. 算子交付件中从GetDeterministic接口中获取到确定性计算信息且符合预期
+ */
+TEST_F(Runtime2GetTensorKernelSystemTest, DeterministicSystemTest) {
+  auto graph = ShareGraph::BuildFakeDeterministicNodeGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  AiCpuTfTaskDefFaker aicpu_task_def_faker;
+  auto ge_root_model = builder.AddTaskDef("FakeAicoreNodeWithDeterministc", AiCoreTaskDefFaker("FakeAicoreNodeStubBin").WithHandle())
+                       .BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  GertRuntimeStub fakeRuntime;
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto outputs = FakeTensors({16, 2, 2, 1}, 1, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
+  auto inputs = FakeTensors({16, 2, 2, 1}, 2, nullptr, kOnDeviceHbm, ge::FORMAT_NCHW);
 
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);

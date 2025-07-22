@@ -34,7 +34,8 @@ constexpr size_t kIsMemCheckEnableOffset = 3UL;
 constexpr size_t kIsArgsExceptionOffset = 4UL;
 constexpr size_t kArgsSizeListOffset = 5UL;
 constexpr size_t kArgsIndexToIoIndexOffset = 6UL;
-
+constexpr size_t kFwkDataOffset =
+    static_cast<size_t>(TilingFixedInputIndex::kNum) - static_cast<size_t>(TilingFixedInputIndex::kFwkData);
 // 每个算子的最大缓存数和老化阈值
 constexpr size_t kTilingCacheSizePerOp = 120UL;
 constexpr size_t kTilingCacheEvictNum = 8UL;
@@ -214,7 +215,7 @@ ge::graphStatus DfxUpdateMemcheckWorkspaceSize(const TypedContinuousVector<int64
 
 ge::graphStatus BuildGeneralTilingCacheKey(const KernelContext *context, HashBuffer &hash_buf) {
   auto input_num = context->GetInputNum();
-  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - 1);
+  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - kFwkDataOffset);
   GE_ASSERT_NOTNULL(cacheable_fwk_data);
   auto &data_dependency = cacheable_fwk_data->data_dependency;
 
@@ -408,7 +409,7 @@ ge::graphStatus AlignWorkspaceSizes(KernelContext *context) {
 }
 ge::graphStatus TilingProc(KernelContext *context, ge::graphStatus &tiling_func_result) {
   auto input_num = context->GetInputNum();
-  if (input_num < 1) {
+  if (input_num < kFwkDataOffset) {
     GELOGE(ge::GRAPH_PARAM_INVALID, "[Tiling] para check failed input_num %" PRId64 "", input_num);
     return ge::GRAPH_FAILED;
   }
@@ -416,7 +417,7 @@ ge::graphStatus TilingProc(KernelContext *context, ge::graphStatus &tiling_func_
   if (tiling_data != nullptr) {
     tiling_data->SetDataSize(0);
   }
-  const auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(input_num - 1);
+  const auto tiling_fwk_data = context->GetInputPointer<TilingFwkData>(input_num - kFwkDataOffset);
   GE_ASSERT_NOTNULL(tiling_fwk_data);
   // refresh tiling_data output addr before calling tiling_func
   GE_ASSERT_SUCCESS(RefreshOutputAddr(context, tiling_fwk_data->launch_arg));
@@ -463,7 +464,8 @@ std::vector<std::string> PrintTilingData(const KernelContext *context) {
       ss << "Tiling cache status: disabled, ";
     } else if (args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kMissed ||
                args_cache_info.cache_status == RtKernelLaunchArgsEx::TilingCacheStatus::kHit) {
-      const auto cacheable_fwk_data = context->GetInputPointer<CacheableTilingFwkData>(context->GetInputNum() - 1U);
+      const auto cacheable_fwk_data =
+          context->GetInputPointer<CacheableTilingFwkData>(context->GetInputNum() - kFwkDataOffset);
       if (cacheable_fwk_data != nullptr &&
           cacheable_fwk_data->build_tiling_cache_key_func_name != nullptr) {
         ss << "Symbol Tiling ";
@@ -568,11 +570,11 @@ ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key
 
 ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &tiling_func_result) {
   auto input_num = context->GetInputNum();
-  if (input_num < 1) {
+  if (input_num < kFwkDataOffset) {
     GELOGE(ge::GRAPH_PARAM_INVALID, "[TilingCache] para check failed input_num %" PRId64 "", input_num);
     return ge::GRAPH_FAILED;
   }
-  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - 1);
+  const auto cacheable_fwk_data = context->MutableInputPointer<CacheableTilingFwkData>(input_num - kFwkDataOffset);
   GE_ASSERT_NOTNULL(cacheable_fwk_data);
   GE_ASSERT_NOTNULL(cacheable_fwk_data->fwk_data.launch_arg);
   auto &tiling_cache_mgr = cacheable_fwk_data->tiling_cache_mgr;

@@ -3704,6 +3704,12 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
     }
   }
 
+  // rt2执行需要确定性计算字段
+  std::string deterministic_str;
+  (void)ge::GetContext().GetOption(ge::DETERMINISTIC, deterministic_str);
+  const int32_t deterministic = (deterministic_str == "1") ? 1 : 0;
+  GE_ASSERT_TRUE(AttrUtils::SetInt(compute_graph, ge::DETERMINISTIC, deterministic));
+
   // build
   if ((!flow_model_builder_.IsFlowGraph()) && (compute_graph != nullptr)) {
     std::string graph_name = compute_graph->GetName();

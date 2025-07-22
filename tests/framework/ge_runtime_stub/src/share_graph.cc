@@ -2143,6 +2143,51 @@ ge::ComputeGraphPtr ShareGraph::BuildFakeGetTensorNodeGraph() {
 }
 
 /*
+ *           NetOutput
+ *             |    
+ *       fake_node1    
+ *          /   \     
+ *         /   data2    
+ *        /             
+ *      data1
+ */
+ge::ComputeGraphPtr ShareGraph::BuildFakeDeterministicNodeGraph() {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data1", "Data")->NODE("fake_node1", "FakeAicoreNodeWithDeterministc")
+        ->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 1)->NODE("fake_node1"));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto data1 = graph->FindNode("data1");
+  AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
+  SetNoStorage(data1->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data1->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto data2 = graph->FindNode("data2");
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
+  SetNoStorage(data2->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(data2->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  data2->GetOpDesc()->MutableAllInputName() = {{"x", 0}};
+
+  auto fake_node1 = graph->FindNode("fake_node1");
+  fake_node1->GetOpDesc()->MutableAllInputName() = {{"x1", 0}, {"x2", 1}};
+  fake_node1->GetOpDesc()->SetOpKernelLibName(ge::kEngineNameAiCore);
+  SetNoStorage(fake_node1->GetOpDesc(), ge::FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  SetShapeRangeNoStorage(fake_node1->GetOpDesc(), {1, 1, 1, 1}, {-1, -1, -1, -1});
+  AttrUtils::SetInt(fake_node1->GetOpDesc(), ge::ATTR_NAME_UNKNOWN_SHAPE_TYPE, 1);
+  AddCompileResult(fake_node1, false);
+
+  auto net_output = graph->FindNode("NetOutput");
+  net_output->GetOpDesc()->SetSrcName({"fake_node1"});
+  net_output->GetOpDesc()->SetSrcIndex({0});
+
+  (void)AttrUtils::SetInt(graph, ge::DETERMINISTIC, 1);
+  return graph;
+}
+
+/*
  *                ----- NetOutput
  *               |         |
  *               |   fakse_node3
