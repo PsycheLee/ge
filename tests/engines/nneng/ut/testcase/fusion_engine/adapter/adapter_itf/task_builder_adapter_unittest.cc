@@ -135,8 +135,12 @@ protected:
     static TaskBuilderContext CreateContext()
     {
         rtStream_t stream = nullptr;
+        rtModel_t model = nullptr;
 
         assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
+        assert(rtModelCreate(&model, 0) == ACL_RT_SUCCESS);
+        assert(rtModelBindStream(model, stream, 0) == ACL_RT_SUCCESS);
+
         assert(fe::SetFunctionState(FuncParamType::FUSION_L2, false));
 
         TaskBuilderContext context;
@@ -145,10 +149,12 @@ protected:
         context.weightMemSize = 200;
         context.weightMemBase = (uint8_t *) (intptr_t) 1100;
         context.weightBufferHost = Buffer(20);
+        context.model = model;
         return context;
     }
 
     static void DestroyContext(TaskBuilderContext &context) {
+      assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
     }
 
 protected:

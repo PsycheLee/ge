@@ -47,7 +47,9 @@ private:
   static RunContext CreateContext()
   {
     rtStream_t stream = nullptr;
+    rtModel_t model = nullptr;
     RunContext context;
+    context.model = model;
     context.stream = stream;
     context.dataMemSize = 100;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
