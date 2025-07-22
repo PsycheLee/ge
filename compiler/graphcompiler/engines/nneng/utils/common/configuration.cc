@@ -1001,8 +1001,12 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
     return OPSTORE_CONFIG_NOT_INTEGRAL;
   }
   ops_store_info.fe_ops_store_name = op_store_name;
+  if (op_store_name.find("tbe-custom") == std::string::npos) {
+    ops_store_info.is_custom_store = false;
+  } else {
+    ops_store_info.is_custom_store = true;
+  }
   std::istringstream(op_store_vector.at(IDX_PRIORITY)) >> ops_store_info.priority;
-
   string str_op_impl_type = op_store_vector.at(IDX_OPIMPL_TYPE);
   if (!StringUtils::IsInteger(str_op_impl_type)) {
     REPORT_FE_ERROR("[GraphOpt][Init][AssemEachOpsStoreInfo] The opimpltype of opstore[%s] should be positive integer.",

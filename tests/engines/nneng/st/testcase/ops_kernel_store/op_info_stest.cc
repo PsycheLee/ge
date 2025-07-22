@@ -68,6 +68,7 @@ protected:
               GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
               "xx",
               false,
+              false,
               false};
       sub_ops_store_ptr->SetSubStoreInfo(tbe_custom);
       sub_ops_store_ptr->InitializeSubStore();
@@ -410,6 +411,7 @@ TEST_F(STEST_OP_KERNEL_INFO, test_dtype_format_special)
             EN_IMPL_CUSTOM_TBE,
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/utest_opinfo",
             "xx",
+            false,
             false,
             false};
     vector<FEOpsStoreInfo> store_info;

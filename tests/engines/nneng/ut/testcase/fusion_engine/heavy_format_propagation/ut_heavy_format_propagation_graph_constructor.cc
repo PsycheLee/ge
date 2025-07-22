@@ -47,6 +47,7 @@ class STEST_fusion_engine_heavy_format_distribution_graph_constructor : public t
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/heavy_opinfo",
         "",
         false,
+        false,
         false};
 
     vector<FEOpsStoreInfo> store_info;

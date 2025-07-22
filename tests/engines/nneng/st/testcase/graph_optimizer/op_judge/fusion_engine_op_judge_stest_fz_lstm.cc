@@ -55,6 +55,7 @@ class STEST_OP_JUDGE_FZ_LSTM : public testing::Test {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/fz_lstm",
         "",
         false,
+        false,
         false};
     vector<FEOpsStoreInfo> store_info;
 

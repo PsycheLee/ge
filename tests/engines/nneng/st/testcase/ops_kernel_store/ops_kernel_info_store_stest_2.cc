@@ -45,6 +45,7 @@ FEOpsStoreInfo cce_custom_opinfo {
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/cce_custom_opinfo",
       "",
       false,
+      false,
       false
 };
 FEOpsStoreInfo tik_custom_opinfo {
@@ -53,6 +54,7 @@ FEOpsStoreInfo tik_custom_opinfo {
       EN_IMPL_CUSTOM_TIK,
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/tik_custom_opinfo",
       "",
+      false,
       false,
       false
 };
@@ -63,6 +65,7 @@ FEOpsStoreInfo tbe_custom_opinfo {
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/tbe_custom_opinfo",
       "",
       false,
+      false,
       false
 };
 FEOpsStoreInfo cce_constant_opinfo {
@@ -71,6 +74,7 @@ FEOpsStoreInfo cce_constant_opinfo {
       EN_IMPL_HW_CONSTANT_CCE,
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/cce_constant_opinfo",
       "",
+      false,
       false,
       false
 };
@@ -81,6 +85,7 @@ FEOpsStoreInfo cce_general_opinfo {
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/cce_general_opinfo",
       "",
       false,
+      false,
       false
 };
 FEOpsStoreInfo tik_opinfo {
@@ -89,6 +94,7 @@ FEOpsStoreInfo tik_opinfo {
       EN_IMPL_HW_TIK,
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/tik_opinfo",
       "",
+      false,
       false,
       false
 };
@@ -99,6 +105,7 @@ FEOpsStoreInfo tbe_opinfo {
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/tbe_opinfo",
       "",
       false,
+      false,
       false
 };
 FEOpsStoreInfo rl_opinfo {
@@ -107,6 +114,7 @@ FEOpsStoreInfo rl_opinfo {
       EN_IMPL_RL,
       GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/rl_opinfo",
       "",
+      false,
       false,
       false
 };

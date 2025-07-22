@@ -167,6 +167,7 @@ protected:
               GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
               GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
               true,
+              true,
               true};
 
       vector<FEOpsStoreInfo> store_info;

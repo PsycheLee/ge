@@ -43,6 +43,7 @@ class STEST_fusion_engine_update_axis : public testing::Test {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/format_selector/fe_config/tbe_dynamic_opinfo",
         "",
         false,
+        false,
         false};
 
     vector<FEOpsStoreInfo> store_info;

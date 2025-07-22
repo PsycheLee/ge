@@ -84,6 +84,7 @@ FEOpsStoreInfo taskBuilderUnitTbeOpinfoAdapter  {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
         "",
         false,
+        false,
         false
 };
 
