@@ -36,11 +36,11 @@ set(GRAPHENGINE_PROTO_LIST
     "${METADEF_DIR}/proto/tensorflow/types.proto"
     "${METADEF_DIR}/proto/tensorflow/resource_handle.proto"
     "${METADEF_DIR}/proto/var_manager.proto"
-    "${METADEF_DIR}/proto/dflow.proto"
+    "${AIR_CODE_DIR}/dflow/proto/dflow.proto"
     "${METADEF_DIR}/proto/flow_model.proto"
 )
 
-protobuf_generate(graphengine_protos GRAPHENGINE_PROTO_SRCS GRAPHENGINE_PROTO_HDRS ${GRAPHENGINE_PROTO_LIST} TARGET)
+protobuf_generate(graphengine_protos GRAPHENGINE_PROTO_SRCS GRAPHENGINE_PROTO_HDRS ${GRAPHENGINE_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto" TARGET)
 
 set(GE_FUSION_MODEL_PROTO_SRCS
     "${CMAKE_BINARY_DIR}/proto/graphengine_protos/proto/fusion_model.pb.cc"

@@ -14,7 +14,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "proto/dflow.pb.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "external/flow_graph/data_flow.h"
 #include "graph/utils/graph_utils_ex.h"
 

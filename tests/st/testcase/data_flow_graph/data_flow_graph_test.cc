@@ -19,7 +19,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "proto/dflow.pb.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "nlohmann/json.hpp"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/udf/udf_process_node_engine.h"
@@ -756,7 +756,7 @@ class ExchangeServiceMock : public ExchangeService {
 
   MOCK_METHOD5(Dequeue, Status(int32_t, uint32_t, void *, size_t, ExchangeService::ControlInfo &));
 };
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 class ModelDeployerMock : public ModelDeployer {
  public:
   Status DeployModel(const FlowModelPtr &flow_model, const vector<uint32_t> &input_queue_ids,
