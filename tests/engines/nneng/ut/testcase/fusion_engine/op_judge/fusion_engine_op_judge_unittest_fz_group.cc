@@ -56,6 +56,7 @@ class UTEST_fusion_engine_op_judge_unittest_fz_group : public testing::Test {
         GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_group",
         "",
         false,
+        false,
         false};
     vector<FEOpsStoreInfo> store_info;
 

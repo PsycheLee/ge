@@ -332,6 +332,21 @@ void FEOpsKernelInfoStore::JoinNotSupportDynamicReason(const OpKernelInfoPtr &op
   }
 }
 
+void FEOpsKernelInfoStore::GetAndSetCustomOpFilePath(const ge::NodePtr &node, const FEOpsStoreInfo &ops_store) const {
+  if (ops_store.is_custom_store) {
+    if (node->GetOpDesc()->HasAttr(CUSTOM_OP_FILE_PATH)) {
+      return;
+    }
+    size_t pos = ops_store.cfg_file_path.rfind("/op_impl/");
+    if (pos == std::string::npos) {
+      return;
+    }
+    std::string custom_op_file_path = ops_store.cfg_file_path.substr(0, pos);
+    (void)ge::AttrUtils::SetStr(node->GetOpDesc(), CUSTOM_OP_FILE_PATH, custom_op_file_path);
+    FE_LOGD("Node[%s] set custom_op_file_path attribute to [%s].", node->GetName().c_str(), custom_op_file_path.c_str());
+  }
+}
+
 bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, const CheckSupportMode &check_mode,
                                                     CheckSupportParam &check_param, OpImplType &impl_type) const {
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
@@ -376,18 +391,21 @@ bool FEOpsKernelInfoStore::CheckSupportedByOpsStore(const ge::NodePtr &node, con
     if (!CheckVirtualSoftsyncOp(check_param.op_kernel_ptr, op_desc_ptr) &&
         !Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+        GetAndSetCustomOpFilePath(node, ops_store);
         impl_type = ops_store.op_impl_type;
         return true;
       }
     }
 
     if (CheckIsDynamicShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+      GetAndSetCustomOpFilePath(node, ops_store);
       impl_type = ops_store.op_impl_type;
       return true;
     }
 
     if (check_param.check_static && Configuration::Instance(engine_name_).IsDynamicImplFirst()) {
       if (CheckIsStaticShape(sub_ops_store_ptr, node, check_mode, check_param)) {
+        GetAndSetCustomOpFilePath(node, ops_store);
         impl_type = ops_store.op_impl_type;
         return true;
       }
@@ -1599,6 +1617,7 @@ Status FEOpsKernelInfoStore::SetDynamicCustomOpStoreInfo(ge::ComputeGraph &graph
                                  EN_IMPL_NON_PERSISTENT_CUSTOM_TBE,
                                  "",
                                  "",
+                                 true,
                                  true,
                                  true};
   FEOpsStoreInfo def_fe_ops_store;

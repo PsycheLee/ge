@@ -49,6 +49,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/st/testcase/ops_kernel_store/fe_config/tbe_opinfo",
             "",
             false,
+            false,
             false};
     vector<FEOpsStoreInfo> store_info;
     store_info.emplace_back(tbe_builtin);

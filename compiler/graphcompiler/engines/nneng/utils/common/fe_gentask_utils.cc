@@ -100,14 +100,9 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
   std::string opp_path;
   ge::PluginManager::GetOppPath(opp_path);
   if (IsCustomiseOp(*op_desc)) {
-    const std::string vendors_config = opp_path + "/vendors/config.ini";
-    std::vector<std::string> vendors;
-    ge::PluginManager::GetOppPluginVendors(vendors_config, vendors);
-    if (vendors.size() <= 0) {
-      FE_LOGE("Node[%s, %s] Failed to get vendors from config.ini", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-      return FAILED;
-    }
-    so_path = opp_path + "/vendors/" + vendors.at(0) + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
+    std::string custom_op_file_path;
+    (void)ge::AttrUtils::GetStr(op_desc, CUSTOM_OP_FILE_PATH, custom_op_file_path);
+    so_path = custom_op_file_path + "/op_impl/ai_core/tbe/op_master_device/lib/libcust_opmaster.so";
   } else {
     bool opp_kernel_ret = false;
     if (op_desc->GetOppImplVersion() == ge::OppImplVersion::kOppKernel) {

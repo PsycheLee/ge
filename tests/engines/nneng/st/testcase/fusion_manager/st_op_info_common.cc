@@ -44,6 +44,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/cce_general_opinfo",
             "",
             false,
+            false,
             false};
         vector<FEOpsStoreInfo> store_info;
         store_info.emplace_back(cce_builtin);

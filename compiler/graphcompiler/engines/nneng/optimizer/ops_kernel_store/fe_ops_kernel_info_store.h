@@ -192,6 +192,8 @@ class FEOpsKernelInfoStore : public ge::OpsKernelInfoStore, public std::enable_s
 
   bool IsExistInTBECustom(const ge::NodePtr &node_ptr);
 
+  void GetAndSetCustomOpFilePath(const ge::NodePtr &node, const FEOpsStoreInfo &ops_store) const;
+
   Status GetDefFeOpsStoreInfo(FEOpsStoreInfo &fe_ops_store);
 
   Status GetOpImplyRealPath(std::string op_imply_relative_path, const OpImplType &op_impl_type,

@@ -44,6 +44,7 @@ class RefreshCubeC0FusionPassSTest : public testing::Test {
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/conv_format",
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/conv_format",
             false,
+            false,
             false};
 
     vector<FEOpsStoreInfo> store_info;

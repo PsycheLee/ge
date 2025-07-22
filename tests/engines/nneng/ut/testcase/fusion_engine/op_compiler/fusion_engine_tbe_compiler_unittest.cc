@@ -66,6 +66,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/cce_custom_opinfo",
             "",
             false,
+            false,
             false
         };
         FEOpsStoreInfo TIK_CUSTOM_OPINFO_STUB  = {
@@ -74,6 +75,7 @@ protected:
             EN_IMPL_CUSTOM_TIK,
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tik_custom_opinfo",
             "",
+            false,
             false,
             false
         };
@@ -84,6 +86,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_custom_opinfo",
             "",
             false,
+            false,
             false
         };
         FEOpsStoreInfo CCE_CONSTANT_OPINFO_STUB = {
@@ -92,6 +95,7 @@ protected:
             EN_IMPL_CUSTOM_TBE,
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/cce_constant_opinfo",
             "",
+            false,
             false,
             false
         };
@@ -102,6 +106,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/cce_general_opinfo",
             "",
             false,
+            false,
             false
         };
         FEOpsStoreInfo TIK_OPINFO_STUB = {
@@ -110,6 +115,7 @@ protected:
             EN_IMPL_HW_TIK,
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tik_opinfo",
             "",
+            false,
             false,
             false
         };
@@ -120,6 +126,7 @@ protected:
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
             "",
             false,
+            false,
             false
         };
         FEOpsStoreInfo RL_OPINFO_STUB = {
@@ -128,6 +135,7 @@ protected:
             EN_IMPL_RL,
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/rl_opinfo",
             "",
+            false,
             false,
             false
         };
@@ -472,6 +480,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_tbe_check_support_sucess)
           GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
           "",
           false,
+          false,
           false
   };
   vector<FEOpsStoreInfo> store_info;
@@ -520,6 +529,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_tbe_check_support_true_fail)
           EN_IMPL_HW_TBE,
           GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
           "",
+          false,
           false,
           false
   };
@@ -570,6 +580,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_tbe_need_check_support_no_flag_success)
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
             "",
             false,
+            false,
             false
     };
     vector<FEOpsStoreInfo> store_info;
@@ -613,6 +624,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_tbe_need_check_support_false_success)
             GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
             "",
             false,
+            false,
             false
     };
     vector<FEOpsStoreInfo> store_info;
@@ -655,6 +667,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_tbe_no_check_support_funtion_fail)
           EN_IMPL_HW_TBE,
           GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
           "",
+          false,
           false,
           false
   };
@@ -2553,6 +2566,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, converage_1)
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
       "",
       false,
+      false,
       false
   };
   vector<FEOpsStoreInfo> store_info;
@@ -2597,6 +2611,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_update_dtype_by_allow_fp32_to_fp16_suc) {
           EN_IMPL_HW_TBE,
           GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
           "",
+          false,
           false,
           false
   };
@@ -2658,6 +2673,7 @@ TEST_F(UTEST_FE_TBE_COMPILER, case_update_dtype_by_allow_fp32_to_fp16_failed) {
           EN_IMPL_HW_TBE,
           GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/tbe_opinfo",
           "",
+          false,
           false,
           false
   };

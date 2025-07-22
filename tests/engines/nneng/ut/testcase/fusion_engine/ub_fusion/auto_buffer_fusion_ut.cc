@@ -880,6 +880,7 @@ TEST_F(UB_FUSION_UT_AUTO_FUSION_PASS_RUNNER, enale_auto_buffer_fusion_01) {
       GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ops_kernel_store/fe_config/fusion_rule_manager",
       "",
       false,
+      false,
       false};
 
   vector<FEOpsStoreInfo> store_info;
