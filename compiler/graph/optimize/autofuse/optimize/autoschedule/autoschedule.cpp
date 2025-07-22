@@ -23,6 +23,7 @@
 #include "node_utils.h"
 #include "ascendc_ir/core/ascendc_ir_impl.h"
 #include "alignment_handler.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
@@ -497,15 +498,9 @@ Status Scheduler::DoScheduler() {
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
+  AlignmentHandler handler;
+  GE_ASSERT_SUCCESS(handler.AlignVectorizedStrides(graph_));
   ascir::utils::DumpGraph(graph_, "AfterDoTiling");
-  // TTODO reduce场景待梳理后开放
-  if (!ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce)) {
-    GELOGD("Graph [%s] use new aligned func.", graph_.GetName().c_str());
-    AlignmentHandler handler;
-    GE_ASSERT_SUCCESS(handler.AlignVectorizedStrides(graph_));
-  } else {
-    GE_ASSERT_SUCCESS(AlignVectorizedStrides());
-  }
   return ge::SUCCESS;
 }
 
@@ -631,90 +626,6 @@ Status Scheduler::RemoveBroadcastIfInlined(const ascir::ImplGraph &impl_graph) {
   return brc_inlined_count == 0 ? ge::FAILED : ge::SUCCESS;
 }
 
-// 最后一个有效轴原始stride如果不为1，vectorized strides 需要对齐到一个block
-// 当前只对reduce场景生效，后续可以评估其他场景，放开限制
-static bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
-  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
-    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
-    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
-    size_t index = std::distance(attr.axis.begin(), iter);
-    if (attr.strides[index] == 0) {
-      continue;
-    }
-    return attr.strides[index] != 1;
-  }
-  return false;
-}
-
-Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const {
-  // 由于codegen需要，将store的vetorized_stride刷成与输入保持一致, 表示输入在ub的stride
-  if (ScheduleUtils::IsStore(node)) {
-    node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
-    return ge::SUCCESS;
-  }
-  bool is_concat_small_tail_kernel =
-      (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) && ascir::utils::UseSmallTailConcatApi(*node);
-  GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
-  // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
-  (void)ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", is_concat_small_tail_kernel);
-  for (auto &output : node->outputs()) {
-    GE_ASSERT_NOTNULL(output);
-    const auto &output_attr = output->attr;
-    ascir::SizeExpr size_product = ge::sym::kSymbolOne;
-    std::vector<ascir::SizeExpr> vectorized_strides;
-    bool last_vec_axis_size = true;
-    bool has_non_zero_stride = false;
-    bool last_brc_before_reduce = false;
-    bool is_last_axis_need_align = has_reduce && IsLastAxisNeedAlign(output_attr);
-    for (auto axis_id = output_attr.vectorized_axis.rbegin(); axis_id != output_attr.vectorized_axis.rend();
-         ++axis_id) {
-      auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis_id);
-      GE_ASSERT_TRUE(iter != output_attr.axis.end(),
-                     "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.",
-                     *axis_id, node->GetNamePtr());
-      size_t index = std::distance(output_attr.axis.begin(), iter);
-      auto repeat = output_attr.repeats[index];
-      if (output_attr.strides[index] == 0) {
-        if (has_reduce) {
-          if (is_reduce_after) {
-            // last axis no need align after reduce.
-            last_vec_axis_size = false;
-          } else if (!has_non_zero_stride) {
-            // if exist last broadcast, need align to one block.
-            last_brc_before_reduce = true;
-          }
-        } else {
-          last_vec_axis_size = false;
-        }
-        vectorized_strides.push_back(ge::sym::kSymbolZero);
-      } else {
-        has_non_zero_stride = true;
-        if (last_brc_before_reduce && (*axis_id != output_attr.vectorized_axis.front() || is_last_axis_need_align)) {
-          auto size = ge::GetSizeByDataType(output_attr.dtype);
-          size_product = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / size);
-          vectorized_strides.emplace_back(size_product);
-          size_product = size_product * repeat;
-          last_vec_axis_size = false;
-          last_brc_before_reduce = false;
-          continue;
-        }
-        vectorized_strides.emplace_back(size_product);
-        if (last_vec_axis_size && (!is_concat_small_tail_kernel)) {
-          last_vec_axis_size = false;
-          auto size = ge::GetSizeByDataType(output_attr.dtype);
-          size_product = size_product * ge::sym::Align(repeat, kAlignWidth / size);
-        } else {
-          size_product = size_product * repeat;
-        }
-      }
-    }
-    std::reverse(vectorized_strides.begin(), vectorized_strides.end());
-    output->attr.vectorized_strides = vectorized_strides;
-  }
-
-  return ge::SUCCESS;
-}
-
 // 非reduce场景应该将向量化轴调整为tensor中的相对顺序, 带reduce场景由于tiling策略已经做了特别的reorder,需要跳过
 // tiling策略暂时无法支持具有reduce和transpose融合的场景
 void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const {
@@ -828,22 +739,6 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
   return ge::SUCCESS;
 }
 
-ge::Status Scheduler::AlignVectorizedStrides() const {
-  bool is_reduce_after = false;
-  bool has_reduce = ScheduleUtils::HasComputeType(graph_, ge::ComputeType::kComputeReduce);
-  for (auto node : graph_.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    if ((!is_reduce_after) && ScheduleUtils::IsReduce(node)) {
-      is_reduce_after = true;
-    }
-    GE_CHK_STATUS_RET(AlignVectorizedStrides(node, has_reduce, is_reduce_after),
-                      "Failed to apply vectorize stride for node :[%s].", node->GetNamePtr());
-  }
-  return ge::SUCCESS;
-}
-
 void Scheduler::RemoveDuplicatedAxisFromGroup() {
   if (tiling_case_.ub_tiling_id_x != kDefaultAxisId) {
     auto it = std::find(axes_group_.y_group.begin(), axes_group_.y_group.end(), tiling_case_.ub_tiling_id_x);
@@ -894,6 +789,10 @@ static bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre,
       }
       auto pre_idx = std::distance(out_tensor->attr.axis.begin(), pre_iter);
       auto post_idx = std::distance(out_tensor->attr.axis.begin(), post_iter);
+      if ((post_idx == static_cast<int64_t>(out_tensor->attr.strides.size() - 1)) &&
+          (ge::SymbolicUtils::StaticCheckGt(out_tensor->attr.strides[post_idx], ge::sym::kSymbolOne))) {
+        return false;
+      }
       if (out_tensor->attr.strides[pre_idx] !=
           out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx]) {
         return false;

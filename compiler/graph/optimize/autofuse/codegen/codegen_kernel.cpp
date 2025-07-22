@@ -2752,19 +2752,29 @@ Status BroadcastApiCall(const std::string &api_name, const TPipe &tpipe, const s
   return ge::FAILED;
 }
 
-static std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor) {
+static std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor, bool is_last_axis_align) {
+  if (tensor.vectorized_axis.size() == 1UL && !is_last_axis_align) {
+    return "1";
+  }
+
   std::stringstream ss;
-  const size_t non_last_axis_size = tensor.vectorized_axis.size() - 1;
-  for (size_t i = 0; i < non_last_axis_size; ++i) {
+  const size_t non_last_axis_index =
+      is_last_axis_align ? tensor.vectorized_axis.size() : tensor.vectorized_axis.size() - 1;
+  for (size_t i = 0; i < non_last_axis_index; ++i) {
     GetOneAxisSize(tpipe, tensor, i, ss);
-    if (i != non_last_axis_size - 1) {
+    if (i != non_last_axis_index - 1) {
       ss << " * ";
     }
   }
+
   return ss.str();
 }
 
-static std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
+static std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor, bool is_last_axis_align) {
+  if (is_last_axis_align) {
+    const size_t vectorized_axis_size = tensor.vectorized_axis.size();
+    return tpipe.tiler.Size(tensor.vectorized_strides[vectorized_axis_size - 1]);
+  }
   auto axis_pos = tensor.vectorized_axis_pos[tensor.vectorized_axis_pos.size() - 1];
   ascir::AxisId axis_id = tensor.vectorized_axis[tensor.vectorized_axis.size() - 1];
   if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner ||
@@ -2785,20 +2795,17 @@ Status RemovePadApiCall(const std::string &api_name, const TPipe &tpipe, const s
   stringstream ss;
   std::string dtype_name;
   Tensor::DtypeName(y.dtype, dtype_name);
-  std::string non_last_axis_size = GetNonLastAxisMergeSize(tpipe, x);
-  std::string x_last_axis_size = GetLastAxisSize(tpipe, x);
-  std::string y_last_axis_size = GetLastAxisSize(tpipe, y);
-  if (non_last_axis_size.empty()) {
-    ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
-       << KernelUtils::SizeAlign() << "(" << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
-       << ");" << std::endl;
-  } else {
-    ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
-       << KernelUtils::SizeAlign() << "(" << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
-       << ", " << non_last_axis_size << ");" << std::endl;
-  }
+  const auto tail_axis_stride = x.vectorized_strides.back();
+  bool is_last_axis_align = tail_axis_stride != ge::sym::kSymbolOne && tail_axis_stride != ge::sym::kSymbolZero;
+  std::string x_last_axis_size = GetLastAxisSize(tpipe, x, is_last_axis_align);
+  std::string y_last_axis_size = GetLastAxisSize(tpipe, y, is_last_axis_align);
+  std::string non_last_axis_size = GetNonLastAxisMergeSize(tpipe, x, is_last_axis_align);
+
+  ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
+     << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
+     << KernelUtils::SizeAlign() << "(" << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
+     << ", " << non_last_axis_size << ");" << std::endl;
+
   result = ss.str();
   return ge::SUCCESS;
 }

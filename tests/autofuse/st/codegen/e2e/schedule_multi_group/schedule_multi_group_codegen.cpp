@@ -34,7 +34,7 @@ void MultiGroupDoScheduler(ascir::FusedScheduledResult &fused_schedule_result, s
   // impl_graph1
   auto all_axis1 = impl_graphs_group[0].GetAllAxis();
   auto all_sizevar1 = impl_graphs_group[0].GetAllSizeVar();
-  vector<ge::Expression> vectorized_strides{all_sizevar1[1]->expr, One};
+  vector<ge::Expression> vectorized_strides{One};
   auto data0 = impl_graphs_group[0].FindNode("data0");
   data0->attr.api.unit = ge::ComputeUnit::kUnitNone;
   data0->outputs[0].attr.mem.tensor_id = 0;
@@ -103,7 +103,7 @@ void MultiGroupDoScheduler(ascir::FusedScheduledResult &fused_schedule_result, s
   // impl_graph2
   auto all_axis2 = impl_graphs_group[1].GetAllAxis();
   auto all_sizevar2 = impl_graphs_group[1].GetAllSizeVar();
-  vectorized_strides = {all_sizevar1[1]->expr, One};
+  vectorized_strides = {One};
 
   auto data1 = impl_graphs_group[1].FindNode("data1");
   data1->attr.api.unit = ge::ComputeUnit::kUnitNone;

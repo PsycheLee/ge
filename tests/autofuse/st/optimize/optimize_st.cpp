@@ -15,6 +15,7 @@
 #define private public
 #include "optimize.h"
 #include "autoschedule/autoschedule.h"
+#include "autoschedule/alignment_handler.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -32,6 +33,7 @@
 #include "task_generator/concat_schedule_case_generator.h"
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
+#include "schedule_utils.h"
 
 using namespace std;
 using namespace ge;
@@ -4753,6 +4755,136 @@ TEST_F(OptimizerSt, ConcatTailDim_SplitConcat) {
   EXPECT_EQ(results[4], (std::vector<std::string>{"s2"}));
   EXPECT_EQ(results[5], (std::vector<std::string>{"32", "1", "2", "3"}));
   EXPECT_EQ(results[6], (std::vector<std::string>{"16", "1", "222"}));
+}
+
+// codegen pad算子暂未支持,先在ut/st中模拟整个流程, 后续删除
+TEST_F(OptimizerSt, removepad_and_add_pad) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = ge::Symbol(2);
+  auto s1 = ge::Symbol(3);
+  auto s2 = ge::Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  load.y.dtype = ge::DT_FLOAT16;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1 * s2 * s2, s2 * s2, s2};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id};
+  *abs.y.repeats = {s0, s1, s2};
+  *abs.y.strides = {s1 * s2 * s2, s2 * s2, s2};
+
+  ge::ascir_op::Max max("max");
+  max.x = abs.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  max.y.dtype = ge::DT_FLOAT16;
+  *max.y.axis = {z0.id, z1.id, z2.id};
+  *max.y.repeats = {s0, s1, One};
+  *max.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Store store("store");
+  store.x = max.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, One};
+  *store.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_INT64;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2 * s2, s2 * s2, s2};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = load1.y;
+  abs1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs1.y.dtype = ge::DT_INT64;
+  *abs1.y.axis = {z0.id, z1.id, z2.id};
+  *abs1.y.repeats = {s0, s1, s2};
+  *abs1.y.strides = {s1 * s2 * s2, s2 * s2, s2};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs1.y;
+  store1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.y.dtype = ge::DT_INT64;
+  *store1.y.axis = {z0.id, z1.id, z2.id};
+  *store1.y.repeats = {s0, s1, One};
+  *store1.y.strides = {s1, One, Zero};
+
+  ge::ascir_op::Output y1("y1");
+  y1.x = store1.y;
+  y1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y1.y.dtype = ge::DT_INT64;
+
+  for (auto n : graph.GetAllNodes()) {
+    if (optimize::ScheduleUtils::IsBuffer(n)) {
+      continue;
+    }
+    n->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+  }
+  // codegen pad算子暂未支持,先在ut/st中模拟整个流程
+  optimize::autoschedule::AlignmentHandler handler;
+  EXPECT_EQ(handler.AddRemovePadForTailAxisDiscontinuousLoad(graph), SUCCESS);
+  for (const auto &node : graph.GetAllNodes()) {
+    EXPECT_EQ(handler.InferAlignmentForOneNode(node), ge::SUCCESS);
+  }
+  EXPECT_EQ(handler.AddPadForAlignmentConflictNode(graph), SUCCESS);
+
+  for (const auto &node : graph.GetAllNodes()) {
+    if (optimize::ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    EXPECT_EQ(handler.SetVectorizedStridesForOneNode(node), SUCCESS);
+  }
+
+  std::vector<ge::Expression> golden1 = {ge::Symbol(160), ge::Symbol(16)};
+  std::vector<ge::Expression> golden2 = {ge::Symbol(16), ge::Symbol(1)};
+  auto load_node = graph.FindNode("load");
+  ASSERT_NE(load_node, nullptr);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden1);
+
+  auto max_node = graph.FindNode("max");
+  ASSERT_NE(max_node, nullptr);
+  EXPECT_EQ(max_node->inputs[0].attr.vectorized_strides, golden2);
+
+  std::vector<ge::Expression> golden3 = {ge::Symbol(40), ge::Symbol(4)};
+  auto load1_node = graph.FindNode("load1");
+  ASSERT_NE(load1_node, nullptr);
+  EXPECT_EQ(load1_node->outputs[0].attr.vectorized_strides, golden3);
 }
 
 TEST_F(OptimizerSt, ConcatTailDim_SplitConcat_412_1) {

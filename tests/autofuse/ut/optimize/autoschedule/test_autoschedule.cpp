@@ -22,6 +22,7 @@
 
 #define private public
 #include "autoschedule/autoschedule.h"
+#include "autoschedule/alignment_handler.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "autoschedule/tiling_group.h"
@@ -2163,16 +2164,9 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
     n->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id};
   }
 
+  AlignmentHandler handler;
+  EXPECT_EQ(handler.AlignVectorizedStrides(graph), SUCCESS);
   auto abs_node = graph.FindNode("abs");
-  std::vector<ge::AxisId> y_group = abs_node->attr.sched.axis;
-  AxisGroup axes_group;
-  axes_group.y_group = y_group;
-  axes_group.axes_order = {0, 1, 2};
-  TilingCase tiling_case;
-  tiling_case.ub_tiling_id_y = 1;
-  tiling_case.block_tiling_id = 0;
-  Scheduler scheduler(graph, axes_group, tiling_case);
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node, false, false), SUCCESS);
 
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
@@ -2204,13 +2198,10 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   load.attr.api.compute_type = ComputeType::kComputeLoad;
   *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
 
-  AxisGroup axis_group;
-  axis_group.y_group = {0};
-  TilingCase tiling_case;
-  Scheduler scheduler(graph, axis_group, tiling_case, 1);
+  AlignmentHandler handler;
+  EXPECT_EQ(handler.AlignVectorizedStrides(graph), SUCCESS);
 
   auto load_node = graph.FindNode("load_i");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), 0);
   std::vector<Expression> golden_stride = {Symbol(20), One, Zero};
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
@@ -2254,20 +2245,16 @@ TEST(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
   store.attr.api.compute_type = ComputeType::kComputeStore;
   *store.y.vectorized_axis = {z1.id, z2.id, z3.id};
 
-  AxisGroup axis_group;
-  axis_group.y_group = {0};
-  TilingCase tiling_case;
-  Scheduler scheduler(graph, axis_group, tiling_case, 1);
+  AlignmentHandler handler;
+  EXPECT_EQ(handler.AlignVectorizedStrides(graph), SUCCESS);
 
   auto s16 = Symbol(16);
   std::vector<Expression> golden_stride = {s2 * s16, s16, One};
 
   auto load_node = graph.FindNode("load");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), 0);
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 
   auto store_node = graph.FindNode("store");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(store_node, false, false), 0);
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
@@ -2300,8 +2287,8 @@ TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
   load1.attr.api.compute_type = ComputeType::kComputeLoad;
   load1.y.dtype = ge::DT_FLOAT;
   *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, One};
-  *load1.y.strides = {One, One};
+  *load1.y.repeats = {s0, Zero};
+  *load1.y.strides = {One, Zero};
 
   ge::ascir_op::Concat concat("concat");
   concat.x = {load.y, load1.y};
@@ -2323,6 +2310,8 @@ TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
   *store.y.strides = {s1 + One, One};
 
   ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id};
 
@@ -2333,22 +2322,15 @@ TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
     n->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
   }
 
-  AxisGroup axes_group;
-  axes_group.y_group = {0};
-  axes_group.axes_order = {0, 1};
-  TilingCase tiling_case;
-  tiling_case.ub_tiling_id_y = 1;
-  tiling_case.block_tiling_id = 0;
-  Scheduler scheduler(graph, axes_group, tiling_case);
+  AlignmentHandler handler;
+  EXPECT_EQ(handler.AlignVectorizedStrides(graph), SUCCESS);
 
   auto load1_node = graph.FindNode("load1");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(load1_node, false, false), SUCCESS);
-  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[0].Str().get()), "8");
-  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
+  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[0].Str().get()), "1");
+  EXPECT_EQ(std::string(load1_node->outputs[0].attr.vectorized_strides[1].Str().get()), "0");
 
   auto load_node = graph.FindNode("load");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), SUCCESS);
-  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "16");
+  EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[0].Str().get()), "9");
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
 
@@ -3759,7 +3741,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_ind
   load0.y.dtype = ge::DT_FLOAT;
   *load0.y.axis = {z0.id, z1.id, z2.id};
   *load0.y.repeats = {s0, s1, s2};
-  *load0.y.strides = {s1 * s2, s2, Zero};
+  *load0.y.strides = {s1 * s2 * s0, s2 * s0, s0};
 
   ge::ascir_op::Abs abs0("abs0");
   abs0.x = load0.y;

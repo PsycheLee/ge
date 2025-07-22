@@ -2396,6 +2396,52 @@ TEST_F(TestOptimizer, MergeAxesElewiseOnly) {
   EXPECT_EQ(new_axis[0]->size, s0 * s1 * s2 * s3);
 }
 
+TEST_F(TestOptimizer, TailAxisSliceDoNotMerge) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  auto stride = ge::Symbol(2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.y.dtype = ge::DT_FLOAT;
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load("load");
+  load.x= data0.y;
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load.y.dtype = ge::DT_FLOAT16;
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s3};
+  *load.y.strides = {s1 * s2 * s3 * stride, s2 * s3 * stride, s3 * stride, stride};
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3 * stride, s2 * s3 * stride, s3 * stride, stride};
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), ge::SUCCESS);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 2UL);
+  EXPECT_EQ(new_axis[0]->size, s0 * s1 * s2);
+  EXPECT_EQ(new_axis[1]->size, s3);
+}
+
 TEST_F(TestOptimizer, MergeAxesGather) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");

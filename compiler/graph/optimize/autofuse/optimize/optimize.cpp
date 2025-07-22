@@ -784,6 +784,24 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
       if ((concat_dim > 0U) && (pre_size != ge::sym::kSymbolOne)) {
         non_continuous_pair.emplace(concat_dim - 1, concat_dim);
       }
+      continue;
+    }
+
+    if (ScheduleUtils::IsLoad(node)) {
+      auto strides = node->outputs[0U].attr.strides;
+      for (int64_t i = static_cast<int64_t>(strides.size() - 1); i >= 0; --i) {
+        if (strides[i] == ge::sym::kSymbolZero) {
+          continue;
+        }
+        if (strides[i] == ge::sym::kSymbolOne) {
+          break;
+        } else {
+          GELOGD("Node [%s] is last axis load, axis:[%ld].", node->GetNamePtr(), i);
+          non_continuous_pair.emplace(i - 1, i);
+          break;
+        }
+      }
+      continue;
     }
 
     if (ScheduleUtils::IsGather(node)) {

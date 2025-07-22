@@ -27,19 +27,4 @@ inline __aicore__ void RemovePadExtend(const LocalTensor<T>& dst,
   params.src1RepeatStride = 0;
   AscendC::GatherMask(dst, src, mask, true, last_axis_actual_size, params, rsvd_cnt);
 }
-
-template <typename T>
-inline __aicore__ void RemovePadExtend(const LocalTensor<T>& dst,
-                                       const LocalTensor<T>& src,
-                                       const uint64_t last_axis_actual_size,
-                                       const uint64_t last_axis_size) {
-  uint64_t rsvd_cnt = 0;
-  uint8_t mask = 7;
-  AscendC::GatherMaskParams params;
-  params.src0BlockStride = 1;
-  params.repeatTimes = 1;
-  params.src0RepeatStride = last_axis_size * sizeof(T) / 32;
-  params.src1RepeatStride = 0;
-  AscendC::GatherMask(dst, src, mask, true, last_axis_actual_size, params, rsvd_cnt);
-}
-#endif // __ASCENDC_API_REMOVEPAD_H__
+#endif  // __ASCENDC_API_REMOVEPAD_H__
