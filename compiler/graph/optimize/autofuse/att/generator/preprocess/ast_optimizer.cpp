@@ -18,7 +18,7 @@
 
 namespace att {
 // 表达式涉及的函数
-const vector<string> functions_set = {"Ceiling", "Min", "Max", "Rational", "Floor", "Log", "Pow"};
+const vector<string> functions_set = {"Ceiling", "Min", "Max", "Rational", "Floor", "Log", "Pow", "Mod"};
 
 // 判断字符是否是数字或相关符号
 bool IsNumberChar(char c) {
