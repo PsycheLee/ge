@@ -67,7 +67,7 @@ class PythonCodeDumper {
  private:
   std::vector<AxisPtr> asis_ptrs;
   std::shared_ptr<NameGenerator> name_generator_;
-  std::unordered_map<std::string, AscIrDef> types_to_ascir_;
+  const std::unordered_map<std::string, AscIrDef> &types_to_ascir_;
 };
 
 class PythonCodeDumperFused {
