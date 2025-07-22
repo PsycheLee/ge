@@ -2533,7 +2533,6 @@ TEST_F(MemLayoutConflictTest, NoPaddingContinuousInWithParialSameInputs_Insert_S
   Session session(options);
   session.AddGraph(4, GraphUtilsEx::CreateGraphFromComputeGraph(graph), options);
   std::vector<InputTensorInfo> inputs;
-  InfoLog log; // 有些代码必须开info日志才能走到
   auto ret = session.BuildGraph(4, inputs);
   if (ret != SUCCESS) {
     GE_DUMP(graph, "BuildGraphFailed");
