@@ -30,6 +30,7 @@ struct TaskBuilderContext {
   uint64_t weightMemSize = 0;
   uint8_t *weightMemBase = nullptr;
   ge::Buffer weightBufferHost;
+  rtModel_t model = nullptr;
   int32_t stream_id = 0;
   std::map<int64_t, uint8_t *> mem_type_to_data_mem_base;
   std::map<int64_t, uint64_t> mem_type_to_data_mem_size;

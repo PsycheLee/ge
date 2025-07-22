@@ -591,6 +591,54 @@ rtError_t rtGetDeviceInfo(uint32_t device_id, int32_t module_type, int32_t info_
   return RT_ERROR_NONE;
 }
 
+rtError_t rtModelCreate(rtModel_t *model, uint32_t flag) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_3";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+
+  *model = new uint32_t;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtSetModelName(rtModel_t model, const char_t *mdlName)
+{
+    return RT_ERROR_NONE;
+}
+
+rtError_t rtModelDestroy(rtModel_t model) {
+  uint32_t *stub = static_cast<uint32_t *>(model);
+  delete stub;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_5";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelUnbindStream(rtModel_t model, rtStream_t stream) { return RT_ERROR_NONE; }
+rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_8";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+  return RT_ERROR_NONE;
+}
+
 rtError_t rtGetFunctionByName(const char *stub_name, void **stub_func) {
   return ge::RuntimeStub::GetInstance()->rtGetFunctionByName(stub_name, stub_func);
 }
@@ -633,7 +681,11 @@ rtError_t rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id)
   *stream_id = 0;
   return RT_ERROR_NONE;
 }
-
+rtError_t rtEndGraph(rtModel_t model, rtStream_t stream) { return RT_ERROR_NONE; }
+rtError_t rtEndGraphEx(rtModel_t model, rtStream_t stream, uint32_t flags)
+{
+  return RT_ERROR_NONE;
+}
 rtError_t rtProfilerStop(uint64_t profConfig, int32_t numsDev, uint32_t *deviceList) {
   return RT_ERROR_NONE;
 }
@@ -654,6 +706,16 @@ rtError_t rtLabelCreate(rtLabel_t *label) {
 }
 
 rtError_t rtLabelCreateEx(rtLabel_t *label, rtStream_t stream) {
+  *label = new uint64_t;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtLabelCreateV2(rtLabel_t *label, rtModel_t model) {
+  *label = new uint64_t;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtLabelCreateExV2(rtLabel_t *label, rtModel_t model, rtStream_t stream) {
   *label = new uint64_t;
   return RT_ERROR_NONE;
 }
@@ -686,6 +748,18 @@ rtError_t rtLabelGotoEx(rtLabel_t label, rtStream_t stream) {
 
 
 rtError_t rtInvalidCache(void *base, size_t len) {
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelLoadComplete(rtModel_t model) {
+  const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_7";
+  char record_path[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+
+  if (std::string(&record_path[0]).find("mock_fail") != std::string::npos) {
+    return -1;
+  }
+
   return RT_ERROR_NONE;
 }
 
@@ -729,6 +803,21 @@ rtError_t rtCpuKernelLaunchWithFlag(const void *so_name, const void *kernel_name
                                     const rtArgsEx_t *args, rtSmDesc_t *smDesc, rtStream_t stream_, uint32_t flags) {
   return ge::RuntimeStub::GetInstance()->rtCpuKernelLaunchWithFlag(so_name, kernel_name, core_dim, args, smDesc,
                                                                    stream_, flags);
+}
+
+rtError_t rtModelSetExtId(rtModel_t model, uint32_t extId)
+{
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelGetId(rtModel_t model, uint32_t *modelId)
+{
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelBindQueue(rtModel_t model, uint32_t queueId, rtModelQueueFlag_t flag)
+{
+  return RT_ERROR_NONE;
 }
 
 rtError_t rtSetSocVersion(const char *version)
@@ -795,6 +884,24 @@ rtError_t rtGetAicpuDeploy(rtAicpuDeployType_t *deplyType)
   return GET_STUB_RETURN_VALUE(rtGetAicpuDeploy, rtError_t, RT_ERROR_NONE);
 }
 
+rtError_t rtDebugRegister(rtModel_t model, uint32_t flag, const void *addr, uint32_t *streamId, uint32_t *taskId)
+{
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtDebugUnRegister(rtModel_t model)
+{
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtDumpAddrSet(rtModel_t model, void *addr, uint32_t dumpSize, uint32_t flag)
+{
+  if (__FUNCTION__ == g_runtime_stub_mock) {
+    return -1;
+  }
+  return RT_ERROR_NONE;
+}
+
 rtError_t rtSetCtxINFMode(bool mode)
 {
   return RT_ERROR_NONE;
@@ -821,6 +928,11 @@ rtError_t rtGetMaxStreamAndTask(uint32_t streamType, uint32_t *maxStrCount, uint
 {
   *maxStrCount = 1024;
   *maxTaskCount = 1024;
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtModelExit(rtModel_t model, rtStream_t stream)
+{
   return RT_ERROR_NONE;
 }
 

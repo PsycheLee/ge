@@ -163,6 +163,7 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case1) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -197,6 +198,7 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case2) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -243,6 +245,7 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case3) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -285,6 +288,7 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case4) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -333,6 +337,7 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case5) {
   context.dataMemBase = &base;
   context.weightMemBase = &base;
   context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
