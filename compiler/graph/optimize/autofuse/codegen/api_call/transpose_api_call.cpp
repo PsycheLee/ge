@@ -14,7 +14,6 @@
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
-#include "graph/ascendc_ir/ascir_registry.h"
 #include "common/checker.h"
 #include "api_call_factory.h"
 #include "transpose_base_type.h"
