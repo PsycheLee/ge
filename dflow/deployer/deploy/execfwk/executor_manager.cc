@@ -14,7 +14,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "runtime/rt_mem_queue.h"
 #include "common/utils/bind_cpu_utils.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
 std::map<std::string, std::function<std::string(const ExecutorManager::ExecutorKey &)>>

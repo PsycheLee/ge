@@ -9,7 +9,7 @@
 
 #include <thread>
 #include <gtest/gtest.h>
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "executor/executor_context.h"
 #include "macro_utils/dt_public_scope.h"
 #include "common/utils/deploy_location.h"

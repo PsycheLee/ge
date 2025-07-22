@@ -12,7 +12,7 @@
 #include "common/util/mem_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/compute_graph.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/common/types.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"

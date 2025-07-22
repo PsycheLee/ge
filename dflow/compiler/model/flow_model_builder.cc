@@ -17,7 +17,7 @@
 #include "graph/ge_global_options.h"
 #include "external/ge/ge_api_types.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "framework/pne/graph_deployment_optimizer.h"
+#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/manager/graph_manager.h"

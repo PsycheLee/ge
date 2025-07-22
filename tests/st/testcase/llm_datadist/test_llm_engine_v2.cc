@@ -23,7 +23,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/tensor_adapter.h"
-#include "pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"

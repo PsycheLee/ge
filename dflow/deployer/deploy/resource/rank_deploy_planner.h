@@ -13,7 +13,7 @@
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "deploy/deployer/deploy_state.h"
 #include "deploy/hcom/comm_domain_manager.h"
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 
 namespace ge {
 class RankDeployPlanner {

@@ -20,7 +20,7 @@
 #include "depends/profiler/src/profiling_auto_checker.h"
 #include "runtime/v2/lowering/model_converter.h"
 #include "runtime/v2/lowering/graph_converter.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "graph/manager/graph_manager.h"
 #include "graph/execute/model_executor.h"
 #include "graph/load/model_manager/model_manager.h"

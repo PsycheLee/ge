@@ -9,7 +9,7 @@
 
 #ifndef INC_FRAMEWORK_PNE_FLOW_MODEL_HELPER_H_
 #define INC_FRAMEWORK_PNE_FLOW_MODEL_HELPER_H_
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "common/ge_common/ge_types.h"
 
 namespace ge {

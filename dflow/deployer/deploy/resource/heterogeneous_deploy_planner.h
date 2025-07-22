@@ -11,7 +11,7 @@
 #define RUNTIME_DEPLOY_HETEROGENEOUS_DEPLOY_PLANNER_H_
 
 #include "exec_runtime/deploy/deploy_planner.h"
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 
 namespace ge {
 class HeterogeneousDeployPlanner : public DeployPlannerBase {

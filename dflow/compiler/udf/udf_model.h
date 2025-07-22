@@ -10,7 +10,7 @@
 #ifndef UDF_UDF_MODEL_H
 #define UDF_UDF_MODEL_H
 
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/compute_graph.h"
 #include "proto/udf_def.pb.h"
 

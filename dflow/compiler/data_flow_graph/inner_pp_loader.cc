@@ -14,7 +14,7 @@
 #include "common/plugin/ge_util.h"
 #include "dflow/base/model/flow_model_om_loader.h"
 #include "dflow/compiler/data_flow_graph/innper_pp_define.h"
-#include "dflow/inc/data_flow/flow_model_helper.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {
 namespace {

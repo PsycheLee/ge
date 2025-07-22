@@ -11,7 +11,7 @@
 #define AIR_COMPILER_PNE_NPU_NPU_PROCESS_NODE_ENGINE_IMPL_H_
 
 #include <atomic>
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "graph/manager/graph_manager.h"
 
 namespace ge {

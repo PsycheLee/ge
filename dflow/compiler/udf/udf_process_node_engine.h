@@ -10,7 +10,7 @@
 #ifndef UDF_UDF_PROCESS_NODE_ENGINE_H
 #define UDF_UDF_PROCESS_NODE_ENGINE_H
 
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 
 namespace ge {
 class UdfProcessNodeEngine : public ProcessNodeEngine {

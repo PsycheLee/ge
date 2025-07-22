@@ -13,7 +13,7 @@
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "common/debug/log.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/utils/deploy_location.h"
 
 namespace ge {

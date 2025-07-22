@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "npu_process_node_engine_impl.h"
 #include "graph/utils/graph_utils.h"
 
 namespace ge {

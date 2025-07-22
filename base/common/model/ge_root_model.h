@@ -17,7 +17,7 @@
 #include "graph/compute_graph.h"
 #include "common/model/ge_model.h"
 #include "common/model/model_relation.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/op_so_store/op_so_store.h"
 #include "common/memory/mem_type_utils.h"
 #include "common/memory/feature_memory_impl.h"

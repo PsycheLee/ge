@@ -18,7 +18,7 @@
 #include <atomic>
 
 #include "common/plugin/plugin_manager.h"
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "framework/common/ge_inner_error_codes.h"
 
 namespace ge {

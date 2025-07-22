@@ -13,7 +13,7 @@
 #include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/graph_slice/node_slicer.h"
-#include "framework/pne/graph_deployment_optimizer.h"
+#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 
 namespace ge {
 namespace {

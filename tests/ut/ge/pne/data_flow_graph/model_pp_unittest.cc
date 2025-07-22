@@ -11,7 +11,7 @@
 #include "nlohmann/json.hpp"
 #include "gtest/gtest.h"
 #include "proto/dflow.pb.h"
-#include "dflow/inc/data_flow/model_pp.h"
+#include "dflow/inc/data_flow/flow_graph/model_pp.h"
 #include "dflow/compiler/data_flow_graph/innper_pp_define.h"
 
 using namespace testing;

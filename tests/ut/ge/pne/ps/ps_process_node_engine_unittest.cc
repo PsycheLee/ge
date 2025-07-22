@@ -13,7 +13,7 @@
 
 #include "ge_graph_dsl/graph_dsl.h"
 #include "macro_utils/dt_public_scope.h"
-#include "pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "dflow/compiler/ps/ps_process_node_engine.h"
 #include "dflow/compiler/npu/npu_process_node_engine_impl.h"
 #include "exec_runtime/execution_runtime.h"

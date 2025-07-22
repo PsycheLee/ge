@@ -16,7 +16,7 @@
 #include "external/flow_graph/data_flow.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "dflow/inc/data_flow/model_pp.h"
+#include "dflow/inc/data_flow/flow_graph/model_pp.h"
 #include "dflow/base/manager/process_node_engine_manager.h"
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "graph/ge_global_options.h"

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/inc/data_flow/model_pp.h"
+#include "dflow/inc/data_flow/flow_graph/model_pp.h"
 #include "common/util/mem_utils.h"
 #include "common/debug/ge_log.h"
 #include "innper_pp_define.h"
