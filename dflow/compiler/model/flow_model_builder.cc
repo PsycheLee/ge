@@ -49,7 +49,7 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_model_relation_builder.h"
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "ir_build/option_utils.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "common/thread_pool.h"
 #include "graph/preprocess/hccl_offline_option_builder.h"

@@ -12,7 +12,7 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "dflow/compiler/data_flow_graph/process_point_loader.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"

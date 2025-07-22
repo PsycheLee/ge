@@ -15,7 +15,7 @@
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/types.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
 #include "proto/dflow.pb.h"
 

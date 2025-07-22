@@ -16,7 +16,7 @@
 #include "common/checker.h"
 #include "framework/pne/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/serialization/attr_serializer_registry.h"

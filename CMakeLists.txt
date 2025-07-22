@@ -109,6 +109,7 @@ include(CMakePackageConfigHelpers)
 include(cmake/build_type.cmake)
 
 set(AIR_CODE_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(DFLOW_CODE_DIR ${CMAKE_CURRENT_LIST_DIR}/dflow)
 set(CMAKE_SKIP_INSTALL_ALL_DEPENDENCY TRUE)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/air_headers.cmake)
@@ -261,6 +262,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_common_utest
                                             graphtuner_executor
                                             ut_libge_helper_utest
+                                            ut_flow_graph
                                             metadef_wrapper
                                             llm_wrapper
                                             ut_llm_engine_utest
@@ -283,6 +285,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
     elseif(ENABLE_RT2_UT)
         add_dependencies(select_targets ut_libgraph
                                         ut_libge_helper_utest
+                                        ut_flow_graph
                                         ut_llm_engine_utest
                                         ut_fast_runtime2_test)
     elseif(ENABLE_PYTHON_UT)

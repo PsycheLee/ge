@@ -106,7 +106,7 @@
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "common/env_path.h"
 #include "inc/common/util/sanitizer_options.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 
 using namespace std;
 using namespace ::testing;

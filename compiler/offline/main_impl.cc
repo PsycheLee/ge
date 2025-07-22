@@ -46,15 +46,10 @@ using json = nlohmann::json;
 bool IsCaffeUnsupportedVersion(const std::string &version) {
   static const std::set<std::string> kUnsupportedVersion = {"Ascend910B1", "Ascend910B2",   "Ascend910B3",
                                                             "Ascend910B4", "Ascend910B4-1", "Ascend910B2C"};
-  static const std::set<std::string> kUnsupportedShortVersion = {"Ascend910_93", "Ascend910_95"};
-  if (kUnsupportedVersion.find(version) != kUnsupportedVersion.end()) {
+  static const std::string kUnsupportedShortVersion = "Ascend910_9";
+  if ((kUnsupportedVersion.find(version) != kUnsupportedVersion.end()) ||
+      (version.find(kUnsupportedShortVersion) == 0UL)) {
     return true;
-  }
-  constexpr size_t kShortVersionLen = 12UL;
-  const std::string kShortVersionPrefix = "Ascend910_";
-  if (version.find(kShortVersionPrefix, 0) == 0 && version.length() >= kShortVersionLen) {
-    const std::string short_version = version.substr(0, kShortVersionLen);
-    return kUnsupportedShortVersion.find(short_version) != kUnsupportedShortVersion.end();
   }
   return false;
 }

@@ -89,3 +89,41 @@ install(TARGETS llm_engine OPTIONAL
         LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
         RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR})
 
+add_library(llm_datadist SHARED ${LLM_SRC_LIST})
+
+target_include_directories(llm_datadist PRIVATE ${INC_DIR})
+
+target_compile_options(llm_datadist PRIVATE
+        -ftrapv
+        -O2
+        -fno-common
+        -Wfloat-equal
+        -Wall
+        -Werror
+        -Wextra)
+
+target_link_libraries(llm_datadist PRIVATE
+        $<BUILD_INTERFACE:intf_pub>
+        $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:hccl_headers>
+        PUBLIC c_sec
+        alog
+        graph
+        graph_base
+        gert
+        ge_compiler
+        ge_runner
+        flow_graph
+        json
+        runtime_headers
+        msprof_headers
+        ascend_protobuf
+        -O2 -fPIC -Wextra -Wfloat-equal
+        )
+
+set(INSTALL_LIBRARY_DIR lib)
+install(TARGETS llm_datadist OPTIONAL
+        EXPORT llm_datadist-targets
+        LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}
+        RUNTIME DESTINATION ${INSTALL_LIBRARY_DIR})
