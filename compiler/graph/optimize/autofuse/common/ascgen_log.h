@@ -63,6 +63,7 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
       std::stringstream ss;                                                                    \
       ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv; \
       PyErr_Format(PyExc_TypeError, "%s", ss.str().c_str());                                   \
+      GELOGE(ge::FAILED, "%s", ss.str().c_str());                                              \
       return ::ErrorResult();                                                                  \
     }                                                                                          \
   } while (false)
@@ -73,8 +74,10 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
       auto msg = CreateErrorMsg(__VA_ARGS__);                    \
       if (msg.empty()) {                                         \
         PyErr_Format(PyExc_TypeError, "Assert %s failed", #exp); \
+        GELOGE(ge::FAILED, "Assert %s failed", #exp);            \
       } else {                                                   \
         PyErr_Format(PyExc_TypeError, "%s", msg.data());         \
+        GELOGE(ge::FAILED, "Assert %s failed", msg.data());      \
       }                                                          \
       return ::ErrorResult();                                    \
     }                                                            \

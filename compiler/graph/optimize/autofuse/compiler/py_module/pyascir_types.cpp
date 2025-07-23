@@ -591,7 +591,7 @@ PyObject *HintGraph::InferDtype(PyObject *self_pyobject) {
   for (const auto &node : ascgraph->GetAllNodes()) {
     PY_ASSERT_NOTNULL(node, "node is invalid");
     // ProcessSingleNode内部已经写了py error信息，外部再次调用PY_ASSERT会覆盖
-    GE_ASSERT(ProcessSingleNode(node));
+    GE_ASSERT(ProcessSingleNode(node), "node %s %s infer dtype failed", node->GetNamePtr(), node->GetTypePtr());
   }
   Py_RETURN_NONE;
 }
