@@ -6208,8 +6208,17 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
         // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
-        GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
-                      " while required total_size:%u", mem_base_size_, TotalMemSize());
+        if (mem_base_size_ < TotalMemSize()) {
+          const std::string reason = std::string("When zero copy memory is reused(ge.exec.reuseZeroCopyMemory=1), ") +
+              "all model inputs and outputs must reside in device memory, but " +
+              std::string(is_input ? "input[":"output[") + std::to_string(io_idx) + "] placement is host.";
+          REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+          GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+              "[Check][Param] %s[%u] placement is host when ge.exec.reuseZeroCopyMemory=1, "
+              "no enough memory for zero copy, mem_size:%u while required total_size:%u.",
+              is_input ? "input ":" output", io_idx, mem_base_size_, TotalMemSize());
+          return ACL_ERROR_GE_PARAM_INVALID;
+        }
         if (is_input) {
           host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
         } else {
@@ -6282,8 +6291,17 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
         // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
-        GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
-                      " while required total_size:%u", mem_base_size_, TotalMemSize());
+        if (mem_base_size_ < TotalMemSize()) {
+          const std::string reason = std::string("When zero copy memory is reused(ge.exec.reuseZeroCopyMemory=1), ") +
+              "all model inputs and outputs must reside in device memory, but " +
+              std::string(is_input ? "input[":"output[") + std::to_string(io_idx) + "] placement is host.";
+          REPORT_INPUT_ERROR("E19025", std::vector<std::string>({"reason"}), std::vector<std::string>({reason}));
+          GELOGE(ACL_ERROR_GE_PARAM_INVALID,
+                "[Check][Param] %s[%u] placement is host when ge.exec.reuseZeroCopyMemory=1, "
+                "no enough memory for zero copy, mem_size:%u while required total_size:%u.",
+                is_input ? "input ":" output", io_idx, mem_base_size_, TotalMemSize());
+          return ACL_ERROR_GE_PARAM_INVALID;
+        }
         if (is_input) {
           host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
         } else {
