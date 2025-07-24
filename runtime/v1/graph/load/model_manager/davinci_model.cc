@@ -115,6 +115,7 @@ const std::string kAttrIsFFTSTask = "_is_fftsplus_task";  // fftsplus task
 
 const std::string kCustPlatformInfoPurpose("cust platform info memory, used for tiling sink");
 const std::string kCustPlatformInfoMemoryKey("cust_platform_info_memory");
+const uint64_t kStopOnFailure = 1U;
 
 const char *GetModelProfStageStr(ModelProfStage stage_name) {
   if (stage_name > kMdlProfStageNameEnd) {
@@ -5088,7 +5089,7 @@ Status DavinciModel::ModelRunStart() {
   GE_ASSERT_SUCCESS(
       reusable_stream_allocator_->GetOrCreateRtStream(rt_model_stream_, runtime_model_id_, priority_, stream_flags));
   is_inner_model_stream_ = true;
-
+  GE_CHK_RT_RET(rtStreamSetMode(rt_model_stream_, kStopOnFailure));
   error_context_ = ErrorManager::GetInstance().GetErrorManagerContext();
   thread_id_ = std::thread(&DavinciModel::Run, this);
 

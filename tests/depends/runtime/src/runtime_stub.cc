@@ -465,6 +465,12 @@ rtError_t RuntimeStub::rtStreamDestroy(rtStream_t stream) {
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtStreamSetMode(rtStream_t stm, const uint64_t stmMode) {
+  (void) stm;
+  (void) stmMode;
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStub::rtStreamDestroyForce(rtStream_t stream) {
   if (stream != nullptr) {
     delete (uint32_t *)stream;
@@ -1259,6 +1265,10 @@ rtError_t rtModelLoadComplete(rtModel_t model) {
 
 rtError_t rtStreamCreateWithFlags(rtStream_t *stream, int32_t priority, uint32_t flags) {
   return ge::RuntimeStub::GetInstance()->rtStreamCreateWithFlags(stream, priority,flags);
+}
+
+rtError_t rtStreamSetMode(rtStream_t stm, const uint64_t stmMode) {
+  return ge::RuntimeStub::GetInstance()->rtStreamSetMode(stm, stmMode);
 }
 
 rtError_t rtFlushCache(void *base, size_t len) {
