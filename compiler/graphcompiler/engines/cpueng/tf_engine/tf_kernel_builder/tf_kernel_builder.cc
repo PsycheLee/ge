@@ -215,7 +215,6 @@ ge::Status TfKernelBuilder::GenerateTask(const ge::Node &node, const ge::RunCont
                 node.GetName().c_str(), node.GetType().c_str());
     return GenerateFftsPlusTask(node, run_context);
   }
-  AICPU_CHECK_NOTNULL_ERRCODE(run_context.model, ErrorCode::INPUT_PARAM_NULL)
   std::lock_guard<std::mutex> lock(mutex_);
   g_op_index = op_desc_ptr->GetId();
 

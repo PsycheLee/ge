@@ -308,8 +308,6 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
         node.GetName().c_str())
     return ge::SUCCESS;
   }
-
-  AICPU_CHECK_NOTNULL_ERRCODE(run_context.model, INPUT_PARAM_NULL)
   g_op_index = op_desc_ptr->GetId();
   domi::TaskDef task_def;
   task_def.set_type(RT_MODEL_TASK_KERNEL);

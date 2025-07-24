@@ -21,8 +21,6 @@ void ForceUsingMmpa()
 RunContext CreateContext()
 {
     RunContext context;
-    context.model = (void*)(intptr_t) 1000;
-    context.stream = (void*)(intptr_t) 1000;
     context.dataMemSize = 10000;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
     context.sessionId = 10000011011;
@@ -30,7 +28,4 @@ RunContext CreateContext()
     return context;
 }
 
-void DestroyContext(RunContext& context)
-{
-
-}
+void DestroyContext(RunContext& context) {}
