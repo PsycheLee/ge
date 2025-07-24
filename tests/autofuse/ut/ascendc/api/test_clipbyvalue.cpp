@@ -392,7 +392,7 @@ class TestApiClipByValueUT : public testing::Test {
     TBuf<TPosition::VECCALC> x1buf, ybuf, tmp;
     tpipe.InitBuffer(x1buf, sizeof(T) * param.size);
     tpipe.InitBuffer(ybuf, sizeof(T) * param.size);
-    tpipe.InitBuffer(tmp, TMP_UB_SIZE);
+    tpipe.InitBuffer(tmp, 8192);
 
     LocalTensor<T> l_x1 = x1buf.Get<T>();
     LocalTensor<T> l_y = ybuf.Get<T>();
@@ -545,6 +545,9 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case2) {
   ClipByValueCase2Test<half>(4112);
   //输入非32B对齐
   ClipByValueCase2Test<half>(1928);
+
+  // size大于tumpbuf size/2的场景
+  ClipByValueCase2Test<half>(7052);
 }
 
 TEST_F(TestApiClipByValueUT, ClipByValue_case3) {

@@ -49,11 +49,11 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
     AscendC::ClampMax(tmp0, src_x, sharedTmpBuffer, src_max, calCount);
     AscendC::ClampMin(dst, tmp0, sharedTmpBuffer, src_min, calCount);
   } else {
-    const int32_t repeatTime = calCount / repeatSize;
-    const int32_t tailSize = calCount % repeatSize;
+    const int32_t repeatTime = DivCeil(calCount, repeatSize);
     const int32_t maxRepeatTime = maxTmpSize / repeatSize;
-    const int32_t loopTime = (repeatTime + maxRepeatTime - 1) / maxRepeatTime;
-    const int32_t loopSize = (repeatTime / loopTime) * repeatSize;
+    const int32_t loopTime = repeatTime / maxRepeatTime;
+    const int32_t loopSize = maxRepeatTime * repeatSize;
+    const int32_t tailSize = calCount - (loopSize * loopTime);
     auto tmp0 = tmp_buf.ReinterpretCast<T>();
     auto sharedTmpBuffer = tmp_buf[loopSize * sizeof(T)];
     for (int32_t i = 0; i < loopTime; i++) {
