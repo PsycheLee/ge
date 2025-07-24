@@ -36,6 +36,10 @@ class ConcatFusionStrategy : public FusionStrategy {
 
   // 获取融合节点输入最大个数限制
   uint32_t GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2) override;
+
+  // 检查node1和node2的循环轴是否相同，如果相同则可以融合，反之不能融合
+  bool CheckSameSchedAxis(const NodePtr &node1, const NodePtr &node2, const AxisPairSet &node1_map,
+                          const AxisPairSet &node2_map, const NodeFuseInfo &node_fuse_info) override;
 };
 }  // namespace ge
 

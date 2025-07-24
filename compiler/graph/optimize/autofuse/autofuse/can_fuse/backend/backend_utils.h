@@ -40,6 +40,7 @@ struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;
 using AxisPairSet = std::set<AxisPair, ComparePairs>;
 using NodeAttrPair = std::pair<std::unique_ptr<AscNodeAttr>, std::unique_ptr<AscTensorAttr>>;
+using AxisIdAndSizePair = std::vector<std::pair<int64_t, ge::Expression>>;
 
 struct ComparePairs {
   bool operator()(const AxisPair &lhs, const AxisPair &rhs) const {
@@ -697,6 +698,40 @@ class BackendUtils {
    */
   static Status RecoverNodeAscTensorAttrAndAscNodeAttr(const NodePtr &load_node,
                                                        NodeAttrPair &backup_node_attr_and_tensor_attr);
+
+  /**
+   * 该函数用于扩展的融合策略判断是否满足融合条件。
+   *
+   * @param node1 第一个数据节点指针
+   * @param node2 第二个数据节点指针
+   * @param node1_map node1轴映射集合
+   * @param node2_map node2轴映射集合
+   * @param node_fuse_info node1和node2的融合信息
+   * @return 返回 true 表示两个节点可以融合，否则返回 false
+   */
+  static bool CheckSameSchedAxis(const NodePtr &node1, const NodePtr &node2, const AxisPairSet &node1_map,
+                                 const AxisPairSet &node2_map, const NodeFuseInfo &node_fuse_info);
+
+  /*
+   * 该函数用于获取node的循环轴信息
+   *
+   * @param node 节点指针
+   * @param input_index node节点输入的index
+   * @param node_map node的轴映射集合
+   * @param axis_id_list node的循环轴列表
+   * @return 获取node的循环轴信息成功返回 SUCCESS ，否则返回 FAILED
+   */
+  static Status GetScheduleAxisInfo(const NodePtr &node, int32_t input_index, const AxisPairSet &node_map,
+                                    AxisIdAndSizePair &axis_id_and_size_pair_list);
+
+  /*
+   * 该函数用于判断两个节点是否有水平连接
+   *
+   * @param node1 第一个节点指针
+   * @param node2 第一个节点指针
+   * @return 如果node1和node2存在水平连接则返回true，否则返回false
+   */
+  static bool IsHorizontal(const NodePtr &node1, const NodePtr &node2);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,

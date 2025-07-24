@@ -939,6 +939,14 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
     return false;
   }
 
+  // concat水平融合优化
+  if (!BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
+                                        graph_axis_map.GetNode2AxisMap(), node_fuse_info)) {
+    GELOGD("node %s(%s) and node %s(%s) schedule axis not equal, can fuse false.", node1->GetNamePtr(),
+           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
+
   // 当融合后节点的最大输入个数超过阈值就不融合
   if (node_fuse_info.GetNode2InputMap().size() > max_fusion_node_input_size) {
     GELOGD("fused node input data nums(%zu) exceed threshold(%u) after fusion, can fuse false.",

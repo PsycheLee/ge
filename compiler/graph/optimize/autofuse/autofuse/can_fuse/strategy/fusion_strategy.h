@@ -41,6 +41,10 @@ class FusionStrategy {
 
   // 获取node1和node2是否同时有水平融合以及垂直融合
   virtual bool OnlyVerticalMapping(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info);
+
+  // 检查node1和node2的循环轴是否相同
+  virtual bool CheckSameSchedAxis(const NodePtr &node1, const NodePtr &node2, const AxisPairSet &node1_map,
+                                  const AxisPairSet &node2_map, const NodeFuseInfo &node_fuse_info);
 };
 }  // namespace ge
 

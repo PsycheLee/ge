@@ -1929,7 +1929,7 @@ AutoFuseAttrs *BackendUtils::GetAscGraphOutputAttr(const NodePtr &node1, const N
   return attr1;
 }
 
-bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,uint32_t &max_fusion_node_input_size) {
+bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2, uint32_t &max_fusion_node_input_size) {
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
   uint64_t max_fusion_nodes_size = 0U;
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
@@ -2571,6 +2571,76 @@ Status BackendUtils::RecoverNodeAscTensorAttrAndAscNodeAttr(const NodePtr &load_
   output_attr->axis = backup_node_attr_and_tensor_attr.second->axis;
   node_attr->sched.axis = backup_node_attr_and_tensor_attr.first->sched.axis;
   return SUCCESS;
+}
+
+bool BackendUtils::CheckSameSchedAxis(const NodePtr &node1, const NodePtr &node2, const AxisPairSet &node1_map,
+                                      const AxisPairSet &node2_map, const NodeFuseInfo &node_fuse_info) {
+  const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
+    if (fusion_strategy != nullptr) {
+      if (!fusion_strategy->CheckSameSchedAxis(node1, node2, node1_map, node2_map, node_fuse_info)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+Status BackendUtils::GetScheduleAxisInfo(const NodePtr &node, int32_t input_index, const AxisPairSet &node_map,
+                                         AxisIdAndSizePair &axis_id_and_size_pair_list) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+  auto b_node = node;
+  if (node->GetType() == kFusedAscBackendType) {
+    GE_ASSERT_TRUE(static_cast<size_t>(input_index) < graph->GetInputNodes().size(),
+                   "input index %zu >= graph input size %zu", static_cast<size_t>(input_index),
+                   graph->GetInputNodes().size());
+    const auto data_node = graph->GetInputNodes().at(input_index);
+    GE_ASSERT_NOTNULL(data_node);
+    b_node = BackendUtils::GetDataNextNode(data_node);
+    GE_ASSERT_NOTNULL(b_node);
+    GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(b_node, graph));
+  }
+
+  const auto graph_attr = graph->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  std::pair<int64_t, ge::Expression> axis_id_and_size_pair;
+  for (auto &axis_info : graph_attr->axis) {
+    int64_t axis_id = axis_info->id;
+    if (BackendUtils::ConvertAxis(node_map, axis_id, true) != SUCCESS) {
+      return FAILED;
+    }
+    axis_id_and_size_pair.first = axis_id;
+    axis_id_and_size_pair.second = axis_info->size;
+    axis_id_and_size_pair_list.push_back(axis_id_and_size_pair);
+    GELOGD("  \nget graph axis info: axis name(%s), axis id(%ld), axis size(%s), graph name(%s).",
+           axis_info->name.c_str(), axis_id, std::string(axis_info->size.Str().get()).c_str(),
+           graph->GetName().c_str());
+  }
+  return SUCCESS;
+}
+
+bool BackendUtils::IsHorizontal(const NodePtr &node1, const NodePtr &node2) {
+  for (auto node1_input = 0U; node1_input < node1->GetAllInDataAnchorsSize(); node1_input++) {
+    for (auto node2_input = 0U; node2_input < node2->GetAllInDataAnchorsSize(); node2_input++) {
+      const auto node1_in_anchor = node1->GetInDataAnchor(static_cast<int32_t>(node1_input));
+      GE_ASSERT_NOTNULL(node1_in_anchor);
+      const auto node1_peer_out_anchor = node1_in_anchor->GetPeerOutAnchor();
+      if (node1_peer_out_anchor == nullptr) {
+        continue;
+      }
+      const auto node2_in_anchor = node2->GetInDataAnchor(static_cast<int32_t>(node2_input));
+      GE_ASSERT_NOTNULL(node2_in_anchor);
+      const auto node2_peer_out_anchor = node2_in_anchor->GetPeerOutAnchor();
+      if (node2_peer_out_anchor == nullptr) {
+        continue;
+      }
+      if (node1_peer_out_anchor == node2_peer_out_anchor) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 }  // namespace ge

@@ -2017,7 +2017,7 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
   FusionStrategySolver  fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
 
   printf("预期融合结果\n");
   // gather、abs1和add融合在一起
@@ -2392,6 +2392,170 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_has_vertical_and_horizontal_fuse) 
   expect_nodes[0].insert("F2");
   expect_nodes[0].insert("Concat4Inputs");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+}
+
+TEST_F(UtestFusionStrategySolver, Concat_Can_Not_Fuse_By_Only_Horizontal) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("C");
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("F");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(f));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(e));
+    CHAIN(NODE(c)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(f)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(e)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(c));
+    CHAIN(NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  // C，F，E，Concat融合在一起；Reduce和b融合在一起
+  EXPECT_EQ(pre_nodes_size - 4U, post_nodes_size);
+
+  // 预期C，F，E，Concat融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("C");
+  expect_nodes[0].insert("F");
+  expect_nodes[0].insert("E");
+  expect_nodes[0].insert("Concat");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+}
+
+TEST_F(UtestFusionStrategySolver, Concat_Can_Fuse_By_Same_Sched_Info_Both_Horizontal_And_Vertical) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto f2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("F2");
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("F");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(f));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(e));
+    CHAIN(NODE(f2)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(f)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(e)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(b)->EDGE(0, 1)->NODE(f2));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(f2));
+    CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  // F2，F，E，B，Concat融合在一起
+  EXPECT_EQ(pre_nodes_size - 4U, post_nodes_size);
+
+  // 预期B，F2，F，E，Concat融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("B");
+  expect_nodes[0].insert("F2");
+  expect_nodes[0].insert("F");
+  expect_nodes[0].insert("E");
+  expect_nodes[0].insert("Concat");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+}
+
+TEST_F(UtestFusionStrategySolver, Concat_Can_Not_Fuse_By_Different_Sched_Info_Both_Horizontal_And_Vertical) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("BroadcastWith6Axis1");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(reduce)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(reduce)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(b)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto node1 = graph->FindNode("BroadcastWith6Axis1");
+  EXPECT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("Concat");
+  EXPECT_NE(node2, nullptr);
+  AscGraphAxisMapping graph_axis_map;
+  NodeFuseInfo node_fuse_info;
+  EXPECT_EQ(node_fuse_info.UpdateNodeFuseInfo(node1, node2, false), SUCCESS);
+  EXPECT_EQ(BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
+                                             graph_axis_map.GetNode2AxisMap(), node_fuse_info), false);
+}
+
+TEST_F(UtestFusionStrategySolver, Node_PeerIn_Anchor_Has_No_PeerOut_Anchor_Link) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto f2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("F2");
+  auto g2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("G2");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce));
+    CHAIN(NODE(reduce)->EDGE(0, 1)->NODE(f2));
+    CHAIN(NODE(reduce)->EDGE(0, 1)->NODE(g2));
+    CHAIN(NODE(f2)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(g2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  const auto node1 = graph->FindNode("F2");
+  EXPECT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("G2");
+  EXPECT_NE(node2, nullptr);
+  EXPECT_EQ(BackendUtils::IsHorizontal(node1, node2), true);
 }
 
 } // namespace ge
