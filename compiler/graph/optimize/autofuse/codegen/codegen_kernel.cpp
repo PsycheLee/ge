@@ -3390,8 +3390,7 @@ static bool IsLinkToBrdcst(const ascir::NodeView &node) {
   if (IsOps<Broadcast>(node)) {
     return true;
   }
-  if (IsOps<Store>(node) || IsOps<Output>(node) || IsGeneralizeBrcInlineScene(node)
-    || node->GetOutDataNodesSize() == 0U) {
+  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
     return false;
   }
   for (auto &out : node->outputs()) {
@@ -3400,7 +3399,8 @@ static bool IsLinkToBrdcst(const ascir::NodeView &node) {
     }
     for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
       auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-      if (IsOps<Broadcast>(next_node) || IsGeneralizeBrcInlineScene(next_node) || IsLinkToBrdcst(next_node)) {
+      auto next_node_is_brc_inline = GetBrcInlineIndex(next_node) == peer_input->GetIdx();
+      if (IsOps<Broadcast>(next_node) || next_node_is_brc_inline || IsLinkToBrdcst(next_node)) {
         return true;
       }
     }
