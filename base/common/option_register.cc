@@ -14,7 +14,7 @@
 
 namespace ge {
 namespace {
-std::string ValidValuesToString(std::set<std::string> valid_values) {
+std::string ValidValuesToString(const std::set<std::string> &valid_values) {
   std::string valid_values_str;
   size_t index = 0UL;
   for (const auto &value : valid_values) {
@@ -28,7 +28,7 @@ std::string ValidValuesToString(std::set<std::string> valid_values) {
 }
 
 bool ExportCompileStatChecker(const std::string &opt_value) {
-  const static std::set<std::string> kExportCompileStatValidValues = {"0", "1", "2"};
+  static const std::set<std::string> kExportCompileStatValidValues = {"0", "1", "2"};
   if (kExportCompileStatValidValues.count(opt_value) == 0UL) {
     auto reason = "valid value is: [" + ValidValuesToString(kExportCompileStatValidValues) + "]";
     REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
