@@ -40,14 +40,32 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNod
     return GetTmpBuffer(ge::Symbol(DEFAULT_TEMP_BUFFER_SIZE));
 }
 
+uint32_t GetNonScalarAxisId(ge::AscNodeInputs &node_inputs) {
+  for (uint32_t i = 0U; i < node_inputs.Size(); i++) {
+    // 排除掉Scalar节点
+    if (node_inputs[i].attr.vectorized_axis.empty()) {
+      GELOGD("Index %u of the input is scalar.", i);
+      continue;
+    }
+    // 判断向量化轴Strides不是全0，则认为是正常tensor，将其返回
+    if (!std::all_of(node_inputs[i].attr.vectorized_strides.begin(), node_inputs[i].attr.vectorized_strides.end(),
+                     [](const ge::Expression &repeat) { return repeat == ge::sym::kSymbolZero; })) {
+      GELOGD("Index %u of the input is non-one tensor.", i);
+      return i;
+    }
+  }
+  // 如果没有tensor，则返回无效值
+  GELOGD("Not found non-one input tensor.");
+  return UINT32_MAX;
+}
+
 Expression GetInputSize(ge::AscNodeInputs &node_inputs)
 {
     uint32_t axis_id = UINT32_MAX;
-    uint32_t input_id;
-    for (int i = 0;i < node_inputs.Size(); i++) {
-      if (node_inputs[i].attr.vectorized_axis.size() != 0) {
-        input_id = i;
-      }
+    const uint32_t input_id = GetNonScalarAxisId(node_inputs);
+    if (input_id == UINT32_MAX) {
+      GELOGD("All input is scalar, return size=1.");
+      return ge::Symbol(1);
     }
     for (auto vec_axis : node_inputs[input_id].attr.vectorized_axis) {
         auto pos = std::find(node_inputs[input_id].attr.axis.begin(), node_inputs[input_id].attr.axis.end(), vec_axis);
@@ -64,17 +82,16 @@ Expression GetInputSize(ge::AscNodeInputs &node_inputs)
 std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge::AscNode &node)
 {
     auto node_inputs = node.inputs;
-    GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
-    auto input_size = GetInputSize(node_inputs);
-    uint32_t input_id;
-    for (int i = 0;i < node_inputs.Size(); i++) {
-      if (node_inputs[i].attr.vectorized_axis.size() != 0) {
-        input_id = i;
-      }
+    GE_ASSERT_TRUE(node_inputs.Size() > 0U, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
+    const auto input_size = GetInputSize(node_inputs);
+    uint32_t input_id = GetNonScalarAxisId(node_inputs);
+    if (input_id == UINT32_MAX) {
+      input_id = node_inputs.Size() - 1U;
     }
-    GELOGD("Node %s[%s] inputs[0] data type size is: %d", node.GetTypePtr(), node.GetNamePtr(),
-           GetSizeByDataType(node_inputs[input_id].attr.dtype));
-    Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[input_id].attr.dtype)) * input_size;
+    const auto data_type_size = GetSizeByDataType(node_inputs[input_id].attr.dtype);
+    GELOGD("Node %s[%s] inputs[%u] data type size is: %d", node.GetTypePtr(), node.GetNamePtr(),
+      input_id, data_type_size);
+    const Expression total_size = ge::Symbol(data_type_size) * input_size;
     return GetTmpBuffer(total_size);
 }
 

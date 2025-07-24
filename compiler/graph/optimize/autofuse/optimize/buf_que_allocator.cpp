@@ -77,7 +77,7 @@ int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, i
 const std::set<std::string> kApiSupportInplaceInfo = {
     Neg::Type,     Abs::Type,     Exp::Type,     Sqrt::Type, Rsqrt::Type,     Relu::Type,    Reciprocal::Type,
     Erf::Type,     Tanh::Type,    Add::Type,     Sub::Type,  Mul::Type,       TrueDiv::Type, Div::Type,
-    Minimum::Type, Maximum::Type, Sigmoid::Type, Pow::Type,  LeakyRelu::Type,
+    Minimum::Type, Maximum::Type, Sigmoid::Type, LeakyRelu::Type,
 };
 
 bool IsSupportInplace(const ge::AscNodePtr &node) {

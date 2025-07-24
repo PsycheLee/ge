@@ -26,6 +26,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNod
 Expression GetInputSize(ge::AscNodeInputs &node_inputs);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge::AscNode &node);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscNode &node);
+uint32_t GetNonScalarAxisId(ge::AscNodeInputs &node_inputs);
 }
 }
 #endif // __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_H__
