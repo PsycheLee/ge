@@ -141,6 +141,8 @@ target_include_directories(graph_engine_test PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
     ${AIR_CODE_DIR}/tests/framework/macro_utils
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 set_target_properties(graph_engine_test PROPERTIES CXX_STANDARD 17)
@@ -150,6 +152,7 @@ target_link_libraries(graph_engine_test
     -fsanitize=address -fsanitize=leak -fsanitize-recover=address
     -Wl,--whole-archive
     graphengine
+    flow_graph
     -Wl,--no-whole-archive eager_graph_builder_lib ge_runtime_stub
     gert_op_impl eager_graph_builder ge_running_env ge_graph_dsl st_stubs ge_runtime_stub GTest::gtest GTest::gmock GTest::gmock_main
 )
@@ -185,6 +188,8 @@ target_include_directories(helper_runtime_test PRIVATE
     ${CMAKE_BINARY_DIR}/proto/ge
     ${CMAKE_BINARY_DIR}/proto/ge/proto
     ${ASCGEN_DIR}/inc
+    ${AIR_CODE_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 set_target_properties(helper_runtime_test PROPERTIES CXX_STANDARD 17)
@@ -200,6 +205,7 @@ target_link_libraries(helper_runtime_test
     intf_pub
     #-Wl,--whole-archive
     graphengine helper_runtime
+    flow_graph
     #-Wl,--no-whole-archive
     gert_op_impl ge_graph_dsl st_stubs ge_running_env ge_runtime_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
@@ -298,6 +304,7 @@ target_include_directories(llm_engine_test PRIVATE
         ${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCGEN_DIR}/inc
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         )
 
 set_target_properties(llm_engine_test PROPERTIES CXX_STANDARD 17)
@@ -306,6 +313,7 @@ target_link_libraries(llm_engine_test
         intf_pub
         # -Wl,--whole-archive
         graphengine
+        flow_graph
         #-Wl,--no-whole-archive
         gert_op_impl ge_graph_dsl ge_runtime_stub
         GTest::gtest GTest::gtest_main

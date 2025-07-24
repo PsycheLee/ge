@@ -48,6 +48,7 @@ protobuf_generate(ge UDF_PROTO_SRCS UDF_PROTO_HDRS ${UDF_PROTO_LIST} "--proto_pa
 # include directories
 include_directories(${CMAKE_CURRENT_LIST_DIR})
 include_directories(${CMAKE_BINARY_DIR})
+include_directories(${CMAKE_BINARY_DIR}/proto/data_flow_protos)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 include_directories(${CMAKE_BINARY_DIR}/proto_grpc/deployer_proto)
@@ -1625,6 +1626,7 @@ target_link_libraries(ge_ut_common PRIVATE
     metadef_headers
     datagw_headers
     adump_headers
+    flow_graph
     c_sec
     ascend_protobuf
     ge_ut_parser
@@ -1918,12 +1920,14 @@ target_include_directories(ut_libge_multiparts_utest PRIVATE
     ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
     ${ASCEND_INSTALL_PATH}/include
     ${ASCGEN_DIR}/inc
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 target_link_libraries(ut_libge_multiparts_utest
     intf_pub
     metadef_headers
     ascendcl_stub
+    flow_graph
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     gert gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
@@ -2137,6 +2141,7 @@ target_link_libraries(ut_libge_distinct_load_utest
     metadef_headers
     ascendcl_stub
     msprof_headers
+    flow_graph
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
     ge_common_base
@@ -2338,6 +2343,7 @@ target_include_directories(ut_llm_engine_utest PRIVATE
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCEND_INSTALL_PATH}/include
         ${ASCGEN_DIR}/inc
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
         )
 
 target_link_libraries(ut_llm_engine_utest
@@ -2347,6 +2353,7 @@ target_link_libraries(ut_llm_engine_utest
         msprof_headers
         datagw_headers
         ascend_hal_headers
+        flow_graph
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         ge_common_base eager_graph_builder_lib

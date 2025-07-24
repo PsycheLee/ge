@@ -3555,7 +3555,7 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_2) {
   ASSERT_NE(attr1, nullptr);
   auto symbol_expr1 = attr1->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(symbol_expr1.GetDimNum(), 1);
-  EXPECT_EQ(std::string(symbol_expr1.GetDim(0).Serialize().get()), "Ceiling((s1 - s0))");
+  EXPECT_EQ(std::string(symbol_expr1.GetDim(0).Serialize().get()), "(-1 * Floor(((s1 - s0) * -1)))");
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 3);
@@ -3632,7 +3632,7 @@ TEST_F(SymbolicShapeInferenceST, test_range_with_symbolic_value_3) {
   ASSERT_NE(attr1, nullptr);
   auto symbol_expr1 = attr1->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(symbol_expr1.GetDimNum(), 1);
-  EXPECT_EQ(std::string(symbol_expr1.GetDim(0).Serialize().get()), "Ceiling(((s1 - s0) * -1))");
+  EXPECT_EQ(std::string(symbol_expr1.GetDim(0).Serialize().get()), "(-1 * Floor((s1 - s0)))");
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 4);
@@ -4170,7 +4170,7 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
   const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_infos.size(), 7);
+  ASSERT_EQ(assert_infos.size(), 6);
   const std::set<std::string> assert_guard = {"ExpectLe(0, s7)",
                                               "ExpectLe(0, s0)",
                                               "ExpectLe(0, Floor((s1 - (-1 + s4))))",

@@ -23,6 +23,8 @@ target_include_directories(ut_flow_graph PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${DFLOW_CODE_DIR}
+        ${DFLOW_CODE_DIR}/compiler
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 target_compile_options(ut_flow_graph PRIVATE
@@ -45,6 +47,7 @@ target_link_libraries(ut_flow_graph PRIVATE
         c_sec
         graph
         graph_base
+        flow_graph
         -lgcov
         -Wl,--no-as-needed
         -lstdc++fs

@@ -38,7 +38,6 @@ set(PROTO_LIST
     "${METADEF_DIR}/proto/tensorflow/types.proto"
     "${METADEF_DIR}/proto/tensorflow/versions.proto"
     "${METADEF_DIR}/proto/var_manager.proto"
-    "${METADEF_DIR}/proto/dflow.proto"
     "${METADEF_DIR}/proto/flow_model.proto"
     "${METADEF_DIR}/proto/attr_group_base.proto"
     "${METADEF_DIR}/proto/ascendc_ir.proto"
@@ -122,13 +121,13 @@ file(GLOB_RECURSE GE_SRCS CONFIGURE_DEPENDS
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/ps/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_attr_utils.cc"
-    "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model_builder.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_optimizer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_process_node_engine.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/*.cc"
     "${AIR_CODE_DIR}/dflow/compiler/passes/*.cc"
+    "${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc"
     "${AIR_CODE_DIR}/runtime/v1/*.cc"
     "${AIR_CODE_DIR}/runner/*.cc"
 )
@@ -183,6 +182,7 @@ target_include_directories(graphengine_inc INTERFACE
     "${CMAKE_BINARY_DIR}"
     "${CMAKE_BINARY_DIR}/proto/ge"
     "${CMAKE_BINARY_DIR}/proto/ge/proto"
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 add_library(ge_metadef_inc INTERFACE)
@@ -413,4 +413,4 @@ stub_module(flow_graph metadef_graph)
 stub_module(aihac_ir metadef_graph)
 stub_module(aihac_symbolizer metadef_graph)
 stub_module(aihac_ir_register metadef_graph)
-stub_module(metadef_graph_protos_obj  metadef_graph)
+stub_module(metadef_graph_protos_obj metadef_graph)

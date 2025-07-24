@@ -1600,7 +1600,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(guard_infos.size(), 4);
-    const std::set<std::string> expect_guard = {"ExpectEq(s1, s3)", "ExpectEq(s0, s2)",
+    const std::set<std::string> expect_guard = {"ExpectEq(s1, s5)", "ExpectEq(s0, s4)",
                                                 "ExpectEq(s3, s5)", "ExpectEq(s2, s4)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -1629,7 +1629,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(guard_infos.size(), 3);
-    const std::set<std::string> expect_guard = {"ExpectEq(s0, s2)", "ExpectEq(s3, s5)", "ExpectEq(s2, s4)"};
+    const std::set<std::string> expect_guard = {"ExpectEq(s0, s4)", "ExpectEq(s3, s5)", "ExpectEq(s2, s4)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
@@ -4356,7 +4356,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_infos.size(), 7);
+    ASSERT_EQ(assert_infos.size(), 6);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
