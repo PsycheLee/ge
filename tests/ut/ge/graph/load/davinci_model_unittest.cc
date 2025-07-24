@@ -313,6 +313,87 @@ void TestNnExecuteWithHostPlsModelIo() {
             input_tensor, output_tensor), SUCCESS);
 }
 
+void TestNnExecuteWithHostPlsModelIo_ZeroCopyReuse() {
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2580);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1, 4, 4, 8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName({"memcpy"});
+    op_desc->SetSrcIndex({0});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+
+  model.Assign(ge_model);
+  EXPECT_EQ(model.Init(), SUCCESS);
+
+  rtStream_t stream = nullptr;
+  InputData input_data;
+  OutputData output_data;
+  std::vector<Tensor> outputs;
+  EXPECT_EQ(model.GenOutputTensorInfo(output_data, outputs), SUCCESS);
+  EXPECT_EQ(output_data.blobs.size(), 1);
+  EXPECT_EQ(output_data.blobs[0].length, 512);
+  EXPECT_EQ(outputs.size(), 1);
+  input_data.blobs = output_data.blobs;
+  EXPECT_EQ(input_data.blobs.size(), 1);
+
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+  std::vector<GeTensor> input_tensor = {};
+  std::vector<GeTensor> output_tensor = {};
+  EXPECT_NE(model.NnExecute(stream, false, input_data, output_data,
+            input_tensor, output_tensor), ACL_ERROR_GE_PARAM_INVALID);
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+}
+
 GeModelPtr ConstructGeModel(const size_t mem_size) {
   GeModelPtr ge_model = MakeShared<GeModel>();
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -2573,6 +2654,10 @@ TEST_F(UtestDavinciModel, NnExecute) {
 
 TEST_F(UtestDavinciModel, NnExecuteWithHostPlsModelIo) {
  TestNnExecuteWithHostPlsModelIo();
+}
+
+TEST_F(UtestDavinciModel, NnExecuteWithHostPlsModelIo_ZeroCopyReuse) {
+ TestNnExecuteWithHostPlsModelIo_ZeroCopyReuse();
 }
 
 TEST_F(UtestDavinciModel, NnExecute_ReportProfiling_ProfilingOn) {
@@ -6077,6 +6162,95 @@ TEST_F(UtestDavinciModel, NnExecute_update_step_with_gert_tensor) {
   EXPECT_EQ(model.NnExecute(stream, true, input_tensor, output_tensor), SUCCESS);
   uint64_t step_value = *(PtrToPtr<void, uint64_t>(ValueToPtr(model.GetGlobalStep())));
   EXPECT_EQ(step_value, 0U);
+}
+
+TEST_F(UtestDavinciModel, NnExecute_triggerZeroCopyMemoryInsufficientError) {
+  std::map<std::string, std::string> graph_options;
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "1";
+  GetThreadLocalContext().SetGraphOption(graph_options);
+  DavinciModel model(0, nullptr);
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  
+  ProfilingProperties::Instance().is_load_profiling_ = true;
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2580);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 2560);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+  DumpProperties dp;
+  dp.InitByOptions();
+  model.SetDumpProperties(dp);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);
+  }
+
+  model.Assign(ge_model);
+  EXPECT_EQ(model.GetGlobalStep(), 0U);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_NE(model.GetGlobalStep(), 0U);
+
+  rtStream_t stream = nullptr;
+  ProfilingManager::Instance().device_id_.emplace_back(0);
+  model.task_list_.resize(1);
+  std::vector<gert::Tensor> input_tensor;
+  std::vector<gert::Tensor> output_tensor;
+  output_tensor.resize(1);
+  input_tensor.resize(1);
+  unique_ptr<uint8_t[]> data_buf_1(new (std::nothrow) uint8_t[512]);
+  input_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},
+                            gert::kOnDeviceHbm,
+                            ge::DT_INT32,
+                            (void *) data_buf_1.get()};
+  unique_ptr<uint8_t[]> data_buf_3(new (std::nothrow) uint8_t[512]);
+  output_tensor[0] = {{{1,4,4,8}, {1,4,4,8}},
+                            {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},
+                            gert::kOnHost,
+                            ge::DT_INT32,
+                            (void *) data_buf_3.get()};
+  EXPECT_NE(model.NnExecute(stream, true, input_tensor, output_tensor), SUCCESS);
+  graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "";
+  GetThreadLocalContext().SetGraphOption(graph_options);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
