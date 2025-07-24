@@ -1009,7 +1009,7 @@ Status GraphManager::PreRunAfterOptimizeSubGraph(const GraphNodePtr &graph_node,
   GE_CHECK_NOTNULL(compute_graph);
 
   const auto build_step = GetBuildStep(graph_node);
-  GELOGD("PreRunAfterOptimizeSubGraph build step: %s.", build_step.c_str());
+  GELOGD("PreRunAfterOptimizeSubGraph build step: [%s].", build_step.c_str());
   if (build_step != BUILD_STEP_AFTER_BUILD) {
     ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kMergeGraphOptimize);
     CompilerStages &stages = GetCompilerStages(graph_node->GetGraphId());
@@ -3704,6 +3704,12 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
     }
   }
 
+  // rt2执行需要确定性计算字段
+  std::string deterministic_str;
+  (void)ge::GetContext().GetOption(ge::DETERMINISTIC, deterministic_str);
+  const int32_t deterministic = (deterministic_str == "1") ? 1 : 0;
+  GE_ASSERT_TRUE(AttrUtils::SetInt(compute_graph, ge::DETERMINISTIC, deterministic));
+
   // build
   if ((!flow_model_builder_.IsFlowGraph()) && (compute_graph != nullptr)) {
     std::string graph_name = compute_graph->GetName();
@@ -3942,7 +3948,7 @@ Status GraphManager::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeG
   GE_DUMP(compute_graph, "PreRunBegin");
   const auto build_step = GetBuildStep(graph_node);
   if (build_step == BUILD_STEP_AFTER_BUILD) {
-    GELOGD("Skip optimizegraph because build step is %s .", build_step.c_str());
+    GELOGD("Skip optimizegraph because build step is [%s].", build_step.c_str());
     return SUCCESS;
   }
 
@@ -3954,7 +3960,7 @@ Status GraphManager::OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeG
       ((build_step == BUILD_STEP_AFTER_UB_MATCH) ||
        (build_step == BUILD_STEP_AFTER_MERGE) ||
        (build_step == BUILD_STEP_AFTER_BUILDER_SUB)));
-  GELOGD("Graph name: %s, id: %u, build mode: %s, build step: %s.", compute_graph->GetName().c_str(),
+  GELOGD("Graph name: %s, id: %u, build mode: [%s], build step: [%s].", compute_graph->GetName().c_str(),
          compute_graph->GetGraphID(), GetBuildMode(graph_node).c_str(), build_step.c_str());
 
   if (run_optimize_original_graph) {
@@ -4043,7 +4049,7 @@ Status GraphManager::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &mod
       !((GetBuildMode(graph_node) == BUILD_MODE_TUNING) &&
         ((build_step == BUILD_STEP_BEFORE_UB_MATCH) || (build_step == BUILD_STEP_AFTER_BUILDER) ||
          (build_step == BUILD_STEP_AFTER_BUILDER_SUB)));
-  GELOGD("Graph name: %s, id: %u, build mode: %s, build step: %s.", compute_graph->GetName().c_str(),
+  GELOGD("Graph name: %s, id: %u, build mode: [%s], build step: [%s].", compute_graph->GetName().c_str(),
          compute_graph->GetGraphID(), GetBuildMode(graph_node).c_str(), build_step.c_str());
   if (run_after_optimize_subgraph) {
     ret = PreRunAfterOptimizeSubGraph(graph_node, compute_graph, ge_root_model, compute_graph->GetSessionID());

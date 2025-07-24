@@ -16,7 +16,7 @@
 #include "proto/dflow.pb.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 
 using namespace testing;
 namespace ge {

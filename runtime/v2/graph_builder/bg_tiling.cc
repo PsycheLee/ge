@@ -15,8 +15,8 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "register/op_impl_space_registry.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_utils.h"
 #include "graph/args_format_desc.h"
+#include "graph/utils/graph_utils.h"
 // compatible tiling need
 #include "register/op_tiling_registry.h"
 #include "register/op_tiling/op_tiling_constants.h"
@@ -27,16 +27,10 @@
 #include "exe_graph/lowering/frame_selector.h"
 #include "value_holder_generator.h"
 #include "bg_model_desc.h"
-#include "bg_memory.h"
-#include "graph/ge_local_context.h"
 #include "graph/utils/op_type_utils.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
-#include "register/op_impl_registry.h"
 #include "graph/ge_context.h"
-#include "common/context/local_context.h"
 #include "common/op_tiling/tiling_dfx.h"
-#include "runtime/dev.h"
-#include "runtime/config.h"
 #include "runtime/rt_model.h"
 #include "adump_api.h"
 #include "mmpa/mmpa_api.h"
@@ -214,6 +208,27 @@ ge::Status BuildCacheableTilingFwkDataInputs(
       {tiling_func, lower_input.launch_arg, data_dependency_holder, build_tiling_cache_key_func_name_holder}));
   return ge::SUCCESS;
 }
+
+ge::Status BuildTilingDeterministicInput(const ge::NodePtr &node, LoweringGlobalData &global_data,
+                                         std::vector<ValueHolderPtr> &tiling_input) {
+  auto builder = [&node]() -> std::vector<ValueHolderPtr> {
+    return bg::FrameSelector::OnInitRoot([&node]() -> std::vector<ValueHolderPtr> {
+      const auto compute_graph = node->GetOwnerComputeGraph();
+      GE_ASSERT_NOTNULL(compute_graph);
+      const auto root_compute_graph = ge::GraphUtils::FindRootGraph(compute_graph);
+      int32_t deterministic = 0;
+      (void)ge::AttrUtils::GetInt(root_compute_graph, ge::DETERMINISTIC, deterministic);
+      GELOGI("Get DETERMINISTIC: %d", deterministic);
+      auto deterministic_holder = bg::HolderOnInit(bg::ValueHolder::CreateConst(&deterministic, sizeof(int32_t)));
+      return {deterministic_holder};
+    });
+  };
+  auto deterministic_vec = global_data.GetOrCreateUniqueValueHolder("Deterministic", builder);
+  GE_ASSERT_TRUE(deterministic_vec.size() == 1UL);
+  tiling_input.emplace_back(deterministic_vec[0]);
+  return ge::SUCCESS;
+}
+
 bg::ValueHolderPtr BuildSymbolTilingCacheKey(
     const std::vector<bg::ValueHolderPtr> &input_shapes, const ge::NodePtr &node,
     const TilingLowerInput &lower_inputs) {
@@ -574,13 +589,13 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
   return ge::SUCCESS;
 }
 
-/*                +--> Tiling <---+---------------+
- *              /        |         \               \
- *  <input-shapes> <output-shapes> TilingParse    PrepareTilingFrameworkData
- *                                 /     /    \            /            \
- *                     space_registry  json    \      FindTilingFunc     ...(向后可扩展Tiling输入)
- *                                              \    /         \
- *                                            node_type    space_registry
+/*                +--> Tiling <---+-----------------+----------------+------------------------+
+ *              /        |         \                 \                \                        \
+ *  <input-shapes> <output-shapes> TilingParse   PlatformInfo   PrepareTilingFrameworkData   Deterministic
+ *                                   /     /    \                  /              \
+ *                       space_registry  json    \          FindTilingFunc       (向后可扩展框架内部FwkData输入)
+ *                                                \        /         \
+ *                                              node_type    space_registry
  */
 std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                    const std::vector<ValueHolderPtr> &output_shapes,
@@ -601,9 +616,11 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
       inputs_holders.emplace_back(get_tiling_cache_key_holder);
       GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
           node, lower_inputs, 0U, "BuildSymbolTilingCacheKey", inputs_holders));
+      GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, inputs_holders));
       return bg::ValueHolder::CreateDataOutput("CacheableTiling", inputs_holders, tiling_output_num);
     } else {
       GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, inputs_holders));
+      GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, inputs_holders));
       return ValueHolder::CreateDataOutput("Tiling", inputs_holders, tiling_output_num);
     }
   }
@@ -625,9 +642,11 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
     GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
         node, lower_inputs, data_dependency, "BuildGeneralTilingCacheKey", tiling_input));
+    GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("CacheableTiling", tiling_input, tiling_output_num);
   } else {
     GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));
+    GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("Tiling", tiling_input, tiling_output_num);
   }
 
@@ -676,9 +695,11 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
   if (TilingCacheUtils::IsOpSupportTilingCache(node, lower_inputs.global_data, data_dependency)) {
     GE_ASSERT_SUCCESS(BuildCacheableTilingFwkDataInputs(
         node, lower_inputs, data_dependency, "BuildGeneralTilingCacheKey", tiling_input));
+    GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("CacheableFallibleTiling", tiling_input, fallible_output_num);
   } else {
     GE_ASSERT_SUCCESS(BuildTilingFwkDataInputs(node, lower_inputs, tiling_input));
+    GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(node, lower_inputs.global_data, tiling_input));
     tiling_ret = ValueHolder::CreateDataOutput("FallibleTiling", tiling_input, fallible_output_num);
   }
 
@@ -714,6 +735,7 @@ std::vector<ValueHolderPtr> TilingForAtomic(const ge::NodePtr &atomic_node, cons
     tiling_func = GetOrCreateTilingFunc("DynamicAtomicAddrClean", opp_impl_version, global_data);
   }
   inputs.emplace_back(ValueHolder::CreateSingleDataOutput("PrepareTilingFwkData", {tiling_func, launch_arg}));
+  GE_ASSERT_SUCCESS(BuildTilingDeterministicInput(atomic_node, global_data, inputs));
   return ValueHolder::CreateDataOutput("Tiling", inputs, static_cast<size_t>(kernel::TilingExOutputIndex::kNum));
 }
 

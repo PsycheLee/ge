@@ -16,7 +16,7 @@
 #include <mutex>
 #include "framework/common/debug/log.h"
 #include "graph/compute_graph.h"
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "proto/dflow.pb.h"
 #include "common/thread_pool.h"
 

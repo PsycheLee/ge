@@ -929,7 +929,7 @@ bool GeGenerator::IsFuzzCompileEnable() const {
 void GeGenerator::AddShapeGeneralizedOption(std::map<std::string, std::string> &graph_options) const {
   std::string build_mode = IsFuzzCompileEnable() ? kShapeGeneralized : kShapePrecise;
   graph_options[SHAPE_GENERALIZED_BUILD_MODE] = build_mode;
-  GELOGI("Shape generalized build mode is %s.", build_mode.c_str());
+  GELOGI("Shape generalized build mode is [%s].", build_mode.c_str());
 }
 
 void GeGenerator::AddExcludeEnginesOption(const OpDescPtr &op_desc,

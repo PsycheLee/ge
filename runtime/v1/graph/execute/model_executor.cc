@@ -21,7 +21,6 @@
 #include "hybrid/common/npu_memory_allocator.h"
 #include "exec_runtime/execution_runtime.h"
 #include "graph/utils/tensor_adapter.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
 #include "graph/execute/model_executor.h"
 namespace ge {
 namespace {

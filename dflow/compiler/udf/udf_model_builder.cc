@@ -23,7 +23,7 @@
 #include "framework/common/util.h"
 #include "framework/common/types.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/file_utils.h"
 #include "udf_attr_utils.h"

@@ -18,7 +18,7 @@
 #include "dflow/compiler/udf/udf_process_node_engine.h"
 #include "macro_utils/dt_public_unscope.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/compiler/data_flow_graph/function_compile.h"
 
 namespace ge {

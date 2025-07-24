@@ -105,7 +105,7 @@ TEST_F(TilingUT, Tiling_Failed_WhenTilingFuncFailed) {
   auto tiling_data = TilingData::CreateCap(10);
   kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(StubFailedTiling),
                                     .launch_arg = fake_launch_arg};
-  run_context.value_holder[1].Set(&fwk_data, nullptr);
+  run_context.value_holder[0].Set(&fwk_data, nullptr);
   run_context.value_holder[5].Set(tiling_data.get(), nullptr);
   ASSERT_EQ(tiling->run_func(run_context), 0x01);
 }
@@ -386,8 +386,8 @@ TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncFailed) {
                                     .launch_arg = fake_launch_arg};
   auto context_holder =
       KernelRunContextFaker()
-          .KernelIONum(1, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
-          .Inputs({&fwk_data})
+          .KernelIONum(2, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
+          .Inputs({&fwk_data, nullptr})
           .Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
@@ -400,8 +400,8 @@ TEST_F(TilingUT, FallibleTiling_ReturnSuccess_WhenTilingFuncSuccess) {
                                     .launch_arg = fake_launch_arg};
   auto context_holder =
       KernelRunContextFaker()
-          .KernelIONum(1, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
-          .Inputs({&fwk_data})
+          .KernelIONum(2, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
+          .Inputs({&fwk_data, nullptr})
           .Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(kernel::FallibleTiling(context), ge::GRAPH_SUCCESS);
@@ -422,7 +422,7 @@ TEST_F(TilingUT, Workspace_AlignTo512_Tiling) {
   kernel::TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(SuccessTilingFuncWithWorkspace),
                                     .launch_arg = fake_launch_arg};
   auto context_holder = TilingContextFaker()
-                            .NodeIoNum(1, 1)
+                            .NodeIoNum(2, 1)
                             .TilingFwkData(&fwk_data)
                             .Workspace(reinterpret_cast<ContinuousVector *>(workspace))
                             .Build();

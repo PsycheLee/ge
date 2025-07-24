@@ -787,7 +787,11 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_continuous_stream_label_success) 
     i++;
   }
   EXPECT_EQ(stream_allocator->helper_.attached_stream_.size(), 0U);
-  EXPECT_EQ(stream_allocator->event_num_, 1U);
+  size_t stream_active_count = 0U;
+  for (const auto &iter: stream_allocator->pre_node_to_active_stream_ids_) {
+    stream_active_count += iter.second.size();
+  }
+  EXPECT_EQ(stream_active_count, 1U);
   EXPECT_EQ(stream_allocator->stream_num_, 2U);
 }
 
@@ -852,17 +856,14 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_attached_stream_success) {
   EXPECT_EQ(stream_allocator->helper_.attached_stream_.size(), 1U);
   EXPECT_EQ(*stream_allocator->helper_.attached_stream_.begin(), 1);
 
-  // 主流和附属流都拆分了，各自需要独立的event资源，所以event资源是2
-  EXPECT_EQ(stream_allocator->event_num_, 1U + 2U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.size(), 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->first->GetName(), "A_332");
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->first->GetName(), "A_331");
-  EXPECT_EQ(stream_allocator->node_to_recv_events_.size(), 1U+1U);
-  EXPECT_EQ(stream_allocator->node_to_send_events_.size(), 1U);
-  auto A_332_node = graph->FindNode("A_332");
-  EXPECT_TRUE(stream_allocator->node_to_recv_events_.find(A_332_node) != stream_allocator->node_to_recv_events_.end());
-  EXPECT_EQ(stream_allocator->node_to_send_events_.begin()->first->GetName(), "A_331");
+  // 主流和附属流都拆分了，各自需要独立的StreamActive，所以StreamActive是2
+  size_t stream_active_count = 0U;
+  for (const auto &iter: stream_allocator->pre_node_to_active_stream_ids_) {
+    stream_active_count += iter.second.size();
+  }
+  EXPECT_EQ(stream_active_count, 2U);
+  auto A_331_node = graph->FindNode("A_331");
+  EXPECT_TRUE(stream_allocator->pre_node_to_active_stream_ids_.find(A_331_node) != stream_allocator->pre_node_to_active_stream_ids_.end());
 }
 
 TEST_F(UtestStreamAllocator, SplitStreams_with_multi_attached_stream_success) {
@@ -934,21 +935,14 @@ TEST_F(UtestStreamAllocator, SplitStreams_with_multi_attached_stream_success) {
   EXPECT_EQ(*stream_allocator->helper_.attached_stream_.begin(), 1);
   EXPECT_EQ(*stream_allocator->helper_.attached_stream_.end(), 2);
 
-  // 主流和附属流都拆分了，各自需要独立的event资源，所以event资源是2+3
-  EXPECT_EQ(stream_allocator->event_num_, 1U + 3U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.size(), 1U);
-  // attached stream有两个，都发生了拆流
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->second.size(), 2U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.size(), 1U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->second.size(), 2U);
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_recv_event_id_.begin()->first->GetName(), "A_332");
-  EXPECT_EQ(stream_allocator->attached_node_to_stream_id_to_send_event_id_.begin()->first->GetName(), "A_331");
-  EXPECT_EQ(stream_allocator->node_to_recv_events_.size(), 1U + 1U);
-  EXPECT_EQ(stream_allocator->node_to_send_events_.size(), 1U);
-  auto A_332_node = graph->FindNode("A_332");
-  EXPECT_TRUE(stream_allocator->node_to_recv_events_.find(A_332_node) != stream_allocator->node_to_recv_events_.end());
-  EXPECT_EQ(stream_allocator->node_to_send_events_.begin()->first->GetName(), "A_331");
-  ret = stream_allocator->GenerateSyncEventNodes(false);
+  // 主流和附属流都拆分了，各自需要独立的StreamActive，所以StreamActive是3
+  size_t stream_active_count = 0U;
+  for (const auto &iter: stream_allocator->pre_node_to_active_stream_ids_) {
+    stream_active_count += iter.second.size();
+  }
+  EXPECT_EQ(stream_active_count, 3U);
+  auto A_331_node = graph->FindNode("A_331");
+  EXPECT_TRUE(stream_allocator->pre_node_to_active_stream_ids_.find(A_331_node) != stream_allocator->pre_node_to_active_stream_ids_.end());
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 }
 
@@ -978,8 +972,7 @@ TEST_F(UtestStreamAllocator, AfterSplitStreams_FindSwitchNodeBeforeLoopActiveNod
   Graph2SubGraphInfoList subgraphs;
   std::shared_ptr<ge::StreamAllocator> stream_allocator = make_shared<ge::StreamAllocator>(graph, subgraphs);
   stream_allocator->stream_num_ = 2;
-  std::vector<std::set<int64_t>> split_streams(2);
-  auto ret = stream_allocator->SetActiveStreamsForLoop(false, split_streams);
+  auto ret = stream_allocator->SetActiveStreamsForLoop();
   EXPECT_EQ(ret, SUCCESS);
 }
 // FpBp loop:
@@ -1085,32 +1078,6 @@ TEST_F(UtestStreamAllocator, AddActiveNodes_fail) {
 
   ret = stream_allocator->AddActiveNodes(node_a, ori_active_label_list, active_label_list, added_active_nodes);
   EXPECT_EQ(ret, FAILED);
-}
-
-TEST_F(UtestStreamAllocator, test_split_streams_active) {
-  const auto &graph = std::make_shared<ComputeGraph>("test_split_streams_active_graph");
-  EXPECT_NE(graph, nullptr);
-  make_graph_active(graph);
-
-  StreamAllocator allocator(graph, Graph2SubGraphInfoList());
-  allocator.stream_num_ = 3;
-  EXPECT_EQ(allocator.SetActiveStreamsByLabel(), SUCCESS);
-  std::vector<std::set<int64_t>> split_stream(3);
-  auto node_id_to_node_tasks = MakeTaskDefsByGraph(graph, 3);
-  EXPECT_EQ(allocator.SplitStreams(node_id_to_node_tasks, split_stream), SUCCESS);
-  EXPECT_EQ(allocator.UpdateActiveStreams(split_stream), SUCCESS);
-  EXPECT_EQ(allocator.SetActiveStreamsForLoop(), SUCCESS);
-  EXPECT_EQ(allocator.specific_activated_streams_.count(3), 1);
-
-  const auto &node_b = graph->FindNode("B");
-  EXPECT_NE(node_b, nullptr);
-  std::vector<uint32_t> active_stream_list;
-  EXPECT_TRUE(AttrUtils::GetListInt(node_b->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list));
-  EXPECT_EQ(active_stream_list.size(), 2);
-  const auto &node_e = graph->FindNode("E");
-  EXPECT_NE(node_e, nullptr);
-  EXPECT_EQ(active_stream_list[0], node_e->GetOpDesc()->GetStreamId());
-  EXPECT_EQ(active_stream_list[1], 3);
 }
 
 TEST_F(UtestStreamAllocator, AssignSingleStream_disable_single_stream_success) {
@@ -1219,88 +1186,6 @@ TEST_F(UtestStreamAllocator, AssignSingleStream_huge_stream_SplitStreams_with_1_
   EXPECT_EQ(allocator.stream_num_, 1);
 }
 
-TEST_F(UtestStreamAllocator, test_update_active_streams_for_subgraph) {
-  const auto &root_graph = std::make_shared<ComputeGraph>("test_update_active_streams_for_subgraph_root_graph");
-  EXPECT_NE(root_graph, nullptr);
-  root_graph->SetGraphUnknownFlag(false);
-  const auto &sub_graph1 = std::make_shared<ComputeGraph>("test_update_active_streams_for_subgraph_sub_graph1");
-  EXPECT_NE(sub_graph1, nullptr);
-  root_graph->AddSubGraph(sub_graph1);
-  const auto &sub_graph2 = std::make_shared<ComputeGraph>("test_update_active_streams_for_subgraph_sub_graph2");
-  EXPECT_NE(sub_graph2, nullptr);
-  root_graph->AddSubGraph(sub_graph2);
-  const auto &sub_graph3 = std::make_shared<ComputeGraph>("test_update_active_streams_for_subgraph_sub_graph3");
-  EXPECT_NE(sub_graph3, nullptr);
-  root_graph->AddSubGraph(sub_graph3);
-
-  const auto &case_desc = std::make_shared<OpDesc>("case", CASE);
-  EXPECT_NE(case_desc, nullptr);
-  EXPECT_EQ(case_desc->AddInputDesc(GeTensorDesc()), GRAPH_SUCCESS);
-  EXPECT_EQ(case_desc->AddOutputDesc(GeTensorDesc()), GRAPH_SUCCESS);
-  case_desc->AddSubgraphName("branch1");
-  case_desc->SetSubgraphInstanceName(0, "test_update_active_streams_for_subgraph_sub_graph1");
-  case_desc->AddSubgraphName("branch2");
-  case_desc->SetSubgraphInstanceName(1, "test_update_active_streams_for_subgraph_sub_graph2");
-  case_desc->AddSubgraphName("branch3");
-  case_desc->SetSubgraphInstanceName(2, "test_update_active_streams_for_subgraph_sub_graph3");
-  const auto &case_node = root_graph->AddNode(case_desc);
-  EXPECT_NE(case_node, nullptr);
-  sub_graph1->SetParentNode(case_node);
-  sub_graph2->SetParentNode(case_node);
-  sub_graph3->SetParentNode(case_node);
-
-  const auto &active_desc1 = std::make_shared<OpDesc>("active1", STREAMACTIVE);
-  EXPECT_NE(active_desc1, nullptr);
-  active_desc1->SetStreamId(2);
-  EXPECT_TRUE(AttrUtils::SetListInt(active_desc1, ATTR_NAME_ACTIVE_STREAM_LIST, {0}));
-  const auto &active_node1 = sub_graph1->AddNode(active_desc1);
-  EXPECT_NE(active_node1, nullptr);
-
-  const auto &active_desc2 = std::make_shared<OpDesc>("active2", STREAMACTIVE);
-  EXPECT_NE(active_desc2, nullptr);
-  active_desc2->SetStreamId(3);
-  EXPECT_TRUE(AttrUtils::SetListInt(active_desc2, ATTR_NAME_ACTIVE_STREAM_LIST, {1, 5}));
-  const auto &active_node2 = sub_graph2->AddNode(active_desc2);
-  EXPECT_NE(active_node2, nullptr);
-  const auto &relu = std::make_shared<OpDesc>("relu", RELU);
-  EXPECT_NE(relu, nullptr);
-  relu->SetStreamId(5);
-  const auto &relu_node = sub_graph2->AddNode(relu);
-
-  const auto &active_desc3 = std::make_shared<OpDesc>("active3", STREAMACTIVE);
-  EXPECT_NE(active_desc3, nullptr);
-  active_desc3->SetStreamId(4);
-  const auto &active_node3 = sub_graph3->AddNode(active_desc3);
-  EXPECT_NE(active_node3, nullptr);
-
-  StreamAllocator allocator(root_graph, Graph2SubGraphInfoList());
-  allocator.node_split_stream_map_[active_node1] = 2;
-  allocator.node_split_stream_map_[active_node2] = 3;
-  allocator.node_split_stream_map_[active_node3] = 4;
-  allocator.node_split_stream_map_[relu_node] = 5;
-  allocator.split_ori_stream_map_[2] = 0;
-  allocator.split_ori_stream_map_[5] = 1;
-  allocator.subgraph_first_active_node_map_[sub_graph1] = active_node1;
-  allocator.subgraph_first_active_node_map_[sub_graph2] = active_node2;
-  allocator.subgraph_first_active_node_map_[sub_graph3] = active_node3;
-  EXPECT_EQ(allocator.UpdateActiveStreamsForSubgraphs(), SUCCESS);
-  std::vector<uint32_t> active_stream_list1;
-  EXPECT_TRUE(AttrUtils::GetListInt(active_node1->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list1));
-  EXPECT_EQ(active_stream_list1.size(), 1);
-  EXPECT_EQ(active_stream_list1[0], 0);
-  std::vector<uint32_t> active_stream_list2;
-  EXPECT_TRUE(AttrUtils::GetListInt(active_node2->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list2));
-  EXPECT_EQ(active_stream_list2.size(), 2);
-  EXPECT_EQ(active_stream_list2[0], 1);
-  EXPECT_EQ(active_stream_list2[1], 5);
-  EXPECT_EQ(allocator.specific_activated_streams_.size(), 3);
-  EXPECT_EQ(allocator.specific_activated_streams_.count(3), 1);
-  EXPECT_EQ(allocator.AddEventIdWhenStreamSplit({case_node, active_node1, active_node2, true, false}), 0);
-  std::vector<uint32_t> active_stream_list3;
-  EXPECT_EQ(AttrUtils::GetListInt(active_node3->GetOpDesc(), ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list3), false);
-  EXPECT_EQ(active_stream_list3.size(), 0);
-}
-
 TEST_F(UtestStreamAllocator, test_multi_dims_event_reuse) {
   const auto &graph = MakeMultiDimsGraph();
   Graph2SubGraphInfoList subgraphs;
@@ -1342,25 +1227,22 @@ TEST_F(UtestStreamAllocator, test_multi_dims_with_huge_task_num) {
   auto node_id_to_node_tasks = MakeTaskDefsByGraphWithoutData(stream_allocator->whole_graph_, 3);
   ret = stream_allocator->SplitStreamAndRefreshTaskDef(node_id_to_node_tasks, stream_num, event_num, notify_num);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
-  EXPECT_EQ(stream_allocator->event_num_, 3);
+  size_t stream_active_count = 0U;
+  for (const auto &iter: stream_allocator->pre_node_to_active_stream_ids_) {
+    stream_active_count += iter.second.size();
+  }
+  EXPECT_EQ(stream_active_count, 2U);
   const auto &case_node = graph->FindNode("case");
   ASSERT_NE(case_node, nullptr);
   const auto &out_ctrl_nodes = case_node->GetOutControlNodes();
   EXPECT_EQ(out_ctrl_nodes.size(), 1);
-  EXPECT_EQ(out_ctrl_nodes.at(0)->GetType(), "Send");
-  int32_t send_id = -1;
-  AttrUtils::GetInt(out_ctrl_nodes.at(0)->GetOpDescBarePtr(), "event_id", send_id);
-  EXPECT_TRUE(send_id >= 0);
+  EXPECT_EQ(out_ctrl_nodes.at(0)->GetType(), "StreamActive");
 
   for (const auto node : graph->GetAllNodesPtr()) {
     if (node->GetName() == "sub_relu1") {
       const auto &in_ctrl_nodes = node->GetInControlNodes();
       EXPECT_EQ(in_ctrl_nodes.size(), 1);
-      EXPECT_EQ(in_ctrl_nodes.at(0)->GetType(), "Recv");
-      int32_t recv_id = -1;
-      AttrUtils::GetInt(in_ctrl_nodes.at(0)->GetOpDescBarePtr(), "event_id", recv_id);
-      EXPECT_TRUE(recv_id >= 0);
-      EXPECT_TRUE(send_id == recv_id);
+      EXPECT_EQ(in_ctrl_nodes.at(0)->GetType(), "StreamActive");
     }
   }
 }

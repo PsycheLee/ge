@@ -17,7 +17,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "dflow/compiler/model/flow_model_cache.h"
-#include "dflow/inc/data_flow/flow_model_helper.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "common/util/mem_utils.h"
 #include "ge_op_types.h"
 #include "common/model/ge_root_model.h"

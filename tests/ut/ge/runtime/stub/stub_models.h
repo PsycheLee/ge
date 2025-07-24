@@ -16,7 +16,7 @@
 #include "graph/compute_graph.h"
 #include "common/model/ge_root_model.h"
 #include "exec_runtime/deploy/deploy_planner.h"
-#include "framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 
 using namespace std;
 

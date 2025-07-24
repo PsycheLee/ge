@@ -11,7 +11,7 @@
 #include "deploy/flowrm/network_manager.h"
 #include "deploy/flowrm/cluster/flow_cluster_manager.h"
 #include "deploy/resource/resource_manager.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "graph/ge_context.h"
 
 namespace ge {

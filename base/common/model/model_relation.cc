@@ -12,7 +12,7 @@
 #include "common/model/endpoint.h"
 #include "framework/common/types.h"
 #include "framework/common/util.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "inc/common/checker.h"
 #include "graph/utils/op_type_utils.h"

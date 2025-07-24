@@ -19,8 +19,8 @@ namespace gert {
 namespace {
 UINT32 FakeTiling(gert::KernelContext *context) {
   const auto input_num = context->GetInputNum();
-  GE_ASSERT(input_num > 1);
-  auto fwk_data = context->GetInputPointer<kernel::TilingFwkData>(input_num - 1);
+  GE_ASSERT(input_num > 2);
+  auto fwk_data = context->GetInputPointer<kernel::TilingFwkData>(input_num - 2);
   GE_ASSERT_NOTNULL(fwk_data);
   auto launch_arg = fwk_data->launch_arg;
   GE_ASSERT_NOTNULL(launch_arg);

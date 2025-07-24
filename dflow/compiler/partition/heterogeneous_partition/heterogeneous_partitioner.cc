@@ -12,7 +12,7 @@
 #include "common/checker.h"
 #include "common/debug/log.h"
 #include "common/plugin/ge_util.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/partition/partition_utils.h"
 #include "graph/debug/ge_attr_define.h"

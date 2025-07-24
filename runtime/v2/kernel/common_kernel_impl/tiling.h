@@ -81,6 +81,15 @@ enum class TilingVersion {
   kInvalidVersion
 };
 
+// 为了保证TilingContext接口兼容, FwkData放在kDeterministic之前作为原TilingFunc占位
+enum class TilingFixedInputIndex {
+  kCompileInfo = 0,
+  kPlatfrom,
+  kFwkData,
+  kDeterministic,
+  kNum,
+};
+
 enum class TilingExOutputIndex {
   kRtArg = TilingContext::kOutputNum,
   kNum,

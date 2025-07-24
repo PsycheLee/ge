@@ -1916,6 +1916,7 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndOtherConflictTypeGraph() {
 
   auto hcom = graph->FindNode("hcom");
   hcom->GetOpDesc()->SetOpKernelLibName("ops_kernel_info_hccl");
+  AttrUtils::SetBool(hcom->GetOpDesc(), ATTR_NAME_MODIFY_INPUT, true);
 
   SetRtsSpecialTypeInput(graph, "hcom", RT_MEMORY_P2P_DDR);
   SetRtsSpecialTypeOutput(graph, "hcom", RT_MEMORY_P2P_DDR);

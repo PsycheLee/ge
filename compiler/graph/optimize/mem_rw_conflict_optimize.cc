@@ -42,7 +42,8 @@ enum class InputRWType {
 };
 // rw type of output
 enum class OutputRWType {
-  kReadOnly,   // 1.const output  2.not ref output but has several peer output
+  kReadOnlyConst, // 1.const output
+  kReadOnly,   // 1.not ref output but has several peer output
   kSoftRead,   // not ref output but only has one output node
   kWriteable,  // ref output. Like Assign/ApplyMomentum
   kInvalidRWType
@@ -113,6 +114,11 @@ OutputRWType GetSingleNodeOutputRWTypeByIndex(const NodePtr &node, uint32_t inde
   if (OpTypeUtils::IsVarLikeNode(op_type)) {
     return OutputRWType::kWriteable;
   }
+  // 当前torchair没有引入refdata，图上会出现data节点连ref，正式方案是torchair将可被写的data
+  // 切换为refdata，当前判断为临时方案
+  if (OpTypeUtils::IsDataNode(op_type) && !AttrUtils::HasAttr(op_desc, ATTR_NAME_PARENT_NODE_INDEX)) {
+    return OutputRWType::kWriteable;
+  }
   // 子图中的data，需要从parent node的输入来判断out rw type
   if (OpTypeUtils::IsDataNode(op_type) && AttrUtils::HasAttr(op_desc, ATTR_NAME_PARENT_NODE_INDEX)) {
     const auto pin_node_and_out_anchor = NodeUtils::GetParentInputAndAnchor(node);
@@ -136,7 +142,7 @@ OutputRWType GetSingleNodeOutputRWTypeByIndex(const NodePtr &node, uint32_t inde
   }
 
   if ((op_type == CONSTANT) || (op_type == CONSTANTOP) || (op_type == CONSTPLACEHOLDER)) {
-    return OutputRWType::kReadOnly;
+    return OutputRWType::kReadOnlyConst;
   }
   auto out_data_anchor = node->GetOutDataAnchor(index);
   if (out_data_anchor == nullptr) {
@@ -155,27 +161,19 @@ OutputRWType GetSingleNodeOutputRWTypeByIndex(const NodePtr &node, uint32_t inde
 /// @return
 ///
 InputRWType GetInputRwTypeInConflict(const std::set<int32_t> &rw_type_set) {
-  // for input rw type calc
-  int32_t total_rw_type = 0;
-  for (const auto rw : rw_type_set) {
-    if (CheckInt32AddOverflow(total_rw_type, rw) != SUCCESS) {
+  InputRWType conflict_map[][3] = {
+      {InputRWType::kReadOnly, InputRWType::kWriteable, InputRWType::kScopeWriteable},
+      {InputRWType::kWriteable, InputRWType::kWriteable, InputRWType::kInvalidRWType},
+      {InputRWType::kScopeWriteable, InputRWType::kInvalidRWType, InputRWType::kScopeWriteable},
+  };
+  InputRWType ret = InputRWType::kReadOnly;
+  for (auto rw : rw_type_set) {
+    if (static_cast<InputRWType>(rw) == InputRWType::kInvalidRWType || ret == InputRWType::kInvalidRWType) {
       return InputRWType::kInvalidRWType;
     }
-    total_rw_type += rw;
+    ret = conflict_map[rw][static_cast<int32_t>(ret)];
   }
-
-  switch (total_rw_type) {
-    case kCaseReadOnly:
-      return InputRWType::kReadOnly;  // all input rw type is readonly
-    case kCaseScopeWriteable:
-      return InputRWType::kScopeWriteable;  // readonly 2 scope_writeable
-    case kCaseWriteable:
-      return InputRWType::kWriteable;  // all input rw type is writeable or readonly 2 writeable
-    case kCaseInvalidRWType:
-      return InputRWType::kInvalidRWType;  // writeable 2 scope_writeable
-    default:
-      return InputRWType::kInvalidRWType;
-  }
+  return ret;
 }
 
 bool IsSubgraphInputNode(const NodePtr &node) {
@@ -216,6 +214,17 @@ OpDescPtr CreateIdentityOpDesc(const NodePtr &src_node, int32_t out_anchor_idx) 
   return identity_op_desc;
 }
 
+void GetSubgraphOutputNodes(const NodePtr &node, std::vector<std::string> &subgraph_names,
+                            std::vector<NodePtr> &output_node_vec, bool use_cache) {
+  if (use_cache) {
+    for (const auto &subgraph_name : subgraph_names) {
+      output_node_vec.emplace_back(subgraph_netoutput_[subgraph_name]);
+    }
+  } else {
+    output_node_vec = NodeUtils::GetSubgraphOutputNodes(*node.get());
+  }
+}
+
 OutputRWType GetOutputRWTypeByIndex(const NodePtr &node, uint32_t index, bool use_cache = false) {
   auto op_desc = node->GetOpDesc();
   if (op_desc == nullptr) {
@@ -231,15 +240,9 @@ OutputRWType GetOutputRWTypeByIndex(const NodePtr &node, uint32_t index, bool us
   }
   // node with sub graph
   std::vector<NodePtr> output_node_vec;
-  if (use_cache) {
-    for (const auto &subgraph_name : subgraph_names) {
-      output_node_vec.emplace_back(subgraph_netoutput_[subgraph_name]);
-    }
-  } else {
-    output_node_vec = NodeUtils::GetSubgraphOutputNodes(*node.get());
-  }
+  GetSubgraphOutputNodes(node, subgraph_names, output_node_vec, use_cache);
 
-  auto output_rw_type = OutputRWType::kInvalidRWType;
+  auto output_rw_type = OutputRWType::kSoftRead;
   if ((output_node_vec.size() == 1U) && (output_node_vec.at(0U) != nullptr)) {
     // find rw type from map.
     std::unordered_map<std::string, NodeInputOutputRWType>::const_iterator iter =
@@ -257,8 +260,9 @@ OutputRWType GetOutputRWTypeByIndex(const NodePtr &node, uint32_t index, bool us
       return OutputRWType::kInvalidRWType;
     }
     output_rw_type = index_2_output_rw_type->second;
-  } else {
-    output_rw_type = OutputRWType::kSoftRead;
+  }
+  if (output_rw_type == OutputRWType::kWriteable) {
+    return output_rw_type;
   }
   // check peer input
   auto out_data_anchor = node->GetOutDataAnchor(index);
@@ -277,9 +281,16 @@ InputRWType GetSingleNodeInputRWTypeByIndex(const NodePtr &node, uint32_t index)
   if (op_desc == nullptr) {
     return InputRWType::kInvalidRWType;
   }
-  const auto &op_type = op_desc->GetType();
-  if (op_type == HCOMALLREDUCE || op_type == HCOMALLGATHER || op_type == HCOMREDUCESCATTER || op_type == HCOMREDUCE) {
+  bool is_mutable_input = false;
+  (void)AttrUtils::GetBool(op_desc, kModifyInput, is_mutable_input);
+  if (is_mutable_input) {
     return InputRWType::kScopeWriteable;
+  }
+  // SGAT插入的phonyconcat没有遵循IR定义，强行将concat的输入输出names指定为一致的，用于表达输入输出共内存。
+  // 实际上该算子不是写算子。且该算子输入要求内存连续，这里需要单独判断，否则按照写算子插入identity后会导致
+  // 内存分配时校验内存连续失败
+  if (op_desc->GetType() == PHONYCONCAT || op_desc->GetType() == PHONYSPLIT) {
+    return InputRWType::kReadOnly;
   }
   // check if it is ref input
   const auto iter = refs_input_2_output_.find(op_desc->GetName());
@@ -289,6 +300,7 @@ InputRWType GetSingleNodeInputRWTypeByIndex(const NodePtr &node, uint32_t index)
     }
   }
   // check if it is ref switch
+  const auto &op_type = op_desc->GetType();
   std::string type;
   if ((index == 0U) && (op_type == FRAMEWORK_OP_TYPE) &&
       (AttrUtils::GetStr(op_desc, ATTR_NAME_FRAMEWORK_ORIGINAL_TYPE, type)) && (type == REFSWITCH)) {
@@ -310,8 +322,8 @@ InputRWType GetInputRWTypeByIndex(const NodePtr &node, uint32_t index, bool use_
   int64_t special_input_size = 0;
   // When input has attribute ATTR_NAME_SPECIAL_INPUT_SIZE, the input will be allocated with twice memory. So the input
   // rw type need to be modified to scope writeable for memory isolation.
-  if (input_desc != nullptr && AttrUtils::GetInt(input_desc, ATTR_NAME_SPECIAL_INPUT_SIZE, special_input_size)
-      && (special_input_size > 0)) {
+  if (input_desc != nullptr && AttrUtils::GetInt(input_desc, ATTR_NAME_SPECIAL_INPUT_SIZE, special_input_size) &&
+      (special_input_size > 0)) {
     return InputRWType::kScopeWriteable;
   }
   std::vector<std::string> subgraph_names = op_desc->GetSubgraphInstanceNames();
@@ -489,8 +501,9 @@ Status MarkRWTypeForSubgraphOutput(const ComputeGraphPtr &sub_graph, const NodeP
                pre_node->GetType().c_str(), node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
-      GELOGI("InsertNode %s between %s and %s successfully.", identity_node->GetName().c_str(),
-             pre_node->GetName().c_str(), node->GetName().c_str());
+      GELOGI("InsertNode %s between %s:%d and %s:%d successfully.", identity_node->GetName().c_str(),
+             pre_node->GetName().c_str(), pre_out_anchor->GetIdx(),
+             node->GetName().c_str(), in_data_anchor->GetIdx());
       pre_output_rw_type = OutputRWType::kSoftRead;
     }
     output_rw_type_map.emplace(std::make_pair(in_data_anchor->GetIdx(), pre_output_rw_type));
@@ -607,8 +620,9 @@ bool CheckIdentityIsNearSubgraph(const NodePtr &node) {
 }
 enum class ConflictResult { DO_NOTHING, WRONG_GRAPH, INSERT_IDENTITY };
 vector<std::vector<ConflictResult>> output_2_input_rwtype = {
-    {ConflictResult::DO_NOTHING, ConflictResult::WRONG_GRAPH, ConflictResult::INSERT_IDENTITY},
-    {ConflictResult::DO_NOTHING, ConflictResult::WRONG_GRAPH, ConflictResult::DO_NOTHING},
+    {ConflictResult::DO_NOTHING, ConflictResult::INSERT_IDENTITY, ConflictResult::INSERT_IDENTITY},
+    {ConflictResult::DO_NOTHING, ConflictResult::DO_NOTHING, ConflictResult::INSERT_IDENTITY},
+    {ConflictResult::DO_NOTHING, ConflictResult::DO_NOTHING, ConflictResult::DO_NOTHING},
     {ConflictResult::DO_NOTHING, ConflictResult::DO_NOTHING, ConflictResult::INSERT_IDENTITY}};
 ConflictResult GetConflictResultBetweenNode(const OutputRWType output_rw_type, const InputRWType input_rw_type) {
   if (output_rw_type == OutputRWType::kInvalidRWType || input_rw_type == InputRWType::kInvalidRWType) {
@@ -616,6 +630,7 @@ ConflictResult GetConflictResultBetweenNode(const OutputRWType output_rw_type, c
   }
   auto n = static_cast<int32_t>(output_rw_type);
   auto m = static_cast<int32_t>(input_rw_type);
+
   // no need to check index or container, because container and index is all defined.
   return output_2_input_rwtype[n][m];
 }
@@ -762,6 +777,35 @@ Status SplitIdentity(const NodePtr &node) {
   return SUCCESS;
 }
 
+bool IsLastLinkCanSkipIdentity(const NodePtr &node, InputRWType rw_type, NodePtr &last_node) {
+  if (last_node == nullptr) {
+    last_node = node;
+  }
+  // if in anchor in different node, can't skip
+  if (last_node != node) {
+    return false;
+  }
+  // if in anchor rw type is not scope write, can't skip
+  if (rw_type != InputRWType::kScopeWriteable) {
+    return false;
+  }
+  return true;
+}
+
+bool NeedCheckSkipIdentiy(OutputRWType type) {
+  return type == OutputRWType::kReadOnly ? true : false;
+}
+
+Status CreateIdentityAndInsertBefore(const NodePtr &dst, const InDataAnchorPtr &dst_anchor, const NodePtr &src,
+                                     const OutDataAnchorPtr &src_anchor) {
+  auto identity_op = CreateIdentityOpDesc(src, src_anchor->GetIdx());
+  GE_CHECK_NOTNULL(identity_op);
+  GE_ASSERT_NOTNULL(GraphUtils::InsertNodeBefore(dst_anchor, identity_op, kIdentityAnchorIndex, kIdentityAnchorIndex));
+  GELOGI("Insert Identity %s between %s:%d and %s:%d to handle memory conflict.", identity_op->GetName().c_str(),
+         src->GetName().c_str(), src_anchor->GetIdx(), dst->GetName().c_str(), dst_anchor->GetIdx());
+  return SUCCESS;
+}
+
 Status InsertIdentityAsNeeded(const NodePtr &node) {
   GE_CHECK_NOTNULL(node);
   auto op_desc = node->GetOpDesc();
@@ -771,107 +815,43 @@ Status InsertIdentityAsNeeded(const NodePtr &node) {
   }
   for (const auto &out_data_anchor : node->GetAllOutDataAnchors()) {
     GE_CHECK_NOTNULL(out_data_anchor);
+    NodePtr linked_node = nullptr;
     auto output_rw_type = GetOutputRWTypeByIndex(node, out_data_anchor->GetIdx(), true);
-    for (const auto &peer_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+    // if a node not const, and output anchor connect to all scopewrite anchor in one node,
+    // the last edge skip insert identity
+    bool skip_insert_identity = NeedCheckSkipIdentiy(output_rw_type);
+    auto peer_anchors = out_data_anchor->GetPeerInDataAnchors();
+    for (auto it = peer_anchors.begin(); it < peer_anchors.end(); it++) {
+      auto &peer_in_data_anchor = *it;
       GE_CHECK_NOTNULL(peer_in_data_anchor);
       auto peer_in_node = peer_in_data_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(peer_in_node);
       auto input_rw_type = GetInputRWTypeByIndex(peer_in_node, peer_in_data_anchor->GetIdx(), true);
-      GELOGD("Node %s output rw type is %s, Node %s input rw type is %s", node->GetName().c_str(),
-             OutputRWTypeToSerialString(output_rw_type).c_str(), peer_in_node->GetName().c_str(),
+      GELOGD("Node %s:%d output rw type is %s, Node %s:%d input rw type is %s", node->GetName().c_str(),
+             out_data_anchor->GetIdx(), OutputRWTypeToSerialString(output_rw_type).c_str(),
+             peer_in_node->GetName().c_str(), peer_in_data_anchor->GetIdx(),
              InputRWTypeToSerialString(input_rw_type).c_str());
       auto conflict_result = GetConflictResultBetweenNode(output_rw_type, input_rw_type);
+      if (skip_insert_identity) {
+        skip_insert_identity = IsLastLinkCanSkipIdentity(peer_in_node, input_rw_type, linked_node);
+      }
       switch (conflict_result) {
         case ConflictResult::DO_NOTHING:
         case ConflictResult::WRONG_GRAPH:
           GELOGD("No need insert Identity.");
+          skip_insert_identity = false;  // have other rw type connection, can't skip
           continue;
         case ConflictResult::INSERT_IDENTITY: {
-          auto identity_op = CreateIdentityOpDesc(node, out_data_anchor->GetIdx());
-          GE_CHECK_NOTNULL(identity_op);
-          GE_ASSERT_NOTNULL(GraphUtils::InsertNodeBefore(peer_in_data_anchor, identity_op, kIdentityAnchorIndex,
-                                                         kIdentityAnchorIndex));
-          GELOGI("Insert Identity between %s and %s to handle memory conflict.", node->GetName().c_str(),
-                 peer_in_node->GetName().c_str());
+          if (it == peer_anchors.end() - 1 && skip_insert_identity) {
+            continue;
+          }
+          GE_ASSERT_SUCCESS(CreateIdentityAndInsertBefore(peer_in_node, peer_in_data_anchor, node, out_data_anchor));
           continue;
         }
         default:
           break;
       }
     }
-  }
-  return SUCCESS;
-}
-
-Status HandleAllreduceDuplicateInput(const NodePtr &node) {
-  bool mutable_input_flag = false;
-  (void)AttrUtils::GetBool(node->GetOpDesc(), kModifyInput, mutable_input_flag);
-  if (!mutable_input_flag) {
-    return SUCCESS;
-  }
-  std::set<OutDataAnchorPtr> pre_out_anchor_set;
-  for (const auto &in_data_anchor : node->GetAllInDataAnchors()) {
-    GE_CHECK_NOTNULL(in_data_anchor);
-    auto pre_out_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(pre_out_anchor);
-    if (pre_out_anchor_set.insert(pre_out_anchor).second) {
-      continue;
-    }
-    // need insert identity
-    auto pre_node = pre_out_anchor->GetOwnerNode();
-    GE_CHECK_NOTNULL(pre_node);
-    auto identity_op = CreateIdentityOpDesc(pre_node, pre_out_anchor->GetIdx());
-    GE_CHECK_NOTNULL(identity_op);
-    GE_ASSERT_NOTNULL(GraphUtils::InsertNodeBefore(in_data_anchor,
-                                                   identity_op, kIdentityAnchorIndex, kIdentityAnchorIndex));
-    GELOGI("InsertNode %s between %s and %s successfully because %s has attr _input_mutable.",
-           identity_op->GetName().c_str(), pre_node->GetName().c_str(), node->GetName().c_str(),
-           node->GetName().c_str());
-  }
-  return SUCCESS;
-}
-
-Status HandleFifoRwConflict(const NodePtr &node) {
-  auto op_desc= node->GetOpDesc();
-  GE_CHECK_NOTNULL(op_desc);
-  for (const auto &in_data_anchor : node->GetAllInDataAnchors()) {
-    GE_CHECK_NOTNULL(in_data_anchor);
-    auto input_desc = op_desc->MutableInputDesc(in_data_anchor->GetIdx());
-    int64_t special_input_size = 0;
-    if (input_desc == nullptr ||
-        !(AttrUtils::GetInt(input_desc, ATTR_NAME_SPECIAL_INPUT_SIZE, special_input_size) &&
-          (special_input_size > 0))) {
-      continue;
-    }
-    auto pre_out_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(pre_out_anchor);
-    auto pre_node = pre_out_anchor->GetOwnerNode();
-    GE_CHECK_NOTNULL(pre_node);
-    auto output_rw_type = GetOutputRWTypeByIndex(pre_node, pre_out_anchor->GetIdx());
-    GELOGI("Node %s %dth output rw type is %s, node %s %dth input has attr ATTR_NAME_SPECIAL_INPUT_SIZE and "
-            "the input size is %" PRId64 ".", pre_node->GetName().c_str(), pre_out_anchor->GetIdx(),
-            OutputRWTypeToSerialString(output_rw_type).c_str(), node->GetName().c_str(), in_data_anchor->GetIdx(),
-            special_input_size);
-    // Need to insert identity.
-    if (GetConflictResultBetweenNode(output_rw_type, GetInputRWTypeByIndex(node, in_data_anchor->GetIdx()))
-        == ConflictResult::INSERT_IDENTITY) {
-      auto identity_op = CreateIdentityOpDesc(pre_node, pre_out_anchor->GetIdx());
-      GE_CHECK_NOTNULL(identity_op);
-      GE_ASSERT_NOTNULL(GraphUtils::InsertNodeBefore(in_data_anchor, identity_op, kIdentityAnchorIndex,
-                                                     kIdentityAnchorIndex));
-      GELOGI("Insert Identity between %s and %s to handle memory rw conflict.", pre_node->GetName().c_str(),
-             node->GetName().c_str());
-    }
-  }
-  return SUCCESS;
-}
-
-Status HandleRWConflictWithoutSubgraph(ComputeGraphPtr &compute_graph) {
-  GE_CHECK_NOTNULL(compute_graph);
-  for (const auto &node : compute_graph->GetDirectNode()) {
-    GE_CHECK_NOTNULL(node);
-    GE_ASSERT_SUCCESS(HandleAllreduceDuplicateInput(node));
-    GE_ASSERT_SUCCESS(HandleFifoRwConflict(node));
   }
   return SUCCESS;
 }
@@ -952,10 +932,6 @@ Status GraphOptimize::HandleMemoryRWConflict(ComputeGraphPtr &compute_graph) con
   GE_DUMP(compute_graph, "BeforeHandleMemConflict");
   GE_CHK_STATUS(MarkRefRelations(compute_graph), "Mark ref relations failed for %s", compute_graph->GetName().c_str());
   const auto &sub_graph_vec = compute_graph->GetAllSubgraphs();
-  if (sub_graph_vec.empty()) {
-    // only root graph, to handle allreduce servral input from one output anchor
-    return HandleRWConflictWithoutSubgraph(compute_graph);
-  }
 
   // 1.loop all subgraph, mark rw type from inside to outside
   Status ret = MarkRWTypeForAllSubgraph(sub_graph_vec);

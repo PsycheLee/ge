@@ -31,7 +31,6 @@ using FftsTaskBuilderAdapterPtr = shared_ptr<FftsTaskBuilderAdapter>;
 using FftsTaskBuilderPtr = shared_ptr<FftsTaskBuilder>;
 
 static void DestroyContext(TaskBuilderContext &context) {
-  assert(rtModelDestroy(context.model) == ACL_RT_SUCCESS);
 }
 
 class FFTSTaskBuilderAdapterSTest : public testing::Test {
@@ -247,11 +246,8 @@ class FFTSTaskBuilderAdapterSTest : public testing::Test {
   static TaskBuilderContext CreateContext()
   {
     rtStream_t stream = nullptr;
-    rtModel_t model = nullptr;
 
     assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-    assert(rtModelCreate(&model, 0) == ACL_RT_SUCCESS);
-    assert(rtModelBindStream(model, stream, 0) == ACL_RT_SUCCESS);
 
     TaskBuilderContext context;
     context.dataMemSize = 100;
@@ -259,7 +255,6 @@ class FFTSTaskBuilderAdapterSTest : public testing::Test {
     context.weightMemSize = 200;
     context.weightMemBase = (uint8_t *) (intptr_t) 1100;
     context.weightBufferHost = Buffer(20);
-    context.model = model;
 
     return context;
   }

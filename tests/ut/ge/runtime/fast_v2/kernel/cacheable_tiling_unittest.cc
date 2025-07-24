@@ -193,7 +193,7 @@ TEST_F(CacheableTilingUt, CacheableTiling_Fail_CallTilingFuncFailed) {
                          .NodeIoNum(2UL, 1UL)
                          .IrInputNum(2UL)
                          .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
-                         .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data})
+                         .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data, nullptr})
                          .Outputs({nullptr, nullptr, nullptr, nullptr, workspace_sizes_holder.get(),
                                    nullptr, nullptr, nullptr, nullptr, nullptr})
                          .Build();
@@ -242,7 +242,7 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_TilingResultAddedAndFetched) {
                            .NodeIoNum(2UL, 1UL)
                            .IrInputNum(2UL)
                            .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
-                           .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data})
+                           .Inputs({&in_shape1, &in_shape2, &out_shape, nullptr, nullptr, &cacheable_fwk_data, nullptr})
                            .Build();
     ASSERT_EQ(kf_cacheable_tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
     ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -325,15 +325,15 @@ TEST_F(CacheableTilingUt, CacheableTiling_Ok_DataDependentTilingResultAddedAndFe
                                                .data_dependency = 3UL,
                                                .build_tiling_cache_key_func_name = func_name.data()};
   const auto execute_kernel_and_check = [&](KernelRegistry::KernelFunc stub_func) {
-    const TilingFwkData fwk_data = {.tiling_func = reinterpret_cast<void *>(stub_func), .launch_arg = fake_launch_arg};
-    cacheable_fwk_data.fwk_data = fwk_data;
+    cacheable_fwk_data.fwk_data.tiling_func = reinterpret_cast<void *>(stub_func);
     auto td_output_holder = TilingData::CreateCap(1024UL);
-    auto run_context = KernelRunContextFaker()
-                           .NodeIoNum(2UL, 1UL)
-                           .IrInputNum(2UL)
-                           .KernelIONum(6UL, static_cast<size_t>(TilingExOutputIndex::kNum))
-                           .Inputs({&in_tensor1, &in_tensor2, &out_tensor, nullptr, nullptr, &cacheable_fwk_data})
-                           .Build();
+    auto run_context =
+        KernelRunContextFaker()
+            .NodeIoNum(2UL, 1UL)
+            .IrInputNum(2UL)
+            .KernelIONum(7UL, static_cast<size_t>(TilingExOutputIndex::kNum))
+            .Inputs({&in_tensor1, &in_tensor2, &out_tensor, nullptr, nullptr, &cacheable_fwk_data, nullptr})
+            .Build();
 
     ASSERT_EQ(kf_cacheable_tiling->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
     ASSERT_EQ(kf_cacheable_tiling->run_func(run_context), ge::GRAPH_SUCCESS);
@@ -368,14 +368,13 @@ TEST_F(CacheableTilingUt, CacheableFallibleTiling_ok_TilingFuncSucc) {
       .build_tiling_cache_key_func_name = func_name.data()};
   auto context_holder =
       KernelRunContextFaker()
-          .KernelIONum(1, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
-          .Inputs({&cacheable_fwk_data})
+          .KernelIONum(2, static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kFallibleOutputNum))
+          .Inputs({&cacheable_fwk_data, nullptr})
           .Build();
   auto context = context_holder.GetContext<KernelContext>();
   ASSERT_EQ(kf_cacheable_fallible_tiling->run_func(context), ge::GRAPH_SUCCESS);
-  ASSERT_EQ(
-      *context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)),
-      0U);
+  const auto status = context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus));
+  ASSERT_EQ(*status, 0U);
 }
 
 TEST_F(CacheableTilingUt, TilingAppendDfxInfo_Ok_ArgsExceptionWithTilingCacheEnabled) {

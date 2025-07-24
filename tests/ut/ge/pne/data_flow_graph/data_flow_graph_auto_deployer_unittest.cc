@@ -16,7 +16,7 @@
 #include "graph/ge_local_context.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "dflow/compiler/data_flow_graph/data_flow_graph.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 
 using namespace testing;
 namespace ge {

@@ -10,7 +10,7 @@
 #include "dflow/compiler/data_flow_graph/data_flow_graph_utils.h"
 #include "common/util/mem_utils.h"
 #include "framework/common/types.h"
-#include "graph/flow_graph/data_flow_attr_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 
 namespace ge {
 Status DataFlowGraphUtils::CreateFlowNodeOpDesc(const std::string &op_name, uint32_t input_num, uint32_t output_num,
