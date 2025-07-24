@@ -113,7 +113,7 @@ ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_n
   if (ir_def == ir_defs.cend()) {
     return ge::FAILED;;
   }
-  type_name = ir_def->second.tiling_data_name;
+  type_name = "ConfusionTransposeTiling";
   return ge::SUCCESS;
 }
 

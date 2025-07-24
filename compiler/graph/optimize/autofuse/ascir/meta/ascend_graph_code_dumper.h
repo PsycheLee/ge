@@ -60,14 +60,12 @@ class PythonCodeDumper {
   Status GenerateTensorCode(const NodePtr &node, std::ostream &output_file);
   Status GenerateIrAttrCode(const NodePtr &node, std::ostream &output_file);
   explicit PythonCodeDumper(const std::shared_ptr<NameGenerator> &name_generator = nullptr)
-      : name_generator_(name_generator ? name_generator : ComGraphMakeShared<NameGenerator>()),
-        types_to_ascir_(AscirRegistry::GetInstance().GetAll()) {}
+      : name_generator_(name_generator ? name_generator : ComGraphMakeShared<NameGenerator>()) {}
   std::string node_name_of_python_;
 
  private:
   std::vector<AxisPtr> asis_ptrs;
   std::shared_ptr<NameGenerator> name_generator_;
-  const std::unordered_map<std::string, AscIrDef> &types_to_ascir_;
 };
 
 class PythonCodeDumperFused {
