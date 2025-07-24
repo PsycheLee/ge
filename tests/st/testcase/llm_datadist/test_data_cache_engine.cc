@@ -790,7 +790,7 @@ TEST_F(DataCacheEngineSTest, AllocateOutOfMemory) {
   cache_desc.data_type = ge::DT_INT32;
   cache_desc.placement = 1;
   std::vector<llm::CacheKey> cache_keys;
-  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_DEVICE_OUT_OF_MEMORY);
+  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_OUT_OF_MEMORY);
   llm_data_dist.LLMDataDistFinalize();
 }
 

@@ -190,8 +190,8 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
     auto tensor_addr = mem_pool->AllocShared(static_cast<size_t>(tensor_size));
     if (tensor_addr == nullptr) {
       mem_pool->LogPoolState();
-      GELOGE(ge::LLM_DEVICE_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
-      return ge::LLM_DEVICE_OUT_OF_MEMORY;
+      GELOGE(ge::LLM_OUT_OF_MEMORY, "Failed to allocate memory, size = %ld, index = %u", tensor_size, i);
+      return ge::LLM_OUT_OF_MEMORY;
     }
     (void)cache_tensors.emplace_back(tensor_addr);
     (void)tensor_addresses.emplace_back(reinterpret_cast<uintptr_t>(tensor_addr.get()));

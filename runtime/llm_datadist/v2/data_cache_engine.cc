@@ -239,7 +239,7 @@ ge::Status DataCacheEngine::InitializeDeviceMemoryPool(const std::map<ge::Ascend
   GE_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
   GE_CHK_BOOL_RET_STATUS(
       rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
-      ge::LLM_DEVICE_OUT_OF_MEMORY, "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
+      ge::LLM_OUT_OF_MEMORY, "Failed to allocate memory for memory_pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(npu_mem_pool_->Initialize(npu_pool_memory_, npu_pool_size_),
                     "Failed to initialize memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS(
@@ -320,7 +320,7 @@ ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) co
 
 ge::Status DataCacheEngine::CheckCapacity(size_t size) {
   GE_CHK_BOOL_RET_STATUS(npu_mem_pool_ != nullptr, ge::LLM_FEATURE_NOT_ENABLED, "memory pool is not enabled");
-  auto ret = (npu_mem_pool_->AllocShared(size) != nullptr) ? ge::SUCCESS : ge::LLM_DEVICE_OUT_OF_MEMORY;
+  auto ret = (npu_mem_pool_->AllocShared(size) != nullptr) ? ge::SUCCESS : ge::LLM_OUT_OF_MEMORY;
   GELOGI("check size = %zu, check result = %u", size, ret);
   return ret;
 }

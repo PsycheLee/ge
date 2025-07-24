@@ -75,8 +75,8 @@ TEST_F(DataCacheEngineTest, CacheOps) {
   cache_keys[1].req_id = UINT64_MAX;
   EXPECT_EQ(cache_engine.CheckCapacity(262144), ge::SUCCESS);
   EXPECT_EQ(cache_engine.Allocate(cache_desc, cache_keys, cache), ge::SUCCESS);
-  EXPECT_EQ(cache_engine.CheckCapacity(1), ge::LLM_DEVICE_OUT_OF_MEMORY);
-  EXPECT_EQ(cache_engine.Allocate(cache_desc, {}, cache_2), ge::LLM_DEVICE_OUT_OF_MEMORY);
+  EXPECT_EQ(cache_engine.CheckCapacity(1), ge::LLM_OUT_OF_MEMORY);
+  EXPECT_EQ(cache_engine.Allocate(cache_desc, {}, cache_2), ge::LLM_OUT_OF_MEMORY);
 
   CacheEntry cache_entry;
   EXPECT_TRUE(cache_manager.GetCacheEntry(cache.cache_id, cache_entry));
@@ -1436,7 +1436,7 @@ TEST_F(DataCacheEngineTest, LlmDataDistV2ApiTest) {
   EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::SUCCESS);
 
   cache_desc.shape = {1, 10 * 1024 * 1024};
-  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_DEVICE_OUT_OF_MEMORY);
+  EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_OUT_OF_MEMORY);
 
   llm::CacheKey cache_key{};
   cache_key.prompt_cluster_id = 0;
