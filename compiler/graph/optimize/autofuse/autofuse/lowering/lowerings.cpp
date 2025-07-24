@@ -375,9 +375,12 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
          kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
-  GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
-  GE_WARN_ASSERT(!asc_graph->IsScalarGraph(), "Unsupported scalar AscendC IR graph for kernel box %s",
-                 kernel_box.Name().c_str());
+  GE_WARN_ASSERT(asc_graph != nullptr,
+                 "Fall back lowering for node scope: %s. As Realize AscendC IR graph for kernel box %s failed",
+                 kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
+  GE_WARN_ASSERT(!asc_graph->IsScalarGraph(),
+                 "Fall back lowering for node scope: %s. As unsupported scalar AscendC IR graph for kernel box %s",
+                 kernel_box.DebugString().c_str(), kernel_box.Name().c_str());
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   Operator asc_op;
@@ -388,8 +391,12 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   if (!kernel_box.StreamLabel().empty()) {
     GELOGI("Set stream label %s and priority %s for kernel box %s", kernel_box.StreamLabel().c_str(),
            kernel_box.StreamPriority().c_str(), kernel_box.Name().c_str());
-    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_LABEL, kernel_box.StreamLabel()));
-    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_PRIORITY, kernel_box.StreamPriority()));
+    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_LABEL, kernel_box.StreamLabel()),
+                   "Fall back lowering for node scope: %s. As failed to set USER_STREAM_LABEL.",
+                   kernel_box.DebugString().c_str());
+    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_PRIORITY, kernel_box.StreamPriority()),
+                   "Fall back lowering for node scope: %s. As failed to set USER_STREAM_PRIORITY.",
+                   kernel_box.DebugString().c_str());
   }
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
@@ -413,7 +420,9 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
 
-  GE_WARN_ASSERT_GRAPH_SUCCESS(AssembleConcreteEdges(kernel_box, *fuse_attrs, origin_inputs));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(AssembleConcreteEdges(kernel_box, *fuse_attrs, origin_inputs),
+                               "Fall back lowering for node scope: %s. As failed to assemble concrete edges.",
+                               kernel_box.DebugString().c_str());
 
   return asc_desc;
 }
@@ -461,20 +470,20 @@ std::set<std::string> ReadListStrEnv(const char *env_name, const char sep = ',')
 bool IsNodeShouldLowering(const NodePtr &node) {
   std::string super_kernel_scope;
   if (AttrUtils::GetStr(node->GetOpDesc(), "_super_kernel_scope", super_kernel_scope)) {
-    GELOGI("Skip lowering node %s because it is in super kernel scope %s", node->GetName().c_str(),
+    GELOGI("Skip lowering node %s, because it is in super kernel scope %s", node->GetName().c_str(),
            super_kernel_scope.c_str());
     return false;
   }
   bool disable_autofuse_scope;
   if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
       && disable_autofuse_scope) {
-    GELOGI("Skip lowering node %s because it is in disable autofuse scope", node->GetName().c_str());
+    GELOGI("Skip lowering node %s, because it is in disable autofuse scope", node->GetName().c_str());
     return false;
   }
 
   const static std::set<std::string> kManulSkipLoweringNodes = ReadListStrEnv("EXPERIMENTAL_SKIP_LOWERING_NODES");
   if (kManulSkipLoweringNodes.count(node->GetName()) > 0U) {
-    GELOGI("Skip lowering node %s because it is in skip lowering nodes list", node->GetName().c_str());
+    GELOGI("Skip lowering node %s, because it is in skip lowering nodes list", node->GetName().c_str());
     return false;
   }
 
@@ -492,7 +501,7 @@ bool IsNodeShouldLowering(const NodePtr &node) {
     return false;
   }
   if (!CheckIrSpec(node->GetOpDesc())) {
-    GELOGW("Skip lowering node %s, because check IR compatibility fail", node->GetName().c_str());
+    GELOGW("Skip lowering node %s, because failed to check IR compatibility.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -661,8 +670,9 @@ graphStatus FusedSubgraphLoopToAscBackendOp(
       std::vector<const OutDataAnchor *> inputs;
       auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs, counter);
       if (op_desc == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
-        GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
-               loop::BufferName(target_buffer).c_str());
+        GELOGW("Fall back lowering for node scope: %s. As failed to build AscendC IR node,"
+               "we need to drop kernel box %s for buffer %s", kernel_box.DebugString().c_str(),
+               kernel_box.Name().c_str(), loop::BufferName(target_buffer).c_str());
         continue;
       }
       auto asc_node = graph->InsertNode(expect_position, op_desc);
@@ -776,23 +786,21 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
       maybe_lifting.push_back(node);
       GELOGD("Maybe lifting %s of node %s", node->GetName().c_str(), origin_output->GetOwnerNode()->GetName().c_str());
       if (maybe_lifting.size() == origin_output->GetOwnerNode()->GetAllOutDataAnchorsSize()) {
-        GELOGI("Lift AscBackend nodes %s as num fused nodes %zu < %zu [%s]",
+        GELOGI("Lift AscBackend nodes %s, node list is %s, as: Num fused nodes %zu < %zu.",
                loop::StrJoin(maybe_lifting, [](const NodePtr &n) { return n->GetName(); }).c_str(),
-               fuse_attrs->GetOriginNodes().size(), kMinComputeNodes,
                loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const Node *n) {
                  return n->GetType() + "(" + n->GetName() + ")";
-               }).c_str());
+               }).c_str(), fuse_attrs->GetOriginNodes().size(), kMinComputeNodes);
         GE_ASSERT_GRAPH_SUCCESS(LiftingAscBackendOps(maybe_lifting));
         maybe_lifting.clear();
       }
       continue;
     }
 
-    GELOGI("Lift AscBackend node %s as num fused nodes %zu < %zu [%s]", node->GetName().c_str(),
-           fuse_attrs->GetOriginNodes().size(), kMinComputeNodes,
+    GELOGI("Lift AscBackend node %s, node list is %s, as: Num fused nodes %zu < %zu.", node->GetName().c_str(),
            loop::StrJoin(fuse_attrs->GetOriginNodes(), [](const Node *n) {
              return n->GetType() + "(" + n->GetName() + ")";
-           }).c_str());
+           }).c_str(), fuse_attrs->GetOriginNodes().size(), kMinComputeNodes);
     GE_ASSERT_GRAPH_SUCCESS(LiftingAscBackendOp(node));
   }
   return GRAPH_SUCCESS;
@@ -820,7 +828,7 @@ graphStatus LoweringManager::LowerImpl(const NodePtr &node) {
   auto op_type = node->GetType();
   auto iter = lowerings_.find(op_type);
   if (iter == lowerings_.end()) {
-    GELOGD("No lowering registered for op %s", op_type.c_str());
+    GELOGD("Skip lowering node %s, because No lowering registered for op %s", node->GetName().c_str(), op_type.c_str());
     return FallbackLowering(node);
   }
   return iter->second(node);
@@ -833,22 +841,24 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
-      GELOGI("Fallback lowering for node %s, type %s", node->GetName().c_str(), node->GetType().c_str());
+      GELOGI("Fallback lowering for node %s, type %s, as: This node should not lowering,"
+             "or not register lowering func, or failed to imply lowering",
+             node->GetName().c_str(), node->GetType().c_str());
       (void)FallbackLowering(node);
       continue;
     }
     std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
     // Fallback just like realize all output kernel box persistent if any kernel box is invalid
     if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
-      GELOGI("Fallback lowering for node %s, type %s as has external kernel box", node->GetName().c_str(),
-             node->GetType().c_str());
+      GELOGI("Fallback lowering for node %s, type %s, as: This node has external kernel box",
+             node->GetName().c_str(), node->GetType().c_str());
       FallbackLowering(node);  // Run origin ascend ir kernel
       continue;
     }
 
     if (!IsAllKernelBoxIsSupport(kernel_boxes)) {
-      GELOGI("Fallback lowering for node %s, type %s as has dtype unsupported kernel box", node->GetName().c_str(),
-             node->GetType().c_str());
+      GELOGI("Fallback lowering for node %s, type %s, as: kernel box has unsupported dtype.",
+             node->GetName().c_str(), node->GetType().c_str());
       FallbackLowering(node);
       continue;
     }
@@ -856,14 +866,16 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
       GELOGI("Try re-lowering for node %s, type %s after realize inputs as kernel box is oversize",
              node->GetName().c_str(), node->GetType().c_str());
       if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
-        GELOGI("Fallback lowering for node %s, type %s as lowered failed after realize inputs", node->GetName().c_str(),
-               node->GetType().c_str());
+        GELOGI("Fallback lowering for node %s, type %s,"
+               "as: Kernel box is oversize, we failed to lowering after realize its inputs",
+               node->GetName().c_str(), node->GetType().c_str());
         (void)FallbackLowering(node);
         continue;
       }
       kernel_boxes = GetNodeKernelBoxes(node);
       if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
-        GELOGI("Fallback lowering for node %s, type %s as kernel box oversize after realize inputs",
+        GELOGI("Fallback lowering for node %s, type %s,"
+               "as: Kernel box is still oversize, after realize its inputs and re-lowering this node",
                node->GetName().c_str(), node->GetType().c_str());
         (void)FallbackLowering(node);
         continue;
