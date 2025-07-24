@@ -37,6 +37,7 @@ using namespace ge::ops;
 
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
+constexpr int64_t kInvalidNodeId = -1;
 struct ExpressionStaticCheckEq {
   // cooncat子图表达式可能不一致, 依赖guard
   bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
@@ -592,6 +593,125 @@ static bool IsNotLoopAxis(ascir::ImplGraph& impl_graph, int64_t axis, std::vecto
   }
   return true;
 }
+
+Status GetDirectFatherNode(const ge::AscGraph &impl_graph, std::map<int64_t, int64_t> &dir_father_nodes) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    GE_CHECK_NOTNULL(node->GetOpDesc());
+    for (const auto &out_node : node->GetOutAllNodes()) {
+      GE_CHECK_NOTNULL(out_node);
+      GE_CHECK_NOTNULL(out_node->GetOpDesc());
+      // 若输出节点为store或output，则认为其父节点即自己，否则所有节点的公共父节点都会搜索到store->output节点，保证并查集能够搜索到两个节点的公共计算节点。
+      if (ge::ops::IsOps<Store>(out_node) || ge::ops::IsOps<Output>(out_node)) {
+        dir_father_nodes.insert(std::make_pair(node->GetOpDesc()->GetId(), node->GetOpDesc()->GetId()));
+        continue;
+      }
+      dir_father_nodes.insert(std::make_pair(node->GetOpDesc()->GetId(), out_node->GetOpDesc()->GetId()));
+    }
+  }
+  return ge::SUCCESS;
+}
+
+int64_t FindRoot(std::map<int64_t, int64_t> &dir_father_nodes, const int64_t node_id) {
+  if (node_id == dir_father_nodes[node_id]) {
+    return node_id;
+  }
+  return dir_father_nodes[node_id] = FindRoot(dir_father_nodes, dir_father_nodes[node_id]);
+}
+
+bool HasSameComputeNode(std::map<int64_t, int64_t> &dir_father_nodes, int64_t node0_id, int64_t node1_id) {
+  node0_id = FindRoot(dir_father_nodes, node0_id);
+  node1_id = FindRoot(dir_father_nodes, node1_id);
+  return node0_id == node1_id;
+}
+
+Status GetMapFromQueId2LoadId(const ge::AscGraph &impl_graph,
+                              std::map<int64_t, vector<int64_t>> &loads_with_same_queid) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    GE_CHECK_NOTNULL(node->GetOpDesc());
+    if (!ge::ops::IsOps<Load>(node)) {
+      continue;
+    }
+    if (loads_with_same_queid.find(node->outputs[0].attr.que.id) != loads_with_same_queid.end()) {
+      loads_with_same_queid[node->outputs[0].attr.que.id].emplace_back(node->GetOpDesc()->GetId());
+      continue;
+    }
+    vector<int64_t> temp_load_ids = {node->GetOpDesc()->GetId()};
+    loads_with_same_queid.insert(std::make_pair(node->outputs[0].attr.que.id, temp_load_ids));
+  }
+  return ge::SUCCESS;
+}
+
+Status SearchNodesNeedForward(const ge::AscGraph &impl_graph, std::map<int64_t, int64_t> &need_forward_nodes_id,
+  int64_t &first_load_id) {
+  std::map<int64_t, int64_t> dir_father_nodes; // 以节点id形式存储所有节点的直接父节点
+  GE_ASSERT_SUCCESS(GetDirectFatherNode(impl_graph, dir_father_nodes));
+  constexpr size_t load_thresh = 2UL; // 能够参与调序的load节点个数阈值
+  size_t num_of_load_need_adjust = 0UL; // 用于记录需要调序的load节点个数，判断是否达到阈值
+  size_t index_data_and_load = 0UL;
+  std::map<int64_t, vector<int64_t>> loads_with_same_queid; // 获取TQue的共复用情况
+  GE_ASSERT_SUCCESS(GetMapFromQueId2LoadId(impl_graph, loads_with_same_queid));
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    GE_CHECK_NOTNULL(node->GetOpDesc());
+    if (num_of_load_need_adjust >= load_thresh) {
+      GELOGD("The num of loads need to be brought forward is %zu, which reaches threshold %zu.",
+             num_of_load_need_adjust, load_thresh);
+      break;
+    }
+    if (first_load_id == kInvalidNodeId && ge::ops::IsOps<Load>(node)) {
+      first_load_id = node->GetOpDesc()->GetId();
+      num_of_load_need_adjust++;
+      continue;
+    }
+    // 记录需要调序的data和load节点：1. 非首load 2. 未被共复用 3. 和首load有公共计算节点
+    if (first_load_id != kInvalidNodeId && ge::ops::IsOps<Load>(node) && node->GetOpDesc()->GetId() > first_load_id &&
+        loads_with_same_queid[node->outputs[0].attr.que.id].size() == 1UL &&
+        HasSameComputeNode(dir_father_nodes, node->GetOpDesc()->GetId(), first_load_id)) {
+      for (const auto &in_node : node->GetInAllNodes()) {
+        GE_CHECK_NOTNULL(in_node);
+        GE_CHECK_NOTNULL(in_node->GetOpDesc());
+        if (ge::ops::IsOps<Data>(in_node) && in_node->GetOpDesc()->GetId() > first_load_id) {
+          GELOGD("Data node %s is after first load, needs to be advanced.", in_node->GetNamePtr());
+          need_forward_nodes_id.insert(std::make_pair(in_node->GetOpDesc()->GetId(), index_data_and_load++));
+        }
+      }
+      GELOGD("Node %s needs to be advanced.", node->GetNamePtr());
+      need_forward_nodes_id.insert(std::make_pair(node->GetOpDesc()->GetId(), index_data_and_load++));
+      num_of_load_need_adjust++;
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, int64_t> &need_forward_nodes_id,
+  const int64_t &first_load_id) {
+  const size_t need_forward_nodes_num = need_forward_nodes_id.size();
+  if (need_forward_nodes_num <= 0UL || first_load_id == kInvalidNodeId) {
+    return ge::SUCCESS;
+  }
+  int64_t start_index_other_nodes = first_load_id + static_cast<int64_t>(need_forward_nodes_num) + 1;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    GE_CHECK_NOTNULL(node->GetOpDesc());
+    if (node->GetOpDesc()->GetId() <= first_load_id) {
+      continue;
+    }
+    if (node->GetOpDesc()->GetId() > need_forward_nodes_id.rbegin()->first) {
+      GELOGD("No need to adjust node after node %" PRId64 ".", need_forward_nodes_id.rbegin()->first);
+      break;
+    }
+    if (need_forward_nodes_id.find(node->GetOpDesc()->GetId()) != need_forward_nodes_id.end()) {
+      GELOGD("Move node with id %" PRId64 " and name %s forward.", node->GetOpDesc()->GetId(),
+        node->GetNamePtr());
+      node->GetOpDesc()->SetId(first_load_id + need_forward_nodes_id.at(node->GetOpDesc()->GetId()) + 1);
+      continue;
+    }
+    node->GetOpDesc()->SetId(start_index_other_nodes++);
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
@@ -1014,6 +1134,27 @@ Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph,
   return ge::SUCCESS;
 }
 
+/**
+ * 用于调整load执行顺序，具体步骤如下：
+ * 1. 获取节点之间的连边关系
+ * 2. 按序遍历所有节点，从第二个load开始，先判断其是否存在内存共复用，若存在则跳过；
+ *    若不存在则采用并查集判定其与首load是否具有公共计算节点，若有则前移；若无则不作处理；
+ *    直到达到最大可调序load个数或遍历结束即退出
+ * 3. 对load前移后的图进行reorder
+ * @param impl_graph
+ * @return
+ */
+Status Optimizer::LoadOpSeqAdjust(const ge::AscGraph &impl_graph) {
+  std::map<int64_t, int64_t> need_forward_nodes_id;
+  int64_t first_load_id = kInvalidNodeId;
+  GE_ASSERT_SUCCESS(SearchNodesNeedForward(impl_graph, need_forward_nodes_id, first_load_id));
+  GE_ASSERT_SUCCESS(DoSeqAdjustment(impl_graph, need_forward_nodes_id, first_load_id));
+  const auto &compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  compute_graph->ReorderByNodeId();
+  return ge::SUCCESS;
+}
+
 Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused_scheduled_result) {
   ascir::utils::DumpGraph(hint_graph, "BeforeOptimize");
   fused_scheduled_result.node_idx_to_scheduled_results.resize(1UL);
@@ -1029,6 +1170,7 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused
   }
   GELOGI("AllocBufQue end");
   TryEnableGroupParallel(fused_scheduled_result);
+  ExecSeqAdvancedOfLoad(fused_scheduled_result);
   ascir::utils::DumpScheduleResult(fused_scheduled_result, "AfterOptimize");
   return ge::SUCCESS;
 }
@@ -1105,6 +1247,18 @@ void Optimizer::TryEnableGroupParallel(FusedScheduledResult &fused_scheduled_res
     for (auto &schedule_result : fused_scheduled_result.node_idx_to_scheduled_results.front()) {
       schedule_result.enable_group_parallel =
           schedule_result.schedule_groups.size() > 1UL && schedule_result.var_relations.empty();
+    }
+  }
+}
+
+void Optimizer::ExecSeqAdvancedOfLoad(const FusedScheduledResult &fused_scheduled_result) {
+  for (auto &scheduled_results : fused_scheduled_result.node_idx_to_scheduled_results) {
+    for (auto &schedule_result : scheduled_results) {
+      for (auto &schedule_group : schedule_result.schedule_groups) {
+        for (auto &impl_graph : schedule_group.impl_graphs) {
+          LoadOpSeqAdjust(impl_graph);
+        }
+      }
     }
   }
 }
