@@ -53,6 +53,7 @@ target_include_directories(npu_sched_model_loader PRIVATE
         ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}
         .
         )
 

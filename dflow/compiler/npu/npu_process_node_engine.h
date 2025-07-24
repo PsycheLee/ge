@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 
-#include "inc/framework/pne/process_node_engine.h"
+#include "dflow/inc/data_flow/pne/process_node_engine.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "framework/common/ge_types.h"
 #include "graph/types.h"
-#include "dflow/compiler/npu/npu_process_node_engine_impl.h"
+#include "npu_process_node_engine_impl.h"
 
 namespace ge {
 class NPUProcessNodeEngine : public ProcessNodeEngine {

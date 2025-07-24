@@ -15,7 +15,7 @@
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/ge_log.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/utils/graph_utils.h"

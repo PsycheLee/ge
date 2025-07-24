@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inc/framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {

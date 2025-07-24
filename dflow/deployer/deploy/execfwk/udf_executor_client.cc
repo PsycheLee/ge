@@ -21,7 +21,7 @@
 #include "common/data_flow/event/proxy_event_manager.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "mmpa/mmpa_api.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "proto/udf_def.pb.h"
 #include "deploy/flowrm/tsd_client.h"
 #include "deploy/flowrm/flowgw_client.h"

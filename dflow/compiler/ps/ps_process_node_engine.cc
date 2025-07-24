@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "dflow/compiler/ps/ps_process_node_engine.h"
+#include "ps_process_node_engine.h"
 
 #include "common/debug/ge_log.h"
 #include "common/model/ge_root_model.h"

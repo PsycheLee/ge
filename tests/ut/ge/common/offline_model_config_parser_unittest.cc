@@ -24,7 +24,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
 #include "graph/ge_local_context.h"

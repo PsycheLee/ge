@@ -20,7 +20,7 @@
 #include "common/helper/model_parser_base.h"
 #include "framework/common/types.h"
 #include "dflow/compiler/udf/udf_model.h"
-#include "dflow/inc/data_flow/flow_model_helper.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "exec_runtime/execution_runtime.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/common/helper/om_file_helper.h"

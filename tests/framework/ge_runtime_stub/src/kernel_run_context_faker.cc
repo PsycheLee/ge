@@ -242,10 +242,16 @@ void TilingContextFaker::UpdateInputs() {
   }
   inputs.push_back(compile_info_);         // kInputsCompileInfo
   inputs.push_back(fwk_data_);  // kInputsTilingFunc
+  inputs.push_back(deterministic_);
   base_faker_.Inputs(std::move(inputs));
 }
 TilingContextFaker &TilingContextFaker::TilingFwkData(void* fwk_data) {
   fwk_data_ = fwk_data;
+  UpdateInputs();
+  return *this;
+}
+TilingContextFaker &TilingContextFaker::Deterministic(void* deterministic) {
+  deterministic_ = deterministic;
   UpdateInputs();
   return *this;
 }

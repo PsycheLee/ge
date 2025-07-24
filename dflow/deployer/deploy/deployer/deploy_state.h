@@ -11,7 +11,7 @@
 #define AIR_RUNTIME_HETEROGENEOUS_DEPLOY_DEPLOYER_DEPLOY_STATE_H_
 
 #include <memory>
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "exec_runtime/deploy/deploy_planner.h"
 #include "proto/deployer.pb.h"
 #include "deploy/flowrm/heterogeneous_exchange_deployer.h"

@@ -173,6 +173,7 @@ class TilingContextFaker {
   TilingContextFaker &TilingData(void *tiling_data);
   TilingContextFaker &Workspace(ContinuousVector *workspace);
   TilingContextFaker &TilingFwkData(void* fwk_data);
+  TilingContextFaker &Deterministic(void* deterministic);
 
   KernelRunContextHolder Build() const;
 
@@ -188,6 +189,7 @@ class TilingContextFaker {
   std::vector<void *> outputs_{static_cast<size_t>(kernel::TilingExOutputIndex::kNum)};
   void *fwk_data_ = nullptr;
   void *compile_info_ = nullptr;
+  void *deterministic_ = nullptr;
 };
 }  // namespace gert
 #endif  //AIR_CXX_TESTS_UT_GE_RUNTIME_V2_FAKER_KERNEL_RUN_CONTEXT_FACKER_H_

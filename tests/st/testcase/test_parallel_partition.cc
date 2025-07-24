@@ -25,7 +25,7 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/op_desc_utils.h"
 #include "framework/common/types.h"
-#include "inc/framework/pne/graph_deployment_optimizer.h"
+#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "ge_graph_dsl/graph_dsl.h"

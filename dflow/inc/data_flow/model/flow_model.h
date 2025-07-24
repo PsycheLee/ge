@@ -12,7 +12,7 @@
 
 #include <map>
 #include "graph/compute_graph.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 
 namespace ge {
 struct HcomClusterDesc {

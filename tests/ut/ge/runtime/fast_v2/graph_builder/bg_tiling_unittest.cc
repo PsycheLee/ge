@@ -114,13 +114,13 @@ ComputeGraphPtr BuildTwoInputsGraph(const std::string &node_type) {
   return graph;
 }
 
-NodePtr BuildAtomicNode(const char *json = kStubJson) {
+NodePtr BuildAtomicNode(ge::ComputeGraphPtr& graph, const char *json = kStubJson) {
   DEF_GRAPH(g1) {
     CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("DynamicAtomicAddrClean", "DynamicAtomicAddrClean"));
     CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("DynamicAtomicAddrClean", "DynamicAtomicAddrClean"));
     CHAIN(NODE("data2", "Data")->EDGE(0, 2)->NODE("DynamicAtomicAddrClean", "DynamicAtomicAddrClean"));
   };
-  auto graph = ToComputeGraph(g1);
+  graph = ToComputeGraph(g1);
   auto data0 = graph->FindNode("data0");
   AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
   auto data1 = graph->FindNode("data1");
@@ -205,6 +205,7 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     expect_from.emplace_back(platform);
     // UT中未执行CEM，因此PrepareTilingFwkData还在main图上，需要将校验对象InnerData替换为PrepareTilingFwkData
     expect_from.emplace_back("PrepareTilingFwkData");
+    expect_from.emplace_back("InnerData");
     ASSERT_EQ(FastNodeTopoChecker(tiling_rets[0]).StrictConnectFrom(expect_from), "success");
     auto tiling_parse_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "TilingParse");
     ASSERT_NE(tiling_parse_node, nullptr);
@@ -318,7 +319,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
                                                                   {"Tiling", 1},
                                                                   {"TilingAppendDfxInfo", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 10},
                                                                   {"CalcTensorSizeFromStorage", 1},
@@ -334,7 +335,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect) {
                     {"FindTilingFunc", 1},
                     {"ConstData", 3},
                     {"Data", 1},
-                    {"Const", 4},
+                    {"Const", 5},
                     {"SplitRtStreams", 1},
                     {"GetSpaceRegistry", 1},
                 }),
@@ -372,7 +373,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_KnownWorkspace) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 11},
                                                                   {"TilingAppendWorkspace", 1},
@@ -413,7 +414,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck) {
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 10},
                                                                   {"FallibleTiling", 1},
@@ -460,7 +461,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck2) {
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 10},
                                                                   {"FallibleTiling", 1},
@@ -509,7 +510,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_FallibleTiling_MemCheck3) {
 
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 10},
                                                                   {"FallibleTiling", 1},
@@ -552,7 +553,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"Const", 11},
                                                                   {"TilingAppendWorkspace", 1},
@@ -617,7 +618,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck2) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"Const", 10},
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
@@ -682,7 +683,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck3) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"Const", 10},
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
@@ -745,7 +746,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck4) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"Const", 10},
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
@@ -808,7 +809,7 @@ TEST_F(BgTilingUT, BgTiling_TopoCorrect_MemCheck5) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 4},
                                                                   {"Tiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"Const", 10},
                                                                   {"TilingAppendWorkspace", 1},
                                                                   {"TilingAppendDfxInfo", 1},
@@ -905,7 +906,8 @@ TEST_F(BgTilingUT, BgTiling_Failed_NodeIsNullptr) {
 }
 
 TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
-  auto aac_node = BuildAtomicNode();
+  ge::ComputeGraphPtr graph;
+  auto aac_node = BuildAtomicNode(graph);
   ASSERT_NE(aac_node, nullptr);
 
   auto ws_size = ValueHolder::CreateFeed(0);
@@ -929,7 +931,7 @@ TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
   auto tiling_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "Tiling");
   ASSERT_NE(tiling_node, nullptr);
   ASSERT_EQ(FastNodeTopoChecker(tiling_node)
-                .StrictConnectFrom({ws_size, output_0_size, output_1_size, {"TilingParse"}, {"PrepareTilingFwkData"}}),
+                .StrictConnectFrom({ws_size, output_0_size, output_1_size, {"TilingParse"}, {"PrepareTilingFwkData"}, {"InnerData"}}),
             "success");
   auto tiling_parse_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(exe_graph, "TilingParse");
   ASSERT_NE(tiling_parse_node, nullptr);
@@ -945,7 +947,8 @@ TEST_F(BgTilingUT, BgAtomicTiling_TopoCorrect) {
   ConnectFromInitToMain(find_tiling_func_node, 0, tiling_fwk_data_node, 0);
 }
 TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
-  auto aac_node = BuildAtomicNode();
+  ge::ComputeGraphPtr graph;
+  auto aac_node = BuildAtomicNode(graph);
   ASSERT_NE(aac_node, nullptr);
 
   auto ws_size = ValueHolder::CreateFeed(0);
@@ -997,7 +1000,8 @@ TEST_F(BgTilingUT, BgAtomicTiling_JsonConstCorrect) {
   ASSERT_STREQ(reinterpret_cast<const char *>(type_buf.GetData()), "DynamicAtomicAddrClean");
 }
 TEST_F(BgTilingUT, BgAtomicTiling_Failed_NoCompileJson) {
-  auto aac_node = BuildAtomicNode(nullptr);
+  ge::ComputeGraphPtr graph;
+  auto aac_node = BuildAtomicNode(graph, nullptr);
   ASSERT_NE(aac_node, nullptr);
 
   auto ws_size = ValueHolder::CreateFeed(0);
@@ -1014,7 +1018,8 @@ TEST_F(BgTilingUT, BgAtomicTiling_Failed_NoCompileJson) {
   }
 }
 TEST_F(BgTilingUT, BgAtomicTiling_Failed_InvalidJonsFormat) {
-  auto aac_node = BuildAtomicNode(kStubJsonErrorFormat);
+  ge::ComputeGraphPtr graph;
+  auto aac_node = BuildAtomicNode(graph, kStubJsonErrorFormat);
   ASSERT_NE(aac_node, nullptr);
 
   auto ws_size = ValueHolder::CreateFeed(0);
@@ -1516,7 +1521,7 @@ TEST_F(BgTilingUT, BgFallibleTiling_OutputsCountCorrect) {
   ASSERT_EQ(ExeGraphSummaryChecker(exe_graph).StrictAllNodeTypes({{"Data", 6},
                                                                   {"FallibleTiling", 1},
                                                                   {"TilingParse", 1},
-                                                                  {"InnerData", 1},
+                                                                  {"InnerData", 2},
                                                                   {"SplitRtStreams", 1},
                                                                   {"CalcTensorSizeFromStorage", 1},
                                                                   {"TilingAppendDfxInfo", 1},

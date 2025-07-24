@@ -14,7 +14,7 @@
 #include "mmpa/mmpa_api.h"
 #include "toolchain/plog.h"
 #include "common/debug/log.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "common/data_flow/event/proxy_event_manager.h"
 #include "common/utils/deploy_location.h"
 #include "mmpa/mmpa_api.h"

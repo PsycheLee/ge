@@ -23,7 +23,7 @@
 #include "graph/preprocess/hccl_offline_option_builder.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
-#include "framework/pne/graph_deployment_optimizer.h"
+#include "dflow/inc/data_flow/partition/graph_deployment_optimizer.h"
 #include "graph/utils/op_type_utils.h"
 
 namespace ge {

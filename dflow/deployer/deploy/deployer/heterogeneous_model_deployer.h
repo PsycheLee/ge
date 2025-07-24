@@ -10,7 +10,7 @@
 #ifndef AIR_RUNTIME_HETEROGENEOUS_DEPLOY_DEPLOYER_HETEROGENEOUS_MODEL_DEPLOYER_H_
 #define AIR_RUNTIME_HETEROGENEOUS_DEPLOY_DEPLOYER_HETEROGENEOUS_MODEL_DEPLOYER_H_
 
-#include "inc/framework/pne/flow_model.h"
+#include "dflow/inc/data_flow/model/flow_model.h"
 #include "deploy/deployer/deploy_state.h"
 #include "deploy/deployer/deploy_context.h"
 

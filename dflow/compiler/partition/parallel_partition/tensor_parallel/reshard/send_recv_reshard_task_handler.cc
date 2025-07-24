@@ -13,7 +13,7 @@
 #include "common/plugin/ge_util.h"
 #include "framework/common/debug/log.h"
 #include "framework/common/types.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/debug/ge_attr_define.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "graph/utils/graph_utils.h"

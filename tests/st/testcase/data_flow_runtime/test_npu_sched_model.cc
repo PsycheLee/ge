@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include <gtest/gtest.h>
-#include "framework/heterogeneous/npu_sched_model.h"
+#include "dflow/inc/data_flow/deploy/npu_sched_model.h"
 #include "runtime/rt.h"
 #include "runtime_stub.h"
 

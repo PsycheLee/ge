@@ -12,7 +12,7 @@
 #include "common/util/mem_utils.h"
 #include "external/graph/operator_factory.h"
 #include "framework/common/debug/log.h"
-#include "framework/pne/pne_model.h"
+#include "dflow/inc/data_flow/model/pne_model.h"
 #include "graph/compute_graph.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
