@@ -26,6 +26,7 @@ constexpr int32_t kReduceOpMean = 6;
 constexpr uint8_t kMaxRepeatTimes = 255U;
 constexpr uint64_t kOneBlockSize = 32U;
 constexpr uint64_t kOneRepeatMaxSize = 256U;
+constexpr uint8_t kMaxRepeatStride = 255U;
 
 template <typename T, int reduce_type>
 inline __aicore__ T GetPaddingValue() {
@@ -78,14 +79,29 @@ __aicore__ inline void ReduceInit(const LocalTensor<T> &dst, const uint64_t dim_
     uint64_t repeat_stride_tail = block_stride;
     uint64_t loop_times = (repeat_time + kMaxRepeatTimes - 1) / kMaxRepeatTimes;
     uint64_t loop_times_tail = repeat_time - (loop_times - 1) * kMaxRepeatTimes;
-    for (uint64_t i = 0; i < loop_times; i++) {
-      uint64_t one_repeat_time = (i == loop_times - 1) ? loop_times_tail : kMaxRepeatTimes;
-      Duplicate(dst[i * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num], pad_value, mask,
-                one_repeat_time, block_stride, repeat_stride);
+    if (repeat_stride <= kMaxRepeatStride) {
+      for (uint64_t i = 0; i < loop_times; i++) {
+        uint64_t one_repeat_time = (i == loop_times - 1) ? loop_times_tail : kMaxRepeatTimes;
+        Duplicate(dst[i * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num], pad_value, mask,
+                  one_repeat_time, block_stride, repeat_stride);
+      }
+    } else {
+      for (uint64_t i = 0; i < repeat_time; i++) {
+        Duplicate(dst[i * repeat_stride * align_num + inner_r_align - align_num], pad_value, mask, 1, block_stride,
+                  repeat_stride);
+      }
     }
+    
     if (reminder != 0) {
-      Duplicate(dst[repeat_time * repeat_stride * align_num + inner_r_align - align_num], pad_value, tail_mask,
-                reminder, 1, repeat_stride_tail);
+      if (repeat_stride_tail <= kMaxRepeatStride) {
+        Duplicate(dst[repeat_time * repeat_stride * align_num + inner_r_align - align_num], pad_value, tail_mask,
+                  reminder, 1, repeat_stride_tail);
+      } else {
+        for (uint64_t i = 0; i < reminder; i++) {
+          Duplicate(dst[repeat_time * repeat_stride * align_num + (i + 1) * inner_r_align - align_num], pad_value,
+                    tail_mask, 1, 1, repeat_stride_tail);
+        }
+      }
     }
   }
   if (dim_r_current != dim_r) {

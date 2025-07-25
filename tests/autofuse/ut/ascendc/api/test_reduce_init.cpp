@@ -187,3 +187,65 @@ TEST_P(TestApiReduceInit, Test_reduce_init_min) {
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiReduceInit,
                          ::testing::Values(std::vector<int>{32, 32, 32, 7}, std::vector<int>{300, 32, 32, 7}));
+
+class TestApiReduceInit_RepeatStrideOverLimit : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
+
+TEST_P(TestApiReduceInit_RepeatStrideOverLimit, Test_reduce_init_sum) {
+  // 构造测试输入和预期结果
+  int32_t dim_a = this->GetParam()[0];
+  int32_t dim_r = this->GetParam()[1];
+  int32_t dim_r_current = this->GetParam()[2];
+  int32_t inner_r = this->GetParam()[3];
+  int32_t inner_r_align = (inner_r + 7) / 8 * 8;
+  auto *x = (float *)AscendC::GmAlloc(sizeof(float) * dim_a * dim_r);
+  float expect[dim_a * dim_r];
+
+  for (int i = 0; i < dim_a * (dim_r / inner_r_align); i++) {
+    for (int j = 0; j < inner_r_align; j++) {
+      int32_t index = i * inner_r_align + j;
+      if (j >= inner_r) {
+        expect[index] = 0;
+        x[index] = 1.0f;
+      } else {
+        expect[index] = 1.0f;
+        x[index] = 1.0f;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint64_t dim_a, uint64_t dim_r, uint64_t dim_r_current, uint64_t inner_r, float *x) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf;
+    tpipe.InitBuffer(xbuf, sizeof(float) * dim_a * dim_r);
+
+    auto x_tensor = xbuf.Get<float>();
+
+    GmToUb(x_tensor, x, dim_a * dim_r);
+
+    ReduceInit<float, 2, true>(x_tensor, dim_a, dim_r, dim_r_current, inner_r);
+
+    UbToGm(x, x_tensor, dim_a * dim_r);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, dim_a, dim_r, dim_r_current, inner_r, x);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < dim_a; i++) {
+    for (int j = 0; j < dim_r; j++) {
+      auto diff = (double)(x[i * dim_r + j] - expect[i * dim_r + j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiReduceInit_RepeatStrideOverLimit,
+                         ::testing::Values(std::vector<int>{4, 2136, 2136, 2132}));
