@@ -17,6 +17,7 @@
 #include "graph/debug/ge_attr_define.h"
 #define private public
 #include "optimize.h"
+#include "platform/common/platform_context.h"
 #undef private
 #include "asc_tensor_utils.h"
 #include "ascgraph_info_complete.h"
@@ -34,6 +35,7 @@
 #include "autoschedule/tiling_group.h"
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
+#include "platform/platform_factory.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -7215,4 +7217,19 @@ TEST_F(TestOptimizer, ConcatTailDim_SplitConcat_continuous_small_tail) {
     ++index;
   }
   EXPECT_EQ(groups.size(), 5);
+}
+
+TEST_F(TestOptimizer, platform_reg_test) {
+  ge::AscGraph graph("tmp");
+  auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_NE(platform_v1, nullptr);
+  auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_EQ(platform_v1, platform_v1_new);
+
+  EXPECT_EQ(platform_v1->MergeSubFunctions(graph), ge::SUCCESS);
+  optimize::PlatformContext::GetInstance().current_platform_.name = "defaultv2";
+
+  auto platform_v2 = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_NE(platform_v2, nullptr);
+  EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
 }

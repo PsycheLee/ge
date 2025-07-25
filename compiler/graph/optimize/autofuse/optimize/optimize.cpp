@@ -9,7 +9,6 @@
 
 #include "optimize.h"
 #include <queue>
-#include <optional>
 #include "attr_utils.h"
 
 #include "ascir_ops.h"
@@ -28,6 +27,7 @@
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
+#include "platform/common/platform_context.h"
 #include "util/mem_utils.h"
 
 using namespace ascir;
@@ -714,7 +714,13 @@ Status DoSeqAdjustment(const ge::AscGraph &impl_graph, const std::map<int64_t, i
 }
 }  // namespace
 
-Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
+Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {
+  InitPlatformContext();
+}
+
+void Optimizer::InitPlatformContext() const {
+  PlatformContext::GetInstance().Initialize({"default"});
+}
 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                            ascir::FusedScheduledResult &fused_scheduled_result) {

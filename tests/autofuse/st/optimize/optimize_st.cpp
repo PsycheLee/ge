@@ -16,6 +16,7 @@
 #include "optimize.h"
 #include "autoschedule/autoschedule.h"
 #include "autoschedule/alignment_handler.h"
+#include "platform/common/platform_context.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -34,6 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "schedule_utils.h"
+#include "platform/platform_factory.h"
 
 using namespace std;
 using namespace ge;
@@ -5076,4 +5078,19 @@ TEST_F(OptimizerSt, LoadOpSequenceAdjustCase) {
       EXPECT_EQ(node->GetOpDesc()->GetType(), "Data");
     }
   }
+}
+
+TEST_F(OptimizerSt, platform_reg_test) {
+  ge::AscGraph graph("tmp");
+  auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_NE(platform_v1, nullptr);
+  auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_EQ(platform_v1, platform_v1_new);
+
+  EXPECT_EQ(platform_v1->MergeSubFunctions(graph), ge::SUCCESS);
+  optimize::PlatformContext::GetInstance().current_platform_.name = "defaultv2";
+
+  auto platform_v2 = optimize::PlatformFactory::GetInstance().GetPlatform();
+  EXPECT_NE(platform_v2, nullptr);
+  EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
 }
