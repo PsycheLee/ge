@@ -26,19 +26,13 @@ DvppErrorCode DvppBuilder910B::BuildDvppTask(
 
 DvppErrorCode DvppBuilder910B::GenerateTask(const ge::Node& node,
     ge::RunContext& context, std::vector<domi::TaskDef>& tasks) {
+  (void)context;
   DVPP_ENGINE_LOG_INFO("op %s[%s] run GenerateTask",
                        node.GetName().c_str(), node.GetType().c_str());
-
   // Check input data
   auto op_desc_ptr = node.GetOpDesc();
   DVPP_CHECK_IF_THEN_DO(op_desc_ptr == nullptr,
       DVPP_REPORT_INNER_ERROR("op[%s] op_desc_ptr is nullptr",
-                              node.GetType().c_str());
-      return DvppErrorCode::kInputParamNull);
-
-  DVPP_CHECK_IF_THEN_DO(
-      (context.model == nullptr),
-      DVPP_REPORT_INNER_ERROR("op[%s] run context's model is nullptr",
                               node.GetType().c_str());
       return DvppErrorCode::kInputParamNull);
 
