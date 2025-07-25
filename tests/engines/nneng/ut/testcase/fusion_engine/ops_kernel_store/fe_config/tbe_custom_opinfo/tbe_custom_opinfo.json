@@ -1997,6 +1997,38 @@
             "prefix":""
         }
     },
+    "Transpose":{
+        "dynamicCompileStatic": {
+            "flag": "true"
+        },
+        "dynamicRankSupport": {
+            "flag":"true"
+        },
+        "dynamicShapeSupport": {
+            "flag":"true"
+        },
+        "input0":{
+            "name":"x",
+            "paramType":"required",
+            "dtype":"float16,float,int8,int16,int32,int64,int8,int16,int32,int64,bool,float16,float,int8,int16,int32,int64,int8,int16,int32,int64,bool",
+            "format":"ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND"
+        },
+        "input1":{
+            "name":"perm",
+            "paramType":"required",
+            "dtype":"int32,int32,int32,int32,int32,int32,int32,int32,int32,int32,int32,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64,int64",
+            "format":"ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND"
+        },
+        "needCheckSupport":{
+           "flag":"false"
+       },
+       "output0":{
+            "name":"y",
+            "paramType":"required",
+            "dtype":"float16,float,int8,int16,int32,int64,int8,int16,int32,int64,bool,float16,float,int8,int16,int32,int64,int8,int16,int32,int64,bool",
+            "format":"ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,ND"
+        }
+    },
     "TransposeD":{
         "compute":{
             "cost":"10"
