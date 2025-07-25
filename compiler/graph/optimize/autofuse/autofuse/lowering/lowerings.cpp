@@ -579,6 +579,38 @@ graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<co
   return GRAPH_SUCCESS;
 }
 
+std::string GetConstructDumpGraphName(const NodePtr &node) {
+  std::string node_name = node->GetName();
+  uint32_t pos_size_one = 1U;
+  size_t pos1 = node_name.find('_');
+  if (pos1 == std::string::npos) {
+    return node_name;
+  }
+  size_t pos2 = node_name.find('_', pos1 + pos_size_one);
+  if (pos2 == std::string::npos) {
+    return node_name;
+  }
+  std::string part_node_name = node_name.substr(pos1 + pos_size_one, pos2 - pos1 - pos_size_one);
+  bool is_node_name_from_lowering = false;
+  for (char each_cha : part_node_name) {
+    if (!isdigit(each_cha)) {
+      is_node_name_from_lowering = true;
+      GELOGD("Node name[%s] is generated from lowering.", node_name.c_str());
+      break;
+    }
+  }
+  std::string node_name_fragment;
+  if (is_node_name_from_lowering) {
+    size_t pos3 = node_name.find('_', pos2 + pos_size_one);
+    if (pos3 == std::string::npos) {
+      return node_name;
+    }
+    node_name_fragment = node_name.substr(0, pos3);
+  } else {
+    node_name_fragment = node_name.substr(0, pos2);
+  }
+  return node_name_fragment;
+}
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -587,10 +619,8 @@ graphStatus LoweringManager::Lowering(const NodePtr &node) {
   return Instance().LowerImpl(node);
 }
 
-graphStatus GetOriginToReplaced(const string &name, const Node *const &node, const ComputeGraphPtr &graph,
-                                std::map<const OutDataAnchor *, OutDataAnchorPtr> &origin_to_replaced) {
-  GE_ASSERT_NOTNULL(node);
-  GELOGD("Copy node %s to graph %s", node->GetName().c_str(), name.c_str());
+graphStatus AddDataNodeForConstructGraph(const Node *const &node, const ComputeGraphPtr &graph,
+                                         std::map<const OutDataAnchor *, OutDataAnchorPtr> &origin_to_replaced) {
   for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
     auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
     GE_ASSERT_NOTNULL(origin_input);
@@ -598,11 +628,15 @@ graphStatus GetOriginToReplaced(const string &name, const Node *const &node, con
     if (peer_out == nullptr) {
       continue;
     }
-    auto iter = origin_to_replaced.find(origin_input->GetPeerOutAnchor().get());
+    OutDataAnchorPtr peer_out_anchor = origin_input->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor);
+    NodePtr input_node = peer_out_anchor->GetOwnerNode();
+    GE_CHECK_NOTNULL(input_node);
+    auto iter = origin_to_replaced.find(input_node->GetOutDataAnchor(0).get());
     if (iter == origin_to_replaced.end()) {
       GE_ASSERT_NOTNULL(peer_out->GetOwnerNode());
       GE_ASSERT_NOTNULL(peer_out->GetOwnerNode()->GetOpDesc());
-      GELOGD("Graph %s add data for source %s", name.c_str(), peer_out->GetOwnerNode()->GetName().c_str());
+      GELOGD("Graph %s add data for source %s", node->GetName().c_str(), peer_out->GetOwnerNode()->GetName().c_str());
       const auto op_desc = std::make_shared<OpDesc>(loop::BufferName(peer_out), DATA);
       op_desc->AddOutputDesc(peer_out->GetOwnerNode()->GetOpDesc()->GetOutputDesc(peer_out->GetIdx()));
       NodePtr data = graph->AddNode(op_desc);
@@ -611,14 +645,31 @@ graphStatus GetOriginToReplaced(const string &name, const Node *const &node, con
       origin_to_replaced[peer_out] = data->GetOutDataAnchor(0);
     }
   }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus GetOriginToReplaced(const Node *const &node, const ComputeGraphPtr &graph,
+                                std::map<const OutDataAnchor *, OutDataAnchorPtr> &origin_to_replaced) {
+  GE_ASSERT_NOTNULL(node);
+  GELOGD("Copy node %s to construct compute graph for ascbackend", node->GetName().c_str());
+  GE_ASSERT(AddDataNodeForConstructGraph(node, graph, origin_to_replaced) == GRAPH_SUCCESS);
   const auto copied = graph->AddNode(GraphUtils::CopyOpDesc(node->GetOpDesc()));
   GE_ASSERT_NOTNULL(copied);
+  std::vector<std::string> input_node_names;
   for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
     auto copied_input = copied->GetInDataAnchor(static_cast<int32_t>(i));
     auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
     auto peer_out = origin_input->GetPeerOutAnchor().get();
     if (peer_out != nullptr) {
-      GELOGD("Graph %s add edge from %s to %s", name.c_str(), loop::BufferName(peer_out).c_str(),
+      NodePtr input_node = origin_input->GetPeerOutAnchor()->GetOwnerNode();
+      GE_CHECK_NOTNULL(input_node);
+      if (std::find(input_node_names.begin(), input_node_names.end(),
+                    input_node->GetName()) != input_node_names.end()) {
+        GELOGD("Input node %s is same, skip add edge.", input_node->GetName().c_str());
+        continue;
+      }
+      input_node_names.emplace_back(input_node->GetName());
+      GELOGD("Graph %s add edge from %s to %s", node->GetName().c_str(), loop::BufferName(peer_out).c_str(),
              loop::BufferName(copied_input).c_str());
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_to_replaced[peer_out], copied_input));
     }
@@ -630,19 +681,19 @@ graphStatus GetOriginToReplaced(const string &name, const Node *const &node, con
   return GRAPH_SUCCESS;
 }
 
-ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
+graphStatus LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs, const NodePtr &node) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
   GELOGI("Cut origin compute graph %s for asc graph %s", name.c_str(), attrs.GetAscGraph()->GetName().c_str());
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(name);
   GE_ASSERT_NOTNULL(graph);
   std::map<const OutDataAnchor *, OutDataAnchorPtr> origin_to_replaced;
-  std::set<const ge::Node *> origin_ge_node;
-  for (auto &node : attrs.GetOriginNodes()) {
-    origin_ge_node.insert(node);
-  }
-  for (auto &node : origin_ge_node) {
-    GE_ASSERT(GetOriginToReplaced(name, node, graph, origin_to_replaced) == GRAPH_SUCCESS);
+  std::vector<const ge::Node *> origin_ge_nodes = attrs.GetOriginNodes();
+  std::sort(origin_ge_nodes.begin(), origin_ge_nodes.end(), [](const ge::Node *a, const ge::Node *b) {
+    return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId();
+  });
+  for (auto &node : origin_ge_nodes) {
+    GE_ASSERT(GetOriginToReplaced(node, graph, origin_to_replaced) == GRAPH_SUCCESS);
   }
   for (auto target_buffer : attrs.GetOriginOutputBuffers()) {
     auto iter = origin_to_replaced.find(target_buffer);
@@ -653,8 +704,10 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
     GE_ASSERT_NOTNULL(net_output);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
   }
-  GE_DUMP(graph, "After_reconstruct_graph");
-  return graph;
+  std::string dump_graph_name = GetConstructDumpGraphName(node);
+  AutofuseUtils::DumpGEGraphLevel1(graph, kLoweringDir, dump_graph_name + "_original_graph");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, kLoweringDir, dump_graph_name + "_original_graph");
+  return GRAPH_SUCCESS;
 }
 
 graphStatus FusedSubgraphLoopToAscBackendOp(

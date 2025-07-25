@@ -227,9 +227,8 @@ graphStatus AscIrLowerer::DfxForAscBackendOp(const ComputeGraphPtr &graph) const
     if (fuse_attrs == nullptr) {
       continue;
     }
-    // Reconstruct the original computation graph structure
-    ComputeGraphPtr origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs);
-    GE_ASSERT_NOTNULL(origin_compute_graph, "Failed to reconstruct original compute graph for ascBackend node");
+    // reconstruct the original computer graph for each ascbackend node
+    GE_ASSERT_GRAPH_SUCCESS(LoweringManager::GetFusedOriginComputeGraph(*fuse_attrs, node));
     // set data dump attr for ascbackend node
     GE_ASSERT_SUCCESS(SetDataDumpAttrForAscBackend(node));
   }

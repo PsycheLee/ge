@@ -469,25 +469,11 @@ TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
 
   auto fuse1_attrs = exp1_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse1_attrs, nullptr);
-  auto origin_compute_graph = LoweringManager::GetFusedOriginComputeGraph(*fuse1_attrs);
-  ASSERT_NE(origin_compute_graph, nullptr);
-  EXPECT_EQ(ReadableComputeGraph(origin_compute_graph),
-            R"(ComputeGraph(Abs_0_out0_graph_origin)
-tmp0 = ge.Data(data0_out0, [])
-tmp1 = ge.Abs(Abs_0, [tmp0])
-ge.NetOutput(Abs_0_out0, [tmp1])
-)");
+  ASSERT_EQ(LoweringManager::GetFusedOriginComputeGraph(*fuse1_attrs, exp1_asc), GRAPH_SUCCESS);
 
   auto fuse2_attrs = exp2_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse2_attrs, nullptr);
-  auto origin_compute_graph2 = LoweringManager::GetFusedOriginComputeGraph(*fuse2_attrs);
-  ASSERT_NE(origin_compute_graph2, nullptr);
-  EXPECT_EQ(ReadableComputeGraph(origin_compute_graph2),
-            R"(ComputeGraph(Abs_1_out0_graph_origin)
-tmp0 = ge.Data(autofuse_pointwise_0_Abs_out0, [])
-tmp1 = ge.Abs(Abs_1, [tmp0])
-ge.NetOutput(Abs_1_out0, [tmp1])
-)");
+  ASSERT_EQ(LoweringManager::GetFusedOriginComputeGraph(*fuse2_attrs, exp2_asc), GRAPH_SUCCESS);
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {

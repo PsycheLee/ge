@@ -41,7 +41,7 @@ class LoweringManager {
   static graphStatus FusedLoopToAscBackendOp(const ComputeGraphPtr &graph,
                                              const AscBackendFuseConfig &config = kAscBackendFuseConfig, CounterPtr counter = nullptr);
   static graphStatus LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph);
-  static ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
+  static graphStatus GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs, const NodePtr &node);
 
   [[nodiscard]] bool IsLoweringRegistered(const std::string &op_type) const;
   static void Register(const std::string &op_type, const std::function<graphStatus(const NodePtr &)> &lower);

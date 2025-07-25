@@ -18,6 +18,7 @@
 #include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
+const std::string kLoweringDir = "lowering";
 const std::string kCanFuseDir = "canfuse";
 const std::string kPostProcessDir = "postprocess";
 const std::string kCanFuseOrigin = "CanFuseOrigin";
@@ -103,6 +104,12 @@ class AutofuseUtils {
                               const std::string &suffix);
 
   static void DumpGEGraph(const ge::ComputeGraphPtr &graph, const std::string &module_name, const std::string &suffix);
+
+  static void DumpGEGraphLevel1(const ge::ComputeGraphPtr &graph, const std::string &module_name,
+                                const std::string &suffix);
+
+  static void DumpGraphToOnnxLevel1(const ge::ComputeGraph &compute_graph, const std::string &module_name,
+                                    const std::string &suffix);
 
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);

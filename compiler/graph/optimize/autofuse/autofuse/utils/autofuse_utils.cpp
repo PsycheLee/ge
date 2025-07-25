@@ -94,6 +94,20 @@ bool IsNoNeedDump() {
   return false;
 }
 
+bool IsDumpGeGraphLevel1() {
+  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv(kDumpGEGraph, &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res != EN_OK) {
+    return false;
+  }
+  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
+                                                : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
+  if (dump_level == static_cast<int64_t>(ge::DumpLevel::DUMP_ALL)) {
+    return true;
+  }
+  return false;
+}
+
 std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name) {
   std::stringstream stream_file_name;
   char_t npu_collect_path[MMPA_MAX_PATH] = { '\0' };
@@ -148,6 +162,33 @@ void AutofuseUtils::DumpGEGraph(const ge::ComputeGraphPtr &graph, const std::str
 
   const std::stringstream prefix = GetDumpGraphPrefixAndCreateDir(module_name);
   ge::GraphUtils::DumpGEGrph(graph, prefix.str(), suffix);
+}
+
+void AutofuseUtils::DumpGEGraphLevel1(const ge::ComputeGraphPtr &graph, const std::string &module_name,
+                                      const std::string &suffix) {
+  if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
+    return;
+  }
+  if (!IsDumpGeGraphLevel1()) {
+    return;
+  }
+
+  const std::stringstream prefix = GetDumpGraphPrefixAndCreateDir(module_name);
+  ge::GraphUtils::DumpGEGrph(graph, prefix.str(), suffix);
+}
+
+void AutofuseUtils::DumpGraphToOnnxLevel1(const ge::ComputeGraph &compute_graph, const std::string &module_name,
+                                          const std::string &suffix) {
+  if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
+    return;
+  }
+
+  if (!IsDumpGeGraphLevel1()) {
+    return;
+  }
+
+  const std::stringstream prefix = GetDumpGraphPrefixAndCreateDir(module_name);
+  ge::GraphUtils::DumpGrphToOnnx(compute_graph, prefix.str(), suffix);
 }
 
 int64_t AutofuseUtils::GenUniqueNumber() {

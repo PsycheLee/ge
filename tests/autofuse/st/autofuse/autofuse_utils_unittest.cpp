@@ -448,10 +448,13 @@ TEST_F(AutofuseUtilsTest, DumpGEGraph_ok1) {
   // DUMP_GE_GRAPH = 0或者大于等于4 -> 不需要dump
   setenv(kDumpGEGraph, "0", 1);
   AutofuseUtils::DumpGEGraph(graph, "", "");
+  AutofuseUtils::DumpGEGraphLevel1(graph, "", "");
   setenv(kDumpGEGraph, "4", 1);
   AutofuseUtils::DumpGEGraph(graph, "", "");
+  AutofuseUtils::DumpGEGraphLevel1(graph, "", "");
   // DUMP_GE_GRAPH = 2 -> 可以dump
   setenv(kDumpGEGraph, "2", 1);
+  AutofuseUtils::DumpGEGraphLevel1(graph, "", "");
   const std::string prefix = "tmp1";
   AutofuseUtils::DumpGEGraph(graph, prefix, "test_1");
   system(("rm -rf " + prefix).c_str());
@@ -480,18 +483,22 @@ TEST_F(AutofuseUtilsTest, IsNoNeedDump_ok) {
 
   // 1.不设置DUMP_GE_GRAPH就不dump图，直接返回
   AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, "test", "");
   // 2.设置DUMP_GE_GRAPH=0
   const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
   setenv(kDumpGEGraph, "0", 1);
   AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, "test", "");
   unsetenv(kDumpGEGraph);
   // 3.设置DUMP_GE_GRAPH=4
   setenv(kDumpGEGraph, "4", 1);
   AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, "test", "");
   unsetenv(kDumpGEGraph);
   // 4.设置DUMP_GE_GRAPH=2
   setenv(kDumpGEGraph, "2", 1);
   AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, "test", "");
   system(("rm -rf " + std::string("./test")).c_str());
   unsetenv(kDumpGEGraph);
 }
