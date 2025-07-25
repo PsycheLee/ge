@@ -29,6 +29,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transpose_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transdata_generator.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "graph/operator_factory_impl.h"
 #undef protected
 #undef private
 
@@ -56,12 +57,29 @@ class STEST_FE_TRANSOP_INSERT_COMPLEX : public testing::Test {
     OpsKernelManager::Instance(AI_CORE_NAME).Finalize();
 
     fe_ops_kernel_info_store_ptr_->Initialize(options);
+    RegisterOpCreator("Transpose", {"x", "perm"}, {"y"});
   }
 
   void TearDown()
   {
     fe_ops_kernel_info_store_ptr_->Finalize();
 
+  }
+
+  static void RegisterOpCreator(const std::string &op_type,
+                                const std::vector<std::string> &input_names,
+                                const std::vector<std::string> &output_names) {
+    auto op_creator = [op_type, input_names, output_names](const std::string &name) -> Operator {
+      auto op_desc = make_shared<OpDesc>(name, op_type);
+      for (const auto &tensor_name : input_names) {
+        op_desc->AddInputDesc(tensor_name, {});
+      }
+      for (const auto &tensor_name : output_names) {
+        op_desc->AddOutputDesc(tensor_name, {});
+      }
+      return OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+    };
+    OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator);
   }
 
   shared_ptr<fe::FEOpsKernelInfoStore> fe_ops_kernel_info_store_ptr_;
@@ -702,21 +720,12 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_06) {
     count_node++;
     if (node->GetType() == "TransData") {
       printf("countNode %d...\n", count_node);
-      if (count_node == 2) {
-        ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
-        EXPECT_EQ(shape.GetDimNum(), 4);
-        EXPECT_EQ(shape.GetDim(0), 3);
-        EXPECT_EQ(shape.GetDim(1), 4);
-        EXPECT_EQ(shape.GetDim(2), 1);
-        EXPECT_EQ(shape.GetDim(3), 2);
-      } else {
-        ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
-        EXPECT_EQ(shape.GetDimNum(), 4);
-        EXPECT_EQ(shape.GetDim(0), 1);
-        EXPECT_EQ(shape.GetDim(1), 4);
-        EXPECT_EQ(shape.GetDim(2), 2);
-        EXPECT_EQ(shape.GetDim(3), 3);
-      }
+      ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
+      EXPECT_EQ(shape.GetDimNum(), 4);
+      EXPECT_EQ(shape.GetDim(0), 3);
+      EXPECT_EQ(shape.GetDim(1), 4);
+      EXPECT_EQ(shape.GetDim(2), 1);
+      EXPECT_EQ(shape.GetDim(3), 2);
     }
     if (node->GetType() == "Cast") {
       ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
@@ -750,7 +759,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_06) {
 
     }
   }
-  EXPECT_EQ(count_node, 5);
+  EXPECT_EQ(count_node, 6);
 }
 
 
@@ -1319,7 +1328,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_14) {
       EXPECT_EQ(ge::FORMAT_NCHW, node->GetOpDesc()->GetOutputDescPtr(0)->GetFormat());
 
     }
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
       EXPECT_EQ(shape.GetDimNum(), 4);
       EXPECT_EQ(shape.GetDim(0), 1);
@@ -1363,7 +1372,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_14) {
 
     }
   }
-  EXPECT_EQ(count_node, 6);
+  EXPECT_EQ(count_node, 7);
 }
 
 /*  HWCN(fp16) ->NCHW(fp16) -> NC1HWC0(fp16) ->  NC1HWC0(fp32)
@@ -1413,7 +1422,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_14_1) {
       EXPECT_EQ(ge::FORMAT_NC1HWC0, GetPrimaryFormat(node->GetOpDesc()->GetOutputDescPtr(0)->GetFormat()));
 
     }
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       ge::GeShape shape = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
       EXPECT_EQ(shape.GetDimNum(), 4);
       EXPECT_EQ(shape.GetDim(0), 258);
@@ -1451,7 +1460,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_14_1) {
 
     }
   }
-  EXPECT_EQ(count_node, 5);
+  EXPECT_EQ(count_node, 6);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT_COMPLEX, InsertAllTransop_15) {

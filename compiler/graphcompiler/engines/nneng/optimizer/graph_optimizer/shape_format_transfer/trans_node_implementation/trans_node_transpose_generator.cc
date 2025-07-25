@@ -12,6 +12,8 @@
 #include "common/util/op_info_util.h"
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_manager/trans_node_insertion/trans_node_insertion.h"
+#include "external/graph/operator_factory.h"
+#include "register/graph_optimizer/fusion_common/graph_pass_util.h"
 
 namespace fe {
 namespace {
@@ -77,22 +79,24 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
     return SUCCESS;
   }
 
-  vector<int64_t> attr_order = perm_value_vector[input_iter->second][output_iter->second];
-
-  // 3D format not set permute attr
+  std::vector<int64_t> attr_order = perm_value_vector[input_iter->second][output_iter->second];
+  // 2D format set PERMUTE_ATTR_ORDER
   if (attr_order.size() == NCHW_DIMENSION_NUM) {
     if (!(ge::AttrUtils::SetListInt(op_desc_ptr, ge::PERMUTE_ATTR_ORDER, attr_order))) {
-      FE_LOGW(
-          "Failed to set transpose order for op (name [%s] type [%s]). And the "
-          "input format is [%u].",
-          op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
+      FE_LOGW("Failed to set transpose order for op (name [%s] type [%s]). And the input format is [%u].",
+              op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
     }
   }
   if (!(ge::AttrUtils::SetListInt(op_desc_ptr, PERM, attr_order))) {
-    FE_LOGW(
-        "Failed to set transpose perm for op (name [%s] type [%s]). And the "
-        "input format is [%u].",
-        op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
+    FE_LOGW("Failed to set transpose perm for op (name [%s] type [%s]). And the input format is [%u].",
+            op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), input_format);
+  }
+
+  std::vector<int64_t> permShape(1, attr_order.size());
+  ge::GeShape constInPerm = ge::GeShape(permShape);
+  if (op_desc_ptr->AddInputDesc(PERM, ge::GeTensorDesc(constInPerm, ge::FORMAT_ND, ge::DT_INT64)) != SUCCESS) {
+    FE_LOGD("CreateTransPoseOp: op [TransPose]: add input desc unsuccessful.");
+    return FAILED;
   }
 
   return SUCCESS;
@@ -152,31 +156,30 @@ void TransNodeTransposeGenerator::GetNewShape(ge::OpDescPtr &op_desc_ptr, ge::Fo
 
 Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, const ge::Format &primary_format,
                                                  const int32_t &sub_format, const ge::DataType &dtype) {
-  TransInfoPtr trans_info_ptr = trans_info_ptr_;
   if (trans_info_ptr_->src_out_primary_format == primary_format) {
     FE_LOGD("format %u of %s is equal to format %u of %s.", trans_info_ptr_->src_out_primary_format,
-            trans_info_ptr->src_op_desc->GetName().c_str(), primary_format,
-            trans_info_ptr->dst_op_desc->GetName().c_str());
+            trans_info_ptr_->src_op_desc->GetName().c_str(), primary_format,
+            trans_info_ptr_->dst_op_desc->GetName().c_str());
     return SUCCESS;
   }
   ge::OpDescPtr op_desc_ptr = CreateBasicOpDescForTransNode(TRANSPOSE);
   FE_CHECK_NOTNULL(op_desc_ptr);
 
   FE_LOGD("Create [%s] node between [%s] and [%s] successfully!", TRANSPOSE.c_str(),
-          trans_info_ptr->src_op_desc->GetName().c_str(), trans_info_ptr->dst_op_desc->GetName().c_str());
+          trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str());
 
   ge::GeShape newshape = trans_info_ptr_->src_out_shape;
   ge::Format input_format = static_cast<ge::Format>(
       ge::GetFormatFromSub(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_sub_format));
   if (op_desc_ptr->AddInputDesc(TRANSPOSE_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
-                                                                       trans_info_ptr->src_out_data_type)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccess.");
+                                                                       trans_info_ptr_->src_out_data_type)) != SUCCESS) {
+    FE_LOGD("CreateTransPoseOp: op [TransPose]: add input desc unsuccessful.");
     return FAILED;
   }
 
   ge::Format output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(TRANSPOSE_OUTPUT_NAME, ge::GeTensorDesc(newshape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add output desc unsuccess.");
+    FE_LOGD("CreateTransPoseOp: op [TransPose]: add output desc unsuccessful.");
     return FAILED;
   }
   /* Set required attr perm first */
@@ -209,4 +212,54 @@ Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   return SUCCESS;
 }
 
+Status TransNodeTransposeGenerator::AddNecessaryPeerNodes(ge::ComputeGraph &fused_graph, ge::NodePtr new_node) const {
+  ge::OpDescPtr op_desc_ptr = new_node->GetOpDesc();
+  FE_CHECK_NOTNULL(op_desc_ptr);
+
+  std::vector<int64_t> perm;
+  ge::AttrUtils::GetListInt(op_desc_ptr, PERM, perm);
+  op_desc_ptr->DelAttr(PERM);
+
+  auto permInputDesc = op_desc_ptr->GetInputDesc(kTransposeInputPerm);
+  ge::GeTensorPtr outTensor = nullptr;
+  FE_MAKE_SHARED(outTensor = std::make_shared<ge::GeTensor>(permInputDesc), return FAILED);
+  outTensor->SetData(reinterpret_cast<uint8_t *>(perm.data()), perm.size() * sizeof(int64_t));
+
+  if (ge::OpDescUtils::AddConstOpToAnchor(new_node->GetInDataAnchor(kTransposeInputPerm), outTensor) != SUCCESS) {
+    FE_LOGE("Failed to add perm for transpose %s", new_node->GetName().c_str());
+    return FAILED;
+  }
+
+  return SUCCESS;
+}
+
+Status TransNodeTransposeGenerator::SetTensorDescInfo(ge::OpDescPtr &op_desc_ptr) const {
+  FE_CHECK_NOTNULL(op_desc_ptr);
+  auto input_tensor_0 = op_desc_ptr->MutableInputDesc(0);
+  FE_CHECK_NOTNULL(input_tensor_0);
+  auto input_tensor_1 = op_desc_ptr->MutableInputDesc(1);
+  FE_CHECK_NOTNULL(input_tensor_1);
+
+  input_tensor_0->SetOriginFormat(trans_info_ptr_->src_out_original_format);
+  input_tensor_0->SetOriginShape(trans_info_ptr_->src_out_original_shape);
+  input_tensor_1->SetOriginFormat(static_cast<ge::Format>(ge::GetPrimaryFormat(input_tensor_1->GetFormat())));
+  input_tensor_1->SetOriginShape(input_tensor_1->GetShape());
+
+  bool is_from_const_op = false;
+  (void)ge::AttrUtils::GetBool(trans_info_ptr_->src_op_desc, kIsComeFromConstOp, is_from_const_op);
+  bool is_src_from_const_op = is_from_const_op || trans_info_ptr_->src_op_desc->GetType() == CONSTANT ||
+          trans_info_ptr_->src_op_desc->GetType() == CONSTANTOP;
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kIsComeFromConstOp, is_src_from_const_op);
+  for (auto output_tensor : op_desc_ptr->GetAllOutputsDescPtr()) {
+    output_tensor->SetOriginFormat(trans_info_ptr_->src_out_original_format);
+    output_tensor->SetOriginShape(trans_info_ptr_->src_out_original_shape);
+    if (!is_src_from_const_op) {
+      GraphPassUtil::SetOutputDescAttr(trans_info_ptr_->src_out_tensor_desc_ptr,
+                                       static_cast<int64_t>(trans_info_ptr_->src_anchor->GetIdx()),
+                                       trans_info_ptr_->src_op_desc,
+                                       output_tensor);
+    }
+  }
+  return SUCCESS;
+}
 }  // namespace fe

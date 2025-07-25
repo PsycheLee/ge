@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include "common/fe_utils.h"
+#include "common/graph/fe_graph_utils.h"
 
 namespace fe {
 

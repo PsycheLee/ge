@@ -300,8 +300,6 @@ extern const std::string TRANSDATA;
 
 extern const std::string TRANSDATARNN;
 
-extern const std::string TRANSPOSE;
-
 extern const std::string CAST;
 
 extern const std::string ANN_DATA;

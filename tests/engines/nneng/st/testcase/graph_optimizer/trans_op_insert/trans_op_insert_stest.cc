@@ -29,6 +29,7 @@
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_reshape_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transpose_generator.h"
 #include "graph_optimizer/shape_format_transfer/trans_node_implementation/trans_node_transdata_generator.h"
+#include "graph/operator_factory_impl.h"
 
 #undef protected
 #undef private
@@ -698,7 +699,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_09)
         EXPECT_EQ(input_vec_of_b[3], 2);
       }
     }
-	if (node->GetType() == "TransposeD") {
+	if (node->GetType() == TRANSPOSE) {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
 		printf("InputDescPtr(0).GetFormat() %d...\n", node->GetOpDesc()->GetInputDescPtr(0)->GetFormat());
@@ -747,7 +748,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_09)
       }
     }
   }
-  EXPECT_EQ(count_node, 4);
+  EXPECT_EQ(count_node, 5);
 }
 
 
@@ -820,7 +821,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_09_1)
         EXPECT_EQ(input_vec_of_b[3], 4);
       }
     }
-	if (node->GetType() == "TransposeD") {
+	if (node->GetType() == TRANSPOSE) {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
@@ -889,7 +890,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_09_1)
       }
     }
   }
-  EXPECT_EQ(count_node, 4);
+  EXPECT_EQ(count_node, 5);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransDataNode_10)
@@ -1088,7 +1089,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNodeWithInputConst)
   for (auto node : graph->GetDirectNode()) {
 
     ASSERT_NE(node, nullptr);
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       auto dim_vec = node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims();
       ASSERT_EQ(dim_vec.size(), 4);
       EXPECT_EQ(dim_vec[0], 1);
@@ -1106,7 +1107,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNodeWithInputConst)
     }
     count_node++;
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode)
@@ -1144,7 +1145,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       ge::GeShape shape_check = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
       auto size = shape_check.GetDimNum();
       ASSERT_EQ(size, 4);
@@ -1179,7 +1180,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode)
     }
 
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode2)
@@ -1218,7 +1219,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode2)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       ge::GeShape shape_check = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
       auto size = shape_check.GetDimNum();
       ASSERT_EQ(size, 4);
@@ -1227,7 +1228,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode2)
       EXPECT_EQ(input_vec_of_b[1], 2);
       EXPECT_EQ(input_vec_of_b[2], 3);
       EXPECT_EQ(input_vec_of_b[3], 4);
-      EXPECT_EQ(ge::AttrUtils::HasAttr(node->GetOpDesc(), "perm"), true);
+      EXPECT_EQ(ge::AttrUtils::HasAttr(node->GetOpDesc(), "perm"), false);
       EXPECT_EQ(ge::AttrUtils::HasAttr(node->GetOpDesc(), "order"), true);
     }
     if (node->GetType() == "B") {
@@ -1247,7 +1248,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode2)
 
     }
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 
@@ -1284,7 +1285,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNodeWithInputConst2)
   for (auto node : graph->GetDirectNode()) {
 
     ASSERT_NE(node, nullptr);
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       {
         auto dim_vec = node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims();
         EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetFormat(), ge::FORMAT_NCHW);
@@ -1332,7 +1333,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNodeWithInputConst2)
     }
     count_node++;
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode4)
@@ -1370,7 +1371,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode4)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
@@ -1417,7 +1418,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode4)
     }
 
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode5)
@@ -1456,7 +1457,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode5)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
@@ -1495,7 +1496,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode5)
 
     }
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 
@@ -1535,7 +1536,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode6)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       {
         ge::GeShape shape_check = node->GetOpDesc()->GetInputDescPtr(0)->GetShape();
         auto size = shape_check.GetDimNum();
@@ -1574,7 +1575,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertPermuteNode6)
 
     }
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NCDHW)
@@ -1651,7 +1652,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NCDHW)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -1660,7 +1661,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NCDHW)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 10);
+  EXPECT_EQ(count_node, 13);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NDHWC)
@@ -1737,7 +1738,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NDHWC)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -1746,7 +1747,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_NDHWC)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 10);
+  EXPECT_EQ(count_node, 13);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWCN)
@@ -1823,7 +1824,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWCN)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -1832,7 +1833,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWCN)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 10);
+  EXPECT_EQ(count_node, 13);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWNC)
@@ -1909,7 +1910,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWNC)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -1918,7 +1919,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_DHWNC)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 11);
+  EXPECT_EQ(count_node, 14);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NCDHW)
@@ -1996,7 +1997,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NCDHW)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -2005,7 +2006,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NCDHW)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 11);
+  EXPECT_EQ(count_node, 14);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NDHWC)
@@ -2083,7 +2084,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NDHWC)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -2092,7 +2093,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_NDHWC)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 11);
+  EXPECT_EQ(count_node, 14);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWCN)
@@ -2170,7 +2171,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWCN)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -2179,7 +2180,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWCN)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 11);
+  EXPECT_EQ(count_node, 14);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWNC)
@@ -2257,7 +2258,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWNC)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result[trans_count++]);
       continue;
     }
@@ -2266,7 +2267,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_Squeeze_DHWNC)
       continue;
     }
   }
-  EXPECT_EQ(count_node, 11);
+  EXPECT_EQ(count_node, 14);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_2DTransTo3D)
@@ -2341,14 +2342,14 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertTransposDNode_3DTransTo2D)
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       vector<int64_t> trans_dim_result({1,1,1,5,7});
       EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(0)->GetShape().GetDims(), trans_dim_result);
       continue;
     }
   }
 
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 /* 2D->NCHW->NHWC, reshape type of E is nc*/
@@ -2387,7 +2388,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertReshapeNode) {
   for (auto node : graph->GetDirectNode()) {
     ASSERT_NE(node, nullptr);
     count_node++;
-    if (node->GetType() == "TransposeD") {
+    if (node->GetType() == TRANSPOSE) {
       ge::GeShape shape_check = node->GetOpDesc()->GetOutputDescPtr(0)->GetShape();
       auto size = shape_check.GetDimNum();
       ASSERT_EQ(size, 4);
@@ -2420,7 +2421,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, InsertReshapeNode) {
       }
     }
   }
-  EXPECT_EQ(count_node, 3);
+  EXPECT_EQ(count_node, 4);
 }
 
 TEST_F(STEST_FE_TRANSOP_INSERT, AddReshapeOp_01) {
@@ -3856,8 +3857,8 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case1) {
   tensor_desc2.SetOriginShape(shape2);
 
   ge::OpDescPtr data_op = std::make_shared<ge::OpDesc>("data", "Data");
-  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", "TransposeD");
-  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", "TransposeD");
+  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", TRANSPOSED);
+  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", TRANSPOSED);
   ge::OpDescPtr netout_op = std::make_shared<ge::OpDesc>("nteout", "NetOutput");
 
   data_op->AddOutputDesc(tensor_desc1);
@@ -3867,8 +3868,8 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case1) {
   transpose2_op->AddOutputDesc(tensor_desc1);
   netout_op->AddInputDesc(tensor_desc1);
 
-  vector<int32_t> perm_vec1 = {0,1,3,2,4};
-  vector<int32_t> perm_vec2 = {0,2,3,1,4};
+  vector<int64_t> perm_vec1 = {0,1,3,2,4};
+  vector<int64_t> perm_vec2 = {0,2,3,1,4};
   ge::AttrUtils::SetListInt(transpose1_op, "perm", perm_vec1);
   ge::AttrUtils::SetListInt(transpose2_op, "perm", perm_vec2);
 
@@ -3886,7 +3887,7 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case1) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 4);
   size_t transpose_count = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
-    if (node->GetType() == TRANSPOSE) {
+    if (node->GetType() == TRANSPOSED) {
       transpose_count++;
     }
   }
@@ -3909,8 +3910,8 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case2) {
   tensor_desc2.SetOriginShape(shape2);
 
   ge::OpDescPtr data_op = std::make_shared<ge::OpDesc>("data", "Data");
-  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", "TransposeD");
-  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", "TransposeD");
+  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", TRANSPOSED);
+  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", TRANSPOSED);
   ge::OpDescPtr netout_op = std::make_shared<ge::OpDesc>("nteout", "NetOutput");
 
   data_op->AddOutputDesc(tensor_desc1);
@@ -3920,8 +3921,8 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case2) {
   transpose2_op->AddOutputDesc(tensor_desc1);
   netout_op->AddInputDesc(tensor_desc1);
 
-  vector<int32_t> perm_vec1 = {0,1,3,2,4};
-  vector<int32_t> perm_vec2 = {0,1,3,2,4};
+  vector<int64_t> perm_vec1 = {0,1,3,2,4};
+  vector<int64_t> perm_vec2 = {0,1,3,2,4};
   ge::AttrUtils::SetListInt(transpose1_op, "perm", perm_vec1);
   ge::AttrUtils::SetListInt(transpose2_op, "perm", perm_vec2);
 
@@ -3939,7 +3940,136 @@ TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case2) {
   EXPECT_EQ(graph->GetDirectNodesSize(), 2);
   size_t transpose_count = 0;
   for (const ge::NodePtr &node : graph->GetDirectNode()) {
-    if (node->GetType() == TRANSPOSE) {
+    if (node->GetType() == TRANSPOSED) {
+      transpose_count++;
+    }
+  }
+  EXPECT_EQ(transpose_count, 0);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case3) {
+  vector<int64_t> dims1 = {4,8,1,8,8};
+  vector<int64_t> dims2 = {4,8,8,1,8};
+  ge::GeShape shape1(dims1);
+  ge::GeShape shape2(dims2);
+  ge::GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc1.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc1.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc1.SetOriginShape(shape1);
+
+  ge::GeTensorDesc tensor_desc2(shape2, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc2.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc2.SetOriginShape(shape2);
+
+  ge::OpDescPtr data_op = std::make_shared<ge::OpDesc>("data", "Data");
+  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", TRANSPOSE);
+  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", TRANSPOSE);
+  ge::OpDescPtr netout_op = std::make_shared<ge::OpDesc>("nteout", "NetOutput");
+
+  data_op->AddOutputDesc(tensor_desc1);
+  transpose1_op->AddInputDesc("x", tensor_desc1);
+  transpose1_op->AddOutputDesc(tensor_desc2);
+  transpose2_op->AddInputDesc("x", tensor_desc2);
+  transpose2_op->AddOutputDesc(tensor_desc1);
+  netout_op->AddInputDesc(tensor_desc1);
+
+  ge::GeTensorDesc outTensor1(ge::GeShape({5}), ge::FORMAT_ND, ge::DT_INT32);
+  transpose1_op->AddInputDesc("perm", outTensor1);
+  ge::GeTensorPtr const_out_tenosr1 = nullptr;
+  const_out_tenosr1 = std::make_shared<ge::GeTensor>(outTensor1);
+  vector<int32_t> perm_vec1 = {0,1,3,2,4};
+  const_out_tenosr1->SetData(reinterpret_cast<uint8_t *>(perm_vec1.data()), perm_vec1.size() * sizeof(int32_t));
+  ge::OpDescPtr outOpDesc1 = ge::OpDescUtils::CreateConstOp(const_out_tenosr1);
+
+  ge::GeTensorDesc outTensor2(ge::GeShape({5}), ge::FORMAT_ND, ge::DT_INT32);
+  transpose2_op->AddInputDesc("perm", outTensor2);
+  ge::GeTensorPtr const_out_tenosr2 = nullptr;
+  const_out_tenosr2 = std::make_shared<ge::GeTensor>(outTensor2);
+  vector<int32_t> perm_vec2 = {0,1,3,2,4};
+  const_out_tenosr2->SetData(reinterpret_cast<uint8_t *>(perm_vec2.data()), perm_vec2.size() * sizeof(int32_t));
+  ge::OpDescPtr outOpDesc2 = ge::OpDescUtils::CreateConstOp(const_out_tenosr2);
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ge::NodePtr data_node = graph->AddNode(data_op);
+  ge::NodePtr constNode1 = graph->AddNode(outOpDesc1);
+  ge::NodePtr transpose1_node = graph->AddNode(transpose1_op);
+  ge::NodePtr constNode2 = graph->AddNode(outOpDesc2);
+  ge::NodePtr transpose2_node = graph->AddNode(transpose2_op);
+  ge::NodePtr netout_node = graph->AddNode(netout_op);
+  GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), transpose1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(constNode1->GetOutDataAnchor(0), transpose1_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transpose1_node->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(constNode2->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transpose2_node->GetOutDataAnchor(0), netout_node->GetInDataAnchor(0));
+
+  TransNodeMerging trans_op_merger;
+  EXPECT_EQ(trans_op_merger.MergeAllTransOps(*(graph.get()), {}, false), fe::SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 2);
+  size_t transpose_count = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    if (node->GetType() == TRANSPOSE || node->GetType() == TRANSPOSED) {
+      transpose_count++;
+    }
+  }
+  EXPECT_EQ(transpose_count, 0);
+}
+
+TEST_F(STEST_FE_TRANSOP_INSERT, merge_two_tansposed_case4) {
+  vector<int64_t> dims1 = {4,8,1,8,8};
+  vector<int64_t> dims2 = {4,8,8,1,8};
+  ge::GeShape shape1(dims1);
+  ge::GeShape shape2(dims2);
+  ge::GeTensorDesc tensor_desc1(shape1, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc1.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc1.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc1.SetOriginShape(shape1);
+
+  ge::GeTensorDesc tensor_desc2(shape2, ge::FORMAT_ND, ge::DT_FLOAT);
+  tensor_desc2.SetOriginFormat(ge::FORMAT_ND);
+  tensor_desc2.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc2.SetOriginShape(shape2);
+
+  ge::OpDescPtr data_op = std::make_shared<ge::OpDesc>("data", "Data");
+  ge::OpDescPtr transpose1_op = std::make_shared<ge::OpDesc>("transpose1", TRANSPOSED);
+  ge::OpDescPtr transpose2_op = std::make_shared<ge::OpDesc>("transpose2", TRANSPOSE);
+  ge::OpDescPtr netout_op = std::make_shared<ge::OpDesc>("nteout", "NetOutput");
+
+  data_op->AddOutputDesc(tensor_desc1);
+  transpose1_op->AddInputDesc("x", tensor_desc1);
+  transpose1_op->AddOutputDesc(tensor_desc2);
+  transpose2_op->AddInputDesc("x", tensor_desc2);
+  transpose2_op->AddOutputDesc(tensor_desc1);
+  netout_op->AddInputDesc(tensor_desc1);
+
+  vector<int64_t> perm_vec1 = {0,1,3,2,4};
+  ge::AttrUtils::SetListInt(transpose1_op, "perm", perm_vec1);
+
+  ge::GeTensorDesc outTensor2(ge::GeShape({5}), ge::FORMAT_ND, ge::DT_INT32);
+  transpose2_op->AddInputDesc("perm", outTensor2);
+  ge::GeTensorPtr const_out_tenosr2 = nullptr;
+  const_out_tenosr2 = std::make_shared<ge::GeTensor>(outTensor2);
+  vector<int32_t> perm_vec2 = {0,1,3,2,4};
+  const_out_tenosr2->SetData(reinterpret_cast<uint8_t *>(perm_vec2.data()), perm_vec2.size() * sizeof(int32_t));
+  ge::OpDescPtr outOpDesc2 = ge::OpDescUtils::CreateConstOp(const_out_tenosr2);
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  ge::NodePtr data_node = graph->AddNode(data_op);
+  ge::NodePtr transpose1_node = graph->AddNode(transpose1_op);
+  ge::NodePtr constNode = graph->AddNode(outOpDesc2);
+  ge::NodePtr transpose2_node = graph->AddNode(transpose2_op);
+  ge::NodePtr netout_node = graph->AddNode(netout_op);
+  GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), transpose1_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(transpose1_node->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(0));
+  GraphUtils::AddEdge(constNode->GetOutDataAnchor(0), transpose2_node->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transpose2_node->GetOutDataAnchor(0), netout_node->GetInDataAnchor(0));
+
+  TransNodeMerging trans_op_merger;
+  EXPECT_EQ(trans_op_merger.MergeAllTransOps(*(graph.get()), {}, false), fe::SUCCESS);
+  EXPECT_EQ(graph->GetDirectNodesSize(), 2);
+  size_t transpose_count = 0;
+  for (const ge::NodePtr &node : graph->GetDirectNode()) {
+    if (node->GetType() == TRANSPOSE || node->GetType() == TRANSPOSED) {
       transpose_count++;
     }
   }
