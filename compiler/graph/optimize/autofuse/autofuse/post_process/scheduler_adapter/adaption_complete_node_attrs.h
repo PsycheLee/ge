@@ -16,6 +16,7 @@ namespace ge {
 namespace asc_adapt {
 inline Status UpdateStridesByReapeats(const std::vector<ge::Expression> &repeats,
                                       std::vector<ge::Expression> &strides) {
+  strides.clear();
   ge::Expression temp_stride = kSymbolOne;
   for (size_t i = repeats.size(); i > 0U; --i) {
     if (repeats[i - 1U] == kSymbolOne) {
@@ -48,7 +49,6 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
     GELOGD("peer_out_nodes are all scalar or has load, get tensor info from graph.");
     tensor_attr->axis = axis;
     tensor_attr->repeats = repeats;
-    tensor_attr->strides.clear();
     GE_ASSERT_SUCCESS(UpdateStridesByReapeats(repeats, tensor_attr->strides));
   } else {
     // 获取前驱节点的输出描述符
@@ -115,20 +115,6 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
          node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
-  return SUCCESS;
-}
-
-inline Status CalculateStrides(AscTensorAttr *tensor_attr, const std::vector<size_t>& axis_idx_to_complete) {
-  const auto axis_size = tensor_attr->strides.size();
-  GE_ASSERT_TRUE(axis_size > 0U);
-  tensor_attr->strides[axis_size - 1U] =
-      tensor_attr->strides[axis_size - 1U] == kSymbolZero ? kSymbolOne : tensor_attr->strides[axis_size - 1U];
-  for (size_t i = axis_size - 1U; i > 0U; i--) {
-    tensor_attr->strides[i - 1U] = tensor_attr->strides[i] * tensor_attr->repeats[i];
-  }
-  for (const auto i : axis_idx_to_complete) {
-    tensor_attr->strides[i] = kSymbolZero;
-  }
   return SUCCESS;
 }
 
@@ -585,7 +571,7 @@ inline Status RemoveInvalidAxisOnAscGraph(const ComputeGraphPtr &graph) {
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }
-    if (node->GetType() == kAscBackendType) {
+    if (node->GetType() == kAscBackendType) { // FusedAscBackend里面目前只有concat相关，FusedAscBackend在scheduler展开后做无效轴删除
       GELOGI("before remove invalid axis, AscBackend node(%s), type:%s.", node->GetName().c_str(),
              node->GetType().c_str());
       const auto &op_desc = node->GetOpDesc();

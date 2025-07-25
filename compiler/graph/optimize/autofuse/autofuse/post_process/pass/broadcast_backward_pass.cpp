@@ -457,7 +457,7 @@ Status UpdateComputeNodesAscTensorAttr(std::vector<NodePtr> &bro_nodes, std::vec
     }
     if (pre_bro_node->GetType() != kScalarType) {
       // strides需要重新计算，不可使用前驱节点（Slice场景load不连续，计算节点应为连续)
-      GE_ASSERT_SUCCESS(asc_adapt::CalculateStrides(compute_output_attr, bro_axis_idx));
+      GE_ASSERT_SUCCESS(asc_adapt::UpdateStridesByReapeats(compute_output_attr->repeats, compute_output_attr->strides));
     }
   }
   return SUCCESS;

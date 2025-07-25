@@ -6308,7 +6308,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     const Expression B = graph.CreateSizeVar("B");
     const Expression C = graph.CreateSizeVar("C");
     const Expression D = graph.CreateSizeVar("D");
-    const Expression E = graph.CreateSizeVar("E");
+    const Expression E = graph.CreateSizeVar(1);
 
     auto a = graph.CreateAxis("A", A);
     auto b = graph.CreateAxis("B", B);
@@ -6322,7 +6322,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     x1.y.dtype = DT_FLOAT16;
     *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x1.y.repeats = {ONE, ONE, ONE, D, E};
-    *x1.y.strides = {ZERO, ZERO, ZERO, E, ONE};
+    *x1.y.strides = {ZERO, ZERO, ZERO, E, ZERO};
 
     ge::ascir_op::Load x1Local("x1Local_2");
     x1Local.x = x1.y;
@@ -6330,7 +6330,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     x1Local.y.dtype = DT_FLOAT16;
     *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x1Local.y.repeats = {ONE, B, C, D, E};
-    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ZERO};
 
     ge::ascir_op::Abs abs_empty_tensor("abs_empty_tensor");
     abs_empty_tensor.x = x1Local.y;
@@ -6346,7 +6346,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     x2.y.dtype = DT_FLOAT16;
     *x2.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x2.y.repeats = {ONE, B, ONE, D, E};
-    *x2.y.strides = {B * D * E, D * E, ZERO, E, ONE};
+    *x2.y.strides = {B * D * E, D * E, ZERO, E, ZERO};
 
     ge::ascir_op::Load x2Local("x2Local_4");
     x2Local.x = x2.y;
@@ -6354,7 +6354,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     x2Local.y.dtype = DT_FLOAT16;
     *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x2Local.y.repeats = {ONE, B, C, D, E};
-    *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ZERO};
 
     ge::ascir_op::Add add("add_4");
     add.x1 = abs_empty_tensor.y;
@@ -6381,15 +6381,15 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     bro1.y.dtype = DT_FLOAT16;
     *bro1.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *bro1.y.repeats = {A, B, C, D, E};
-    *bro1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    *bro1.y.strides = {B * C * D * E, C * D * E, D * E, E, ZERO};
 
     ge::ascir_op::Abs abs2("abs_5");
     abs2.x = bro1.y;
     abs2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     abs2.y.dtype = DT_FLOAT16;
-    *abs2.y.axis = {};
-    *abs2.y.repeats = {};
-    *abs2.y.strides = {};
+    *abs2.y.axis =  {a.id, b.id, c.id, d.id, e.id};
+    *abs2.y.repeats = {A, B, C, D, ONE};
+    *abs2.y.strides = {B * C * D, C * D, D, ONE, ZERO};
 
     ge::ascir_op::Store x_out("x_out_5");
     x_out.x = abs2.y;
@@ -6398,7 +6398,7 @@ std::shared_ptr<AscGraph> ThreeScalarTwoSameValueDtypeAscGraph(ge::AscGraph &gra
     x_out.y.dtype = DT_FLOAT16;
     *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *x_out.y.repeats = {A, B, C, D, E};
-    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE}; // 刻意内轴设置为1，构造无效轴不删除场景叠加broadcast后移内轴刷新正确
     auto x_out_node = graph.FindNode("x_out_5");
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
@@ -15774,6 +15774,10 @@ TEST_F(AscBackendPostProcessorTest, PartBroadcastBackward_AscGraph_Ok7) {
   EXPECT_EQ(broadcast_backward_pass.Run(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression D = add_graph1.CreateSizeVar("D");
+  const Expression E = add_graph1.CreateSizeVar("E");
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
     GeTensorDescPtr output_tensor_desc;
     ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
@@ -15788,6 +15792,14 @@ TEST_F(AscBackendPostProcessorTest, PartBroadcastBackward_AscGraph_Ok7) {
       asc_adapt::GetPeerOutNode(node, pre_add_node, 0);
       ASSERT_EQ(pre_add_node->GetType(), "Broadcast");
       ASSERT_EQ(pre_add_node->GetName(), "broadcast_1");
+    } else if (node->GetName() == "abs_5") {
+      GeTensorDescPtr output_tensor_desc;
+      ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+      // 获取数据类型属性
+      auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+      ASSERT_NE(attr, nullptr);
+      std::vector<ge::Expression> expect_strides = {ZERO, D, ZERO, ONE, ZERO};
+      ASSERT_EQ(attr->strides, expect_strides);
     }
   }
   ASSERT_EQ(broadcast_cnt, 3);
