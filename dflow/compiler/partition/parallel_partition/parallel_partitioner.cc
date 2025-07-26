@@ -16,7 +16,6 @@
 #include "common/compile_profiling/ge_trace_wrapper.h"
 #include "common/util/trace_manager/trace_manager.h"
 #include "dflow/compiler/partition/parallel_partition/parallel_pipeline_partitioner.h"
-#include "dflow/compiler/partition/pipeline_partition/pipeline_partitioner.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_partitioner.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
@@ -51,31 +50,9 @@ Status ParallelPartitioner::CloneParallelPartitionAttr(const ComputeGraphPtr &gr
   return SUCCESS;
 }
 
-Status ParallelPartitioner::PipelinePartition(bool &is_pipeline_partitioned) {
+Status ParallelPartitioner::FlowGraphPartition(bool &is_flow_graph_partitioned) {
   std::vector<ComputeGraphPtr> subgraphs = {root_graph_};
   if (IsPartitioned()) {
-    subgraphs = root_graph_->GetAllSubgraphs();
-  }
-  for (const auto &pipeline_subgraph : subgraphs) {
-    GE_CHK_STATUS_RET(DoPipelinePartition(pipeline_subgraph, is_pipeline_partitioned),
-                      "[Call][DoPipelinePartition] failed, graph[%s].", pipeline_subgraph->GetName().c_str());
-    if (is_pp_partitioned_) {
-      // set parallel pipeline stage attribute
-      GE_CHK_STATUS_RET(CloneParallelPartitionAttr(pipeline_subgraph),
-                        "[Call][CloneParallelPartitionAttr] failed, graph[%s].", pipeline_subgraph->GetName().c_str());
-    }
-    if (is_pipeline_partitioned) {
-      // unfold parallel pipeline partition graphs
-      GE_CHK_STATUS_RET(GraphUtils::UnfoldSubgraph(pipeline_subgraph, nullptr),
-                        "[Call][UnfoldGraph] failed, graph[%s].", pipeline_subgraph->GetName().c_str());
-    }
-  }
-  return SUCCESS;
-}
-
-Status ParallelPartitioner::FlowGraphPartition(bool is_pipeline_partitioned, bool &is_flow_graph_partitioned) {
-  std::vector<ComputeGraphPtr> subgraphs = {root_graph_};
-  if (IsPartitioned() || is_pipeline_partitioned) {
     subgraphs = root_graph_->GetAllSubgraphs();
   }
   for (const auto &flow_subgraph : subgraphs) {
@@ -107,15 +84,11 @@ Status ParallelPartitioner::Partition() {
                                  root_graph_->GetName().c_str());
   GE_CHK_STATUS_RET(ret, "[Call][DoParallelPartition] failed, graph[%s]", root_graph_->GetName().c_str());
 
-  // 2.pipeline partition
-  bool is_pipeline_partitioned = false;
-  GE_CHK_STATUS_RET(PipelinePartition(is_pipeline_partitioned), "[Call][PipelinePartition] failed, graph[%s]",
-                    root_graph_->GetName().c_str());
-  // 3.flow graph partition
+  // 2.flow graph partition
   bool is_flow_graph_partitioned = false;
-  GE_CHK_STATUS_RET(FlowGraphPartition(is_pipeline_partitioned, is_flow_graph_partitioned),
+  GE_CHK_STATUS_RET(FlowGraphPartition(is_flow_graph_partitioned),
                     "[Call][FlowGraphPartition] failed, graph[%s]", root_graph_->GetName().c_str());
-  bool is_any_partitioned = IsPartitioned() || is_pipeline_partitioned || is_flow_graph_partitioned;
+  bool is_any_partitioned = IsPartitioned() || is_flow_graph_partitioned;
   if (!is_any_partitioned) {
     GELOGD("Do not need any partition, graph %s.", root_graph_->GetName().c_str());
     return SUCCESS;
@@ -136,19 +109,6 @@ Status ParallelPartitioner::DoParallelPartition() {
   } else {
     GELOGD("Pipeline parallel is not enabled");
   }
-  return SUCCESS;
-}
-
-Status ParallelPartitioner::DoPipelinePartition(const ComputeGraphPtr &root_graph, bool &partitioned) {
-  GE_TRACE_START(GraphPartitionPipeline);
-  TraceOwnerGuard guard1("GE", "PipelinePartitioner", root_graph->GetName());
-  GE_CHK_STATUS_RET(PipelinePartitioner(root_graph).Partition(), "[Call][Partition] for Graph:%s by pipeline Failed",
-                    root_graph->GetName().c_str());
-  GE_COMPILE_TRACE_TIMESTAMP_END(GraphPartitionPipeline, "OptimizeSubgraph::PipelinePartition");
-  GE_DUMP(root_graph, "AfterPipelinePartition");
-  GE_CHK_BOOL_RET_STATUS(AttrUtils::GetBool(root_graph, ATTR_NAME_PARALLEL_SHARDED, partitioned), PARAM_INVALID,
-                         "[Get][Attr] parallel partitioned flag on root graph:%s failed.",
-                         root_graph->GetName().c_str());
   return SUCCESS;
 }
 

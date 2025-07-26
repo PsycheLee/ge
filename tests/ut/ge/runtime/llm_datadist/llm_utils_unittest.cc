@@ -96,14 +96,12 @@ class LLMUtilsTest : public ::testing::Test {
       auto matmul00 = OP_CFG(MATMUL)
                           .InCnt(2)
                           .OutCnt(1)
-                          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-0")
                           .TensorDesc(FORMAT_NCHW, dtype, dim)
                           .Build("matmul00");
 
       auto matmul01 = OP_CFG(MATMUL)
                           .InCnt(2)
                           .OutCnt(1)
-                          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-0")
                           .TensorDesc(FORMAT_NCHW, dtype, dim)
                           .Build("matmul01");
 
@@ -111,14 +109,12 @@ class LLMUtilsTest : public ::testing::Test {
                           .InCnt(2)
                           .OutCnt(1)
                           .Attr(ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_UDF)
-                          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-1")
                           .TensorDesc(FORMAT_NCHW, dtype, dim)
                           .Build("matmul10");
 
       auto refdata0 = OP_CFG(REFDATA)
                           .InCnt(1)
                           .OutCnt(1)
-                          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-2")
                           .TensorDesc(FORMAT_NCHW, dtype, dim)
                           .Attr(ATTR_NAME_INDEX, 4)
                           .Build("refdata0");
@@ -126,7 +122,6 @@ class LLMUtilsTest : public ::testing::Test {
       auto refdata1 = OP_CFG(REFDATA)
                           .InCnt(1)
                           .OutCnt(1)
-                          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-2")
                           .TensorDesc(FORMAT_NCHW, dtype, dim)
                           .Attr(ATTR_NAME_INDEX, 5)
                           .Build("refdata1");

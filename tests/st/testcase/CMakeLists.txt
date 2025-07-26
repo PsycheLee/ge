@@ -70,7 +70,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_known_dynamic_execute.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_online_infer_dynamic.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_folding.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_local_queue.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_heterogeneous_runtime.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ctrl_flow_v2.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ctrl_flow_compile.cc"

@@ -52,21 +52,16 @@ TEST_F(LabelAllocatorTest, TestSkipPipelinePartition) {
 
   auto root_graph = builder.GetGraph();
   functional_nodes.clear();
-  AttrUtils::SetBool(root_graph, ATTR_NAME_PIPELINE_PARTITIONED, false);
   ASSERT_TRUE(label_allocator.CollectFunctionalNode(subgraph, functional_nodes));
   ASSERT_EQ(functional_nodes.size(), 1);
   ASSERT_EQ(*functional_nodes.begin(), partitioned_call_1);
 
   functional_nodes.clear();
-  AttrUtils::SetBool(root_graph, ATTR_NAME_PIPELINE_PARTITIONED, false);
   ASSERT_TRUE(label_allocator.CollectFunctionalNode(subgraph, functional_nodes));
   ASSERT_EQ(functional_nodes.size(), 1);
   ASSERT_EQ(*functional_nodes.begin(), partitioned_call_1);
 
   functional_nodes.clear();
-  AttrUtils::SetBool(root_graph, ATTR_NAME_PIPELINE_PARTITIONED, true);
-  ASSERT_TRUE(label_allocator.CollectFunctionalNode(subgraph, functional_nodes));
-  ASSERT_EQ(functional_nodes.size(), 0);
   std::shared_ptr<ge::ComputeGraph> gp = nullptr;
   ASSERT_FALSE(label_allocator.CollectFunctionalNode(gp, functional_nodes));
   subgraph->SetGraphUnknownFlag(true);

@@ -29,10 +29,8 @@ class ParallelPartitioner {
   Status PartitionForPipelineParallel(bool &is_partitioned);
   static Status CloneParallelPartitionAttr(const ComputeGraphPtr &graph);
   // partition
-  static Status DoPipelinePartition(const ComputeGraphPtr &root_graph, bool &partitioned);
   static Status DoFlowGraphPartition(const ComputeGraphPtr &root_graph, bool &partitioned);
-  Status PipelinePartition(bool &is_pipeline_partitioned);
-  Status FlowGraphPartition(bool is_pipeline_partitioned, bool &is_flow_graph_partitioned);
+  Status FlowGraphPartition(bool &is_flow_graph_partitioned);
   ge::ComputeGraphPtr root_graph_;
   bool IsPartitioned() const;
   bool is_pp_partitioned_ = false;
