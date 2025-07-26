@@ -498,6 +498,7 @@ inline __aicore__ void CopyThenTranspose16Rows(const ConcatParams<T, dim_size> &
   // 由于该分支只会在dst上尾部column未对齐的时候进入，因此需要先处理dst上未对齐的部分
   // 将dst上未对齐的column拷贝到buf
   CopyUnAlignDstToTmp<T, kMergedDimNum>(tmp_buf1, dst, row, column_align_cnt, tmp_stride0);
+  AscendC::PipeBarrier<PIPE_V>();
   curr_tmp_column += align;
 
   // 将src tensor带着pad对齐拷贝到buf
@@ -517,18 +518,22 @@ inline __aicore__ void CopyThenTranspose16Rows(const ConcatParams<T, dim_size> &
   trans_param.columns_cur_loop = curr_tmp_column;
 
   // 一次性转置整块buf
+  AscendC::PipeBarrier<PIPE_V>();
   FirstTransposeMatrix(tmp_buf2, tmp_buf1, trans_param, 0, curr_tmp_column);
 
   // 通过DataCopy将pad覆盖消除
+  AscendC::PipeBarrier<PIPE_V>();
   AlignTmpbuf<T, kMergedDimNum, input_num>(tmp_buf1, tmp_buf2, srcs, col_not_align_cnt, curr_input,
                                            sub_input_cnt + curr_input);
 
   // 将处理好的buf转置回来
   uint32_t column_cnt = GetTotalColumns<T>();
   tmp_buf2 = tmp_buf1[(sub_column_cnt + col_not_align_cnt) * column_cnt];
+  AscendC::PipeBarrier<PIPE_V>();
   SecondTranspose<T>(tmp_buf1, tmp_buf2, sub_column_cnt + col_not_align_cnt, column_cnt);
 
   // 拷贝到dst上
+  AscendC::PipeBarrier<PIPE_V>();
   DataCopyToDst<T, dim_size>(dst, tmp_buf2, sub_column_cnt + col_not_align_cnt, row, column_align_cnt);
 }
 
