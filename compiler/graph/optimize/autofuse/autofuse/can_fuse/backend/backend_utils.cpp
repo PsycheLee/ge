@@ -1028,6 +1028,8 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto pre_data_node = node_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_data_node);
+    // 用备份的tensor_attr和node_attr恢复/还原load_node对应的attr
+    GE_ASSERT_SUCCESS(RecoverNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
     std::vector<ViewOpAttrInfo> attr_infos;
     if (IsSimplestLoad(node1, pre_load_node, pre_data_node, attr_infos)) {
       // 如果前序的load是不包含view操作，直接更新data output tensor
@@ -1037,8 +1039,6 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, pre_data_node));
-      // 如果前序load不包含view操作，需要用原始的load_node进行处理，因此需要用备份的tensor_attr和node_attr恢复/还原load_node对应的attr
-      GE_ASSERT_SUCCESS(RecoverNodeAscTensorAttrAndAscNodeAttr(load_node, backup_node_attr_and_tensor_attr));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node, pre_load_node));
     } else {
       // 如果前序load包含view操作，需要先反推出view具体操作，然后应用到当前data上

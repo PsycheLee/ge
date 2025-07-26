@@ -17,6 +17,8 @@
 #include "lowering/loop_common.h"
 #include "can_fuse/backend/fusion_decider.h"
 #include "autoschedule/axis_group.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/attr_utils.h"
 
 namespace ge {
 struct AutofuseInnerAttrs {
@@ -130,8 +132,8 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     inner_attrs_.fusion_nodes_size_ = fusion_nodes_size;
   }
 
-  void SetAndPrintOriginNames(const std::string &graph_name, const vector<const OutDataAnchor *> &origin_inputs,
-                              const ge::OutDataAnchor *anchor) {
+  Status SetAndPrintOriginNames(const OpDescPtr &op_desc, const std::string &graph_name,
+                                const vector<const OutDataAnchor *> &origin_inputs, const ge::OutDataAnchor *anchor) {
     vector<std::pair<std::string, int32_t>> origin_output_names;
     vector<std::pair<std::string, int32_t>> origin_input_names;
     origin_input_names.reserve(origin_inputs.size());
@@ -150,11 +152,18 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
     }
     // output
     index = 0U;
+    const auto output_desc = op_desc->GetAllOutputsDescPtr();
+    GE_ASSERT_TRUE(output_desc.size() == origin_output_names.size(),
+                   "output desc size(%zu) not equal to origin output names size(%zu).", output_desc.size(),
+                   origin_output_names.size());
     for (const auto &origin_output : origin_output_names) {
-      GELOGD("ascbc_dfx_log(lowering), %s, input_idx: %u, origin_ge_node: %s, input_idx: %d", graph_name.c_str(), index,
-             origin_output.first.c_str(), origin_output.second);
+      GELOGD("ascbc_dfx_log(lowering), %s, output_idx: %u, origin_ge_node: %s, output_idx: %d", graph_name.c_str(),
+             index, origin_output.first.c_str(), origin_output.second);
+      ge::AttrUtils::SetStr(output_desc.at(index), ge::ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_output.first);
+      ge::AttrUtils::SetInt(output_desc.at(index), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OUTPUT_INDEX, origin_output.second);
       ++index;
     }
+    return SUCCESS;
   }
 
  private:
