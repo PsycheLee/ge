@@ -227,6 +227,8 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
       symbolic_shape = attr->symbolic_tensor.GetOriginSymbolShape();
       symbolic_value = ge::ComGraphMakeUnique<std::vector<ge::Expression>>(*attr->symbolic_tensor.GetSymbolicValue());
       GE_ASSERT_NOTNULL(symbolic_value);
+    } else {
+      return nullptr;
     }
 
     input_holder->SetSymbolicValue(std::move(symbolic_value));
@@ -333,25 +335,6 @@ bool IsSameSymbolicTensor(const ge::GeTensorDescPtr &src, const ge::GeTensorDesc
          (src_attr->symbolic_tensor.GetSymbolicValue() == dst_attr->symbolic_tensor.GetSymbolicValue());
 }
 
-// 无需做infer symbol或decompose的场景：
-// 输入上存在SymbolicDescAttr为空
-bool NeedSymbolicShapeInfer(const ge::NodePtr &node) {
-  if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType()) ||
-      (OpTypeUtils::IsDataNode(node->GetType()))) {
-    return true;
-  }
-  auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
-  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
-    const auto in_data_anchor_idx = in_anchor->GetIdx();
-    const auto input_desc = node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor_idx));
-    if (input_desc != nullptr && input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      GELOGI("No symbolic desc attr for input of node %s(%s), idx %d", node->GetNamePtr(), node->GetTypePtr(),
-             in_data_anchor_idx);
-    }
-  }
-  return true;
-}
 Status ClearOutputSymbol(const ge::NodePtr &node) {
   GE_ASSERT_NOTNULL(node);
   const auto op_desc = node->GetOpDesc();
@@ -518,11 +501,6 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
 
   // 推导前清理残留shape
   GE_ASSERT_SUCCESS(ClearOutputSymbol(node));
-  if (!NeedSymbolicShapeInfer(node)) {
-    GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
-    return ge::UNSUPPORTED;
-  }
-
   if (!IsSupportInfer(node->GetOpDesc())) {
     REPORT_INNER_ERROR("W18888", "op %s[%s] Check support infer symbol shape failed.",
                        node->GetNamePtr(), node->GetTypePtr());

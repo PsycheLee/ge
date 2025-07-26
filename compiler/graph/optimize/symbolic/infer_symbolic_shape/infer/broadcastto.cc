@@ -20,15 +20,14 @@ namespace {
 graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto shape_tensor = context->GetInputSymbolTensor(1);
   GE_UNSUPPORTED_IF_NULL(shape_tensor);
-  if (shape_tensor->GetSymbolicValue() == nullptr) {
+  auto shape_value = shape_tensor->GetSymbolicValue();
+  if (shape_value == nullptr) {
     GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return ge::UNSUPPORTED;
   }
-  auto shape = shape_tensor->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(shape);
-  auto shape_size = shape->size();
+  auto shape_size = shape_value->size();
   auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+  GE_UNSUPPORTED_IF_NULL(in_shape);
   auto in_dims_num = in_shape->GetDimNum();
   GE_ASSERT_TRUE(shape_size >= in_dims_num, "tensor shape size %zu should greater than or equal input shape dim"
                  " num %zu.", shape_size, in_dims_num);
@@ -37,12 +36,12 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
     if (i < diff) {
       continue;
     }
-    GE_ASSERT_TRUE(EXPECT_SYMBOL_OR(sym::Eq(shape->at(i), in_shape->GetDim(i - diff)),
+    GE_ASSERT_TRUE(EXPECT_SYMBOL_OR(sym::Eq(shape_value->at(i), in_shape->GetDim(i - diff)),
                                     sym::Eq(in_shape->GetDim(i - diff), Symbol(1))));
   }
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
-  out_shape->MutableDims() = *shape;
+  out_shape->MutableDims() = *shape_value;
   return ge::GRAPH_SUCCESS;
 }
 

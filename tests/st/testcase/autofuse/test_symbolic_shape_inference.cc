@@ -1014,6 +1014,108 @@ TEST_F(SymbolicShapeInferenceST, test_concatv2) {
   dlog_setlevel(0, 3, 0);
 }
 
+REG_OP(Concat)
+    .INPUT(concat_dim, TensorType::IndexNumberType())
+    .DYNAMIC_INPUT(x, TensorType::BasicType())
+    .OUTPUT(y, TensorType::BasicType())
+    .ATTR(N, Int, 1)
+    .OP_END_FACTORY_REG(Concat)
+
+IMPL_OP(Concat).InputsDataDependency({0});
+
+TEST_F(SymbolicShapeInferenceST, test_concat) {
+  std::vector<EsbTensor *> data_nodes;
+
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data0);
+
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data1);
+
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data2);
+
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1"}).data(), 1), 0);
+
+  auto data_node = data3->GetProducer();
+  auto sym0 = Symbol(1);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(sym0);
+  auto output_desc = data_node->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+  auto out_desc_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(out_desc_attr, nullptr);
+  out_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+  output_desc->SetDataType(DT_INT32);
+
+  auto concat = EsConcat(data3, data_nodes.data(), 3, 3);
+  ASSERT_EQ(EsSetGraphOutput(concat, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  concat->GetProducer()->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
+  auto concat_node = cg->FindFirstNodeMatchType("Concat");
+  ASSERT_NE(concat_node, nullptr);
+  auto op_desc = concat_node->GetOpDesc();
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto s3 = ge::Symbol("s3");
+  auto s4 = ge::Symbol("s4");
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s0, s2+s3+s4, s1}));
+}
+
+TEST_F(SymbolicShapeInferenceST, test_concat_dim_failed) {
+  std::vector<EsbTensor *> data_nodes;
+
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s2", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data0);
+
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s3", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data1);
+
+  const auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s4", "s1"}).data(), 3), 0);
+  data_nodes.emplace_back(data2);
+
+  const auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data_3", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"1.1"}).data(), 1), 0);
+
+  auto data_node = data3->GetProducer();
+  auto sym0 = Symbol(1.1);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(sym0);
+  auto output_desc = data_node->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(output_desc, nullptr);
+  auto out_desc_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(out_desc_attr, nullptr);
+  out_desc_attr->symbolic_tensor.SetSymbolicValue(std::move(ptr));
+  output_desc->SetDataType(DT_INT32);
+
+  auto concat = EsConcat(data3, data_nodes.data(), 3, 3);
+  ASSERT_EQ(EsSetGraphOutput(concat, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  concat->GetProducer()->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_INT32);
+  auto concat_node = cg->FindFirstNodeMatchType("Concat");
+  ASSERT_NE(concat_node, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::PARAM_INVALID);
+}
+
 REG_OP(SplitD)
     .INPUT(x, TensorType::BasicType())
     .DYNAMIC_OUTPUT(y, TensorType::BasicType())
