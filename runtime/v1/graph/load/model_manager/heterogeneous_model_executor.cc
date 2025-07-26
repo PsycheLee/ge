@@ -2620,6 +2620,7 @@ Status HeterogeneousModelExecutor::FetchData(const std::vector<uint32_t> &indexe
       GELOGE(status, "Dequeue output[%u] Failed, model id=%u, queue id=%u", idx, model_id_, queue_id);
       continue;
     }
+    status = ((deq_ret == ACL_ERROR_GE_REDEPLOYING) ? deq_ret : status);
     GELOGD("Dequeue output[%u] successfully, model id=%u, queue id=%u", idx, model_id_, queue_id);
     if (control_info.end_of_sequence_flag) {
       end_of_sequence_num++;
