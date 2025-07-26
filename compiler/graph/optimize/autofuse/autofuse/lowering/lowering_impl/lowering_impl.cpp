@@ -33,6 +33,14 @@ constexpr int gather_data_num_three = 3;
 constexpr int transpose_two_perms = 2;
 constexpr int transpose_three_perms = 3;
 constexpr int transpose_four_perms = 4;
+
+constexpr int fp32_help_min_exponent = -126;
+constexpr int fp32_help_rec_one_exponent = 38;
+constexpr int fp32_help_rec_sec_exponent = 44;
+constexpr int fp16_help_min_exponent = -24;
+constexpr int fp16_help_rec_one_exponent = 12;
+constexpr int help_min_precision = 50;
+constexpr double pow_base_two = 2.0;
 using Permutation = std::vector<int64_t>;
 const std::set<Permutation> SUPPORTED_TWO_PERMS = {
     {1,0}
@@ -277,6 +285,50 @@ string ProcessScalarTensor(const vector<ge::Tensor> &tensors, Func&& func) {
     }
   }
   return func(scalar_tensors);
+}
+
+template <typename T>
+std::string ToPrecString(T x, int prec = 3) {
+  std::ostringstream oss;
+  oss.precision(prec);            // 设置小数点后位数
+  oss  << std::fixed << x;
+  return oss.str();
+}
+
+//  x <= 0 输出 0; x > 0 输出 1;
+loop::LoopVar CalculateOneOrZero(const loop::LoopVar &input, DataType dtype, const std::vector<loop::BroadcastOp::DimKind> &status) {
+  auto help_min = input;
+  auto help_rec_one = input;
+  auto help_rec_sec = input;
+  if (dtype == DT_FLOAT) {
+    help_min = loop::Scalar(
+        ToPrecString(std::pow(pow_base_two, fp32_help_min_exponent), help_min_precision), dtype);
+    help_rec_one = loop::Scalar(ToPrecString(std::pow(pow_base_two, fp32_help_rec_one_exponent)), dtype);
+    help_rec_sec = loop::Scalar(ToPrecString(std::pow(pow_base_two, fp32_help_rec_sec_exponent)), dtype);
+  } else if (dtype == DT_FLOAT16) {
+    help_min = loop::Scalar(
+        ToPrecString(std::pow(pow_base_two, fp16_help_min_exponent), help_min_precision), dtype);
+    help_rec_one = loop::Scalar(ToPrecString(std::pow(pow_base_two, fp16_help_rec_one_exponent)), dtype);
+    help_rec_sec = help_rec_one;
+  } else if (dtype == DT_INT32) {
+    help_min = loop::Scalar("1", dtype);
+    help_rec_one = help_min;
+    help_rec_sec = help_min;
+  } else {
+    GE_WARN_ASSERT(false, "Dtype is not supported to calculate");
+  }
+  help_min = loop::Broadcast(help_min, status);
+  help_rec_one = loop::Broadcast(help_rec_one, status);
+  help_rec_sec = loop::Broadcast(help_rec_sec, status);
+  auto zero = loop::Broadcast(loop::Scalar("0", dtype), status);
+  auto min_y = loop::Minimum(input, help_min);
+  auto max_y = loop::Maximum(min_y, zero);
+  auto result = loop::Mul(max_y, help_rec_one);
+  if (dtype == DT_FLOAT) {
+    result = loop::Mul(result, help_rec_sec);
+  }
+  result = loop::Mul(result, help_rec_sec);
+  return result;
 }
 }  // namespace
 
@@ -718,6 +770,7 @@ REGISTER_POINTWISE_LOWER(GreaterEqual, loop::Ge);
 REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(Less, loop::Lt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
+REGISTER_POINTWISE_LOWER(IsFinite, loop::IsFinite);
 REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
 REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
 REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
@@ -1062,7 +1115,7 @@ REGISTER_LOWERING(ReluGrad) {
   auto features = loop::Load(node->GetInDataAnchor(1));
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT((src != nullptr) && (src->GetOwnerNode() != nullptr) && (src->GetOwnerNode()->GetOpDesc() != nullptr));
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   std::vector<Expression> dims;
@@ -1072,13 +1125,30 @@ REGISTER_LOWERING(ReluGrad) {
   auto dtype = desc->GetDataType();
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto zero = loop::Scalar("0", dtype);
-  zero = loop::Broadcast(zero, status);
-  auto one = loop::Scalar("1", dtype);
-  one = loop::Broadcast(one, status);
-  auto features_gt = loop::Gt(features, zero);
-  auto mask = loop::Where(features_gt, one, zero);
-  loop::Store(node->GetOutDataAnchor(0), loop::Mul(gradients, mask));
+  auto zero = loop::Broadcast(loop::Scalar("0", dtype), status);
+  DataType transdtype = dtype;
+
+  if ((dtype == DT_INT8) || (dtype == DT_UINT8)) {
+    features = loop::Cast(features, DT_FLOAT16);
+    transdtype = DT_FLOAT16;
+  }
+  if (dtype == DT_BF16) {
+    features = loop::Cast(features, DT_FLOAT);
+    transdtype = DT_FLOAT;
+  }
+
+  if ((transdtype != DT_FLOAT) && (transdtype != DT_FLOAT16) && (transdtype != DT_INT32)) {
+    loop::Store(node->GetOutDataAnchor(0), loop::Where(loop::Le(features, zero), zero, gradients));
+    return GRAPH_SUCCESS;
+  }
+
+  auto derivative = CalculateOneOrZero(features, transdtype, status);
+  GE_WARN_ASSERT(derivative.IsValid(), "Skip lowering node %s, as derivative is invalid.", node->GetNamePtr());
+  if ((dtype == DT_INT8) || (dtype == DT_UINT8) || (dtype == DT_BF16)) {
+    derivative = loop::Cast(derivative, dtype);
+  }
+
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(gradients, derivative));
   return GRAPH_SUCCESS;
 }
 
@@ -1128,12 +1198,6 @@ REGISTER_LOWERING(Muls) {
   scalar_value = loop::Broadcast(scalar_value, status);
 
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, scalar_value));
-  return GRAPH_SUCCESS;
-}
-
-REGISTER_LOWERING(IsFinite) {
-  auto x = loop::Load(node->GetInDataAnchor(0));
-  loop::Store(node->GetOutDataAnchor(0), loop::IsFinite(x));
   return GRAPH_SUCCESS;
 }
 
@@ -1779,9 +1843,12 @@ REGISTER_LOWERING(EluGrad) {
   const auto activate_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcast);
   const loop::LoopVar scalar_zero_var = loop::Scalar("0", dtype);
   const auto zero = loop::Broadcast(scalar_zero_var, status);
+  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype);
+  const auto one = loop::Broadcast(scalar_one_var, status);
 
-  const auto output = node->GetOutDataAnchor(0);
-  loop::Store(output, loop::Where(loop::Le(activate_var, zero), loop::Mul(grads_var, activate_var), grads_var));
+  auto min_res = loop::Minimum(activate_var, zero);
+  auto add_res = loop::Add(min_res, one);
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(add_res, grads_var));
   return GRAPH_SUCCESS;
 }
 

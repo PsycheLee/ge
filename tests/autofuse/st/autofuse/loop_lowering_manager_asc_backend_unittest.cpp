@@ -1831,21 +1831,171 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleReluGrad) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-          "tmp0 = ops.Load(\"gradients:0\")\n"
-          "tmp1 = ops.Load(\"features:0\")\n"
-          "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-          "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-          "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-          "tmp5 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
-          "tmp6 = ops.Scalar(\"DT_FLOAT(1)\")\n"
-          "tmp7 = ops.Broadcast(tmp6, \"[]->[d0, d1, d2]\")\n"
-          "tmp8 = ops.Gt(tmp1, tmp5)\n"
-          "tmp9 = ops.Where(tmp8, tmp7, tmp5)\n"
-          "tmp10 = ops.Mul(tmp0, tmp9)\n"
-          "tmp11 = ops.Store(\"ReluGrad_0:0\", tmp10)\n");
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"gradients:0\")\n"
+"tmp1 = ops.Load(\"features:0\")\n"
+"tmp2 = ops.Scalar(\"DT_FLOAT(0.00000000000000000000000000000000000001175494350822)\")\n"
+"tmp3 = ops.Scalar(\"DT_FLOAT(274877906944.000)\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(17592186044416.000)\")\n"
+"tmp5 = ops.Scalar(\"DT_FLOAT(17592186044416.000)\")\n"
+"tmp6 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp8 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp9 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp10 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+"tmp11 = ops.Broadcast(tmp10, \"[]->[d0, d1, d2]\")\n"
+"tmp12 = ops.Minimum(tmp1, tmp6)\n"
+"tmp13 = ops.Maximum(tmp12, tmp11)\n"
+"tmp14 = ops.Mul(tmp13, tmp7)\n"
+"tmp15 = ops.Mul(tmp14, tmp9)\n"
+"tmp16 = ops.Mul(tmp15, tmp9)\n"
+"tmp17 = ops.Mul(tmp0, tmp16)\n"
+"tmp18 = ops.Store(\"ReluGrad_0:0\", tmp17)\n");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleReluGradInt64) {
+  [this]() {
+    auto gradients = es_graph_->CreateInput(0, "gradients", nullptr);
+    gradients.SetSymbolShape({"s0", "s1", "s2"});
+    auto features = es_graph_->CreateInput(1, "features", nullptr);
+    features.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ReluGrad(gradients, features);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ReluGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  auto nodeptr1 = cg->FindNode("gradients");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  auto nodeptr2 = cg->FindNode("features");
+  auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_INT64);
+  tmp_desc2->SetOriginDataType(DT_INT64);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"gradients:0\")\n"
+"tmp1 = ops.Load(\"features:0\")\n"
+"tmp2 = ops.Scalar(\"DT_INT64(0)\")\n"
+"tmp3 = ops.Scalar(\"DT_INT64(0)\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Le(tmp1, tmp5)\n"
+"tmp7 = ops.Where(tmp6, tmp5, tmp0)\n"
+"tmp8 = ops.Store(\"ReluGrad_0:0\", tmp7)\n");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReluGradInt32) {
+  [this]() {
+    auto gradients = es_graph_->CreateInput(0, "gradients", nullptr);
+    gradients.SetSymbolShape({"s0", "s1", "s2"});
+    auto features = es_graph_->CreateInput(1, "features", nullptr);
+    features.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ReluGrad(gradients, features);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ReluGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  auto nodeptr1 = cg->FindNode("gradients");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT32);
+  tmp_desc->SetOriginDataType(DT_INT32);
+  auto nodeptr2 = cg->FindNode("features");
+  auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_INT32);
+  tmp_desc2->SetOriginDataType(DT_INT32);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"gradients:0\")\n"
+"tmp1 = ops.Load(\"features:0\")\n"
+"tmp2 = ops.Scalar(\"DT_INT32(1)\")\n"
+"tmp3 = ops.Scalar(\"DT_INT32(1)\")\n"
+"tmp4 = ops.Scalar(\"DT_INT32(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp8 = ops.Scalar(\"DT_INT32(0)\")\n"
+"tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+"tmp10 = ops.Minimum(tmp1, tmp5)\n"
+"tmp11 = ops.Maximum(tmp10, tmp9)\n"
+"tmp12 = ops.Mul(tmp11, tmp6)\n"
+"tmp13 = ops.Mul(tmp12, tmp7)\n"
+"tmp14 = ops.Mul(tmp0, tmp13)\n"
+"tmp15 = ops.Store(\"ReluGrad_0:0\", tmp14)\n");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReluGradUINT8) {
+  [this]() {
+    auto gradients = es_graph_->CreateInput(0, "gradients", nullptr);
+    gradients.SetSymbolShape({"s0", "s1", "s2"});
+    auto features = es_graph_->CreateInput(1, "features", nullptr);
+    features.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ReluGrad(gradients, features);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ReluGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  auto nodeptr1 = cg->FindNode("gradients");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_UINT8);
+  tmp_desc->SetOriginDataType(DT_UINT8);
+  auto nodeptr2 = cg->FindNode("features");
+  auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_UINT8);
+  tmp_desc2->SetOriginDataType(DT_UINT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReluGradBF16) {
+  [this]() {
+    auto gradients = es_graph_->CreateInput(0, "gradients", nullptr);
+    gradients.SetSymbolShape({"s0", "s1", "s2"});
+    auto features = es_graph_->CreateInput(1, "features", nullptr);
+    features.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ReluGrad(gradients, features);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ReluGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  auto nodeptr1 = cg->FindNode("gradients");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_BF16);
+  tmp_desc->SetOriginDataType(DT_BF16);
+  auto nodeptr2 = cg->FindNode("features");
+  auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_BF16);
+  tmp_desc2->SetOriginDataType(DT_BF16);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleRsqrtGrad) {
   [this]() {
@@ -4348,12 +4498,13 @@ tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
 tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp4 = ascir.Scalar(Scalar_0, [])
-tmp5 = ascir.Mul(Mul_0, [tmp1, tmp3])
-tmp6 = ascir.Le(Le_0, [tmp3, tmp4])
-tmp7 = ascir.Where(Where_0, [tmp6, tmp5, tmp1])
-tmp8 = ascir.Store(Store_0, [tmp7])
-tmp8.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
-tmp9 = ascir.Output(Output_0, [tmp8])
+tmp5 = ascir.Scalar(Scalar_1, [])
+tmp6 = ascir.Minimum(Minimum_0, [tmp3, tmp4])
+tmp7 = ascir.Add(Add_0, [tmp6, tmp5])
+tmp8 = ascir.Mul(Mul_0, [tmp7, tmp1])
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
 
