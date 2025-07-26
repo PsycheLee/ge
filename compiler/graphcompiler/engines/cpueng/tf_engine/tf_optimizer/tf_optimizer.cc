@@ -804,7 +804,7 @@ ge::Status TfOptimizer::RebuildOutputDesc(const std::vector<ge::OutDataAnchorPtr
   }
   AICPU_CHECK_FALSE_EXEC(ge::AttrUtils::SetListInt(fused_op_desc, kTfOutDataType, output_list),
       AICPU_REPORT_INNER_ERROR(
-          "Call ge::AttrUtils::SetListInt falied to set attr[%s],"
+          "Call ge::AttrUtils::SetListInt failed to set attr[%s],"
           " op[%s], op type[%s].", kTfOutDataType.c_str(), op_name.c_str(),
           fused_op_desc->GetType().c_str());
       return ErrorCode::ADD_TF_DATATYPE_FAILED)
@@ -1151,7 +1151,7 @@ ge::Status TfOptimizer::CollectNodeFuncs(const std::vector<ge::NodePtr> &node_cl
       AICPU_CHECK_FALSE_EXEC(func_lib.ParseFromArray(static_cast<void*>(func_def_bytes.GetData()),
                                                      func_def_bytes.GetSize()),
           AICPU_REPORT_INNER_ERROR(
-              "Parse function def using ParseFromArray falied, node cluster[%s].",
+              "Parse function def using ParseFromArray failed, node cluster[%s].",
               node_cluster[0]->GetName().c_str());
       return ErrorCode::BUILD_FUNCDEF_FAILED)
       library->MergeFrom(func_lib);

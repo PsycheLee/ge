@@ -311,10 +311,9 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
   g_op_index = op_desc_ptr->GetId();
   domi::TaskDef task_def;
   task_def.set_type(RT_MODEL_TASK_KERNEL);
-  // no need to set streamID for task_def, ge will reallocatee stream
+  // no need to set streamID for task_def, ge will reallocate stream
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   AICPU_CHECK_NOTNULL(kernel_def)
-  // create prame_base and launch kernel
   AICPU_CHECK_RES_WITH_LOG(
       BuildAndLaunchKernel(node, kernel_def),
       "Call BuildAndLaunchKernel function failed, op[%s].",
@@ -419,8 +418,8 @@ ge::Status BuildArgs(const ge::Node &node, std::string &task_args,
                      uint32_t &args_len, const uint32_t index,
                      FftsPlusInfo &ffts_info) {
   const ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
-  // param_lenth: AicpuParamHead.len + io_addrs_size + customizedAttr.len
-  uint32_t param_lenth = static_cast<uint32_t>(sizeof(AicpuParamHead));
+  // param_length: AicpuParamHead.len + io_addrs_size + customizedAttr.len
+  uint32_t param_length = static_cast<uint32_t>(sizeof(AicpuParamHead));
   size_t input_size = op_desc_ptr->GetInputsSize();
   size_t output_size = op_desc_ptr->GetOutputsSize();
   // get input and output total number, no need to check overflow
@@ -429,8 +428,8 @@ ge::Status BuildArgs(const ge::Node &node, std::string &task_args,
   // get input and output addrs size, no need to check overflow
   uint32_t io_addrs_size =
       io_addrs_num * static_cast<uint32_t>(sizeof(uint64_t));
-  // refresh param_lenth, no need to check overflow
-  param_lenth += io_addrs_size;
+  // refresh param_length, no need to check overflow
+  param_length += io_addrs_size;
   ge::Buffer bytes;
   std::string k_name = kCustomizedOpDef;
 
@@ -442,24 +441,24 @@ ge::Status BuildArgs(const ge::Node &node, std::string &task_args,
   // When it's aicpu customized ops, get customized attr
   if (has_customized_attr) {
     CHECK_UINT32_ADD_OVERFLOW(
-        param_lenth, sizeof(uint32_t), ErrorCode::DATA_OVERFLOW,
-        "Overflow when param total bytes[%u] add 4bytes, op[%s]", param_lenth,
+        param_length, sizeof(uint32_t), ErrorCode::DATA_OVERFLOW,
+        "Overflow when param total bytes[%u] add 4bytes, op[%s]", param_length,
         op_desc_ptr->GetName().c_str())
-    param_lenth += sizeof(uint32_t);
+    param_length += sizeof(uint32_t);
     // Customized attr length must be less than UINT32_MAX, no need to check
     // overflow
     uint32_t customized_attr_len = static_cast<uint32_t>(bytes.GetSize());
     CHECK_UINT32_ADD_OVERFLOW(
-        param_lenth, customized_attr_len, ErrorCode::DATA_OVERFLOW,
+        param_length, customized_attr_len, ErrorCode::DATA_OVERFLOW,
         "Overflow when calculate total bytes of task param[%u] and custom "
         "attr[%u], op[%s]",
-        param_lenth, customized_attr_len, op_desc_ptr->GetName().c_str())
-    param_lenth += customized_attr_len;
+        param_length, customized_attr_len, op_desc_ptr->GetName().c_str())
+    param_length += customized_attr_len;
   }
 
   uint64_t ext_info_addrs = 0ul;
   // Create task_args: AicpuParamHead + ioAddrs + customizedAttr
-  AicpuParamHead param_head = {param_lenth, io_addrs_num, ffts_info.ext_len,
+  AicpuParamHead param_head = {param_length, io_addrs_num, ffts_info.ext_len,
                                ext_info_addrs};
   task_args.append(reinterpret_cast<const char *>(&param_head),
                    sizeof(AicpuParamHead));
@@ -487,7 +486,7 @@ ge::Status BuildArgs(const ge::Node &node, std::string &task_args,
     task_args.append(reinterpret_cast<const char *>(node_def),
                      customized_attr_len);
   }
-  args_len = param_lenth;
+  args_len = param_length;
   return ge::SUCCESS;
 }
 

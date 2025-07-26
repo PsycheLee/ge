@@ -141,7 +141,7 @@ ge::Status CpuOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph,
 
     std::string kernel_lib_name = GetKernelLibNameByOpType(op_type, all_op_info);
     if (kernel_lib_name == kHostCpuKernelInfoChoice) {
-      AICPUE_LOGI("[%s] dont't need to clear 64-byte alignment attribute", kHostCpuKernelInfoChoice.c_str());
+      AICPUE_LOGI("[%s] don't need to clear 64-byte alignment attribute", kHostCpuKernelInfoChoice.c_str());
       return ge::SUCCESS;
     }
 

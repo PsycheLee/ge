@@ -31,21 +31,21 @@ ge::Status HostCpuEngine::Initialize(
     ops_kernel_info_store_ =
         std::make_shared<AicpuOpsKernelInfoStore>(kHostCpuEngine);
     if (ops_kernel_info_store_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelInfoStore object falied");
+      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelInfoStore object failed");
       return ge::FAILED;
     }
   }
   if (graph_optimizer_ == nullptr) {
     graph_optimizer_ = std::make_shared<AicpuGraphOptimizer>(kHostCpuEngine);
     if (graph_optimizer_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuGraphOptimizer object falied");
+      AICPU_REPORT_INNER_ERROR("Create HostCpuGraphOptimizer object failed");
       return ge::FAILED;
     }
   }
   if (ops_kernel_builder_ == nullptr) {
     ops_kernel_builder_ = std::make_shared<AicpuOpsKernelBuilder>(kHostCpuEngine);
     if (ops_kernel_builder_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelBuilder object falied");
+      AICPU_REPORT_INNER_ERROR("Create HostCpuOpsKernelBuilder object failed");
       return ge::FAILED;
     }
   }
