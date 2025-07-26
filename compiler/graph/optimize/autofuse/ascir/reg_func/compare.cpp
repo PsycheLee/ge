@@ -21,6 +21,10 @@ namespace ascir {
 std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::AscNode &node, const std::string &mode) {
     auto node_inputs = node.inputs;
     std::vector<uint32_t> axis_ids = {UINT32_MAX, UINT32_MAX};
+    // 在axis中找到vectorized_axis最后一个元素在axis的位置
+    uint32_t vec_last_axis_pos_in_axis = std::find(node_inputs[0].attr.axis.begin(), node_inputs[0].attr.axis.end(),
+        node_inputs[0].attr.vectorized_axis.back()) - node_inputs[0].attr.axis.begin();
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
     for (auto vec_axis : node_inputs[0].attr.vectorized_axis) {
         auto pos = std::find(node_inputs[0].attr.axis.begin(), node_inputs[0].attr.axis.end(), vec_axis);
         GE_ASSERT_TRUE(pos != node_inputs[0].attr.axis.end(), "Incorrect axis ID in vectorized_axis");
@@ -71,14 +75,22 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                 Expression total_size = input_size * ge::Symbol(256) * ge::Symbol(2) + ge::Symbol(256);
                 return GetTmpBuffer(total_size);
             } else if (mode == "GT" || mode == "GE" || mode == "LE") {
+                // 找到last axis, 并32字节对齐
+                Expression last_axis_size = ((node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis] + ge::Symbol(31)) /
+                                             ge::Symbol(32)) * ge::Symbol(32);
+                GELOGD("[GetInputSize] last axis size is: %s", last_axis_size.Str().get());
                 GELOGD("[GetInputSize] axis id is: %u", axis_ids[1]);
-                GELOGD("[GetInputSize] inputs[1].repeat is: %s", node_inputs[0].attr.repeats[axis_ids[0]].Str().get());
-                GELOGD("[GetInputSize] inputs[1].vectorized stride is: %s",
-                                                                node_inputs[0].attr.vectorized_strides[1].Str().get());
+                GELOGD("[GetInputSize] node_inputs[0].attr.repeats[axis_ids[0]] is: %s",
+                       node_inputs[0].attr.repeats[axis_ids[0]].Str().get());
+                GELOGD("[GetInputSize] node_inputs[0].attr.vectorized_strides[1] is: %s",
+                       node_inputs[0].attr.vectorized_strides[1].Str().get());
                 Expression input_size = node_inputs[0].attr.repeats[axis_ids[0]] *
                                         node_inputs[0].attr.vectorized_strides[1];
-                Expression total_size = input_size * ge::Symbol(256) * ge::Symbol(14);
-                return GetTmpBuffer(total_size);
+                GELOGD("[GetInputSize] input_size is: %s", input_size.Str().get());
+                Expression total_size = input_size * last_axis_size * ge::Symbol(8) * ge::Symbol(5);
+                ge::TmpBufDesc desc = {total_size, -1};
+                tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+                return tmp_buf_descs;
             }
         } else {
             return CalcDefaultTmpSize(node);

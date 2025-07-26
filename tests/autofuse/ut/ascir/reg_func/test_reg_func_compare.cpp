@@ -643,7 +643,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGTTmpSize_INT64_ShouldReturnCorrectSize_WhenN
     node->inputs[0].attr.vectorized_strides = {s1, Symbol(1)};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(3584) * s0, MAX_TMP_BUFFER_SIZE));
+    ASSERT_EQ(result[0]->size, ((ge::Symbol(31) + s1) / ge::Symbol(32) * ge::Symbol(32) * ge::Symbol(8) * ge::Symbol(5) * s0));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 /**
