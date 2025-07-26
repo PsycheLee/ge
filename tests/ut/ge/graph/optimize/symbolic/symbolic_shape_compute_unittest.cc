@@ -3964,6 +3964,45 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphScalar) {
   ASSERT_EQ(result, expect_dim);
 }
 
+// 不论src的symbol value是否为空都刷新到dst，避免切图的时候symbol value残留导致符号推导失败
+TEST_F(SymbolicShapeComputeUT, test_clean_symbolic_value_when_infer_two_times) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0,std::vector<const char *>({"s0","s1","s2",}).data(),3),0);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1,std::vector<const char *>({"s3","s4","s5",}).data(),3),0);
+  std::vector<int32_t> const_data0 = {1, 2, 2, 1};
+  std::vector<int64_t> const_dim0 = {2, 2};
+  auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size());
+  auto shape = EsShape(const0, 3);
+  auto reshape = EsReshape(data0, shape, 0, -1);
+  reshape->GetProducer()->GetOpDesc()->MutableInputDesc(1)->SetDataType(DT_INT32);
+  ASSERT_EQ(EsSetGraphOutput(reshape, 0), 0);
+  const auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  const auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  // 第一次推导
+  const SymbolicShapeInference ssi;
+  ssi.Infer(cg);
+  auto reshape_node = cg->FindFirstNodeMatchType(RESHAPE);
+  ASSERT_NE(reshape_node, nullptr);
+  auto op_desc = reshape_node->GetOpDesc();
+  auto attr = const_cast<SymbolicDescAttr *>(op_desc->GetInputDesc(1).GetAttrsGroup<SymbolicDescAttr>());
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(2)}));
+  std::vector<Expression> expect_values = {Symbol(2), Symbol(2)};
+  EXPECT_NE(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
+  EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_values);
+
+  // 第二次推导
+  ge::GraphUtils::RemoveEdge(shape->GetAnchor(), reshape_node->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(data1->GetAnchor(), reshape_node->GetInDataAnchor(1));
+  ssi.Infer(cg);
+  attr = const_cast<SymbolicDescAttr *>(op_desc->GetInputDesc(1).GetAttrsGroup<SymbolicDescAttr>());
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s3"), Symbol("s4"), Symbol("s5")}));
+  EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
+}
+
 TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraphShapeNEOriginShape) {
   REGISTER_SYMBOLIC_KERNEL(Unpack, nullptr);
   REGISTER_SYMBOLIC_KERNEL(Unsqueeze, UnsqueezeTest);

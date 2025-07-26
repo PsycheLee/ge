@@ -591,12 +591,11 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
         auto dst_attr = peer_input_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>();
         GE_ASSERT_NOTNULL(dst_attr);
         dst_attr->symbolic_tensor.MutableOriginSymbolShape() = src_attr->symbolic_tensor.GetOriginSymbolShape();
+        std::unique_ptr<std::vector<Expression> > symbolic_value = nullptr;
         if (src_attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
-          auto symbolic_value = ge::MakeUnique<std::vector<Expression> >(*src_attr->symbolic_tensor.GetSymbolicValue());
-          if (symbolic_value != nullptr) {
-            dst_attr->symbolic_tensor.SetSymbolicValue(std::move(symbolic_value));
-          }
+          symbolic_value = ge::MakeUnique<std::vector<Expression>>(*src_attr->symbolic_tensor.GetSymbolicValue());
         }
+        dst_attr->symbolic_tensor.SetSymbolicValue(std::move(symbolic_value));
         GELOGD(
             "UpdatePeerInputDesc from src Node: [%s], origin symbol shape %s, "
             "To dst Node [%s]: origin symbol shape %s.",
