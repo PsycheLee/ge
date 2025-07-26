@@ -16,6 +16,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 #include "api_call_factory.h"
+#include "api_call_utils.h"
 
 namespace codegen {
 using namespace std;

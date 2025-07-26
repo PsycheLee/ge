@@ -201,7 +201,9 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/transpose_api_call.cpp
     ${CODEGEN_DIR}/api_call/binary_tmp_api_call.cpp
     ${CODEGEN_DIR}/api_call/unary_api_tmp_v2_call.cpp
+    ${CODEGEN_DIR}/api_call/load_api_call.cpp
     ${CODEGEN_DIR}/api_call/store_api_call.cpp
+    ${CODEGEN_DIR}/api_call/api_call_utils.cpp
     ${CODEGEN_DIR}/api_call/concat_api_call.cpp
     ${CODEGEN_DIR}/api_call/where_api_call.cpp
     )

@@ -1,12 +1,12 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "codegen_kernel.h"
+#include "api_call_utils.h"
 
 using namespace std;
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
-extern bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in, DataCopyParams &param);
 
 /* 
 * Axis:              z0     z1  z2
@@ -48,7 +48,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_UbGMContinus) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 1);
     EXPECT_EQ(param.repeats[0], ge::Expression::Parse("s1*s2"));
     EXPECT_EQ(param.gm_strides.size(), 1);
@@ -99,7 +99,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_DiscreteUbContinusGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 2);
     EXPECT_EQ(param.repeats[0], ge::Expression::Parse("s1"));
     EXPECT_EQ(param.repeats[1], ge::Expression::Parse("s2"));
@@ -153,7 +153,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_ContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 2);
     EXPECT_EQ(param.repeats[0], ge::Expression::Parse("s1"));
     EXPECT_EQ(param.repeats[1], ge::Expression::Parse("s2"));
@@ -216,7 +216,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 3);
     EXPECT_EQ(param.repeats[0], ge::Expression::Parse("s1"));
     EXPECT_EQ(param.repeats[1], ge::Expression::Parse("s2*s3"));
@@ -283,7 +283,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DDiscreteUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 4);
     EXPECT_EQ(param.gm_strides.size(), 4);
     EXPECT_EQ(param.gm_strides[0], ge::Expression::Parse("4*s2*s3*s4"));
@@ -345,7 +345,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_ReorderContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 4);
     EXPECT_EQ(param.repeats[0], ge::Expression::Parse("s2"));
     EXPECT_EQ(param.repeats[1], ge::Expression::Parse("s1"));
@@ -398,7 +398,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_scalar) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), Tensor(tensor, dtype_name), param), true);
     EXPECT_EQ(param.repeats.size(), 1);
     EXPECT_EQ(param.gm_strides.size(), 1);
     EXPECT_EQ(param.ub_strides.size(), 1);
