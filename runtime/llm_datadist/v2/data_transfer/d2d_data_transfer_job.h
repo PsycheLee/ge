@@ -13,10 +13,10 @@
 #include <list>
 #include <queue>
 #include <list>
-#include "v2/common.h"
-#include "v2/hccl_adapter.h"
-#include "v2/comm_entity.h"
-#include "v2/data_transfer/data_transfer_job.h"
+#include "common/common.h"
+#include "hccl/hccl_adapter.h"
+#include "link_mgr/comm_entity.h"
+#include "data_transfer/data_transfer_job.h"
 
 namespace llm {
 class D2DDataTransferJob : public DataTransferJob {

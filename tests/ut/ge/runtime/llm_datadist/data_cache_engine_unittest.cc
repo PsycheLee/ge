@@ -10,7 +10,7 @@
 #include <vector>
 #include <cstdlib>
 #include <gtest/gtest.h>
-#include "v2/data_transfer/d2h_data_transfer_job.h"
+#include "data_transfer/d2h_data_transfer_job.h"
 #include "llm_datadist_v2.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"

@@ -46,15 +46,16 @@ graphengine:
       - python/metadef_wrapper
       - parser/parser/
     unrelease:
-      - runtime/llm_datadist/llm_error_codes.cc
+      - runtime/llm_datadist/v1/llm_error_codes.cc
+      - runtime/llm_datadist/v2/llm_error_codes.cc
       - python/llm_wrapper/CMakeLists.txt
       - python/llm_wrapper/llm_wrapper.cc
+      - python/llm_wrapper/llm_wrapper_v2.cc
       - python/metadef_wrapper/CMakeLists.txt
       - python/metadef_wrapper/metadef_wrapper.cc
       - compiler/CMakeLists.txt
       - runtime/v2/CMakeLists.txt
       - runtime/stub/tiny_stub.cc
-      - runtime/llm_engine/llm_error_codes.cc
       - tests/benchmark
       - tests/bin
       - tests/depends

@@ -13,7 +13,7 @@
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "macro_utils/dt_public_scope.h"
-#include "runtime/llm_datadist/common/flow_graph_manager.h"
+#include "common/flow_graph_manager.h"
 #include "inc/external/llm_datadist/llm_engine_types.h"
 #include "llm_datadist/llm_error_codes.h"
 

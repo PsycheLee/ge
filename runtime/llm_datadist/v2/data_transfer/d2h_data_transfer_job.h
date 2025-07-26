@@ -11,8 +11,8 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_D2H_DATA_TRANSFER_JOB_H_
 
 #include "llm_datadist/llm_error_codes.h"
-#include "v2/data_transfer/data_transfer_job.h"
-#include "v2/utils/sync_flag.h"
+#include "data_transfer/data_transfer_job.h"
+#include "utils/sync_flag.h"
 
 namespace llm {
 struct TransferBlockSpan {

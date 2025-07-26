@@ -216,8 +216,10 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             hybrid_model_async_exec_test
                                             helper_runtime_test
                                             llm_engine_test
+                                            llm_datadist_test
                                             autofuse_test
                                             llm_wrapper
+                                            llm_datadist_wrapper
                                             metadef_wrapper
                                             ut_libge_kernel_utest
                                             ut_jit_execution
@@ -239,6 +241,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ge_running_env_test
                                         helper_runtime_test
                                         llm_engine_test
+                                        llm_datadist_test
                                         autofuse_test
                                         ut_libge_kernel_utest
                                         ut_jit_execution
@@ -246,6 +249,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
         add_dependencies(select_targets llm_wrapper
+                                        llm_datadist_wrapper
                                         metadef_wrapper
                                         graphtuner_executor)
     elseif(ENABLE_PARSER_ST)
@@ -265,7 +269,9 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_flow_graph
                                             metadef_wrapper
                                             llm_wrapper
+                                            llm_datadist_wrapper
                                             ut_llm_engine_utest
+                                            ut_llm_datadist_utest
                                             ut_fast_runtime2_test
                                             ut_parser
                                             ut_jit_execution)
@@ -287,11 +293,13 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         ut_libge_helper_utest
                                         ut_flow_graph
                                         ut_llm_engine_utest
+                                        ut_llm_datadist_utest
                                         ut_fast_runtime2_test)
     elseif(ENABLE_PYTHON_UT)
         add_dependencies(select_targets ut_libgraph
                                         metadef_wrapper
-                                        llm_wrapper)
+                                        llm_wrapper
+                                        llm_datadist_wrapper)
     elseif(ENABLE_PARSER_UT)
         add_dependencies(select_targets ut_libgraph ut_parser)
     elseif(ENABLE_GE_DT)
@@ -340,7 +348,10 @@ else ()
                                         ge_executor_shared
                                         davinci_executor
                                         hybrid_executor
-                                        gert)
+                                        gert
+                                        llm_engine
+                                        llm_datadist
+                                        llm_datadist_python)
     endif ()
 
     if(MINDSPORE_MODE)
@@ -480,6 +491,8 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         ge_compiler
                         ge_runner
                         slice
+                        llm_engine
+                        llm_datadist
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

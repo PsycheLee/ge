@@ -12,7 +12,7 @@
 
 #include <gtest/gtest.h>
 #include <numeric>
-#include "v2/data_cache_engine.h"
+#include "cache_mgr/data_cache_engine.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 

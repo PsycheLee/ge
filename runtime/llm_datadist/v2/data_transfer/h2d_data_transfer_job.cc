@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/data_transfer/h2d_data_transfer_job.h"
+#include "data_transfer/h2d_data_transfer_job.h"
 #include <numeric>
 
 namespace llm {

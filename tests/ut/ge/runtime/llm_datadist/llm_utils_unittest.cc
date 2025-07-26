@@ -12,7 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "nlohmann/json.hpp"
-#include "runtime/llm_datadist/common/llm_utils.h"
+#include "common/llm_utils.h"
 #include "framework/common/helper/model_helper.h"
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "slog/toolchain/slog.h"

@@ -11,10 +11,10 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "graph/def_types.h"
 #include "common/checker.h"
-#include "v2/cache_manager.h"
-#include "v2/statistic_manager.h"
-#include "v2/data_transfer/data_transfer_utils.h"
-#include "v2/data_transfer/d2d_data_transfer_job.h"
+#include "cache_mgr/cache_manager.h"
+#include "statistic_manager.h"
+#include "data_transfer/data_transfer_utils.h"
+#include "data_transfer/d2d_data_transfer_job.h"
 #include "runtime/rt_error_codes.h"
 
 namespace llm {

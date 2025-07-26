@@ -7,10 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/utils/cache_access_table.h"
+#include "utils/cache_access_table.h"
 #include "runtime/rt.h"
 #include "common/checker.h"
-#include "v2/hccl_adapter.h"
+#include "hccl/hccl_adapter.h"
 
 namespace llm {
 SharedDevBuffer CacheAccessTable::shared_dev_buffer_;

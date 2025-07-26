@@ -8,8 +8,8 @@
  * ===================================================================================================================*/
 
 
-#include "v2/utils/sync_flag.h"
-#include "def_types.h"
+#include "utils/sync_flag.h"
+#include "graph/def_types.h"
 
 namespace llm {
 

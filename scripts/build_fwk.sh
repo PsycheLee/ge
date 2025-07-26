@@ -327,9 +327,11 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_libge_helper_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/dflow/ut_flow_graph ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_engine_utest ${OUTPUT_PATH}
+      cp -rf ${BUILD_PATH}/tests/ut/ge/ut_llm_datadist_utest ${OUTPUT_PATH}
       cp -rf ${BUILD_PATH}/tests/ut/ge/runtime/fast_v2/ut_fast_runtime2_test ${OUTPUT_PATH}
       echo "Begin to run tests with leaks check"
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_engine_utest --gtest_output=xml:${report_dir}/ut/ut_llm_engine_utest.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${OUTPUT_PATH}/ut_llm_datadist_utest --gtest_output=xml:${report_dir}/ut/ut_llm_datadist_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_libge_helper_utest --gtest_output=xml:${report_dir}/ut/ut_libge_helper_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_flow_graph --gtest_output=xml:${report_dir}/ut/ut_flow_graph.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${OUTPUT_PATH}/ut_fast_runtime2_test --gtest_output=xml:${report_dir}/ut/ut_fast_runtime2_test.xml" && ${RUN_TEST_CASE}
@@ -342,6 +344,7 @@ if [[ "X$ENABLE_GE_UT" = "Xon" ]] || [[ "X$ENABLE_RT2_UT" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_PYTHON_UT" = "Xon" ]]; then
       unset LD_PRELOAD
       cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/llm_datadist_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp -r ${BASEPATH}/tests/python_tests ./
       export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
@@ -435,6 +438,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
       RUN_TEST_CASE="${BUILD_PATH}/tests/framework/ge_graph_dsl/tests/ge_graph_dsl_test --gtest_output=xml:${report_dir}/st/ge_graph_dsl_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/helper_runtime_test --gtest_output=xml:${report_dir}/st/helper_runtime_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/llm_engine_test --gtest_output=xml:${report_dir}/st/llm_engine_test.xml" && ${RUN_TEST_CASE} &&
+      RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/llm_datadist_test --gtest_output=xml:${report_dir}/st/llm_datadist_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/st/testcase/autofuse/autofuse_test --gtest_output=xml:${report_dir}/st/autofuse_test.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_kernel_utest --gtest_output=xml:${report_dir}/st/ut_libge_kernel_utest.xml" && ${RUN_TEST_CASE} &&
       RUN_TEST_CASE="${BUILD_PATH}/tests/ut/ge/ut_libge_common_utest --gtest_output=xml:${report_dir}/st/ut_libge_common_utest.xml" && ${RUN_TEST_CASE} &&
@@ -460,6 +464,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
     if [[ "X$ENABLE_PYTHON_ST" = "Xon" ]]; then
       unset LD_PRELOAD
       cp ${BUILD_PATH}/tests/depends/python/llm_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
+      cp ${BUILD_PATH}/tests/depends/python/llm_datadist_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp ${BUILD_PATH}/tests/depends/python/metadef_wrapper.so ${BASEPATH}/python/llm_datadist/llm_datadist/
       cp -r ${BASEPATH}/tests/python_tests ./
       export PYTHONPATH=$PYTHONPATH:${BASEPATH}/python/llm_datadist/
@@ -498,6 +503,7 @@ if [[ "X$ENABLE_GE_ST" = "Xon" ]] || [[ "X$ENABLE_RT2_ST" = "Xon" ]] || [[ "X$EN
               -d ${BUILD_PATH}/tests/ut/ge/CMakeFiles/ut_jit_execution.dir \
               -d ${BUILD_PATH}/runtime/v2/CMakeFiles/gert.dir \
               -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_engine_test.dir \
+              -d ${BUILD_PATH}/tests/st/testcase/CMakeFiles/llm_datadist_test.dir \
               -d ${BUILD_PATH}/tests/st/testcase/autofuse/CMakeFiles/autofuse_test.dir \
               -d ${BUILD_PATH}/tests/parser/st \
               -d ${BUILD_PATH}/runtime/v1/CMakeFiles/davinci_executor.dir \

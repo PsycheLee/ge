@@ -16,27 +16,22 @@
 
 #include "llm_datadist/llm_error_codes.h"
 #include "llm_datadist_v2.h"
-#include "common/llm_ge_api.h"
+
 #include "common/llm_inner_types.h"
-#include "graph/ge_local_context.h"
-#include "compiler/inc/kernel_factory.h"
-#include "graph/debug/ge_attr_define.h"
-#include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_adapter.h"
 
 #include "slog/toolchain/slog.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/data_cache_engine_test_helper.h"
-#include "runtime/llm_datadist/v2/llm_mem_pool.h"
+#include "cache_mgr/llm_mem_pool.h"
 #include "rt_error_codes.h"
 
 #define private public
-#include "v2/data_transfer/d2d_data_transfer_job.h"
-#include "v2/data_cache_engine.h"
-#include "v2/comm_entity_manager.h"
+#include "data_transfer/d2d_data_transfer_job.h"
+#include "cache_mgr/data_cache_engine.h"
+#include "link_mgr/comm_entity_manager.h"
 #undef private
-#include "v2/fsm/send_state.h"
-#include "v2/hccl_adapter.h"
+#include "fsm/send_state.h"
+#include "hccl/hccl_adapter.h"
 #include "depends/llm_datadist/src/hccl_stub.h"
 
 using namespace std;
