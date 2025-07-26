@@ -37,6 +37,7 @@ graphengine:
       - dflow/base/
       - dflow/compiler/
       - dflow/deployer/
+      - dflow/flow_graph/
       - runtime/llm_datadist
       - runtime/stub
       - runtime/v1

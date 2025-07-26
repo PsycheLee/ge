@@ -205,7 +205,6 @@ target_link_libraries(helper_runtime_test
     intf_pub
     #-Wl,--whole-archive
     graphengine helper_runtime
-    flow_graph
     #-Wl,--no-whole-archive
     gert_op_impl ge_graph_dsl st_stubs ge_running_env ge_runtime_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
