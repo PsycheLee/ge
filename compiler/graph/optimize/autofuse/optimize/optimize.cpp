@@ -89,8 +89,9 @@ bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id_idx, const
       }
       auto pre_idx = std::distance(out_tensor->attr.axis.begin(), pre_iter);
       auto post_idx = std::distance(out_tensor->attr.axis.begin(), post_iter);
-      if ((pre_idx + 1 != post_idx) || (out_tensor->attr.strides[pre_idx] !=
-                                        out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx])) {
+      auto post_stride = out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx];
+      if ((pre_idx + 1 != post_idx) ||
+          (ge::SymbolicUtils::StaticCheckEq(out_tensor->attr.strides[pre_idx], post_stride) != ge::TriBool::kTrue)) {
         return false;
       }
     }
@@ -1059,7 +1060,9 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
       }
     }
     for (auto axis_id : node_merged_id) {
-      GE_ASSERT_TRUE(impl_graph.ApplyMerge(node, axis_id));
+      GELOGD("Apply merged axis id [%ld] to node:[%s].", axis_id, node->GetNamePtr());
+      GE_ASSERT_TRUE(impl_graph.ApplyMerge(node, axis_id), "Failed to apply merged axis id %ld to node:[%s].", axis_id,
+                     node->GetNamePtr());
     }
   }
 

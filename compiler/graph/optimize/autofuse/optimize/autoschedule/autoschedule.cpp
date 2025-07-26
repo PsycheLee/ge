@@ -793,8 +793,9 @@ static bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre,
           (ge::SymbolicUtils::StaticCheckGt(out_tensor->attr.strides[post_idx], ge::sym::kSymbolOne))) {
         return false;
       }
-      if (out_tensor->attr.strides[pre_idx] !=
-          out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx]) {
+      auto post_stride = out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx];
+      if ((pre_idx + 1 != post_idx) ||
+          (ge::SymbolicUtils::StaticCheckEq(out_tensor->attr.strides[pre_idx], post_stride) != ge::TriBool::kTrue)) {
         return false;
       }
     }
