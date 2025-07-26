@@ -268,8 +268,76 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
   }
 }
 
+void codegen::TilingData::GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& qids, std::set<int64_t>& bids) const {
+  for (auto node : graph.GetAllNodes()) {
+    for (auto out : node->outputs()) {
+      int64_t qid = out->attr.que.id;
+      int64_t bid = out->attr.buf.id;
+      if (qids.find(qid) == qids.end()) {
+        qids.insert(qid);
+      }
+      if (bids.find(bid) == bids.end()) {
+        bids.insert(bid);
+      }
+    }
+  }
+}
+
+void codegen::TilingData::GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names) const {
+  std::unordered_map<int, ge::Expression> max_size;
+  for (auto node : graph.GetAllNodes()) {
+    std::unordered_map<int, ge::Expression> sum_size;
+    for (auto tmp_buffer : node->attr.tmp_buffers) {
+      auto it = sum_size.find(tmp_buffer.buf_desc.life_time_axis_id);
+      if (it == sum_size.end()) {
+        sum_size[tmp_buffer.buf_desc.life_time_axis_id] = tmp_buffer.buf_desc.size;
+      } else {
+        sum_size[tmp_buffer.buf_desc.life_time_axis_id] =
+          sum_size[tmp_buffer.buf_desc.life_time_axis_id] + tmp_buffer.buf_desc.size;
+      }
+    }
+    for (const auto& size : sum_size) {
+      auto it = max_size.find(size.first);
+      if (it == max_size.end()) {
+        max_size[size.first] = ge::Symbol(0);
+      }
+      max_size[size.first] = ge::sym::Max(max_size[size.first], size.second);
+    }
+  }
+
+  for (const auto& size : max_size) {
+    std::string tmp_tbuf_name;
+    if (size.first == -1) {
+      tmp_tbuf_name = "tmp_tbuf";
+    } else {
+      tmp_tbuf_name = "tmp_tbuf_" + std::to_string(size.first);
+    }
+    if (tmp_tbuf_names.find(tmp_tbuf_name) == tmp_tbuf_names.end()) {
+      tmp_tbuf_names.insert(tmp_tbuf_name);
+    }
+  }
+}
+
+void codegen::TilingData::GenTqueTbufTmpBufFunc(const std::set<int64_t>& qids, const std::set<int64_t>& bids, const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss) {
+  for (const auto& qid : qids) {
+    std::string field_def = const_mode_ ? this->TqueOrTbufDataFieldConstDefine(qid, true, false) : this->TqueOrTbufDataFieldDefine(qid, true, false);
+    ss << "" << field_def;
+  }
+  for (const auto& bid : bids) {
+    std::string field_def = const_mode_ ? this->TqueOrTbufDataFieldConstDefine(bid, false, true) : this->TqueOrTbufDataFieldDefine(bid, false, true);
+    ss << "" << field_def;
+  }
+  for (const auto& tmp_tbuf_name : tmp_tbuf_names) {
+    std::string field_def = const_mode_ ? this->TmpBufDataFieldConstDefine(tmp_tbuf_name) : this->TmpBufDataFieldDefine(tmp_tbuf_name);
+    ss << "" << field_def;
+  }
+}
+
 void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) {
   std::unordered_set<std::string> size_var_names;
+  std::set<int64_t> qids;
+  std::set<int64_t> bids;
+  std::set<std::string> tmp_tbuf_names;
   for (int i = 0; i < schedule_group.impl_graphs.size(); i++) {
     auto &graph = schedule_group.impl_graphs[i];
     for (auto size : graph.GetAllSizeVar()) {
@@ -282,9 +350,12 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
         size_var_names.emplace(std::string(size->expr.Str().get()));
       }
     }
+    GetTqueAndTbufId(graph, qids, bids);
+    GetTmpBufName(graph, tmp_tbuf_names);
     AddApiTilingData(graph, ss, i);
     GELOGI("TilingCaseId:ProcessSingleGroup, tilingcaseNum:%d\n", schedule_group.impl_graphs.size());
   }
+  GenTqueTbufTmpBufFunc(qids, bids, tmp_tbuf_names, ss);
   return;
 }
 
@@ -304,6 +375,9 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const int graph_id,
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;
     ss2 << GetCommonTilingField(true, ascir::FusedScheduledResult()) << std::endl;
 
+    std::set<int64_t> qids;
+    std::set<int64_t> bids;
+    std::set<std::string> tmp_tbuf_names;
     for (uint32_t j = 0; j <  schedule_groups[i].impl_graphs.size(); j++) {
       auto &graph =  schedule_groups[i].impl_graphs[j];
       for (auto size : graph.GetAllSizeVar()) {
@@ -316,9 +390,12 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const int graph_id,
           size_var_names.emplace(std::string(size->expr.Str().get()));
         }
       }
+      GetTqueAndTbufId(graph, qids, bids);
+      GetTmpBufName(graph, tmp_tbuf_names);
       AddApiTilingData(graph, ss2 , j);
       GELOGI("TilingCaseId:ProcessMultiGroup, i_%d, i_num:%d, j_%d, j_num:%d\n", i, schedule_groups.size(), j, schedule_groups[i].impl_graphs.size());
     }
+    GenTqueTbufTmpBufFunc(qids, bids, tmp_tbuf_names, ss2);
     ss2 << this->ClassEnd() << std::endl;
     ConstTilingDataFieldPopBack();
     ss2 << std::endl;
@@ -433,4 +510,20 @@ std::string codegen::TilingData::GetNameOfGenTlingDataFieldConstDefFunc(std::str
   ss << field_name << "_field_DeclareFunc";
 
   return ss.str();
+}
+
+std::string codegen::TilingData::TqueOrTbufDataFieldDefine(int index, bool is_que, bool is_buf) const {
+  return "";
+}
+
+std::string codegen::TilingData::TqueOrTbufDataFieldConstDefine(int index, bool is_que, bool is_buf) {
+  return "";
+}
+
+std::string codegen::TilingData::TmpBufDataFieldDefine(const std::string &tmp_tbuf_name) const {
+  return "";
+}
+
+std::string codegen::TilingData::TmpBufDataFieldConstDefine(const std::string &tmp_tbuf_name) {
+  return "";
 }
