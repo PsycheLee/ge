@@ -7,10 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "flow_graph/flow_attr_util.h"
+#include "flow_attr_util.h"
 #include "common/checker.h"
 #include "debug/ge_util.h"
-#include "flow_graph/data_flow_attr_define.h"
+#include "data_flow_attr_define.h"
 
 namespace ge {
 namespace dflow {

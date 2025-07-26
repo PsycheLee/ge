@@ -82,7 +82,7 @@ void ThreadPool::ThreadFunc(ThreadPool *const thread_pool, uint32_t thread_idx) 
   }
   if (!thread_pool->thread_name_prefix_.empty()) {
     auto thread_name = thread_pool->thread_name_prefix_ + std::to_string(thread_idx);
-    int32_t set_ret = pthread_setname_np(pthread_self(), thread_name.c_str());
+    const int32_t set_ret = pthread_setname_np(pthread_self(), thread_name.c_str());
     GELOGD("set thread name to [%s], ret=%d", thread_name.c_str(), set_ret);
   }
   if (thread_pool->thread_local_context_ != nullptr) {

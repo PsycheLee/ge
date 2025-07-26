@@ -39,7 +39,8 @@ target_link_libraries(ascir_ops_header_generator PRIVATE
         metadef_headers)
 
 file(GLOB ASCIR_SOURCES
-        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/generator/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/generator/v1/ascir_builtin_ops.cpp"
+        "${AIR_CODE_DIR}/base/ascgen-dev/ascir/generator/v2/ascir_builtin_ops.cpp"
         "${AIR_CODE_DIR}/base/ascgen-dev/ascir/reg_func/*.cpp")
 
 add_library(ascir_builtin_ops_stub SHARED ${ASCIR_SOURCES})

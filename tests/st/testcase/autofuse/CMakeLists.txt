@@ -42,6 +42,7 @@ target_include_directories(autofuse_test PRIVATE
         ${ASCGEN_DIR}
         ${ASCGEN_DIR}/autofuse
         ${CMAKE_BINARY_DIR}/tests/depends/aihacb_autofusion/
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 target_link_libraries(autofuse_test PRIVATE
@@ -52,6 +53,7 @@ target_link_libraries(autofuse_test PRIVATE
         ge_runtime_stub
         ge_running_env
         graphengine
+        flow_graph
         metadef_headers
         GTest::gtest
         GTest::gtest_main

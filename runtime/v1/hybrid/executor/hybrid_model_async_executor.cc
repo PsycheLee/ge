@@ -29,6 +29,7 @@ namespace ge {
 namespace hybrid {
 namespace {
 const size_t kMinimumPiplineStages = 2U;
+const uint64_t kStopOnFailure = 1U;
 
 Status CheckBlockingOp(const ComputeGraphPtr &graph, bool &has_blocking_op) {
   GE_CHECK_NOTNULL(graph);
@@ -209,12 +210,14 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
       if (default_stream_guarder.default_stream == nullptr) {
         GE_CHK_RT_RET(rtStreamCreateWithFlags(&default_stream_guarder.default_stream,
                                               static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
+        GE_CHK_RT_RET(rtStreamSetMode(default_stream_guarder.default_stream, kStopOnFailure));
         GELOGD("Create default stream=%p, device id = %u", default_stream_guarder.default_stream, device_id_);
       }
       default_stream_guarder.stream_ref_count++;
       stream_ = default_stream_guarder.default_stream;
     } else {
       GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
+      GE_CHK_RT_RET(rtStreamSetMode(stream_, kStopOnFailure));
       GELOGD("Create stream=%p, device id = %u", stream_, device_id_);
       owner_stream_ = true;
     }

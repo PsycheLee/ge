@@ -27,6 +27,7 @@ target_compile_options(hybrid_model_async_exec_test PUBLIC ${AIR_COMMON_COMPILE_
         )
 target_link_libraries(hybrid_model_async_exec_test PUBLIC 
         intf_pub
+        flow_graph
         ${AIR_COMMON_LINK_OPTION}
         -Wl,--whole-archive
         graphengine
