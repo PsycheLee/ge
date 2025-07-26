@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
-#include "ascir_custom_ops.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/ascendc_ir/utils/ascendc_ir_dump_utils.h"
 #include "base/att_const_values.h"
@@ -33,16 +32,13 @@ void BuildAscendGraph(ge::AscGraph &graph) {
   auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
   auto data = graph.CreateContiguousData("input", DT_FLOAT, {nd});
   auto mul_tmp_value = TbufData("mul_tmp_value", graph, DT_FLOAT, {nd.id}, {ND}, {ONE}).TBuf(Position::kPositionVecOut);
-  auto div_tmp_value = TbufData("div_tmp_value", graph, DT_FLOAT, {nd.id}, {ND}, {ONE}).TBuf(Position::kPositionVecOut);
-  auto exp_tmp_value = TbufData("exp_tmp_value", graph, DT_FLOAT, {nd.id}, {ND}, {ONE}).TBuf(Position::kPositionVecOut);
   LOOP(*ndB) {
     LOOP(*ndbT) {
       auto load1 = Load("load1", data).TQue(Position::kPositionVecIn, 1, 1);
-      auto [vf_call1_1, vf_call1_2] = VfCall1("vf_call1", load1, mul_tmp_value, div_tmp_value, exp_tmp_value);
-      vf_call1_1.Use(mul_tmp_value);
-      vf_call1_2.Use(div_tmp_value);
-      auto vf_call2 = VfCall2("vf_call2", load1, vf_call1_1, div_tmp_value);
-      auto y = Store("y", vf_call2);
+      auto add_out = Add("add1", load1, mul_tmp_value);
+      add_out.Use(mul_tmp_value);
+      auto add_out2 = Add("add2", load1, add_out);
+      auto y = Store("y", add_out2);
       auto output = Output("vf_call_output", y);
     }
   }

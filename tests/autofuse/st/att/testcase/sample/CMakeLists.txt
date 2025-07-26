@@ -108,34 +108,7 @@ set(COMMON_LINK_OPTIONS
         -L ${ASCEND_3RD_LIB_PATH}/symengine/lib
         )
 
-add_library(ascir_custom_ops SHARED ${SAMPLE_PROJECT_PATH}/user_src/custom_ascir.cpp)
-target_link_options(ascir_custom_ops PRIVATE
-        -rdynamic
-        -Wl,-Bsymbolic
-        -Wl,--exclude-libs,All
-        )
-target_link_libraries(ascir_custom_ops PRIVATE aihac_ir_register)
-target_include_directories(ascir_custom_ops PRIVATE
-        ${METADEF_DIR}
-        ${METADEF_DIR}/graph
-        ${METADEF_DIR}/inc
-        ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascendc_ir
-        ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/ascendc_ir
-        ${METADEF_DIR}/graph/ascendc_ir/generator
-        ${ASCEND_INSTALL_PATH}/include
-        )
-
-set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
 set(ops_header_dir ${TOP_DIR}/build/ascir_builtin_ops)
-include(${METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
-ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
-
-add_custom_target(ascir_custom_ops_header ALL DEPENDS ${custom_ops_header_dir}/ascir_custom_ops.h)
-add_library(ascir_custom_ops_headers INTERFACE)
-target_include_directories(ascir_custom_ops_headers INTERFACE ${custom_ops_header_dir})
-add_dependencies(ascir_custom_ops_headers ascir_custom_ops_header)
 
 add_executable(code_gen
         ${USER_SOURCES}
@@ -177,7 +150,6 @@ target_link_libraries(code_gen PRIVATE
         aihac_ir
         aihac_symbolizer
         error_manager
-        ascir_custom_ops_headers
         ascend_protobuf
         atrace_stub
         )

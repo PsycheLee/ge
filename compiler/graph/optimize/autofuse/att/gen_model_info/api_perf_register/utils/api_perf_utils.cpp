@@ -8,6 +8,8 @@
  * ===================================================================================================================*/
 
 #include "api_perf_utils.h"
+#include "api_perf_register/reg_perf_manager.h"
+#include "api_perf_register/v1/perf_param_v1.h"
 
 namespace att {
 namespace {
@@ -85,26 +87,19 @@ ge::Status StoreFunc(const std::map<std::string, float> &param_map,
     res = (a * blocklen + b) * blockcount + h;
     return ge::SUCCESS;
 }
-const std::map<std::string, Func> kModelMap = {
+const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"SimpleLinear", LinearFunc},
     {"LoadStoreFunc", LoadStoreFunc},
     {"StoreFunc", StoreFunc},
 };
-void InitTensorDefaultStride(const std::vector<Expr> &data_size, std::vector<Expr> &strides) {
-  // 比如repeats = {1, 2, 3, 4}，strides = {2*3*4, 3*4, 4, 1}
-  for (size_t i = data_size.size(); i > 0UL; --i) {
-    if (i == data_size.size()) {
-      strides[i - 1] = ge::sym::kSymbolOne;
-      continue;
-    }
-    strides[i - 1] = data_size[i] * strides[i];
-  }
-}
 }  // namespace
 
-ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype,
-                   const std::vector<Expr> &dims, Expr &res) {
-  Json params_data = Json::parse(kparams_info);
+ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
+  std::string optype = node_perf_info.optype;
+  std::string input_dtype = node_perf_info.input_dtype;
+  std::string output_dtype = node_perf_info.output_dtype;
+  // 当前写死为V1的参数，后续使用ASCIR提供的根据soc version获取GetAscIrAtt能力获取平台对应的性能参数
+  Json params_data = Json::parse(kParamV1Info);
   const auto &opt_type_param = params_data.find(optype);
   GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found!", optype.c_str());
   auto op_model = opt_type_param.value();
@@ -123,7 +118,7 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
   const auto &perf_func = kModelMap.find(model_type);
   GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(),
                  optype.c_str());
-  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), dims, res), "Get Perf Func failed!");
+  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, res), "Get Perf Func failed!");
   return ge::SUCCESS;
 }
 

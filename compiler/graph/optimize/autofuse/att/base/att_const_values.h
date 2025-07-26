@@ -18,6 +18,7 @@
 #define ATT_BASE_ATT_CONST_VALUE_H_
 #include <string>
 #include <cstdint>
+#include "base_types.h"
 
 namespace att {
 const uint32_t kNumOne = 1u;
@@ -33,6 +34,39 @@ const size_t kIndexOne = 1u;
 const size_t kIndexTwo = 2u;
 const int32_t kBaseTwo = 2;
 const int32_t kMinDimLength = 1;
+const auto kNd2NzStartCost = CreateExpr(210U);
+const auto kMte1StartCost = CreateExpr(26U);
+const auto kHeadCost = CreateExpr(4U);
+const auto kInitA = CreateExpr(1U);
+const auto kInitB = CreateExpr(1U);
+const auto kTempBufSize = CreateExpr(8192U);
+const auto kBrcbSize = CreateExpr(8U);
+const auto kMaxRepeatTime = CreateExpr(255U);
+const auto kSymTwo = CreateExpr(2U);
+const auto kSymEight = CreateExpr(8U);
+const auto kSymFifteen = CreateExpr(15U);
+const auto kSymSixteen = CreateExpr(16U);
+const auto kSymPowerofSeven = CreateExpr(128U);
+const auto kSymPowerofEight = CreateExpr(256U);
+const uint64_t kDimZero = 0U;
+const uint64_t kDimOne = 1U;
+const uint64_t kDimTwo = 2U;
+const uint64_t kDimThree = 3U;
+const uint64_t kDmaMaxLen = 2U;
+const uint64_t kAxisIndex3 = 3U;
+inline const std::map<std::string, Expr> kBlkEleMap = {
+    {"int8", CreateExpr(32)},
+    {"uint8", CreateExpr(32)},
+    {"float16", CreateExpr(16)},
+    {"bfloat16", CreateExpr(16)},
+    {"uint16", CreateExpr(16)},
+    {"int16", CreateExpr(16)},
+    {"float32", CreateExpr(8)},
+    {"uint32", CreateExpr(8)},
+    {"int32", CreateExpr(8)},
+    {"uint64", CreateExpr(4)},
+    {"int64", CreateExpr(4)},
+};
 
 // options
 const std::string kOutputFilePath = "output_file_path";
@@ -63,8 +97,15 @@ const std::string kAttToolsScenario = "att_tools";
 const std::string kAutofuseScenario = "cann_autofuse";
 const std::string kGenConfigTypeDefault = "UNKNOWN";
 
+inline const std::string kConstant = "Constant";
 inline const std::string kFlashSoftmax = "FlashSoftmax";
 inline const std::string kDropOut = "Dropout";
+// 各pipe的描述
+inline const std::string kUnitMTE1 = "UnitMTE1";
+inline const std::string kUnitMTE2 = "UnitMTE2";
+inline const std::string kUnitMTE3 = "UnitMTE3";
+inline const std::string kUnitCube = "UnitCube";
+inline const std::string kUnitVector = "UnitVector";
 // mte
 inline const std::string kMoveGmToL1 = "T_LoadTscm";
 inline const std::string kMoveL2ToL1 = "CopyL2ToL1";
@@ -72,49 +113,55 @@ inline const std::string kMoveL1ToL0a = "T_LoadA";
 inline const std::string kMoveL1ToL0b = "T_LoadB";
 inline const std::string kMoveL0cToL2 = "CopyL0CToL2";
 inline const std::string kMoveL0cToGm = "T_FixPipeTrans";
-inline const std::string kMoveGmToUb = "Load";
-inline const std::string kLoad = "Load";
-inline const std::string kMoveUbToGm = "Store";
+inline const std::string kMoveGmToUb = "Load"; // ASCIR
+inline const std::string kLoad = "Load"; // ASCIR
+inline const std::string kMoveUbToGm = "Store"; // ASCIR
 // cube
 inline const std::string kComputeCube = "T_Mmad";
 inline const std::string kMatMul = "MatMul";
 // vec
-inline const std::string kComputeVector = "VectorCompute";
-inline const std::string kAbs = "Abs";
+inline const std::string kComputeVector = "VectorCompute"; // 默认Vector性能评估公式
+// ascendc api名
 inline const std::string kAdds = "Adds";
-inline const std::string kAdd = "Add";
 inline const std::string kAnd = "And";
-inline const std::string kBroadcast = "Broadcast";
 inline const std::string kBrcb = "Brcb";
 inline const std::string kBlockReduceMax = "BlockReduceMax";
 inline const std::string kBlockReduceMin = "BlockReduceMin";
-inline const std::string kCast = "Cast";
-inline const std::string kCopyUbtoUb = "CopyUbtoUb";
 inline const std::string kCopy = "Copy";
 inline const std::string kCompareScalarEQ = "CompareScalarEQ";
 inline const std::string kCompareScalarGE = "CompareScalarGE";
 inline const std::string kCompareScalarGT = "CompareScalarGT";
 inline const std::string kCompareScalarLE = "CompareScalarLE";
 inline const std::string kCompareScalarNE = "CompareScalarNE";
-inline const std::string kDiv = "Div";
 inline const std::string kDuplicate = "Duplicate";
+inline const std::string kGatherMask = "GatherMask";
+inline const std::string kMaxs = "Maxs";
+inline const std::string kMax = "Max";
+inline const std::string kMins = "Mins";
+inline const std::string kMuls = "Muls";
+inline const std::string kOr = "Or";
+inline const std::string kSetVectorMask = "SetVectorMask";
+inline const std::string kSigmoid = "Sigmoid";
+inline const std::string kWholeReduceMax = "WholeReduceMax";
+inline const std::string kWholeReduceMin = "WholeReduceMin";
+inline const std::string kWholeReduceSum = "WholeReduceSum";
+// 下面均为ASCIR定义（已有性能评估）
+inline const std::string kGather = "Gather";
+inline const std::string kAbs = "Abs";
+inline const std::string kAdd = "Add";
+inline const std::string kBroadcast = "Broadcast";
+inline const std::string kCast = "Cast";
+inline const std::string kDiv = "Div";
 inline const std::string kErf = "Erf";
 inline const std::string kExp = "Exp";
 inline const std::string kLogicalAnd = "LogicalAnd";
 inline const std::string kLogicalOr = "LogicalOr";
 inline const std::string kLogicalNot = "LogicalNot";
-inline const std::string kGather = "Gather";
-inline const std::string kGatherMask = "GatherMask";
 inline const std::string kMaximum = "Maximum";
-inline const std::string kMaxs = "Maxs";
-inline const std::string kMax = "Max";
 inline const std::string kMinimum = "Minimum";
-inline const std::string kMins = "Mins";
 inline const std::string kMin = "Min";
-inline const std::string kMuls = "Muls";
 inline const std::string kMul = "Mul";
 inline const std::string kNeg = "Neg";
-inline const std::string kOr = "Or";
 inline const std::string kReciprocal = "Reciprocal";
 inline const std::string kRelu = "Relu";
 inline const std::string kReduceAll = "ReduceAll";
@@ -127,24 +174,32 @@ inline const std::string kReduceProd = "ReduceProd";
 inline const std::string kRemovePad = "RemovePad";
 inline const std::string kRsqrt = "Rsqrt";
 inline const std::string kSelect = "Select";
-inline const std::string kSetVectorMask = "SetVectorMask";
-inline const std::string kSigmoid = "Sigmoid";
 inline const std::string kSign = "Sign";
 inline const std::string kSqrt = "Sqrt";
 inline const std::string kSub = "Sub";
 inline const std::string kSum = "Sum";
 inline const std::string kTanh = "Tanh";
-inline const std::string kWholeReduceMax = "WholeReduceMax";
-inline const std::string kWholeReduceMin = "WholeReduceMin";
-inline const std::string kWholeReduceSum = "WholeReduceSum";
-inline const std::string kZerosLike = "ZerosLike";
 inline const std::string kWhere = "Where";
+inline const std::string kZerosLike = "ZerosLike";
+inline const std::string kUb2ub = "Ub2ub";
+// 下面为暂未有性能评估的ASCIR
 inline const std::string kGe = "Ge";
 inline const std::string kEq = "Eq";
 inline const std::string kNe = "Ne";
 inline const std::string kGt = "Gt";
 inline const std::string kLe = "Le";
 inline const std::string kLt = "Lt";
+inline const std::string kPow = "Pow";
+inline const std::string kPad = "Pad";
+inline const std::string kLn = "Ln";
+inline const std::string kIsnan = "Isnan";
+inline const std::string kIsFinite = "IsFinite";
+inline const std::string kTrueDiv = "TrueDiv";
+inline const std::string kClipByValue = "ClipByValue";
+inline const std::string kLeakyRelu = "LeakyRelu";
+inline const std::string kBitwiseAnd = "BitwiseAnd";
+inline const std::string kFloorDiv = "FloorDiv";
+inline const std::string kGelu = "Gelu";
 }  // namespace att
 
 #endif  // ATT_BASE_ATT_CONST_VALUE_H_

@@ -1,19 +1,22 @@
-/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
-
-#ifndef ATT_UTIL_PARAMS_H_
-#define ATT_UTIL_PARAMS_H_
-
-#include <string>
-
+/**
+* Copyright (c) Huawei Technologies Co., Ltd. 2025 All rights reserved.
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+* http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+ */
+#include "perf_param_v1.h"
+#include "api_perf_register/reg_perf_manager.h"
 namespace att {
-static std::string kparams_info = R"(
+std::string kParamV1Info = R"(
 {
     "Abs": {
         "model_type": "SimpleLinear",
@@ -75,7 +78,7 @@ static std::string kparams_info = R"(
             "int64toint32": {"k": 0.0332, "b": 18.8690}
         }
     },
-    "CopyUbtoUb": {
+    "Ub2ub": {
         "model_type": "SimpleLinear",
         "model_params": {
             "float16tofloat16": {"k": 0.0076, "b": 11.6372},
@@ -352,4 +355,3 @@ static std::string kparams_info = R"(
 }
 )";
 }
-#endif  // ATT_UTIL_PARAMS_H_

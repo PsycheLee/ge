@@ -20,6 +20,8 @@ constexpr const char *kInputJsonFileSuffix = "input_shapes.json";
 constexpr const char *kTilingSummaryKey = "The value of ";
 constexpr const char *kGenDataFile = "./result.log";
 constexpr const char *kGenDataLog = "./tiling_func.log";
+constexpr const char kSampleDir[] = "./test/sample/";
+constexpr const char kInstallDir[] = "./tests/st/att/testcase/sample/";
 
 std::string ReadFile(const std::string& filename) {
   std::ifstream file(filename, std::ios::binary);
@@ -63,7 +65,7 @@ bool FileExists(const std::string &directory, const std::string &filename_suffix
 }
 
 std::string GetGenCodeCmd(const std::string &op_type, const std::string &scence = "tool") {
-  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
+  std::string build_cmd(std::string(kSampleDir) + "./build.sh --build_type=gen --target=code");
   build_cmd.append(" --example=").append(op_type);
   build_cmd.append(" --scence=").append(scence);
 #ifdef ASCEND_INSTALL_PATH
@@ -74,7 +76,7 @@ std::string GetGenCodeCmd(const std::string &op_type, const std::string &scence 
 }
 
 std::string GetGenCodeWithCtxCmd(const std::string &op_type) {
-  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code_with_ctx");
+  std::string build_cmd(std::string(kSampleDir) + "./build.sh --build_type=gen --target=code_with_ctx");
   build_cmd.append(" --example=").append(op_type);
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
@@ -84,7 +86,7 @@ std::string GetGenCodeWithCtxCmd(const std::string &op_type) {
 }
 
 std::string GetGenDataCmd() {
-  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=data --log=0");
+  std::string build_cmd(std::string(kSampleDir) + "./build.sh --build_type=gen --target=data --log=0");
 #ifdef ASCEND_INSTALL_PATH
   build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
 #endif
@@ -141,11 +143,13 @@ class TestAttE2e : public ::testing::Test {
   void SetUp() override {
     (void)std::system((std::string("rm ") + kGenDataFile).c_str());
     (void)std::system((std::string("rm ") + kGenDataFile).c_str());
-    (void)system("rm -rf ./test/sample/");
-    (void)std::system("./test/sample/build.sh --build_type=clean");
+    (void)std::system((std::string(kSampleDir) + "./build.sh --build_type=clean").c_str());
+    (void)system(("rm -rf " + std::string(kSampleDir)).c_str());
     // Code here will be called immediately after the constructor (right
     // before each test).
-    (void)system(std::string("").append(TOP_DIR).append("/att/sample/install.sh ./test/").c_str());
+    auto install_cmd = std::string("").append(TOP_DIR).append(std::string(kInstallDir) + "/install.sh ./test/");
+    std::cout << "install_cmd=" << install_cmd << std::endl;
+    (void)system(install_cmd.c_str());
   }
 
   void TearDown() override {
@@ -154,61 +158,9 @@ class TestAttE2e : public ::testing::Test {
   }
 };
 
-#if 0
-TEST_F(TestAttE2e, test_flash_attention_001) {
-  auto ret = std::system(GetGenCodeCmd("flash_attention").c_str());
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-      "printf(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
-  EXPECT_EQ(ret, 0);
-  ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' > ").append(kGenDataFile).c_str());
-  EXPECT_EQ(ret, 0);
-  auto read_string = ReadFile(kGenDataFile);
-  std::map<std::string, std::string> result = ParseKeyValuePairs(read_string, "=");
-  std::map<std::string, int32_t> expect_min_res = {
-      {"get_bngs1Tb_size", 1},
-      {"get_s1t_size", 1},
-      {"get_s1tt2_size", 1},
-      {"get_s1tt_size", 1},
-      {"get_s2t_size", 1}
-  };
-  for (const auto &pair : expect_min_res) {
-    EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
-  }
-  ret = std::system(std::string("rm ").append(kGenDataFile).c_str());
-}
-
-TEST_F(TestAttE2e, test_empty_project_002) {
-  std::string build_cmd("./test/sample/build.sh --build_type=gen --target=code");
-#ifdef ASCEND_INSTALL_PATH
-  build_cmd.append(" --ascend_install_path=").append(ASCEND_INSTALL_PATH);
-#endif
-  auto ret = std::system(build_cmd.c_str());
-  EXPECT_NE(ret, 0);
-  ASSERT_FALSE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_FALSE(FileExists(kTilingPath, kTilingFuncSuffix));
-}
-
-TEST_F(TestAttE2e, test_flash_attention_with_ctx_004) {
-  auto ret = std::system(GetGenCodeWithCtxCmd("flash_attention").c_str());
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ASSERT_TRUE(IsGenDataSuccess());
-}
-
-TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
-  auto ret = std::system(GetGenCodeWithCtxCmd("gelu").c_str());
-  EXPECT_EQ(ret, 0);
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
-  ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ASSERT_TRUE(IsGenDataSuccess());
-}
-#endif
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto ret = std::system(GetGenCodeCmd("gelu").c_str());
+  system("pwd");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));

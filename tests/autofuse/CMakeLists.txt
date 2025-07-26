@@ -86,6 +86,8 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/decision_tree/*.cpp
     ${ATT_DIR}/util/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
+    ${ATT_DIR}/gen_model_info/api_perf_register/v1/*.cpp
+    ${ATT_DIR}/gen_model_info/api_perf_register/v2/*.cpp
     ${ATT_DIR}/gen_model_info/api_perf_register/utils/*.cpp
     ${ATT_DIR}/gen_model_info/api_perf_register/*.cpp
     ${ATT_DIR}/gen_model_info/expr_gen/*.cpp

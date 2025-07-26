@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
-#include "ascir_custom_ops.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
@@ -27,8 +26,8 @@ using namespace ge::ascir_op;
  * mul_tmp_value_output_0 [ndbt_size] : BUF1_ub_size = mul_tmp_value()
  * div_tmp_value_output_0 [ndbt_size] : BUF2_ub_size = div_tmp_value()
  * exp_tmp_value_output_0 [ndbt_size] : BUF3_ub_size = exp_tmp_value()
- * vf_call1_output_0 [ndbt_size] : BUF1_ub_size, vf_call1_output_1 [ndbt_size] : BUF2_ub_size = vf_call1(input_output_0, mul_tmp_value_output_0, div_tmp_value_output_0, exp_tmp_value_output_0)
- * vf_call2_output_0 [ndbt_size] : BUF0_ub_size = vf_call2(vf_call1_output_0, vf_call1_output_1, input_output_0)
+ * vf_call1_output_0 [ndbt_size] : BUF1_ub_size, vf_call1_output_1 [ndbt_size] : BUF2_ub_size = add1(input_output_0, mul_tmp_value_output_0, div_tmp_value_output_0, exp_tmp_value_output_0)
+ * vf_call2_output_0 [ndbt_size] : BUF0_ub_size = add2(vf_call1_output_0, vf_call1_output_1, input_output_0)
  * store_vf_call_output_0 [ndbt_size] : BUF4_hbm_size = store_vf_call(vf_call2_output_0)
  ********************************************************************/
 void BuildOriginGraph(ge::AscGraph &graph) {
@@ -85,37 +84,30 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   *exp_tmp_value.y.repeats = elementwise_repeat;
   *exp_tmp_value.y.strides = elementwise_stride;
 
-  VfCall1 vf_call1("vf_call1");
-  vf_call1.attr.sched.exec_order = exec_order++;
-  vf_call1.attr.sched.axis = elementwise_axis;
-  vf_call1.y1.dtype = ge::DT_FLOAT;
-  *vf_call1.y1.axis = elementwise_axis;
-  *vf_call1.y1.repeats = elementwise_repeat;
-  *vf_call1.y1.strides = elementwise_stride;
-  vf_call1.y2.dtype = ge::DT_FLOAT;
-  *vf_call1.y2.axis = elementwise_axis;
-  *vf_call1.y2.repeats = elementwise_repeat;
-  *vf_call1.y2.strides = elementwise_stride;
+  Add add1("add1");
+  add1.attr.sched.exec_order = exec_order++;
+  add1.attr.sched.axis = elementwise_axis;
+  add1.y.dtype = ge::DT_FLOAT;
+  *add1.y.axis = elementwise_axis;
+  *add1.y.repeats = elementwise_repeat;
+  *add1.y.strides = elementwise_stride;
 
-  vf_call1.x1 = input.y;
-  vf_call1.x2 = mul_tmp_value.y;
-  vf_call1.x3 = div_tmp_value.y;
-  vf_call1.x4 = exp_tmp_value.y;
+  add1.x1 = input.y;
+  add1.x2 = mul_tmp_value.y;
 
-  VfCall2 vf_call2("vf_call2");
-  vf_call2.attr.sched.exec_order = exec_order++;
-  vf_call2.attr.sched.axis = elementwise_axis;
-  vf_call2.y.dtype = ge::DT_FLOAT;
-  *vf_call2.y.axis = elementwise_axis;
-  *vf_call2.y.repeats = elementwise_repeat;
-  *vf_call2.y.strides = elementwise_stride;
+  Add add2("add2");
+  add2.attr.sched.exec_order = exec_order++;
+  add2.attr.sched.axis = elementwise_axis;
+  add2.y.dtype = ge::DT_FLOAT;
+  *add2.y.axis = elementwise_axis;
+  *add2.y.repeats = elementwise_repeat;
+  *add2.y.strides = elementwise_stride;
 
-  vf_call2.x1 = vf_call1.y1;
-  vf_call2.x2 = vf_call1.y2;
-  vf_call2.x3 = input.y;
-  *vf_call2.y.axis = elementwise_axis;
-  *vf_call2.y.repeats = elementwise_repeat;
-  *vf_call2.y.strides = elementwise_stride;
+  add2.x1 = add1.y;
+  add2.x2 = add1.y;
+  *add2.y.axis = elementwise_axis;
+  *add2.y.repeats = elementwise_repeat;
+  *add2.y.strides = elementwise_stride;
 
   Store store_vf_call("store_vf_call");
   store_vf_call.attr.sched.exec_order = exec_order++;
@@ -124,7 +116,7 @@ void BuildOriginGraph(ge::AscGraph &graph) {
   *store_vf_call.y.axis = elementwise_axis;
   *store_vf_call.y.repeats = elementwise_repeat;
   *store_vf_call.y.strides = elementwise_stride;
-  store_vf_call.x = vf_call2.y;
+  store_vf_call.x = add2.y;
 
   Output vf_call_output("vf_call_output");
   vf_call_output.x = store_vf_call.y;
@@ -180,18 +172,17 @@ void AddScheInfoToGraph(ge::AscGraph &graph) {
   exp_tmp_value->attr.sched.loop_axis = UB_loop_num->id;
   exp_tmp_value->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
-  auto vf_call1 = graph.FindNode("vf_call1");
-  graph.ApplySplit(vf_call1, core_num->id, core_element_size->id);
-  graph.ApplySplit(vf_call1, UB_loop_num->id, UB_element_size->id);
-  vf_call1->attr.sched.loop_axis = UB_loop_num->id;
-  vf_call1->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
-  vf_call1->outputs[1].attr.vectorized_axis = elementwise_vectorized_axis;
+  auto add1 = graph.FindNode("add1");
+  graph.ApplySplit(add1, core_num->id, core_element_size->id);
+  graph.ApplySplit(add1, UB_loop_num->id, UB_element_size->id);
+  add1->attr.sched.loop_axis = UB_loop_num->id;
+  add1->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
-  auto vf_call2 = graph.FindNode("vf_call2");
-  graph.ApplySplit(vf_call2, core_num->id, core_element_size->id);
-  graph.ApplySplit(vf_call2, UB_loop_num->id, UB_element_size->id);
-  vf_call2->attr.sched.loop_axis = UB_loop_num->id;
-  vf_call2->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
+  auto add2 = graph.FindNode("add2");
+  graph.ApplySplit(add2, core_num->id, core_element_size->id);
+  graph.ApplySplit(add2, UB_loop_num->id, UB_element_size->id);
+  add2->attr.sched.loop_axis = UB_loop_num->id;
+  add2->outputs[0].attr.vectorized_axis = elementwise_vectorized_axis;
 
   auto store_vf_call = graph.FindNode("store_vf_call");
   graph.ApplySplit(store_vf_call, core_num->id, core_element_size->id);
@@ -264,35 +255,26 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   exp_tmp_value->outputs[0].attr.buf.id = exp_tmp_buffer_id;
   exp_tmp_value->outputs[0].attr.que.id = ge::kIdNone;
   exp_tmp_value->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
-  // node6 vf_call1
-  auto vf_call1 = graph.FindNode("vf_call1");
-  vf_call1->outputs[0].attr.mem.tensor_id = tensor_id++;
-  vf_call1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  vf_call1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  vf_call1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
-  vf_call1->outputs[0].attr.buf.id = mul_tmp_buffer_id;
-  vf_call1->outputs[0].attr.que.id = ge::kIdNone;
-  vf_call1->outputs[0].attr.opt.ref_tensor = mul_tmp_buffer_id;
-
-  vf_call1->outputs[1].attr.mem.tensor_id = tensor_id++;
-  vf_call1->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  vf_call1->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  vf_call1->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call1->outputs[1].attr.mem.reuse_id = ge::kIdNone;
-  vf_call1->outputs[1].attr.buf.id = div_tmp_buffer_id;
-  vf_call1->outputs[1].attr.que.id = ge::kIdNone;
-  vf_call1->outputs[1].attr.opt.ref_tensor = div_tmp_buffer_id;
-  // node7, vf_call2
-  auto vf_call2 = graph.FindNode("vf_call2");
-  vf_call2->outputs[0].attr.mem.tensor_id = tensor_id++;
-  vf_call2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  vf_call2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  vf_call2->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
-  vf_call2->outputs[0].attr.buf.id = load1_buffer_id;
-  vf_call2->outputs[0].attr.que.id = ge::kIdNone;
-  vf_call2->outputs[0].attr.opt.ref_tensor = load1_buffer_id;
+  // node6 add1
+  auto add1 = graph.FindNode("add1");
+  add1->outputs[0].attr.mem.tensor_id = tensor_id++;
+  add1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  add1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  add1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  add1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  add1->outputs[0].attr.buf.id = mul_tmp_buffer_id;
+  add1->outputs[0].attr.que.id = ge::kIdNone;
+  add1->outputs[0].attr.opt.ref_tensor = mul_tmp_buffer_id;
+  // node7, add2
+  auto add2 = graph.FindNode("add2");
+  add2->outputs[0].attr.mem.tensor_id = tensor_id++;
+  add2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
+  add2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
+  add2->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  add2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
+  add2->outputs[0].attr.buf.id = load1_buffer_id;
+  add2->outputs[0].attr.que.id = ge::kIdNone;
+  add2->outputs[0].attr.opt.ref_tensor = load1_buffer_id;
   // node8
   auto store_vf_call_res = graph.FindNode("store_vf_call");
   store_vf_call_res->outputs[0].attr.mem.tensor_id = tensor_id++;

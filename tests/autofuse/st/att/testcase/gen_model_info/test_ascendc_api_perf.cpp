@@ -15,6 +15,7 @@
 #include <iostream>
 #include "gtest/gtest.h"
 #include "expr_gen/pipe_perf_expr.h"
+#include "base/att_const_values.h"
 #include "api_perf_register/ascendc_api_perf.h"
 
 using namespace att;
@@ -7154,7 +7155,7 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat16) {
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  std::string op_type = "CopyUbtoUb";
+  std::string op_type = kUb2ub;
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
@@ -7186,7 +7187,7 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbFloat32) {
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  std::string op_type = "CopyUbtoUb";
+  std::string op_type = kUb2ub;
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
@@ -7204,7 +7205,7 @@ TEST_F(TestAscendcApiPerf, TestCopyUbtoUbEmptyInputShapes) {
   
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
-  std::string op_type = "CopyUbtoUb";
+  std::string op_type = kUb2ub;
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   EXPECT_NE(result, ge::SUCCESS);

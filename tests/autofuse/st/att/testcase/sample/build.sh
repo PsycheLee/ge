@@ -73,7 +73,7 @@ cmake_command() {
 
 set_env() {
   # 优先使用ATT工程生成的so
-  so_directories=$(find "$ATT_PROJECT_PATH/../build/att" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+  so_directories=$(find "$ATT_PROJECT_PATH/../build/" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   metadef_so_directories=$(find "${METADEF_BASE_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   all_directories="$so_directories $metadef_so_directories"
   for dir in $all_directories; do
@@ -151,10 +151,10 @@ gen_target() {
     chmod 777 *
     echo "chmod 777 *"
     if [ "$GEN_TARGET" == "code" ]; then
-      echo "./code_gen tiling_data ./$EXAMPLE $SCENCE"
+      echo "./code_gen tiling_data ./ $EXAMPLE $SCENCE"
       ./code_gen tiling_data ./ $EXAMPLE $SCENCE
     else
-      echo "./code_gen tiling_context ./$EXAMPLE $SCENCE"
+      echo "./code_gen tiling_context ./ $EXAMPLE $SCENCE"
       ./code_gen tiling_context ./ $EXAMPLE $SCENCE
     fi
     if [ $? != 0 ];then

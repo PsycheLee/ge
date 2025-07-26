@@ -217,6 +217,7 @@ struct NodeInfo {
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
   ge::AscNodePtr node_ptr;
   std::set<std::string> from_data; // 隶属的Data节点名称
+  std::vector<NodeInfo> sub_nodes_infos;
 };
 
 struct Container {

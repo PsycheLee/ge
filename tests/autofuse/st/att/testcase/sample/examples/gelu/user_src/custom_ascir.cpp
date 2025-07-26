@@ -16,7 +16,6 @@
 #include "ascendc_ir/ascir_register.h"
 namespace ge {
 namespace ascir {
-REG_ASC_IR(VfCall1).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1", "y2"}).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR(VfCall2).Inputs({"x1", "x2", "x3"}).Outputs({"y"}).UseFirstInputDataType().UseFirstInputView();
+// 暂不支持自定义类型
 }  // namespace att
 }

@@ -14,7 +14,6 @@
 #include <fstream>
 #include "base/model_info.h"
 #include "gen_model_info/parser/tuning_space.h"
-#include "gen_model_info/api_perf_register/params/params_default.h"
 
 using Json = nlohmann::json;
 namespace att {
@@ -50,20 +49,15 @@ class NodeDetail {
   std::vector<Expr> output_dims;
   NodeDetail() = default;
   NodeDetail(const std::string &node_name, const std::string &op_type, const std::string &input_data_type,
-              const std::string &output_data_type) : name(node_name), optype(op_type), input_dtype(input_data_type), output_dtype(output_data_type) {}
- };
+             const std::string &output_data_type)
+      : name(node_name), optype(op_type), input_dtype(input_data_type), output_dtype(output_data_type) {}
+};
 
- struct NodePerfInfo {
+struct NodePerfInfo {
   std::string optype;
   std::string input_dtype; 
   std::string output_dtype; 
   std::vector<Expr> dims;
-  NodePerfInfo(const std::string &op_type, const std::string &input_data_type, const std::string &output_data_type,
-          const std::vector<Expr> &node_dims) : optype(op_type), input_dtype(input_data_type), output_dtype(output_data_type) {
-    for (const auto &dim : node_dims) {
-      dims.emplace_back(dim);
-    }
-  }
  };
 
  struct PerfOutputInfo {
@@ -84,10 +78,7 @@ class NodeDetail {
   const ge::AscNodePtr &node,
   PerfOutputInfo &res);
 
- using Func = ge::Status (*)(const std::map<std::string, float> &param_map,
-  const std::vector<Expr> &dims, Expr &res);
-
- ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims, Expr &res);
+ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res);
  ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes, const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &dims, NodeDetail &node_info);
  ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> &output_dims, NodeDetail &node_info);

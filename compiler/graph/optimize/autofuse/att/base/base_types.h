@@ -29,6 +29,7 @@
 #include <map>
 #include <algorithm>
 #include "graph/def_types.h"
+#include "ge_common/ge_api_types.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
 #include "graph/symbolizer/symbolic_utils.h"
@@ -106,6 +107,12 @@ enum class TilingScenarioType : int32_t {
   SCENARIO_INVALID,
 };
 
+enum class MicroApiType : int32_t {
+  MICRO_API_ADD = 0,
+  MICRO_API_SUB,
+  MICRO_API_INVALID,
+};
+
 struct AxisTilingData {
   TilingDataType arg_type;
   std::string arg_name;
@@ -123,6 +130,12 @@ struct NodeApiTilingCode {
   std::string function_invoke; // 高阶API的函数调用
   std::string function_impl; // 高阶API的函数实现
   std::string head_files; // 高阶API依赖的头文件
+};
+
+struct MicroApiPerf {
+  std::vector<ge::DataType> support_data_types;
+  int32_t latency{0};
+  int32_t throughput{0};
 };
 
 inline std::string Str(const Expr& e) {
@@ -189,6 +202,9 @@ template<typename T>
 inline Expr CreateExpr(T value) {
   return ge::Symbol(value);
 }
+
+using AscendCApiPerfFunc = ge::Status (*)(const std::map<std::string, float> &param_map,
+                                          const std::vector<Expr> &dims, Expr &res);
 }  // namespace
 
 #endif  // ATT_BASIC_BASIC_TYPE_H_

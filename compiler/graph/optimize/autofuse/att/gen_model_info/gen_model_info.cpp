@@ -340,10 +340,7 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
       }
       auto &schedule_groups = asc_graph_list[impl_graph_id];
       auto &out_schedule_groups = out_asc_graph_model_infos[impl_graph_id];
-      // 临时增加option判断，待后续验证充分后放开
-      const auto iter = options.find("enable_score_func");
-      if (((iter != options.cend()) && (iter->second == "1")) ||
-          (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
+      if (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L) {
         const auto &schedule_result = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id];
         GELOGD("Set score func to %s of schedule result %zu.", schedule_result.score_func.GetString());
         out_schedule_groups.score_func = schedule_result.score_func.GetString();
