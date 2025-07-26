@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "ascir_register.h"
+#include "ascir_codegen_impl.h"
 #include "graph/types.h"
 #include "graph/tensor.h"
 
