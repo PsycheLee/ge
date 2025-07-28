@@ -13,7 +13,7 @@
 #include "ge/ge_api_types.h"
 #include "ge/ge_api.h"
 #include "macro_utils/dt_public_scope.h"
-#include "runtime/llm_datadist/decoder/decoder_manager.h"
+#include "decoder/decoder_manager.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;

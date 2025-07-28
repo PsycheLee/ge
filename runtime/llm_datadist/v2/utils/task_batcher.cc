@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/utils/task_batcher.h"
+#include "utils/task_batcher.h"
 
 namespace llm {
 namespace {

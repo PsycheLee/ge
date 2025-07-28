@@ -619,13 +619,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest1) {
        .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
        .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-    auto fake_type2_op3 = OP_CFG("FakeType2Op")
-       .InCnt(1)
-       .OutCnt(1)
-       .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-       .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline1")
-       .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
     auto fake_type2_op4 = OP_CFG("FakeType2Op")
        .InCnt(1)
        .OutCnt(1)
@@ -647,7 +640,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest1) {
     CHAIN(NODE("_arg_0", data_0)
               ->NODE("fused_op1", fake_type2_op1)
               ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)
               ->NODE("fused_op4", fake_type2_op4)
               ->NODE("fused_op5", fake_type2_op5)
               ->NODE("Node_Output", net_output));
@@ -666,15 +658,13 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest1) {
   DoBuildModel(graph, options_map);
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
   auto npu_root_graph = root_graph->GetAllSubgraphs().at(0);
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().size(), 4);
+  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().size(), 3);
   // DATA->OP1->NETOUTPUT
   EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 3);
   // DATA->OP2->NETOUTPUT
   EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // DATA->OP3->NETOUTPUT
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
   // DATA->OP4->NETOUTPUT
-  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(3)->GetDirectNode().size(), 3);
+  EXPECT_EQ(npu_root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
   auto host_cpu_root_graph = root_graph->GetAllSubgraphs().at(1);
   EXPECT_EQ(host_cpu_root_graph->GetDirectNode().size(), 3);
 }
@@ -716,13 +706,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
         .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
         .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-    auto fake_type2_op3 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline1")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
     auto fake_type2_op4 = OP_CFG("FakeType2Op")
         .InCnt(1)
         .OutCnt(1)
@@ -745,7 +728,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
     CHAIN(NODE("_arg_0", data_0)
               ->NODE("fused_op1", fake_type2_op1)
               ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)
               ->NODE("fused_op4", fake_type2_op4)
               ->NODE("fused_op5", fake_type2_op5)
               ->NODE("Node_Output", net_output));
@@ -766,12 +748,12 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
   // npu: data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->netoutput
   // host_cpu: data->op5(host_cpu)->netoutput(s2)
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 2);
-  // npu: data(s1)->op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)->netoutput
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 6);
+  // npu: data(s1)->op1(s1)->op2(flow,s1)->op4(s2)->netoutput
+  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 5);
   // host_cpu: data->op5(host_cpu)->netoutput(s2)
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // op1(s1)->op2(flow,s1)->op3(s2,pipeline1)->op4(s2)
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetAllSubgraphs().size(), 4);
+  // op1(s1)->op2(flow,s1)->op4(s2)
+  EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetAllSubgraphs().size(), 3);
   // host_cpu: data->op5(host_cpu)->netoutput(s2)
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetAllSubgraphs().size(), 1);
 }
@@ -869,103 +851,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest3) {
   //    flow1: data->op1(PARTITIONCALL)->netoutput
   //    flow2: data->op2(flow)->netoutput
   // host_cpu: data->op3(HOST_CPU)->op4(HOST_CPU)->netoutput
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 3);
-}
-
-/*********************************************************************************************************************
- *              Data1   Const2   Data3
- *                 \     /  \    /
- *                  \   /    \  /
- *     (pipeline-1)*Add1*   *Add2*(pipeline-2)
- *                      \     /
- *                       \   /
- *                        Add3
- *                          |
- *                      NETOUTPUT
-*********************************************************************************************************************/
-TEST_F(PartitionGraphTest, TestParallelPartitionTest4) {
-  auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
-  auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
-  EXPECT_NE(npu_engine, nullptr);
-  ProcessNodeEngineManager::GetInstance().init_flag_ = false;
-  auto fn = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::NPUProcessNodeEngine(); };
-  auto fn_cpu = []()->::ge::ProcessNodeEngine * { return new (std::nothrow) ge::UdfProcessNodeEngine(); };
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("NPU", npu_engine, fn), SUCCESS);
-  EXPECT_EQ(ProcessNodeEngineManager::GetInstance().RegisterEngine("UDF", host_cpu_engine, fn_cpu), SUCCESS);
-
-  DEF_GRAPH(graph1) {
-    auto op_desc_input1 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 0)
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("input_data1");
-
-    auto op_desc_input2 = OP_CFG(CONSTANT)
-        .InCnt(1)
-        .OutCnt(2)
-        .Attr(ATTR_NAME_INDEX, 1)
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("input_const2");
-
-    auto op_desc_input3 = OP_CFG(DATA)
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_INDEX, 2)
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("input_data3");
-
-    auto op_desc_add1 = OP_CFG(ADD)
-        .InCnt(2)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-1")
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("op_desc_add1");
-
-    auto op_desc_add2 = OP_CFG(ADD)
-        .InCnt(2)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-2")
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("op_desc_add2");
-
-    auto op_desc_add3 = OP_CFG(ADD)
-        .InCnt(2)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("op_desc_add3");
-
-    auto net_output = OP_CFG(NETOUTPUT)
-        .InCnt(1)
-        .OutCnt(1)
-        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {10})
-        .Build("net_output");
-
-    CHAIN(NODE(op_desc_input1)->EDGE(0, 0)->NODE(op_desc_add1));
-    CHAIN(NODE(op_desc_input2)->EDGE(0, 1)->NODE(op_desc_add1));
-
-    CHAIN(NODE(op_desc_input2)->EDGE(1, 0)->NODE(op_desc_add2));
-    CHAIN(NODE(op_desc_input3)->EDGE(0, 1)->NODE(op_desc_add2));
-
-    CHAIN(NODE(op_desc_add1)->EDGE(0, 0)->NODE(op_desc_add3));
-    CHAIN(NODE(op_desc_add2)->EDGE(0, 1)->NODE(op_desc_add3));
-
-    CHAIN(NODE(op_desc_add3)->EDGE(0, 0)->NODE(net_output));
-  };
-  auto root_graph = ToComputeGraph(graph1);
-
-  float_t weight[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
-  GeTensorDesc weight_desc(GeShape({10}), FORMAT_NCHW, DT_FLOAT);
-  GeTensorPtr tensor = std::make_shared<GeTensor>(weight_desc, (uint8_t *)weight, sizeof(weight));
-  NodePtr node_input2 = root_graph->FindNode("input_const2");
-  OpDescUtils::SetWeights(node_input2, {tensor});
-
-  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(root_graph);
-  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
-
-  std::map<std::string, std::string> options_map;
-  DoBuildModel(graph, options_map);
   EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 3);
 }
 
@@ -1602,13 +1487,6 @@ TEST_F(PartitionGraphTest, AutoTensorParallelPartition) {
           .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
           .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-      auto fake_type2_op3 = OP_CFG("FakeType2Op")
-          .InCnt(1)
-          .OutCnt(1)
-          .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-          .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline1")
-          .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
       auto fake_type2_op4 = OP_CFG("FakeType2Op")
           .InCnt(1)
           .OutCnt(1)
@@ -1631,7 +1509,6 @@ TEST_F(PartitionGraphTest, AutoTensorParallelPartition) {
       CHAIN(NODE("_arg_0", data_0)
           ->NODE("fused_op1", fake_type2_op1)
           ->NODE("fused_op2", fake_type2_op2)
-          ->NODE("fused_op3", fake_type2_op3)
           ->NODE("fused_op4", fake_type2_op4)
           ->NODE("fused_op5", fake_type2_op5)
           ->NODE("Node_Output", net_output));

@@ -31,8 +31,9 @@ namespace {
  *      2. 以第一个输入的shape为基础，将其他输入的拼接轴维数dim往第一个输入的拼接轴上累加
  *      3. 将累加结果作为输出
  */
-graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, int64_t concat_dim, bool is_d) {
-  auto fst_in_shape = context->GetInputSymbolShape(0);  // 第一个输入的shape
+graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, int64_t concat_dim, bool is_d,
+                                      size_t start_shape_idx = 0U) {
+  auto fst_in_shape = context->GetInputSymbolShape(start_shape_idx);  // 第一个输入的shape
   GE_UNSUPPORTED_IF_NULL(fst_in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
@@ -64,7 +65,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   // 把剩下输入的拼接轴dim累加到输出shape中对应的dim上
   auto total_concat_dim_size = out_shape->GetDim(concat_axis);
   for (int64_t i = 1; i < static_cast<int64_t>(concat_num); ++i) {
-    auto input_i_shape = context->GetInputSymbolShape(i);
+    auto input_i_shape = context->GetInputSymbolShape(i + start_shape_idx);
     GE_UNSUPPORTED_IF_NULL(input_i_shape);
     // 输入和输出(第一个输入)的维度相同 且 都是标量，直接+1即可
     if (input_i_shape->IsScalar() && out_dim_num == 1) {
@@ -94,6 +95,22 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   return GRAPH_SUCCESS;
 }
 
+graphStatus GetConcatDimValue(gert::InferSymbolShapeContext *context, size_t dim_index, int64_t &concat_dim) {
+  auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
+  GE_UNSUPPORTED_IF_NULL(concat_dim_tensor);
+  auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
+  if (concat_dim_value == nullptr) {
+    GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
+  GE_ASSERT_EQ(static_cast<int32_t>(concat_dim_value->size()), 1);
+  auto dim_desc = context->GetInputDesc(dim_index);
+  GE_ASSERT_NOTNULL(dim_desc);
+  auto dt = dim_desc->GetDataType();
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(concat_dim_tensor, dt, concat_dim));
+  return GRAPH_SUCCESS;
+}
+
 graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
@@ -106,22 +123,27 @@ graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) {
 graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
   const auto num = context->GetComputeNodeInputNum();
   auto dim_index = num - 1;
-  auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
-  GE_UNSUPPORTED_IF_NULL(concat_dim_tensor);
-  auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
-  if (concat_dim_value == nullptr) {
-    GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
+
+  int64_t concat_dim;
+  auto status = GetConcatDimValue(context, dim_index, concat_dim);
+  if (status == UNSUPPORTED) {
     return UNSUPPORTED;
   }
-  GE_ASSERT_EQ(static_cast<int32_t>(concat_dim_value->size()), 1);
-  auto dim_desc = context->GetInputDesc(dim_index);
-  GE_ASSERT_NOTNULL(dim_desc);
-  auto dt = dim_desc->GetDataType();
-  int64_t concat_dim;
-  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(concat_dim_tensor, dt, concat_dim));
+  GE_ASSERT_GRAPH_SUCCESS(status);
   return InferShape4ConcatV2Common(context, concat_dim, false);
 }
 
+graphStatus InferShape4Concat(gert::InferSymbolShapeContext *context) {
+  int64_t concat_dim;
+  auto status = GetConcatDimValue(context, 0U, concat_dim);
+  if (status == UNSUPPORTED) {
+    return UNSUPPORTED;
+  }
+  GE_ASSERT_GRAPH_SUCCESS(status);
+  return InferShape4ConcatV2Common(context, concat_dim, false, 1U);
+}
+IMPL_OP_INFER_SYMBOL_SHAPE(Concat).InferSymbolShape(InferShape4Concat);
+IMPL_OP_INFER_SYMBOL_SHAPE(ConcatD).InferSymbolShape(InferShape4ConcatV2D);
 IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
 IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
 }  // namespace

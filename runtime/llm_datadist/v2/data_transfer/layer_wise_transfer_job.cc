@@ -9,8 +9,8 @@
 
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_utils.h"
-#include "v2/data_transfer/data_transfer_utils.h"
-#include "v2/data_transfer/layer_wise_transfer_job.h"
+#include "data_transfer/data_transfer_utils.h"
+#include "data_transfer/layer_wise_transfer_job.h"
 
 namespace llm {
 namespace {

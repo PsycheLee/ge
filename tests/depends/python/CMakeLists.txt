@@ -12,7 +12,6 @@ set(LLM_ENGINE_WRAPPER_SRC_FILES
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_tensor.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_engine_wrapper.cc"
         "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_wrapper.cc"
-        "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_v2_wrapper.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/llm_ge_api.cc")
 
 add_library(llm_wrapper MODULE
@@ -33,12 +32,11 @@ target_include_directories(llm_wrapper PRIVATE
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
-        ${AIR_CODE_DIR}/runtime/llm_datadist
-        ${AIR_CODE_DIR}/runtime/llm_datadist/flow_func
-        ${AIR_CODE_DIR}/runtime/llm_datadist/common
-        ${AIR_CODE_DIR}/runtime/llm_datadist/prompt
-        ${AIR_CODE_DIR}/runtime/llm_datadist/decoder
-        ${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
 )
 
@@ -57,6 +55,51 @@ set_target_properties(llm_wrapper
 )
 
 target_compile_options(llm_wrapper PRIVATE
+        ${AIR_COMMON_COMPILE_OPTION}
+        -std=c++11
+        -Xlinker -export-dynamic
+)
+
+set(LLM_DATADIST_WRAPPER_SRC_FILES
+        "${AIR_CODE_DIR}/python/llm_wrapper/llm_wrapper_v2.cc"
+        "${AIR_CODE_DIR}/python/llm_wrapper/llm_datadist_v2_wrapper.cc")
+
+add_library(llm_datadist_wrapper MODULE
+        ${LLM_DATADIST_WRAPPER_SRC_FILES}
+)
+
+target_include_directories(llm_datadist_wrapper PRIVATE
+        ${HI_PYTHON_INC}
+        ${pybind11_INCLUDE_DIR}
+        ${METADEF_DIR}/inc
+        ${METADEF_DIR}/inc/external
+        ${AIR_CODE_DIR}/inc
+        ${AIR_CODE_DIR}/inc/framework
+        ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+        ${AIR_CODE_DIR}/dflow/deployer
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
+        ${CMAKE_BINARY_DIR}/proto/ge
+        ${CMAKE_BINARY_DIR}/proto/ge/proto
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v2
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+)
+
+target_link_libraries(llm_datadist_wrapper PRIVATE
+        intf_pub
+        llm_datadist_base ge_runtime_stub
+        -Wl,-as-needed
+        ${AIR_COMMON_LINK_OPTION}
+)
+
+set_target_properties(llm_datadist_wrapper
+        PROPERTIES
+        PREFIX ""
+)
+
+target_compile_options(llm_datadist_wrapper PRIVATE
         ${AIR_COMMON_COMPILE_OPTION}
         -std=c++11
         -Xlinker -export-dynamic

@@ -11,7 +11,7 @@
 #define AIR_TESTS_DEPENDS_LLM_DATADIST_SRC_HCCL_STUB_H_
 
 #include "runtime/rt.h"
-#include "v2/hccl_mem_comm.h"
+#include "hccl_mem_comm.h"
 
 HcclResult HcclRegisterMem(HcclComm comm, uint32_t remoteRank, int type, void *addr, uint64_t size,
                            HcclMemDesc *desc) {

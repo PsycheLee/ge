@@ -101,15 +101,6 @@ bool LabelAllocator::CollectFunctionalNode(ComputeGraphPtr &graph, std::set<Node
     return true;
   }
 
-  if (owner_graph->HasAttr(ATTR_NAME_PIPELINE_PARTITIONED)) {
-    bool is_pipeline_partitioned = false;
-    (void) AttrUtils::GetBool(owner_graph, ATTR_NAME_PIPELINE_PARTITIONED, is_pipeline_partitioned);
-    if (is_pipeline_partitioned) {
-      GELOGD("Graph[%s] is pipeline partitioned, skip label allocator.", owner_graph->GetName().c_str());
-      return true;
-    }
-  }
-
   (void)functional_nodes.insert(func_node);  // unique functional node.
   return true;
 }

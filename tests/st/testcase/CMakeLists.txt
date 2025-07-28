@@ -70,7 +70,6 @@ add_executable(graph_engine_test
     "${AIR_CODE_DIR}/tests/st/testcase/test_known_dynamic_execute.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_online_infer_dynamic.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_folding.cc"
-    "${AIR_CODE_DIR}/tests/st/testcase/test_local_queue.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_heterogeneous_runtime.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ctrl_flow_v2.cc"
     "${AIR_CODE_DIR}/tests/st/testcase/test_ctrl_flow_compile.cc"
@@ -205,7 +204,6 @@ target_link_libraries(helper_runtime_test
     intf_pub
     #-Wl,--whole-archive
     graphengine helper_runtime
-    flow_graph
     #-Wl,--no-whole-archive
     gert_op_impl ge_graph_dsl st_stubs ge_running_env ge_runtime_stub
     GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
@@ -213,55 +211,42 @@ target_link_libraries(helper_runtime_test
 
 ################################################################################
 # build llm_engine_test
-file(GLOB LLM_V2_SRC_LIST
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_base.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v3.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc")
-
 set(LLM_ENGINE_SRC_FILES
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_utils.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_ge_api.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_req_queue.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_common.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/swap_impl.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/link_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/flow_graph_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_model_saver.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/prompt/prompt_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/block_space_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/cache_engine.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/offline_model_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/common/llm_flow_service.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/batch_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_model_executor.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/kv_cache_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/decoder/decoder_scheduler.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule/priority_schedule_manager.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_engine.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v2.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_v3.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist_base.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_datadist.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/llm_error_codes.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/api/llm_datadist_impl.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_utils.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_ge_api.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_req_queue.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_common.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/swap_impl.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/link_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/flow_graph_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_model_saver.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_batch_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt/prompt_model_executor.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/block_space_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/cache_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/offline_model_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/common/llm_flow_service.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/batch_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_model_executor.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/kv_cache_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder/decoder_scheduler.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule/priority_schedule_manager.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_engine.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_datadist.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/llm_error_codes.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v1/api/llm_datadist_impl.cc"
         "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
 )
 set(LLM_ENGINE_TEST_FILES
         "${AIR_CODE_DIR}/tests/st/testcase/llm_datadist/test_llm_engine.cc"
         llm_datadist/test_llm_engine_v2.cc
-        llm_datadist/test_data_cache_engine.cc
-        llm_datadist/test_llm_datadist_api.cc
+        llm_datadist/test_llm_datadist_v1_api.cc
 )
 set(LLM_ENGINE_STUB_SRC_FILES
-        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/llm_engine_test_helper.cc"
         "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/cache_engine_stubs.cc"
 )
@@ -270,7 +255,6 @@ add_executable(llm_engine_test
         ${LLM_ENGINE_SRC_FILES}
         ${LLM_ENGINE_TEST_FILES}
         ${LLM_ENGINE_STUB_SRC_FILES}
-        ${LLM_V2_SRC_LIST}
         )
 
 target_compile_definitions(llm_engine_test PRIVATE
@@ -296,12 +280,12 @@ target_include_directories(llm_engine_test PRIVATE
         ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto
-        ${AIR_CODE_DIR}/runtime/llm_datadist
-        ${AIR_CODE_DIR}/runtime/llm_datadist/flow_func
-        ${AIR_CODE_DIR}/runtime/llm_datadist/common
-        ${AIR_CODE_DIR}/runtime/llm_datadist/prompt
-        ${AIR_CODE_DIR}/runtime/llm_datadist/decoder
-        ${AIR_CODE_DIR}/runtime/llm_datadist/priority_schedule
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/flow_func
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/common
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/prompt
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/decoder
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v1/priority_schedule
         ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
         ${ASCGEN_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
@@ -314,6 +298,73 @@ target_link_libraries(llm_engine_test
         # -Wl,--whole-archive
         graphengine
         flow_graph
+        #-Wl,--no-whole-archive
+        gert_op_impl ge_graph_dsl ge_runtime_stub
+        GTest::gtest GTest::gtest_main
+        GTest::gmock
+#        GTest::gmock_main
+        -Wl,--no-as-needed)
+
+
+set(LLM_DATADIST_TEST_FILES
+        llm_datadist/test_data_cache_engine.cc
+        llm_datadist/test_llm_datadist_v2_api.cc
+)
+set(LLM_DATADIST_STUB_SRC_FILES
+        "${AIR_CODE_DIR}/tests/depends/llm_datadist/src/data_cache_engine_test_helper.cc"
+)
+
+file(GLOB LLM_V2_SRC_LIST
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/api/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/common/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/cache_mgr/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/link_mgr/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/hccl/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc")
+
+add_executable(llm_datadist_test
+        ${LLM_DATADIST_TEST_FILES}
+        ${LLM_DATADIST_STUB_SRC_FILES}
+        ${LLM_V2_SRC_LIST}
+        )
+
+target_compile_definitions(llm_datadist_test PRIVATE
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        google=ascend_private
+        )
+target_compile_options(llm_datadist_test PRIVATE
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -fno-access-control
+        --coverage -fprofile-arcs -ftest-coverage
+        -O0
+        -g
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        )
+
+target_include_directories(llm_datadist_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
+        ${AIR_CODE_DIR}/dflow/deployer
+        ${AIR_CODE_DIR}/runtime/v2
+        ${AIR_CODE_DIR}/runtime/deploy/deployer/device_mgr
+        ${CMAKE_BINARY_DIR}/proto/ge
+        ${CMAKE_BINARY_DIR}/proto/ge/proto
+        ${AIR_CODE_DIR}/runtime/llm_datadist/v2
+        ${AIR_CODE_DIR}/tests/depends/llm_datadist/src
+        ${ASCGEN_DIR}/inc
+        )
+
+set_target_properties(llm_datadist_test PROPERTIES CXX_STANDARD 17)
+
+target_link_libraries(llm_datadist_test
+        intf_pub
+        # -Wl,--whole-archive
+        graphengine
         #-Wl,--no-whole-archive
         gert_op_impl ge_graph_dsl ge_runtime_stub
         GTest::gtest GTest::gtest_main

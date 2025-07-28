@@ -13,6 +13,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include "common/model/model_relation.h"
 #include "common/model/ge_root_model.h"
 #include "common/model/model_deploy_resource.h"
 

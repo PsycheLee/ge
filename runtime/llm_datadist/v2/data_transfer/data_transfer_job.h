@@ -13,7 +13,7 @@
 #include <future>
 #include "llm_datadist/llm_error_codes.h"
 #include "ge_common/ge_api_types.h"
-#include "v2/comm_entity.h"
+#include "link_mgr/comm_entity.h"
 
 namespace llm {
 class DataTransferJob {

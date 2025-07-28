@@ -20,11 +20,13 @@
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/passes/graph_builder_utils.h"
 #include "generator/ge_generator.h"
+#include "dflow/compiler/model/pne_model_builder.h"
 
 namespace ge {
 namespace {
 const char *const kKernelLibName = "ops_kernel_lib";
 const char *kSessionId = "123456";
+constexpr uint64_t kSessionIdInt = 123456;
 OmgContext default_context;
 
 NodePtr AddNode(ut::GraphBuilder &builder, const string &name, const string &type, int in_cnt, int out_cnt) {
@@ -104,6 +106,39 @@ void SetSubGraph(const NodePtr &node, const string &name) {
   auto root_graph = GraphUtils::FindRootGraph(node->GetOwnerComputeGraph());
   subgraph->SetParentGraph(root_graph);
   root_graph->AddSubgraph(name, subgraph);
+}
+
+Status BuildForPipelinePartitionedGraph(ge::GraphBuilder &graph_builder, uint64_t session_id,
+                                        const ComputeGraphPtr &root_graph, const GeRootModelPtr &root_model) {
+  std::unique_ptr<ModelRelation> model_relation;
+  GE_CHK_STATUS_RET(ModelRelationBuilder().BuildFromRootGraph(*root_graph, model_relation),
+                    "Failed to build ModelRelation from root graph: %s",
+                    root_graph->GetName().c_str());
+  root_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
+  std::vector<GeRootModelPtr> submodels;
+  for (const auto &node : root_graph->GetDirectNode()) {
+    auto op_type = NodeUtils::GetNodeType(node);
+    if (op_type != PARTITIONEDCALL) {
+      continue;
+    }
+
+    auto op_desc = node->GetOpDesc();
+    // convert to root graph of submodel
+    auto subgraph = NodeUtils::GetSubgraph(*node, 0);
+    GE_CHECK_NOTNULL(subgraph);
+
+    GE_CHK_STATUS_RET(PneModelBuilder::PreProcessSubgraphAttrs(subgraph),
+                      "Failed to PreProcessSubGraphAttrs failed, graph[%s].", subgraph->GetName().c_str());
+
+    GELOGD("Start to build subgraph: %s", subgraph->GetName().c_str());
+    GeRootModelPtr submodel;
+    GE_CHK_STATUS_RET(graph_builder.Build(subgraph, submodel, session_id),
+                      "Failed to build subgraph %s", subgraph->GetName().c_str());
+    GELOGD("Done building subgraph successfully, name = %s ", subgraph->GetName().c_str());
+    submodel->SetModelName(subgraph->GetName());
+    GE_CHK_STATUS_RET_NOLOG(root_model->AddSubModel(submodel));
+  }
+  return SUCCESS;
 }
 
 class FakeOpsKernelBuilder : public OpsKernelBuilder {
@@ -335,19 +370,23 @@ GeRootModelPtr StubModels::BuildRootModel(ComputeGraphPtr root_graph, bool pipel
     node->GetOpDesc()->SetOpEngineName(kKernelLibName);
   }
 
-  if (pipeline_partitioned) {
-    AttrUtils::SetBool(root_graph, "_pipeline_partitioned", true);
-  }
   AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
 
   ge::GraphBuilder graph_builder;
   GeRootModelPtr root_model;
-  auto ret = graph_builder.Build(root_graph, root_model);
-  FinalizeGeLib();
-  EXPECT_EQ(ret, SUCCESS);
   if (pipeline_partitioned) {
+    root_model = MakeShared<ge::GeRootModel>();
+    EXPECT_NE(root_model, nullptr);
+    root_model->SetModelName(root_graph->GetName());
+    auto ret = BuildForPipelinePartitionedGraph(graph_builder, kSessionIdInt, root_graph, root_model);
+    EXPECT_EQ(ret, SUCCESS);
+    GE_ASSERT_SUCCESS(root_model->Initialize(root_graph));
     EXPECT_NE(root_model->GetModelRelation(), nullptr);
+  } else {
+    auto ret = graph_builder.Build(root_graph, root_model);
+    EXPECT_EQ(ret, SUCCESS);
   }
+  FinalizeGeLib();
   return root_model;
 }
 

@@ -10,7 +10,7 @@
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_UTILS_TASK_BATCHER_H_
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_UTILS_TASK_BATCHER_H_
 
-#include "v2/common.h"
+#include "common/common.h"
 
 namespace llm {
 

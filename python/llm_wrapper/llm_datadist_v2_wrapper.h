@@ -12,12 +12,53 @@
 
 #include <pybind11/numpy.h>
 #include "llm_datadist_v2.h"
-#include "llm_datadist_wrapper.h"
 
 namespace llm {
+using ClusterInfoTuple = std::tuple<uint64_t,
+                                    int32_t,
+                                    std::vector<std::pair<uint32_t, uint16_t>>,
+                                    std::vector<std::pair<uint32_t, uint16_t>>>;
+
+using CacheTuple = std::tuple<int64_t, std::vector<std::vector<uintptr_t>>>;
+
+using CacheDescTuple = std::tuple<uint32_t, int32_t, int32_t, std::vector<int64_t>, uint32_t, uint32_t>;
+
+using PullCacheParamTuple = std::tuple<int64_t, uint32_t, std::vector<uint64_t>, std::vector<uint64_t>,
+                                       std::vector<uint64_t>, std::vector<uint64_t>, int64_t, int64_t, uint64_t>;
+
+using CacheKeyTuple = std::tuple<uint64_t, int64_t, uint64_t, uint64_t, uint64_t, uint64_t, bool>;
+
+using MemInfoTuple = std::tuple<uint32_t, uint64_t, uint64_t>;
+
+using CopyCacheParamTuple = std::tuple<int64_t,
+                                       int64_t,
+                                       uint32_t,
+                                       uint32_t,
+                                       uint64_t,
+                                       int64_t,
+                                       uint64_t,
+std::vector<std::pair<uint64_t, uint64_t>>>;
+
+using TransferBlockConfigTuple = std::tuple<uint64_t, std::vector<uint64_t>, std::vector<uint64_t>>;
+
+using TransferCacheConfigTuple =
+  std::tuple<uint64_t, uint64_t, uint64_t, std::vector<uintptr_t>, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+             uint64_t>;
 
 class LLMDataDistV2Wrapper {
  public:
+  static std::vector<llm::ClusterInfo> UnpackClusterInfos(const std::vector<ClusterInfoTuple> &clusters);
+  static CacheDesc UnpackCacheDesc(const CacheDescTuple &cache_desc_tuple);
+  static CacheKey UnpackCacheKey(const CacheKeyTuple &cache_key_tuple);
+  static std::vector<CacheKey> UnpackCacheKeys(const std::vector<CacheKeyTuple> &cache_key_tuples);
+  static PullCacheParam UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_tuple);
+  static CopyCacheParam UnpackCopyCacheParam(CopyCacheParamTuple cache_param_tuple);
+  static LLMMemInfo UnpackMemInfo(const MemInfoTuple &mem_info_tuple);
+  static std::vector<LLMMemInfo> UnpackMemInfos(const std::vector<MemInfoTuple> &mem_info_tuples);
+  static Cache UnpackCacheTuple(const CacheTuple &cache_tuple);
+  static TransferCacheConfig UnpackTransferCacheConfig(const TransferCacheConfigTuple &transfer_cache_config_tuple);
+  static TransferBlockConfig UnpackTransferBlockConfig(const TransferBlockConfigTuple &transfer_block_config_tuple);
+
   static ge::Status Init(uint64_t cluster_id, const std::map<std::string, std::string> &options);
 
   static void Finalize();

@@ -227,7 +227,10 @@ class LlmCacheManagerSt(unittest.TestCase):
             cache_manager.swap_blocks(cpu_cache, npu_cache, src_to_dst)
             cache_manager.deallocate_blocks_cache(npu_cache)
             cache_manager.deallocate_blocks_cache(cpu_cache)
-        except:
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 

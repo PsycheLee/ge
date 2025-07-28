@@ -10,7 +10,7 @@
 #include "common/ge_common/util.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
-#include "v2/hccl_mem_comm.h"
+#include "hccl_mem_comm.h"
 #include "runtime/rt.h"
 #include "hccl_stub.h"
 
