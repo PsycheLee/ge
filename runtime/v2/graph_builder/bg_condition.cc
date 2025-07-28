@@ -42,9 +42,8 @@ std::string GetGuarderOutside(const ge::FastNode *node) {
   if (!IsInnerDataType(node->GetTypePtr())) {
     return "";
   }
-  std::string outside_guarder_type;
-  (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kNodeWithGuarderOutside, outside_guarder_type);
-  return outside_guarder_type;
+  auto outside_guarder_type = ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kNodeWithGuarderOutside);
+  return outside_guarder_type != nullptr ? *outside_guarder_type : "";
 }
 
 GuarderInfo FindGuarder(const ge::EdgeSrcEndpoint &edge_src_point) {
