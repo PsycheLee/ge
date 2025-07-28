@@ -25,6 +25,7 @@
 #include "jit_execution/exe_points/guard_cache.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "stub/gert_runtime_stub.h"
 
 namespace ge {
 class GuardCacheUT : public testing::Test {
@@ -294,6 +295,152 @@ TEST_F(GuardCacheUT, check_aging_feat) {
   EsDestroyGraph(graph1_);
   EsDestroyGraph(graph2_);
   EsDestroyGraph(graph3_);
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(GuardCacheUT, load_guard_check_func_always_true_when_no_guard_symbol) {
+  dlog_setlevel(0, 1, 0);
+
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 0));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 1));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 2));
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  gert::Tensor tensor0 = make_tensor({3,2,9});
+  gert::Tensor tensor1 = make_tensor({3,2,9});
+  std::vector<gert::Tensor> inputs;
+  inputs.emplace_back(std::move(tensor0));
+  inputs.emplace_back(std::move(tensor1));
+
+  auto epm = guardCheckCache_->FindOrCreateGuarded(inputs);
+  EXPECT_NE(epm, nullptr);
+  if (!epm->Compiled()) {
+    epm->SetCompiled(0, compute_graph);
+  }
+  EXPECT_EQ(epm->Compiled(), true);
+
+  epm = guardCheckCache_->FindOrCreateGuarded(inputs);
+  EXPECT_NE(epm, nullptr);
+  EXPECT_EQ(epm->Compiled(), true);
+
+  // 修改不同的input
+  inputs[1].MutableOriginShape().SetDim(0, 10);
+  epm = guardCheckCache_->FindOrCreateGuarded(inputs);
+  EXPECT_NE(epm, nullptr);
+  EXPECT_EQ(epm->Compiled(), true);
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(GuardCacheUT, gen_guard_func_verify_guard_num) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(0, 1, 0);
+
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 0));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 1));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 2));
+  // 产生guard表达式
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+  EXPECT_SYMBOL_EQ(symbol1, symbol5);
+  EXPECT_SYMBOL_EQ(symbol2, symbol6);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogEndsWith("GenCheckInfos, symbol_check_infos size: 3");
+  EXPECT_TRUE(find_log > -1);
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(GuardCacheUT, gen_guard_func_verify_compile_cost) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(0, 1, 0);
+
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 0));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 1));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 2));
+  // 产生guard表达式
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+  EXPECT_SYMBOL_EQ(symbol1, symbol5);
+  EXPECT_SYMBOL_EQ(symbol2, symbol6);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogEndsWith("The time cost of GuardCompile is");
+  EXPECT_TRUE(find_log > -1);
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(GuardCacheUT, gen_guard_func_verify_run_cost) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.GetSlogStub().Clear();
+  dlog_setlevel(0, 1, 0);
+
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 0));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 1));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 2));
+  // 产生guard表达式
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+  EXPECT_SYMBOL_EQ(symbol1, symbol5);
+  EXPECT_SYMBOL_EQ(symbol2, symbol6);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  gert::Tensor tensor0 = make_tensor({3,2,9});
+  gert::Tensor tensor1 = make_tensor({3,2,9});
+  std::vector<gert::Tensor> inputs;
+  inputs.emplace_back(std::move(tensor0));
+  inputs.emplace_back(std::move(tensor1));
+
+  auto epm = guardCheckCache_->FindOrCreateGuarded(inputs);
+  EXPECT_NE(epm, nullptr);
+  if (!epm->Compiled()) {
+    epm->SetCompiled(0, compute_graph);
+  }
+  EXPECT_EQ(epm->Compiled(), true);
+  epm = guardCheckCache_->FindOrCreateGuarded(inputs);
+  EXPECT_NE(epm, nullptr);
+  EXPECT_EQ(epm->Compiled(), true);
+
+  auto find_log = runtime_stub.GetSlogStub().FindInfoLogEndsWith("The time cost of GuardMatch is");
+  EXPECT_TRUE(find_log > -1);
   dlog_setlevel(0, 3, 0);
 }
 }

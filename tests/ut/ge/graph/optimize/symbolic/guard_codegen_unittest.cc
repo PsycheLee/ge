@@ -110,7 +110,9 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   EXPECT_EQ(ret, true);
   // 传入非法参数，校验返回值失败
   inputs[0]->MutableOriginShape().SetDim(1, 81);
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectLt(Sqrt(s1), s3) failed"), std::string::npos);
@@ -192,7 +194,9 @@ TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
   // 传入非法参数，校验返回值失败
   std::vector<int32_t> data_value_invalid{12, 4, 5};
   inputs[0]->SetData(gert::TensorData(data_value_invalid.data(), nullptr, 12, gert::kOnHost));
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 4, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed."), std::string::npos);
