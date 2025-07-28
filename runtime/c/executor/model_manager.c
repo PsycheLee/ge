@@ -74,28 +74,28 @@ static void FreeModelDescMem(GeModelDesc *modelDesc) {
   DeInitModelFifoInfo(&(modelDesc->fifoInfo));
 }
 
-void DestoryModelDesc(GeModelDesc *modelDesc) {
+void DestroyModelDesc(GeModelDesc *modelDesc) {
   if (modelDesc->phyModelId != INVALID_PHY_MODLE_ID) {
     (void)rtNanoModelDestroy(modelDesc->phyModelId);
   }
   FreeModelDescMem(modelDesc);
 }
 
-static void DestoryModelDescRef(RefObj *refObj) {
-  DestoryModelDesc(GetRefObjVal(refObj));
+static void DestroyModelDescRef(RefObj *refObj) {
+  DestroyModelDesc(GetRefObjVal(refObj));
   mmFree(GET_MAIN_BY_MEMBER(refObj, ModelDescRefObj, refObj));
 }
 
-static void DestoryModelDescRefObj(void *ptr) {
+static void DestroyModelDescRefObj(void *ptr) {
   ModelDescRefObj *mdlDescRefObj = *(ModelDescRefObj **)ptr;
-  ReleaseObjRef(&mdlDescRefObj->refObj, DestoryModelDescRef);
+  ReleaseObjRef(&mdlDescRefObj->refObj, DestroyModelDescRef);
 }
 
 void InitGeModelDescManager(void) {
   mmMutexInit(&g_mutex);
   (void)mmMutexLock(&g_mutex);
   InitSortVector(&geModelDescManager, sizeof(ModelDescRefObj *), ModelDescRefObjCmp, NULL);
-  SetSortVectorDestroyItem(&geModelDescManager, DestoryModelDescRefObj);
+  SetSortVectorDestroyItem(&geModelDescManager, DestroyModelDescRefObj);
   (void)mmMutexUnLock(&g_mutex);
 }
 
@@ -119,7 +119,7 @@ Status AddModelDescRef(ModelDescRefObj * mdlDescRef) {
 
 void ReleaseModelDescRef(GeModelDesc *modelDesc) {
   ModelDescRefObj *mdlDescRefObj = GET_MAIN_BY_MEMBER(modelDesc, ModelDescRefObj, modelDesc);
-  ReleaseObjRef(&mdlDescRefObj->refObj, DestoryModelDescRef);
+  ReleaseObjRef(&mdlDescRefObj->refObj, DestroyModelDescRef);
 }
 
 void* FuncNull(RefObj *refObj) {
