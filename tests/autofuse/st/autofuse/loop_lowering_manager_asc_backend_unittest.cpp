@@ -3236,7 +3236,7 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleLog) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
     x.SetSymbolShape({"s0", "s1", "s2"});
-    auto log = es::Log(x, 2, 1, 0);
+    auto log = es::Log(x, 2, 2, 1);
 
     log.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(log, 0);
@@ -3257,16 +3257,46 @@ tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2,
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp2 = ascir.Scalar(Scalar_0, [])
-tmp3 = ascir.Scalar(Scalar_1, [])
-tmp4 = ascir.Mul(Mul_0, [tmp2, tmp1])
-tmp5 = ascir.Add(Add_0, [tmp4, tmp3])
+tmp3 = ascir.Mul(Mul_0, [tmp1, tmp2])
+tmp4 = ascir.Scalar(Scalar_1, [])
+tmp5 = ascir.Add(Add_0, [tmp3, tmp4])
 tmp6 = ascir.Ln(Ln_0, [tmp5])
 tmp7 = ascir.Scalar(Scalar_2, [])
-tmp8 = ascir.Ln(Ln_1, [tmp7])
-tmp9 = ascir.Div(Div_0, [tmp6, tmp8])
-tmp10 = ascir.Store(Store_0, [tmp9])
-tmp10.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp11 = ascir.Output(Output_0, [tmp10])
+tmp8 = ascir.Mul(Mul_1, [tmp6, tmp7])
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleLogDefault) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log = es::Log(x);
+
+    log.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Log_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Ln(Ln_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 

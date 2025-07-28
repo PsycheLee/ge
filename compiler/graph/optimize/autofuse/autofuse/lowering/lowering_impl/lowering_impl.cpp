@@ -287,6 +287,10 @@ string ProcessScalarTensor(const vector<ge::Tensor> &tensors, Func&& func) {
   return func(scalar_tensors);
 }
 
+bool IsClose(float a, float b, float rel_tol = 1e-08, float abs_tol = 0.0) {
+  return std::abs(a - b) <= std::max(rel_tol * std::max(std::abs(a), std::abs(b)), abs_tol);
+}
+
 template <typename T>
 std::string ToPrecString(T x, int prec = 3) {
   std::ostringstream oss;
@@ -1344,14 +1348,6 @@ REGISTER_LOWERING(LeakyReluGrad) {
 
 REGISTER_LOWERING(Log) {
   auto x = loop::Load(node->GetInDataAnchor(0));
-  float base = -1.0f;
-  float scale = 1.0f;
-  float shift = 0.0f;
-  constexpr double epsilon = 1e-8;
-  (void)AttrUtils::GetFloat(node->GetOpDesc(), "base", base);
-  GE_ASSERT(base > 0 || std::abs(base - (-1.0)) < epsilon, "Log base should be greater than 0");
-  (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
-  (void)AttrUtils::GetFloat(node->GetOpDesc(), "shift", shift);
   GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
@@ -1361,32 +1357,42 @@ REGISTER_LOWERING(Log) {
   std::vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS,
                  "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
-
-  std::ostringstream oss1;
-  oss1.precision(7);
-  oss1 << std::fixed << scale;
-  std::string scale_str = oss1.str();
-  std::ostringstream oss2;
-  oss2.precision(7);
-  oss2 << std::fixed << shift;
-  std::string shift_str = oss2.str();
-  auto scalar_scale = loop::Scalar(scale_str, dtype);
-  auto scalar_shift = loop::Scalar(shift_str, dtype);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
 
-  scalar_scale = loop::Broadcast(scalar_scale, status);
-  scalar_shift = loop::Broadcast(scalar_shift, status);
-  auto log = loop::Ln(loop::Add(loop::Mul(scalar_scale, x), scalar_shift));
-  if (std::abs(base - (-1.0)) > epsilon) {
-    std::ostringstream oss3;
-    oss3.precision(7);
-    oss3 << std::fixed << base;
-    std::string base_str = oss3.str();
-    auto scalar_base = loop::Broadcast(loop::Scalar(base_str, dtype), status);
-    log = loop::Div(log, loop::Ln(scalar_base));
+  float base = -1.0f;
+  float scale = 1.0f;
+  float shift = 0.0f;
+  constexpr double epsilon = 1e-8;
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "base", base);
+  GE_ASSERT(base > 0 || std::abs(base - (-1.0)) < epsilon, "Log base should be greater than 0");
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "shift", shift);
+
+  auto x_log = x;
+  if (IsClose(scale, 1.0f) && IsClose(shift, 0.0f)) {
+    x_log = loop::Ln(x);
+  } else {
+    auto x_scale_and_shift = x;
+    if (!IsClose(scale, 1.0f)) {
+      auto scalar_scale = loop::Broadcast(loop::Scalar(ToPrecString(scale, 7), dtype), status);
+      x_scale_and_shift = loop::Mul(x, scalar_scale);
+    }
+    if (!IsClose(shift, 0.0f)) {
+      auto scalar_shift = loop::Broadcast(loop::Scalar(ToPrecString(shift, 7), dtype), status);
+      x_scale_and_shift = loop::Add(x_scale_and_shift, scalar_shift);
+    }
+    x_log = loop::Ln(x_scale_and_shift);
   }
-  loop::Store(node->GetOutDataAnchor(0), log);
+
+  auto log_base = IsClose(base, -1.0f) ? 1.0f : std::log(base);
+  auto base_scale = 1.0f / log_base;
+  if (!IsClose(base_scale, 1.0f)) {
+    auto res = loop::Mul(x_log, loop::Broadcast(loop::Scalar(ToPrecString(base_scale, 20), dtype), status));
+    loop::Store(node->GetOutDataAnchor(0), res);
+  } else {
+    loop::Store(node->GetOutDataAnchor(0), x_log);
+  }
   return GRAPH_SUCCESS;
 }
 

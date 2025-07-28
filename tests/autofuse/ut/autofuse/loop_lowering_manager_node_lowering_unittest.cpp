@@ -1827,7 +1827,7 @@ TEST_F(LoopNodeLoweringUT, LogLowering) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);
     x.SetSymbolShape({"s0", "s1", "s2"});
-    auto log = es::Log(x, 2, 1, 0);
+    auto log = es::Log(x, 2.0, 2.0, 1.0);
 
     log.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(log, 0);
@@ -1841,20 +1841,41 @@ TEST_F(LoopNodeLoweringUT, LogLowering) {
   ASSERT_EQ(LoweringManager::Lowering(log), GRAPH_SUCCESS);
   auto kernel = ge::loop::GetKernelBox(log->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
-  EXPECT_EQ(kernel.Readable(),
-  "tmp0 = ops.Load(\"x:0\")\n"
-  "tmp1 = ops.Scalar(\"DT_FLOAT(1.0000000)\")\n"
-  "tmp2 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-  "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-  "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-  "tmp5 = ops.Mul(tmp3, tmp0)\n"
-  "tmp6 = ops.Add(tmp5, tmp4)\n"
-  "tmp7 = ops.Ln(tmp6)\n"
-  "tmp8 = ops.Scalar(\"DT_FLOAT(2.0000000)\")\n"
-  "tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
-  "tmp10 = ops.Ln(tmp9)\n"
-  "tmp11 = ops.Div(tmp7, tmp10)\n"
-  "tmp12 = ops.Store(\"Log_0:0\", tmp11)\n");
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Scalar(\"DT_FLOAT(2.0000000)\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Mul(tmp0, tmp2)\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1.0000000)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Add(tmp3, tmp5)\n"
+"tmp7 = ops.Ln(tmp6)\n"
+"tmp8 = ops.Scalar(\"DT_FLOAT(1.44269502162933349609)\")\n"
+"tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+"tmp10 = ops.Mul(tmp7, tmp9)\n"
+"tmp11 = ops.Store(\"Log_0:0\", tmp10)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LogLoweringDefault) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log = es::Log(x);
+
+    log.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log = cg->FindNode("Log_0");
+  ASSERT_NE(log, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(log), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(log->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Ln(tmp0)\n"
+"tmp2 = ops.Store(\"Log_0:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, Log1pLowering) {
