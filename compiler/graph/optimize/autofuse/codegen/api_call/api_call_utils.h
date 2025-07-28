@@ -30,6 +30,8 @@ void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, Dma
                   bool need_swap = false);
 void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                    const DataCopyParams &param, const ascir::SizeExpr &offset, std::stringstream &ss, bool copy_in);
+void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats, const std::stringstream &ss1,
+                    std::stringstream &ss, size_t cur_idx);
 }  // namespace codegen
 
 #endif

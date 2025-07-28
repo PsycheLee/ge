@@ -25,12 +25,12 @@ static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_
   axis_info.prev_repeat = gm_tensor.axis_size[idx];
 }
 
-static void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats,
-                           const std::stringstream &ss1, std::stringstream &ss, size_t cur_idx) {
+void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats, const std::stringstream &ss1,
+                    std::stringstream &ss, size_t cur_idx) {
   if (cur_idx == outer_repeats.size()) {
     return;
   }
-  ss << "for( int outer_for_" << cur_idx << " = 0; outer_for_" << cur_idx << " < "
+  ss << "for(int outer_for_" << cur_idx << " = 0; outer_for_" << cur_idx << " < "
      << tpipe.tiler.ActualSize(outer_repeats[cur_idx]) << "; outer_for_" << cur_idx << "++) {" << std::endl;
   CreateOuterFor(tpipe, outer_repeats, ss1, ss, cur_idx + 1);
   if (cur_idx == outer_repeats.size() - 1) {

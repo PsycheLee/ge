@@ -1,5 +1,5 @@
-#ifndef __AUTOFUSE_STORE_API_CALL_H__
-#define __AUTOFUSE_STORE_API_CALL_H__
+#ifndef __AUTOFUSE_LOAD_API_CALL_H__
+#define __AUTOFUSE_LOAD_API_CALL_H__
 
 #include "../codegen_kernel.h"
 
