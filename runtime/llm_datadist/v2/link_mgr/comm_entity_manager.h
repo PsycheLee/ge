@@ -12,7 +12,6 @@
 
 #include <vector>
 #include <thread>
-#include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"
 #include "common/blocking_queue.h"
 #include "comm_entity.h"
