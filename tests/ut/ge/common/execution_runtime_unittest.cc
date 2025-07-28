@@ -17,7 +17,6 @@
 #include "macro_utils/dt_public_unscope.h"
 
 #include "graph/ge_local_context.h"
-#include "runtime/local_execution_runtime.h"
 
 namespace ge {
 
@@ -26,7 +25,6 @@ void *mock_handle = nullptr;
 void *mock_method = nullptr;
 
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<LocalExecutionRuntime>());
   return SUCCESS;
 }
 
@@ -85,9 +83,6 @@ TEST_F(ExecutionRuntimeTest, TestInitAndFinalize) {
   const std::map<std::string, std::string> options;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options), SUCCESS); // error load so
   ASSERT_TRUE(ExecutionRuntime::handle_ != nullptr);
-  ASSERT_TRUE(ExecutionRuntime::GetInstance() != nullptr);
-  ASSERT_TRUE(ExecutionRuntime::GetInstance()->GetCompileHostResourceType().empty());
-  ASSERT_TRUE(ExecutionRuntime::GetInstance()->GetCompileDeviceInfo().empty());
   ExecutionRuntime::FinalizeExecutionRuntime();  // instance not set
 
   ASSERT_TRUE(ExecutionRuntime::GetInstance() == nullptr);

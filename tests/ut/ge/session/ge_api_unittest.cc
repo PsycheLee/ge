@@ -33,7 +33,6 @@
 #include "dflow/base/model/flow_model_om_saver.h"
 #include "external/ge/ge_api_types.h"
 #include "inc/graph/operator_factory_impl.h"
-#include "runtime/local_execution_runtime.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/fake_graph_optimizer.h"
@@ -76,7 +75,6 @@ class RuntimeMock : public RuntimeStub {
 };
 
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<LocalExecutionRuntime>());
   return SUCCESS;
 }
 

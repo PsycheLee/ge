@@ -526,16 +526,12 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_io_addrs_updater.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_model_deployer.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_service.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_deployer.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/flow_msg.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_executor.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_io_helper.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/inner_process_msg_forwarding.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/data_flow_data_aligner.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/local_execution_runtime.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
