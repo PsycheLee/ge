@@ -66,7 +66,9 @@ static void to_json(nlohmann::json &j, const SuperPodInfo &s) {
 static void from_json(const nlohmann::json &j, RankTableInfo &r) {
   j.at("version").get_to(r.version);
   j.at("server_list").get_to(r.server_list);
-  j.at("super_pod_list").get_to(r.super_pod_list);
+  if (j.contains("super_pod_list")) {
+    j.at("super_pod_list").get_to(r.super_pod_list);
+  }
 }
 
 static void to_json(nlohmann::json &j, const RankTableInfo &r) {
@@ -74,7 +76,9 @@ static void to_json(nlohmann::json &j, const RankTableInfo &r) {
   j["version"] = r.version;
   j["server_count"] = std::to_string(r.server_list.size());
   j["server_list"] = r.server_list;
-  j["super_pod_list"] = r.super_pod_list;
+  if (!r.super_pod_list.empty()) {
+    j["super_pod_list"] = r.super_pod_list;
+  }
   j["status"] = r.status;
 }
 }
