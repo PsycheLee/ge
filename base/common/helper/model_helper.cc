@@ -1757,9 +1757,13 @@ Status ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std:
     GELOGE(ge::PARAM_INVALID, "The value [%d] of [%s] in options is invalid."
                               "Current system maximum core count is [%u], the value should not be greater than it.",
            core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
-    REPORT_INNER_ERROR("E10001", "The value [%d] of [%s] in options is invalid."
-                              "Current system maximum core count is [%u], the value should not be greater than it.",
-           core_num, ge::GetContext().GetReadableName(AICORE_NUM).c_str(), core_num_ini);
+
+    std::stringstream reason;
+    reason << "The value [" << core_num << "] of [" << ge::GetContext().GetReadableName(AICORE_NUM) << "] in options is invalid."
+           << "Current system maximum core count is [" << core_num_ini << "], the value should not be greater than it.";
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>(
+                           {ge::GetContext().GetReadableName(AICORE_NUM), std::to_string(core_num), reason.str()}));
     return ge::PARAM_INVALID;
   }
 
