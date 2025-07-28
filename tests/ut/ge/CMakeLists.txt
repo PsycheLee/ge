@@ -229,9 +229,7 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/model_pp.cc"
 )
 
 # libge_ut_common.a resembles a testing-version of libge_compiler.so (and many more?),
@@ -1271,8 +1269,6 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/data_flow_graph_auto_deployer_unittest.cc"
     "pne/data_flow_graph/process_point_loader_unittest.cc"
     "pne/data_flow_graph/inner_pp_loader_unittest.cc"
-    "pne/data_flow_graph/inner_pp_unittest.cc"
-    "pne/data_flow_graph/model_pp_unittest.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
 

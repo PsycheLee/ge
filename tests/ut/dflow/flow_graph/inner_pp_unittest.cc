@@ -10,8 +10,8 @@
 #include <fstream>
 #include "gtest/gtest.h"
 #include "proto/dflow.pb.h"
-#include "dflow/compiler/data_flow_graph/inner_pp.h"
-#include "dflow/compiler/data_flow_graph/innper_pp_define.h"
+#include "dflow/inc/data_flow/flow_graph/inner_pp.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 
 using namespace testing;
 namespace ge {
@@ -22,7 +22,7 @@ class InnerPpStub : public dflow::InnerPp {
   ~InnerPpStub() override = default;
 
  protected:
-  virtual void InnerSerialize(std::map<ge::AscendString, ge::AscendString> &serialize_map) const {
+  void InnerSerialize(std::map<ge::AscendString, ge::AscendString> &serialize_map) const override {
     serialize_map["TestAttr"] = "TestAttrValue";
   }
 };
@@ -30,8 +30,8 @@ class InnerPpStub : public dflow::InnerPp {
 
 class InnerPpTest : public Test {
  protected:
-  void SetUp() {}
-  void TearDown() {}
+  void SetUp() override {}
+  void TearDown() override {}
 };
 
 TEST_F(InnerPpTest, Serialize_success) {

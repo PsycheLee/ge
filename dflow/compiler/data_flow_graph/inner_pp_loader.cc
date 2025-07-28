@@ -13,7 +13,7 @@
 #include "common/file_constant_utils.h"
 #include "common/plugin/ge_util.h"
 #include "dflow/base/model/flow_model_om_loader.h"
-#include "dflow/compiler/data_flow_graph/innper_pp_define.h"
+#include "dflow/flow_graph/data_flow_attr_define.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {

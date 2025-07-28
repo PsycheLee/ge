@@ -22,6 +22,7 @@ target_include_directories(ut_flow_graph PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${DFLOW_CODE_DIR}
+        ${DFLOW_CODE_DIR}/inc
         ${DFLOW_CODE_DIR}/compiler
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/ge

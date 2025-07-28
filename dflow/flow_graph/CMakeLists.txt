@@ -12,6 +12,8 @@ set(DATA_FLOW_GRAPH_SOURCE_LIST
         "flow_graph.cc"
         "process_point.cc"
         "data_flow_attr_define.cc"
+        "inner_pp.cc"
+        "model_pp.cc"
 )
 ######### libflow_graph.so #############
 add_library(flow_graph SHARED
@@ -36,6 +38,7 @@ target_compile_definitions(flow_graph PRIVATE
 target_include_directories(flow_graph PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
         ${AIR_CODE_DIR}/inc/external
+        ${AIR_CODE_DIR}/dflow/inc
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
