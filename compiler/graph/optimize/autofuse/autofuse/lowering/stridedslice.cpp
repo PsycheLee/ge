@@ -145,7 +145,11 @@ Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
       }
       continue;
     }
-    index_input.start_indexes.emplace_back(sym::Min(origin_start_indexes[start_index_pos], input_dims[i]));
+    if (EXPECT_SYMBOL_LT(origin_start_indexes[start_index_pos], input_dims[i])) {
+      index_input.start_indexes.emplace_back(origin_start_indexes[start_index_pos]);
+    } else {
+      index_input.start_indexes.emplace_back(input_dims[i]);
+    }
     index_input.strides_indexes.emplace_back(origin_strides_indexes[start_index_pos]);
     start_index_pos++;
   }
