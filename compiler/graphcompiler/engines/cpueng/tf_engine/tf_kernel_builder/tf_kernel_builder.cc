@@ -35,6 +35,8 @@ static std::string g_task_info;
 static std::shared_ptr<STR_FWK_OP_KERNEL> g_str_fwkop_kernel_ptr;
 constexpr uint32_t kKernelTypeFwk = 1;
 constexpr int32_t OP_TYPE_FOUR = 4;
+constexpr uint32_t kBasicTfOpSqeNumber = 1;    /* sqe number of basic operation */
+constexpr uint32_t kAsyncTfOpSqeNumber = 3;    /* sqe number of async operation */
 const std::string kEngineNameAicputfFfts = "ffts_plus_aicpu_tf";
 }
 
@@ -608,6 +610,13 @@ ge::Status TfKernelBuilder::ConstructExtendInfoAndTaskdef(const ge::Node &node, 
 
   g_task_def.set_stream_id(op_desc_ptr->GetStreamId());
   g_task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+
+  g_task_def.set_sqe_num(kBasicTfOpSqeNumber);
+  bool is_blocking_aicpu_op = false;
+  (void)ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+  if (is_blocking_aicpu_op) {
+    g_task_def.set_sqe_num(kAsyncTfOpSqeNumber);
+  }
 
   return ge::SUCCESS;
 }

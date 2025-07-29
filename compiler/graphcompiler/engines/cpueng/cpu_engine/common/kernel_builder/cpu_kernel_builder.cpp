@@ -39,6 +39,8 @@ constexpr uint32_t kCustAiCpuKernelType = 7; /* custom aicpu, same CUST_AI_CPU *
 constexpr uint32_t kHostAiCpuKernelType = 8; /* host aicpu same with HOST_CPU */
 constexpr uint32_t kFftsAiCpuKernelType = 2; /* aicpu same with device侧的KERNEL_TYPE_AICPU */
 constexpr uint32_t kFftsCustAiCpuKernelType = 4; /* host aicpu same with HOST_CPU */
+constexpr uint32_t kBasicAicpuOpSqeNumber = 1;    /* sqe number of basic operation */
+constexpr uint32_t kAsyncAicpuOpSqeNumber = 3;    /* sqe number of async operation */
 
 static uint64_t g_aicpu_kernel_id = 0;
 static uint64_t g_aicpu_session_id = 0;
@@ -311,6 +313,13 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
   g_op_index = op_desc_ptr->GetId();
   domi::TaskDef task_def;
   task_def.set_type(RT_MODEL_TASK_KERNEL);
+  task_def.set_sqe_num(kBasicAicpuOpSqeNumber);
+  bool is_blocking_aicpu_op = false;
+  (void)ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+  if (is_blocking_aicpu_op) {
+    task_def.set_sqe_num(kAsyncAicpuOpSqeNumber);
+  }
+
   // no need to set streamID for task_def, ge will reallocate stream
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   AICPU_CHECK_NOTNULL(kernel_def)
