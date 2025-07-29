@@ -24,7 +24,7 @@ class RunContextUtil {
  public:
   RunContextUtil() = default;
 
-  virtual ~RunContextUtil();
+  virtual ~RunContextUtil() = default;
 
   // Init mem info.
   ge::Status InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_size,
@@ -42,18 +42,6 @@ class RunContextUtil {
   RunContext run_context_;
 
  private:
-  // Create Rt model/event/label/notify for task generate
-  Status CreateRtModelResources(uint32_t notify_num, uint32_t event_num, uint32_t label_num);
-
-  // Destroy Rt model/stream/event/label
-  void DestroyRtModelResources() noexcept;
-
-  // Model
-  rtModel_t rt_model_ = nullptr;
-  std::vector<rtEvent_t> event_list_;
-  std::vector<rtNotify_t> notify_list_;
-  std::vector<rtEvent_t> label_list_;
-
   // Mem info
   uint8_t *data_mem_base_ = nullptr;
   uint64_t data_mem_size_ = 0;

@@ -229,9 +229,7 @@ set(DATA_FLOW_GRAPH_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_graph_auto_deployer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/data_flow_operators.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/model_pp.cc"
 )
 
 # libge_ut_common.a resembles a testing-version of libge_compiler.so (and many more?),
@@ -528,16 +526,12 @@ set(GRAPH_DAVINCI_MODEL_SRC_FILES
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/task_info_factory.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/task_info/args_io_addrs_updater.cc"
     "${AIR_CODE_DIR}/runtime/v1/hybrid/node_executor/aicpu/aicpu_ext_info_handler.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_model_deployer.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_service.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/deploy/local_exchange_deployer.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/flow_msg.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_executor.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/heterogeneous_model_io_helper.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/inner_process_msg_forwarding.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/data_flow_exception_handler.cc"
     "${AIR_CODE_DIR}/runtime/v1/graph/load/model_manager/data_flow_data_aligner.cc"
-    "${AIR_CODE_DIR}/runtime/v1/runtime/local_execution_runtime.cc"
 )
 
 set(GRAPH_BUILD_COMMON_SRC_FILES
@@ -1271,8 +1265,6 @@ set(DATA_FLOW_GRAPH_TEST_FILES
     "pne/data_flow_graph/data_flow_graph_auto_deployer_unittest.cc"
     "pne/data_flow_graph/process_point_loader_unittest.cc"
     "pne/data_flow_graph/inner_pp_loader_unittest.cc"
-    "pne/data_flow_graph/inner_pp_unittest.cc"
-    "pne/data_flow_graph/model_pp_unittest.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_TEST_SRCS CONFIGURE_DEPENDS "graph/optimize/symbolic/*.cc")
 

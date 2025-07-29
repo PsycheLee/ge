@@ -68,6 +68,7 @@ thread_local std::unordered_map<std::string, std::unordered_map<uint32_t, uint32
 ///
 static std::string InputRWTypeToSerialString(InputRWType rw_type) {
   const static char *names[kSerialStringVecSize] = {"ReadOnly", "Writeable", "ScopeWriteable", "InvalidRWType"};
+  GE_ASSERT_TRUE(static_cast<size_t>(rw_type) < kSerialStringVecSize);
   return names[static_cast<int32_t>(rw_type)];
 }
 
@@ -78,6 +79,7 @@ static std::string InputRWTypeToSerialString(InputRWType rw_type) {
 ///
 static std::string OutputRWTypeToSerialString(OutputRWType rw_type) {
   const static char *names[kSerialStringVecSize] = {"ReadOnly", "SoftRead", "Writeable", "InvalidRWType"};
+  GE_ASSERT_TRUE(static_cast<size_t>(rw_type) < kSerialStringVecSize);
   return names[static_cast<int32_t>(rw_type)];
 }
 

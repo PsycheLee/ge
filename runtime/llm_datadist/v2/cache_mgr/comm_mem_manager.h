@@ -11,7 +11,6 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_COMM_MEM_MANAGER_H_
 
 #include <vector>
-#include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"
 #include "hccl/hccl_adapter.h"
 

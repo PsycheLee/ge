@@ -159,16 +159,16 @@ ge::graphStatus ExeGraphSerializer::SerializeDfxExtendInfo(bg::BufferPool &dfx_e
   for (const auto compute_node : compute_graph_->GetAllNodesPtr()) {
     const auto node_name_index = buffer_pool.AddStr(compute_node->GetNamePtr());
     // 设置dfx属性，UINT32_MAX表示属性获取失败，设置非法值，用于反序列化时候指示
-    std::string task_type_str;
     uint32_t task_type = UINT32_MAX;
     const auto op_desc = compute_node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
-    if (ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, task_type_str)) {
-      const auto iter = task_type_str_to_int.find(task_type_str);
+    auto task_type_str = ge::AttrUtils::GetStr(op_desc, ge::ATTR_NAME_CUBE_VECTOR_CORE_TYPE);
+    if (task_type_str != nullptr) {
+      const auto iter = task_type_str_to_int.find(*task_type_str);
       if (iter != task_type_str_to_int.end()) {
         task_type = static_cast<uint32_t>(iter->second);
       } else {
-        GELOGW("Unsupported task type %s. node name is %s", task_type_str.c_str(), compute_node->GetNamePtr());
+        GELOGW("Unsupported task type %s. node name is %s", task_type_str->c_str(), compute_node->GetNamePtr());
       }
     }
 

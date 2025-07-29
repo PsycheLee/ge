@@ -7,10 +7,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "inner_pp.h"
+#include "data_flow/flow_graph/inner_pp.h"
 #include "common/util/mem_utils.h"
-#include "common/debug/ge_log.h"
-#include "innper_pp_define.h"
+#include "common/ge_common/debug/ge_log.h"
+#include "data_flow_attr_define.h"
 #include "proto/dflow.pb.h"
 
 namespace ge {

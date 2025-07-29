@@ -21,6 +21,7 @@
 
 #include "common/checker.h"
 #include "mmpa/mmpa_api.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 constexpr uint32_t kMaxFileNameLen = 128U;
@@ -46,7 +47,9 @@ bool GuardCheckFuncCaller::Match(const vector<gert::Tensor> &inputs) const {
   }
 
   char_t reason[kMaxStringSize];
+  GE_TIMESTAMP_START(GuardMatch);
   bool match_result = func_(rt_inputs.data(), num_tensors, reason, kMaxStringSize);
+  GE_TIMESTAMP_END(GuardMatch, "GuardMatch");
   if (!match_result) {
     GELOGI("GuardMiss reason: %s", reason);
   }

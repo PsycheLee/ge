@@ -10,7 +10,7 @@
 #ifndef INC_PNE_DATA_FLOW_MODEL_PP_H_
 #define INC_PNE_DATA_FLOW_MODEL_PP_H_
 
-#include "dflow/compiler/data_flow_graph/inner_pp.h"
+#include "inner_pp.h"
 #include "ge/ge_api_error_codes.h"
 
 namespace ge {

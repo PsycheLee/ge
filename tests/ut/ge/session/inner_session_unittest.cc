@@ -28,7 +28,6 @@
 #include "graph/execute/model_executor.h"
 #include "common/env_path.h"
 #include "depends/mmpa/src/mmpa_stub.h"
-#include "runtime/local_execution_runtime.h"
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "ge_running_env/dir_env.h"
@@ -121,7 +120,6 @@ class StubExecutor : public Executor {
 };
 
 Status InitializeHeterogeneousRuntime(const std::map<std::string, std::string> &options) {
-  ExecutionRuntime::SetExecutionRuntime(std::make_shared<LocalExecutionRuntime>());
   return SUCCESS;
 }
 }  // namespace
