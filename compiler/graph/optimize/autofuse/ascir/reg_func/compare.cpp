@@ -76,8 +76,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetCompareNormalTmpSize(const ge::A
                 return GetTmpBuffer(total_size);
             } else if (mode == "GT" || mode == "GE" || mode == "LE") {
                 // 找到last axis, 并32字节对齐
-                Expression last_axis_size = ((node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis] + ge::Symbol(31)) /
-                                             ge::Symbol(32)) * ge::Symbol(32);
+                Expression last_axis_size = sym::Align(node_inputs[0].attr.repeats[vec_last_axis_pos_in_axis], 32);
                 GELOGD("[GetInputSize] last axis size is: %s", last_axis_size.Str().get());
                 GELOGD("[GetInputSize] axis id is: %u", axis_ids[1]);
                 GELOGD("[GetInputSize] node_inputs[0].attr.repeats[axis_ids[0]] is: %s",
