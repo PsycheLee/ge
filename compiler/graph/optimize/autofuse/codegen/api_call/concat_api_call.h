@@ -36,7 +36,9 @@ class ConcatApiCall final : public ApiCall {
     bool any_padded = false;
     bool all_static = true;
     ge::Expression dst_col_size_expr;
+    ge::Expression dst_col_actual_size_expr;
     std::vector<ge::Expression> src_col_size_exprs;
+    std::vector<ge::Expression> src_col_actual_size_exprs;
     std::vector<int64_t> src_col_sizes;
     std::vector<ge::Expression> dst_offsets;
     std::vector<uint32_t> src_strides;

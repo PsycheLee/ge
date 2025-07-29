@@ -201,7 +201,10 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
       tiling.dst_col_size_expr = tiling.dst_col_size_expr * axis_size_expr;
     }
   }
+  auto concat_dim_stride = y.vectorized_strides[concat_dim];
+  tiling.dst_col_actual_size_expr = y.axis_size[y.vectorized_axis_pos[concat_dim]] * concat_dim_stride;
   tiling.src_col_size_exprs.resize(inputs.size());
+  tiling.src_col_actual_size_exprs.resize(inputs.size());
   for (size_t input_index = 0; input_index < inputs.size(); ++input_index) {
     auto &x = inputs[input_index].get();
     tiling.src_col_size_exprs[input_index] = ge::ops::One;
@@ -210,6 +213,7 @@ Status ConcatApiCall::InitializeTiling(size_t concat_dim, const vector<std::refe
       auto axis_size_expr = x.axis_size[pos];
       tiling.src_col_size_exprs[input_index] = tiling.src_col_size_exprs[input_index] * axis_size_expr;
     }
+    tiling.src_col_actual_size_exprs[input_index] = x.axis_size[x.vectorized_axis_pos[concat_dim]] * concat_dim_stride;
   }
   return ge::SUCCESS;
 }
@@ -379,20 +383,20 @@ void ConcatApiCall::DefineInputList(const ConcatTiling &tiling, const std::strin
 }
 
 bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling) {
-  tiling.dst_offsets.resize(tiling.src_col_size_exprs.size());
+  tiling.dst_offsets.resize(tiling.src_col_actual_size_exprs.size());
   auto offset = ge::ops::Zero;
-  for (size_t index = 0U; index < tiling.src_col_size_exprs.size(); ++index) {
-    auto size = ge::Symbol(tiling.data_type_size) * tiling.src_col_size_exprs[index];
+  for (size_t index = 0U; index < tiling.src_col_actual_size_exprs.size(); ++index) {
+    auto size = ge::Symbol(tiling.data_type_size) * tiling.src_col_actual_size_exprs[index];
     if (ge::sym::Mod(size, ge::Symbol(kDataBlockSize)) != ge::ops::Zero) {
       GELOGI("input[%zu] size = %s, is not aligned", index,
-             ge::SymbolicUtils::ToString(tiling.src_col_size_exprs[index]).c_str());
+             ge::SymbolicUtils::ToString(tiling.src_col_actual_size_exprs[index]).c_str());
       return false;
     }
-    if (!tiling.src_col_size_exprs[index].IsConstExpr()) {
+    if (!tiling.src_col_actual_size_exprs[index].IsConstExpr()) {
       tiling.all_static = false;
     }
     tiling.dst_offsets[index] = offset;
-    offset = offset + tiling.src_col_size_exprs[index];
+    offset = offset + tiling.src_col_actual_size_exprs[index];
   }
   return true;
 }
@@ -400,11 +404,12 @@ bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling) {
 void ConcatApiCall::GenConcatTilingForAllAligned(const ConcatApiCall::ConcatTiling &tiling, const Tiler &tiler,
                                                  std::stringstream &ss) {
   const auto qualifier = tiling.all_static ? "constexpr " : "const ";
+
   ss << qualifier;
   ss << "ConcatTilingAllAligned<" << tiling.src_col_size_exprs.size() << "> concat_tiling {" << std::endl;
-  ss << "  .dst_col_size = " << tiler.Size(tiling.dst_col_size_expr, true) << "," << std::endl;
+  ss << "  .dst_col_size = " << tiler.Size(tiling.dst_col_actual_size_expr, true) << "," << std::endl;
   ss << "  .src_col_sizes = { ";
-  for (const auto &src_col_size : tiling.src_col_size_exprs) {
+  for (const auto &src_col_size : tiling.src_col_actual_size_exprs) {
     ss << tiler.Size(src_col_size, true) << ", ";
   }
   ss << "}," << std::endl;
