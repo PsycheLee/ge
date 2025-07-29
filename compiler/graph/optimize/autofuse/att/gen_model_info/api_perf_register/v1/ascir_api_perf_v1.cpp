@@ -1424,25 +1424,28 @@ REGISTER_EVAL_FUNC(kZerosLike, ascir::ZerosLikeApi);
 REGISTER_EVAL_FUNC(kFlashSoftmax, ascir::SoftmaxFlashV2);
 
 // TTODO 这里定义各个ASCIR对应的AscIrAtt类
-void *AscIrAttDefaultV1::GetApiPerf() {
-  static auto func = [](const std::vector<TensorShapeInfo> &input_shapes,
-                        const std::vector<TensorShapeInfo> &output_shapes,
-                        const ge::AscNodePtr &node,
-                        PerfOutputInfo &res)->ge::Status {
+void *AscIrAttDefaultImplV1::GetApiPerf() const {
+  static auto func = []([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                        [[maybe_unused]] const ge::AscNodePtr &node,
+                        [[maybe_unused]] PerfOutputInfo &res)->ge::Status {
     return ge::SUCCESS;
   };
-  return (void *)(&func);
+  return ge::ValueToPtr(ge::PtrToValue(&func));
 }
-void *AscIrAttDefaultV1::GetMicroApiPerf() {
+void *AscIrAttDefaultImplV1::GetMicroApiPerf() const {
   return nullptr;
 }
-void *AscIrAttDefaultV1::GetAscendCApiPerfTable() {
+void *AscIrAttDefaultImplV1::GetAscendCApiPerfTable() const {
   return ge::ValueToPtr(ge::PtrToValue(&kParamV1Info));
 }
 
-#define REG_ASC_IR_ATT_GET_API_PERF_V1(ir_name)             \
-  void *ir_name##IrAttV1::GetApiPerf() {                    \
-    return reinterpret_cast<void *>(GetPerfFunc(#ir_name)); \
+#define REG_ASC_IR_ATT_GET_API_PERF_V1(ir_name)                                         \
+  void *JOIN(ir_name, AscIrAttImpl)::GetApiPerf() const {                               \
+    static auto func = [](const std::string &op_type) {                                 \
+      return GetPerfFunc(op_type);                                                      \
+    };                                                                                  \
+    return ge::ValueToPtr(ge::PtrToValue(#ir_name));                                    \
   }
 REG_ASC_IR_ATT_GET_API_PERF_V1(Add)
 REG_ASC_IR_ATT_GET_API_PERF_V1(Gather)

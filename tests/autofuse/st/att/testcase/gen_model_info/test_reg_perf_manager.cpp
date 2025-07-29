@@ -53,7 +53,9 @@ TEST_F(STestRegPerfManager, TestGetVfCallPerfFunc) {
 }
 
 TEST_F(STestRegPerfManager, TestGetAddApiPerf) {
-  AddIrAttV1 add_ir_att_v1;
+  AscIrAttDefaultImplV1 impl_v1;
+  EXPECT_NE(impl_v1.GetApiPerf(), nullptr);
+  AddAscIrAttImpl add_ir_att_v1;
   EXPECT_EQ(add_ir_att_v1.GetMicroApiPerf(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetApiPerf(), nullptr);

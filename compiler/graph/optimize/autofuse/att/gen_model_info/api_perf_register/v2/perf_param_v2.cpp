@@ -15,14 +15,9 @@
  */
 
 #include "perf_param_v2.h"
-// TTODO V2暂时引用V1的参数依赖
-#include "api_perf_register/v1/perf_param_v1.h"
 #include "api_perf_register/reg_perf_manager.h"
 
 namespace att {
-// TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参数
-[[maybe_unused]] const std::string kParamV2Info = att::kParamV1Info;
-
 const std::map<MicroApiType, std::vector<MicroApiPerf>> kMicroApiPerfTable = {
     {att::MicroApiType::MICRO_API_ADD,
      {MicroApiPerf{{ge::DataType::DT_UINT8, ge::DataType::DT_INT8, ge::DataType::DT_UINT16, ge::DataType::DT_INT16,

@@ -18,9 +18,11 @@
 #define ATT_UTIL_PARAMS_V2_H_
 
 #include <string>
+// TTODO V2暂时引用V1的参数依赖
+#include "api_perf_register/v1/perf_param_v1.h"
 
 namespace att {
-// TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参数
-[[maybe_unused]] extern const std::string kParamV2Info;
+// TTODO 暂时使用V1的参数，待后续完成性能测试后，刷新为V2的参
+[[maybe_unused]] const std::string kParamV2Info(att::kParamV1Info);
 }  // namespace att
 #endif  // ATT_UTIL_PARAMS_V2_H_

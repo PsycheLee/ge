@@ -53,178 +53,180 @@ TEST_F(UTestRegPerfManager, TestGetVfCallPerfFunc) {
 }
 
 TEST_F(UTestRegPerfManager, TestGetAddApiPerf) {
-  AddIrAttV1 add_ir_att_v1;
+  AscIrAttDefaultImplV1 default_ir_att_v1;
+  EXPECT_NE(default_ir_att_v1.GetApiPerf(), nullptr);
+  AddAscIrAttImpl add_ir_att_v1;
   EXPECT_EQ(add_ir_att_v1.GetMicroApiPerf(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetAscendCApiPerfTable(), nullptr);
   EXPECT_NE(add_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetGatherApiPerf) {
-  GatherIrAttV1 gather_ir_att_v1;
+  GatherAscIrAttImpl gather_ir_att_v1;
   EXPECT_NE(gather_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetBroadcastApiPerf) {
-  BroadcastIrAttV1 broadcast_ir_att_v1;
+  BroadcastAscIrAttImpl broadcast_ir_att_v1;
   EXPECT_NE(broadcast_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetCastApiPerf) {
-  CastIrAttV1 cast_ir_att_v1;
+  CastAscIrAttImpl cast_ir_att_v1;
   EXPECT_NE(cast_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetDivApiPerf) {
-  DivIrAttV1 div_ir_att_v1;
+  DivAscIrAttImpl div_ir_att_v1;
   EXPECT_NE(div_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetErfApiPerf) {
-  ErfIrAttV1 erf_ir_att_v1;
+  ErfAscIrAttImpl erf_ir_att_v1;
   EXPECT_NE(erf_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetExpApiPerf) {
-  ExpIrAttV1 exp_ir_att_v1;
+  ExpAscIrAttImpl exp_ir_att_v1;
   EXPECT_NE(exp_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetAbsApiPerf) {
-  AbsIrAttV1 abs_ir_att_v1;
+  AbsAscIrAttImpl abs_ir_att_v1;
   EXPECT_NE(abs_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetLogicalAndApiPerf) {
-  LogicalAndIrAttV1 logical_and_ir_att_v1;
+  LogicalAndAscIrAttImpl logical_and_ir_att_v1;
   EXPECT_NE(logical_and_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetLogicalOrApiPerf) {
-  LogicalOrIrAttV1 logical_or_ir_att_v1;
+  LogicalOrAscIrAttImpl logical_or_ir_att_v1;
   EXPECT_NE(logical_or_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetLogicalNotApiPerf) {
-  LogicalNotIrAttV1 logical_not_ir_att_v1;
+  LogicalNotAscIrAttImpl logical_not_ir_att_v1;
   EXPECT_NE(logical_not_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetMaximumApiPerf) {
-  MaximumIrAttV1 maximum_ir_att_v1;
+  MaximumAscIrAttImpl maximum_ir_att_v1;
   EXPECT_NE(maximum_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetMinimumApiPerf) {
-  MinimumIrAttV1 minimum_ir_att_v1;
+  MinimumAscIrAttImpl minimum_ir_att_v1;
   EXPECT_NE(minimum_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetMinApiPerf) {
-  MinIrAttV1 min_ir_att_v1;
+  MinAscIrAttImpl min_ir_att_v1;
   EXPECT_NE(min_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetMulApiPerf) {
-  MulIrAttV1 mul_ir_att_v1;
+  MulAscIrAttImpl mul_ir_att_v1;
   EXPECT_NE(mul_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetNegApiPerf) {
-  NegIrAttV1 neg_ir_att_v1;
+  NegAscIrAttImpl neg_ir_att_v1;
   EXPECT_NE(neg_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReciprocalApiPerf) {
-  ReciprocalIrAttV1 reciprocal_ir_att_v1;
+  ReciprocalAscIrAttImpl reciprocal_ir_att_v1;
   EXPECT_NE(reciprocal_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReluApiPerf) {
-  ReluIrAttV1 relu_ir_att_v1;
+  ReluAscIrAttImpl relu_ir_att_v1;
   EXPECT_NE(relu_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceAllApiPerf) {
-  ReduceAllIrAttV1 reduce_all_ir_att_v1;
+  ReduceAllAscIrAttImpl reduce_all_ir_att_v1;
   EXPECT_NE(reduce_all_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceAnyApiPerf) {
-  ReduceAnyIrAttV1 reduce_any_ir_att_v1;
+  ReduceAnyAscIrAttImpl reduce_any_ir_att_v1;
   EXPECT_NE(reduce_any_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceMaxApiPerf) {
-  ReduceMaxIrAttV1 reduce_max_ir_att_v1;
+  ReduceMaxAscIrAttImpl reduce_max_ir_att_v1;
   EXPECT_NE(reduce_max_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceMeanApiPerf) {
-  ReduceMeanIrAttV1 reduce_mean_ir_att_v1;
+  ReduceMeanAscIrAttImpl reduce_mean_ir_att_v1;
   EXPECT_NE(reduce_mean_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceMinApiPerf) {
-  ReduceMinIrAttV1 reduce_min_ir_att_v1;
+  ReduceMinAscIrAttImpl reduce_min_ir_att_v1;
   EXPECT_NE(reduce_min_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceSumApiPerf) {
-  ReduceSumIrAttV1 reduce_sum_ir_att_v1;
+  ReduceSumAscIrAttImpl reduce_sum_ir_att_v1;
   EXPECT_NE(reduce_sum_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetReduceProdApiPerf) {
-  ReduceProdIrAttV1 reduce_prod_ir_att_v1;
+  ReduceProdAscIrAttImpl reduce_prod_ir_att_v1;
   EXPECT_NE(reduce_prod_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetRemovePadApiPerf) {
-  RemovePadIrAttV1 remove_pad_ir_att_v1;
+  RemovePadAscIrAttImpl remove_pad_ir_att_v1;
   EXPECT_NE(remove_pad_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetRsqrtApiPerf) {
-  RsqrtIrAttV1 rsqrt_ir_att_v1;
+  RsqrtAscIrAttImpl rsqrt_ir_att_v1;
   EXPECT_NE(rsqrt_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetSelectApiPerf) {
-  SelectIrAttV1 select_ir_att_v1;
+  SelectAscIrAttImpl select_ir_att_v1;
   EXPECT_NE(select_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetSignApiPerf) {
-  SignIrAttV1 sign_ir_att_v1;
+  SignAscIrAttImpl sign_ir_att_v1;
   EXPECT_NE(sign_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetSqrtApiPerf) {
-  SqrtIrAttV1 sqrt_ir_att_v1;
+  SqrtAscIrAttImpl sqrt_ir_att_v1;
   EXPECT_NE(sqrt_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetSubApiPerf) {
-  SubIrAttV1 sub_ir_att_v1;
+  SubAscIrAttImpl sub_ir_att_v1;
   EXPECT_NE(sub_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetSumApiPerf) {
-  SumIrAttV1 sum_ir_att_v1;
+  SumAscIrAttImpl sum_ir_att_v1;
   EXPECT_NE(sum_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetTanhApiPerf) {
-  TanhIrAttV1 tanh_ir_att_v1;
+  TanhAscIrAttImpl tanh_ir_att_v1;
   EXPECT_NE(tanh_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetWhereApiPerf) {
-  WhereIrAttV1 where_ir_att_v1;
+  WhereAscIrAttImpl where_ir_att_v1;
   EXPECT_NE(where_ir_att_v1.GetApiPerf(), nullptr);
 }
 
 TEST_F(UTestRegPerfManager, TestGetUb2ubApiPerf) {
-  Ub2ubIrAttV1 ub2ub_ir_att_v1;
+  Ub2ubAscIrAttImpl ub2ub_ir_att_v1;
   EXPECT_NE(ub2ub_ir_att_v1.GetApiPerf(), nullptr);
 }

@@ -17,16 +17,15 @@
 #ifndef ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_
 #define ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_
 
+// V2暂时使用V1的参数及策略
 #include "api_perf_register/v1/ascir_api_perf_v1.h"
-#include "api_perf_register/ascendc_api_perf.h"
-#include "base/att_const_values.h"
 namespace att {
-#define REG_ASC_IR_ATT_V2_CLASS_DEFINE(ir_name)       \
-  class ir_name##IrAttV2 : public AscIrAttDefaultV1 { \
-   public:                                            \
-    ir_name##IrAttV2() = default;                     \
-    ~ir_name##IrAttV2() = default;                    \
-    void *GetApiPerf();                               \
+#define REG_ASC_IR_ATT_V2_CLASS_DEFINE(ir_name)           \
+  class ir_name##IrAttV2 : public AscIrAttDefaultImplV1 { \
+   public:                                                \
+    ir_name##IrAttV2() = default;                         \
+    ~ir_name##IrAttV2() = default;                        \
+    void *GetApiPerf();                                   \
   }
 }
 #endif // ATT_API_PERF_REGISTER_ASCIR_API_PERF_V2_H_

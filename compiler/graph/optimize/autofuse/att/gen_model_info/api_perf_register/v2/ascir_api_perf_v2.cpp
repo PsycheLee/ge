@@ -14,11 +14,6 @@
 * limitations under the License.
  */
 
-#include "ascir_api_perf_v2.h"
-#include "ascir_register.h"
-// TTODO V2暂时引用V1的依赖
-#include "api_perf_register/v2/perf_param_v2.h"
-#include "api_perf_register/ascendc_api_perf.h"
 namespace att {
 // TTODO 这里定义各个ASCIR对应的AscIrAtt类
 }

@@ -17,24 +17,25 @@
 #ifndef ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_
 #define ATT_API_PERF_REGISTER_ASCIR_API_PERF_V1_H_
 
-#include "api_perf_register/ascendc_api_perf.h"
 #include "base/att_const_values.h"
 namespace att {
 // TTODO 这里定义各个ASCIR对应的AscIrAtt类
-class AscIrAttDefaultV1 {
+class AscIrAttDefaultImplV1 {
  public:
-  AscIrAttDefaultV1() = default;
-  ~AscIrAttDefaultV1() = default;
-  void *GetApiPerf();
-  void *GetMicroApiPerf();
-  void *GetAscendCApiPerfTable();
+  AscIrAttDefaultImplV1() = default;
+  ~AscIrAttDefaultImplV1() = default;
+  [[nodiscard]] void *GetApiPerf() const;
+  [[nodiscard]] void *GetMicroApiPerf() const;
+  [[nodiscard]] void *GetAscendCApiPerfTable() const;
 };
-#define REG_ASC_IR_ATT_V1_CLASS_DEFINE(ir_name)       \
-  class ir_name##IrAttV1 : public AscIrAttDefaultV1 { \
-   public:                                            \
-    ir_name##IrAttV1() = default;                     \
-    ~ir_name##IrAttV1() = default;                    \
-    void *GetApiPerf();                               \
+
+#define JOIN(a, b) a##b
+#define REG_ASC_IR_ATT_V1_CLASS_DEFINE(ir_name)                      \
+  class JOIN(ir_name, AscIrAttImpl) : public AscIrAttDefaultImplV1 { \
+   public:                                                           \
+    JOIN(ir_name, AscIrAttImpl)() = default;                         \
+    ~JOIN(ir_name, AscIrAttImpl)() = default;                        \
+    void *GetApiPerf() const;                                        \
   }
 REG_ASC_IR_ATT_V1_CLASS_DEFINE(Add);
 REG_ASC_IR_ATT_V1_CLASS_DEFINE(Gather);
