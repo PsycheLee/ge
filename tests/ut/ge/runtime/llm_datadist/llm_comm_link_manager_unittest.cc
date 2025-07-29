@@ -10,7 +10,6 @@
 #include <vector>
 #include <gtest/gtest.h>
 
-#include "common/cache_engine.h"
 #include "llm_datadist_v2.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/llm_datadist/src/hccl_stub.h"

@@ -15,7 +15,7 @@
 #include "graph/serialization/attr_serializer_registry.h"
 #include "proto/dflow.pb.h"
 #include "flow_graph/flow_graph.h"
-#include "flow_graph/flow_graph_utils.h"
+#include "flow_graph_utils.h"
 
 namespace ge {
 namespace dflow {

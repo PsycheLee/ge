@@ -4978,6 +4978,18 @@
             "srcOpType":"BatchMatMul",
             "dstOpType":"BatchMatMul",
             "attrsBlacklist":"adj_x1,adj_x2,op_def",
+            "attrExtDesc":[
+                {
+                    "fieldName":"grad_x",
+                    "dataType":"bool",
+                    "defaultValue":"false"
+                },
+                {
+                    "fieldName":"grad_y",
+                    "dataType":"bool",
+                    "defaultValue":"false"
+                }
+            ],
             "outputRefDesc":[
                 {
                     "srcInOutputName":"y",
@@ -6288,6 +6300,13 @@
       {
           "srcOpType":"GatherV2",
           "dstOpType":"GatherV2",
+          "inputRefMapDesc":[
+            {
+                "srcInOutputName":"x",
+                "dstInOutputName":"params",
+                "isRef":false
+            }
+           ],
             "outputRefDesc":[
                 {
                     "srcInOutputName":"y",

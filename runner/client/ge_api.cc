@@ -51,8 +51,6 @@
 #include "lib_qos_manager.h"
 #include "common/option_supportion_checker.h"
 #include "exec_runtime/execution_runtime.h"
-#include "runtime/local_execution_runtime.h"
-#include "common/ge_common/string_util.h"
 
 
 namespace {

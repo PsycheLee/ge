@@ -10,9 +10,9 @@
 #include "send_state.h"
 
 #include "common/ge_common/debug/log.h"
-#include "v2/data_transfer/d2h_data_transfer_job.h"
-#include "v2/data_transfer/h2d_data_transfer_job.h"
-#include "v2/data_transfer/d2d_data_transfer_job.h"
+#include "data_transfer/d2h_data_transfer_job.h"
+#include "data_transfer/h2d_data_transfer_job.h"
+#include "data_transfer/d2d_data_transfer_job.h"
 
 namespace llm {
 namespace {

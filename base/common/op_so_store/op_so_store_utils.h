@@ -16,7 +16,7 @@ namespace ge {
 class OpSoStoreUtils {
  public:
   static bool IsSoBinType(const uint16_t so_flag, const SoBinType so_bin_type) {
-    return so_flag & EnableSoBinTypeBit(so_bin_type);
+    return static_cast<bool>(so_flag & EnableSoBinTypeBit(so_bin_type));
   }
 
   static void SetSoBinType(const SoBinType so_bin_type, uint16_t &so_flag) {

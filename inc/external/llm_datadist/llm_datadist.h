@@ -55,6 +55,7 @@ constexpr Status LLM_EXIST_LINK = 0x5010B018U;
 constexpr Status LLM_FEATURE_NOT_ENABLED = 0x5010B019U;
 constexpr Status LLM_TIMEOUT = 0x5010B01AU;
 constexpr Status LLM_LINK_BUSY = 0x5010B01BU;
+constexpr Status LLM_OUT_OF_MEMORY = 0x5010B01CU;
 
 // data types
 using ge::DT_BOOL;

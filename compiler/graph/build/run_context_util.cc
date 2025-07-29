@@ -15,8 +15,6 @@
 #include "common/omg_util.h"
 
 namespace ge {
-RunContextUtil::~RunContextUtil() { DestroyRtModelResources(); }
-
 Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_size,
                                    std::map<int64_t, uint8_t *> mem_type_to_data_mem_base,
                                    std::map<int64_t, uint64_t> mem_type_to_data_mem_size, uint8_t *weight_mem_base,
@@ -51,93 +49,6 @@ Status RunContextUtil::InitMemInfo(uint8_t *data_mem_base, uint64_t data_mem_siz
   mem_type_to_data_mem_base_ = mem_type_to_data_mem_base;
   mem_type_to_data_mem_size_ = mem_type_to_data_mem_size;
   return SUCCESS;
-}
-
-Status RunContextUtil::CreateRtModelResources(uint32_t notify_num, uint32_t event_num,
-                                              uint32_t label_num) {
-  // Create rt model
-  rtError_t rt_ret = rtModelCreate(&rt_model_, 0);
-  if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "call rtModelCreate failed, ret:%d,", static_cast<int32_t>(rt_ret));
-    GELOGE(RT_FAILED, "[Call][RtModelCreate] failed. rt_ret = %d", static_cast<int32_t>(rt_ret));
-    return RT_FAILED;
-  }
-
-  // Create rt notify
-  for (uint32_t i = 0U; i < notify_num; ++i) {
-    rtNotify_t notify = nullptr;
-    rt_ret = rtNotifyCreate(0, &notify);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "call rtNotifyCreate failed, ret:%d, index:%u,", static_cast<int32_t>(rt_ret), i);
-      GELOGE(RT_FAILED, "[Call][RtNotifyCreate] failed. rt_ret = %d, index = %u", static_cast<int32_t>(rt_ret), i);
-      return RT_FAILED;
-    }
-    notify_list_.emplace_back(notify);
-  }
-
-  // Create rt event
-  uint32_t create_flag = static_cast<uint32_t>(RT_EVENT_WITH_FLAG);
-  for (uint32_t i = 0; i < event_num; ++i) {
-    rtEvent_t event = nullptr;
-    rt_ret = rtEventCreateWithFlag(&event, create_flag);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "call rtEventCreate failed, ret:%d, index:%u,",
-                        static_cast<int32_t>(rt_ret), i);
-      GELOGE(RT_FAILED, "[Call][RtEventCreate] failed. rt_ret = %d, index = %u", static_cast<int32_t>(rt_ret), i);
-      return RT_FAILED;
-    }
-    event_list_.emplace_back(event);
-  }
-
-  // Create rt label
-  for (uint32_t i = 0; i < label_num; ++i) {
-    rtLabel_t label = nullptr;
-    rt_ret = rtLabelCreateV2(&label, rt_model_);
-    if (rt_ret != RT_ERROR_NONE) {
-      REPORT_CALL_ERROR("E19999", "call rtLabelCreateV2 failed, ret:%d, index:%u,",
-                        static_cast<int32_t>(rt_ret), i);
-      GELOGE(RT_FAILED, "[Call][RtLabelCreate] failed. rt_ret = %d, index = %u", static_cast<int32_t>(rt_ret), i);
-      return RT_FAILED;
-    }
-    label_list_.emplace_back(label);
-  }
-
-  return SUCCESS;
-}
-
-void RunContextUtil::DestroyRtModelResources() noexcept {
-  rtError_t rt_ret;
-  for (size_t i = 0U; i < event_list_.size(); i++) {
-    rt_ret = rtEventDestroy(event_list_[i]);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGW("Destroy event failed. rt_ret = %d, index = %zu.", static_cast<int32_t>(rt_ret), i);
-    }
-  }
-  event_list_.clear();
-
-  for (size_t i = 0U; i < notify_list_.size(); i++) {
-    rt_ret = rtNotifyDestroy(notify_list_[i]);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGW("Destroy notify failed. rt_ret = %d, index = %zu.", static_cast<int32_t>(rt_ret), i);
-    }
-  }
-  notify_list_.clear();
-
-  for (size_t i = 0U; i < label_list_.size(); ++i) {
-    rt_ret = rtLabelDestroy(label_list_[i]);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGW("Destroy label failed. rt_ret = %d, index = %zu.", static_cast<int32_t>(rt_ret), i);
-    }
-  }
-  label_list_.clear();
-  
-  if (rt_model_ != nullptr) {
-    rt_ret = rtModelDestroy(rt_model_);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGW("Destroy rt model failed. rt_ret = %d.", static_cast<int32_t>(rt_ret));
-    }
-    rt_model_ = nullptr;
-  }
 }
 
 Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &graph, Buffer &buffer,
@@ -180,19 +91,11 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   }
   GELOGD("Label_num = %u", label_num);
 
-  Status ret = CreateRtModelResources(notify_num, event_num, label_num);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Create][RtModelResources] failed. session_id=%lu", session_id);
-    DestroyRtModelResources();
-    return ret;
-  }
-
   GELOGI("CreateRunContext: data_mem_base_ = %p, weight_mem_base_ = %p, memory_size = %lu, weight_size = %lu",
          data_mem_base_, weight_mem_base_, data_mem_size_, weight_mem_size_);
 
   PrintMemInfo();
   run_context_ = {};
-  run_context_.model = rt_model_;
   run_context_.sessionId = session_id;
   run_context_.dataMemSize = data_mem_size_;
   run_context_.dataMemBase = data_mem_base_;
@@ -201,9 +104,6 @@ Status RunContextUtil::CreateRunContext(Model &model, const ComputeGraphPtr &gra
   run_context_.weightMemSize = weight_mem_size_;
   run_context_.weightMemBase = weight_mem_base_;
   run_context_.weightsBuffer = buffer;
-  run_context_.graphEventList = event_list_;
-  run_context_.graphLabelList = label_list_;
-  run_context_.graphNotifyList = notify_list_;
   return SUCCESS;
 }
 

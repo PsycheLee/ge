@@ -18,7 +18,7 @@
 Status LoadOfflineModelFromFile(const char *modelPath, ModelData *modelData) {
   char trustPath[PATH_MAX] = {};
   if (mmRealPath(modelPath, trustPath, MMPA_MAX_PATH) != EN_OK) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "the realpath is invalid");
+    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "realpath is invalid");
     return ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID;
   }
   if (mmAccess(trustPath, R_OK) != 0) {
@@ -35,7 +35,7 @@ Status LoadOfflineModelFromFile(const char *modelPath, ModelData *modelData) {
   (void)lseek(fd, 0, SEEK_SET);
 
   if (sizeof(ModelFileHeader) >= len) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "the size[%zu] of file head is larger than file len %zu",
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "file head size[%zu] larger than file len[%zu]",
            sizeof(ModelFileHeader), len);
     close(fd);
     return ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID;

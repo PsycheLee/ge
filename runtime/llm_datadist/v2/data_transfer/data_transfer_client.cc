@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/data_transfer/data_transfer_client.h"
-#include "v2/data_transfer/d2d_data_transfer_job.h"
+#include "data_transfer/data_transfer_client.h"
+#include "data_transfer/d2d_data_transfer_job.h"
 #include "common/llm_utils.h"
 
 namespace llm {

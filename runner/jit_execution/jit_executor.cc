@@ -37,6 +37,8 @@
 
 namespace ge {
 namespace {
+const uint64_t kStopOnFailure = 1U;
+
 void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs,
                     std::vector<GeTensor> &output_ge_tensors) {
   outputs.resize(ep.GetEpOutNum());
@@ -85,6 +87,7 @@ std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, Us
   GE_ASSERT_RT_OK(rtSetDevice(jit.get()->device_id_));
   GELOGI("Set device, session id %lu,device id:%u.", inner_session.GetSessionId(), GetContext().DeviceId());
   GE_ASSERT_RT_OK(rtStreamCreate(&(jit.get()->stream_), 0));
+  GE_ASSERT_RT_OK(rtStreamSetMode(jit.get()->stream_, kStopOnFailure));
   // prepare allocator
   auto device_allocator = gert::AllocatorFactory::Create("usergraph", gert::kOnDeviceHbm);
   GE_ASSERT_NOTNULL(device_allocator);

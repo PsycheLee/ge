@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "v2/data_transfer/d2h_data_transfer_job.h"
+#include "data_transfer/d2h_data_transfer_job.h"
 #include <numeric>
 #include "common/thread_pool.h"
 
@@ -424,7 +424,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
     auto buffer_data =
         comm_entity_->GetCacheManager()->GetNpuMemPool()->Alloc(buffer_size, static_cast<int32_t>(timeout_in_ms_));
     // 需要新的错误码
-    GE_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_DEVICE_OUT_OF_MEMORY,
+    GE_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_OUT_OF_MEMORY,
                            "Failed to allocate transfer buffer, size = %zu", buffer_size);
     buffers_.emplace_back(ge::PtrToPtr<void, uint8_t>(buffer_data));
     auto recv_flag_ptr = ge::PtrToPtr<uint8_t, int32_t>(recv_flag_base + i * sizeof(int32_t));
@@ -433,7 +433,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
   }
   auto send_flag =
       comm_entity_->GetCacheManager()->GetNpuMemPool()->Alloc(sizeof(int32_t), static_cast<int32_t>(timeout_in_ms_));
-  GE_CHK_BOOL_RET_STATUS(send_flag != nullptr, ge::LLM_DEVICE_OUT_OF_MEMORY,
+  GE_CHK_BOOL_RET_STATUS(send_flag != nullptr, ge::LLM_OUT_OF_MEMORY,
                          "Failed to allocate memory for sending flag.");
   send_dev_flag_ = ge::PtrToPtr<void, uint8_t>(send_flag);
   auto host_flag = static_cast<uint8_t>(1U);

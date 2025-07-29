@@ -1,0 +1,100 @@
+/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "swap_impl.h"
+#include "common/thread_pool.h"
+#include "common/ge_common/debug/log.h"
+#include "base/common/compile_profiling/ge_call_wrapper.h"
+
+namespace llm {
+namespace {
+constexpr int32_t kSwapOut = 1;
+constexpr int32_t kHbmBufferNum = 4;
+}  // namespace
+
+ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const std::vector<uintptr_t> &dst_addrs,
+                                const uint64_t block_size,
+                                const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
+                                const CopyInfo &copy_info) {
+  std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
+  GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
+  const auto start = std::chrono::steady_clock::now();
+  ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum, false);
+  rtContext_t rt_context = nullptr;
+  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
+  std::vector<std::future<ge::Status>> rets;
+  std::atomic<size_t> rt_copy_time{0UL};
+  for (size_t i = 0U; i < src_addrs.size(); ++i) {
+    auto src_addr = src_addrs[i];
+    auto dst_addr = dst_addrs[i];
+    std::future<ge::Status> f = swap_out_pool.commit([src_addr, dst_addr, &ordered_block_mapping, &block_size,
+                                                      &rt_context, &rt_copy_time, &copy_info]() -> ge::Status {
+      GE_CHK_RT_RET(rtCtxSetCurrent(rt_context));
+      for (const auto &ordered_block : ordered_block_mapping) {
+        const int64_t src_index = ordered_block.front().first;
+        const int64_t dst_index = ordered_block.front().second;
+        const uint64_t copy_size = block_size * ordered_block.size();
+        auto src = src_addr + src_index * block_size;
+        auto dst = dst_addr + dst_index * block_size;
+        GELOGI("Begin mem copy, src index:%ld, dst index:%ld, copy size:%lu, contiguous block num:%lu", src_index,
+               dst_index, copy_size, ordered_block.size());
+        const auto copy_start = std::chrono::steady_clock::now();
+        if (copy_info.copy_type == CopyType::kMemcpyEx) {
+          GE_CHK_RT_RET(rtMemcpyEx(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+                                   copy_info.copy_kind));
+        } else {
+          GE_CHK_RT_RET(rtMemcpy(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+                                 copy_info.copy_kind));
+        }
+        const auto copy_end = std::chrono::steady_clock::now();
+        const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(copy_end - copy_start).count();
+        rt_copy_time.fetch_add(cost, std::memory_order_relaxed);
+      }
+      return ge::SUCCESS;
+    });
+    GE_CHK_BOOL_RET_STATUS(f.valid(), ge::FAILED, "commit blocks rtMemcpyEx task failed");
+    rets.emplace_back(std::move(f));
+  }
+  for (size_t i = 0U; i < rets.size(); ++i) {
+    GE_CHK_BOOL_RET_STATUS(rets[i].get() == ge::SUCCESS, ge::FAILED, "the %zuth blocks mem copy failed", i);
+  }
+  const auto end = std::chrono::steady_clock::now();
+  GELOGI("[LlmPerf] mem copy cost time:%zu us, copy kind:%d, swap blocks cost time:%zu us", rt_copy_time.load(),
+         copy_info.copy_kind, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+  return ge::SUCCESS;
+}
+
+ge::Status SwapImpl::SwapBlocksV2(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
+                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
+  GE_CHK_STATUS_RET(CheckParam(src, dst), "check param failed");
+  const auto &src_addrs = src.per_device_tensor_addrs;
+  const auto &dst_addrs = dst.per_device_tensor_addrs;
+  GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu, swap type:%u", src_addrs.front().size(),
+         block_mapping.size(), type);
+  GE_CHK_RT_RET(rtSetDevice(device_id_));
+  GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
+  rtMemcpyKind_t kind = (type == kSwapOut) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_HOST_TO_DEVICE;
+  GE_CHK_STATUS_RET(
+      SwapBlocks(src_addrs.front(), dst_addrs.front(), block_size, block_mapping, CopyInfo{CopyType::kMemcpy, kind}),
+      "swap blocks failed, kind:%d", kind);
+  GELOGI("swap blocks success, kind:%d", kind);
+  return ge::SUCCESS;
+}
+
+ge::Status SwapImpl::CheckParam(const Cache &src, const Cache &dst) {
+  const auto &src_addrs = src.per_device_tensor_addrs;
+  const auto &dst_addrs = dst.per_device_tensor_addrs;
+  GE_CHK_BOOL_RET_STATUS(((src_addrs.size() == 1) && (src_addrs.size() == dst_addrs.size())), ge::LLM_PARAM_INVALID,
+                         "currently support kv cache in one device");
+  GE_CHK_BOOL_RET_STATUS((src_addrs.front().size() == dst_addrs.front().size()), ge::LLM_PARAM_INVALID,
+                         "src adrrs size:%zu not equal dst addrs size:%zu", src_addrs.front().size(),
+                         dst_addrs.front().size());
+  return ge::SUCCESS;
+}
+}  // namespace llm

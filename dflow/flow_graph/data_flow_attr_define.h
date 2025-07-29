@@ -64,6 +64,11 @@ GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY extern const char
     *const ATTR_NAME_DYNAMIC_BALANCED_DISTRIBUTION_HCOM_TAG;
 GE_FUNC_DEV_VISIBILITY GE_FUNC_HOST_VISIBILITY extern const char
     *const ATTR_NAME_DYNAMIC_BALANCED_DISTRIBUTION_HCOM_IS_RECV;
+
+// for inner pp
+constexpr const char *INNER_PP_TYPE_MODEL_PP = "_MODEL_PP";
+constexpr const char *INNER_PP_CUSTOM_ATTR_INNER_TYPE = "_dflow_inner_pp_attr_inner_type";
+constexpr const char *INNER_PP_CUSTOM_ATTR_MODEL_PP_MODEL_PATH = "_dflow_model_pp_attr_model_path";
 }  // namespace dflow
 }  // namespace ge
 #endif  // INC_GRAPH_FLOW_GRAPH_DATA_FLOW_ATTR_DEFINE_H_

@@ -14,6 +14,7 @@ import json
 from typing import Any, Dict, List, Tuple, Optional, Union
 import atexit
 from llm_datadist import llm_wrapper
+from llm_datadist import llm_datadist_wrapper
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint64, check_int32, check_uint32
 from llm_datadist.utils import log
 from llm_datadist.status import (code_2_status, handle_llm_status, raise_if_false, raise_if_true, LLMStatusCode,
@@ -234,7 +235,7 @@ class LLMDataDist(object):
         self._role = role
         check_uint64("cluster_id", cluster_id)
         self._cluster_id = cluster_id
-        self._llm_datadist = llm_wrapper
+        self._llm_datadist = None
         self._engine_config = None
         self._is_initialized = False
         self._pending_models = []
@@ -293,10 +294,12 @@ class LLMDataDist(object):
                 self._engine_options['llm.ListenPort'] = str(port)
 
         if self._enable_cache_mgr:
+            self._llm_datadist = llm_datadist_wrapper
             ret = self._llm_datadist.initialize_v2(self._cluster_id, self._engine_options)
             handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')
             self._cache_manager = CacheManager(self._llm_datadist, options)
         else:
+            self._llm_datadist = llm_wrapper
             EngineConfig.gen_cluster_info_if_not_exist(self._cluster_id, self._role, self._engine_options)
             ret = self._llm_datadist.initialize(self._cluster_id, self._engine_options)
             handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')

@@ -40,6 +40,12 @@ class ExecTask : public LinkNode<ExecTask> {
     return *this;
   }
   ExecTask(ExecTask &&other) : indegree_(other.indegree_.load()) {}
+  ExecTask &operator=(ExecTask &&other) {
+    if (this != &other) {
+      indegree_.store(other.indegree_.load());
+    }
+    return *this;
+  }
 
   size_t GetTaskId() const {
     return task_id_;
@@ -61,7 +67,7 @@ class ExecTask : public LinkNode<ExecTask> {
     task_id_ = id;
   }
   void SetIsGenWatcher(bool flag);
-  bool IsGenWatcher() {
+  bool IsGenWatcher() const {
     return is_gen_watcher_;
   }
 
@@ -97,7 +103,7 @@ class ExecTask : public LinkNode<ExecTask> {
     stop_gen_watcher_ = flag;
   }
 
-  bool IsStopGenWatcher() {
+  bool IsStopGenWatcher() const {
     return stop_gen_watcher_;
   }
 
@@ -115,7 +121,7 @@ class ExecTask : public LinkNode<ExecTask> {
     is_change_watcher_in_execute_ = true;
   }
 
-  bool IsChangeWatcherInExecute() {
+  bool IsChangeWatcherInExecute() const {
     return is_change_watcher_in_execute_;
   }
 

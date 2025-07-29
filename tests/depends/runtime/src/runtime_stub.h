@@ -236,6 +236,7 @@ class RuntimeStub {
   virtual rtError_t rtGetAvailStreamNum(const uint32_t streamType, uint32_t * const streamCount);
   virtual rtError_t rtStreamDestroyForce(rtStream_t stream);
   virtual rtError_t rtStreamDestroy(rtStream_t stream);
+  virtual rtError_t rtStreamSetMode(rtStream_t stm, const uint64_t stmMode);
   virtual rtError_t rtEventCreateWithFlag(rtEvent_t *event, uint32_t flag) {
     return RT_ERROR_NONE;
   }

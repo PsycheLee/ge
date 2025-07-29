@@ -31,7 +31,6 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
 #include "exec_runtime/execution_runtime.h"
-#include "runtime/deploy/local_model_deployer.h"
 #include "ge_local_context.h"
 #include "graph/parallelism/tensor_parallel_attrs.h"
 #include "ge_running_env/ge_running_env_faker.h"

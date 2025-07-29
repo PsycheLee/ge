@@ -37,7 +37,6 @@
 #include "graph/manager/active_memory_allocator.h"
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
-#include "runtime/local_execution_runtime.h"
 #include "common/platform_info_util.h"
 
 #include <init/gelib.h>
@@ -255,21 +254,8 @@ Status InnerSession::InitializeExecutionRuntime(const std::map<std::string, std:
   static std::mutex mu;
   std::lock_guard<std::mutex> lk(mu);
   const auto is_heterogeneous = ExecutionRuntime::IsHeterogeneous();
-  if (ExecutionRuntime::GetInstance() == nullptr) {
-    if (is_heterogeneous) {
-      GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
-    } else {
-      const auto local_execution_runtime = MakeShared<LocalExecutionRuntime>();
-      GE_CHECK_NOTNULL(local_execution_runtime);
-      ExecutionRuntime::SetExecutionRuntime(local_execution_runtime);
-    }
-    GELOGI("Execution runtime initialize success, is_heterogeneous = %d.", static_cast<int32_t>(is_heterogeneous));
-  } else {
-    auto *const runtime = ExecutionRuntime::GetInstance();
-    // local runtime will be replaced in hete session
-    if ((is_heterogeneous) && (!runtime->GetModelDeployer().EverDeployedModel())) {
-      GE_CHK_STATUS_RET(ExecutionRuntime::InitHeterogeneousRuntime(options), "Failed to init hete runtime");
-    }
+  if (is_heterogeneous && (ExecutionRuntime::GetInstance() == nullptr)) {
+    GE_CHK_STATUS_RET_NOLOG(ExecutionRuntime::InitHeterogeneousRuntime(options));
   }
   return SUCCESS;
 }

@@ -10,13 +10,13 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_ENGINE_V2_DATA_TRANSFER_H2D_DATA_TRANSFER_JOB_H_
 
 #include <future>
-#include "v2/data_transfer/data_transfer_job.h"
+#include "data_transfer/data_transfer_job.h"
 #include "runtime/rt.h"
-#include "v2/comm_entity.h"
-#include "v2/utils/task_batcher.h"
+#include "link_mgr/comm_entity.h"
+#include "utils/task_batcher.h"
 #include "common/thread_pool.h"
 #include "common/blocking_queue.h"
-#include "v2/hccl_adapter.h"
+#include "hccl/hccl_adapter.h"
 
 namespace llm {
 struct BufferContext {

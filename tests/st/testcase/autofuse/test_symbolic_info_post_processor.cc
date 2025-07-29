@@ -105,7 +105,9 @@ void CheckGuardCodegen(ComputeGraphPtr &compute_graph) {
   EXPECT_EQ(ret, true);
   // 传入非法参数，校验返回值失败
   inputs[1]->MutableOriginShape().SetDim(0, 10);
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
   EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed"), std::string::npos);

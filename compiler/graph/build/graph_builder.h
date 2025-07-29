@@ -41,7 +41,6 @@ class GraphBuilder {
   Status Build(ComputeGraphPtr &comp_graph, GeRootModelPtr &ge_root_model_ptr,
                uint64_t session_id = INVALID_SESSION_ID);
   void SetOptions(const GraphManagerOptions &options);
-  static bool IsCompoundGraph(const ComputeGraphPtr &graph);
   Status BuildForEvaluate(ComputeGraphPtr &compute_graph, ModelDataInfo &model);
 
  private:
@@ -82,9 +81,6 @@ class GraphBuilder {
                                    uint64_t session_id = INVALID_SESSION_ID);
   Status SetConstantInputOffset(const ComputeGraphPtr &comp_graph) const;
   Status AddOutputMemTypeForNode(const NodePtr &node) const;
-  Status BuildForCompoundGraph(uint64_t session_id, const ComputeGraphPtr &root_graph,
-                               const GeRootModelPtr &root_model);
-  static Status DivideSubgraphFromRootGraph(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &sub_root_graph);
   Status CalcLogIdAndSetAttr(const OpDescPtr &op_desc, const std::vector<int64_t> &trace_nodes,
                              const int64_t node_index, const int64_t start_id) const;
   static bool IsDataDirectConnNetoutput(ComputeGraphPtr &comp_graph);

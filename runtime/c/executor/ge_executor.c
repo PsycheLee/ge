@@ -235,11 +235,6 @@ Status GetModelDescInfo(uint32_t modelId, ModelInOutInfo *info) {
   return SUCCESS;
 }
 
-void DestoryModelInOutInfo(ModelInOutInfo *info) {
-  DeInitVector(&info->input_desc);
-  DeInitVector(&info->output_desc);
-}
-
 void DestroyModelInOutInfo(ModelInOutInfo *info) {
   DeInitVector(&info->input_desc);
   DeInitVector(&info->output_desc);

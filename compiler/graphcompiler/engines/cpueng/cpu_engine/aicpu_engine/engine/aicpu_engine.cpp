@@ -32,21 +32,21 @@ ge::Status AicpuEngine::Initialize(
     ops_kernel_info_store_ =
         std::make_shared<AicpuOpsKernelInfoStore>(kAicpuEngine);
     if (ops_kernel_info_store_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create AicpuOpsKernelInfoStore object falied");
+      AICPU_REPORT_INNER_ERROR("Create AicpuOpsKernelInfoStore object failed");
       return ge::FAILED;
     }
   }
   if (graph_optimizer_ == nullptr) {
     graph_optimizer_ = std::make_shared<AicpuGraphOptimizer>(kAicpuEngine);
     if (graph_optimizer_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create AicpuGraphOptimizer object falied");
+      AICPU_REPORT_INNER_ERROR("Create AicpuGraphOptimizer object failed");
       return ge::FAILED;
     }
   }
   if (ops_kernel_builder_ == nullptr) {
     ops_kernel_builder_ = std::make_shared<AicpuOpsKernelBuilder>(kAicpuEngine);
     if (ops_kernel_builder_ == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Create AicpuOpsKernelBuilder object falied");
+      AICPU_REPORT_INNER_ERROR("Create AicpuOpsKernelBuilder object failed");
       return ge::FAILED;
     }
   }

@@ -15,7 +15,7 @@ endif()
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS exe_graph lowering error_manager graph graph_base flow_graph register rt2_registry_static metadef_headers)
+foreach(_cmake_expected_target IN ITEMS exe_graph lowering error_manager graph graph_base register rt2_registry_static metadef_headers)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -68,12 +68,6 @@ set_target_properties(graph PROPERTIES
 add_library(graph_base SHARED IMPORTED)
 
 set_target_properties(graph_base PROPERTIES
-  INTERFACE_LINK_LIBRARIES "metadef_headers"
-)
-
-add_library(flow_graph SHARED IMPORTED)
-
-set_target_properties(flow_graph PROPERTIES
   INTERFACE_LINK_LIBRARIES "metadef_headers"
 )
 
@@ -145,13 +139,6 @@ set_target_properties(graph_base PROPERTIES
   IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "c_sec;slog;ascend_protobuf;error_manager"
   IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libgraph_base.so"
   IMPORTED_SONAME_DEBUG "libgraph_base.so"
-)
-
-set_property(TARGET flow_graph APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(flow_graph PROPERTIES
-  IMPORTED_LINK_DEPENDENT_LIBRARIES_DEBUG "graph_base;graph;c_sec;slog;ascend_protobuf;error_manager"
-  IMPORTED_LOCATION_DEBUG "${metadef_COMPILER_PREFIX}/lib64/libflow_graph.so"
-  IMPORTED_SONAME_DEBUG "libflow_graph.so"
 )
 
 set_property(TARGET register APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)

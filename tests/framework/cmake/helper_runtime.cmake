@@ -111,7 +111,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/re_mem_group_st_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/process_utils_stub.cc
     ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/system_utils_stub.cc
-#    ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/aicpusd_interface_stub.cc
 )
 
 set(GRPC_RELATED_SRC
@@ -125,7 +124,6 @@ set(GRPC_STUB_SRC
         ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/deployer_client_stub.cc
         ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/cluster_grpc_client_stub.cc
         ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/cluster_server_stub.cc
-#        ${AIR_CODE_DIR}/tests/depends/helper_runtime/src/grpc_server_stub.cc
         )
 
 list(APPEND STUB_LIBS
@@ -149,11 +147,15 @@ set(GRPC_PROTO_LIST
 
 protobuf_generate_grpc(deployer GRPC_PROTO_SRCS GRPC_PROTO_HDRS ${GRPC_PROTO_LIST} "--proto_path=${METADEF_DIR}/proto")
 
+file(GLOB_RECURSE FLOW_GRAPH_SRCS CONFIGURE_DEPENDS
+        ${DFLOW_CODE_DIR}/flow_graph/**.cc
+)
 add_library(helper_runtime SHARED
     ${HELPER_RUNTIME_SRC}
     ${GRPC_RELATED_SRC}
     ${GRPC_PROTO_SRCS}
     ${GRPC_PROTO_HDRS}
+    ${FLOW_GRAPH_SRCS}
 )
 
 target_compile_definitions(helper_runtime PRIVATE
@@ -172,6 +174,7 @@ target_include_directories(helper_runtime PUBLIC
     ${AIR_CODE_DIR}/compiler
     ${AIR_CODE_DIR}/runtime
     ${AIR_CODE_DIR}/runtime/v2
+    ${AIR_CODE_DIR}/dflow/inc
     ${AIR_CODE_DIR}/dflow/deployer
     ${CMAKE_BINARY_DIR}/proto
     ${CMAKE_BINARY_DIR}/opensrc/json/include
@@ -179,6 +182,7 @@ target_include_directories(helper_runtime PUBLIC
     ${CMAKE_BINARY_DIR}/protoc_grpc_build-prefix/src/protoc_grpc_build/include
     ${CMAKE_BINARY_DIR}/proto/ge
     ${CMAKE_BINARY_DIR}/proto/ge/proto
+    ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 target_compile_options(helper_runtime PRIVATE
@@ -195,6 +199,7 @@ target_link_libraries(helper_runtime PUBLIC
     datagw_headers
     ascend_hal_headers
     adump_headers
+    flow_graph_protos_obj
     gRPC::grpc++
     gRPC::grpc
     -Wl,--no-as-needed

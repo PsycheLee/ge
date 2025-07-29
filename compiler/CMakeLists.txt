@@ -106,8 +106,6 @@ set(COMPILER_DATA_FLOW_SRC_LIST
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/function_compile.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/process_point_loader.cc"
     "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp_loader.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/inner_pp.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/data_flow_graph/model_pp.cc"
 )
 file(GLOB_RECURSE SYMBOL_SHAPE_INFER_FUNCS_SRCS CONFIGURE_DEPENDS
     "graph/optimize/symbolic/*.cc"
@@ -184,9 +182,6 @@ set(COMPILER_SRC_LIST
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/pipeline_partition/pipeline_merge_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/pipeline_partition/pipeline_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/pipeline_partition/pipeline_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_cluster.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer_impl.cc"

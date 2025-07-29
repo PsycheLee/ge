@@ -23,6 +23,7 @@
 #include "framework/common/types.h"
 #include "mmpa/mmpa_api.h"
 #include "guard_codegen.h"
+#include "common/compile_profiling/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -36,14 +37,10 @@ const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)"); // 允许
 
 Status GenCheckInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &symbol_check_infos) {
   for (const auto &iter : symbol_check_infos) {
-    printer.AddLine(k2Space + "if (!(" + std::string(iter.expr.Serialize().get()) + ")) {");
-    printer.AddLine(k2Space + k2Space + "std::string msg = \"[" + iter.file + ":" + std::to_string(iter.line) +
-                    "] Check Symbol Check Expression: " + std::string(iter.expr.Serialize().get()) + " failed.\";");
-    printer.AddLine(k2Space + k2Space + "snprintf_s(reason, reason_size, reason_size - 1, msg.c_str());");
-    printer.AddLine(k2Space + k2Space + "reason[reason_size - 1] = '\\0';");
-    printer.AddLine(k2Space + k2Space + "return false;");
-    printer.AddLine(k2Space + "}");
+    printer.AddLine(k2Space + "check_result = " + std::string(iter.expr.Serialize().get()) + ";");
+    printer.AddLine(k2Space + "check_results.emplace_back(check_result);");
   }
+  GELOGI("GenCheckInfos, symbol_check_infos size: %zu", symbol_check_infos.size());
   return SUCCESS;
 }
 
@@ -157,20 +154,61 @@ private:
   return file_header;
 }
 
-Status GenGuardCheckFunc(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
+Status GenErrorInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &symbol_check_infos) {
+  for (const auto &iter : symbol_check_infos) {
+    printer.AddLine(k2Space + "err_msgs.emplace_back(\"[" + iter.file + ":" + std::to_string(iter.line) +
+                    "] Check Symbol Check Expression: " + std::string(iter.expr.Serialize().get()) + " failed.\");");
+  }
+  return SUCCESS;
+}
+
+Status GenGetErrorMsg(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
   GE_ASSERT_NOTNULL(shape_env_attr);
-  printer.AddLine("  auto context = std::make_unique<GraphInputsContext>(tensors, num_tensors);");
-  printer.AddLine("  if (context == nullptr) {");
-  printer.AddLine("    return false;");
-  printer.AddLine("  };");
+  printer.AddLine(k2Space + "std::vector<std::string> err_msgs;");
+  auto err_size = shape_env_attr->GetAllSymbolCheckInfos().size() + shape_env_attr->GetAllSymbolAssertInfos().size();
+  printer.AddLine(k2Space + "err_msgs.reserve(" + std::to_string(err_size) + ");");
+  GE_ASSERT_SUCCESS(GenErrorInfos(printer, shape_env_attr->GetAllSymbolCheckInfos()));
+  GE_ASSERT_SUCCESS(GenErrorInfos(printer, shape_env_attr->GetAllSymbolAssertInfos()));
+  printer.AddLine(k2Space + "return err_msgs;");
+  return SUCCESS;
+}
+
+Status GenGetCheckResults(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
+  GE_ASSERT_NOTNULL(shape_env_attr);
   for (const auto &sym_to_source: shape_env_attr->GetAllSym2Src()) {
     printer.AddLine(
       k2Space + "const auto " + std::string(sym_to_source.first.Serialize().get()) + " = " + sym_to_source.second->
        GetSourceStr() + ";");
   }
+  printer.AddLine(k2Space + "std::vector<uint8_t> check_results;");
+  auto guard_size = shape_env_attr->GetAllSymbolCheckInfos().size() + shape_env_attr->GetAllSymbolAssertInfos().size();
+  printer.AddLine(k2Space + "check_results.reserve(" + std::to_string(guard_size) + ");");
+  printer.AddLine(k2Space + "uint8_t check_result;");
   GE_ASSERT_SUCCESS(GenCheckInfos(printer, shape_env_attr->GetAllSymbolCheckInfos()));
   GE_ASSERT_SUCCESS(GenCheckInfos(printer, shape_env_attr->GetAllSymbolAssertInfos()));
-  printer.AddLine(k2Space + "return true;");
+  printer.AddLine(k2Space + "return check_results;");
+  return SUCCESS;
+}
+
+Status GenGuardCheckFunc(CodePrinter &printer) {
+  std::string check_code = R"(  auto context = std::make_unique<GraphInputsContext>(tensors, num_tensors);
+  if (context == nullptr) {
+    return false;
+  }
+  auto check_results = GetCheckResults(context);
+  for (size_t i = 0UL; i < check_results.size(); i++) {
+    if (check_results[i] == 0U) {
+      const char *log_level = std::getenv("ASCEND_GLOBAL_LOG_LEVEL");
+      if ((log_level != nullptr) && (std::atoi(log_level) <= 1)) {
+        auto err_msgs = GetErrorMsg();
+        snprintf_s(reason, reason_size, reason_size - 1, err_msgs[i].c_str());
+        reason[reason_size - 1] = '\0';
+      }
+      return false;
+    }
+  }
+  return true;)";
+  printer.AddLine(check_code);
   return SUCCESS;
 }
 
@@ -245,7 +283,9 @@ graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraph
   GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_path_dir, file_path_dir, ascend_include),
                  "CheckPathInCmdIsValid failed, so_path_dir = %s, file_path_dir = %s, ascend_include = %s.",
                  so_path_dir.c_str(), file_path_dir.c_str(), ascend_include.c_str());
+  GE_TIMESTAMP_START(GuardCheckCompile);
   GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile guard_check.so");
+  GE_TIMESTAMP_END(GuardCheckCompile, "GuardCheckCompile");
 
   // 3. read so to graph
   std::ifstream file(so_path, std::ios::binary | std::ios::ate);
@@ -269,10 +309,21 @@ Status GuardCodegen::GuardFuncCodegenAndCompile(const ComputeGraphPtr &graph) co
   CodePrinter printer;
   printer.AddLine(GetFileHeader());
   printer.AddLine("using char_t = char;");
+  printer.AddNamespaceBegin("");
+  // Add Func GetErrorMsg
+  printer.DefineFuncBegin("std::vector<std::string>", "GetErrorMsg", "");
+  GE_ASSERT_SUCCESS(GenGetErrorMsg(printer, shape_env_attr));
+  printer.DefineFuncEnd();
+  // Add Func GetCheckResults
+  printer.DefineFuncBegin("std::vector<uint8_t>", "GetCheckResults",
+                          "const std::unique_ptr<GraphInputsContext> &context");
+  GE_ASSERT_SUCCESS(GenGetCheckResults(printer, shape_env_attr));
+  printer.DefineFuncEnd();
+  printer.AddNamespaceEnd("");
   printer.AddLine("extern \"C\"");
   printer.DefineFuncBegin("bool", "GuardCheckFunc",
                           "gert::Tensor **tensors, size_t num_tensors, char_t *reason, size_t reason_size");
-  GE_ASSERT_SUCCESS(GenGuardCheckFunc(printer, shape_env_attr));
+  GE_ASSERT_SUCCESS(GenGuardCheckFunc(printer));
   printer.DefineFuncEnd();
   if (dlog_getlevel(GE_MODULE_NAME, nullptr) <= DLOG_INFO) {
     DebugCodeGenResult(printer);

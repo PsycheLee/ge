@@ -381,13 +381,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
         .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
         .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-    auto fake_type2_op2 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-1")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
     auto fake_type2_op3 = OP_CFG("FakeOpNpu")
         .InCnt(1)
         .OutCnt(1)
@@ -399,7 +392,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_EnginePartitioned) {
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_INT32, {-1});
 
-    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("fused_op2", fake_type2_op2)
+    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)
               ->NODE("fused_op3", fake_type2_op3)->NODE("Node_Output", net_output));
   };
 
@@ -521,13 +514,6 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
         .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
         .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-    auto fake_type2_op2 = OP_CFG("FakeOpNpu")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline-1")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
     auto fake_type2_op3 = OP_CFG("FakeOpNpu")
         .InCnt(1)
         .OutCnt(1)
@@ -539,7 +525,7 @@ TEST_F(FlowModelBuilderTest, BuildHeterogeneousModel_ParallelPartitioned) {
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_INT32, {-1});
 
-    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("fused_op2", fake_type2_op2)
+    CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)
               ->NODE("fused_op3", fake_type2_op3)->NODE("Node_Output", net_output));
   };
 

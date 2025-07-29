@@ -186,10 +186,6 @@ set(HYBRID_SRC_LIST
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/shape_n_kernel.cc
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/size_kernel.cc
     ${AIR_CODE_DIR}/compiler/host_kernels/array_ops/gathershapes_kernel.cc
-    runtime/local_execution_runtime.cc
-    runtime/deploy/local_model_deployer.cc
-    runtime/deploy/local_exchange_deployer.cc
-    runtime/deploy/local_exchange_service.cc
 )
 
 message("CMAKE_CXX_COMPILER_VERSION = ${CMAKE_CXX_COMPILER_VERSION}")

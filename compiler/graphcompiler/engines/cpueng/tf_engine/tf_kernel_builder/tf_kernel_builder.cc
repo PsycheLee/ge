@@ -35,6 +35,8 @@ static std::string g_task_info;
 static std::shared_ptr<STR_FWK_OP_KERNEL> g_str_fwkop_kernel_ptr;
 constexpr uint32_t kKernelTypeFwk = 1;
 constexpr int32_t OP_TYPE_FOUR = 4;
+constexpr uint32_t kBasicTfOpSqeNumber = 1;    /* sqe number of basic operation */
+constexpr uint32_t kAsyncTfOpSqeNumber = 3;    /* sqe number of async operation */
 const std::string kEngineNameAicputfFfts = "ffts_plus_aicpu_tf";
 }
 
@@ -512,7 +514,7 @@ ge::Status TfKernelBuilder::ConstructTfKernel(const ge::Node &node, const ge::Ru
   str_tf_kernel->kernelID = GenerateUniqueId();
   str_tf_kernel->extInfoLen = 0;
   str_tf_kernel->extInfoAddr = 0;
-  AICPUE_LOGI("Op type[%s] The kernel id is [%lu], session id is [%lu]",
+  AICPUE_LOGI("Op type[%s] The kernel id is [%lu], session id is [%lu].",
               node.GetType().c_str(), str_tf_kernel->kernelID, str_tf_kernel->sessionID);
 
   // Step2 : Build the StrFWKKernel
@@ -603,11 +605,18 @@ ge::Status TfKernelBuilder::ConstructExtendInfoAndTaskdef(const ge::Node &node, 
     kernel_def_ex->set_kernel_ext_info(reinterpret_cast<void *>(task_ext_info.data()), task_ext_info.size());
     kernel_def_ex->set_kernel_ext_info_size(task_ext_info.size());
   }
-  AICPUE_LOGI("Node info: unknown shape is [%d], extend info length[%lu], op[%s], op type[%s].", is_unknown_shape,
+  AICPUE_LOGI("Node info: unknown shape is [%d], extend info length[%lu], op[%s], op type[%s]", is_unknown_shape,
               str_tf_kernel->extInfoLen, op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
 
   g_task_def.set_stream_id(op_desc_ptr->GetStreamId());
   g_task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+
+  g_task_def.set_sqe_num(kBasicTfOpSqeNumber);
+  bool is_blocking_aicpu_op = false;
+  (void)ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_aicpu_op);
+  if (is_blocking_aicpu_op) {
+    g_task_def.set_sqe_num(kAsyncTfOpSqeNumber);
+  }
 
   return ge::SUCCESS;
 }
@@ -650,7 +659,7 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
   kernel_def_ex->set_flags(0);
   g_task_info.clear();
 
-  AICPUE_LOGI("BuildAndLaunchKernel success, kernel id[%lu], op[%s], op type[%s]",
+  AICPUE_LOGI("BuildAndLaunchKernel success, kernel id[%lu], op[%s], op type[%s].",
               str_tf_kernel->kernelID, node.GetName().c_str(), node.GetType().c_str());
   return ge::SUCCESS;
 }
@@ -841,7 +850,7 @@ ge::Status TfKernelBuilder::GenTaskImply(const ge::NodePtr &node,
                            "Call TfKernelBuilder::BuildKernelRunParam function failed, op[%s]", node->GetName().c_str())
   str_tf_kernel->inputOutputLen = static_cast<int64_t>(kernel_run_param.ByteSizeLong());
   str_tf_kernel->inputOutputBuf = 0;
-  AICPUE_LOGI("The kernel_run_param_size size is [%lu], op type[%s]",
+  AICPUE_LOGI("The kernel_run_param_size size is [%lu], op type[%s].",
               str_tf_kernel->inputOutputLen, node->GetType().c_str());
   // Serialize the kernel_run_param
   ge::Buffer kernel_run_param_buffer(kernel_run_param.ByteSizeLong());
@@ -864,7 +873,7 @@ ge::Status TfKernelBuilder::GenTaskImply(const ge::NodePtr &node,
   str_tf_kernel->nodeDefLen = static_cast<uint64_t>(node_def_size);
   str_tf_kernel->nodeDefBuf = str_tf_kernel->inputOutputBuf + str_tf_kernel->inputOutputLen;
   if (node_def_bytes.GetData() == nullptr) {
-    AICPU_REPORT_INNER_ERROR("Append node def to task_info falied, node def is null, op[%s].", node->GetName().c_str());
+    AICPU_REPORT_INNER_ERROR("Append node def to task_info failed, node def is null, op[%s].", node->GetName().c_str());
     return INPUT_PARAM_NULL;
   }
 
@@ -909,7 +918,7 @@ ge::Status TfKernelBuilder::GenTaskImply(const ge::NodePtr &node,
 ge::Status TfKernelBuilder::GenSingleOpRunTask(const ge::NodePtr &node, STR_FWK_OP_KERNEL &task,
                                                std::string &task_info) {
   AICPU_CHECK_NOTNULL(node);
-  AICPUE_LOGI("Op[%s], op type[%s] start GenSingleOpRunTask", node->GetName().c_str(), node->GetType().c_str());
+  AICPUE_LOGI("Op[%s], op type[%s] start GenSingleOpRunTask.", node->GetName().c_str(), node->GetType().c_str());
   task.fwkKernelType = FMK_KERNEL_TYPE_TF;
   FWKAdapter::FWKOperateParam *str_tf_kernel = &(task.fwkKernelBase.fwk_kernel);
   // Build the str_tf_kernel

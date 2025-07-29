@@ -81,7 +81,9 @@ Status ReportL0ExceptionDumpInfo(const OpDescPtr &op_desc, const std::vector<uin
   GetL0TensorSize(op_desc, tensor_size_list);
 
   rtArgsSizeInfo_t rt_args_size{};
-  const size_t io_nums = l0_size_list.size();
+  // if AdumpGetSizeInfoAddr the first param >  Adx::MAX_TENSOR_NUM(1000), it will return nullptr, so truncate it
+  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+  size_t io_nums = (l0_size_list.size() > limit_adx_size) ? limit_adx_size : l0_size_list.size();
   rt_args_size.infoAddr = Adx::AdumpGetSizeInfoAddr(static_cast<uint32_t>(io_nums + Adx::ADUMP_ARGS_EXCEPTION_HEAD),
                                                     rt_args_size.atomicIndex);
   GE_ASSERT_NOTNULL(rt_args_size.infoAddr);
@@ -177,8 +179,9 @@ Status SetL0ExceptionSizeInfo(const OpDescPtr &op_desc, const std::vector<uint64
   if (!gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !need_assert) {
     return SUCCESS;
   }
-
-  const size_t nums = l0_size_list.size();
+  // if AdumpGetSizeInfoAddr the first param >  Adx::MAX_TENSOR_NUM(1000), it will return nullptr, so truncate it
+  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD);
+  size_t nums = (l0_size_list.size() > limit_adx_size) ? limit_adx_size : l0_size_list.size();
   if (nums == 0U) {
     GELOGW("Node [%s] l0 size list is empty", op_desc->GetNamePtr());
     return SUCCESS;

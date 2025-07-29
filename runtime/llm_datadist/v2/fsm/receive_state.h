@@ -13,9 +13,9 @@
 #include <vector>
 #include "ge/ge_api_types.h"
 #include "common/llm_inner_types.h"
-#include "v2/common.h"
-#include "v2/fsm/base_state.h"
-#include "v2/comm_entity.h"
+#include "common/common.h"
+#include "fsm/base_state.h"
+#include "link_mgr/comm_entity.h"
 
 namespace llm {
 class ReceiveState : public BaseState {

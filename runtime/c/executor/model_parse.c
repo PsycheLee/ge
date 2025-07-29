@@ -37,7 +37,7 @@ static Status ParseModelDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_PRE_MODEL_DESC_PTR;
-    GELOGD("use innerModelDescPtr");
+    GELOGD("use innerModelDescPtr.");
   }
   mdlDesc->part.modelDescPtr = dstAddr;
 
@@ -62,7 +62,7 @@ static Status ParseWeightData(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_WEIGHTS_DATA_PTR;
-    GELOGD("use innerWeightPtr");
+    GELOGD("use innerWeightPtr.");
   }
   mdlDesc->part.weightPtr = dstAddr;
 
@@ -87,7 +87,7 @@ static Status ParseTbeKernels(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_TBE_KERNELS_PTR;
-    GELOGD("use innerKernelPtr");
+    GELOGD("use innerKernelPtr.");
   }
   mdlDesc->part.kernelPtr = dstAddr;
 
@@ -112,7 +112,7 @@ static Status ParseStaticTaskDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_STATIC_TASK_DESC_PTR;
-    GELOGD("use innerTaskPtr");
+    GELOGD("use innerTaskPtr.");
   }
   mdlDesc->part.taskPtr = dstAddr;
   mdlDesc->part.taskSize = size;  // dump needs to use this taskSize from model file
@@ -138,7 +138,7 @@ static Status ParseDynamicTaskDesc(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_DYNAMIC_TASK_DESC_PTR;
-    GELOGD("use innerDynTaskPtr");
+    GELOGD("use innerDynTaskPtr.");
   }
   mdlDesc->part.dynTaskPtr = dstAddr;
 
@@ -163,7 +163,7 @@ static Status ParseTaskParam(const ModelData *modelData, size_t offset,
       return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
     }
     mdlDesc->innerPtrState = mdlDesc->innerPtrState | INNER_TASK_PARAM_PTR;
-    GELOGD("use innerParamPtr");
+    GELOGD("use innerParamPtr.");
   }
   mdlDesc->part.paramPtr = dstAddr;
 

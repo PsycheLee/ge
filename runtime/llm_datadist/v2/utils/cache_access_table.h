@@ -10,7 +10,7 @@
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_UTILS_CACHE_ACCESS_TABLE_H_
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_UTILS_CACHE_ACCESS_TABLE_H_
 
-#include "v2/common.h"
+#include "common/common.h"
 #include "graph/def_types.h"
 
 namespace llm {

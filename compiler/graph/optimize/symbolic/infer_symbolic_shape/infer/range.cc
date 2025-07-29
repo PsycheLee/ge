@@ -40,6 +40,9 @@ constexpr size_t kOne = 1U;
  */
 
 bool CheckValid(const gert::SymbolTensor *symbol_tensor) {
+  if (symbol_tensor == nullptr) {
+    return false;
+  }
   auto value_symbol = symbol_tensor->GetSymbolicValue();
   if (value_symbol == nullptr || value_symbol->empty()) {
     return false;
@@ -51,9 +54,7 @@ graphStatus InferShape4Range(gert::InferSymbolShapeContext *context) {
   auto start_tensor = context->GetInputSymbolTensor(0);
   GE_UNSUPPORTED_IF_NULL(start_tensor);
   auto limit_tensor = context->GetInputSymbolTensor(1);
-  GE_UNSUPPORTED_IF_NULL(limit_tensor);
   auto delta_tensor = context->GetInputSymbolTensor(2);
-  GE_UNSUPPORTED_IF_NULL(delta_tensor);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   Expression start{Symbol(0)};

@@ -74,7 +74,7 @@ static Status ModelExecute(ExecHandleDesc *execDesc, bool sync, const InputData 
   uint32_t sqId;
   Status rtRet = (Status)rtStreamGetSqid((rtStream_t)execDesc->stream, &sqId);
   if (rtRet != SUCCESS) {
-    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get sqId failed ret=%d.", rtRet);
+    GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "get sqId failed ret[%d].", rtRet);
     return rtRet;
   }
 

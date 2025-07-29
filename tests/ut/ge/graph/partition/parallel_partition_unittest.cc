@@ -314,7 +314,6 @@ TEST_F(UtestParallelPartition, Parallel_partition_test3) {
         .InCnt(1)
         .OutCnt(1)
         .Attr(ATTR_NAME_PIPELINE_STAGE, stage2)
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline1")
         .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
     auto fake_type2_op4 = OP_CFG("FakeType2Op")
@@ -350,7 +349,7 @@ TEST_F(UtestParallelPartition, Parallel_partition_test3) {
   // DATA->FLOW1->FLOW2->PIPELINED1->PIPELINED2->NETOUTPUT
   // DATA->FLOW1->FLOW2:STAGE1
   // PIPELINED1->PIPELINED2->NETOUTPUT:STAGE2
-  EXPECT_EQ(root_graph->GetDirectNodesSize(), 6);
+  EXPECT_EQ(root_graph->GetDirectNodesSize(), 5);
   std::string logic_dev_id;
   AttrUtils::GetStr(root_graph->GetDirectNode().at(0)->GetOpDesc(), ATTR_NAME_LOGIC_DEV_ID, logic_dev_id);
   EXPECT_EQ(logic_dev_id.empty(), true);
@@ -365,20 +364,15 @@ TEST_F(UtestParallelPartition, Parallel_partition_test3) {
   EXPECT_EQ(logic_dev_id == "0:0:1", true);
   logic_dev_id.clear();
   AttrUtils::GetStr(root_graph->GetDirectNode().at(4)->GetOpDesc(), ATTR_NAME_LOGIC_DEV_ID, logic_dev_id);
-  EXPECT_EQ(logic_dev_id == "0:0:1", true);
-  logic_dev_id.clear();
-  AttrUtils::GetStr(root_graph->GetDirectNode().at(5)->GetOpDesc(), ATTR_NAME_LOGIC_DEV_ID, logic_dev_id);
   // netoutput do not has attr
   EXPECT_EQ(logic_dev_id.empty(), true);
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 4);
+  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 3);
   // DATA->OP1->NETOUTPUT
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 3);
   // DATA->OP2->NETOUTPUT
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // DATA->OP3->NETOUTPUT
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
-  // DATA->OP4->NETOUTPUT
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(3)->GetDirectNode().size(), 3);
+  // DATA->OP3->OP4->NETOUTPUT
+  EXPECT_EQ(root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 4);
 }
 
 // data->op1->op2(flow)->op3(pipeline1)->op4->netoutput, manual mode
@@ -403,12 +397,6 @@ TEST_F(UtestParallelPartition, Parallel_partition_test4) {
         .Attr(ge::ATTR_NAME_FLOW_ATTR, true)
         .TensorDesc(FORMAT_ND, DT_INT32, {16});
 
-    auto fake_type2_op3 = OP_CFG("FakeType2Op")
-        .InCnt(1)
-        .OutCnt(1)
-        .Attr(ATTR_NAME_OUTPUT_PIPELINE, "pipeline1")
-        .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
     auto fake_type2_op4 = OP_CFG("FakeType2Op")
         .InCnt(1)
         .OutCnt(1)
@@ -421,7 +409,6 @@ TEST_F(UtestParallelPartition, Parallel_partition_test4) {
 
     CHAIN(NODE("_arg_0", data_0)->NODE("fused_op1", fake_type2_op1)
               ->NODE("fused_op2", fake_type2_op2)
-              ->NODE("fused_op3", fake_type2_op3)
               ->NODE("fused_op4", fake_type2_op4)
               ->NODE("Node_Output", net_output));
   };
@@ -437,16 +424,14 @@ TEST_F(UtestParallelPartition, Parallel_partition_test4) {
   ParallelPartitioner parallel_partitioner(root_graph);
   EXPECT_EQ(ParallelOptionParser::Instance().ParseFromOption(), SUCCESS);
   EXPECT_EQ(parallel_partitioner.Partition(), SUCCESS);
-  EXPECT_EQ(root_graph->GetDirectNodesSize(), 6);
-  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 4);
+  EXPECT_EQ(root_graph->GetDirectNodesSize(), 5);
+  EXPECT_EQ(root_graph->GetAllSubgraphs().size(), 3);
   // DATA->OP1->NETOUTPUT
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(0)->GetDirectNode().size(), 3);
   // DATA->OP2->NETOUTPUT
   EXPECT_EQ(root_graph->GetAllSubgraphs().at(1)->GetDirectNode().size(), 3);
-  // DATA->OP3->NETOUTPUT
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
   // DATA->OP4->NETOUTPUT
-  EXPECT_EQ(root_graph->GetAllSubgraphs().at(3)->GetDirectNode().size(), 3);
+  EXPECT_EQ(root_graph->GetAllSubgraphs().at(2)->GetDirectNode().size(), 3);
 }
 
 // data(s1)->op1(s1)->op2(flow,s1)->op3(s2)->op4(s2)->netoutput(s2), manual mode

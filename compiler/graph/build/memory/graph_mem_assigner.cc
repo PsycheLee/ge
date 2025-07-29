@@ -2095,7 +2095,7 @@ bool GraphMemoryAssigner::CheckInputIsSupportAtomic(const ge::Node *node) {
 
 // 更新父节点的offset
 Status GraphMemoryAssigner::UpdateParentNodeOutputOffset(const ge::NodePtr &node,
-                                                         int64_t output_index, int64_t offset) {
+                                                         int64_t output_index, int64_t offset) const {
   if (GetMemAssignerPtr() == nullptr) {
     return SUCCESS;
   }
@@ -2225,7 +2225,7 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
 
 Status GraphMemoryAssigner::GetMemoryAssignmentStatus(const ge::NodePtr &node, int64_t output_index,
                                                       bool &is_mem_assigned) const {
-  if (static_cast<size_t>(output_index) >= node->GetAllOutDataAnchors().size()) {
+  if (static_cast<size_t>(output_index) >= node->GetAllOutDataAnchorsSize()) {
     std::string error =
         "Op:" + FmtToStr(node->GetName()) + "'s output index:" + FmtToStr(output_index) +
         " is more than the size:" + FmtToStr(node->GetAllOutDataAnchors().size()) + " of node's AllOutDataAnchors.";

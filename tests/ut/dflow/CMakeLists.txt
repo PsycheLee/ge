@@ -13,16 +13,20 @@ include_directories(${CMAKE_SOURCE_DIR})
 add_compile_definitions(TOP_DIR=\"${CMAKE_SOURCE_DIR}\")
 file(GLOB_RECURSE DFLOW_UT_FILES CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/tests/ut/dflow/**.cc"
+        ${DFLOW_CODE_DIR}/flow_graph/**.cc
 )
 message("DFLOW_UT_FILES=${DFLOW_UT_FILES}")
 add_executable(ut_flow_graph ${DFLOW_UT_FILES})
-include_directories(${CMAKE_BINARY_DIR})
-include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 target_include_directories(ut_flow_graph PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${DFLOW_CODE_DIR}
+        ${DFLOW_CODE_DIR}/inc
+        ${DFLOW_CODE_DIR}/compiler
+        ${CMAKE_BINARY_DIR}
+        ${CMAKE_BINARY_DIR}/proto/ge
+        ${CMAKE_BINARY_DIR}/proto/data_flow_protos
 )
 
 target_compile_options(ut_flow_graph PRIVATE
@@ -45,6 +49,7 @@ target_link_libraries(ut_flow_graph PRIVATE
         c_sec
         graph
         graph_base
+        flow_graph_protos_obj
         -lgcov
         -Wl,--no-as-needed
         -lstdc++fs
