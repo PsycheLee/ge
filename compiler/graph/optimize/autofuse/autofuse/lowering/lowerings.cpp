@@ -632,7 +632,7 @@ graphStatus AddDataNodeForConstructGraph(const Node *const &node, const ComputeG
     GE_CHECK_NOTNULL(peer_out_anchor);
     NodePtr input_node = peer_out_anchor->GetOwnerNode();
     GE_CHECK_NOTNULL(input_node);
-    auto iter = origin_to_replaced.find(input_node->GetOutDataAnchor(0).get());
+    auto iter = origin_to_replaced.find(input_node->GetOutDataAnchor(peer_out->GetIdx()).get());
     if (iter == origin_to_replaced.end()) {
       GE_ASSERT_NOTNULL(peer_out->GetOwnerNode());
       GE_ASSERT_NOTNULL(peer_out->GetOwnerNode()->GetOpDesc());
