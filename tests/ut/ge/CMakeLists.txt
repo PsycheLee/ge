@@ -361,8 +361,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_merge_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/flow_graph_partition/flow_graph_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_cluster.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_pipeline_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_option_parser.cc"

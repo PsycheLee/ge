@@ -182,8 +182,6 @@ set(COMPILER_SRC_LIST
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_partitioner.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_merge_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/heterogeneous_partition/heterogeneous_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_partitioner.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/partition/asynchronous_base_cluster.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_deployment_optimizer_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/shard_graph_generator.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/graph_slice_partitioner.cc"
