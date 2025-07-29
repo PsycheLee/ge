@@ -507,39 +507,53 @@ inline __aicore__ void Where(const AscendC::LocalTensor<int64_t> &dst, const Asc
  */
 template <typename O, typename I, bool isSlice2Buf>
 inline __aicore__ void SafeCastNormal(const AscendC::LocalTensor<O> &dst,
-                                      const AscendC::LocalTensor<I> &src,  // condition
+                                      const AscendC::LocalTensor<I> &src,
                                       const uint64_t mask, const uint8_t repeat_times, const uint32_t stride) {
-  // float -> int64/int32/int16 :: CAST_RINT
-  for (uint32_t cast_for = 0; cast_for < repeat_times; cast_for++) {
-    if constexpr (std::is_same<I, float>::value and
-                  (std::is_same<O, int64_t>::value || std::is_same<O, int32_t>::value ||
-                   std::is_same<O, int16_t>::value)) {
-      if constexpr (isSlice2Buf) {
-        Cast(dst[cast_for * mask], src[cast_for * stride], RoundMode::CAST_RINT, mask);
-      } else {
-        Cast(dst[cast_for * stride], src[cast_for * mask], RoundMode::CAST_RINT, mask);
-      }
-      // int64 -> float :: CAST_RINT
-    } else if constexpr (std::is_same<I, int64_t>::value and std::is_same<O, float>::value) {
-      if constexpr (isSlice2Buf) {
-        Cast(dst[cast_for * mask], src[cast_for * stride], RoundMode::CAST_RINT, mask);
-      } else {
-        Cast(dst[cast_for * stride], src[cast_for * mask], RoundMode::CAST_RINT, mask);
-      }
-    } else if constexpr (std::is_same<I, half>::value and std::is_same<O, int16_t>::value) {
-      if constexpr (isSlice2Buf) {
-        Cast(dst[cast_for * mask], src[cast_for * stride], RoundMode::CAST_RINT, mask);
-      } else {
-        Cast(dst[cast_for * stride], src[cast_for * mask], RoundMode::CAST_RINT, mask);
-      }
-    } else {
-      if constexpr (isSlice2Buf) {
-        Cast(dst[cast_for * mask], src[cast_for * stride], RoundMode::CAST_NONE, mask);
-      } else {
-        Cast(dst[cast_for * stride], src[cast_for * mask], RoundMode::CAST_NONE, mask);
-      }
-    }
+  uint8_t dstRepStride = 8;
+  uint8_t srcRepStride = 8;
+  if constexpr (isSlice2Buf) {
+    dstRepStride = static_cast<uint8_t>(mask * sizeof(O) / ONE_BLK_SIZE);
+    srcRepStride = static_cast<uint8_t>(stride * sizeof(I) / ONE_BLK_SIZE);
+  } else {
+    dstRepStride = static_cast<uint8_t>(stride * sizeof(O) / ONE_BLK_SIZE);
+    srcRepStride = static_cast<uint8_t>(mask * sizeof(I) / ONE_BLK_SIZE);
   }
+  // float -> int64/int32/int16 :: CAST_RINT
+  if constexpr (std::is_same<I, float>::value and
+                (std::is_same<O, int64_t>::value || std::is_same<O, int32_t>::value ||
+                 std::is_same<O, int16_t>::value)) {
+    Cast(dst, src, RoundMode::CAST_RINT, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
+  // int64 -> float :: CAST_RINT
+  } else if constexpr (std::is_same<I, int64_t>::value and std::is_same<O, float>::value) {
+    Cast(dst, src, RoundMode::CAST_RINT, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
+  } else if constexpr (std::is_same<I, half>::value and std::is_same<O, int16_t>::value) {
+    Cast(dst, src, RoundMode::CAST_RINT, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
+  } else {
+    Cast(dst, src, RoundMode::CAST_NONE, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
+  }
+}
+
+inline __aicore__ void MaskSafeCastNormal(const AscendC::LocalTensor<half> &dst,
+                                          const AscendC::LocalTensor<uint8_t> &src,
+                                          const uint64_t mask, const uint8_t repeat_times, const uint32_t stride) {
+  uint8_t dstRepStride = 8;
+  uint8_t srcRepStride = 8;
+  // uint8 -> half :: CAST_NONE
+  // AscendC::Select : input is float(32bit), sel mask rptstride = 64(bit)
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>() * sizeof(half)/ ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(stride * sizeof(uint8_t) / ONE_BLK_SIZE);
+  Cast(dst, src, RoundMode::CAST_NONE, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
+}
+
+inline __aicore__ void MaskSafeCastInt64Normal(const AscendC::LocalTensor<half> &dst,
+                                               const AscendC::LocalTensor<uint8_t> &src,
+                                               const uint64_t mask, const uint8_t repeat_times, const uint32_t stride) {
+  uint8_t dstRepStride = 8;
+  uint8_t srcRepStride = 8;
+  // uint8 -> half :: CAST_NONE
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(half)/ ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(stride * sizeof(uint8_t) / ONE_BLK_SIZE);
+  Cast(dst, src, RoundMode::CAST_NONE, mask, repeat_times, {1, 1, dstRepStride, srcRepStride});
 }
 
 template <typename T>
@@ -549,14 +563,13 @@ inline __aicore__ void DoSelectNormal(const AscendC::LocalTensor<T> &dst,
                                       const AscendC::LocalTensor<float> &src1,        // else
                                       DoSelectParams &params) {
   // Cast sel_mask.u8 -> sel_mask.half
-  SafeCastNormal<half, uint8_t, true>(params.mask_cast_buf[0], sel_mask[params.mask_offset], params.mask,
+  MaskSafeCastNormal(params.mask_cast_buf[0], sel_mask[params.mask_offset], params.mask,
                                       params.repeat_times, params.mask_stride);
   // Compare sel_mask.half -> mask.u8 by bit
-  uint32_t cmp_size =
-      (params.mask * params.repeat_times + ONE_REPEAT_HALF_SIZE - 1) / ONE_REPEAT_HALF_SIZE * ONE_REPEAT_HALF_SIZE;
+  uint32_t cmp_size = (KernelUtils::RptSize<float>() * params.repeat_times + ONE_REPEAT_HALF_SIZE - 1)
+                      / ONE_REPEAT_HALF_SIZE * ONE_REPEAT_HALF_SIZE;
   LocalTensor<uint8_t> mask_tmp_bit_buf = params.mask_cast_buf.ReinterpretCast<uint8_t>();  // reuse this buffer
   CompareScalar(mask_tmp_bit_buf, params.mask_cast_buf[0], (half)1.0, CMPMODE::EQ, cmp_size);
-
   // Do Select
   if constexpr (std::is_same<T, float>::value) {
     Select(dst[params.dst_offset],                                // output
@@ -593,14 +606,14 @@ inline __aicore__ void CastSelectNormal(const AscendC::LocalTensor<O> &dst,
   if constexpr (src0_is_float && src1_is_float) {
     DoSelectNormal(dst, sel_mask, src0, src1, params);
   } else if constexpr (!src0_is_float && src1_is_float) {
-    // src0 is not float, and src1 is scalar
+    // src0 is not float, and src1 is float
     SafeCastNormal<float, I0, true>(params.sel_res_buf[0], src0[params.src0_offset], params.mask, params.repeat_times,
                                     params.input0_stride);
     params.src0_select_offset = 0;
     params.rpt_params.src0RepStride = params.mask * sizeof(float) / ONE_BLK_SIZE;
     DoSelectNormal(dst, sel_mask, params.sel_res_buf, src1, params);
   } else if constexpr (src0_is_float && !src1_is_float) {
-    // src1 is not float, and scr0 is scalar
+    // src1 is not float, and scr0 is float
     SafeCastNormal<float, I1, true>(params.sel_res_buf[0], src1[params.src1_offset], params.mask, params.repeat_times,
                                     params.input1_stride);
     params.src1_select_offset = 0;
@@ -630,25 +643,35 @@ inline __aicore__ void CastSelectInt64Normal(const AscendC::LocalTensor<int64_t>
 
   // Step1: interleave mask
   // 1.1 Cast sel_mask.u8 -> sel_mask.half
-  SafeCastNormal<half, uint8_t, true>(params.mask_cast_buf[0], sel_mask[params.mask_offset], params.mask / 2,
+  MaskSafeCastInt64Normal(params.mask_cast_buf[0], sel_mask[params.mask_offset], params.mask / 2,
                                       params.repeat_times, params.mask_stride);
   // 1.2 Cast sel_mask.half -> sel_mask.16
-  uint32_t calCount = params.mask * params.repeat_times / 2;
-  Cast(params.mask_shift_buf[0], params.mask_cast_buf[0], RoundMode::CAST_RINT, calCount);
+  uint8_t dstRepStride = 8;
+  uint8_t srcRepStride = 8;
+  // uint8 -> half :: CAST_NONE
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(int16_t) / ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(half) / ONE_BLK_SIZE);
+  Cast(params.mask_shift_buf[0], params.mask_cast_buf[0], RoundMode::CAST_RINT, params.mask/2, params.repeat_times, {1, 1, dstRepStride, srcRepStride});
   // 1.3 Shift sel_mask.16 LEFT by 8 bits
   const AscendC::LocalTensor<int16_t> mask_cast_buf_reuse_buf = params.mask_cast_buf.ReinterpretCast<int16_t>();
   constexpr int16_t shift_left_size = 8;
-  ShiftLeft(mask_cast_buf_reuse_buf, params.mask_shift_buf[0], shift_left_size, static_cast<int32_t>(calCount));
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(int16_t) / ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(int16_t) / ONE_BLK_SIZE);
+  ShiftLeft(mask_cast_buf_reuse_buf, params.mask_shift_buf[0], shift_left_size, params.mask/2, params.repeat_times, {1, 1, dstRepStride, srcRepStride});
   // 1.4 Or low 8 bits and high 8 bits
-  Or(params.mask_shift_buf[0], mask_cast_buf_reuse_buf, params.mask_shift_buf[0], static_cast<int32_t>(calCount));
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(int16_t) / ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>()/2 * sizeof(int16_t) / ONE_BLK_SIZE);
+  Or(params.mask_shift_buf[0], mask_cast_buf_reuse_buf, params.mask_shift_buf[0], params.mask/2, params.repeat_times, {1, 1, 1, dstRepStride, srcRepStride, srcRepStride});
 
   // Step2: Convert mask.u8 to mask.bit
   const AscendC::LocalTensor<uint8_t> mask_shift_cast_buf = params.mask_shift_buf.ReinterpretCast<uint8_t>();
   AscendC::LocalTensor<half> mask_cast_buf_resize_buf = params.mask_cast_buf.ReinterpretCast<half>();
   mask_cast_buf_resize_buf.SetSize(params.mask_cast_buf.GetSize() + params.mask_shift_buf.GetSize());
-  Cast(mask_cast_buf_resize_buf, mask_shift_cast_buf, RoundMode::CAST_NONE, params.mask * params.repeat_times);
+  dstRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>() * sizeof(half)/ ONE_BLK_SIZE);
+  srcRepStride = static_cast<uint8_t>(KernelUtils::RptSize<float>() * sizeof(uint8_t) / ONE_BLK_SIZE);
+  Cast(mask_cast_buf_resize_buf, mask_shift_cast_buf, RoundMode::CAST_NONE, params.mask, params.repeat_times, {1, 1, dstRepStride, srcRepStride});
   uint32_t cmp_size =
-      (params.mask * params.repeat_times + ONE_REPEAT_HALF_SIZE - 1) / ONE_REPEAT_HALF_SIZE * ONE_REPEAT_HALF_SIZE;
+      (KernelUtils::RptSize<float>() * params.repeat_times + ONE_REPEAT_HALF_SIZE - 1) / ONE_REPEAT_HALF_SIZE * ONE_REPEAT_HALF_SIZE;
   LocalTensor<uint8_t> mask_tmp_bit_buf = mask_cast_buf_resize_buf.ReinterpretCast<uint8_t>();
   CompareScalar(mask_tmp_bit_buf, mask_cast_buf_resize_buf, (half)1.0, CMPMODE::EQ, cmp_size);
 
@@ -674,8 +697,7 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst,
   uint32_t element_extent = last_axis / ONE_RPT_SIZE;
   uint32_t element_reminder = last_axis - element_extent * ONE_RPT_SIZE;
   // 2. 根据临时空间，计算外抛实际一次能计算的repeat times
-  uint32_t max_buf_rpt_num = params.sel_res_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE;
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, params.sel_res_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
 
   uint32_t repeat_throw_for_extent = first_axis / max_do_rpt_num;
   uint32_t repeat_reminder = first_axis - repeat_throw_for_extent * max_do_rpt_num;
@@ -701,22 +723,25 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<T> &dst,
     }
   }
   if (element_reminder != 0) {
-    // 5. 尾轴剩余数据不足1个repeat后，遍历首轴使用一条指令计算完剩余的block数
-    constexpr uint32_t redundant_size = KernelUtils::BlkSize<float>() - 1;
-    params.rpt_params.blockNumber = KernelUtils::BlkNum<float>(element_reminder + redundant_size);
-    params.mask = params.rpt_params.blockNumber * KernelUtils::BlkSize<float>();
-
+    // 5. 尾轴剩余数据不足1个repeat后，调整mask
+    params.mask = KernelUtils::BlkNum<float>(element_reminder + KernelUtils::BlkSize<float>() - 1) * KernelUtils::BlkSize<float>();
+    // 按照一次指令最大repeat times计算
     params.mask_offset = element_extent * ONE_RPT_SIZE;
     params.dst_offset = element_extent * ONE_RPT_SIZE;
     params.src0_offset = element_extent * ONE_RPT_SIZE;
     params.src1_offset = element_extent * ONE_RPT_SIZE;
-    params.repeat_times = 1;
-    for (uint32_t inner_for = 0; inner_for < first_axis; inner_for++) {
+    params.repeat_times = max_do_rpt_num;
+    for (uint32_t inner_for = 0; inner_for < repeat_throw_for_extent; inner_for++) {
       CastSelectNormal(dst, sel_mask, src0, src1, params);
-      params.mask_offset += params.mask_stride;
-      params.dst_offset += params.output_stride;
-      params.src0_offset += params.input0_stride;
-      params.src1_offset += params.input1_stride;
+      params.mask_offset += max_do_rpt_num * params.mask_stride;
+      params.dst_offset += max_do_rpt_num * params.output_stride;
+      params.src0_offset += max_do_rpt_num * params.input0_stride;
+      params.src1_offset += max_do_rpt_num * params.input1_stride;
+    }
+    // 首轴剩余数据不足最大repeat后，使用一条指令计算完整的repeat数
+    if (repeat_reminder != 0) {
+      params.repeat_times = repeat_reminder;
+      CastSelectNormal(dst, sel_mask, src0, src1, params);
     }
   }
 }
@@ -732,8 +757,7 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<int64_t> &dst,
   uint32_t element_extent = size / ONE_RPT_SIZE;
   uint32_t element_reminder = size - element_extent * ONE_RPT_SIZE;
   // 2. 根据临时空间，计算外抛实际一次能计算的repeat times
-  uint32_t max_buf_rpt_num = params.mask_shift_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE;
-  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, max_buf_rpt_num);
+  uint32_t max_do_rpt_num = KernelUtils::Min(MAX_REPEAT_NUM, params.mask_shift_buf.GetSize() / sizeof(float) / ONE_RPT_SIZE);
 
   uint32_t repeat_throw_for_extent = first_axis / max_do_rpt_num;
   uint32_t repeat_reminder = first_axis - repeat_throw_for_extent * max_do_rpt_num;
@@ -759,22 +783,26 @@ inline __aicore__ void WhereExtend(const AscendC::LocalTensor<int64_t> &dst,
     }
   }
   if (element_reminder != 0) {
-    // 5. 尾轴剩余数据不足1个repeat后，按首轴遍历使用一条指令计算完剩余的block数
-    constexpr uint32_t redundant_size = KernelUtils::BlkSize<float>() - 1;
-    params.rpt_params.blockNumber = KernelUtils::BlkNum<float>(element_reminder + redundant_size);
-    params.mask = params.rpt_params.blockNumber * KernelUtils::BlkSize<float>();
+    // 5. 尾轴剩余数据不足1个repeat后, 调整mask
+    params.mask = KernelUtils::BlkNum<float>(element_reminder + KernelUtils::BlkSize<float>() - 1) * KernelUtils::BlkSize<float>();
 
+    // 按照一次指令最大repeat times计算
     params.mask_offset = element_extent * ONE_RPT_SIZE / 2;
     params.dst_offset = element_extent * ONE_RPT_SIZE;
     params.src0_offset = element_extent * ONE_RPT_SIZE;
     params.src1_offset = element_extent * ONE_RPT_SIZE;
-    params.repeat_times = 1;
-    for (uint32_t outer_for = 0; outer_for < first_axis; outer_for++) {
+    params.repeat_times = max_do_rpt_num;
+    for (uint32_t inner_for = 0; inner_for < repeat_throw_for_extent; inner_for++) {
       CastSelectInt64Normal(dst, sel_mask, src0, src1, params);
-      params.mask_offset += params.mask_stride;
-      params.dst_offset += params.output_stride * 2;
-      params.src0_offset += params.input0_stride * 2;
-      params.src1_offset += params.input1_stride * 2;
+      params.mask_offset += max_do_rpt_num * params.mask_stride;
+      params.dst_offset += max_do_rpt_num * params.output_stride * 2;
+      params.src0_offset += max_do_rpt_num * params.input0_stride * 2;
+      params.src1_offset += max_do_rpt_num * params.input1_stride * 2;
+    }
+    // 首轴剩余数据不足最大repeat后，使用一条指令计算完整的repeat数
+    if (repeat_reminder != 0) {
+      params.repeat_times = repeat_reminder;
+      CastSelectInt64Normal(dst, sel_mask, src0, src1, params);
     }
   }
 }
@@ -789,7 +817,7 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
                              const uint32_t input1_last_axis_stride,
                              AscendC::LocalTensor<uint8_t> &tmp_buf, const uint32_t used_size) {
   DoSelectParams params;
-  bool is_int64_scene = std::is_same<T, int64_t>::value && std::is_same<T1, int64_t>::value && std::is_same<T, int64_t>::value;
+  bool is_int64_scene = std::is_same<T, int64_t>::value && std::is_same<T1, int64_t>::value && std::is_same<T2, int64_t>::value;
   if constexpr (isBcastSrc0 && isBcastSrc1) {
     // DoSelectParams params;
     if (is_int64_scene) { /* int64 */
@@ -835,13 +863,11 @@ inline __aicore__ void Where(const AscendC::LocalTensor<T> &dst, const AscendC::
     } else {
       WherePartition3Buffer(tmp_buf, params, used_size);
     }
-
     params.rpt_params.src0BlkStride = 1;
     params.rpt_params.src1BlkStride = 1;
     params.rpt_params.src0RepStride = input0_last_axis_stride * sizeof(T1) / ONE_BLK_SIZE;
     params.rpt_params.src1RepStride = input1_last_axis_stride * sizeof(T2) / ONE_BLK_SIZE;
   }
-  params.rpt_params.dstBlkStride = 1;
   params.rpt_params.dstRepStride = output_last_axis_stride * sizeof(T) / ONE_BLK_SIZE;
   params.output_stride = output_last_axis_stride;
   params.mask_stride = mask_last_axis_stride;
