@@ -364,7 +364,7 @@ Status LlmDataDist::LlmDataDistImpl::SwapKvBlocks(const Cache &src_cache,
                          "Param invalid, tensor_addrs size:%zu of src cache should be a multiple of device num:%zu.",
                          src_cache.tensor_addrs.size(), device_ids_.size());
   GE_CHK_BOOL_RET_STATUS(dst_cache.tensor_addrs.size() % device_ids_.size() == 0, ge::LLM_PARAM_INVALID,
-                         "Param invalid, tensor_addrs size:%zu of src cache should be a multiple of device num:%zu.",
+                         "Param invalid, tensor_addrs size:%zu of dst cache should be a multiple of device num:%zu.",
                          dst_cache.tensor_addrs.size(), device_ids_.size());
   llm::Cache src_llm_cache = ToLlmCache(src_cache, device_ids_.size());
   llm::Cache dst_llm_cache = ToLlmCache(dst_cache, device_ids_.size());
