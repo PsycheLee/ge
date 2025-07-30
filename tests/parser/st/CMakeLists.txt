@@ -60,6 +60,7 @@ protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 
 ################################################################################
 set(MATEDEF_SRC_FILES
+    "${METADEF_DIR}/base/utils/type_utils.cc"
     "${METADEF_DIR}/register/op_lib_register.cc"
     "${METADEF_DIR}/graph/utils/aligned_ptr.cc"
     "${METADEF_DIR}/graph/normal_graph/anchor.cc"
@@ -131,7 +132,6 @@ set(MATEDEF_SRC_FILES
     "${METADEF_DIR}/graph/utils/tensor_utils.cc"
     "${METADEF_DIR}/graph/utils/transformer_utils.cc"
     "${METADEF_DIR}/graph/utils/tuning_utils.cc"
-    "${METADEF_DIR}/graph/utils/type_utils.cc"
     "${METADEF_DIR}/graph/utils/op_type_utils.cc"
     "${METADEF_DIR}/graph/utils/trace/trace_manager.cc"
     "${METADEF_DIR}/graph/utils/enum_attr_utils.cc"
@@ -154,6 +154,7 @@ include_directories(${METADEF_DIR}/register/op_tiling)
 include_directories(${METADEF_DIR}/graph)
 include_directories(${METADEF_DIR})
 include_directories(${METADEF_DIR}/third_party/transformer/inc)
+include_directories(${METADEF_DIR}/third_party/transformer/src)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge/proto)
 

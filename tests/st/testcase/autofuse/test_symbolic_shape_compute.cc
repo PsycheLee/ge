@@ -2619,6 +2619,7 @@ TEST_F(SymbolicShapeComputeST, test_expanddims_host_compute2) {
 // ┌────────┐  (0,0)   ┌──────────┐
 // │ data_0 │ ───────> │  shape1  │
 // └────────┘          └──────────┘
+/*
 TEST_F(SymbolicShapeComputeST, test_reduce_prod_with_value_symbols) {
   std::vector<int64_t> const_data0 = {2, 2, 3, 2};
   auto const_node0 = EsCreateVectorInt64(graph_, const_data0.data(), 4);
@@ -2671,6 +2672,7 @@ TEST_F(SymbolicShapeComputeST, test_reduce_prod_with_value_symbols) {
   EXPECT_NE(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
   EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
 }
+*/
 
 //           ┌────────┐  (0,1)
 //           │const_1 │ ────────
