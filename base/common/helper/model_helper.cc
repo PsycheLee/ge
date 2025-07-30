@@ -56,20 +56,23 @@ constexpr const char_t*  kVectorcoreNum = "ge.vectorcoreNum";
 }
 
 namespace ge {
+namespace {
+// 模型中大小支持超4G的Partition类型，当前只识别了表格中部分，其他部分分析支持超4G后也可以加到这个表格中
+std::unordered_set<ModelPartitionType> kSupportBeyond4GTypes = {WEIGHTS_DATA, TBE_KERNELS, CUST_AICPU_KERNELS};
+}  // namespace
+
 std::string ModelHelper::output_file_name_;
 
 Status ModelHelper::SaveModelPartition(std::shared_ptr<OmFileSaveHelper> &om_file_save_helper,
                                        const ModelPartitionType type, const uint8_t* const data,
                                        const size_t size, const size_t model_index) const {
-  if ((size < 1U) || ((size > UINT32_MAX) && (type != WEIGHTS_DATA))) {
+  if ((size < 1U) || ((size > UINT32_MAX) && (kSupportBeyond4GTypes.count(type) == 0UL))) {
     GELOGE(PARAM_INVALID, "[Add][ModelPartition]Failed, partition size %zu invalid", size);
     if (size > UINT32_MAX) {
       std::string item = "item";
       static std::map<ModelPartitionType, string> item_type_map = {
         {MODEL_DEF, "model info"},
         {TASK_INFO, "task info"},
-        {TBE_KERNELS, "tbe kernels"},
-        {CUST_AICPU_KERNELS, "aicput kernels"},
         {SO_BINS, "so bins"},
         {TILING_DATA, "tiling data"},
         {MODEL_INOUT_INFO, "model introductions"},
