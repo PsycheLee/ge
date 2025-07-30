@@ -108,11 +108,6 @@ ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_n
   if (node->GetType() != TRANSPOSE_STR) {
     return ge::FAILED;
   }
-  auto ir_defs = ge::ascir::AscirRegistry::GetInstance().GetAll();
-  const auto& ir_def = ir_defs.find(TRANSPOSE_STR);
-  if (ir_def == ir_defs.cend()) {
-    return ge::FAILED;;
-  }
   type_name = "ConfusionTransposeTiling";
   return ge::SUCCESS;
 }
