@@ -15,7 +15,7 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include "runtime/rt.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
 
@@ -42,7 +42,7 @@ class MsgHandlerPlugin {
   int32_t listen_fd_ = -1;
   std::atomic<bool> listener_running_{false};
   std::thread listener_;
-  std::unique_ptr<ge::ThreadPool> thread_pool_ = nullptr;
+  std::unique_ptr<LLMThreadPool> thread_pool_ = nullptr;
   ConnectedProcess connected_process_;
   rtContext_t rt_context_ = nullptr;
 };

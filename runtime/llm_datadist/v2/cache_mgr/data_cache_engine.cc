@@ -14,7 +14,7 @@
 #include "statistic_manager.h"
 #include "common/common.h"
 #include "common/llm_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/mem_utils.h"
 #include "common/swap_impl.h"
 #include "cache_manager.h"
 #include "data_transfer/d2h_data_transfer_job.h"
@@ -66,7 +66,7 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                                      llm::Cache &cache) {
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum), ge::LLM_PARAM_INVALID,
                          "Invalid shape: %s, dim_num (%zu) must be in range [1, 33)",
-                         ge::ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
+                         ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
   GE_CHECK_GE(cache.per_device_tensor_addrs.size(), 1);
   GE_CHK_BOOL_RET_STATUS(cache_desc.num_tensors == static_cast<uint32_t>(cache.per_device_tensor_addrs[0].size()),
                          ge::LLM_PARAM_INVALID, "cache addrs size[%zu] is not equal to num_tensors[%u] of cache_desc",
@@ -75,9 +75,10 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);
   int64_t tensor_size;
-  GE_CHK_STATUS_RET(ge::TensorUtils::CalcTensorMemSize(ge::GeShape(cache_desc.shape), ge::FORMAT_ND,
-                                                       cache_desc.data_type, tensor_size),
-                    "Failed to calc tensor size, shape = %s, dtype = %d", ge::ToString(cache_desc.shape).c_str(),
+  GE_CHK_STATUS_RET(LLMUtils::CalcTensorMemSize(cache_desc.shape,
+                                                cache_desc.data_type, tensor_size),
+                    "Failed to calc tensor size, shape = %s, dtype = %d",
+                    ToString(cache_desc.shape).c_str(),
                     static_cast<int32_t>(cache_desc.data_type));
   GELOGI("[Register] start, placement:%u", static_cast<uint32_t>(cache_desc.placement));
   GE_CHK_STATUS_RET(comm_mem_manager_->RegisterCacheMem(cache_id, cache_desc,
@@ -88,7 +89,7 @@ ge::Status DataCacheEngine::Register(const llm::CacheDesc &cache_desc, const std
                     "Register cache entry failed.");
   cache.cache_id = cache_id;
   GELOGI("[cache_id:%ld][Register] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
-         ge::ToString(cache_desc.shape).c_str());
+         ToString(cache_desc.shape).c_str());
   return ge::SUCCESS;
 }
 
@@ -232,10 +233,10 @@ ge::Status DataCacheEngine::InitializeDeviceMemoryPool(const std::map<ge::Ascend
   size_t page_shift = 16U;  // 64KB by default
   GE_CHK_STATUS_RET(ParseMemoryPoolConfig(json_str, npu_pool_size_, page_shift), "parse %s failed",
                     LLM_OPTION_MEM_POOL_CONFIG);
-  gert::ScalableConfig config{};
+  ScalableConfig config{};
   config.page_idem_num = page_shift;
   config.page_mem_size_total_threshold = npu_pool_size_;
-  npu_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
+  npu_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(npu_mem_pool_, "Failed to create memory pool");
   GE_CHK_BOOL_RET_STATUS(
       rtMalloc(&npu_pool_memory_, npu_pool_size_, RT_MEMORY_HBM, GE_MODULE_NAME_U16) == RT_ERROR_NONE,
@@ -261,10 +262,10 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   size_t host_pool_size = 0UL;
   GE_CHK_STATUS_RET(ParseMemoryPoolConfig(json_str, host_pool_size, page_shift), "parse %s failed",
                     LLM_OPTION_HOST_MEM_POOL_CONFIG);
-  gert::ScalableConfig config{};
+  ScalableConfig config{};
   config.page_idem_num = page_shift;
   config.page_mem_size_total_threshold = host_pool_size;
-  host_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
+  host_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
   GE_CHK_RT_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
@@ -292,12 +293,12 @@ ge::Status DataCacheEngine::Allocate(const CacheDesc &cache_desc, const vector<C
       ge::LLM_PARAM_INVALID, "placement must be set that matches memory pool config");
   GE_CHK_BOOL_RET_STATUS(!cache_desc.shape.empty() && (cache_desc.shape.size() < kMaxDimNum), ge::LLM_PARAM_INVALID,
                          "Invalid shape: %s, dim_num (%zu) must be in range [1, 33)",
-                         ge::ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
+                         ToString(cache_desc.shape).c_str(), cache_desc.shape.size());
   const auto cache_id = cache_id_gen_.fetch_add(1, std::memory_order::memory_order_relaxed);
   GE_CHECK_GE(cache_id, 1);
   GE_CHK_STATUS_RET(cache_manager_->Allocate(cache_id, cache_desc, cache_keys, cache));
   GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s", cache_id, cache_desc.num_tensors,
-         ge::ToString(cache_desc.shape).c_str());
+         ToString(cache_desc.shape).c_str());
   return ge::SUCCESS;
 }
 

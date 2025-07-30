@@ -217,9 +217,9 @@ ge::Status BufferStateCopy::CopyAsync(BufferContext &context, size_t slice_index
   GE_CHK_RT_RET(rtCtxSetCurrent(context.rt_context));
   const auto &tasks = context.buffer_slices;
   auto &task = tasks[slice_index];
-  auto src_addr = ge::PtrToPtr<void, uint8_t>(context.data_addresses[task.data_index].get()) +
+  auto src_addr = PtrToPtr<void, uint8_t>(context.data_addresses[task.data_index].get()) +
       task.data_offset + context.offset;
-  auto dst_addr = ge::PtrToPtr<void, uint8_t>(context.buffer.get()) + task.buffer_offset;
+  auto dst_addr = PtrToPtr<void, uint8_t>(context.buffer.get()) + task.buffer_offset;
   GE_CHK_RT_RET(rtMemcpy(dst_addr, task.data_size, src_addr, task.data_size, RT_MEMCPY_HOST_TO_DEVICE));
   GELOGI("Buffer[%zu] copy success, src_offset = %lu, dst_offset = %lu, size = %u",
          context.buffer_index,
@@ -252,13 +252,13 @@ ge::Status BufferStateTransfer::UpdateState(BufferContext &context) const {
 }
 
 ge::Status BufferStateTransfer::BatchPutAsync(BufferContext &context) {
-  const auto buffer = ge::PtrToPtr<void, uint8_t>(context.buffer.get());
+  const auto buffer = PtrToPtr<void, uint8_t>(context.buffer.get());
   std::vector<HcclOneSideOpDesc> op_desc_batch;
   op_desc_batch.reserve(context.dst_buffer_slices.size());
   for (const auto &task : context.dst_buffer_slices) {
     const auto src_addr = buffer + task.buffer_offset;
     const auto dst_addr =
-        ge::PtrToPtr<void, uint8_t>(context.request->transfer_infos[task.data_index].dst_addr) + task.data_offset;
+        PtrToPtr<void, uint8_t>(context.request->transfer_infos[task.data_index].dst_addr) + task.data_offset;
     op_desc_batch.emplace_back(HcclOneSideOpDesc{src_addr, dst_addr, task.data_size, HCCL_DATA_TYPE_UINT8});
     GELOGI("Buffer[%zu] [BatchPut] task added, src_offset = %u, dst_offset = %lu, size = %u",
            context.buffer_index, task.buffer_offset, task.data_offset, task.data_size);

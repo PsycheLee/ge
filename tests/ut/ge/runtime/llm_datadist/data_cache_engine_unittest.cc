@@ -279,7 +279,7 @@ TEST_F(DataCacheEngineTest, InitializeMemoryPool_Failed) {
   options[llm::LLM_OPTION_MEM_POOL_CONFIG] = "{memory_size}";
   EXPECT_EQ(cache_engine.Initialize(options), ge::LLM_PARAM_INVALID);
   {
-    gert::ScalableConfig config{};
+    ScalableConfig config{};
     config.page_idem_num = 9;
     config.page_mem_size_total_threshold = 20UL * 1024 * 1024 * 1024;
     llm::LlmMemPool llm_mem_pool(config);
@@ -287,7 +287,7 @@ TEST_F(DataCacheEngineTest, InitializeMemoryPool_Failed) {
               ge::LLM_PARAM_INVALID);
   }
   {
-    gert::ScalableConfig config{};
+    ScalableConfig config{};
     config.page_idem_num = 16;
     config.page_mem_size_total_threshold = (1UL << 16) - 1;
     llm::LlmMemPool llm_mem_pool(config);

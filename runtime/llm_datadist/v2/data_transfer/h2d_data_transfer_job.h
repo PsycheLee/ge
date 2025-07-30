@@ -14,7 +14,7 @@
 #include "runtime/rt.h"
 #include "link_mgr/comm_entity.h"
 #include "utils/task_batcher.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 #include "common/blocking_queue.h"
 #include "hccl/hccl_adapter.h"
 
@@ -30,7 +30,7 @@ struct BufferContext {
   std::vector<BufferSlice> dst_buffer_slices;
   int32_t state;
   // shared
-  ge::ThreadPool *thread_pool;
+  LLMThreadPool *thread_pool;
   std::vector<std::future<ge::Status>> copy_futures;
   rtEvent_t event;
   rtStream_t stream;
@@ -52,7 +52,7 @@ class H2DDataTransferJob : public DataTransferJob {
   CommEntity *comm_entity_ = nullptr;
   std::vector<BufferContext> buffers_;
   size_t buffer_size_ = 32UL * 1024 * 1024; // 32MB
-  ge::ThreadPool thread_pool_{"ge_llm_h2d", 8, false};
+  LLMThreadPool thread_pool_{"ge_llm_h2d", 8};
   TaskBatcher src_task_generator_;
   TaskBatcher dst_task_generator_;
 };

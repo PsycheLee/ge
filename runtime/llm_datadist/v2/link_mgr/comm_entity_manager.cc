@@ -8,14 +8,12 @@
  * ===================================================================================================================*/
 
 #include "comm_entity_manager.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 #include "llm_datadist/llm_error_codes.h"
-#include "common/util/mem_utils.h"
 #include "common/checker.h"
-#include "common/plugin/ge_util.h"
+#include "common/mem_utils.h"
 #include "data_transfer/data_transfer_job.h"
 #include "fsm/state_manager.h"
-#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -26,7 +24,7 @@ constexpr size_t kAlignment = 4096U;
 ge::Status CommEntityManager::CreateEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id,
                                            uint64_t local_cluster_id, uint32_t local_rank_id, HcclComm comm,
                                            EntityPtr &entity_ptr) {
-  EntityPtr entity = ge::MakeShared<CommEntity>(comm_id, cluster_id, rank_id, local_cluster_id, local_rank_id, comm);
+  EntityPtr entity = MakeShared<CommEntity>(comm_id, cluster_id, rank_id, local_cluster_id, local_rank_id, comm);
   GE_CHECK_NOTNULL(entity);
   entity->SetHostMemPool(host_mem_pool_.get());
   auto entity_id = entity_id_gen_.fetch_add(1UL, std::memory_order::memory_order_relaxed);
@@ -96,7 +94,7 @@ void CommEntityManager::HandleAllEntities() {
 }
 
 void CommEntityManager::HandleCacheRequest() {
-  SET_THREAD_NAME(pthread_self(), "ge_llm_fsm");
+  (void) pthread_setname_np(pthread_self(), "ge_llm_fsm");
   GE_CHK_RT(rtCtxSetCurrent(rt_context_));
   while (running_) {
     HandleAllEntities();
@@ -114,11 +112,11 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
   }
   GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
   cache_engine_thread_ = std::thread(&CommEntityManager::HandleCacheRequest, this);
-  gert::ScalableConfig config{};
+  ScalableConfig config{};
   config.page_mem_size_total_threshold = kHostBufferSize;
-  host_mem_pool_ = ge::MakeUnique<LlmMemPool>(config);
+  host_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
-  host_buffer_ = ge::MakeShared<ge::AlignedPtr>(kHostBufferSize, kAlignment);
+  host_buffer_ = MakeShared<AlignedPtr>(kHostBufferSize, kAlignment);
   GE_CHECK_NOTNULL(host_buffer_);
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_buffer_->MutableGet(), kHostBufferSize),
                     "Failed to initialize host memory pool");

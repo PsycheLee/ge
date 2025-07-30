@@ -10,7 +10,7 @@
 #include "llm_link_manager.h"
 #include "common/checker.h"
 #include "common/llm_utils.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 
 namespace llm {
 void LLMLinkManager::Finalize() {
@@ -43,7 +43,7 @@ ge::Status LLMLinkManager::LinkClusters(const std::vector<ClusterInfo> &clusters
                                         std::vector<ge::Status> &rets,
                                         int32_t timeout) {
   GE_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
-  ge::ThreadPool thread_pool("llm_link_mem", 16U);
+  LLMThreadPool thread_pool("llm_link_mem", 16U);
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout]() -> ge::Status {
@@ -72,7 +72,7 @@ ge::Status LLMLinkManager::UnlinkClusters(const std::vector<ClusterInfo> &cluste
                                           int32_t timeout,
                                           bool force_flag) {
   GE_CHK_BOOL_RET_STATUS(clusters.size() > 0, ge::LLM_PARAM_INVALID, "clusters size must > 0");
-  ge::ThreadPool thread_pool("llm_link_mem", 16U);
+  LLMThreadPool thread_pool("llm_link_mem", 16U);
   std::vector<std::future<ge::Status>> fut_rets;
   for (const auto &cluster : clusters) {
     auto fut = thread_pool.commit([this, cluster, timeout, force_flag]() -> ge::Status {

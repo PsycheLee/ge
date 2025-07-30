@@ -286,7 +286,7 @@ TEST_F(DataCacheEngineSTest, UnlinkWhenPrepareNotFinished) {
 TEST_F(DataCacheEngineSTest, TestMemPool) {
   void *base_address_ = (void *) 0x1000000000UL;
   size_t pool_size = 10UL * 64 * 1024;
-  gert::ScalableConfig config{};
+  llm::ScalableConfig config{};
   config.page_idem_num = 16;
   config.page_mem_size_total_threshold = pool_size;
   llm::LlmMemPool mem_pool(config);
@@ -316,7 +316,7 @@ TEST_F(DataCacheEngineSTest, TestMemPool) {
 TEST_F(DataCacheEngineSTest, TestMemPool_Shared) {
   void *base_address_ = (void *) 0x1000000000UL;
   size_t pool_size = 10UL * 64 * 1024;
-  gert::ScalableConfig config{};
+  llm::ScalableConfig config{};
   config.page_idem_num = 16;
   config.page_mem_size_total_threshold = pool_size;
   llm::LlmMemPool mem_pool(config);

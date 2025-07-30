@@ -11,6 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LLM_UTILS_H
 #include <unordered_map>
 #include <utility>
+#include <memory>
 #include <dirent.h>
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api.h"
@@ -70,6 +71,22 @@ class LLMUtils {
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               bool &enabled);
 
+  static bool CheckMultiplyOverflowInt64(int64_t a, int64_t b);
+
+  static int32_t CeilDiv(int32_t a, int32_t b);
+
+  static ge::Status CalcElementCntByDims(const std::vector<int64_t> &dims, int64_t &element_cnt);
+
+  static bool GetDataTypeLength(const ge::DataType data_type, uint32_t &length);
+
+  static ge::Status GetSizeInBytes(int64_t element_count, ge::DataType data_type, int64_t &mem_size);
+
+  static ge::Status CalcTensorMemSize(const std::vector<int64_t> &dims,
+                                      const ge::DataType data_type,
+                                      int64_t &mem_size);
+
+  static std::vector<std::string, std::allocator<std::string>> Split(const std::string &str, const char_t delim);
+
   template <typename T>
   inline static void AssignRequired(T &variable, const string &key, const nlohmann::json &json) {
     try {
@@ -86,24 +103,20 @@ class LLMUtils {
 };
 
 template <typename T>
-std::string ToString(const std::vector<std::vector<T>> &v) {
+std::string ToString(const std::vector<T> &v) {
   bool first = true;
   std::stringstream ss;
   ss << "[";
-  for (const auto &x : v) {
+  for (const T &x : v) {
     if (first) {
       first = false;
-      ss << ge::ToString(x);
+      ss << x;
     } else {
-      ss << ", " << ge::ToString(x);
+      ss << ", " << x;
     }
   }
   ss << "]";
   return ss.str();
-}
-template <typename T>
-std::string ToString(const std::vector<T> &v) {
-  return ge::ToString(v);
 }
 
 class TemporaryRtContext {

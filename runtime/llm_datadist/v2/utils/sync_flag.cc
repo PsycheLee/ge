@@ -9,11 +9,11 @@
 
 
 #include "utils/sync_flag.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 
 namespace llm {
 
-SyncFlag::SyncFlag(void *flag) : flag_(ge::PtrToPtr<void, uint8_t>(flag)) {}
+SyncFlag::SyncFlag(void *flag) : flag_(PtrToPtr<void, uint8_t>(flag)) {}
 
 int32_t SyncFlag::Wait(const std::chrono::steady_clock::time_point *end_time_point) const {
   uint8_t ret = 0;

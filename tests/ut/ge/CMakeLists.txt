@@ -2329,7 +2329,9 @@ set(LLM_DATADIST_TEST_FILES
         "test.cc"
         "runtime/llm_datadist/llm_comm_link_manager_unittest.cc"
         "runtime/llm_datadist/llm_datadist_v2_api_unittest.cc"
+        "runtime/llm_datadist/llm_utils_v2_unittest.cc"
         "runtime/llm_datadist/data_cache_engine_unittest.cc"
+        "runtime/llm_datadist/aligned_ptr_unittest.cc"
 )
 
 file(GLOB LLM_V2_SRC_LIST
@@ -2342,6 +2344,12 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/allocator/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/config/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/span/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/type/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/util/*.cc"
 )
 message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 
