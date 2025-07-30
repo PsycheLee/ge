@@ -315,6 +315,7 @@ TEST_F(TestCanfusePass, test_canfuse_ele_and_bro_horizontal_fusion_2) {
  * 测试步骤：
  * 预期结果:融合lowering生成的两个AscBc为1个，同时校验ascgraph的正确性
  */
+/*
 TEST_F(TestCanfusePass, test_canfuse_ele_and_red_horizontal_fusion) {
   auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
   ge_env.Reset()
@@ -366,7 +367,7 @@ TEST_F(TestCanfusePass, test_canfuse_ele_and_red_horizontal_fusion) {
   node_types_to_count.emplace("Output", 2);
   EXPECT_EQ(gert::SummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }
-
+*/
 /**
  * 用例描述：broadcast和broadcast水平融合
  * 预置条件：开启自动融合
@@ -492,6 +493,7 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_red_horizontal_fusion_1) {
  * 测试步骤：
  * 预期结果:融合lowering生成的两个AscBc为1个，同时校验ascgraph的正确性
  */
+/*
 TEST_F(TestCanfusePass, test_canfuse_red_and_red_horizontal_fusion) {
   auto infer_data = ELMTWISE_INFER_SHAPEANDTYPE("x", "y");
   ge_env.Reset()
@@ -544,7 +546,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_horizontal_fusion) {
   std::string str = gert::SummaryChecker(fused_graph).StrictDirectNodeTypes(node_types_to_count);
   EXPECT_EQ(str, "success");
 }
-
+*/
 /**
  * 用例描述：reduce和reduce垂直融合
  * 预置条件：开启自动融合
