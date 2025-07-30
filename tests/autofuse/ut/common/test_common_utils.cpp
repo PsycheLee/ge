@@ -322,4 +322,42 @@ TEST_F(CommonUtilsTest, GenValidNameTest) {
   EXPECT_EQ(ret3, std::string{"ab_c_d"});
 }
 
+TEST_F(CommonUtilsTest, CalcExtraTmpBufForAscGraphTest) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::LogicalNot logical_not_op("logical_not");
+
+  graph.AddNode(load_op);
+  graph.AddNode(logical_not_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {s0, s1, s2, s3};
+
+  logical_not_op.x = load_op.y;
+  logical_not_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *logical_not_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *logical_not_op.y.repeats = {s0, s1, s2, s3};
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+
+  auto logical_not = graph.FindNode("logical_not");
+  logical_not->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+  auto buffer_size = CalcExtraTmpBufForAscGraph(graph);
+  EXPECT_EQ(buffer_size, ge::Symbol(32));
+}
+
 } //namespace

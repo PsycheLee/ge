@@ -161,5 +161,9 @@ REG_ASC_IR(Lt)
     .UseFirstInputView()
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(LogicalNot).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcLogicalNotTmpSize")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_UINT8, DT_INT16, DT_INT32});
+REG_ASC_IR(Rsqrt).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcRsqrtTmpSize")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 }  // namespace ascir
 }

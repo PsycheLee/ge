@@ -1295,6 +1295,28 @@ std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
   return ss.str();
 }
 
+std::string TPipe::GenDuplicateBufAlloc(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const {
+  std::stringstream ss;
+  int32_t i = 1;
+  for (auto [const_val, const_dtype] : pre_api_extract_dup) {
+    const std::string index_str = std::to_string(i);
+    ss << "TBuf<TPosition::VECCALC> builtin_tmp_buffer_" << index_str << ";" << std::endl;
+    ss << "tpipe.InitBuffer(builtin_tmp_buffer_" << index_str << ", ONE_BLK_SIZE);" << std::endl;
+    ss << "LocalTensor<uint8_t> builtin_tmp_buf_" << index_str << " = builtin_tmp_buffer_" << index_str <<
+        ".Get<uint8_t>();" << std::endl;
+    std::string local_tensor_name = "local_blk_tensor_of_" + const_dtype + "_" + const_val;
+    ss << "LocalTensor<" << const_dtype << "> " << local_tensor_name <<
+        " = builtin_tmp_buf_" << index_str << ".template ReinterpretCast<" << const_dtype << ">();" << std::endl;
+    if (const_dtype == "half" || const_dtype == "float" || const_dtype == "double") {
+      const_val += ".0";
+    }
+    ss << "Duplicate(" << local_tensor_name << "[0], (" << const_dtype << ")" << const_val <<
+        ", ONE_BLK_SIZE / sizeof(" << const_dtype << "));"<< std::endl;
+    i++;
+  }
+  return ss.str();
+}
+
 Status TPipe::LocalTBufAlloc(std::string &result) const {
   stringstream ss;
 
@@ -2664,7 +2686,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Sign::Type, {"SignExtend", UnaryApiTmpCall}},
       {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
       {IsFinite::Type, {"IsFiniteExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
-      {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
 
       {Max::Type, {"Max", NonDichotomyReduceApicall}},
       {Sum::Type, {"Sum", NonDichotomyReduceApicall}},
@@ -3949,7 +3970,9 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
 
   ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
   ss << std::endl;
-
+  if (!this->pre_api_extract_dup.empty()) {
+    ss << this->tpipe.GenDuplicateBufAlloc(this->pre_api_extract_dup) << std::endl;
+  }
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp), "Codegen alloc local tensor que buf failed");
   ss << tmp;
 
@@ -4286,7 +4309,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
     }
   }
-
+  GetApiExtractDupSet(graph, kernel.pre_api_extract_dup);
   // Parse for loop
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
@@ -4786,7 +4809,6 @@ REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);
 REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
 REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
 REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
-REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);
 REGISTER_API_CALL_INFO(Max, ApiCall, Max);
 REGISTER_API_CALL_INFO(Sum, ApiCall, Sum);
 REGISTER_API_CALL_INFO(Min, ApiCall, Min);

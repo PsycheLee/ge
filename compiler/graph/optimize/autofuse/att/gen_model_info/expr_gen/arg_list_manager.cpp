@@ -30,6 +30,7 @@ ge::Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
   }
   // 添加临时空间表达式
   SetArgExpr(kArgsNameTmpBuffer, tuning_space->tmp_buffer);
+  SetArgExpr(kArgsNameBuiltInTmpBuffer, tuning_space->builtin_tmp_buffer);
   // 添加queue、buf buffer num表达式
   for (const auto &container : tuning_space->containers) {
     if (container->GetBufferNum() == kContainerSizeSearch) {

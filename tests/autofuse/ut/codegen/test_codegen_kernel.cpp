@@ -5167,6 +5167,28 @@ TEST(CodegenKernel, TmpBufAllocCall) {
 "LocalTensor<uint8_t> tmp_buf_0 = tmp_tbuf_0.Get<uint8_t>();\n");
 }
 
+TEST(CodegenKernel, GenDuplicateBufAlloc) {
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  ge::ascir_op::Data y("y", graph);
+  auto node_x = graph.FindNode("x");
+  auto node_y = graph.FindNode("y");
+  node_x->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
+  node_y->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
+
+  std::set<std::pair<std::string, std::string>> pre_api_extract_dup = {{"1", "float"}};
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  std::string result;
+  result = tpipe.GenDuplicateBufAlloc(pre_api_extract_dup);
+
+  EXPECT_EQ(result, "TBuf<TPosition::VECCALC> builtin_tmp_buffer_1;\n"
+            "tpipe.InitBuffer(builtin_tmp_buffer_1, ONE_BLK_SIZE);\n"
+            "LocalTensor<uint8_t> builtin_tmp_buf_1 = builtin_tmp_buffer_1.Get<uint8_t>();\n"
+            "LocalTensor<float> local_blk_tensor_of_float_1 = builtin_tmp_buf_1.template ReinterpretCast<float>();\n"
+            "Duplicate(local_blk_tensor_of_float_1[0], (float)1.0, ONE_BLK_SIZE / sizeof(float));\n");
+}
+
 TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
   ge::AscGraph graph("test");
   auto s0 = graph.CreateSizeVar("s0");

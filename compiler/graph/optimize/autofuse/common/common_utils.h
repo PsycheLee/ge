@@ -53,9 +53,11 @@ namespace ascgen_utils {
   ge::Expression GetTensorSize(const ge::AscTensor &tensor);
   ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes);
   ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspace_node);
+  ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph);
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
+  void GetApiExtractDupSet(const ascir::ImplGraph &graph, std::set<std::pair<std::string, std::string>> &pre_api_extract_dup);
   bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,

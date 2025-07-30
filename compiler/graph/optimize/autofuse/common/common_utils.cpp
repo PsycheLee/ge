@@ -36,10 +36,12 @@
 #include <vector>
 #include <regex>
 #include <climits>
+#include "ascir_ops.h"
 #include "ascir_register.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
+using namespace ge::ascir_op;
 namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t BRC_INLINE_INPUTS_SIZE = 2U;
@@ -398,4 +400,34 @@ std::string FormatExpression(const std::string &expression) {
   return formatted_expression;
 }
 
+ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph) {
+  constexpr int32_t one_blk_size = 32;
+  std::set<std::pair<std::string, std::string>> pre_api_extract_dup;
+  GetApiExtractDupSet(graph, pre_api_extract_dup);
+  return ge::Symbol(pre_api_extract_dup.size() * one_blk_size);
+}
+
+void GetApiExtractDupSet(const ascir::ImplGraph &graph,
+                         std::set<std::pair<std::string, std::string>> &pre_api_extract_dup) {
+  const std::unordered_map<std::string, std::string> type2api = {
+      {LogicalNot::Type, "AscendcLogical_notStr"},
+      {Rsqrt::Type, "AscendcRsqrtStr"},
+  };
+  const std::unordered_map<string, std::vector<std::pair<std::string, std::string>>> api_extract_dup_map ={
+      {"AscendcRsqrtStr", {{"1", "float"}}},
+      {"AscendcLogical_notStr", {{"1", "half"}}}};
+  for (const auto &node : graph.GetAllNodes()) {
+    auto iter = type2api.find(node->GetType());
+    if (iter == type2api.end()) {
+      continue;
+    }
+    auto it = api_extract_dup_map.find(iter->second);
+    if (it == api_extract_dup_map.end()) {
+      continue;
+    }
+    for (const auto& p : it->second) {
+      pre_api_extract_dup.insert(p);  // 集合中插入pair {value, dtype}
+    }
+  }
+}
 }

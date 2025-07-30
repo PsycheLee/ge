@@ -2,6 +2,7 @@
 #define __CODEGEN_KERNEL_H__
 
 #include <set>
+#include <utility>
 #include "ascir.h"
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
@@ -296,6 +297,7 @@ class TPipe : public Variable {
   Status MergeScopeSizeCalc(std::string &result) const;
   Status LocalTBufAlloc(std::string &result) const;
   std::string TmpBufAlloc(const ascir::ImplGraph &graph) const;
+  std::string GenDuplicateBufAlloc(const std::set<std::pair<std::string, std::string>>& pre_api_extract_dup) const;
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
@@ -496,6 +498,7 @@ class Kernel {
   std::vector<ascir::TensorId> ub_scalar_tensors;
   std::vector<GM_ADDR> workspaces;
   std::map<ascir::TensorId, ge::Expression> workspace_tensors;
+  std::set<std::pair<std::string, std::string>> pre_api_extract_dup;
 
   std::string name;
   bool has_workspace_node{false};

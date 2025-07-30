@@ -45,6 +45,7 @@ add_library(e2e_com SHARED
     ./e2e_load_erf_store.cpp
     ./e2e_load_scalar_sub_store.cpp
     ./e2e_load_gather_abs_store.cpp
+    ./e2e_load_logicalnot_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     -Wl,--no-as-needed
@@ -124,3 +125,4 @@ add_subdirectory(load_gather_split_bt_abs_store)
 add_subdirectory(store_empty_tensor)
 add_subdirectory(load_rsum_invalid_axis_store)
 add_subdirectory(load_gather_first_axis_split_b_t_abs_store)
+add_subdirectory(load_logicalnot_store)

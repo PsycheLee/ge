@@ -25,6 +25,7 @@
 #include "att_const_values.h"
 #include "util/thread_local_context.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "common_utils.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";
@@ -201,6 +202,7 @@ ge::Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     tmp_buffer_size = tmp_buffer_size + pair.second;
   }
   tuning_space_->tmp_buffer = tmp_buffer_size;
+  tuning_space_->builtin_tmp_buffer = ascgen_utils::CalcExtraTmpBufForAscGraph(graph);
   return ge::SUCCESS;
 }
 

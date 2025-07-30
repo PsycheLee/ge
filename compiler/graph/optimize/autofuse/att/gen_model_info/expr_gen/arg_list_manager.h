@@ -24,6 +24,7 @@
 
 namespace att {
 constexpr char kArgsNameTmpBuffer[] = "tmpBuffer";
+constexpr char kArgsNameBuiltInTmpBuffer[] = "BuiltinTmpBuffer";
 class ArgListManager {
 public:
   static ArgListManager& GetInstance()

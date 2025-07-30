@@ -30,7 +30,7 @@ class TestApiLogicalNot8 : public testing::Test, public testing::WithParamInterf
 
 TEST_P(TestApiLogicalNot8, Calc) {
   int size = this->GetParam();
-  UnaryTest<uint8_t>(size, LogicalNot<uint8_t>, LogicalNotExpectGenUInt8, LogicalNotSrcGenUInt8,
+  UnaryTest<uint8_t, half>(size, LogicalNot<uint8_t>, LogicalNotExpectGenUInt8, LogicalNotSrcGenUInt8,
                      LogicalNotCompareGenUInt8);
 }
 
@@ -71,7 +71,7 @@ class TestApiLogicalNotInt64 : public testing::Test, public testing::WithParamIn
 
 TEST_P(TestApiLogicalNotInt64, Calc) {
   int size = this->GetParam();
-  UnaryTest<int64_t>(size, LogicalNot<int64_t>, LogicalNotExpectGenInt64, LogicalNotSrcGenInt64,
+  UnaryTest<int64_t, half>(size, LogicalNot<int64_t>, LogicalNotExpectGenInt64, LogicalNotSrcGenInt64,
                      LogicalNotCompareGenInt64);
 }
 

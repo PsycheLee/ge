@@ -112,7 +112,8 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
   }
   // 临时增加，后续CodeGen去掉默认8K Buffer后可以删除
   auto tmp_buffer_expr = ArgListManager::GetInstance().GetArgExpr(kArgsNameTmpBuffer) + CreateExpr(kKernelInitBufferSize);
-  container_exprs[kKernelInitBuffer] = tmp_buffer_expr;
+  // kernel内部申请的tmp buffer的大小
+  container_exprs[kKernelInitBuffer] = tmp_buffer_expr + ArgListManager::GetInstance().GetArgExpr(kArgsNameBuiltInTmpBuffer);
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, tmp_buffer_expr);
   GELOGD("Add temp buffer[%s] occupy for UB", tmp_buffer_expr.Str().get());
   return ge::SUCCESS;
