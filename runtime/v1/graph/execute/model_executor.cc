@@ -32,12 +32,6 @@ bool IsNeedHeterogeneousLoad(const FlowModelPtr &flow_model) {
   if (ge::ExecutionRuntime::IsHeterogeneousHost()) {
     return true;
   }
-  // check embedding service
-  const char_t *file_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
-  if (file_path != nullptr) {
-    return true;
-  }
   bool is_parallel_partitioned = false;
   if (AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, is_parallel_partitioned) &&
       is_parallel_partitioned) {

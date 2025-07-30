@@ -94,59 +94,6 @@ TEST_F(ModelLoadPlannerTest, TestBuildPlanSingleModel) {
   ASSERT_EQ(submodels["m1"].load_info.load_mode, DeployPlan::LoadMode::kLoadOnline);
 }
 
-TEST_F(ModelLoadPlannerTest, BuildLoadPlan_Success_PSSingleModel) {
-  DeployPlan deploy_plan;
-  auto graph1 = std::make_shared<ComputeGraph>("g1");
-  auto op1 = std::make_shared<OpDesc>("data", "Data");
-  graph1->AddNode(op1);
-  auto model1 = MakeShared<FlowModel>(graph1);
-  model1->SetModelType(PNE_ID_PS);
-  DeployPlan::DeviceInfo device1_info(0, 0, 0);
-  AddSubmodelInfo("m1", device1_info, model1, deploy_plan);
-
-  auto flow_model = MakeShared<FlowModel>();
-  DeployState deploy_state(flow_model);
-  deploy_state.SetDeployPlan(std::move(deploy_plan));
-
-  ASSERT_EQ(ModelLoadPlanner::ResolveLoadPlans(deploy_state), SUCCESS);
-  auto submodels = deploy_state.GetDeployPlan().GetSubmodels();
-  ASSERT_EQ(submodels.size(), 1);
-
-  ASSERT_EQ(submodels["m1"].load_info.process_mode, DeployPlan::ProcessMode::kProcess);
-  ASSERT_EQ(submodels["m1"].load_info.load_mode, DeployPlan::LoadMode::kLoadWithEvent);
-}
-
-TEST_F(ModelLoadPlannerTest, BuildLoadPlan_Success_PSMultiModel) {
-  DeployPlan deploy_plan;
-  auto graph1 = std::make_shared<ComputeGraph>("g1");
-  auto op1 = std::make_shared<OpDesc>("data", "Data");
-  graph1->AddNode(op1);
-  auto model1 = MakeShared<FlowModel>(graph1);
-  model1->SetModelType(PNE_ID_PS);
-  DeployPlan::DeviceInfo device1_info(0, 0, 0);
-  AddSubmodelInfo("m1", device1_info, model1, deploy_plan);
-  auto graph2 = std::make_shared<ComputeGraph>("g2");
-  auto op2 = std::make_shared<OpDesc>("test", "Test");
-  graph2->AddNode(op2);
-  auto model2 = MakeShared<FlowModel>(graph2);
-  model2->SetModelType(PNE_ID_PS);
-  DeployPlan::DeviceInfo device2_info(0, 0, 1);
-  AddSubmodelInfo("m2", device2_info, model2, deploy_plan);
-
-  auto flow_model = MakeShared<FlowModel>();
-  DeployState deploy_state(flow_model);
-  deploy_state.SetDeployPlan(std::move(deploy_plan));
-
-  ASSERT_EQ(ModelLoadPlanner::ResolveLoadPlans(deploy_state), SUCCESS);
-  auto submodels = deploy_state.GetDeployPlan().GetSubmodels();
-  ASSERT_EQ(submodels.size(), 2);
-
-  ASSERT_EQ(submodels["m1"].load_info.process_mode, DeployPlan::ProcessMode::kProcess);
-  ASSERT_EQ(submodels["m1"].load_info.load_mode, DeployPlan::LoadMode::kLoadWithEvent);
-  ASSERT_EQ(submodels["m2"].load_info.process_mode, DeployPlan::ProcessMode::kProcess);
-  ASSERT_EQ(submodels["m2"].load_info.load_mode, DeployPlan::LoadMode::kLoadWithEvent);
-}
-
 TEST_F(ModelLoadPlannerTest, BuildLoadPlan_Success_CPUMultiModel) {
   DeployPlan deploy_plan;
   auto graph1 = std::make_shared<ComputeGraph>("g1");

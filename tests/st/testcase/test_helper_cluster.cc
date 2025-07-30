@@ -18,7 +18,6 @@
 
 #include "macro_utils/dt_public_scope.h"
 #include "deploy/hcom/rank_parser.h"
-#include "common/config/cluster_spec.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/deployer/deployer_proxy.h"
 #include "deploy/resource/resource_manager.h"
@@ -514,69 +513,7 @@ TEST_F(STESTClusterServer, work_repeat_register) {
   Status ret = chief.AddNode(node_info);
   ASSERT_EQ(ret, FAILED);
 }
-//
-//TEST_F(STESTClusterServer, run_generate_rank_table_from_clusterSpec) {
-//  CommDomainManager domain;
-//  std::vector<EsNodeCfg> vec_cfg1;
-//  std::vector<EsNodeCfg> vec_cfg2;
-//  std::string ctrl_ip1 = "127.0.0.1";
-//  std::vector<EsNodeCfg> vec_es_node_cfg;
-//  NetworkInfo ctrl_panel;
-//  ctrl_panel.ipaddr = ctrl_ip1;
-//  ctrl_panel.available_ports = "3000~5000";
-//  NetworkInfo data_panel;
-//  data_panel.ipaddr = ctrl_ip1;
-//  data_panel.available_ports = "3000~5000";
-//  EsNodeCfg es_node_cfg = {"ps", 0, ctrl_panel, data_panel};
-//  vec_es_node_cfg.emplace_back(es_node_cfg);
-//  vec_cfg1.emplace_back(es_node_cfg);
-//  ClusterSpec::GetInstance().ps_nodes_by_ctrl_ip_[ctrl_ip1] = vec_es_node_cfg;
-//  ClusterSpec::GetInstance().ps_nodes_by_data_ip_[ctrl_ip1] = vec_es_node_cfg;
-//  std::string ctrl_ip2 = "127.0.0.2";
-//  std::vector<EsNodeCfg> vec_es_node_cfg2;
-//  NetworkInfo ctrl_panel2;
-//  ctrl_panel2.ipaddr = ctrl_ip2;
-//  ctrl_panel2.available_ports = "2000~5000";
-//  NetworkInfo data_panel2;
-//  data_panel2.ipaddr = ctrl_ip2;
-//  data_panel2.available_ports = "2000~5000";
-//  EsNodeCfg es_node_cfg2 = {"worker", 0, ctrl_panel2, data_panel2};
-//  vec_es_node_cfg2.emplace_back(es_node_cfg2);
-//  vec_cfg2.emplace_back(es_node_cfg2);
-//  ClusterSpec::GetInstance().worker_nodes_by_ctrl_ip_[ctrl_ip2] = vec_es_node_cfg2;
-//  ClusterSpec::GetInstance().worker_nodes_by_data_ip_[ctrl_ip2] = vec_es_node_cfg2;
-//  EsClusterCfg esClusterCfg;
-//  esClusterCfg.ps_nodes = vec_cfg1;
-//  esClusterCfg.worker_nodes = vec_cfg2;
-//  esClusterCfg.ps_num = 1;
-//  esClusterCfg.worker_num = 1;
-//  ClusterSpec::GetInstance().cluster_cfg_ = esClusterCfg;
-//  ClusterSpec::GetInstance().cluster_spec_ = "ClusterSpec";
-//
-//  DeviceInfo device_info(0, NPU, 0);
-//  device_info.SetHostIp("127.0.0.2");
-//  ResourceManager::GetInstance().device_info_map_[0][0][NPU] = &device_info;
-//  DeployerProxy::GetInstance().worker_node_ids_ = {0};
-//  ResourceManager::GetInstance().AddWorkerResources();
-//
-//  std::vector<DeviceInfo> device_list;
-//  std::string rank_table = "";
-//  auto ret = domain.GenerateRankTable(device_list, rank_table);
-//  ASSERT_EQ(ret, SUCCESS);
-//
-//  ClusterSpec::GetInstance().Finalize();
-//  DeployerProxy::GetInstance().Finalize();
-//  ResourceManager::GetInstance().device_info_map_.clear();
-//  ResourceManager::GetInstance().Finalize();
-//}
 
-// 验证FlowTag同步功能
-// cluster_0: Prompt, rank_id: [0, 1]
-// cluster_1: Decoder, rank_id: [2, 3]
-// sync_kv_0(FlowSend)@Rank0 ->  sync_kv_0(FlowRecv)@Rank2
-// sync_kv_1(FlowSend)@Rank1 ->  sync_kv_1(FlowRecv)@Rank3
-// pull_req_0(FlowRecv)@Rank0 <-  pull_req_0(FlowSend)@Rank2
-// pull_req_1(FlowRecv)@Rank1 <-  pull_req_0(FlowSend)@Rank3
 TEST_F(STESTClusterServer, ResolveFlowClusterTags) {
   ClusterServer dumb_server;  // 执行前检测端口是否可用
   if (dumb_server.StartClusterServer("0.0.0.0:50051") != SUCCESS) {
@@ -758,53 +695,5 @@ TEST_F(STESTClusterServer, CheckStatus) {
   EXPECT_EQ(ret, FAILED);
   ret = ClusterGrpcClient::CheckStatus(status, false);
   EXPECT_EQ(ret, FAILED);
-}
-
-TEST_F(STESTClusterServer, GenerateNewRankTableFromClusterSpec_Success) {
-  std::string es_config_file = PathUtils::Join(
-      {EnvPath().GetAirBasePath(), "tests/st/st_run_data/json/helper_runtime/host/cluster_spec.json"});
-  setenv("ESCLUSTER_CONFIG_PATH", es_config_file.c_str(), 1);
-  EXPECT_EQ(ClusterSpec::GetInstance().InitClusterSpec(), SUCCESS);
-
-  DeviceInfo device_info(0, NPU, 0);
-  device_info.SetHostIp("127.0.0.1");
-  device_info.SetDeviceIp("192.168.10.254");
-  device_info.AddRankId(0);
-  ResourceManager::GetInstance().device_info_map_[0][0][NPU] = &device_info;
-  DeployerProxy::GetInstance().worker_node_ids_ = {0};
-  ResourceManager::GetInstance().AddWorkerResources();
-
-  DeviceInfo device_info1(0, CPU, 0);
-  device_info1.SetSuperDeviceId(0);
-  ResourceManager::GetInstance().device_info_map_[0][0][CPU] = &device_info1;
-  std::vector<int32_t> ps_node_ids = {0};
-  DeployerProxy::GetInstance().ps_node_ids_ = ps_node_ids;
-  ResourceManager::GetInstance().AddPsResources();
-
-  CommDomainManager domain_manager;
-  std::string rank_table_str = "";
-  std::string role_table_str = "";
-  std::map<std::string, std::string> options;
-  std::string config_file = PathUtils::Join(
-      {EnvPath().GetAirBasePath(), "tests/st/st_run_data/json/helper_runtime/host/rank_table_file_version_1_2.json"});
-  options[OPTION_EXEC_RANK_TABLE_FILE] = config_file;
-  options[OPTION_EXEC_RANK_ID] = "0";
-  setenv("RANK_ID", "0", 1);
-  ge::GetThreadLocalContext().SetGlobalOption(options);
-  EXPECT_EQ(Configurations::GetInstance().InitHostInformation(), SUCCESS);
-  auto ret1 = domain_manager.GenerateRankTableFromClusterSpec(rank_table_str, role_table_str);
-  EXPECT_EQ(ret1, SUCCESS);
-
-  std::string rank_table = domain_manager.GetRankTable();
-  std::string role_table = domain_manager.GetRoleTable();
-  domain_manager.DestroyRankTable();
-  std::map<std::string, std::string> null_options;
-  ge::GetThreadLocalContext().SetGlobalOption(null_options);
-  DeployerProxy::GetInstance().Finalize();
-  ResourceManager::GetInstance().Finalize();
-  ClusterSpec::GetInstance().Finalize();
-  Configurations::GetInstance().Finalize();
-  unsetenv("ESCLUSTER_CONFIG_PATH");
-  unsetenv("RANK_ID");
 }
 }  // namespace ge

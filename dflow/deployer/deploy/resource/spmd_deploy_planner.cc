@@ -12,7 +12,6 @@
 #include "external/ge/ge_api_types.h"
 #include "graph/ge_context.h"
 #include "deploy/resource/resource_manager.h"
-#include "common/config/cluster_spec.h"
 #include "framework/common/util.h"
 
 namespace ge {
@@ -37,28 +36,7 @@ Status SpmdDeployPlanner::BuildPlan(DeployPlan &deploy_plan) const {
 
 Status SpmdDeployPlanner::GetDeviceList(std::vector<int32_t> &device_id_list,
                                         std::vector<DeployPlan::DeviceInfo> &device_list) {
-  if (!ClusterSpec::GetInstance().GetClusterSpec().empty()) {
-    auto device_id = GetContext().DeviceId();
-    const char_t *rank_id = nullptr;
-    MM_SYS_GET_ENV(MM_ENV_RANK_ID, rank_id);
-    GELOGI("Get rank id value is %s.", rank_id);
-    if (std::string((rank_id != nullptr) ? rank_id : "") == kDefaultRankId) {
-      device_id_list.emplace_back(kDefaultHostCpuId);
-      auto num_nodes = DeployerProxy::GetInstance().NumNodes();
-      GELOGI("Get deployer number success, node num = %d.", num_nodes);
-      for (int32_t node_id = 0; node_id < num_nodes; ++node_id) {
-        int32_t local_node_id = ResourceManager::GetInstance().GetLocalNodeId();
-        if (node_id != local_node_id) {
-          // master server filter all ps model
-          DeployPlan::DeviceInfo device_info(CPU, node_id, 0);
-          device_list.emplace_back(device_info);
-        }
-      }
-    }
-    device_id_list.emplace_back(static_cast<int32_t>(device_id));
-    return SUCCESS;
-  }
-
+  (void)device_list;
   std::string mode;
   (void)GetContext().GetOption(OPTION_EXEC_MODEL_DEPLOY_MODE, mode);
   if (mode == kModelDeployModeSpmd) {

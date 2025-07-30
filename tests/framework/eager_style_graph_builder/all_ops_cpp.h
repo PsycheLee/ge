@@ -2593,30 +2593,6 @@ inline Tensor EluGradV2(const Tensor &grads, const Tensor &activations, float al
   auto out = EsEluGradV2(grads.GetEsbTensor(), activations.GetEsbTensor(), alpha, scale, input_scale, is_result);
   return out;
 }
-inline Tensor EmbeddingApplyAdaGrad(const Tensor &var_handle, const Tensor &lr, const Tensor &grad, const Tensor &keys, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplyAdaGrad(var_handle.GetEsbTensor(), lr.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
-inline Tensor EmbeddingApplyAdam(const Tensor &var_handle, const Tensor &beta1_power, const Tensor &beta2_power, const Tensor &lr, const Tensor &beta1, const Tensor &beta2, const Tensor &epsilon, const Tensor &grad, const Tensor &keys, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplyAdam(var_handle.GetEsbTensor(), beta1_power.GetEsbTensor(), beta2_power.GetEsbTensor(), lr.GetEsbTensor(), beta1.GetEsbTensor(), beta2.GetEsbTensor(), epsilon.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
-inline Tensor EmbeddingApplyAdamW(const Tensor &var_handle, const Tensor &beta1_power, const Tensor &beta2_power, const Tensor &lr, const Tensor &weight_decay, const Tensor &beta1, const Tensor &beta2, const Tensor &epsilon, const Tensor &grad, const Tensor &keys, const Tensor &max_grad_norm, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &amsgrad={0}, const std::vector<int64_t> &maximize={0}, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplyAdamW(var_handle.GetEsbTensor(), beta1_power.GetEsbTensor(), beta2_power.GetEsbTensor(), lr.GetEsbTensor(), weight_decay.GetEsbTensor(), beta1.GetEsbTensor(), beta2.GetEsbTensor(), epsilon.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), max_grad_norm.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), amsgrad.data(), static_cast<int64_t>(amsgrad.size()), maximize.data(), static_cast<int64_t>(maximize.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
-inline Tensor EmbeddingApplyFtrl(const Tensor &var_handle, const Tensor &lr, const Tensor &lr_power, const Tensor &lambda1, const Tensor &lambda2, const Tensor &grad, const Tensor &keys, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplyFtrl(var_handle.GetEsbTensor(), lr.GetEsbTensor(), lr_power.GetEsbTensor(), lambda1.GetEsbTensor(), lambda2.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
-inline Tensor EmbeddingApplyRmsprop(const Tensor &var_handle, const Tensor &lr, const Tensor &rho, const Tensor &momentum, const Tensor &epsilon, const Tensor &grad, const Tensor &keys, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplyRmsprop(var_handle.GetEsbTensor(), lr.GetEsbTensor(), rho.GetEsbTensor(), momentum.GetEsbTensor(), epsilon.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
-inline Tensor EmbeddingApplySgd(const Tensor &var_handle, const Tensor &lr, const Tensor &grad, const Tensor &keys, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, const std::vector<int64_t> &mask_zero={0}, const std::vector<int64_t> &padding_key={0}, const std::vector<int64_t> &padding_key_mask={1}, const std::vector<int64_t> &completion_key={0}, const std::vector<int64_t> &completion_key_mask={1}) {
-  auto out = EsEmbeddingApplySgd(var_handle.GetEsbTensor(), lr.GetEsbTensor(), grad.GetEsbTensor(), keys.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), mask_zero.data(), static_cast<int64_t>(mask_zero.size()), padding_key.data(), static_cast<int64_t>(padding_key.size()), padding_key_mask.data(), static_cast<int64_t>(padding_key_mask.size()), completion_key.data(), static_cast<int64_t>(completion_key.size()), completion_key_mask.data(), static_cast<int64_t>(completion_key_mask.size()));
-  return out;
-}
 struct EmbeddingBagOutput {
   Tensor y;
   Tensor offset2bag;
@@ -2633,34 +2609,6 @@ inline Tensor EmbeddingDenseGrad(const Tensor &grad, const Tensor &indices, int6
 }
 inline Tensor EmbeddingDenseGradV2(const Tensor &grad, const Tensor &sort_indices, const Tensor &pos_idx, int64_t num_weights, int64_t padding_idx=-1, bool scale_grad_by_freq=false) {
   auto out = EsEmbeddingDenseGradV2(grad.GetEsbTensor(), sort_indices.GetEsbTensor(), pos_idx.GetEsbTensor(), num_weights, padding_idx, scale_grad_by_freq);
-  return out;
-}
-inline Tensor EmbeddingFeatureMapping(const Tensor &feature_id) {
-  auto out = EsEmbeddingFeatureMapping(feature_id.GetEsbTensor());
-  return out;
-}
-inline Tensor EmbeddingFeatureMappingExport(const Tensor &file_path, const Tensor &table_name, const Tensor &global_step, const Tensor &values, const std::vector<Tensor> &feature_id, const std::vector<Tensor> &offset_id, const std::vector<int64_t> &embedding_dim={}) {
-  auto esb_feature_id = TensorsToEsbTensors(feature_id);
-  auto esb_offset_id = TensorsToEsbTensors(offset_id);
-  auto out = EsEmbeddingFeatureMappingExport(file_path.GetEsbTensor(), table_name.GetEsbTensor(), global_step.GetEsbTensor(), values.GetEsbTensor(), esb_feature_id.data(), static_cast<int64_t>(esb_feature_id.size()), esb_offset_id.data(), static_cast<int64_t>(esb_offset_id.size()), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()));
-  return out;
-}
-inline Tensor EmbeddingFeatureMappingFileSize(const Tensor &file_path, const Tensor &table_name, const Tensor &global_step, const std::vector<int64_t> &embedding_dim, bool only_offset_flag=true) {
-  auto out = EsEmbeddingFeatureMappingFileSize(file_path.GetEsbTensor(), table_name.GetEsbTensor(), global_step.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), only_offset_flag);
-  return out;
-}
-inline Tensor EmbeddingFeatureMappingInsert(const Tensor &table_name, const std::vector<Tensor> &feature_id, const std::vector<Tensor> &offset_id) {
-  auto esb_feature_id = TensorsToEsbTensors(feature_id);
-  auto esb_offset_id = TensorsToEsbTensors(offset_id);
-  auto out = EsEmbeddingFeatureMappingInsert(table_name.GetEsbTensor(), esb_feature_id.data(), static_cast<int64_t>(esb_feature_id.size()), esb_offset_id.data(), static_cast<int64_t>(esb_offset_id.size()));
-  return out;
-}
-inline Tensor EmbeddingFeatureMappingTableSize(const Tensor &table_name) {
-  auto out = EsEmbeddingFeatureMappingTableSize(table_name.GetEsbTensor());
-  return out;
-}
-inline Tensor EmbeddingFeatureMappingV2(const Tensor &table_name, const Tensor &feature_id, const std::vector<int64_t> &table_total_size, const std::vector<int64_t> &table_actual_size) {
-  auto out = EsEmbeddingFeatureMappingV2(table_name.GetEsbTensor(), feature_id.GetEsbTensor(), table_total_size.data(), static_cast<int64_t>(table_total_size.size()), table_actual_size.data(), static_cast<int64_t>(table_actual_size.size()));
   return out;
 }
 inline Tensor EmbeddingHashmapExport(const Tensor &file_path, const Tensor &table_ids, const Tensor &table_names, const Tensor &global_step, const std::vector<Tensor> &keys, const std::vector<Tensor> &counters, const std::vector<Tensor> &filter_flags, const std::vector<Tensor> &values) {
@@ -2690,14 +2638,6 @@ inline EmbeddingLocalIndexOutput EmbeddingLocalIndex(const Tensor &addr_table, c
 }
 inline Tensor EmbeddingRankId(const Tensor &addr_table, const Tensor &index, int64_t row_memory=320, const char *mode="mod") {
   auto out = EsEmbeddingRankId(addr_table.GetEsbTensor(), index.GetEsbTensor(), row_memory, mode);
-  return out;
-}
-inline Tensor EmbeddingTableEvict(const Tensor &var_handle, const Tensor &global_step=nullptr, int64_t steps_to_live=0) {
-  auto out = EsEmbeddingTableEvict(var_handle.GetEsbTensor(), global_step.GetEsbTensor(), steps_to_live);
-  return out;
-}
-inline Tensor EmbeddingTableFind(const Tensor &table_id, const Tensor &keys, const std::vector<int64_t> &embedding_dim, const std::vector<float> &default_value={-1.000000}) {
-  auto out = EsEmbeddingTableFind(table_id.GetEsbTensor(), keys.GetEsbTensor(), embedding_dim.data(), static_cast<int64_t>(embedding_dim.size()), default_value.data(), static_cast<int64_t>(default_value.size()));
   return out;
 }
 inline Tensor Empty(const Tensor &shape, int64_t dtype=3, bool init=false) {
@@ -3760,40 +3700,6 @@ inline Tensor HcomAllToAllVC(const Tensor &send_data, const Tensor &send_count_m
   auto out = EsHcomAllToAllVC(send_data.GetEsbTensor(), send_count_matrix.GetEsbTensor(), rank, group, fusion, fusion_id);
   return out;
 }
-inline Tensor HcomCollRemoteLookup(const Tensor &table_id, const Tensor &keys, int64_t tag, int64_t max_num, int64_t embedding_dim, int64_t insert_option=0, const char *group="hccl_world_group", int64_t flags=0) {
-  auto out = EsHcomCollRemoteLookup(table_id.GetEsbTensor(), keys.GetEsbTensor(), tag, max_num, embedding_dim, insert_option, group, flags);
-  return out;
-}
-struct HcomCollRemoteLookupPairedOutput {
-  Tensor values;
-  Tensor indices;
-  Tensor num_uniqued;
-  Tensor ps_segments;
-  Tensor ps_segments_num;
-};
-inline HcomCollRemoteLookupPairedOutput HcomCollRemoteLookupPaired(const Tensor &table_id, const Tensor &keys, int64_t tag, int64_t max_num, int64_t embedding_dim, int64_t insert_option=0, const char *group="hccl_world_group", int64_t flags=0) {
-  auto out = EsHcomCollRemoteLookupPaired(table_id.GetEsbTensor(), keys.GetEsbTensor(), tag, max_num, embedding_dim, insert_option, group, flags);
-  return {out.values, out.indices, out.num_uniqued, out.ps_segments, out.ps_segments_num};
-}
-struct HcomCollRemoteLookupUniquedAndPairedOutput {
-  Tensor values;
-  Tensor indices;
-  Tensor num_uniqued;
-  Tensor ps_segments;
-  Tensor ps_segments_num;
-};
-inline HcomCollRemoteLookupUniquedAndPairedOutput HcomCollRemoteLookupUniquedAndPaired(const Tensor &table_id, const Tensor &keys, const Tensor &key_num_input, const Tensor &unique_indices, const Tensor &key_count, int64_t tag, int64_t max_num, int64_t embedding_dim, int64_t flags, int64_t insert_option=0, const char *group="hccl_world_group") {
-  auto out = EsHcomCollRemoteLookupUniquedAndPaired(table_id.GetEsbTensor(), keys.GetEsbTensor(), key_num_input.GetEsbTensor(), unique_indices.GetEsbTensor(), key_count.GetEsbTensor(), tag, max_num, embedding_dim, flags, insert_option, group);
-  return {out.values, out.indices, out.num_uniqued, out.ps_segments, out.ps_segments_num};
-}
-inline Tensor HcomCollRemoteUpdate(const Tensor &table_id, const Tensor &keys, const Tensor &values, int64_t tag, int64_t max_num, int64_t embedding_dim, const char *group="hccl_world_group") {
-  auto out = EsHcomCollRemoteUpdate(table_id.GetEsbTensor(), keys.GetEsbTensor(), values.GetEsbTensor(), tag, max_num, embedding_dim, group);
-  return out;
-}
-inline Tensor HcomCollRemoteUpdatePaired(const Tensor &table_id, const Tensor &keys, const Tensor &values, const Tensor &indices, const Tensor &num_uniqued, const Tensor &ps_segments, const Tensor &ps_segments_num, const Tensor &global_step, int64_t tag, int64_t max_num, int64_t embedding_dim, const char *group="hccl_world_group", int64_t padding_key=0, int64_t flags=0) {
-  auto out = EsHcomCollRemoteUpdatePaired(table_id.GetEsbTensor(), keys.GetEsbTensor(), values.GetEsbTensor(), indices.GetEsbTensor(), num_uniqued.GetEsbTensor(), ps_segments.GetEsbTensor(), ps_segments_num.GetEsbTensor(), global_step.GetEsbTensor(), tag, max_num, embedding_dim, group, padding_key, flags);
-  return out;
-}
 inline Tensor HcomGather(const Tensor &x, int64_t root_rank, const char *group, int64_t rank_size) {
   auto out = EsHcomGather(x.GetEsbTensor(), root_rank, group, rank_size);
   return out;
@@ -3816,10 +3722,6 @@ inline Tensor HcomReduce(const Tensor &x, int64_t root_rank, const char *reducti
 }
 inline Tensor HcomReduceScatter(const Tensor &x, const char *reduction, const char *group, int64_t rank_size, int64_t fusion=0, int64_t fusion_id=-1) {
   auto out = EsHcomReduceScatter(x.GetEsbTensor(), reduction, group, rank_size, fusion, fusion_id);
-  return out;
-}
-inline Tensor HcomRemoteLookup(const Tensor &keys, const Tensor &table_id, int64_t tag, int64_t max_num, int64_t embedding_dim, int64_t insert_option=0) {
-  auto out = EsHcomRemoteLookup(keys.GetEsbTensor(), table_id.GetEsbTensor(), tag, max_num, embedding_dim, insert_option);
   return out;
 }
 inline Tensor HcomRemoteRead(const Tensor &remote, ge::DataType dtype) {
@@ -4057,16 +3959,8 @@ inline Tensor InitData(const Graph &owner_graph, const char *channel_name="") {
   auto out = EsInitData(owner_graph.GetEsbGraph(), channel_name);
   return out;
 }
-inline Tensor InitEmbeddingHashmap(const Tensor &table_id, int64_t value_total_len, int64_t embedding_dim, int64_t bucket_size=0, ge::DataType dtype=ge::DT_FLOAT, const char *initializer_mode="", float constant_value=0.000000, float min=-2.000000, float max=2.000000, float mu=0.000000, float sigma=1.000000, int64_t seed=0, int64_t seed2=0, const char *filter_mode="no_filter", const char *optimizer_mode="", const std::vector<float> &optimizer_params={}) {
-  auto out = EsInitEmbeddingHashmap(table_id.GetEsbTensor(), value_total_len, embedding_dim, bucket_size, dtype, initializer_mode, constant_value, min, max, mu, sigma, seed, seed2, filter_mode, optimizer_mode, optimizer_params.data(), static_cast<int64_t>(optimizer_params.size()));
-  return out;
-}
 inline Tensor InitEmbeddingHashmapV2(const Tensor &table_id, int64_t bucket_size, int64_t load_factor, int64_t embedding_dim, ge::DataType dtype=ge::DT_FLOAT) {
   auto out = EsInitEmbeddingHashmapV2(table_id.GetEsbTensor(), bucket_size, load_factor, embedding_dim, dtype);
-  return out;
-}
-inline Tensor InitPartitionMap(const Tensor &ps_num, const Tensor &ps_ids, int64_t partition_num=65537) {
-  auto out = EsInitPartitionMap(ps_num.GetEsbTensor(), ps_ids.GetEsbTensor(), partition_num);
   return out;
 }
 inline Tensor InitializeTable(const Tensor &handle, const Tensor &keys, const Tensor &values) {

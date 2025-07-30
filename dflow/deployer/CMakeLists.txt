@@ -98,7 +98,6 @@ set(HELPER_COMMON_SRC_LIST
         common/config/configurations.cc
         common/config/device_debug_config.cc
         common/config/json_parser.cc
-        common/config/cluster_spec.cc
         common/data_flow/event/proxy_event_manager.cc
         common/data_flow/queue/heterogeneous_exchange_service.cc
         common/message_handle/message_client.cc
@@ -174,7 +173,6 @@ set(HELPER_EXEC_FWK_SRC_LIST
         deploy/execfwk/executor_manager.cc
         deploy/execfwk/pne_executor_client.cc
         deploy/execfwk/builtin_executor_client.cc
-        deploy/execfwk/ps_executor_client.cc
         deploy/execfwk/builtin_thread_client.cc
         deploy/execfwk/udf_proxy_client.cc
         deploy/execfwk/udf_executor_client.cc)
@@ -191,8 +189,6 @@ set(HELPER_EXECUTOR_SRC_LIST
         executor/executor_context.cc
         executor/incremental_model_parser.cc
         executor/server_model_executor.cc
-        executor/ps_model_builder.cc
-        executor/ps_model_executor.cc
         executor/proxy_dynamic_model_executor.cc)
 
 set(LIB_MODEL_DEPLOYER_SRC_LIST
@@ -388,8 +384,6 @@ set(NPU_EXECUTOR_SRC_LIST
         executor/executor_context.cc
         executor/incremental_model_parser.cc
         executor/server_model_executor.cc
-        executor/ps_model_builder.cc
-        executor/ps_model_executor.cc
         executor/npu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )
@@ -484,8 +478,6 @@ set(HOST_CPU_EXECUTOR_SRC_LIST
         executor/executor_context.cc
         executor/incremental_model_parser.cc
         executor/server_model_executor.cc
-        executor/ps_model_builder.cc
-        executor/ps_model_executor.cc
         executor/host_cpu_executor.cc
         executor/proxy_dynamic_model_executor.cc
         )

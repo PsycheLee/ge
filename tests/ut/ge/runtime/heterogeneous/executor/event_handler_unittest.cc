@@ -221,17 +221,6 @@ class MockExecutorContext : public ExecutorContext {
   unique_ptr<ModelHandle> mock_handle;
 };
 
-class MockPsModelExecutor : public PsModelExecutor {
- public:
-  MockPsModelExecutor(int32_t ps_id) : PsModelExecutor(ps_id) {}
-
- protected:
-  Status LoadModel(const GeRootModelPtr &root_model,
-                   const ModelQueueParam &model_queue_param) override {
-    return SUCCESS;
-  }
-};
-
 class ModelHandleMock : public ExecutorContext::ModelHandle {
  public:
   explicit ModelHandleMock() : ModelHandle() {}
@@ -240,11 +229,6 @@ class ModelHandleMock : public ExecutorContext::ModelHandle {
   MOCK_CONST_METHOD1(DoUnloadModel, Status(const uint32_t));
   MOCK_METHOD1(ParseModel, Status(const std::string &));
   MOCK_METHOD1(LoadModel, Status(const LoadParam &));
-
- protected:
-  std::unique_ptr<PsModelExecutor> CreatePsModelExecutor(int32_t ps_id) override {
-    return MakeUnique<MockPsModelExecutor>(ps_id);
-  }
 };
 
 class ModelHandleMock2 : public ExecutorContext::ModelHandle {
@@ -660,65 +644,6 @@ TEST_F(EventHandlerTest, DeployRankTable_Success) {
   EXPECT_EQ(graph_options[OPTION_EXEC_RANK_TABLE], rank_table);
   EXPECT_EQ(graph_options[OPTION_EXEC_RANK_TABLE_LEN], "14");
   EXPECT_EQ(graph_options[OPTION_EXEC_ROLE_TABLE_LEN], "14");
-}
-
-TEST_F(EventHandlerTest, DeployClusterSpec_Success) {
-  string cluster_spec =
-      "{"
-      "    \"psNum\": 1,"
-      "    \"workerNum\": 1,"
-      "    \"psCluster\": [{"
-      "      \"name\": \"ps0\","
-      "      \"id\": 0,"
-      "      \"ctrlPanel\": {"
-      "          \"ipaddr\": \"172.16.10.24\","
-      "          \"availPorts\": [\"10023\", \"2000~29999\"]"
-      "  },"
-      "      \"dataPanel\": {"
-      "          \"ipaddr\": \"172.16.10.24\","
-      "          \"availPorts\": [\"10023\", \"2000~29999\"]"
-      "  }"
-      "}],"
-      "\"workerCluster\": [{"
-      "      \"name\": \"worker0\","
-      "      \"id\": 0,"
-      "      \"ctrlPanel\": {"
-      "          \"ipaddr\": \"172.16.10.24\","
-      "          \"availPorts\": [\"10023\", \"2000~29999\"]"
-      "  },"
-      "     \"dataPanel\": {"
-      "         \"ipaddr\": \"172.16.10.24\","
-      "         \"availPorts\": [\"10023\", \"2000~29999\"]"
-      "  }"
-      "}]"
-      "}";
-
-  ExecutorContext context;
-  EXPECT_EQ(context.DeployClusterSpec(cluster_spec), SUCCESS);
-  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  EXPECT_EQ(graph_options[OPTION_EXEC_CLUSTER_SPEC], cluster_spec);
-  EXPECT_EQ(context.cluster_spec_, cluster_spec);
-  auto ret = context.DeployClusterSpec(cluster_spec);
-  EXPECT_EQ(ret, SUCCESS);
-}
-
-TEST_F(EventHandlerTest, DoLoadModelWithEvent_Success) {
-  DEF_GRAPH(g1) {
-    auto const_0 = OP_CFG(CONSTANT).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {16});
-    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {-1});
-    CHAIN(NODE("const_0", const_0)->NODE("Node_Output", net_output));
-  };
-  auto root_graph = ToComputeGraph(g1);
-  auto root_model = std::make_shared<GeRootModel>();
-  root_model->SetRootGraph(root_graph);
-
-  ModelHandleMock model_handle;
-  ExecutorContext::ModelHandle::LoadParam loadParam;
-  loadParam.replica_idx = 1;
-  loadParam.replica_num = 2;
-  loadParam.load_mode = static_cast<int32_t>(DeployPlan::LoadMode::kLoadWithEvent);
-  auto ret = model_handle.DoLoadModel(root_model, loadParam);
-  EXPECT_EQ(ret, SUCCESS);
 }
 
 /***************************************

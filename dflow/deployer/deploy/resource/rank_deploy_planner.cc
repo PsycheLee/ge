@@ -29,15 +29,7 @@ Status RankDeployPlanner::BuildPlan(DeployState &deploy_state, DeployPlan &deplo
     return SUCCESS;
   }
 
-  if (!ClusterSpec::GetInstance().GetClusterSpec().empty()) {
-    std::string role_table;
-    std::string rank_table;
-    GE_CHK_STATUS_RET_NOLOG(CommDomainManager::GetInstance().GenerateRankTableFromClusterSpec(rank_table, role_table));
-    GE_CHK_STATUS_RET_NOLOG(UpdateRankInfoForClusterSpec(deploy_plan));
-    GE_CHK_STATUS_RET_NOLOG(SetHcomRoleTable(deploy_state, role_table));
-    GE_CHK_STATUS_RET_NOLOG(UpdateGroupRanksForClusterSpec(*flow_model, deploy_plan));
-    GE_CHK_STATUS_RET_NOLOG(SetHcomRankTable(deploy_plan, rank_table));
-  } else if (!flow_model->GetHcomClusterDescs().empty()) {
+  if (!flow_model->GetHcomClusterDescs().empty()) {
     GE_CHK_STATUS_RET_NOLOG(SetHcomClusterInfo(*flow_model, deploy_plan));
     GE_CHK_STATUS_RET_NOLOG(GenerateRankTables(*flow_model, deploy_plan));
   } else {
@@ -52,10 +44,6 @@ Status RankDeployPlanner::BuildPlan(DeployState &deploy_state, DeployPlan &deplo
 }
 
 bool RankDeployPlanner::CheckWithRank(const FlowModel &flow_model) {
-  if (!ClusterSpec::GetInstance().GetClusterSpec().empty()) {
-    GELOGI("Deploy flow model with embedding service cluster spec.");
-    return true;
-  }
   if (!flow_model.GetModelNameToClusterAndRankId().empty()) {
     GELOGI("Deploy flow model with group.");
     return true;
@@ -287,68 +275,6 @@ Status RankDeployPlanner::SetHcomRankTable(DeployPlan &deploy_plan, const std::s
 
 Status RankDeployPlanner::SetHcomRoleTable(DeployState &deploy_state, const std::string &role_table) {
   deploy_state.SetHcomRoleTable(role_table);
-  return SUCCESS;
-}
-
-Status RankDeployPlanner::UpdateRankInfoForClusterSpec(DeployPlan &deploy_plan) {
-  // get rank map, key: dev key, value: vector of pair<rank id, process id>
-  auto &rank_map = CommDomainManager::GetInstance().GetRankMap();
-  // group by model name
-  std::map<std::string, std::list<DeployPlan::SubmodelInfo *>> name_to_models;
-  for (auto &iter : deploy_plan.MutableSubmodels()) {
-    name_to_models[iter.second.model->GetModelName()].push_back(&iter.second);
-  }
-
-  for (auto &iter : name_to_models) {
-    const auto &model_name = iter.first;
-    const auto &model_info_list = iter.second;
-
-    for (DeployPlan::SubmodelInfo *model_info : model_info_list) {
-      GE_CHECK_NOTNULL(model_info);
-      const auto &device_info = model_info->device_info;
-      auto device = ResourceManager::GetInstance().GetDeviceInfo(device_info.GetNodeId(),
-                                                                 device_info.GetDeviceId(),
-                                                                 device_info.GetType());
-      GE_CHECK_NOTNULL(device);
-      std::string key = device->GetHostIp() + "_" +
-                        std::to_string(device->GetDeviceType()) + "_" +
-                        std::to_string(device->GetPhyDeviceId());
-      const auto &rank_iter = rank_map.find(key);
-      GE_CHK_BOOL_RET_STATUS(rank_iter != rank_map.cend(), FAILED,
-                             "Update rank info failed, model_name = %s, device = %s.",
-                             model_name.c_str(), key.c_str());
-      GE_CHK_BOOL_RET_STATUS((rank_iter->second.size() > static_cast<size_t>(model_info->process_id)),
-                             FAILED,
-                             "Update rank info failed, model_name = %s, process_id = %d, "
-                             "device = %s, rank size = %zu.",
-                             model_name.c_str(), model_info->process_id, key.c_str(), rank_iter->second.size());
-
-      auto &rank_info = model_info->rank_info;
-      rank_info.deploy_with_rank = true;
-      rank_info.rank_id = rank_iter->second[model_info->process_id];
-      rank_info.hcom_cluster_name = kDefaultClusterName;
-      GELOGI("Update rank info success, model_name = %s, device = %s, rank_id = %u, process_id = %d",
-             model_name.c_str(), device_info.GetKey().c_str(), rank_info.rank_id, model_info->process_id);
-    }
-  }
-  return SUCCESS;
-}
-
-Status RankDeployPlanner::UpdateGroupRanksForClusterSpec(const FlowModel &flow_model, DeployPlan &deploy_plan) {
-  const auto &group_name_to_ranks = flow_model.GetGroupNameToRankIds();
-  auto &group_ranks = CommDomainManager::GetInstance().GetGroupRanks();
-  auto &evict_group_ranks = CommDomainManager::GetInstance().GetEvictAllGatherGroupRanks();
-  for (auto &iter : group_name_to_ranks) {
-    HcomCommGroup group;
-    group.group_name = iter.first;
-    const std::vector<uint32_t> &ranks =
-        (group.group_name == "_set_evict_group_0")
-            ? evict_group_ranks :(iter.second.empty() ? group_ranks : iter.second);
-    group.group_rank_list.assign(ranks.begin(), ranks.end());
-    deploy_plan.AddCommGroup(kDefaultClusterName, group);
-    GELOGD("Add comm group to deploy plan, group name = %s, group ranks = %s.",
-           group.group_name.c_str(), ToString(group.group_rank_list).c_str());
-  }
   return SUCCESS;
 }
 }  // namespace ge

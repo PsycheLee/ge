@@ -349,7 +349,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/npu/npu_process_node_engine_impl.cc"
     "${AIR_CODE_DIR}/dflow/compiler/cpu/cpu_process_node_engine.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_process_node_engine.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/ps/ps_process_node_engine.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_attr_utils.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model.cc"
     "${AIR_CODE_DIR}/dflow/compiler/udf/udf_model_builder.cc"
@@ -367,7 +366,6 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_strategy_parser.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_pipeline_merge_policy.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/parallel_pipeline_build_policy.cc"
-    "${AIR_CODE_DIR}/dflow/compiler/passes/embedding_service_pass.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/tensor_parallel/hcom_group_allocator.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/tensor_parallel/node_deployer.cc"
     "${AIR_CODE_DIR}/dflow/compiler/partition/parallel_partition/tensor_parallel/file_constant_slice_utils.cc"
@@ -835,7 +833,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/common/config/configurations.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/device_debug_config.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/config/json_parser.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/common/config/cluster_spec.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/data_flow/event/proxy_event_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/data_flow/queue/heterogeneous_exchange_service.cc"
         "${AIR_CODE_DIR}/dflow/deployer/common/message_handle/message_client.cc"
@@ -869,7 +866,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_executor_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_proxy_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/pne_executor_client.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/ps_executor_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/flowgw_client_manager.cc"
         "${AIR_CODE_DIR}/dflow/deployer/deploy/flowrm/cluster/flow_cluster_chief_worker.cc"
@@ -912,8 +908,6 @@ set(HELPER_RUNTIME_SRC_FILES
         "${AIR_CODE_DIR}/dflow/deployer/executor/cpu_tasks.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/dynamic_model_executor.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/server_model_executor.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_builder.cc"
-        "${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_executor.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/sched_task_info.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_loader.cc"
         "${AIR_CODE_DIR}/dflow/deployer/executor/npu_sched_model_configurator.cc"
@@ -1135,7 +1129,6 @@ set(PASS_TEST_FILES
     "graph/passes/split_variable_into_subgraph_pass_unittest.cc"
     "graph/passes/concat_notask_pass_unittest.cc"
     "graph/passes/auto_fuse_pass_unittest.cc"
-    "pne/passes/embedding_service_pass_unittest.cc"
 )
 
 set(KERNEL_TEST_FILES
@@ -1375,7 +1368,6 @@ set(MULTI_PARTS_TEST_FILES
     "pne/model/flow_model_builder_unittest.cc"
     "pne/model/flow_model_cache_unittest.cc"
     "pne/model/flow_model_helper_unittest.cc"
-    "pne/ps/ps_process_node_engine_unittest.cc"
     "pne/partition/shard_graph_manager_unittest.cc"
     "pne/partition/semi_auto_graph_optimize_strategy_unittest.cc"
     "pne/partition/aoe_graph_optimize_plugin_unittest.cc"
@@ -1414,7 +1406,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/common/config/numa_config_manager_unittest.cpp
         runtime/heterogeneous/common/config/device_debug_config_unittest.cc
         runtime/heterogeneous/common/config/json_parser_unittest.cc
-        runtime/heterogeneous/common/config/cluster_spec_unittest.cc
         runtime/heterogeneous/common/data_flow/queue/heterogeneous_exchange_service_unittest.cc
         runtime/heterogeneous/common/data_flow/event/proxy_event_manager_unittest.cc
         runtime/heterogeneous/common/data_flow/route/rank_table_builder_utest.cc
@@ -1435,7 +1426,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/deploy/execfwk/builtin_executor_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/builtin_thread_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/udf_proxy_client_unittest.cc
-        runtime/heterogeneous/deploy/execfwk/ps_executor_client_unittest.cc
         runtime/heterogeneous/deploy/execfwk/udf_executor_client_unittest.cc
         runtime/heterogeneous/deploy/flowrm/flowgw_client_unittest.cc
         runtime/heterogeneous/deploy/flowrm/flowgw_client_manager_unittest.cc
@@ -1468,7 +1458,6 @@ SET(HELPER_RUNTIME_TEST_FILES
         runtime/heterogeneous/executor/event_handler_unittest.cc
         runtime/heterogeneous/executor/executor_context_unittest.cc
         runtime/heterogeneous/executor/incremental_model_parser_unittest.cc
-        runtime/heterogeneous/executor/ps_model_executor_unittest.cc
         runtime/heterogeneous/executor/proxy_dynamic_model_executor_unittest.cc
         runtime/heterogeneous/stub/dgw_client_stub.cc
         runtime/heterogeneous/stub/tsd_client_stub.cc

@@ -78,7 +78,6 @@ Status SubprocessManager::Initialize() {
   executable_paths_.emplace(PNE_ID_CPU, bin_dir + "/host_cpu_executor_main");
   executable_paths_.emplace(PNE_ID_NPU, bin_dir + "/npu_executor_main");
   executable_paths_.emplace(PNE_ID_UDF, bin_dir + "/udf_executor");
-  executable_paths_.emplace(PNE_ID_PS, bin_dir + "/host_cpu_executor_main");
   std::string flowgw_bin_dir;
   GE_CHK_STATUS_RET(GetFlowGwBinDir(bin_dir, flowgw_bin_dir), "Failed to get flowgw bin dir");
   if (!flowgw_bin_dir.empty()) {

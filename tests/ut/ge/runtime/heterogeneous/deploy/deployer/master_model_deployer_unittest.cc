@@ -210,8 +210,6 @@ TEST_F(MasterModelDeployerTest, TestDeployModel_Success) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
   auto mock_runtime = std::make_shared<MockRuntimeNoLeaks>();
   RuntimeStub::SetInstance(mock_runtime);
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
@@ -258,7 +256,6 @@ TEST_F(MasterModelDeployerTest, TestFinalize) {
   auto flow_model = StubModels::BuildFlowModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
-  model_deployer.cluster_spec_init_flag_ = true;
   DeployResult deploy_result;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
   ASSERT_EQ(model_deployer.deployed_models_.size(), 1);
@@ -276,7 +273,6 @@ TEST_F(MasterModelDeployerTest, TestWithErrorHostCompileRes) {
 
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
-  model_deployer.cluster_spec_init_flag_ = true;
   DeployResult deploy_result;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
 }
@@ -312,7 +308,6 @@ TEST_F(MasterModelDeployerTest, TestWithDeviceCompileRes) {
 
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
-  model_deployer.cluster_spec_init_flag_ = true;
   DeployResult deploy_result;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
 
@@ -338,7 +333,6 @@ TEST_F(MasterModelDeployerTest, TestWithDeviceCompileResMoreErr) {
 
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
-  model_deployer.cluster_spec_init_flag_ = true;
   DeployResult deploy_result;
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
 
@@ -503,50 +497,6 @@ TEST_F(MasterModelDeployerTest, TestInitFlowGwInfoSuccess) {
   NetworkManager::GetInstance().main_port_ = old_port;
 }
 
-TEST_F(MasterModelDeployerTest, MasterInitClusterSpec_Success) {
-  MasterModelDeployer model_deployer;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ASSERT_EQ(model_deployer.InitClusterSpec(), SUCCESS);
-  model_deployer.cluster_spec_init_flag_ = false;
-}
-
-TEST_F(MasterModelDeployerTest, TestDeployModelWithData_Success) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = (void *) 0x8888;
-  EXPECT_EQ(VarManager::Instance(0)->Init(0, 0, 1, 0), SUCCESS);
-  auto &exchange_service =
-      reinterpret_cast<MockExchangeService &>(ExecutionRuntime::GetInstance()->GetExchangeService());
-  EXPECT_CALL(exchange_service, DoCreateQueue).WillRepeatedly(Return(SUCCESS));
-  EXPECT_CALL(exchange_service, DestroyQueue).WillRepeatedly(Return(SUCCESS));
-
-  DeployContext deploy_context;
-  deploy_context.Initialize();
-  deploy_context.SetName("RemoteContext");
-  auto stub_func = [&deploy_context](deployer::DeployerRequest &request, deployer::DeployerResponse &response) -> Status{
-    return DeployerServiceImpl::GetInstance().Process(deploy_context, request, response);
-  };
-  auto &remote_device =
-      reinterpret_cast<MockRemoteDeployer &>(*DeployerProxy::GetInstance().deployers_[1]);
-  EXPECT_CALL(remote_device, Process)
-      .WillRepeatedly(Invoke(stub_func));
-
-  auto flow_model = StubModels::BuildFlowModel(StubModels::BuildGraphWithoutNeedForBindingQueues());
-  MasterModelDeployer::DeployedModel deployed_model;
-  MockMasterModelDeployer model_deployer;
-  DeployResult deploy_result;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
-  auto real_path =
-      PathUtils::Join({EnvPath().GetAirBasePath(), "tests/st/st_run_data/json/helper_runtime/host/cluster_spec.json"});
-  setenv("ESCLUSTER_CONFIG_PATH", real_path.c_str(), 1);
-  (void)ExecutionRuntime::IsHeterogeneous();
-  ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), FAILED);
-
-  unsetenv("ESCLUSTER_CONFIG_PATH");
-  MmpaStub::GetInstance().Reset();
-  mock_handle = nullptr;
-}
-
 /**
  *     NetOutput
  *         |
@@ -589,8 +539,6 @@ TEST_F(MasterModelDeployerTest, TestDynamicSchedDeployModel_Success) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
   auto mock_runtime = std::make_shared<MockRuntimeNoLeaks>();
   RuntimeStub::SetInstance(mock_runtime);
@@ -634,8 +582,6 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModel_Success) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
 
@@ -683,8 +629,6 @@ TEST_F(MasterModelDeployerTest, TestExceptionClearDeployModelOneModel_Success) {
   MasterModelDeployer::DeployedModel deployed_model;
   MockMasterModelDeployer model_deployer;
   DeployResult deploy_result;
-  model_deployer.cluster_spec_init_flag_ = true;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
   ASSERT_EQ(model_deployer.DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
 

@@ -133,12 +133,6 @@ bool ExecutionRuntime::IsHeterogeneous() {
     return true;
   }
 
-  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
-  if (file_path != nullptr) {
-    GELOGI("Get embedding service cluster config path success, path = %s", file_path);
-    return true;
-  }
-
   std::string distribute_flag;
   (void)GetThreadLocalContext().GetOption(DISTRIBUTED_CLUSTER_BUILD, distribute_flag);
   if (distribute_flag == "1") {

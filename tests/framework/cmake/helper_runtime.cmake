@@ -20,7 +20,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/common/config/configurations.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/config/device_debug_config.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/config/json_parser.cc
-    ${AIR_CODE_DIR}/dflow/deployer/common/config/cluster_spec.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/data_flow/queue/heterogeneous_exchange_service.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/message_handle/message_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/common/message_handle/message_server.cc
@@ -51,7 +50,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/executor_manager.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_executor_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/builtin_thread_client.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/ps_executor_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/pne_executor_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_executor_client.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/execfwk/udf_proxy_client.cc
@@ -91,8 +89,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_sched_model_builder.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/cpu_tasks.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/dynamic_model_executor.cc
-    ${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_builder.cc
-    ${AIR_CODE_DIR}/dflow/deployer/executor/ps_model_executor.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/event_handler.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/executor_context.cc
     ${AIR_CODE_DIR}/dflow/deployer/executor/incremental_model_parser.cc

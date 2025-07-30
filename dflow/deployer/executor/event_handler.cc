@@ -196,10 +196,6 @@ Status EventHandler::BatchLoadModels(deployer::ExecutorRequest &request) {
   }
   GE_CHK_STATUS_RET_NOLOG(context_->DeployCommGroup(comm_groups));
 
-  if (!message.cluster_spec().empty()) {
-    GE_CHK_STATUS_RET_NOLOG(context_->DeployClusterSpec(message.cluster_spec()));
-  }
-
   if (message.has_var_manager_info()) {
     GE_CHK_STATUS_RET_NOLOG(context_->LoadVarManager(request));
   }

@@ -156,9 +156,6 @@ Status HeterogeneousDeployPlanner::SelectTargetDevice(
     const std::string &engine_type = (device_info.GetType() == CPU) ? PNE_ID_CPU : PNE_ID_NPU;
     engine_to_devices[engine_type].emplace_back(device_info);
   }
-  for (auto &device_info : ps_list_) {
-    engine_to_devices[PNE_ID_PS].emplace_back(device_info);
-  }
 
   GE_CHK_STATUS_RET_NOLOG(ReindexDevices());
   for (const auto &it : name_to_models) {
@@ -286,10 +283,6 @@ Status HeterogeneousDeployPlanner::AssignDevices(const std::string &model_name,
                                                  std::map<std::string,
                                                           std::vector<std::pair<DeployPlan::DeviceInfo,
                                                                                 bool>>> &target_devices) {
-  if (engine_type == PNE_ID_PS) {
-    return AssignDeviceForPsModel(model_name, device_list, target_devices);
-  }
-
   // assign deploy resources for npu or cpu model
   std::vector<std::string> logical_device_ids;
   std::vector<std::string> redundant_logical_device_ids;
@@ -371,28 +364,6 @@ void HeterogeneousDeployPlanner::GetValidLogicDeviceId(std::string &device_id) {
       device_id.insert(0, "0:");
     }
   }
-}
-
-Status HeterogeneousDeployPlanner::AssignDeviceForPsModel(const std::string &model_name,
-    const std::vector<DeployPlan::DeviceInfo> &device_list,
-    std::map<std::string, std::vector<std::pair<DeployPlan::DeviceInfo,
-                                                bool>>> &target_devices) const {
-    // create replica model instances for ps model
-    auto &ps_nodes = ClusterSpec::GetInstance().GetAllNodesByType(EsNodeType::PS);
-    for (const auto &node_cfg : ps_nodes) {
-      const auto &node_ip = node_cfg.ctrl_panel.ipaddr;
-      for (const auto &device_info : device_list) {
-        auto device = ResourceManager::GetInstance().GetDeviceInfo(device_info.GetNodeId(),
-                                                                   device_info.GetDeviceId(),
-                                                                   device_info.GetType());
-        GE_CHECK_NOTNULL(device);
-        if (device->GetHostIp() == node_ip) {
-          target_devices[model_name].emplace_back(std::make_pair(device_info, false));
-          GELOGI("The device[%s] is assigned to model[%s]", device_info.GetDesc().c_str(), model_name.c_str());
-        }
-      }
-    }
-    return SUCCESS;
 }
 
 Status HeterogeneousDeployPlanner::PrepareForSingleFlowModel(std::map<std::string, PneModelPtr> &name_to_models,
