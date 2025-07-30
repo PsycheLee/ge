@@ -48,6 +48,8 @@ void DumpScheduleResult(const ascir::FusedScheduledResult &fused_scheduled_resul
 std::string IdentifierToStr(ascir::Identifier id);
 
 bool UseSmallTailConcatApi(const ge::AscNode &node);
+
+bool IsConcatAllInputsAligned(const ge::AscNode &node);
 }  // namespace ascir::utils
 
 #endif

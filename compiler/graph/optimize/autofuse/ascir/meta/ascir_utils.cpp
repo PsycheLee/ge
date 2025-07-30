@@ -20,6 +20,7 @@
 #include "asc_graph_dumper_context.h"
 #include "file_utils.h"
 #include "common_utils.h"
+#include "ascir_ops_utils.h"
 
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
@@ -43,9 +44,7 @@ bool IsStoreWithoutStride(const ge::AscNode &node) {
   return output_tensor_attr.repeats[dim_num - 1U] == output_tensor_attr.strides[dim_num - 2U];
 }
 
-bool GetConcatDimAndColSizes(const ge::AscNode &node,
-                             std::vector<int64_t> &src_col_sizes,
-                             int64_t &dst_col_size) {
+bool GetConcatDim(const ge::AscNode &node, size_t &concat_dim) {
   auto node_inputs = node.inputs;
   auto node_outputs = node.outputs;
   const auto &input_repeats = node_inputs[0].attr.repeats;
@@ -53,13 +52,25 @@ bool GetConcatDimAndColSizes(const ge::AscNode &node,
   GE_CHK_BOOL_RET_SPECIAL_STATUS(input_repeats.size() != output_repeats.size(), false,
                                  "[%s] input_repeats.size() = %zu, mismatches output_repeats.size() = %zu",
                                  node.GetNamePtr(), input_repeats.size(), output_repeats.size());
-  auto concat_dim = std::numeric_limits<size_t>::max();
   for (size_t i = 0U; i < input_repeats.size(); ++i) {
     if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], output_repeats[i]) != ge::TriBool::kTrue) {
       concat_dim = i;
-      break;
+      return true;
     }
   }
+  return false;
+}
+
+bool GetConcatDimAndColSizes(const ge::AscNode &node,
+                             std::vector<int64_t> &src_col_sizes,
+                             int64_t &dst_col_size) {
+  auto concat_dim = std::numeric_limits<size_t>::max();
+  GE_WARN_ASSERT(GetConcatDim(node, concat_dim));
+
+  auto node_inputs = node.inputs;
+  auto node_outputs = node.outputs;
+  const auto &input_repeats = node_inputs[0].attr.repeats;
+  const auto &output_repeats = node_outputs[0].attr.repeats;
   GE_WARN_ASSERT(concat_dim < input_repeats.size());
   int64_t concat_dim_stride = 1;
   for (size_t i = concat_dim + 1; i < input_repeats.size(); ++i) {
@@ -596,6 +607,30 @@ bool UseSmallTailConcatApi(const ge::AscNode &node) {
                                    "[%s] output is not aligned and need store with strides", node.GetNamePtr());
   }
   GELOGI("[%s] will use small tail kernel", node.GetNamePtr());
+  return true;
+}
+
+bool IsConcatAllInputsAligned(const ge::AscNode &node) {
+  constexpr int32_t kAlignment = 32;
+  auto node_inputs = node.inputs;
+  auto concat_dim = std::numeric_limits<size_t>::max();
+  GE_WARN_ASSERT(GetConcatDim(node, concat_dim));
+  GE_WARN_ASSERT(concat_dim < node_inputs[0].attr.repeats.size());
+
+  const auto dtype_size = GetSizeByDataType(node_inputs[0].attr.dtype);
+  GE_WARN_ASSERT(dtype_size > 0);
+  for (size_t i = 0UL; i < node_inputs.Size(); ++i) {
+    const auto &input_repeats = node_inputs[i].attr.repeats;
+    ge::Expression size = ge::Symbol(dtype_size);
+    for (size_t j = concat_dim; j < input_repeats.size(); ++j) {
+      size = size * input_repeats[j];
+    }
+    if (ge::sym::Mod(size, ge::Symbol(kAlignment)) != ge::ops::Zero) {
+      GELOGI("input[%zu] size = %s, is not aligned", i, ge::SymbolicUtils::ToString(size).c_str());
+      return false;
+    }
+  }
+  GELOGI("[%s] All inputs is aligned", node.GetNamePtr());
   return true;
 }
 }  // namespace ascir::utils

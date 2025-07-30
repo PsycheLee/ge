@@ -3882,6 +3882,65 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat) {
   EXPECT_EQ(impl_graphs.size(), 1);
 }
 
+TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat_all_input_cols_aligned) {
+  ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_concat");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = ge::Symbol(128);
+  auto s2 = ge::Symbol(2);
+
+  auto tmp = graph.CreateAxis("tmp", s0);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data x("x", graph);
+  x.attr.sched.axis = {z0.id, z1.id, z2.id};
+  x.y.dtype = ge::DT_FLOAT16;
+  x.ir_attr.SetIndex(0);
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.y.dtype = ge::DT_FLOAT16;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {s0, s1, s2};
+  *load.y.strides = {s1 * s2, s2, One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {load.y, load.y};
+  concat.attr.sched.axis = {z0.id, z1.id, z2.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id, z2.id};
+  *concat.y.repeats = {s0, s1 + s1, s2};
+  *concat.y.strides = {(s1 + s1) * s2, s2, One};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store store("store");
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1 + s1, s2};
+  *store.y.strides = {(s1 + s1) * s2, s2, One};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output output0("output0");
+  output0.x = store.y;
+  output0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  output0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output0.y.dtype = ge::DT_FLOAT16;
+  output0.ir_attr.SetIndex(0);
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 1);
+  EXPECT_NE(impl_graphs[0].GetName().find("unaligned"), std::string::npos);
+}
+
 /**
  *                 add0
  *              /      \

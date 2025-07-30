@@ -189,9 +189,10 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
         return false;
       }
     } else if (IsConcat(node)) {
-      GE_CHK_BOOL_RET_SPECIAL_STATUS(!ascir::utils::UseSmallTailConcatApi(*node),
-                                     false,
-                                     "not small tail concat");
+      bool need_align =
+          (!ascir::utils::IsConcatAllInputsAligned(*node)) && (!ascir::utils::UseSmallTailConcatApi(*node));
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(need_align, false,
+                                     "Node %s[%s] need align vector stride", node->GetTypePtr(), node->GetNamePtr());
       exist_concat_node = true;
     } else {
       // do nothing
