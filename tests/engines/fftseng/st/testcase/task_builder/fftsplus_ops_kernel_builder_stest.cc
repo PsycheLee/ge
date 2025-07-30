@@ -87,10 +87,7 @@ class FFTSPlusOpsKernelBuilderSTest : public testing::Test{
   }
   static RunContext CreateContext()
   {
-    rtStream_t stream = (void *)0x123;
-
     RunContext context;
-    context.stream = stream;
     context.dataMemSize = 101;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
     context.weightMemSize = 200;

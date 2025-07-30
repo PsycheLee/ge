@@ -196,7 +196,6 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case2) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -242,7 +241,6 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case3) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -284,7 +282,6 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case4) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
@@ -332,7 +329,6 @@ TEST_F(SuperkernelPlusProcessTest, superkernel_plus_case5) {
   ge::RunContext context;
   context.dataMemBase = &base;
   context.weightMemBase = &base;
-  context.stream = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {

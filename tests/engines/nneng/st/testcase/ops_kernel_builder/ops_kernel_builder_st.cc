@@ -71,12 +71,7 @@ class AICoreOpsKernelBuilderSTest : public testing::Test{
 
   static RunContext CreateContext()
   {
-    rtStream_t stream = nullptr;
-
-    assert(rtStreamCreate(&stream, 0) == RT_ERROR_NONE);
-
     RunContext context;
-    context.stream = stream;
     context.dataMemSize = 101;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
     context.weightMemSize = 200;

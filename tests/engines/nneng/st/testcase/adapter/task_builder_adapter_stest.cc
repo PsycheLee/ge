@@ -135,10 +135,6 @@ protected:
 
     static TaskBuilderContext CreateContext()
     {
-        rtStream_t stream = nullptr;
-
-        assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-
         assert(fe::SetFunctionState(FuncParamType::FUSION_L2, false));
 
         TaskBuilderContext context;
