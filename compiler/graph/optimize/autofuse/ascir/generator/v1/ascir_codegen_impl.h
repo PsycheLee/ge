@@ -283,7 +283,7 @@ class MaxAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Max";
@@ -297,7 +297,7 @@ class SumAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Sum";
@@ -311,7 +311,7 @@ class MinAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Min";
@@ -325,7 +325,7 @@ class MeanAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Mean";
@@ -339,7 +339,7 @@ class ProdAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Prod";
@@ -353,7 +353,7 @@ class AnyAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "Any";
@@ -367,7 +367,7 @@ class AllAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "ReduceApiCall";
   }
   virtual std::string GetApiName() const {
     return "All";

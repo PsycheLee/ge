@@ -421,7 +421,6 @@ struct Loop {
   Status GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
                               std::stringstream &ss, bool is_tail_block = false);
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
-  uint32_t GetReducePattern();
 
  private:
   Status GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
@@ -431,7 +430,6 @@ struct Loop {
                                 bool is_need_divide_sum, bool is_redefine_var = false) const;
   bool IsFindInUsedCalls(const ApiCall *call) const;
   std::string GetReduceType() const;
-  std::string GetReduceOpFunc(const TPipe &tpipe) const;
   bool IsNumericReduction(std::string reduce_type) const;
   bool IsBodyContainLoop() const;
 };

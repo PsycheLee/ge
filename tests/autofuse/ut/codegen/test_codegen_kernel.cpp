@@ -5592,60 +5592,6 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
   EXPECT_EQ(status, ge::SUCCESS);
 }
 
-TEST(CodegenKernel, GetReducePattern_Test) {
-  ge::AscGraph graph("test");
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-
-  Data x_("x");
-  graph.AddNode(x_);
-  x_.y.dtype = ge::DT_FLOAT;
-
-  Load load_("load");
-  graph.AddNode(load_);
-  load_.x = x_.y;
-  load_.attr.sched.axis = {z0.id, z1.id};
-  *load_.y.axis = {z0.id, z1.id};
-  *load_.y.repeats = {s0, s1};
-  *load_.y.strides = {s1, One};
-
-  ge::ascir_op::Max rmax("rmax");
-  graph.AddNode(rmax);
-  rmax.x = load_.y;
-  rmax.attr.sched.axis = {z0.id, z1.id};
-  *rmax.y.axis = {z0.id, z1.id};
-  *rmax.y.repeats = {s0, One};
-  *rmax.y.strides = {One, Zero};
-
-  Store store_("store");
-  graph.AddNode(store_);
-  store_.x = rmax.y;
-  store_.attr.sched.axis = {z0.id, z1.id};
-  *store_.y.axis = {z0.id, z1.id};
-  *store_.y.repeats = {s0, One};
-  *store_.y.strides = {One, Zero};
-
-  Output y_("y");
-  graph.AddNode(y_);
-  y_.x = store_.y;
-  y_.y.dtype = ge::DT_FLOAT;
-
-  auto rmax_node = graph.FindNode("rmax");
-
-  codegen::ApiCall call("Max");
-  EXPECT_EQ(call.Init(rmax_node), 0);
-  codegen::Loop loop(z0.id);
-  loop.AddCall(&call);
-
-  std::stringstream ss;
-  std::string string;
-  uint32_t reduce_pattern = loop.GetReducePattern();
-
-  EXPECT_EQ(reduce_pattern, 0);
-}
-
 TEST(CodegenKernel, GenerateTQueBind) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
