@@ -82,7 +82,8 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       continue;
     }
     if ((node->GetType() == kAscBackendType) || IsSatisfyAscBackendNoKernelFunc(node, proc_name)) {
-      GELOGI("AscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      GELOGI("node %s(%s) start to run the process(%s).", node->GetName().c_str(), node->GetType().c_str(),
+             proc_name.c_str());
       const auto &op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
       const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
@@ -95,12 +96,13 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
       GE_ASSERT_SUCCESS(BackendUtils::AddInputOutputNodesForAscGraph(fused_graph));
       GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph()), node));
-      GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
+      GELOGI("AscBackendPostProcessor: End to run the process(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
       GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
       BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {
-      GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+      GELOGI("FusedAscbackend node %s(%s) start to run the process(%s).", node->GetName().c_str(),
+             node->GetType().c_str(), proc_name.c_str());
       GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
       const auto attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
@@ -148,7 +150,7 @@ inline Status DelNode(const AscGraph &asc_graph, const NodePtr &node) {
   }
 
   // 删除del node和边
-  GELOGD("Remove node %s %s from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
+  GELOGD("Remove node %s(%s) from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
          asc_graph.GetName().c_str());
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(AscGraphUtils::GetComputeGraph(asc_graph), node),
                           "[Remove][JustNode] failed, graph:%s, node:%s.", asc_graph.GetName().c_str(),
@@ -166,7 +168,7 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
     GE_ASSERT_NOTNULL(output_tensor_desc);
     if (output_tensor_desc->GetDataType() == s_dtype) {
       output_tensor_desc->SetDataType(d_dtype);
-      GELOGI("node %s %s output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
+      GELOGI("node %s(%s) output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
              node->GetType().c_str(), i, TypeUtils::DataTypeToSerialString(s_dtype).c_str(),
              TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
     }
@@ -344,7 +346,7 @@ inline Status GetGatherAxis(const NodePtr &node, int64_t &axis) {
   auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(gather_ir_attr);
   if (ge::GRAPH_SUCCESS == (gather_ir_attr->GetAxis(axis))) {
-    GELOGI("get gather axis index from node(%s %s) is %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(),
+    GELOGI("get gather axis index from node %s(%s) is %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(),
            axis);
   } else {
     GELOGW("get gather axis index from node(%s %s) is null.", node->GetName().c_str(), node->GetType().c_str());
@@ -360,7 +362,7 @@ inline Status SetGatherAxis(const NodePtr &node, const int64_t &axis) {
   auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(gather_ir_attr);
   if (ge::GRAPH_SUCCESS == (gather_ir_attr->SetAxis(axis))) {
-    GELOGI("set gather axis index to node(%s %s) %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(), axis);
+    GELOGI("set gather axis index to node %s(%s) %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(), axis);
   } else {
     GELOGW("set gather axis index to node(%s %s) null.", node->GetName().c_str(), node->GetType().c_str());
   }

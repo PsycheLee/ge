@@ -464,7 +464,8 @@ Status AscBackendTorchFusionDecider::UnifySubgraphAxis(const NodePtr &node1, con
 bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, const NodePtr &node2) {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
-  GELOGI("AscBackendGraphFuse:can fuse check, node: %s(%s) and node %s(%s).", node1->GetNamePtr(),
+  static std::set<std::string> dumped_nodes;  // 存放已经dump过的node，如果node已经dump过了，就不再重复dump这个node的图
+  GELOGI("AscBackendGraphFuse:can fuse check, node: %s(%s) and node: %s(%s).", node1->GetNamePtr(),
          node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
 
   if (BackendUtils::IsCanFuseBlackList(node1) || BackendUtils::IsCanFuseBlackList(node2)) {
@@ -483,10 +484,17 @@ bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, con
     }
   }
 
-  GELOGD("dump node:%s(%s) asc subgraph info:", node1->GetNamePtr(), node1->GetType().c_str());
-  BackendUtils::DumpAscGraph(node1);
-  GELOGD("dump node:%s(%s) asc subgraph info:", node2->GetNamePtr(), node2->GetType().c_str());
-  BackendUtils::DumpAscGraph(node2);
+  if (dumped_nodes.find(node1->GetName()) == dumped_nodes.end()) {
+    GELOGD("dump node:%s(%s) asc subgraph info:", node1->GetNamePtr(), node1->GetType().c_str());
+    BackendUtils::DumpAscGraph(node1);
+    dumped_nodes.insert(node1->GetName());
+  }
+
+  if (dumped_nodes.find(node2->GetName()) == dumped_nodes.end()) {
+    GELOGD("dump node:%s(%s) asc subgraph info:", node2->GetNamePtr(), node2->GetType().c_str());
+    BackendUtils::DumpAscGraph(node2);
+    dumped_nodes.insert(node2->GetName());
+  }
 
   if (!BackendUtils::CanMergeLoopByStrategy(node1, node2)) {
     GELOGI("AscBackendGraphFuse: check AscBackend graph fuse, node: %s(%s) and node %s(%s) can't loop merge.",
@@ -507,8 +515,8 @@ bool AscBackendTorchFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &
     return false;
   }
   // 尝试做轴映射，映射成功需要刷新ascgraph，如果无法映射融合失败
-  NodeFuseInfo node_fuse_info;
-  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2, false));
+  NodeFuseInfo node_fuse_info(false);
+  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
   AxisMapInfo map_info;
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, map_info) != SUCCESS) {
     GELOGD("node %s(%s) and node %s(%s) can't unify subgraph axis, can fuse false.", node1->GetNamePtr(),

@@ -23,7 +23,7 @@ inline Status InsertBroadcastBeforeNode(AscGraph &asc_graph, const NodePtr &node
                                         const std::pair<int32_t, ViewOpAttrInfo> &input_index_to_view_info) {
   const auto &broadcast_info = input_index_to_view_info.second.broadcast_info;
   auto input_index = input_index_to_view_info.first;
-  GELOGI("node %s %s need to add broadcast node before input(%d) with axis id(%s) in graph %s.",
+  GELOGI("node %s(%s) need to add broadcast node before input(%d) with axis id(%s) in graph %s.",
          node->GetName().c_str(), node->GetType().c_str(), input_index,
          AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
 

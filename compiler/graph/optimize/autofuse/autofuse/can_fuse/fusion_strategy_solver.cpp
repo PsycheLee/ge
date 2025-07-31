@@ -462,7 +462,9 @@ Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGr
     }
 
     if (WillFusionCreateCycle(cycle_detector, fused_node1, fused_node2)) {
-      GELOGI("cannot fuse %s with %s: will create cycle.", fused_node1->GetNamePtr(), fused_node2->GetNamePtr());
+      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [it will create cycle after fuse].",
+             fused_node1->GetNamePtr(), fused_node1->GetOrgNode()->GetType().c_str(), fused_node2->GetNamePtr(),
+             fused_node2->GetOrgNode()->GetType().c_str());
       continue;
     }
 
@@ -584,7 +586,9 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
 
   // 融合后节省的内存读写大小为0不做融合
   if (ScoreFusion::ScoreFusionMemory(*node1, *node2) == kSymbolZero) {
-    GELOGI("cannot fuse %s with %s: no shared data.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 have no shared data].",
+           node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
+           node2->GetOrgNode()->GetType().c_str());
     can_not_fuse_nodes.insert({node1.get(), node2.get()});
     return false;
   }
@@ -599,7 +603,9 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
   } else {
     // 横向融合导致内存峰值增加的不做融合
     if (CanFusionIncreasePeakMemory(node1, node2)) {
-      GELOGI("cannot fuse %s with %s: will increase peak memory", node1->GetNamePtr(), node2->GetNamePtr());
+      GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [it will increase peak memory after fuse].",
+             node1->GetNamePtr(), node1->GetOrgNode()->GetType().c_str(), node2->GetNamePtr(),
+             node2->GetOrgNode()->GetType().c_str());
       return false;
     }
     if (!GetBackEnd(graph)->CanFuseHorizontal(node1->GetOrgNode(), node2->GetOrgNode())) {

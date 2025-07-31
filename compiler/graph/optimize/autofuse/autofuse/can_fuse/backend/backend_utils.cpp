@@ -167,7 +167,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
   NodePtr finded_node = nullptr;
   GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, finded_node));
   if (finded_node != nullptr) {
-    GELOGD("data node %s(%s) and load node %s(%s) is view op, have broadcast op.", data_node->GetNamePtr(),
+    GELOGD("data node %s(%s) and load node %s(%s) are view op, have broadcast op.", data_node->GetNamePtr(),
            data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
     return false;
   }
@@ -182,7 +182,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node,
     return false;
   }
 
-  GELOGD("data node %s(%s) and load node %s(%s) is simplest op, no view.", data_node->GetNamePtr(),
+  GELOGD("data node %s(%s) and load node %s(%s) are simplest op, no view.", data_node->GetNamePtr(),
          data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
   return true;
 }
@@ -1034,7 +1034,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
     if (IsSimplestLoad(node1, pre_load_node, pre_data_node, attr_infos)) {
       // 如果前序的load是不包含view操作，直接更新data output tensor
       GELOGD(
-          "data node: %s(%s) is view , pre graph not reduction, and pre data node: %s(%s) is no view, transfer "
+          "data node: %s(%s) is view, pre graph not reduction, and pre data node: %s(%s) is no view, transfer "
           "data output tensor to pre data node.",
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());
@@ -1043,7 +1043,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
     } else {
       // 如果前序load包含view操作，需要先反推出view具体操作，然后应用到当前data上
       GELOGD(
-          "data node: %s(%s) is view , pre graph not reduction, and pre data node: %s(%s) is view, "
+          "data node: %s(%s) is view, pre graph not reduction, and pre data node: %s(%s) is view, "
           "back step cur view and apply pre view.",
           data_node->GetNamePtr(), data_node->GetType().c_str(), pre_data_node->GetNamePtr(),
           pre_data_node->GetType().c_str());

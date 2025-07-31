@@ -46,7 +46,7 @@ inline Status GetTransposeInfos(
     }
     if (!transpose_info.empty()) {
       fallback_node_to_transpose_info.emplace(node, transpose_info);
-      GELOGI("node %s %s need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
+      GELOGI("node %s(%s) need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
              node->GetType().c_str(), AutofuseUtils::VectorPairToStr(transpose_info).c_str(),
              asc_graph.GetName().c_str());
       swap_count_tal += 1;  // 后端需要把多个轴变化的transpose用一个transpose来表示，此处一个transpose_info统计一次
@@ -130,13 +130,13 @@ inline Status UpdateOneNodeTensorInfo(const NodePtr &node, std::vector<std::pair
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
 
-    GELOGI("node %s %s before apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) before apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
     GE_ASSERT_SUCCESS(
         ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, true, transpose_info));
-    GELOGI("node %s %s after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -172,14 +172,14 @@ inline Status UpdateTensorInfoAfterInsertTranspose(const NodePtr &node,
     GE_ASSERT_NOTNULL(output_tensor_desc);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
-    GELOGI("node %s %s before apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) before apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
     GE_ASSERT_SUCCESS(
         ApplySwapTensorInfo(tensor_attr->axis, tensor_attr->repeats, tensor_attr->strides, false, transpose_info));
     updated_tensor_info_nodes.insert(node);
-    GELOGI("node %s %s after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) after apply swap tensor info axis %s repeats %s strides %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -242,7 +242,7 @@ inline Status CheckAllInputsHaveTranspose(
     GE_ASSERT_SUCCESS(BackendUtils::FindPrefaceLoadNodes(peer_out_anchor, load_nodes));
     if (load_nodes.empty()) {
       is_all_transpose_load = false;
-      GELOGI("peer out node %s %s has no peer out loads: graph %s node %s %s .",
+      GELOGI("peer out node %s(%s) has no peer out loads: graph %s node %s(%s).",
              peer_out_node->GetName().c_str(), peer_out_node->GetType().c_str(), asc_graph.GetName().c_str(),
              node->GetName().c_str(), node->GetType().c_str());
     }
@@ -250,7 +250,7 @@ inline Status CheckAllInputsHaveTranspose(
       auto it = fallback_node_to_transpose_info.find(load_node);
       if (it == fallback_node_to_transpose_info.end()) {
         is_all_transpose_load = false;
-        GELOGI("peer out node %s %s has no transpose peer out loads: graph %s node %s %s .",
+        GELOGI("peer out node %s(%s) has no transpose peer out loads: graph %s node %s(%s).",
                peer_out_node->GetName().c_str(), peer_out_node->GetType().c_str(), asc_graph.GetName().c_str(),
                node->GetName().c_str(), node->GetType().c_str());
         break;
@@ -355,7 +355,7 @@ inline Status FindAndInsertTranspose(
       }
     } else if (node->GetType() == kStoreType) {
       // 2、此输入有store带transpose，则对消不插入transpose
-      GELOGI("graph %s has transpose(%s) before node %s %s, don't backward.", asc_graph.GetName().c_str(),
+      GELOGI("graph %s has transpose(%s) before node %s(%s), don't backward.", asc_graph.GetName().c_str(),
              AutofuseUtils::VectorPairToStr(transpose_info).c_str(), node->GetName().c_str(), node->GetType().c_str());
       // 2.1、把当前节点前面的节点都（data、load、cast、scalar、store除外）递归，重新刷轴
       GE_ASSERT_SUCCESS(UpdatePreOutNodeTensorInfo(node, transpose_info, updated_tensor_info_nodes, false));
@@ -382,7 +382,7 @@ inline Status TransposeBackwardPro(
   std::unordered_set<NodePtr> found_nodes;
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (node->GetType() == kStoreType) {
-      GELOGI("graph %s node %s %s start to do transpose backward process.", asc_graph.GetName().c_str(),
+      GELOGI("graph %s node %s(%s) start to do transpose backward process.", asc_graph.GetName().c_str(),
              node->GetName().c_str(), node->GetType().c_str());
       GE_ASSERT_SUCCESS(FindAndInsertTranspose(asc_graph, node, fallback_node_to_transpose_info,
                                                updated_tensor_info_nodes, found_nodes));

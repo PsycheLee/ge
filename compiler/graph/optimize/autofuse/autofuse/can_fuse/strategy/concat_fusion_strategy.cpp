@@ -21,7 +21,10 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr = BackendUtils::GetAscGraphOutputAttr(node1, node2);
   if ((attr != nullptr) && (attr->GetFuseType() == loop::FuseType::kConcat)) {
     if (BackendUtils::IsVertical(node1, node2)) {
-      GELOGI("node1 %s(Concat) and node2 %s(*) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+      GELOGI(
+          "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are vertical fuse, and node1 "
+          "is Concat type, concat can not fuse backward].", node1->GetNamePtr(), node1->GetType().c_str(),
+          node2->GetNamePtr(), node2->GetType().c_str());
       return false;
     }
   }
@@ -32,13 +35,19 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   if (BackendUtils::IsVertical(node1, node2) && !attr2->HasFuseType(loop::FuseType::kConcat)) {
-    GELOGI("node1 %s(*) and node2 %s(not Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are vertical fuse, and node1 "
+        "is Concat type, concat can not fuse backward].", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
   // 3.concat不能和reduce融，不区分垂直融合还是水平融合
   if (attr2->HasFuseType(loop::FuseType::kConcat) && attr1->HasFuseType(loop::FuseType::kReduction)){
-    GELOGI("node1 %s(Reduction) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Concat can not fuse with Reduce, regardless of "
+        "whether it is vertical fuse or horizontal fuse].", node1->GetNamePtr(), node1->GetType().c_str(),
+        node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
@@ -49,7 +58,10 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 
   // 4.concat不能和concat融合，不区分垂直融合还是水平融合
   if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kConcat)){
-    GELOGI("node1 %s(Concat) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 are both Concat type, Concat can "
+        "not fuse with Concat, regardless of whether it is vertical fuse or horizontal fuse].", node1->GetNamePtr(),
+        node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
@@ -63,13 +75,17 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr2);
   if (attr1->HasFuseType(loop::FuseType::kConcat) && graph_attr1->axis.size() < graph_attr2->axis.size()) {
-    GELOGI("node1 %s(Concat) sched axis size(%zu) less than node2 %s(*) sched axis size(%zu), can not fuse.",
-           node1->GetName().c_str(), graph_attr1->axis.size(), node2->GetName().c_str(), graph_attr2->axis.size());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 sched axis size(%zu) less than node2 sched "
+        "axis size(%zu)].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }
   if (attr2->HasFuseType(loop::FuseType::kConcat) && graph_attr2->axis.size() < graph_attr1->axis.size()) {
-    GELOGI("node1 %s(*) sched axis size(%zu) more than node2 %s(Concat) sched axis size(%zu), can not fuse.",
-           node1->GetName().c_str(), graph_attr1->axis.size(), node2->GetName().c_str(), graph_attr2->axis.size());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 sched axis size(%zu) more than node2 sched "
+        "axis size(%zu)].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str(), graph_attr1->axis.size(), graph_attr2->axis.size());
     return false;
   }
   return true;

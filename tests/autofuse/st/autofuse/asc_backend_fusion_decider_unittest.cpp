@@ -20,6 +20,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "can_fuse/backend/backend_utils.h"
 
 namespace ge {
 class AscBackendFusionDeciderTest : public testing::Test {
@@ -3679,4 +3680,143 @@ TEST_F(AscBackendFusionDeciderTest, TestIsAllInputSimplestLoad_FusedAscBackend) 
   // auto subgraph_input_nodes = fused_graph->GetInputNodes();
   ASSERT_EQ(BackendUtils::IsNodeAllInputsAreSimplestLoad(node_fused), SUCCESS);
 }
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Node_Get_Subgraph_Failed) {
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                  .OutNames({"y"}).Build("Data");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto c = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("C");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(c)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput2", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("C");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("D");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseHorizontal(node1, node2), false);
+  ASSERT_EQ(decider.CanFuseHorizontal(node2, node1), false);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Node_Get_Ascgraph_Axis_Group_Failed1) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(3).OutCnt(1).OutNames({"y"})
+                    .Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(concat)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(b)->EDGE(0, 2)->NODE(concat));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("A");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("Concat");
+  ASSERT_NE(node2, nullptr);
+  const auto node3 = graph->FindNode("B");
+  ASSERT_NE(node3, nullptr);
+
+  AscBackendFusionDecider decider;
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+  auto attr = BackendUtils::GetNodeAutoFuseAttr(fused_node);
+  ASSERT_NE(attr, nullptr);
+  GetInterAttrs(attr).axis_group = optimize::autoschedule::AxisGroup();
+  ASSERT_EQ(decider.CanFuseHorizontal(node3, fused_node), false);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Update_Subgraph_Output_Attr_Failed1) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto test = OP_CFG(kFusedAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+                  .Build("test_op");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(test)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("test_op");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("A");
+  ASSERT_NE(node2, nullptr);
+
+  auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
+  ASSERT_NE(attr, nullptr);
+  GetInterAttrs(attr).axis_group = optimize::autoschedule::AxisGroup();
+  ge::AscGraph add_graph(node1->GetName().c_str());
+  auto asc_graph = CreatAddAscGraph(add_graph);
+  auto compute_graph = AscGraphUtils::GetComputeGraph(*asc_graph);
+  attr->SetFuseComputeGraph(compute_graph);
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseHorizontal(node1, node2), false);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Update_Subgraph_Output_Attr_Failed2) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto test = OP_CFG(kFusedAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+                  .Build("test_op");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(test)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("test_op");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("A");
+  ASSERT_NE(node2, nullptr);
+
+  auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
+  ASSERT_NE(attr, nullptr);
+  GetInterAttrs(attr).axis_group = optimize::autoschedule::AxisGroup();
+  ge::AscGraph add_graph(node1->GetName().c_str());
+  auto asc_graph = CreatAddAscGraph(add_graph);
+  auto compute_graph = AscGraphUtils::GetComputeGraph(*asc_graph);
+  attr->SetFuseComputeGraph(compute_graph);
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseHorizontal(node2, node1), false);
+}
+
 }  // namespace ge

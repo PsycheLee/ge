@@ -27,8 +27,10 @@ bool TransposeFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2
   if ((attr1->GetAllFuseType() == supported_type) && attr2->HasFuseType(loop::FuseType::kTranspose)) {
     return true;
   }
-  GELOGD("node1 %s and node2 %s can not fuse, one node is Transpose but another node is not Pointwise", node1->GetName().c_str(),
-         node2->GetName().c_str());
+  GELOGI(
+      "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [one node is Transpose and another node is not "
+      "Pointwise, Transpose can only fuse with Pointwise].", node1->GetName().c_str(), node1->GetType().c_str(),
+      node2->GetName().c_str(), node2->GetType().c_str());
   return false;
 }
 REGISTER_FUSION_STRATEGY(TransposeFusionStrategy, loop::FuseType::kTranspose);

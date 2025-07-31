@@ -14,17 +14,32 @@
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 
+#define GELOGD_IF(condition, fmt, ...)                                                                             \
+  do {                                                                                                             \
+    if (condition) {                                                                                               \
+      dlog_debug(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GeLog::GetTid(), __FUNCTION__, ##__VA_ARGS__);             \
+    }                                                                                                              \
+  } while (false)
+
+#define GELOGI_IF(condition, fmt, ...)                                                                             \
+  do {                                                                                                             \
+    if (condition) {                                                                                               \
+      dlog_info(GE_MODULE_NAME, "%" PRIu64 " %s:" fmt, GeLog::GetTid(), __FUNCTION__, ##__VA_ARGS__);              \
+    }                                                                                                              \
+  } while (false)
+
 namespace ge {
 struct NodeFuseInfo {
-  NodeFuseInfo()
+  explicit NodeFuseInfo(bool open_log = true)
       : node1_in_data_size_(0U),
         node2_in_data_size_(0U),
         node1_out_data_size_(0U),
         node2_out_data_size_(0U),
         node1_out_node_size_(0U),
-        node2_out_node_size_(0U) {}
+        node2_out_node_size_(0U),
+        open_log_(open_log) {}
 
-  Status UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2, bool print_node_fuse_info_log = true);
+  Status UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2);
   const std::vector<int32_t> &GetNode1InputMap() const {
     return node1_input_map_;
   }
@@ -232,6 +247,7 @@ struct NodeFuseInfo {
   std::vector<std::pair<ge::NodePtr, int32_t>> node1_pre_nodes_;
   std::vector<std::pair<ge::NodePtr, int32_t>> node2_pre_nodes_;
   bool has_slice_vertical_{false};  // slice节点需要判断初始状态是否同时可以水平融合和垂直融合
+  bool open_log_;  // 是否打印轴映射日志，true表示打印，false表示不打印
 };
 
 class AscGraphAxisMapping {
@@ -243,7 +259,7 @@ class AscGraphAxisMapping {
     std::vector<ge::Expression> graph_size;
   };
 
-  AscGraphAxisMapping() {}
+  explicit AscGraphAxisMapping(bool open_log = true): open_log_(open_log) {}
 
   /**
    * 该函数用于创建两个节点之间的子图轴映射信息。它首先更新节点的融合信息，
@@ -282,6 +298,10 @@ class AscGraphAxisMapping {
    * @return 返回 SUCCESS 表示成功调整轴映射信息
    */
   Status FlashContinueAxisId();
+
+  bool IsOpenLog() const {
+    return open_log_;
+  }
 
  private:
   /**
@@ -532,6 +552,7 @@ class AscGraphAxisMapping {
   AxisPairSet node1_map_;
   AxisPairSet node2_map_;
   bool pre_node_is_reduction_{false};
+  bool open_log_;  // 是否打印轴映射日志，true表示打印，false表示不打印
 };
 }  // namespace ge
 

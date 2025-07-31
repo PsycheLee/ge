@@ -33,7 +33,7 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
     const auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(sym_attr);
     std::vector<Expression> output_dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
-    GE_ASSERT_TRUE(output_dims.size() > 0, "node [%s] output end dim is 0.", node1->GetName().c_str());
+    GE_ASSERT_TRUE(!output_dims.empty(), "node [%s] output end dim is 0.", node1->GetName().c_str());
     auto index = output_dims.size() - 1;
     GELOGI("slice op output end dim is %s.", output_dims[index].Serialize().get());
     if (output_dims[index] == Symbol(1)) {
@@ -56,7 +56,7 @@ bool SliceSplitFusionStrategy::CanNotMergeSlice(const NodePtr &node1, const Node
              node2->GetType().c_str(), subgraph_link.second);
       return true;
     }
-    for (const auto attr_info : attr_infos) {
+    for (const auto &attr_info : attr_infos) {
       if (attr_info.slice_info.two_slice_node_flag) {
         GELOGD("node %s(%s) input index(%d) is slice/split, can not fuse.", node2->GetName().c_str(),
                node2->GetType().c_str(), subgraph_link.second);

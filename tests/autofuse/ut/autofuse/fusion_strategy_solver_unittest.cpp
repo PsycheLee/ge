@@ -1088,18 +1088,20 @@ TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
     }
   };
 
-  auto a = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("A");
-  auto b = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"}).OutNames({"y"})
-      .Build("B");
-  auto c = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"}).OutNames({"y"})
-      .Build("C");
-  auto d = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"}).OutNames({"y"})
-      .Build("D");
-  auto e = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"}).OutNames({"y"})
-      .Build("E");
-  auto h = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(4).OutCnt(1).InNames({"x"}).OutNames({"y"})
-      .Build("H");
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(3).InNames({"x"})
+                  .OutNames({"y"}).Build("data");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("C");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("D");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E");
+  auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(4).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("H");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE(h)->NODE("NetOutput", kNetOutputType));
@@ -1114,10 +1116,12 @@ TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
   auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new MockFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 2U;
+  int64_t old_max_proximity = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_proximity;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_proximity = 2U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size, post_nodes_size);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_proximity = old_max_proximity;
 }
 
 TEST_F(UtestFusionStrategySolver, Fuse_fail) {
@@ -2526,7 +2530,7 @@ TEST_F(UtestFusionStrategySolver, Concat_Can_Not_Fuse_By_Different_Sched_Info_Bo
   EXPECT_NE(node2, nullptr);
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
-  EXPECT_EQ(node_fuse_info.UpdateNodeFuseInfo(node1, node2, false), SUCCESS);
+  EXPECT_EQ(node_fuse_info.UpdateNodeFuseInfo(node1, node2), SUCCESS);
   EXPECT_EQ(BackendUtils::CheckSameSchedAxis(node1, node2, graph_axis_map.GetNode1AxisMap(),
                                              graph_axis_map.GetNode2AxisMap(), node_fuse_info), false);
 }
@@ -2556,6 +2560,79 @@ TEST_F(UtestFusionStrategySolver, Node_PeerIn_Anchor_Has_No_PeerOut_Anchor_Link)
   const auto node2 = graph->FindNode("G2");
   EXPECT_NE(node2, nullptr);
   EXPECT_EQ(BackendUtils::IsHorizontal(node1, node2), true);
+}
+
+// 两个节点没有共用的内存不能融合
+TEST_F(UtestFusionStrategySolver, Can_Not_Fuse_By_No_Shared_Data) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto reduce = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Reduce");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(reduce)->NODE(a));
+    CHAIN(NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto attr = GetOrCreateAutoFuseAttrs(graph);
+  GetInterAttrs(attr).possible_fusion_nodes.insert(std::make_pair(graph->FindNode("Reduce"), graph->FindNode("B")));
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+}
+
+// Concat融合场景--调度轴个数不同不能融合Case
+TEST_F(UtestFusionStrategySolver, Can_Not_Fuse_By_Sched_Axis_Size_Not_Equal) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("BroadcastWith6Axis1");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("C");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("BroadcastWith6Axis2");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(c));
+    CHAIN(NODE(a)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(a)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(c)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(c)->EDGE(0, 0)->NODE(e));
+    CHAIN(NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(e)->EDGE(0, 2)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  // A，C，Concat融合在一起
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
+
+  // 预期A，C，Concat融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("A");
+  expect_nodes[0].insert("C");
+  expect_nodes[0].insert("Concat");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
 }
 
 } // namespace ge

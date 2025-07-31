@@ -16,8 +16,10 @@ namespace ge {
 bool ReduceFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   // reduce不支持水平融合
   if (BackendUtils::IsHorizontal(node1, node2)) {
-    GELOGD("node1 %s(%s) and node2 %s(%s) have horizontal link, and one node is reduce, can not fuse.",
-           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GELOGI(
+        "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 and node2 have horizontal link, and one "
+        "node is Reduce].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+        node2->GetType().c_str());
     return false;
   }
   return true;

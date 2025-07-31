@@ -164,9 +164,9 @@ inline Status UpdateBroadcastNodeAttrs(const NodePtr &b_node, const std::vector<
 
   UpdateStrides(repeat_old, current_broadcast_strides, axis_index);
 
-  GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s.", b_node->GetName().c_str(), b_node->GetType().c_str(),
-         AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(),
-         AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
+  GELOGI("add node %s(%s) out tensor axis:%s repeats:%s stride:%s.", b_node->GetName().c_str(),
+         b_node->GetType().c_str(), AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(),
+         AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(), AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
   return SUCCESS;
 }
 
@@ -177,7 +177,7 @@ inline Status UpdateBroadcastNodeSchedInfo(const NodePtr &b_node, const std::vec
   GE_ASSERT_NOTNULL(b_node_attr);
   b_node_attr->sched.axis = axis;
 
-  GELOGI("set node %s %s sched axis is %s.", b_node->GetName().c_str(), b_node->GetType().c_str(),
+  GELOGI("set node %s(%s) sched axis is %s.", b_node->GetName().c_str(), b_node->GetType().c_str(),
          AutofuseUtils::VectorToStr(b_node_attr->sched.axis).c_str());
   return SUCCESS;
 }
@@ -187,7 +187,7 @@ inline Status UpdateNodeTopoInfo(const NodePtr &new_node, int64_t topo_id) {
   GE_ASSERT_NOTNULL(new_opdesc);
   new_opdesc->SetId(topo_id);
 
-  GELOGI("set node %s %s topo_id is %ld.", new_node->GetName().c_str(), new_node->GetType().c_str(),
+  GELOGI("set node %s(%s) topo_id is %ld.", new_node->GetName().c_str(), new_node->GetType().c_str(),
          new_opdesc->GetId());
   return SUCCESS;
 }
@@ -233,12 +233,12 @@ inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_nod
                                     ViewOpAttrInfo &attr_info) {
   auto &broadcast_info = attr_info.broadcast_info;
   if (broadcast_info.empty()) {
-    GELOGI("node %s %s don't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
+    GELOGI("node %s(%s) don't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
            load_node->GetType().c_str(), asc_graph.GetName().c_str());
     return SUCCESS;
   }
 
-  GELOGI("node %s %s need to add broadcast node with axis id %s in graph %s.", load_node->GetName().c_str(),
+  GELOGI("node %s(%s) need to add broadcast node with axis id %s in graph %s.", load_node->GetName().c_str(),
          load_node->GetType().c_str(), AutofuseUtils::VectorToStr(broadcast_info).c_str(), asc_graph.GetName().c_str());
 
   const auto load_node_opdesc = load_node->GetOpDesc();
@@ -312,7 +312,7 @@ inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &cu
   // canfuse需要调用插transpose,需要更新后的连续stride,则调用补轴流程刷新srides
   GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(t_node, t_o_attr->axis, t_o_attr->repeats, t_o_attr));
 
-  GELOGI("add node %s %s sched_axis:%s, out tensor axis:%s repeats:%s stride:%s.", t_node->GetName().c_str(),
+  GELOGI("add node %s(%s) sched_axis:%s, out tensor axis:%s repeats:%s stride:%s.", t_node->GetName().c_str(),
          t_node->GetType().c_str(), AutofuseUtils::VectorToStr(t_node_attr->sched.axis).c_str(),
          AutofuseUtils::VectorToStr(t_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(t_o_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(t_o_attr->strides).c_str());
@@ -323,7 +323,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
                                     ViewOpAttrInfo &attr_info) {
   auto &transpose_info = attr_info.transpose_info;
   if (transpose_info.empty()) {
-    GELOGI("node %s %s don't need to add transpose node in graph %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) don't need to add transpose node in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), asc_graph.GetName().c_str());
     return SUCCESS;
   }
@@ -331,7 +331,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_nod
   if (data_node != nullptr) {
     GE_ASSERT_SUCCESS(UpdateDataAndLoadNodeOutput(data_node, node, transpose_info));
   }
-  GELOGI("node %s %s need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
+  GELOGI("node %s(%s) need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorPairToStr(transpose_info).c_str(), asc_graph.GetName().c_str());
 
   const auto node_opdesc = node->GetOpDesc();

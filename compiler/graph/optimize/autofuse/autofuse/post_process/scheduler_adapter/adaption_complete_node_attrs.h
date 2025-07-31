@@ -31,7 +31,7 @@ inline Status UpdateStridesByReapeats(const std::vector<ge::Expression> &repeats
 
 inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tensor_attr,
                                        const std::vector<int64_t> &axis, const std::vector<Expression> &repeats) {
-  GELOGD("before complete attrs: node %s %s, axis size is 0.", node->GetName().c_str(), node->GetType().c_str());
+  GELOGD("before complete attrs: node %s(%s), axis size is 0.", node->GetName().c_str(), node->GetType().c_str());
   std::vector<NodePtr> peer_out_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(node, peer_out_nodes));
   GE_ASSERT_TRUE(!peer_out_nodes.empty());
@@ -60,7 +60,7 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
     tensor_attr->repeats = peer_output_attr->repeats;
     tensor_attr->strides = peer_output_attr->strides;
   }
-  GELOGD("after complete attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+  GELOGD("after complete attrs: node %s(%s) ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -69,7 +69,7 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
 
 inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector<int64_t> &axis,
                                           const std::vector<Expression> &repeats, AscTensorAttr *tensor_attr) {
-  GELOGD("before update attrs: node %s %s, axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+  GELOGD("before update attrs: node %s(%s), axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -95,7 +95,7 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
   }
   // slice 的 stride 不连续,不能刷strides
   if ((node->GetType() == kLoadType) || (node->GetType() == kGatherType)) {
-    GELOGD("after update attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+    GELOGD("after update attrs: node %s(%s), axis:%s, repeats:%s, stride:%s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -111,7 +111,7 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
   for (const auto i : axis_idx_to_complete) {
     tensor_attr->strides[i] = kSymbolZero;
   }
-  GELOGD("after update attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+  GELOGD("after update attrs: node %s(%s), axis:%s, repeats:%s, stride:%s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
@@ -161,12 +161,12 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     // torch data 没有任何轴或者node属性信息，直接跳过
     if (IsTorchDataType(node)) {
-      GELOGI("torch node %s %s not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
+      GELOGI("torch node %s(%s) not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
     if (IsGatherData(node)) {
     // data 节点后接 gather，不走标准补轴，直接跳过,在无效轴删除前刷新一把
-      GELOGI("gather node %s %s not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
+      GELOGI("gather node %s(%s) not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
     } else if (BackendUtils::IsOutputNode(node)) {
     // output是由sched axis的，但是没有tensor轴，所以得把sched axis刷成output前一个节点的sched axis，不刷新tensor轴
       NodePtr peer_out_node;
@@ -184,11 +184,11 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
     GE_ASSERT_NOTNULL(op_desc);
     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(node_attr);
-    GELOGI("node %s %s before complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) before complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
            AutofuseUtils::VectorToStr(graph_attr.axis).c_str(), asc_graph.GetName().c_str());
     node_attr->sched.axis = graph_attr.axis;
-    GELOGI("node %s %s after complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
+    GELOGI("node %s(%s) after complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
            AutofuseUtils::VectorToStr(graph_attr.axis).c_str(), asc_graph.GetName().c_str());
   }
@@ -217,7 +217,7 @@ inline Status UpdateInvalidIndices(const NodePtr &node, std::vector<int64_t> &gr
       if (tensor_attr->repeats[idx] == kSymbolOne && tensor_attr->strides[idx] == kSymbolZero) {
         ++it;
       } else {
-        GELOGI("node %s %s output(%u), axis idx %" PRId64 " is valid, del idx from graph invalid axis indices.",
+        GELOGI("node %s(%s) output(%u), axis idx %" PRId64 " is valid, del idx from graph invalid axis indices.",
                node->GetName().c_str(), node->GetType().c_str(), i, idx);
         // 有node的输出tensor的repeat和stride不为1和0，说明该轴是有效的，从graph_invalid_axis_id中删除
         it = graph_invalid_axis_id.erase(it);
@@ -314,7 +314,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
     // 删除 node_attr->sched.axis 中的 axis_id
     auto sched_axis_it = std::find(node_attr->sched.axis.begin(), node_attr->sched.axis.end(), axis_id);
     GE_ASSERT_TRUE(sched_axis_it != node_attr->sched.axis.end());
-    GELOGD("node %s %s sched_axis id %ld is del.", node->GetName().c_str(), node->GetType().c_str(), axis_id);
+    GELOGD("node %s(%s) sched_axis id %ld is del.", node->GetName().c_str(), node->GetType().c_str(), axis_id);
     node_attr->sched.axis.erase(sched_axis_it);  // 直接通过迭代器删除
     if ((BackendUtils::IsOutputNode(node)) || IsGatherData(node)) {
       continue;
@@ -331,7 +331,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
       }
       // 每一次删除使用的idx都是当前循环里查找出来的，所以不会删除错误
       auto axis_idx = static_cast<int64_t>(std::distance(tensor_attr->axis.begin(), axis_it));
-      GELOGD("node %s %s output(%u), axis/repeats/strides on axis id %ld is del.", node->GetName().c_str(),
+      GELOGD("node %s(%s) output(%u), axis/repeats/strides on axis id %ld is del.", node->GetName().c_str(),
              node->GetType().c_str(), i, axis_id);
       tensor_attr->axis.erase(tensor_attr->axis.begin() + axis_idx);
       // kScalarType补轴只补了axis，没补repeats和strides，因此scalar没有repeats和strides，不需要删除，后续考虑给scalar的repeat和stride补1和0
@@ -383,10 +383,10 @@ inline Status UpdateGatherDataAxis(const AscGraph &asc_graph, const NodePtr &nod
   AscTensorAttr *data2_output_attr = nullptr;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_out_nodes[1], data2_output_attr));
   gather_data2_nodes.push_back(peer_out_nodes[1]);
-  GELOGI("node %s %s before update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s(%s) before update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s before update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s(%s) before update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
 
@@ -411,10 +411,10 @@ inline Status UpdateGatherDataAxis(const AscGraph &asc_graph, const NodePtr &nod
       data1_axis.push_back(gather_axis[i]);
     }
   }
-  GELOGI("node %s %s after update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s(%s) after update gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s after update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s(%s) after update gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
   return SUCCESS;
@@ -461,10 +461,10 @@ inline Status RemoveGatherDataInvalidAxis(const AscGraph &asc_graph, const NodeP
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_out_nodes[0], data1_output_attr));
   AscTensorAttr *data2_output_attr = nullptr;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(peer_out_nodes[1], data2_output_attr));
-  GELOGI("node %s %s before remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s(%s) before remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s before remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s(%s) before remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
 
@@ -491,10 +491,10 @@ inline Status RemoveGatherDataInvalidAxis(const AscGraph &asc_graph, const NodeP
       data2_output_attr->strides.erase(data2_output_attr->strides.begin() + axis_idx);
     }
   }
-  GELOGI("node %s %s after remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
+  GELOGI("node %s(%s) after remove gather data1 axis %s in graph %s.", peer_out_nodes[0]->GetName().c_str(),
          peer_out_nodes[0]->GetType().c_str(), AutofuseUtils::VectorToStr(data1_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
-  GELOGI("node %s %s after remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
+  GELOGI("node %s(%s) after remove gather data2 axis %s in graph %s.", peer_out_nodes[1]->GetName().c_str(),
          peer_out_nodes[1]->GetType().c_str(), AutofuseUtils::VectorToStr(data2_output_attr->axis).c_str(),
          asc_graph.GetName().c_str());
   return SUCCESS;

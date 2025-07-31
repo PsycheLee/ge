@@ -23,19 +23,22 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
 
   // 1.gather不能前融合，只处理垂直融合; gather不能和gather融合，不区分垂直融合还是水平融合
   if (attr2->HasFuseType(loop::FuseType::kGather)) {
-    GELOGI("node1 %s(*) --> node2 %s(Gather) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Gather can not fuse forward].",
+           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
   // 2.gather不能和reduce融合
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kReduction)){
-    GELOGI("node1 %s(Gather) --> node2 %s(Reduction) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Gather can not fuse with Reduce].",
+           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
   // 3.gather不能和concat融合
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kConcat)){
-    GELOGI("node1 %s(Gather) --> node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [Gather can not fuse with Concat].",
+           node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
 
@@ -55,12 +58,16 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
       GE_ASSERT_NOTNULL(graph_attr2);
       // node2暂不支持broadcast
       if (graph_attr1->axis.size() != graph_attr2->axis.size()) {
-        GELOGI("node1 %s(Gather) axis size(%d) != node2 %s(Pointwise) axis size(%d), can not fuse.",
-               node1->GetNamePtr(), graph_attr1->axis.size(), node2->GetNamePtr(), graph_attr2->axis.size());
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 axis size(%d) not equal to node2 "
+            "axis size(%d)].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+            node2->GetType().c_str(), graph_attr1->axis.size(), graph_attr2->axis.size());
         return false;
       } else if (!BackendUtils::IsNodeAllInputsAreSimplestLoad(node2)) {
-        GELOGI("node1 %s(Gather) --> node2 %s(Pointwise with Broadcast) can not fuse.", node1->GetNamePtr(),
-               node2->GetNamePtr());
+        GELOGI(
+            "node1 %s(%s) and node2 %s(%s) can not fuse, the reason is [node1 is Gather, node2 is Pointwise and "
+            "node2 input has view op].", node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
+            node2->GetType().c_str());
         return false;
       }
       return true;
