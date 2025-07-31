@@ -78,18 +78,16 @@ Status NPUProcessNodeEngine::BuildGraph(ComputeGraphPtr &compute_graph, PneModel
                     "Failed to build graph, graph = %s",
                     compute_graph->GetName().c_str());
   if (model != nullptr) {
-    auto ge_submodel = std::dynamic_pointer_cast<GeRootModel>(model);
-    GE_CHECK_NOTNULL(ge_submodel);
     std::string logic_dev_id;
     if (AttrUtils::GetStr(compute_graph, ATTR_NAME_LOGIC_DEV_ID, logic_dev_id)) {
-      GE_CHK_STATUS_RET(ge_submodel->SetLogicDeviceId(logic_dev_id), "Failed to set logic device id");
-      GELOGD("submodel = %s, logic device id = %s", ge_submodel->GetModelName().c_str(), logic_dev_id.c_str());
+      GE_CHK_STATUS_RET(model->SetLogicDeviceId(logic_dev_id), "Failed to set logic device id");
+      GELOGD("submodel = %s, logic device id = %s", model->GetModelName().c_str(), logic_dev_id.c_str());
     }
     std::string redundant_logic_dev_id;
     if (AttrUtils::GetStr(compute_graph, ATTR_NAME_REDUNDANT_LOGIC_DEV_ID, redundant_logic_dev_id)) {
-      GE_CHK_STATUS_RET(ge_submodel->SetRedundantLogicDeviceId(redundant_logic_dev_id),
+      GE_CHK_STATUS_RET(model->SetRedundantLogicDeviceId(redundant_logic_dev_id),
         "Failed to set redundant logic device id");
-      GELOGD("submodel = %s, redundant logic device id = %s", ge_submodel->GetModelName().c_str(),
+      GELOGD("submodel = %s, redundant logic device id = %s", model->GetModelName().c_str(),
         redundant_logic_dev_id.c_str());
     }
   }

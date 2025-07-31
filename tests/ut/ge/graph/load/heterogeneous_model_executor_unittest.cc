@@ -207,7 +207,7 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
   }
 
-  GeRootModelPtr default_root_model_;
+  PneModelPtr default_root_model_;
   unique_ptr<HeterogeneousModelExecutor> default_executor_;
 };
 
@@ -311,7 +311,7 @@ TEST_F(HeterogeneousModelExecutorTest, TestBuildTensorDescMappingFailed) {
   auto &model_relation = *default_root_model_->model_relation_;
   std::map<std::string, GeTensorDescPtr> mapping;
 
-  default_executor_->model_relation_ =  default_root_model_->model_relation_;
+  default_executor_->model_relation_ = default_root_model_->model_relation_;
 
   // test input queue size mismatches
   model_relation.submodel_endpoint_infos["subgraph-1"].input_endpoint_names.emplace_back("queue_0");
@@ -511,17 +511,14 @@ TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithPSModel_Success_Embedding
 }
 
 TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithoutInputAndOutput_Success_PSGraph) {
-  default_root_model_ = StubModels::BuildRootModel(StubModels::BuildPsGraphWithoutInputAndOutput());
+  auto flow_model = StubModels::BuildFlowModel(StubModels::BuildPsGraphWithoutInputAndOutput());
+  flow_model->GetSubmodels().begin()->second->SetModelId(666);
   DeployResult deploy_result;
   deploy_result.model_id = 777;
   deploy_result.input_queue_attrs = {};
   deploy_result.output_queue_attrs = {};
   deploy_result.input_model_name = default_root_model_->GetModelName();
   deploy_result.deploy_with_flow = false;
-  auto flow_model = std::make_shared<FlowModel>();
-  flow_model->AddSubModel(default_root_model_);
-  flow_model->submodels_[default_root_model_->GetModelName()]->SetModelType("NPU");
-  flow_model->submodels_[default_root_model_->GetModelName()]->SetModelId(666);
   default_executor_ = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model,
                                                                                             deploy_result));
   default_executor_->SetModelId(666);

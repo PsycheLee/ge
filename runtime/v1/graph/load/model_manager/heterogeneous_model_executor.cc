@@ -29,6 +29,7 @@
 #include "proto/task.pb.h"
 #include "data_flow_info_utils.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 namespace {
@@ -756,7 +757,9 @@ Status HeterogeneousModelExecutor::ExecuteAsync(uint32_t graph_id,
              graph_id, model_id_, submodel_name.c_str());
       const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
       GE_CHECK_NOTNULL(input_submodel);
-      const auto input_root_model = std::dynamic_pointer_cast<GeRootModel>(input_submodel);
+      auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
+      GE_CHECK_NOTNULL(graph_model);
+      const auto input_root_model = graph_model->GetGeRootModel();
       GE_CHECK_NOTNULL(input_root_model);
       std::vector<Tensor> submodel_inputs;
       GE_CHK_STATUS_RET_NOLOG(PrepareSubmodelInputs(inputs, submodel_indices.inputs, submodel_inputs));
@@ -822,7 +825,9 @@ Status HeterogeneousModelExecutor::ExecuteModelWithoutInputAndOutput(const uint3
     if (iter->second->GetModelType() != PNE_ID_NPU) {
       continue;
     }
-    const auto input_root_model = std::dynamic_pointer_cast<GeRootModel>(iter->second);
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(iter->second);
+    GE_CHECK_NOTNULL(graph_model);
+    const auto input_root_model = graph_model->GetGeRootModel();
     GE_CHECK_NOTNULL(input_root_model);
     const std::vector<Tensor> submodel_inputs;
     ret = ExecuteGraphAsync(graph_id, input_root_model, submodel_inputs, submodel_callback);
@@ -1032,7 +1037,9 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
       const auto &submodel_indices = submodel_name_and_indices.second;
       const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
       GE_CHECK_NOTNULL(input_submodel);
-      const auto input_root_model = std::dynamic_pointer_cast<GeRootModel>(input_submodel);
+      auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
+      GE_CHECK_NOTNULL(graph_model);
+      const auto input_root_model = graph_model->GetGeRootModel();
       GE_CHECK_NOTNULL(input_root_model);
       std::vector<GeTensor> submodel_inputs;
       GE_CHK_STATUS_RET_NOLOG(PrepareSubmodelInputs(inputs, submodel_indices.inputs, submodel_inputs));
@@ -1085,7 +1092,9 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
     const auto &submodel_indices = submodel_name_and_indices.second;
     const auto input_submodel = GetSubmodel(flow_model_, submodel_name);
     GE_CHECK_NOTNULL(input_submodel);
-    const auto input_root_model = std::dynamic_pointer_cast<GeRootModel>(input_submodel);
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(input_submodel);
+    GE_CHECK_NOTNULL(graph_model);
+    const auto input_root_model = graph_model->GetGeRootModel();
     GE_CHECK_NOTNULL(input_root_model);
     int32_t device_id = submodel_indices.devicd_id;
     GE_ASSERT_TRUE(device_to_inputs.find(device_id) != device_to_inputs.cend(),
@@ -2752,7 +2761,11 @@ Status HeterogeneousModelExecutor::SynchronizeFlowModel() const {
   std::vector<std::shared_ptr<PneModel>> pne_models;
   ModelUtils::GetGeRootModels(flow_model_, pne_models);
   for (const auto &pne_model : pne_models) {
-    const auto ge_root_model = std::dynamic_pointer_cast<GeRootModel>(pne_model);
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
+    if (graph_model == nullptr) {
+      continue;
+    }
+    const auto ge_root_model = graph_model->GetGeRootModel();
     if (ge_root_model == nullptr) {
       continue;
     }

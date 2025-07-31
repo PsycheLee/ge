@@ -25,6 +25,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "dflow/base/model/flow_model_om_loader.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {
 namespace {
@@ -134,7 +135,7 @@ ComputeGraphPtr FakeComputeGraphWithVar(const string &graph_name) {
   return root_graph;
 }
 
-GeRootModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
+PneModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
   GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
   auto ge_model = MakeShared<ge::GeModel>();
@@ -145,8 +146,9 @@ GeRootModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
   ge_model->SetGraph(graph);
   ge_root_model->SetModelName(name);
   ge_root_model->SetSubgraphInstanceNameToModel(name, ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:1");
-  return ge_root_model;
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:1");
+  return graph_model;
 }
 
 UdfModelPtr BuildUdfModel(const string &name, ComputeGraphPtr graph) {
@@ -688,7 +690,7 @@ TEST_F(FlowModelCacheTest, save_and_load_ge_root_model) {
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_1");
   auto graph = FakeComputeGraph("test_graph_cache");
-  GeRootModelPtr ge_root_model = BuildGeRootModel("test_graph_cache", graph);
+  auto ge_root_model = BuildGeRootModel("test_graph_cache", graph);
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(graph);
   flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
@@ -1282,7 +1284,7 @@ TEST_F(FlowModelCacheTest, save_and_load_sub_flow_model_manual_check) {
   graph->SetExtAttr<std::string>("_graph_info_for_data_flow_cache", "graph_info");
   FlowModelPtr flow_model = BuildFlowModelWithUdf("flow_model1", graph);
   PrepareForCacheConfig(true, true);
-  GE_MAKE_GUARD(recover, [this]() { RemoveCacheConfig(); });
+  GE_MAKE_GUARD(recover, []() { RemoveCacheConfig(); });
   {
     FlowModelCache flow_model_cache;
     auto ret = flow_model_cache.InitSubmodelCache(graph, "./ut_cache_dir", "graph_key");
@@ -1504,12 +1506,13 @@ TEST_F(FlowModelCacheTest, update_model_task_addr) {
   ge_model->SetModelTaskDef(model_task_def);
   ge_root_model->SetModelName("test_model");
   ge_root_model->SetSubgraphInstanceNameToModel("model_name", ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:1");
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model, PNE_ID_NPU);
+  graph_model->SetLogicDeviceId("0:0:1");
 
   SetCacheDirOption("./ut_cache_dir");
   SetGraphKeyOption("graph_key_1");
   FlowModelPtr flow_model = MakeShared<ge::FlowModel>(compute_graph);
-  flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
+  flow_model->AddSubModel(graph_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
   {
     FlowModelCache flow_model_cache;

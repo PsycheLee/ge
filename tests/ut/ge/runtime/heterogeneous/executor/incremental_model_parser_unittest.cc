@@ -23,6 +23,7 @@
 #include "ge/ge_api.h"
 #include "graph/ge_attr_value.h"
 #include "register/op_tiling_info.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 
@@ -49,7 +50,7 @@ class IncrementalModelParserTest : public testing::Test {
 
     auto graph = ToGeGraph(g1);
     auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
-    auto root_model = StubModels::BuildRootModel(compute_graph, false);
+    auto root_model = StubModels::BuildGeRootModel(compute_graph);
     root_model->Initialize(compute_graph);
     auto ge_model = root_model->GetSubgraphInstanceNameToModel().at(compute_graph->GetName());
     TBEKernelStore tbe_kernel_store;
@@ -72,7 +73,8 @@ class IncrementalModelParserTest : public testing::Test {
     add_node->GetOpDescBarePtr()->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
     root_model->host_resource_center_->TakeOverHostResources(compute_graph);
 
-    EXPECT_EQ(FlowModelSender::SerializeModel(root_model, model_buffer_data), SUCCESS);
+    auto graph_model = FlowModelHelper::ToPneModel(root_model);
+    EXPECT_EQ(FlowModelSender::SerializeModel(graph_model, model_buffer_data), SUCCESS);
     add_node->GetOpDescBarePtr()->DelExtAttr(ATTR_NAME_OP_RUN_INFO);
   }
 };

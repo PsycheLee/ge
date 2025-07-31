@@ -11,6 +11,7 @@
 #define INC_FRAMEWORK_PNE_FLOW_MODEL_HELPER_H_
 #include "dflow/inc/data_flow/model/flow_model.h"
 #include "common/ge_common/ge_types.h"
+#include "common/model/ge_root_model.h"
 
 namespace ge {
 class GE_FUNC_VISIBILITY FlowModelHelper {
@@ -27,6 +28,8 @@ class GE_FUNC_VISIBILITY FlowModelHelper {
                                           ge::FlowModelPtr &flow_model);
   static Status LoadFlowModelFromOmFile(const char_t *const model_path, ge::FlowModelPtr &flow_model);
   static Status MergeFlowModels(const std::vector<ge::FlowModelPtr> &flow_models, ge::FlowModelPtr &root_flow_model);
+
+  static PneModelPtr ToPneModel(const GeRootModelPtr &root_model, const std::string &model_type = "");
  private:
   static Status LoadGeRootModelToFlowModel(const ModelData &model, FlowModelPtr &flow_model);
   static Status UpdateSessionGraphId(const ComputeGraphPtr &graph,

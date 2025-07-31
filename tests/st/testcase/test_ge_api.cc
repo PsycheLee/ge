@@ -35,6 +35,7 @@
 #include "array_ops.h"
 #include "common/env_path.h"
 #include "common/share_graph.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 class GeApiTest : public testing::Test {
@@ -1359,7 +1360,9 @@ uint32_t GetModelIdByGraphId(uint32_t graph_id, Session &session) {
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
 
   return ge_root_model->GetModelId();

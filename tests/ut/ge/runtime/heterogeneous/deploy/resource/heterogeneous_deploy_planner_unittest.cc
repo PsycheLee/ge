@@ -431,10 +431,10 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithSeriesModel) {
   ASSERT_EQ(model_relation->submodel_endpoint_infos.find("subgraph-2")->second.output_endpoint_names.size(), 1);
 
   auto model_iter = flow_model->GetSubmodels().begin();
-  auto submodel1 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+  auto submodel1 = model_iter->second;
   submodel1->SetLogicDeviceId("0:0:0,0:0:1");
   ++model_iter;
-  auto submodel2 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+  auto submodel2 = model_iter->second;
   submodel2->SetLogicDeviceId("0:0:0");
 
   DeployPlan deploy_plan;
@@ -460,7 +460,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId1) {
     ASSERT_EQ(model_relation->submodel_endpoint_infos.size(), 1);
 
     auto model_iter = flow_model->GetSubmodels().begin();
-    auto submodel1 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+    auto submodel1 = model_iter->second.get();
     submodel1->SetLogicDeviceId("0:0:0,0:0:1");
     DeployPlan deploy_plan;
     BuildDeviceInfos(double_device_list, true);
@@ -477,7 +477,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithLogicDeviceId2) {
     ASSERT_EQ(model_relation->submodel_endpoint_infos.size(), 1);
 
     auto model_iter = flow_model->GetSubmodels().begin();
-    auto submodel1 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+    auto submodel1 = model_iter->second.get();
     submodel1->SetModelType(PNE_ID_CPU);
     submodel1->SetLogicDeviceId("0:0:-1");
     DeployPlan deploy_plan;
@@ -1879,7 +1879,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgw2) {
   udf_model->SetLogicDeviceId("0:0:0:0");
 
   ++model_iter;
-  auto submodel2 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+  auto submodel2 = model_iter->second.get();
   submodel2->SetLogicDeviceId("0:0:0:0,0:0:1:0");
 
   DeployPlan deploy_plan;
@@ -1918,7 +1918,7 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildDeployPlanWithHostFlowgw3) {
   udf_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
 
   ++model_iter;
-  auto submodel2 = reinterpret_cast<GeRootModel *>(model_iter->second.get());
+  auto submodel2 = model_iter->second.get();
   submodel2->SetLogicDeviceId("0:0:0:0,0:1:1:0");
 
   DeployPlan deploy_plan;

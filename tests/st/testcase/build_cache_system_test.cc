@@ -268,7 +268,6 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
   ge_model->SetModelTaskDef(model_task_def);
   ge_root_model->SetModelName("test_model");
   ge_root_model->SetSubgraphInstanceNameToModel("model_name", ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:1");
 
   map<AscendString, AscendString> options =
       {{"ge.graph_compiler_cache_dir", "./build_cache_dir"}, {"ge.runFlag", "0"}, {"ge.graph_key", "graph_key1"}};

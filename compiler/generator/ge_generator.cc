@@ -50,6 +50,8 @@
 #include "dflow/base/model/flow_model_om_saver.h"
 #include "exec_runtime/execution_runtime.h"
 #include "register/custom_pass_helper.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
+
 namespace {
 
 struct InputNodeInfo {
@@ -695,13 +697,14 @@ Status GeGenerator::GenerateModel(const Graph &graph, const std::string &file_na
       GE_CHK_STATUS_RET(FileConstantUtils::ChangeFilePath(compute_graph, file_name_prefix),
                         "Failed to change file path, graph name:%s", compute_graph->GetName().c_str());
     }
-    ret = SetModelNameForDump(std::dynamic_pointer_cast<GeRootModel>(pne_model));
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model);
+    GE_CHECK_NOTNULL(graph_model);
+    auto ge_root_model = graph_model->GetGeRootModel();
+    ret = SetModelNameForDump(ge_root_model);
     if (ret != SUCCESS) {
       return ret;
     }
-    ret = impl_->SaveRootModel(file_name_prefix,
-                               std::dynamic_pointer_cast<GeRootModel>(pne_model),
-                               model, om_format);
+    ret = impl_->SaveRootModel(file_name_prefix, ge_root_model, model, om_format);
   } else {
   // Move weight files from "./tmp_weight" to "om_path + /weight" before generate om file
     if (is_offline) {
@@ -1123,7 +1126,9 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
     GELOGE(PARAM_INVALID, "[Get][Submodels] is empty.");
     return PARAM_INVALID;
   }
-  auto ge_root_model = std::dynamic_pointer_cast<GeRootModel>(ge_flow_root_model->GetSubmodels().begin()->second);
+  auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(ge_flow_root_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(ge_graph_model);
+  auto ge_root_model = ge_graph_model->GetGeRootModel();
   GE_CHECK_NOTNULL(ge_root_model);
   GE_CHECK_NOTNULL(ge_root_model->GetRootGraph());
   std::map<std::string, GeModelPtr> name_to_ge_model = ge_root_model->GetSubgraphInstanceNameToModel();
