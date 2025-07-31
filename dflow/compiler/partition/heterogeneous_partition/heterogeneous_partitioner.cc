@@ -625,8 +625,7 @@ graphStatus HeterogeneousPartitioner::PostProcessGraph() {
     GE_ASSERT_NOTNULL(subgraph, "[Check][Subgraph] failed, subgraph is nullptr, subgraph_name[%s], root_graph[%s].",
                       subgraph_name.c_str(), root_graph_->GetName().c_str());
     const std::string &pne_engine = GetPartitionCalledEngineName(subgraph);
-    if ((pne_engine == PNE_ID_CPU) ||
-        (pne_engine == PNE_ID_PS)) {
+    if (pne_engine == PNE_ID_CPU) {
       SetHostGraphVarPlacement(subgraph);
     }
     // set engine name to subgraph

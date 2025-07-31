@@ -37,19 +37,11 @@ class ResourceManager {
 
   int32_t GetLocalNodeId() const;
 
-  Status AddPsResources();
-
-  Status AddWorkerResources();
-
   static void ClearWorkingDir();
-
-  const std::vector<DeviceInfo> &GetPsList() const;
-  const std::vector<DeviceInfo> &GetWorkerList() const;
   const std::map<std::string, std::vector<DeviceInfo>> &GetDeviceIp2DevicesMap() const;
   const ModelCompileResource &GetCompileResource() const { return compile_resource_; }
  private:
   std::vector<const DeviceInfo *> GetAvailableDevices() const;
-  std::vector<const DeviceInfo *> GetAvailablePsInfos() const;
 
   // npu and cpu resources from resource.json
   std::vector<DeviceInfo> device_info_list_;
@@ -57,10 +49,6 @@ class ResourceManager {
   std::vector<DeviceInfo> npu_device_info_list_;
   std::map<int32_t, std::map<int32_t, std::map<DeviceType, const DeviceInfo *>>> device_info_map_;
   int32_t local_node_id_ = -1;
-  // ps resources from clusterCfg
-  std::vector<DeviceInfo> ps_info_list_;
-  // worker resources from clusterCfg
-  std::vector<DeviceInfo> worker_info_list_;
   // mapping of device ip and device infos
   std::map<std::string, std::vector<DeviceInfo>> device_ip_2_devices_;
   ModelCompileResource compile_resource_;

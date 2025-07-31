@@ -12,8 +12,9 @@
 
 #include <map>
 #include <mutex>
+#include <unordered_set>
 #include "llm_datadist/llm_error_codes.h"
-#include "runtime/context.h"
+#include "runtime/rt.h"
 #include "common/common.h"
 #include "llm_mem_pool.h"
 #include "utils/cache_access_table.h"

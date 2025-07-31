@@ -274,6 +274,7 @@ target_compile_options(llm_engine_test PRIVATE
 target_include_directories(llm_engine_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/runtime/v2
@@ -323,7 +324,13 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/hccl/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
-        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc")
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/allocator/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/config/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/span/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/type/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/util/*.cc")
 
 add_executable(llm_datadist_test
         ${LLM_DATADIST_TEST_FILES}

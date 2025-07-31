@@ -10,12 +10,12 @@
 #include "llm_datadist/llm_datadist.h"
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
-#include "common/helper/file_saver.h"
-#include "common/plugin/ge_util.h"
 #include "common/common.h"
 #include "cache_mgr/cache_manager.h"
 #include "llm_datadist_base.h"
 #include "common/llm_utils.h"
+#include "common/mem_utils.h"
+#include "common/def_types.h"
 #include "common/llm_common.h"
 #include "nlohmann/json.hpp"
 #include "graph/utils/tensor_utils.h"
@@ -76,18 +76,12 @@ Status ToCacheEntry(const Cache &cache, llm::CacheEntry &cache_entry, size_t dev
   cache_entry.batch_size = cache.cache_desc.shape.empty() ? 1U : cache.cache_desc.shape.front();
   cache_entry.num_blocks = cache_entry.batch_size;
   int64_t tensor_size = -1;
-  const auto ret = ge::TensorUtils::CalcTensorMemSize(ge::GeShape(cache.cache_desc.shape),
-                                                      ge::FORMAT_ND,
-                                                      static_cast<ge::DataType>(cache.cache_desc.data_type),
-                                                      tensor_size);
-  GE_CHK_BOOL_RET_STATUS((ret == ge::GRAPH_SUCCESS) && (tensor_size >= 0),
-                         LLM_PARAM_INVALID,
-                         "Failed to calc tensor size, dtype = %d, shape = %s",
-                         static_cast<int32_t>(cache.cache_desc.data_type),
-                         ge::ToString(cache.cache_desc.shape).c_str());
-  GE_CHK_BOOL_RET_STATUS(tensor_size > 0, LLM_PARAM_INVALID,
-                         "empty tensor is not supported, shape = %s",
-                         ge::ToString(cache.cache_desc.shape).c_str());
+  GE_CHK_STATUS_RET(llm::LLMUtils::CalcTensorMemSize(cache.cache_desc.shape,
+                                                     static_cast<ge::DataType>(cache.cache_desc.data_type),
+                                                     tensor_size),
+                    "Failed to calc tensor size, dtype = %d, shape = %s",
+                    static_cast<int32_t>(cache.cache_desc.data_type),
+                    llm::ToString(cache.cache_desc.shape).c_str());
   auto expect_num = cache.cache_desc.num_tensors * device_num;
   GE_CHK_BOOL_RET_STATUS(
       cache.tensor_addrs.size() == expect_num, LLM_PARAM_INVALID,
@@ -98,7 +92,7 @@ Status ToCacheEntry(const Cache &cache, llm::CacheEntry &cache_entry, size_t dev
   cache_entry.placement = static_cast<llm::CachePlacement>(cache.cache_desc.placement);
   cache_entry.cache_addrs.reserve(expect_num);
   for (uint32_t i = 0U; i < expect_num; ++i) {
-    std::shared_ptr<void> tensor_addr(ge::ValueToPtr(cache.tensor_addrs[i]), [](void *) -> void {});
+    std::shared_ptr<void> tensor_addr(llm::ValueToPtr(cache.tensor_addrs[i]), [](void *) -> void {});
     cache_entry.cache_addrs.emplace_back(std::move(tensor_addr));
   }
   return LLM_SUCCESS;
@@ -616,7 +610,7 @@ Status LlmDataDist::LlmDataDistImpl::UnregisterKvCache(int64_t cache_id) {
 
 LlmDataDist::LlmDataDist(uint64_t cluster_id, LlmRole role) {
   GELOGD("Enter LlmDataDist construction.");
-  impl_ = ge::MakeUnique<LlmDataDistImpl>(cluster_id, role);
+  impl_ = llm::MakeUnique<LlmDataDistImpl>(cluster_id, role);
   GE_LOGE_IF(impl_ == nullptr, "Create LlmDataDist failed");
 }
 
@@ -725,11 +719,11 @@ Status LlmDataDist::PullKvBlocks(const CacheIndex &src_cache_index,
                          "[PullKvBlocks] failed, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",
                          src_cache_index.cluster_id, src_cache_index.cache_id, dst_cache.cache_id,
-                         ge::ToString(src_blocks).c_str(), ge::ToString(dst_blocks).c_str());
+                         llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
   GELOGI("[PullKvBlocks] success, src_cluster_id = %lu, src_cache_id = %ld, dst_cache_id = %ld, "
          "src_blocks = %s, dst_blocks = %s",
          src_cache_index.cluster_id, src_cache_index.cache_id, dst_cache.cache_id,
-         ge::ToString(src_blocks).c_str(), ge::ToString(dst_blocks).c_str());
+         llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
   return LLM_SUCCESS;
 }
 
@@ -811,11 +805,11 @@ Status LlmDataDist::PushKvBlocks(const Cache &src_cache,
                          "[PushKvBlocks] failed, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
                          "src_blocks = %s, dst_blocks = %s",
                          dst_cache_index.cluster_id, dst_cache_index.cache_id, src_cache.cache_id,
-                         ge::ToString(src_blocks).c_str(), ge::ToString(dst_blocks).c_str());
+                         llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
   GELOGI("[PushKvBlocks] success, dst_cluster_id = %lu, dst_cache_id = %ld, src_cache_id = %ld, "
       "src_blocks = %s, dst_blocks = %s",
       dst_cache_index.cluster_id, dst_cache_index.cache_id, src_cache.cache_id,
-      ge::ToString(src_blocks).c_str(), ge::ToString(dst_blocks).c_str());
+      llm::ToString(src_blocks).c_str(), llm::ToString(dst_blocks).c_str());
   return LLM_SUCCESS;
 }
 

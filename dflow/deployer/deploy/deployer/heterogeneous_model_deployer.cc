@@ -208,7 +208,6 @@ Status HeterogeneousModelDeployer::BuildDeployPlan(DeployState &deploy_state) {
   GE_CHK_STATUS_RET_NOLOG(ResourceManager::GetInstance().AllocateResources(flow_model, deploy_plan));
   BuildModelAttrs(flow_model, deploy_plan);
   GE_CHK_STATUS_RET_NOLOG(RankDeployPlanner::BuildPlan(deploy_state, deploy_plan));
-  GE_CHK_STATUS_RET_NOLOG(RefreshDeployPlan(deploy_plan));
   deploy_state.SetDeployPlan(std::move(deploy_plan));
   return SUCCESS;
 }
@@ -351,19 +350,6 @@ Status HeterogeneousModelDeployer::DoUndeployModel(int32_t node_id, uint32_t roo
                          response.error_code(),
                          response.error_message().c_str());
   GELOGD("[Undeploy][Submodels] succeeded, device_id = %d, model_id = %u", node_id, root_model_id);
-  return SUCCESS;
-}
-
-Status HeterogeneousModelDeployer::RefreshDeployPlan(DeployPlan &deploy_plan) {
-  auto &submodels = deploy_plan.MutableSubmodels();
-  for (auto &submodel : submodels) {
-    auto &model_info = submodel.second;
-    if ((model_info.model != nullptr) && (model_info.model->GetModelType() == PNE_ID_PS)) {
-      GELOGD("[RefreshDeployPlan]: model name[%s].", model_info.model->GetModelName().c_str());
-      model_info.load_info.process_mode = DeployPlan::ProcessMode::kProcess;
-      model_info.load_info.load_mode = DeployPlan::LoadMode::kLoadWithEvent;
-    }
-  }
   return SUCCESS;
 }
 

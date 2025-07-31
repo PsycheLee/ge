@@ -257,11 +257,11 @@ Status FlowModelCache::InitCacheFileByIdx(const std::string &cache_path) {
     for (const auto &idx : cache_file_list) {
       if (idx.graph_key == cache_index_.graph_key) {
         GE_CHK_BOOL_RET_STATUS(CheckFileExist(idx.cache_file_name), FAILED,
-                               "cache file[%s] in cache index file[%s] is not exits.",
+                               "cache file[%s] in cache index file[%s] does not exist.",
                                idx.cache_file_name.c_str(), index_file_.c_str());
         GE_CHK_BOOL_RET_STATUS((idx.var_desc_file_name.empty() || CheckFileExist(idx.cache_file_name)),
                                FAILED,
-                               "var desc file[%s] in cache index file[%s] is not exits.",
+                               "var desc file[%s] in cache index file[%s] does not exist.",
                                idx.var_desc_file_name.c_str(), index_file_.c_str());
         GELOGI("Matched graph_key[%s] success, cache om file = %s, cache var desc file = %s, cache dir = %s.",
                cache_index_.graph_key.c_str(), idx.cache_file_name.c_str(),

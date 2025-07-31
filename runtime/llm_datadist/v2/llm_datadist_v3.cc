@@ -11,7 +11,6 @@
 #include "common/llm_utils.h"
 #include "llm_datadist_timer.h"
 #include "statistic_manager.h"
-#include "common/plugin/ge_util.h"
 
 namespace llm {
 ge::Status LLMDataDistV3::DoInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -22,16 +21,16 @@ ge::Status LLMDataDistV3::DoInitialize(const std::map<ge::AscendString, ge::Asce
   GE_CHK_STATUS_RET(HcclAdapter::GetInstance().Initialize(), "HcclSoManager initialize failed.");
   int32_t device_id = 0;
   GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
-  cache_manager_ = ge::MakeUnique<CacheManager>();
+  cache_manager_ = MakeUnique<CacheManager>();
   GE_CHECK_NOTNULL(cache_manager_);
-  reg_mem_manager_ = ge::MakeUnique<RegMemManager>();
+  reg_mem_manager_ = MakeUnique<RegMemManager>();
   GE_CHECK_NOTNULL(reg_mem_manager_);
-  link_entity_manager_ = ge::MakeUnique<LinkEntityManager>();
+  link_entity_manager_ = MakeUnique<LinkEntityManager>();
   GE_CHECK_NOTNULL(link_entity_manager_);
-  llm_link_mgr_ = ge::MakeUnique<LLMLinkManager>(cluster_id_, device_id, link_entity_manager_.get(),
+  llm_link_mgr_ = MakeUnique<LLMLinkManager>(cluster_id_, device_id, link_entity_manager_.get(),
                                                  reg_mem_manager_.get(), cache_manager_.get());
   GE_CHECK_NOTNULL(llm_link_mgr_);
-  data_cache_engine_ = ge::MakeUnique<DataCacheEngine>();
+  data_cache_engine_ = MakeUnique<DataCacheEngine>();
   GE_CHECK_NOTNULL(data_cache_engine_);
   data_cache_engine_->SetCommEntityManager(link_entity_manager_.get());
   data_cache_engine_->SetCommMemManager(reg_mem_manager_.get());

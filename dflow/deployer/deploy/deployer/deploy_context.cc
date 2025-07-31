@@ -653,7 +653,6 @@ Status DeployContext::DoLoadSubmodels(const DeployState &deploy_state,
   deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc;
   GE_CHK_STATUS_RET_NOLOG(SetRankTableInfo(deploy_state, key.device_id, key.device_type,
                                            key.rank_id, load_model_desc));
-  GE_CHK_STATUS_RET_NOLOG(SetClusterSpec(deploy_state, load_model_desc));
   SetVarMemoryInfo(key.device_id, deploy_state.GetSessionId(), load_model_desc);
   SetOptions(deploy_state, load_model_desc);
   GE_CHK_STATUS_RET_NOLOG(SetModelInfo(deploy_state, key, load_model_desc));
@@ -862,14 +861,6 @@ Status DeployContext::SetRankTableInfo(const DeployState &deploy_state,
       GELOGI("Add group success, rank_id = %s, group_name = %s, rank_list = %s",
              rank_id.c_str(), group.group_name.c_str(), ToString(group.group_rank_list).c_str());
     }
-  }
-  return SUCCESS;
-}
-
-Status DeployContext::SetClusterSpec(const DeployState &deploy_state,
-                                     deployer::ExecutorRequest_BatchLoadModelMessage &request) {
-  if (!deploy_state.GetClusterSpec().empty()) {
-    request.set_cluster_spec(deploy_state.GetClusterSpec());
   }
   return SUCCESS;
 }

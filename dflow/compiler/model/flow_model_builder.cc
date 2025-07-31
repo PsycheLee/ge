@@ -37,7 +37,6 @@
 #include "dflow/compiler/model/pne_model_builder.h"
 #include "dflow/compiler/npu/npu_process_node_engine.h"
 #include "dflow/compiler/npu/npu_process_node_engine_impl.h"
-#include "dflow/compiler/passes/embedding_service_pass.h"
 #include "graph/common_error_codes.h"
 #include "dflow/compiler/partition/flow_graph_partition/flow_graph_partitioner.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
@@ -368,39 +367,6 @@ Status FlowModelBuilder::BuildModelEschedPriority(const FlowModelPtr &flow_model
     }
   }
   flow_model->SetModelsEschedPriority(models_esched_priority);
-  return SUCCESS;
-}
-
-Status FlowModelBuilder::BuildEmbeddingGraph(const FlowModelPtr &flow_model, ComputeGraphPtr &compute_graph) const {
-  // Check embedding service
-  const char_t *file_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
-  if (file_path == nullptr) {
-    GELOGD("Embedding env:ESCLUSTER_CONFIG_PATH is not set.");
-    return SUCCESS;
-  }
-
-  PassManager original_graph_passes;
-  GE_CHK_STATUS_RET(original_graph_passes.AddPass("EmbeddingServicePass", new (std::nothrow) EmbeddingServicePass),
-                    "Failed to add EmbeddingServicePass");
-  const auto ret = original_graph_passes.Run(compute_graph);
-  if (ret == NOT_CHANGED) {
-    return SUCCESS;
-  }
-  if (ret != SUCCESS) {
-    return ret;
-  }
-  // get comm group names
-  std::vector<std::string> comm_group_names;
-  (void)ge::AttrUtils::GetListStr(compute_graph, ATTR_NAME_COMM_GROUP_NAMES, comm_group_names);
-  // save comm group names to flow model
-  std::map<std::string, std::vector<uint32_t>> group_name_to_ranks;
-  std::vector<uint32_t> empty_ranks;
-  for (auto &group_name : comm_group_names) {
-    (void)group_name_to_ranks.emplace(group_name, empty_ranks);
-    GELOGD("Add group:%s to flow model on compute graph:%s.", group_name.c_str(), compute_graph->GetName().c_str());
-  }
-  flow_model->SetGroupNameToRankIds(group_name_to_ranks);
   return SUCCESS;
 }
 
@@ -911,9 +877,6 @@ Status FlowModelBuilder::BuildHeterogeneousModel(ComputeGraphPtr &root_graph,
   GE_CHK_STATUS_RET(graph_prepare_->NormalizeGraph(root_graph, options, input_tensors),
                     "[Normalize] failed, graph_name = %s", root_graph->GetName().c_str());
   if (!OfflineModelConfigParser::Instance().IsActive()) {
-    // 2 Graph passes, generate embedding subgraph
-    GE_CHK_STATUS_RET(BuildEmbeddingGraph(flow_model, root_graph), "Failed to run passes for graph[%s].",
-                      root_graph->GetName().c_str());
     if (ParallelOptionParser::Instance().IsLoadShardedGraphMode()) {
       GELOGI("On load shard graph mode, graph:%s for load, do not need to shard graph.", root_graph->GetName().c_str());
       GE_ASSERT_SUCCESS(tp::TensorParallelUtils::RecoverShardedGraphs(root_graph),
@@ -1007,8 +970,7 @@ Status FlowModelBuilder::InitProcessNodeEngines(const std::map<std::string, std:
                         "[Initialize][ProcessNodeEngine] %s failed.",
                         pne->GetEngineName().c_str());
       // special ProcessNodeEngine process
-      if ((pne->GetEngineName() == PNE_ID_NPU) || (pne->GetEngineName() == PNE_ID_CPU)
-          || (pne->GetEngineName() == PNE_ID_PS)) {
+      if ((pne->GetEngineName() == PNE_ID_NPU) || (pne->GetEngineName() == PNE_ID_CPU)) {
         auto engine_impl = MakeShared<NpuProcessNodeEngineImpl>(impl);
         GE_CHECK_NOTNULL(engine_impl);
         pne->SetImpl(engine_impl);
@@ -1192,7 +1154,7 @@ Status FlowModelBuilder::GetEngine(const ComputeGraphPtr &compute_graph, Process
 
 void FlowModelBuilder::UpdateThreadLocalOptions(const std::string &pne_id) {
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  if ((pne_id == PNE_ID_CPU) || (pne_id == PNE_ID_PS)) {
+  if (pne_id == PNE_ID_CPU) {
     graph_options[GE_OPTION_EXEC_PLACEMENT] = "HOST";
   } else {
     graph_options.erase(GE_OPTION_EXEC_PLACEMENT);
@@ -1202,7 +1164,7 @@ void FlowModelBuilder::UpdateThreadLocalOptions(const std::string &pne_id) {
 
 void FlowModelBuilder::ClearThreadLocalOptions(const std::string &pne_id) {
   std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  if ((pne_id == PNE_ID_CPU) || (pne_id == PNE_ID_PS)) {
+  if (pne_id == PNE_ID_CPU) {
     graph_options.erase(GE_OPTION_EXEC_PLACEMENT);
   }
   GetThreadLocalContext().SetGraphOption(graph_options);

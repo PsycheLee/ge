@@ -12,7 +12,7 @@
 #include "runtime/rt.h"
 #include "common/llm_utils.h"
 #include "graph/utils/tensor_utils.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 
 namespace llm {
 namespace {
@@ -82,7 +82,7 @@ class CopyJob {
   bool need_sync_ = false;
   bool mbuf_involved_ = false;
   uint64_t max_block_size_ = 0;
-  ge::ThreadPool pool_{"ge_llm_cahm", 4, false};
+  LLMThreadPool pool_{"ge_llm_cahm", 4};
   std::vector<std::future<ge::Status>> copy_futs_;
 };
 
@@ -178,10 +178,8 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
                          "memory pool is not enabled");
   GE_CHK_STATUS_RET(CheckCacheKeys(cache_desc, cache_keys), "Check cache_keys failed");
   int64_t tensor_size;
-  const auto graph_status = ge::TensorUtils::CalcTensorMemSize(
-      ge::GeShape(cache_desc.shape), ge::FORMAT_ND, cache_desc.data_type, tensor_size);
-  GE_CHK_BOOL_RET_STATUS(graph_status == ge::GRAPH_SUCCESS, ge::LLM_PARAM_INVALID, "Failed to calc tensor size");
-  GE_CHK_BOOL_RET_STATUS(tensor_size > 0, ge::LLM_PARAM_INVALID, "Empty tensor is not supported");
+  GE_CHK_STATUS_RET(LLMUtils::CalcTensorMemSize(cache_desc.shape, cache_desc.data_type, tensor_size),
+                    "Failed to calc tensor size");
   std::vector<std::shared_ptr<void>> cache_tensors;
   std::vector<uintptr_t> tensor_addresses;
   tensor_addresses.reserve(cache_desc.num_tensors);
@@ -208,7 +206,7 @@ ge::Status CacheManager::Allocate(int64_t cache_id,
   cache.cache_id = cache_id;
   (void)cache.per_device_tensor_addrs.emplace_back(std::move(tensor_addresses));
   GELOGI("[cache_id:%ld][Allocate] success, num_tensors = %u, shape = %s， placement = %u", cache_id,
-         cache_desc.num_tensors, ge::ToString(cache_desc.shape).c_str(), cache_desc.placement);
+         cache_desc.num_tensors, ToString(cache_desc.shape).c_str(), cache_desc.placement);
   std::lock_guard<std::mutex> lk(mu_);
   GE_CHK_STATUS_RET(UpdateCacheTable(), "Failed to update cache table");
   return ge::SUCCESS;
@@ -220,7 +218,7 @@ CacheEntry CacheManager::CreateCacheEntry(const CacheDesc &cache_desc,
   CacheEntry cache_entry{};
   cache_entry.cache_addrs.reserve(addrs.size());
   for (const auto addr : addrs) {
-    cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(addr), &NoDelete));
+    cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ValueToPtr(addr), &NoDelete));
   }
   cache_entry.tensor_size = static_cast<uint64_t>(tensor_size);
   if (cache_desc.cache_mem_type == CacheMemType::BLOCKS) {
@@ -430,9 +428,9 @@ ge::Status CacheManager::CopyCacheForContinuous(const CacheEntry &src_cache_entr
   CopyJob copy_job(copy_streams_[device_index], copy_cache_param.mbuf_involved);
   auto begin = device_index * per_device_addr_num;
   for (size_t i = 0U; i < per_device_addr_num; ++i) {
-    auto src_addr = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get()) + src_offset;
+    auto src_addr = PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get()) + src_offset;
     auto dst_max = dst_cache_entry.stride - copy_cache_param.offset;
-    auto dst_addr = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get()) + dst_offset;
+    auto dst_addr = PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get()) + dst_offset;
     GE_CHK_STATUS_RET(copy_job.AddCopyTask(dst_addr, dst_max, src_addr, copy_size, copy_kind),
                       "[Copy][%ld->%ld] invoke rtMemcpy failed, index = %zu",
                       src_id,
@@ -464,8 +462,8 @@ ge::Status CacheManager::CopyCacheForBlocks(const CacheEntry &src_cache_entry,
   const auto copy_kind = ResolveCopyKind(src_cache_entry.placement, dst_cache_entry.placement);
   auto begin = device_index * per_device_addr_num;
   for (size_t i = 0U; i < per_device_addr_num; ++i) {
-    auto src_addr_base = ge::PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get());
-    auto dst_addr_base = ge::PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get());
+    auto src_addr_base = PtrToPtr<void, uint8_t>(src_cache_entry.cache_addrs[begin + i].get());
+    auto dst_addr_base = PtrToPtr<void, uint8_t>(dst_cache_entry.cache_addrs[begin + i].get());
     for (auto &block_index_pair : copy_cache_param.copy_block_infos) {
       const auto src_block_index = block_index_pair.first;
       const auto dst_block_index = block_index_pair.second;

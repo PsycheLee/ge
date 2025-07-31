@@ -171,14 +171,6 @@ void DeployState::SetHcomRoleTable(const std::string &hcom_role_table) {
   hcom_role_table_ = hcom_role_table;
 }
 
-const std::string &DeployState::GetClusterSpec() const {
-  return cluster_spec_;
-}
-
-void DeployState::SetClusterSpec(const std::string &cluster_spec) {
-  cluster_spec_ = cluster_spec;
-}
-
 void DeployState::SetDeviceSoc(bool is_device_soc) {
   is_device_soc_ = is_device_soc;
 }

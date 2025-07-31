@@ -124,45 +124,4 @@ TEST_F(ResourceManagerTest, TestNodeInfo) {
   ASSERT_EQ(node2_info.GetDeviceList().size(), 1);
   ASSERT_EQ(node2_info.IsLocal(), false);
 }
-
-TEST_F(ResourceManagerTest, AddPsResources_Success) {
-  DeployerProxy deployer_proxy;
-  {
-    auto deployer_1 = MakeUnique<LocalDeployer>();
-    deployer_1->node_info_.AddDeviceInfo(cpu_info_);
-    DeployerProxy::GetInstance().deployers_.emplace_back(std::move(deployer_1));
-  }
-  std::vector<int32_t> ps_node_ids = {0};
-  DeployerProxy::GetInstance().ps_node_ids_ = ps_node_ids;
-  ResourceManager resource_manager;
-  auto ret = resource_manager.AddPsResources();
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(resource_manager.ps_info_list_.size(), DeployerProxy::GetInstance().deployers_.size());
-  ASSERT_EQ(resource_manager.device_info_map_[0].size(), 1);
-  ASSERT_EQ(resource_manager.device_info_map_.size(), 1);
-  resource_manager.Finalize();
-}
-
-TEST_F(ResourceManagerTest, AddWorkerResources_Success) {
-  DeployerProxy deployer_proxy;
-  {
-    auto deployer_1 = MakeUnique<LocalDeployer>();
-    deployer_1->node_info_.AddDeviceInfo(npu_info_);
-    DeployerProxy::GetInstance().deployers_.emplace_back(std::move(deployer_1));
-  }
-  std::vector<int32_t> worker_node_ids = {0};
-  DeployerProxy::GetInstance().worker_node_ids_ = worker_node_ids;
-  ResourceManager resource_manager;
-  auto ret1 = resource_manager.AddWorkerResources();
-  ASSERT_EQ(ret1, FAILED);
-  DeviceInfo device_info(0, NPU, 0);
-  device_info.SetHostIp("172.16.10.26");
-  resource_manager.device_info_map_[0][0][NPU] = &device_info;
-  auto ret2 = resource_manager.AddWorkerResources();
-  ASSERT_EQ(ret2, SUCCESS);
-  ASSERT_EQ(resource_manager.worker_info_list_.size(), 1);
-  resource_manager.worker_info_list_.clear();
-  resource_manager.device_info_map_.clear();
-  resource_manager.Finalize();
-}
 }  // namespace ge

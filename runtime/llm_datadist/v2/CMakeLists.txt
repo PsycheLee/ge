@@ -10,20 +10,8 @@
 cmake_minimum_required(VERSION 3.7)
 project(llm_datadist)
 set(INC_DIR
-        "${AIR_CODE_DIR}/"
-        "${AIR_CODE_DIR}/inc"
         "${AIR_CODE_DIR}/inc/external"
-        "${AIR_CODE_DIR}/inc/common"
-        "${AIR_CODE_DIR}/inc/framework"
-        "${METADEF_DIR}"
-        "${METADEF_DIR}/inc"
-        "${METADEF_DIR}/inc/common"
         "${METADEF_DIR}/inc/external"
-        "${AIR_CODE_DIR}/base/"
-        "${AIR_CODE_DIR}/executor"
-        "${AIR_CODE_DIR}/runtime/v1"
-        "${AIR_CODE_DIR}/runtime/v2"
-        "${AIR_CODE_DIR}/runtime/v2/engine"
         "${CMAKE_CURRENT_LIST_DIR}"
         "${CMAKE_CURRENT_LIST_DIR}/link_mgr"
         "${CMAKE_CURRENT_LIST_DIR}/cache_mgr"
@@ -44,6 +32,12 @@ file(GLOB LLM_SRC_LIST
         "${CMAKE_CURRENT_LIST_DIR}/fsm/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/utils/*.cc"
         "${CMAKE_CURRENT_LIST_DIR}/data_transfer/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/allocator/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/config/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/span/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/type/*.cc"
+        "${CMAKE_CURRENT_LIST_DIR}/memory/util/*.cc"
         )
 
 message("llm_datadist utils: ${CMAKE_CURRENT_LIST_DIR}")
@@ -69,9 +63,13 @@ target_link_libraries(llm_datadist PRIVATE
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:hccl_headers>
         PUBLIC c_sec
+        static_mmpa
         alog
-        gert
+        error_manager
+        graph # for acend string
         json
+        runtime
+        -ldl
         runtime_headers
         msprof_headers
         -O2 -fPIC -Wextra -Wfloat-equal

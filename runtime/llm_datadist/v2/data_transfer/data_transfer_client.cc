@@ -54,7 +54,7 @@ void SetDstAddr(const PullCacheParam &pull_cache_param, const CacheEntry &cache_
   for (size_t i = 0UL; i < request.dst_addr_count; ++i) {
     if (pull_cache_param.decoder_blocks.empty()) {
       request.transfer_infos[i].dst_addr =
-          ge::ValueToPtr(ge::PtrToValue(cache_entry.cache_addrs[i + layer_start_tensor_index].get()) +
+          ValueToPtr(PtrToValue(cache_entry.cache_addrs[i + layer_start_tensor_index].get()) +
                          pull_cache_param.batch_index * cache_entry.stride);
       GELOGI("request set %uth dst_addr:%lu", i, reinterpret_cast<uintptr_t>(request.transfer_infos[i].dst_addr));
     } else {
@@ -148,7 +148,7 @@ ge::Status DataTransferClient::ConstructTransferInfo(const PullCacheParam &pull_
 
 ge::Status DataTransferClient::GetResponseInfo() const {
   void *resp_addr = comm_entity_->GetEntityInfo().local_resp_ptr;
-  const auto &response_info = ge::PtrToPtr<void, ResponseInfo>(resp_addr);
+  const auto &response_info = PtrToPtr<void, ResponseInfo>(resp_addr);
   GE_ASSERT_NOTNULL(response_info);
   // 校验response里面的数据
   auto ret = static_cast<ge::Status>(response_info->ret_code);
@@ -159,7 +159,7 @@ ge::Status DataTransferClient::GetResponseInfo() const {
 }
 
 ge::Status DataTransferClient::SendCacheInfoToRemote() const {
-  const auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
+  const auto &request = *PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
   uint64_t request_size = sizeof(TransferCacheReq) +
                           sizeof(TransferInfo) * (static_cast<uint64_t>(request.buffer_info_count) * kSrcAndDstNum +
                                                   request.dst_addr_count);
@@ -177,7 +177,7 @@ ge::Status DataTransferClient::SendCacheInfoToRemote() const {
 ge::Status DataTransferClient::SynchronizeStreamTask(const TimePoint &start_time) const {
   GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(req_stream_, timeout_in_ms_));
   void *local_sync_flag_addr = comm_entity_->GetEntityInfo().local_resp_flag_ptr;
-  volatile int8_t *volatile local_sync_flag = ge::PtrToPtr<void, int8_t>(local_sync_flag_addr);
+  volatile int8_t *volatile local_sync_flag = PtrToPtr<void, int8_t>(local_sync_flag_addr);
 
   while (true) {
     const int8_t flag = *local_sync_flag;
@@ -210,7 +210,7 @@ ge::Status DataTransferClient::PullCache(const CacheEntry &cache_entry, const Ca
                                          const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
   const auto start = std::chrono::steady_clock::now();
   timeout_in_ms_ = timeout_in_ms;
-  auto &request = *ge::PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
+  auto &request = *PtrToPtr<uint8_t, TransferCacheReq>(comm_entity_->GetEntityInfo().send_buffer_req_ptr);
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
   GE_CHK_STATUS_RET(PullCacheFromRemote(start), "Failed to pull kv from remote cluster:%lu",
                     cache_key.prompt_cluster_id);
@@ -219,7 +219,7 @@ ge::Status DataTransferClient::PullCache(const CacheEntry &cache_entry, const Ca
 
 ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, const CacheKey &cache_key,
                                               const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
-  auto &request = *ge::PtrToPtr<void, TransferCacheReq>(comm_entity_->GetEntityInfo().local_req_ptr);
+  auto &request = *PtrToPtr<void, TransferCacheReq>(comm_entity_->GetEntityInfo().local_req_ptr);
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
   GE_DISMISSABLE_GUARD(stream, [this]() -> void {
     GE_CHK_RT(rtStreamAbort(comm_entity_->GetStream()));

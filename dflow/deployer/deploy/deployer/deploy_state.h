@@ -82,9 +82,6 @@ class DeployState {
   const std::string &GetHcomRoleTable() const;
   void SetHcomRoleTable(const std::string &hcom_role_table);
 
-  const std::string &GetClusterSpec() const;
-  void SetClusterSpec(const std::string &cluster_spec);
-
   uint64_t GetSessionId() const;
   void SetSessionId(uint64_t session_id);
 
@@ -137,7 +134,6 @@ class DeployState {
   mutable std::map<std::string, uint32_t> submodel_ids_;
   std::map<std::pair<int32_t, int32_t>, std::vector<HcomCommGroup>> local_comm_groups_;
   bool deploy_with_flow_;
-  std::string cluster_spec_;
   bool is_device_soc_ = true;
   std::map<std::string, std::string> global_options_;
   std::map<std::string, std::string> session_options_;

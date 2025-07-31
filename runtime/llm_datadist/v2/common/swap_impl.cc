@@ -8,9 +8,8 @@
  * ===================================================================================================================*/
 
 #include "swap_impl.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 #include "common/ge_common/debug/log.h"
-#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -25,7 +24,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
   std::vector<std::vector<std::pair<int64_t, int64_t>>> ordered_block_mapping;
   GE_CHK_STATUS_RET(LLMUtils::FindContiguousBlockIndexPair(block_mapping, ordered_block_mapping));
   const auto start = std::chrono::steady_clock::now();
-  ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum, false);
+  LLMThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
   rtContext_t rt_context = nullptr;
   GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
   std::vector<std::future<ge::Status>> rets;

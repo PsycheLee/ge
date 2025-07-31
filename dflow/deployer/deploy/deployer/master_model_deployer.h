@@ -93,8 +93,6 @@ class MasterModelDeployer : public ModelDeployer {
   static Status GetBroadcastInputQueueAttrs(const DeployPlan &deploy_plan,
                                             const ExchangeRoute &route,
                                             std::vector<std::vector<DeployQueueAttr>> &broadcast_input_queue_attrs);
-
-  Status InitClusterSpec();
   void AbnormalStatusMonitorInitialize();
   void AbnormalStatusMonitorFinalize();
   Status DeployStateUpdate(DeployState &deploy_state, uint32_t root_model_id, const FlowModelPtr &flow_model,
@@ -111,8 +109,6 @@ class MasterModelDeployer : public ModelDeployer {
   std::mutex mu_;
   std::map<uint32_t, DeployedModel> deployed_models_;
   std::atomic<std::uint32_t> model_id_gen_{};
-
-  bool cluster_spec_init_flag_ = false;
   bool flow_gw_inited_ = false;
   mutable std::mutex mu_for_init_;
   AbnormalStatusHandler abnormal_status_handler_;

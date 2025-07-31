@@ -119,8 +119,7 @@ Status FlowModelHelper::UpdateSessionGraphId(const FlowModelPtr &flow_model,
     bool refreshed = false;
     GE_CHK_STATUS_RET(UpdateSessionGraphId(submodel->GetRootGraph(), session_graph_id, refreshed),
                       "update submodel[%s] session graph id failed", submodel->GetModelName().c_str());
-    if ((submodel->GetModelType() == PNE_ID_NPU) || (submodel->GetModelType() == PNE_ID_CPU) ||
-        (submodel->GetModelType() == PNE_ID_PS)) {
+    if ((submodel->GetModelType() == PNE_ID_NPU) || (submodel->GetModelType() == PNE_ID_CPU)) {
       const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(submodel);
       GE_CHECK_NOTNULL(ge_root_model, ", submodel is not GeRootModel, model name=%s, model type=%s.",
                        submodel->GetModelName().c_str(), submodel->GetModelType().c_str());

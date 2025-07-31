@@ -74,52 +74,6 @@ TEST_F(SpmdDeployPlannerTest, TestBuildPlan) {
   ResourceManager::GetInstance().local_node_id_ = local_node_id;
 }
 
-TEST_F(SpmdDeployPlannerTest, TestBuildPlanForClusterSpec) {
-  setenv("RANK_ID", "0", 1);
-  DeployPlan deploy_plan;
-  auto model1 = MakeShared<FlowModel>();
-  DeployPlan::DeviceInfo device1_info(0, 0, 0);
-  AddSubmodelInfo("m1", device1_info, model1, deploy_plan);
-  auto model2 = MakeShared<FlowModel>();
-  DeployPlan::DeviceInfo device2_info(0, 0, 1);
-  AddSubmodelInfo("m2", device2_info, model2, deploy_plan);
-  auto model3 = MakeShared<FlowModel>();
-  DeployPlan::DeviceInfo device3_info(0, 0, 2);
-  AddSubmodelInfo("m3", device3_info, model3, deploy_plan);
-  auto submodels = deploy_plan.GetSubmodels();
-  ASSERT_EQ(submodels.size(), 3);
-
-  ClusterSpec::GetInstance().cluster_spec_ = "test";
-  auto device_id = GetContext().DeviceId();
-  GetContext().SetCtxDeviceId(0);
-
-  DeployerProxy deployer_proxy;
-  {
-    auto deployer_1 = MakeUnique<LocalDeployer>();
-    deployer_1->node_info_.AddDeviceInfo(DeviceInfo(0, CPU, 0));
-    DeployerProxy::GetInstance().deployers_.emplace_back(std::move(deployer_1));
-  }
-  {
-    auto deployer_2 = MakeUnique<LocalDeployer>();
-    deployer_2->node_info_.AddDeviceInfo(DeviceInfo(1, NPU, 0));
-    DeployerProxy::GetInstance().deployers_.emplace_back(std::move(deployer_2));
-  }
-  ASSERT_EQ(DeployerProxy::GetInstance().NumNodes(), 2);
-
-  auto local_node_id = ResourceManager::GetInstance().GetLocalNodeId();
-  ResourceManager::GetInstance().local_node_id_ = 0;
-
-  ASSERT_EQ(SpmdDeployPlanner().BuildPlan(deploy_plan), SUCCESS);
-  submodels = deploy_plan.GetSubmodels();
-  ASSERT_EQ(submodels.size(), 1);
-  ASSERT_EQ(submodels.begin()->first, "m1");
-
-  ResourceManager::GetInstance().local_node_id_ = local_node_id;
-  ClusterSpec::GetInstance().cluster_spec_.clear();
-  GetContext().SetCtxDeviceId(device_id);
-  unsetenv("RANK_ID");
-}
-
 TEST_F(SpmdDeployPlannerTest, TestParseDeviceListFailed) {
   std::vector<int32_t> device_id_list;
   ASSERT_NE(SpmdDeployPlanner().ParseDeviceList("[aaa, b]", device_id_list), SUCCESS);

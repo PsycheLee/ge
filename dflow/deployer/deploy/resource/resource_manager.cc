@@ -71,8 +71,6 @@ const std::vector<DeviceInfo> &ResourceManager::GetNpuDeviceInfoList() const {
 void ResourceManager::Finalize() {
   device_info_list_.clear();
   npu_device_info_list_.clear();
-  ps_info_list_.clear();
-  worker_info_list_.clear();
   device_info_map_.clear();
   compile_resource_.host_resource_type.clear();
   compile_resource_.logic_dev_id_to_res_type.clear();
@@ -130,17 +128,9 @@ std::vector<const DeviceInfo *> ResourceManager::GetAvailableDevices() const {
   return available_devices;
 }
 
-std::vector<const DeviceInfo *> ResourceManager::GetAvailablePsInfos() const {
-  std::vector<const DeviceInfo *> available_infos;
-  for (const auto &info : ps_info_list_) {
-    available_infos.emplace_back(&info);
-  }
-  return available_infos;
-}
-
 Status ResourceManager::AllocateResources(const FlowModelPtr &flow_model, DeployPlan &deploy_plan) const {
   auto available_devices = GetAvailableDevices();
-  auto available_ps_infos = GetAvailablePsInfos();
+  std::vector<const DeviceInfo *> available_ps_infos;
   ResourceAllocator allocator;
   GE_CHK_STATUS_RET(allocator.AllocateResources(flow_model, compile_resource_, available_devices,
                                                 available_ps_infos, deploy_plan),
@@ -161,71 +151,6 @@ void ResourceManager::ClearWorkingDir() {
 
 int32_t ResourceManager::GetLocalNodeId() const {
   return local_node_id_;
-}
-
-Status ResourceManager::AddPsResources() {
-  GELOGI("AddPsResources");
-  auto ps_node_ids = DeployerProxy::GetInstance().GetPsNodeIds();
-  for (auto node_id : ps_node_ids) {
-    auto device_info_iter = device_info_map_.find(node_id);
-    if (device_info_iter != device_info_map_.end()) {
-      ps_info_list_.push_back(*(device_info_iter->second.begin()->second[DeviceType::CPU]));
-    } else {
-      const auto *node_info = DeployerProxy::GetInstance().GetNodeInfo(node_id);
-      GE_CHECK_NOTNULL(node_info);
-      DeviceInfo device_info(node_id, node_info->GetDeviceList()[0].GetDeviceType(),
-                             node_info->GetDeviceList()[0].GetDeviceId());
-      device_info.SetHostIp(node_info->GetDeviceList()[0].GetHostIp()); // ipaddr of ctrl panel
-      device_info.SetSuperDeviceId(node_info->GetDeviceList()[0].GetSuperDeviceId());
-      ps_info_list_.push_back(device_info);
-      device_info_map_[device_info.GetNodeId()][device_info.GetDeviceId()]
-                      [device_info.GetDeviceType()] = &(ps_info_list_.back());
-    }
-    GELOGI("Success to add ps resource info[node_id:%d]", node_id);
-  }
-  // update address for ps info
-  for (size_t i = 0; i < ps_info_list_.size(); i++) {
-    DeviceInfo device_info = ps_info_list_[i];
-    device_info_map_[device_info.GetNodeId()][device_info.GetDeviceId()]
-                    [device_info.GetDeviceType()] = &(ps_info_list_[i]);
-  }
-  return SUCCESS;
-}
-
-Status ResourceManager::AddWorkerResources() {
-  auto worker_node_ids = DeployerProxy::GetInstance().GetWorkerNodeIds();
-  for (auto node_id : worker_node_ids) {
-    const auto &iter = device_info_map_.find(node_id);
-    if (iter == device_info_map_.cend()) {
-      GELOGE(FAILED, "node_id:%d not found in device_info_map_.", node_id);
-      return FAILED;
-    }
-    for (const auto &device_it : iter->second) {
-      for (const auto &type_it : device_it.second) {
-        if (type_it.first == DeviceType::NPU) {
-          const DeviceInfo *dev_info = type_it.second;
-          GE_CHECK_NOTNULL(dev_info);
-          worker_info_list_.emplace_back(*dev_info);
-          GELOGI("Add work resource, node_id = %d, node_ip = %s, "
-                 "device_type = %d, device_id = %d, device_ip = %s.",
-                 dev_info->GetNodeId(),
-                 dev_info->GetHostIp().c_str(),
-                 dev_info->GetDeviceType(),
-                 dev_info->GetDeviceId(),
-                 dev_info->GetDeviceIp().c_str());
-        }
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-const std::vector<DeviceInfo> &ResourceManager::GetPsList() const {
-  return ps_info_list_;
-}
-
-const std::vector<DeviceInfo> &ResourceManager::GetWorkerList() const {
-  return worker_info_list_;
 }
 
 const std::map<std::string, std::vector<DeviceInfo>> &ResourceManager::GetDeviceIp2DevicesMap() const {

@@ -203,7 +203,7 @@ ge::Status LinkMsgHandler::RecvMsg(int32_t fd, LinkMsgType &msg_type, std::vecto
 ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<char> &msg) {
   LLMExchangeInfo exchange_info = {};
   const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
-  exchange_info.cache_table_addr = ge::PtrToValue(buffer_and_size.first);
+  exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
   exchange_info.pid = getpid();
@@ -299,7 +299,7 @@ ge::Status LinkMsgHandler::CreateCommEntity(const LinkEntityInfo &entity_info, b
   auto &remote_mems = entity->GetRemoteMems();
   HcclMem remote_mem{};
   remote_mem.type = HcclMemType::HCCL_MEM_TYPE_DEVICE;
-  remote_mem.addr = ge::ValueToPtr(entity_info.peer_cache_table_addr);
+  remote_mem.addr = ValueToPtr(entity_info.peer_cache_table_addr);
   remote_mem.size = entity_info.peer_cache_table_size;
   remote_mems.emplace_back(remote_mem);
   GE_CHK_STATUS_RET(entity->SetInfo());
@@ -366,7 +366,7 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   GE_MAKE_GUARD(close_fd, ([conn_fd]() { MsgHandlerPlugin::Disconnect(conn_fd); }));
   LLMExchangeInfo exchange_info = {};
   const auto &buffer_and_size = cache_manager_->GetCacheTableBufferAndSize();
-  exchange_info.cache_table_addr = ge::PtrToValue(buffer_and_size.first);
+  exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
   exchange_info.pid = getpid();

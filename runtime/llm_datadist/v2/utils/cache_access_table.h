@@ -11,7 +11,7 @@
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_UTILS_CACHE_ACCESS_TABLE_H_
 
 #include "common/common.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 
 namespace llm {
 constexpr uint64_t kCacheAccessTableBufferSize = 1024U * 1024U;

@@ -10,8 +10,8 @@
 #include "rank_table_generator.h"
 #include "nlohmann/json.hpp"
 #include "llm_datadist/llm_datadist.h"
-#include "common/plugin/ge_util.h"
 #include "common/llm_utils.h"
+#include "common/mem_utils.h"
 #include "rank_table_generator_v1.h"
 #include "rank_table_generator_v2.h"
 
@@ -51,8 +51,8 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
   }
 
   if (local_version == kConfigVersionV1) {
-    return ge::MakeUnique<RankTableGeneratorV1>(local_comm_res, peer_comm_res);
+    return MakeUnique<RankTableGeneratorV1>(local_comm_res, peer_comm_res);
   }
-  return ge::MakeUnique<RankTableGeneratorV2>(local_comm_res, peer_comm_res);
+  return MakeUnique<RankTableGeneratorV2>(local_comm_res, peer_comm_res);
 }
 }  // namespace llm

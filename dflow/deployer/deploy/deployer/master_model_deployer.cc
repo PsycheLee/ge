@@ -315,7 +315,6 @@ Status MasterModelDeployer::Finalize() {
   deployed_models_.clear();
   (void) ResourceManager::GetInstance().Finalize();
   (void) DeployerProxy::GetInstance().Finalize();
-  (void) ClusterSpec::GetInstance().Finalize();
   DeployerPortDistributor::GetInstance().Finalize();
   DeployerAuthentication::GetInstance().Finalize();
   return SUCCESS;
@@ -337,11 +336,6 @@ Status MasterModelDeployer::GetReplicaNum(const DeployState &state, size_t &repl
 bool MasterModelDeployer::DeployWithFlow(const FlowModelPtr &flow_model) {
   if (ExecutionRuntime::IsHeterogeneousHost()) {
     return true;
-  }
-  const char_t *file_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
-  if (file_path != nullptr) {
-    return false;
   }
   bool is_parallel_partitioned = false;
   if (AttrUtils::GetBool(flow_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, is_parallel_partitioned) &&
@@ -408,8 +402,6 @@ Status MasterModelDeployer::DeployModel(const FlowModelPtr &flow_model,
   if (deploy_with_flow) {
     GE_CHK_STATUS_RET(InitFlowGwInfo(deploy_state));
   }
-  // try to init cluster spec
-  GE_CHK_STATUS_RET_NOLOG(InitClusterSpec());
 
   // register device status callback
   auto root_model_id = ++model_id_gen_;
@@ -634,31 +626,6 @@ void MasterModelDeployer::SetTrimmingModelInstanceNames(
     }
   }
   GELOGI("Get Trimming model instance set number[%zu].", processed_model_instance_names.size());
-}
-
-Status MasterModelDeployer::InitClusterSpec() {
-  if (cluster_spec_init_flag_) {
-    GELOGD("Cluster spec has been initialized already.");
-    return SUCCESS;
-  }
-  std::lock_guard<std::mutex> lk(mu_for_init_);
-  if (cluster_spec_init_flag_) {
-    GELOGD("Cluster spec has been initialized.");
-    return SUCCESS;
-  }
-  GELOGD("Init cluster spec start.");
-  GE_CHK_STATUS_RET_NOLOG(ClusterSpec::GetInstance().InitClusterSpec());
-
-  auto &ps_nodes = ClusterSpec::GetInstance().GetAllNodesByType(EsNodeType::PS);
-  GE_CHK_STATUS_RET_NOLOG(DeployerProxy::GetInstance().AddPsDeployers(ps_nodes));
-  GE_CHK_STATUS_RET_NOLOG(ResourceManager::GetInstance().AddPsResources());
-
-  auto &worker_nodes = ClusterSpec::GetInstance().GetAllNodesByType(EsNodeType::WORKER);
-  GE_CHK_STATUS_RET_NOLOG(DeployerProxy::GetInstance().AddWorkerDeployers(worker_nodes));
-  GE_CHK_STATUS_RET_NOLOG(ResourceManager::GetInstance().AddWorkerResources());
-  cluster_spec_init_flag_ = true;
-  GELOGD("Init cluster spec successfully.");
-  return SUCCESS;
 }
 
 Status MasterModelDeployer::GetDeviceMeshIndex(const int32_t device_id, std::vector<int32_t> &node_mesh_index) {

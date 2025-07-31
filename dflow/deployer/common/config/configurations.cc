@@ -25,7 +25,6 @@ const char_t *const kConfigFileName = "/resource.json";
 const char_t *const kHelperResConfig = "HELPER_RES_CONFIG";
 const char_t *const kHelperResFilePath = "HELPER_RES_FILE_PATH";
 const char_t *const kResourceConfigPath = "RESOURCE_CONFIG_PATH";
-const char_t *const kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
 const char_t *const kHomeEnvName = "HOME";
 constexpr size_t kMaxConfigSize = 10 * 1024U;
 constexpr size_t kMaxPathLen = 1024UL;
@@ -269,7 +268,7 @@ bool Configurations::IsExistRankTable() {
 
 std::vector<std::string> Configurations::GetHeterogeneousEnvs() {
   static std::vector<std::string> envs = {kHelperResConfig, kHelperResFilePath,
-                                          kResourceConfigPath, kEsClusterConfigPath};
+                                          kResourceConfigPath};
   return envs;
 }
 }  // namespace ge

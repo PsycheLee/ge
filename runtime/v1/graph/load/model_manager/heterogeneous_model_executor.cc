@@ -556,9 +556,6 @@ Status HeterogeneousModelExecutor::BuildInputTensorDescMapping(std::map<std::str
     const auto &input_endpoint_names = it.second.input_endpoint_names;
     const auto submodel = GetSubmodel(flow_model_, submodel_name);
     GE_CHECK_NOTNULL(submodel);
-    if (submodel->GetModelType() == PNE_ID_PS) {
-      continue;
-    }
     std::map<int64_t, GeTensorDescPtr> indices_to_tensor_descs;
     GE_CHK_STATUS_RET_NOLOG(GetIndicesToTensorDesc(submodel->GetRootGraph(), indices_to_tensor_descs));
     if (indices_to_tensor_descs.size() != input_endpoint_names.size()) {
@@ -608,9 +605,6 @@ Status HeterogeneousModelExecutor::BuildOutputTensorDescMapping(std::map<std::st
     const auto &output_endpoint_names = it.second.output_endpoint_names;
     const auto submodel = GetSubmodel(flow_model_, submodel_name);
     GE_CHECK_NOTNULL(submodel);
-    if (submodel->GetModelType() == PNE_ID_PS) {
-      continue;
-    }
     const auto &subgraph = submodel->GetRootGraph();
     const auto net_output = subgraph->FindFirstNodeMatchType(NETOUTPUT);
     GE_CHECK_NOTNULL(net_output);

@@ -9,9 +9,8 @@
 
 #include "comm_link_manager.h"
 #include "comm_entity_manager.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 #include "common/checker.h"
-#include "base/common/compile_profiling/ge_call_wrapper.h"
 #include "common/llm_utils.h"
 
 namespace llm {
@@ -190,8 +189,8 @@ ge::Status CommLinkManager::PrepareMem(PrepareMemArg &req) {
     (void)cluster_ids.emplace_back(iter.first);
     (void)rank_ids.emplace_back(iter.second);
   }
-  GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ge::ToString(cluster_ids).c_str(),
-          ge::ToString(rank_ids).c_str());
+  GEEVENT("Begin to prepare memory for clusters[%s], ranks[%s].", ToString(cluster_ids).c_str(),
+          ToString(rank_ids).c_str());
   GE_ASSERT_RT_OK(rtCtxSetCurrent(rt_context_));
   auto local_rank_id = req.cluster2rank[cluster_id_];
   for (auto &iter : req.cluster2rank) {
@@ -389,7 +388,7 @@ ge::Status CommLinkManager::RemapRegisteredMemory(const std::vector<LLMMemInfo> 
   for (const auto &mem_info : mem_infos) {
     HcclMem hccl_mem = {};
     hccl_mem.type = static_cast<HcclMemType>(mem_info.mem_type);
-    hccl_mem.addr = ge::ValueToPtr(mem_info.addr);
+    hccl_mem.addr = ValueToPtr(mem_info.addr);
     hccl_mem.size = mem_info.size;
     hccl_mems.emplace_back(hccl_mem);
   }

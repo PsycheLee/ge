@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "llm_datadist_base.h"
-#include "common/plugin/ge_util.h"
+#include "common/llm_utils.h"
 #include "llm_datadist_v3.h"
 
 namespace llm {
@@ -16,7 +16,7 @@ std::unique_ptr<LLMDataDistBase> LLMDataDistFactory::Create(const ge::AscendStri
                                                             uint64_t cluster_id) {
   if (local_comm_res.GetLength() != 0U) {
     GELOGI("Create LLMDataDistV3, cluster_id = %ld", cluster_id);
-    return ge::MakeUnique<LLMDataDistV3>(cluster_id);
+    return MakeUnique<LLMDataDistV3>(cluster_id);
   } else {
     return nullptr;
   }

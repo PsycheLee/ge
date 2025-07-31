@@ -927,34 +927,6 @@ TEST_F(DynamicModelExecutorTest, UpdateOutputs_EmptyTensor) {
   rtMbufFree(input_mbuf);
 }
 
-TEST_F(DynamicModelExecutorTest, CreatedDynamicExecutor_Success_EmbeddingGraph) {
-  DEF_GRAPH(g1) {
-    auto const_0 = OP_CFG(CONSTANT).InCnt(0).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto embedding_op = OP_CFG("EmbeddingTableImport").InCnt(1).OutCnt(1)
-                            .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS")
-                            .TensorDesc(FORMAT_ND, DT_INT32, {16});
-
-    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_INT32, {-1});
-
-    CHAIN(NODE("const_0", const_0)->NODE("EmbeddingTableImport", embedding_op)->NODE("Node_Output", net_output));
-  };
-  auto root_graph = ToComputeGraph(g1);
-  auto root_model = std::make_shared<GeRootModel>();
-  root_model->SetRootGraph(root_graph);
-  ExecutorContext::ModelHandle modelHandle;
-  int32_t execute_times = 1;
-  modelHandle.SetExecuteTimes(execute_times);
-  EXPECT_EQ(modelHandle.execute_times_, 1);
-  ModelQueueParam model_queue_param{};
-  auto ps_model_executor = modelHandle.CreatePsModelExecutor(0);
-  auto ret = ps_model_executor->GetInputAndOutputNum(root_model, model_queue_param);
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(ps_model_executor->num_inputs_, 0);
-  EXPECT_EQ(ps_model_executor->num_outputs_, 1);
-  ps_model_executor->Finalize();
-}
-
 TEST_F(DynamicModelExecutorTest, PublishErrorOutput_Success) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   auto &dispatcher = CpuSchedEventDispatcher::GetInstance();

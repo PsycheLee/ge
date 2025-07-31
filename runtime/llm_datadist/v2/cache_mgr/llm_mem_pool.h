@@ -14,12 +14,12 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include "kernel/memory/allocator/scalable_allocator.h"
+#include "memory/allocator/scalable_allocator.h"
 
 namespace llm {
 class LlmMemPool {
  public:
-  explicit LlmMemPool(const gert::ScalableConfig &config = {});
+  explicit LlmMemPool(const ScalableConfig &config = {});
   ~LlmMemPool();
   ge::Status Initialize(void *base_addr, size_t size);
   void *Alloc(size_t size);
@@ -32,31 +32,23 @@ class LlmMemPool {
   void LogPoolState();
 
  private:
-  class DisabledDeviceMemAllocator : public gert::DeviceMemAllocator {
-   public:
-    gert::BlockAddr Alloc(const gert::MemSize size) override;
-    bool Free(ge::MemBlock *const addr) override;
-    gert::DeviceId GetDeviceId() const override;
-  };
-
   class LlmMemAllocator : public ge::Allocator {
    public:
     ge::MemBlock *Malloc(size_t size) override;
     void Free(ge::MemBlock *block) override;
 
-    void SetScalableAllocator(gert::ScalableAllocator *scalable_allocator);
+    void SetScalableAllocator(ScalableAllocator *scalable_allocator);
 
    private:
-    gert::ScalableAllocator *scalable_allocator_;
+    ScalableAllocator *scalable_allocator_;
   };
 
   std::mutex mu_;
   std::mutex mu_cv_;
   std::condition_variable cv_;
-  gert::SpanAllocatorImp span_allocator_;
-  DisabledDeviceMemAllocator device_mem_allocator_;
+  SpanAllocatorImp span_allocator_;
   LlmMemAllocator allocator_;
-  gert::ScalableAllocator scalable_allocator_;
+  ScalableAllocator scalable_allocator_;
   std::map<void *, ge::MemBlock *> addr_to_mem_block_;
 };
 }  // namespace llm

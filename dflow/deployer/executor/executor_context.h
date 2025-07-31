@@ -23,7 +23,6 @@
 #include "executor/incremental_model_parser.h"
 #include "executor/dynamic_model_executor.h"
 #include "executor/server_model_executor.h"
-#include "executor/ps_model_executor.h"
 #include "executor/proxy_dynamic_model_executor.h"
 #include "proto/deployer.pb.h"
 #include "common/model/model_deploy_resource.h"
@@ -83,14 +82,11 @@ class ExecutorContext {
                                     const LoadParam &params);
     virtual Status DoLoadModelWithData(const std::shared_ptr<GeRootModel> &root_model,
                                        const LoadParam &params);
-    virtual Status DoLoadModelWithEvent(const std::shared_ptr<GeRootModel> &root_model,
-                                        const LoadParam &params);
 
     virtual Status DoUnloadModel(uint32_t model_id) const;
     virtual std::unique_ptr<DynamicModelExecutor> CreateDynamicModelExecutor(bool is_host);
     virtual std::unique_ptr<ProxyDynamicModelExecutor> CreateProxyDynamicModelExecutor();
     virtual std::unique_ptr<ServerModelExecutor> CreateServerModelExecutor();
-    virtual std::unique_ptr<PsModelExecutor> CreatePsModelExecutor(int32_t ps_id);
 
    private:
     static Status CheckAicpuAlignTask(const InputAlignAttrs &input_align_attrs);
@@ -130,8 +126,6 @@ class ExecutorContext {
   static Status DestroyRankTable();
 
   Status InitModelEventInputOutput(const std::string &model_event_table, ModelHandle::LoadParam &param);
-
-  Status DeployClusterSpec(const std::string &cluster_spec);
 
   Status ParseModel(const deployer::ExecutorRequest_LoadModelRequest &request);
 
