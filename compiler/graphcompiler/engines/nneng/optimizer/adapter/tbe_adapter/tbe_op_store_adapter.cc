@@ -49,6 +49,7 @@ constexpr char const *kJsonValuePtr = "json_value_ptr";
 constexpr char const *kBinValuePtr = "bin_value_ptr";
 constexpr const char* kOpDebugConfigTe = "op_debug_config_te";
 constexpr const char* kEnableSuperkernelPlus = "enable_superkernel_plus";
+constexpr const char* kTileFwkOpFlag = "tileFwkOp";
 constexpr int64_t kThreadSleepCost = 25;
 constexpr uint32_t kMaxPathSize = 1024U;
 const std::string kStageGeneralizeGraph = "[GraphOptimizePrepare][ShapeAndValueGeneralize][GeneralizeGraph]";
@@ -2987,5 +2988,36 @@ bool TbeOpStoreAdapter::JudgeBuiltInOppKernelInstalled() const {
            REPORT_FE_ERROR("[Init][UpdatePrebuildPattern]The function IsOppKernelInstalled of TeFusion is nullptr."),
            return FAILED);
   return IsOppKernelInstalled(false, static_cast<int64_t>(EN_IMPL_HW_TBE));
+}
+
+bool TbeOpStoreAdapter::IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr) const {
+  FE_CHECK(node == nullptr, FE_LOGE("Node is nullptr."), return false);
+  ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
+  FE_CHECK(op_desc_ptr == nullptr, FE_LOGE("Op desc is nullptr."), return false);
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc_ptr, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (tile_fwk_op_flag) {
+    return true;
+  }
+  std::string op_dsl_file_path;
+  if (!GetOpDslFilePath(op_desc_ptr, op_kernel_info_ptr, op_dsl_file_path)) {
+    FE_LOGW("[GraphOpt][Setcheck][IsNeedSkipOpJudge][%s, %s]: failed to get op dsl file path.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  te::TbeOpInfo op_info(op_desc_ptr->GetName(), op_dsl_file_path, op_desc_ptr->GetType(), engine_name_);
+  op_info.SetNode(node);
+
+  std::string tile_fwk_op_flag_str;
+  if (GetOpSpecificInfoByKey(op_info, kTileFwkOpFlag, tile_fwk_op_flag_str) != SUCCESS) {
+    FE_LOGD("Node[%s, %s]: can not get tileFwkOp from op specific info.",
+            op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    return false;
+  }
+  FE_LOGD("Node[%s, %s]: tile_fwk_op_flag_str is %s.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(),
+          tile_fwk_op_flag_str);
+  tile_fwk_op_flag = tile_fwk_op_flag_str == "true";
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  return tile_fwk_op_flag;
 }
 }  // namespace fe

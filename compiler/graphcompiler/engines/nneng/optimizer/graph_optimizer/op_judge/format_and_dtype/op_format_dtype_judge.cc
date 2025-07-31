@@ -32,6 +32,7 @@
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "graph/ge_local_context.h"
 #include "external/op_common/data_type_utils.h"
+#include "adapter/common/op_store_adapter_manager.h"
 
 namespace fe {
 static const std::string kStageSetDtypeFmtByPrecisMode = "[GraphOptJdgInst][UpdFmtAndDtype][SetDtypeFmtByPrecisMode]";
@@ -183,7 +184,7 @@ Status OpFormatDtypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
   string imply_type_str = op_store_info.fe_ops_store_name;
 
   // 6. set input and output data type and format
-  Status ret = SetDtypeByPrecisionMode(node_ptr, imply_type_str);
+  Status ret = SetDtypeByPrecisionMode(node_ptr, imply_type_str, op_imply_type);
   if (ret != SUCCESS) {
     REPORT_FE_ERROR("[GraphOptJdgInst][UpdDtype][JdgByNd] Graph[%s], Node[%s, %s]: fail to set dtype.",
                     graph_name.c_str(), op_name.c_str(), op_type.c_str());
@@ -472,18 +473,27 @@ Status OpFormatDtypeJudge::JudgeByPrecisionMode(const OpJudgeParam &op_judge_par
   return SUCCESS;
 }
 
-Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str) {
+Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str,
+                                                   const OpImplType &op_imply_type) {
   FE_CHECK_NOTNULL(node_ptr);
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
 
   // 1. get the op_kernel_info_ptr
+  OpKernelInfoPtr op_kernel_info_ptr =
+      OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
+  FE_CHECK_NOTNULL(op_kernel_info_ptr);
+  OpStoreAdapterPtr op_store_adapter =
+      OpStoreAdapterManager::Instance(engine_name_).GetOpStoreAdapter(op_imply_type);
+  FE_CHECK_NOTNULL(op_store_adapter);
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
 
-  OpKernelInfoPtr op_kernel_info_ptr =
-          OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
-  FE_CHECK_NOTNULL(op_kernel_info_ptr);
+  if (op_store_adapter->IsNeedSkipOpJudge(node_ptr, op_kernel_info_ptr)) {
+    FE_LOGI("Node[%s, %s]: need to skip judge format and dtype.", op_name.c_str(), op_type.c_str());
+    return SUCCESS;
+  }
+
   OpJudgeParam op_judge_param(node_ptr, op_kernel_info_ptr);
   // 2. get input index name map
   Status ret = GetInputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, op_judge_param.input_index_map);

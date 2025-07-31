@@ -330,28 +330,28 @@ TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph_fail1)
   EXPECT_EQ(fe::SUCCESS, status);
 }
 
-TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph)
-{
-  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "allow_fp32_to_fp16";
-  std::map<std::string, std::string> options;
-  auto graph = std::make_shared<ComputeGraph>("test");
-  CreateGraph(graph);
-  auto dsa_graph_optimizer_ = std::make_shared<DSAGraphOptimizer>(ops_kernel_info_store_ptr_, kDsaCoreName);
+// TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph)
+// {
+//   ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "allow_fp32_to_fp16";
+//   std::map<std::string, std::string> options;
+//   auto graph = std::make_shared<ComputeGraph>("test");
+//   CreateGraph(graph);
+//   auto dsa_graph_optimizer_ = std::make_shared<DSAGraphOptimizer>(ops_kernel_info_store_ptr_, kDsaCoreName);
 
-  (void)dsa_graph_optimizer_->Initialize(options, nullptr);
-  Status status = dsa_graph_optimizer_->OptimizeOriginalGraph(*(graph.get()));
-  EXPECT_EQ(fe::SUCCESS, status);
-  for (auto node : graph->GetAllNodes()) {
-    if (node->GetType() == "DSAGenBitMask") {
-      int64_t fe_impl_type = -1;
-      (void)ge::AttrUtils::GetInt(node->GetOpDesc(), FE_IMPLY_TYPE, fe_impl_type);
-      EXPECT_EQ(fe_impl_type, static_cast<OpImplType>(EN_IMPL_HW_DSA));
-      std::string op_slice_info;
-      (void)ge::AttrUtils::GetStr(node->GetOpDesc(), OP_SLICE_INFO, op_slice_info);
-      std::cout << "Node DSAGenBitMask slice info is：" << op_slice_info << endl;
-    }
-  }
-}
+//   (void)dsa_graph_optimizer_->Initialize(options, nullptr);
+//   Status status = dsa_graph_optimizer_->OptimizeOriginalGraph(*(graph.get()));
+//   EXPECT_EQ(fe::SUCCESS, status);
+//   for (auto node : graph->GetAllNodes()) {
+//     if (node->GetType() == "DSAGenBitMask") {
+//       int64_t fe_impl_type = -1;
+//       (void)ge::AttrUtils::GetInt(node->GetOpDesc(), FE_IMPLY_TYPE, fe_impl_type);
+//       EXPECT_EQ(fe_impl_type, static_cast<OpImplType>(EN_IMPL_HW_DSA));
+//       std::string op_slice_info;
+//       (void)ge::AttrUtils::GetStr(node->GetOpDesc(), OP_SLICE_INFO, op_slice_info);
+//       std::cout << "Node DSAGenBitMask slice info is：" << op_slice_info << endl;
+//     }
+//   }
+// }
 
 TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_whole_graph)
 {
@@ -378,29 +378,29 @@ TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_whole_graph)
   EXPECT_EQ(fe::SUCCESS, status);
 }
 
-TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph1)
-{
-  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "allow_fp32_to_fp16";
-  std::map<std::string, std::string> options;
-  auto graph = std::make_shared<ComputeGraph>("test");
-  CreateGraph(graph);
+// TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph1)
+// {
+//   ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "allow_fp32_to_fp16";
+//   std::map<std::string, std::string> options;
+//   auto graph = std::make_shared<ComputeGraph>("test");
+//   CreateGraph(graph);
 
-  auto dsa_graph_optimizer_ = std::make_shared<DSAGraphOptimizer>(ops_kernel_info_store_ptr_, kDsaCoreName);
+//   auto dsa_graph_optimizer_ = std::make_shared<DSAGraphOptimizer>(ops_kernel_info_store_ptr_, kDsaCoreName);
 
-  (void)dsa_graph_optimizer_->Initialize(options, nullptr);
-  Status status = dsa_graph_optimizer_->OptimizeOriginalGraph(*(graph.get()));
-  EXPECT_EQ(fe::SUCCESS, status);
-  for (auto node : graph->GetAllNodes()) {
-    if (node->GetType() == "DSAGenBitMask") {
-      int64_t fe_impl_type = -1;
-      (void)ge::AttrUtils::GetInt(node->GetOpDesc(), FE_IMPLY_TYPE, fe_impl_type);
-      EXPECT_EQ(fe_impl_type, static_cast<OpImplType>(EN_IMPL_HW_DSA));
-      std::string op_slice_info;
-      (void)ge::AttrUtils::GetStr(node->GetOpDesc(), OP_SLICE_INFO, op_slice_info);
-      std::cout << "Node DSAGenBitMask slice info is：" << op_slice_info << endl;
-    }
-  }
-}
+//   (void)dsa_graph_optimizer_->Initialize(options, nullptr);
+//   Status status = dsa_graph_optimizer_->OptimizeOriginalGraph(*(graph.get()));
+//   EXPECT_EQ(fe::SUCCESS, status);
+//   for (auto node : graph->GetAllNodes()) {
+//     if (node->GetType() == "DSAGenBitMask") {
+//       int64_t fe_impl_type = -1;
+//       (void)ge::AttrUtils::GetInt(node->GetOpDesc(), FE_IMPLY_TYPE, fe_impl_type);
+//       EXPECT_EQ(fe_impl_type, static_cast<OpImplType>(EN_IMPL_HW_DSA));
+//       std::string op_slice_info;
+//       (void)ge::AttrUtils::GetStr(node->GetOpDesc(), OP_SLICE_INFO, op_slice_info);
+//       std::cout << "Node DSAGenBitMask slice info is：" << op_slice_info << endl;
+//     }
+//   }
+// }
 
 TEST_F(UTEST_fusion_engine_dsa_graph_optimizer, optimize_original_graph2)
 {

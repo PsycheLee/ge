@@ -440,7 +440,7 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
   (void)ge::AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
   need_sync_ = (core_type == kCoreTypeMixEnhance) && (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS);
   need_sync_ = need_sync_ || (op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME));
-  if (need_sync_ && (op_desc_->GetType() != kAscendCppOpType)) {
+  if (need_sync_) {
     FE_LOGD("Add ffts addr arg.");
     format_desc_.Append(ge::AddrType::FFTS_ADDR);
   }

@@ -120,6 +120,9 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   bool JudgeBuiltInOppKernelInstalled() const override;
 
   std::string GetCurKernelMetaDir() const override;
+
+  bool IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr) const override;
+
  private:
   std::string engine_name_;
   bool init_flag{false};

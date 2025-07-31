@@ -20,11 +20,13 @@
 #include "common/fe_utils.h"
 #include "common/fe_log.h"
 #include "common/configuration.h"
+#include "common/op_info_common.h"
 #include "graph/ge_tensor.h"
 #include "ops_store/op_kernel_info.h"
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "platform/platform_info.h"
+#include "runtime/aicore_runtime.h"
 #undef protected
 #undef private
 
@@ -232,6 +234,47 @@ static Status BuildTeBinCoreTypeAIVFail(string& json_file_path, string& bin_file
   json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_conv2d_compress_core_type_fail.json";
   return fe::SUCCESS;
 }
+
+bool DumpFatbin() {
+  uint64_t tilingKeyNum = 1;
+  FatbinHeaderInfo fatbinHeadInfo(tilingKeyNum);
+  fatbinHeadInfo.tilingKeyList.emplace_back(0);
+  fatbinHeadInfo.binOffsets.emplace_back(1);
+  size_t headSize = sizeof(fatbinHeadInfo.tilingKeyNum);
+  size_t tilingKeyListSize = fatbinHeadInfo.tilingKeyList.size() * sizeof(uint64_t);
+  size_t binOffsetListSize = fatbinHeadInfo.binOffsets.size() * sizeof(size_t);
+  fatbinHeadInfo.binOffsets[0] = headSize + tilingKeyListSize + binOffsetListSize;
+  std::vector<uint8_t> fatbinData(headSize + tilingKeyListSize + binOffsetListSize, 0);
+  memcpy_s(fatbinData.data(), headSize, &fatbinHeadInfo.tilingKeyNum, headSize);
+  memcpy_s(fatbinData.data() + headSize, tilingKeyListSize, fatbinHeadInfo.tilingKeyList.data(), tilingKeyListSize);
+  memcpy_s(fatbinData.data() + headSize + tilingKeyListSize, binOffsetListSize,
+           fatbinHeadInfo.binOffsets.data(), binOffsetListSize);
+  std::string path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.o";
+  std::ofstream fatbinFile(path, std::ios::binary);
+  if (!fatbinFile.is_open()) {
+    return false;
+  }
+  fatbinFile.write(reinterpret_cast<const char*>(fatbinData.data()), fatbinData.size());
+  KernelHeader kernelHeader;
+  size_t offset = sizeof(kernelHeader);
+  std::vector<uint8_t> opBinData = { 1 };
+  std::vector<uint8_t> kernelBinData = { 1 };
+  kernelHeader.dataOffset[static_cast<size_t>(KernelContextType::OpBinary)] = sizeof(kernelHeader);
+  kernelHeader.dataSize[static_cast<size_t>(KernelContextType::OpBinary)] = opBinData.size();
+  kernelHeader.dataOffset[static_cast<size_t>(KernelContextType::Kernel)] = sizeof(kernelHeader) + opBinData.size();
+  kernelHeader.dataSize[static_cast<size_t>(KernelContextType::Kernel)] = kernelBinData.size();
+  std::vector<uint8_t> binData(sizeof(kernelHeader), 0);
+  memcpy_s(binData.data(), sizeof(kernelHeader), &kernelHeader, sizeof(kernelHeader));
+  fatbinFile.write(reinterpret_cast<const char*>(binData.data()), binData.size());
+  fatbinFile.write(reinterpret_cast<const char*>(opBinData.data()), opBinData.size());
+  fatbinFile.write(reinterpret_cast<const char*>(kernelBinData.data()), kernelBinData.size());
+  if (!fatbinFile.good()) {
+    return false;
+  }
+  fatbinFile.close();
+  return true;
+}
+
 class UTEST_FE_TBE_JSON_PARSER: public testing::Test
 {
 protected:
@@ -1158,4 +1201,119 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseSuperKernelSupportFlag_fail) {
   json_file_parse.PackageTvmJsonInfo(json_file_path);
   Status ret = json_file_parse.ParseSuperKernelSupportFlag();
   EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_fail1) {
+  EXPECT_EQ(DumpFatbin(), true);
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add_fail1.json";
+  string bin_file_path;
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_fail2) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add_fail2.json";
+  string bin_file_path;
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_fail3) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add_fail3.json";
+  string bin_file_path;
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_fail4) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+
+  RunInfoPtr run_info = nullptr;
+  run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  Status ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_parse_fatbin_info_suc1) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.json";
+  string bin_file_path;
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::SUCCESS);
+
+  RunInfoPtr run_info = nullptr;
+  run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  ret = UpdateTileFwkKernelInfo(op_desc_ptr, run_info);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  std::vector<void *> contexts;
+  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
+  std::string fatbin_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/ast_op_add.json";
+  system(("rm -rf " + fatbin_path).c_str());
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_tile_fwk_hidden_input) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kAttrTileFwkOpStr, true);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+
+  DevAscendProgram args;
+  args.devArgs.nrAic = 0;
+  args.devArgs.nrAiv = 0;
+  args.devArgs.nrAicpu = 0;
+  args.devArgs.nrValidAic = 0;
+  args.devArgs.opaque = 0;
+  args.devArgs.devQueueAddr = 0;
+  args.devArgs.sharedBuffer = 0;
+  args.devArgs.coreRegAddr = 0;
+  args.devArgs.corePmuRegAddr = 0;
+  args.devArgs.corePmuAddr = 0;
+  args.devArgs.pmuEventAddr = 0;
+  args.devArgs.taskType = 0;
+  args.devArgs.machineConfig = 0;
+  args.devArgs.taskId = 0;
+  args.devArgs.taskData = 0;
+  args.workspaceSize = 0;
+
+  std::vector<uint8_t> op_binary_bin(sizeof(args), 0);
+  memcpy_s(op_binary_bin.data(), sizeof(args), &args, sizeof(args));
+  ge::Buffer op_binary_buffer =
+      ge::Buffer::CopyFrom(reinterpret_cast<uint8_t*>(op_binary_bin.data()), op_binary_bin.size());
+  ge::AttrUtils::SetBytes(op_desc_ptr, "_subkernel_op_binary", op_binary_buffer);
+  (void)ge::AttrUtils::SetInt(op_desc_ptr, "tvm_blockdim", 24);
+  op_desc_ptr->SetWorkspaceBytes({100});
+  std::vector<void *> contexts;
+  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
+  AicoreRtManager::Instance().TileFwkHiddenInput(op_desc_ptr, contexts);
 }

@@ -14,7 +14,6 @@
 #include "register/op_impl_space_registry.h"
 #include "inc/ffts_type.h"
 #include "common/sgt_slice_type.h"
-#include "graph/debug/ge_attr_define.h"
 #define private public
 #define protected public
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
@@ -123,19 +122,6 @@ TEST_F(AICoreOpsKernelBuilderSTest, calcoprunningparam_success_2){
 
   Status status = aicore_ops_kernel_builder_ptr->CalcOpRunningParam(*node);
   EXPECT_EQ(fe::SUCCESS, status);
-}
-
-TEST_F(AICoreOpsKernelBuilderSTest, calc_ascendcpp_oprunningparam){
-  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test_graph");
-  OpDescPtr op_desc_ptr = GreateOpDesc();
-  op_desc_ptr->SetType(kAscendCppOpType);
-  NodePtr node = graph->AddNode(op_desc_ptr);
-  Status status = aicore_ops_kernel_builder_ptr->CalcOpRunningParam(*node);
-  EXPECT_EQ(fe::SUCCESS, status);
-  auto ret = op_desc_ptr->HasAttr(ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST);
-  EXPECT_EQ(ret, true);
-  ret = op_desc_ptr->HasAttr(ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST);
-  EXPECT_EQ(ret, true);
 }
 
 TEST_F(AICoreOpsKernelBuilderSTest, calc_op_running_param_succ)

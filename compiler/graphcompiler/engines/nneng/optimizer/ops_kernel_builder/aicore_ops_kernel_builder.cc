@@ -23,7 +23,6 @@
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
-#include "ops_kernel_builder/task_builder/ascendcpp_task_builder.h"
 #include "inc/ffts_param_calculator.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -44,7 +43,6 @@ namespace fe {
 namespace {
 const int64_t UINT64_BITS = 64;
 const int64_t CUSTOM_TILING_OP_DUMP_SIZE = 20480;
-const std::string kAscendCppResKey = "AscendCpp";
 
 std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64_t> &indexs) {
   std::string indexs_str = "";
@@ -125,40 +123,6 @@ Status CalculateTilingSinkWorkspace(ge::Node &node, gert::ExeResGenerationContex
     (void)ge::AttrUtils::SetListInt(op_desc, ge::TVM_ATTR_NAME_WORKSPACE_TYPE, tvm_workspace_types);
   }
   context->SetWorkspaceBytes(workspace_bytes);
-  return SUCCESS;
-}
-
-void SetAttachedStreamInfos(ge::Node &node) {
-  FE_LOGD("Node[%s] set stream info", node.GetNamePtr());
-  ge::GeAttrValue::NAMED_ATTRS attached_stream;
-  (void)ge::AttrUtils::SetStr(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_NAME, kAscendCppResKey);
-  (void)ge::AttrUtils::SetStr(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, kAscendCppResKey);
-  std::vector<int64_t> depend_value_input_indices;
-  (void)ge::AttrUtils::SetListInt(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_DEPEND_VALUE_LIST_INT,
-                                  depend_value_input_indices);
-  (void)ge::AttrUtils::SetBool(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
-  std::vector<ge::GeAttrValue::NAMED_ATTRS> attached_stream_info = {attached_stream};
-  (void)ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
-                                         attached_stream_info);
-  return;
-}
-
-void SetAstSyncInfos(ge::Node &node) {
-  FE_LOGD("Node[%s] set sync info", node.GetNamePtr());
-  ge::GeAttrValue::NAMED_ATTRS sync_info_attr;
-  (void)ge::AttrUtils::SetInt(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
-                              static_cast<int64_t>(gert::SyncResType::SYNC_RES_NOTIFY));
-  (void)ge::AttrUtils::SetStr(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_NAME, kAscendCppResKey);
-  (void)ge::AttrUtils::SetStr(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, kAscendCppResKey);
-  (void)ge::AttrUtils::SetBool(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
-  std::vector<ge::GeAttrValue::NAMED_ATTRS> sync_info_attrs = {sync_info_attr};
-  (void)ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, sync_info_attrs);
-  return;
-}
-
-Status CalcAscendCppParam(ge::Node &node) {
-  SetAttachedStreamInfos(node);
-  SetAstSyncInfos(node);
   return SUCCESS;
 }
 } // namespace
@@ -259,9 +223,6 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
     FE_LOGI("[GenTask][CalcOpRunningParam] Node: %s is unknown shape, This has to be static shape",
             nodePtr->GetName().c_str());
     return SUCCESS;
-  }
-  if (opDescPtr->GetType() == kAscendCppOpType) {
-    return CalcAscendCppParam(node);
   }
   if (CalcExtOpRunningParam(node) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][CalcOpRunningParam] CalcExtOpRunningParam failed.");
@@ -397,9 +358,6 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
   if (TaskBuilder::GenerateKernelTask(node, context, tasks) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed gen task.", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
-  }
-  if (op_desc_ptr->GetType() == kAscendCppOpType) {
-    return AscendCppTaskBuilder::GenerateTask(node, tasks);
   }
   auto res = GenerateExtTask(node, context, tasks);
   return res;

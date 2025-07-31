@@ -218,6 +218,7 @@ target_link_libraries(fe_ut PRIVATE
         mmpa_headers
         msprof_headers
         runtime_headers
+        ascend_hal_headers
         opcompiler_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov

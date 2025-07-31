@@ -562,4 +562,80 @@ Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_
   }
   return SUCCESS;
 }
+
+Status TbeJsonFileParseImpl::ParseFatbin(const ge::OpKernelBinPtr &fatbin,
+                                         FatbinKernelInfoMap &fatbin_kernel_info_map) const {
+  const uint8_t* fatbin_ptr = fatbin->GetBinData();
+  FE_LOGD("Fatbin data size is %zu.", fatbin->GetBinDataSize());
+  // get fatbin header info
+  uint64_t tiling_key_num = 0;
+  if (memcpy_s(&tiling_key_num, sizeof(uint64_t), fatbin_ptr, sizeof(uint64_t)) != EOK) {
+    FE_LOGE("Failed to get tiling key num.");
+    return FAILED;
+  }
+  FE_LOGD("Tiling key num is %lu.", tiling_key_num);
+  FatbinHeaderInfo fatbin_header_info(tiling_key_num);
+  if (memcpy_s(fatbin_header_info.tilingKeyList.data(), sizeof(uint64_t) * tiling_key_num,
+      fatbin_ptr + sizeof(uint64_t), sizeof(uint64_t) * tiling_key_num) != EOK) {
+    FE_LOGE("Failed to get tiling key list.");
+    return FAILED;
+  }
+  if (memcpy_s(fatbin_header_info.binOffsets.data(), sizeof(size_t) * tiling_key_num,
+      fatbin_ptr + sizeof(uint64_t) + sizeof(uint64_t) * tiling_key_num,
+      sizeof(size_t) * tiling_key_num) != EOK) {
+    FE_LOGE("Failed to get bin offset list.");
+    return FAILED;
+  }
+  if (fatbin_header_info.tilingKeyList.size() != tiling_key_num ||
+      fatbin_header_info.binOffsets.size() != tiling_key_num) {
+    FE_LOGE("Tiling key list size %zu or bin offset list size %zu is not equal to tiling key num.",
+            fatbin_header_info.tilingKeyList.size(), fatbin_header_info.binOffsets.size(), tiling_key_num);
+    return FAILED;
+  }
+
+  for (size_t i = 0; i < tiling_key_num; ++i) {
+    size_t subkernel_bin_size = 0;
+    if (i == (tiling_key_num - 1)) {
+      subkernel_bin_size = fatbin->GetBinDataSize() - fatbin_header_info.binOffsets[i];
+    } else {
+      subkernel_bin_size = fatbin_header_info.binOffsets[i + 1] - fatbin_header_info.binOffsets[i];
+    }
+    std::vector<char> subkernel(fatbin_ptr + fatbin_header_info.binOffsets[i],
+                                fatbin_ptr + fatbin_header_info.binOffsets[i] + subkernel_bin_size);
+    SubkernelInfo subkernel_info;
+    FE_MAKE_SHARED(subkernel_info.subkernel_ptr =
+        std::make_shared<ge::OpKernelBin>("tmp", std::move(subkernel)), return FAILED);
+    fatbin_kernel_info_map.emplace(fatbin_header_info.tilingKeyList[i], subkernel_info);
+  }
+  if (fatbin_kernel_info_map.empty()) {
+    FE_LOGE("Failed to get subkernel info.");
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status TbeJsonFileParseImpl::ParseFatbinJson(FatbinKernelInfoMap &fatbin_kernel_info_map) const {
+  auto kernel_list = json_handle_.find(kKeyKernelList);
+  if (kernel_list == json_handle_.end()) {
+    FE_LOGE("Failed to get kernelList key from json.");
+    return FAILED;
+  }
+  try {
+    for (auto kernel_iter = kernel_list.value().begin(); kernel_iter != kernel_list.value().end(); ++kernel_iter) {
+      uint64_t config_key = kernel_iter->at("configKey").get<uint64_t>();
+      auto iter = fatbin_kernel_info_map.find(config_key);
+      if (iter == fatbin_kernel_info_map.end()) {
+        FE_LOGE("Failed to match config key %lu from fatbin_kernel_info_map", config_key);
+        return FAILED;
+      }
+      iter->second.block_dim = kernel_iter->at("blockDim").get<int32_t>();
+      iter->second.workspace_size = kernel_iter->at("workspaceSize").get<int64_t>();
+      iter->second.kernel_name = kernel_iter->at("kernelName").get<std::string>();
+    }
+  } catch (const JsonExpcetion &e) {
+    FE_LOGE("Failed to parse kernelList, exception: %s.", e.what());
+    return FAILED;
+  }
+  return SUCCESS;
+}
 }  // namespace fe

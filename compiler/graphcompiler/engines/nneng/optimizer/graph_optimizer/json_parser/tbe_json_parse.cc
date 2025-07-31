@@ -321,6 +321,12 @@ Status TbeJsonFileParse::ParseTvmOldCoreType() {
 }
 
 void TbeJsonFileParse::ProcMixCoreType() {
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (tile_fwk_op_flag) {
+    FE_LOGI("Op[%s] is tile fwk op, use aicore.", op_desc_->GetNamePtr());
+    return;
+  }
   bool is_mix_aic = true;
   if ((cube_ratio_ == 0) || (vector_ratio_ != 0 && cube_ratio_ > vector_ratio_)) {
     (void)SetRelatedNodesBool(kMixIsAiv, true); // for mix profiling
@@ -1092,6 +1098,36 @@ Status TbeJsonFileParse::ParseAndSetTilingInfo() {
           run_info->GetBlockDim(), run_info->GetScheduleMode(),
           op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   FE_LOGI("Node [%s, %s] set tiling info success.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  return SUCCESS;
+}
+
+Status TbeJsonFileParse::ParseFatbinInfo() {
+  bool tile_fwk_op_flag = false;
+  (void)ge::AttrUtils::GetBool(op_desc_, kAttrTileFwkOpStr, tile_fwk_op_flag);
+  if (!tile_fwk_op_flag) {
+    return SUCCESS;
+  }
+  std::string op_type = op_desc_->GetType();
+  if (FatbinInfo::Instance().CheckFatbinInfo(op_type)) {
+    FE_LOGD("Node[%s, %s]: hit fatbin info cache, no need to parse fatbin.",
+            op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return SUCCESS;
+  }
+  ge::OpKernelBinPtr fatbin = nullptr;
+  fatbin = op_desc_->TryGetExtAttr<ge::OpKernelBinPtr>(GetAttrPrefix() + ge::OP_EXTATTR_NAME_TBE_KERNEL, fatbin);
+  FE_CHECK_NOTNULL(fatbin);
+  FatbinKernelInfoMap fatbin_kernel_info_map;
+  if (json_parser_impl_->ParseFatbin(fatbin, fatbin_kernel_info_map)  == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseFatbinInfo] parse fatbin for node[%s] failed.",
+                    op_desc_->GetName().c_str());
+    return FAILED;
+  }
+  if (json_parser_impl_->ParseFatbinJson(fatbin_kernel_info_map)  == FAILED) {
+    REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseFatbinInfo] parse fatbin json for node[%s] failed.",
+                    op_desc_->GetName().c_str());
+    return FAILED;
+  }
+  FatbinInfo::Instance().SetFatbinInfo(op_type, fatbin_kernel_info_map);
   return SUCCESS;
 }
 }  // namespace fe

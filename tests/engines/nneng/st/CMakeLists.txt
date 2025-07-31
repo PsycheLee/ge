@@ -204,6 +204,7 @@ target_compile_definitions(fe_st PRIVATE
 target_link_libraries(fe_st PRIVATE
         msprof_headers
         runtime_headers
+        ascend_hal_headers
         opcompiler_headers
         -Wl,--no-as-needed
         -lrt -ldl -lpthread -lgcov

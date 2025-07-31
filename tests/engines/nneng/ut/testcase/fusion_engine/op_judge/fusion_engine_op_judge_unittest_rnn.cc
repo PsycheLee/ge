@@ -107,7 +107,7 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_Fz_RNN, test_01){
   ge::NodePtr node1 = graph->AddNode(op1);
 
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom", OpImplType::EN_IMPL_HW_TBE);
   ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
