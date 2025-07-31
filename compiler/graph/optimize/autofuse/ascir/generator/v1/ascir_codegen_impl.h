@@ -179,7 +179,7 @@ class RsqrtAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "RsqrtApiCall";
   }
   virtual std::string GetApiName() const {
     return "RsqrtExtend";
@@ -269,7 +269,7 @@ class LogicalNotAscIrCodegenImpl {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "LogicalNotApiCall";
   }
   virtual std::string GetApiName() const {
     return "LogicalNot";

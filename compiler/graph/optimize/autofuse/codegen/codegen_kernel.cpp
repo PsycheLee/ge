@@ -2448,7 +2448,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Exp::Type, {"Exp", UnaryApicall}},
       {Ln::Type, {"Ln", UnaryApicall}},
       {Sqrt::Type, {"Sqrt", UnaryApicall}},
-      {Rsqrt::Type, {"RsqrtExtend", UnaryApiTmpCall}},
       {Neg::Type, {"Neg", NegApicall}},
       {Relu::Type, {"Relu", UnaryApicall}},
       {Reciprocal::Type, {"ReciprocalExtend", UnaryApiTmpCall}},
@@ -4532,7 +4531,6 @@ REGISTER_API_CALL_INFO(Exp, ApiCall, Exp);
 REGISTER_API_CALL_INFO(RemovePad, ApiCall, RemovePad);
 REGISTER_API_CALL_INFO(Ln, ApiCall, Ln);
 REGISTER_API_CALL_INFO(Sqrt, ApiCall, Sqrt);
-REGISTER_API_CALL_INFO(Rsqrt, ApiCall, RsqrtExtend);
 REGISTER_API_CALL_INFO(Neg, ApiCall, Neg);
 REGISTER_API_CALL_INFO(Relu, ApiCall, Relu);
 REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);

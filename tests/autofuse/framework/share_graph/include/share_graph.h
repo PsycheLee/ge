@@ -26,6 +26,8 @@ struct ShareGraph {
   static ge::ComputeGraphPtr LoadWhereX2X3IsUbscalarStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadWhereX2IsUbscalarStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadWhereX3IsUbscalarStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadLogicalNotStoreFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr AddRsqrtFusedGraph(size_t dims_size);
 };
 }  // namespace ascir
 #endif

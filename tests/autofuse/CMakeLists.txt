@@ -211,6 +211,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/api_call_utils.cpp
     ${CODEGEN_DIR}/api_call/concat_api_call.cpp
     ${CODEGEN_DIR}/api_call/where_api_call.cpp
+    ${CODEGEN_DIR}/api_call/rsqrt_api_call.cpp
     ${CODEGEN_DIR}/api_call/logical_not_api_call.cpp
     ${CODEGEN_DIR}/api_call/reduce_api_call.cpp
     )

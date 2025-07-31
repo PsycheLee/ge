@@ -10,7 +10,7 @@ using namespace AscendC;
 class TestApiRsqrt32 : public testing::Test, public testing::WithParamInterface<size_t> {};
 TEST_P(TestApiRsqrt32, Calc) {
   int size = this->GetParam();
-  UnaryTest<float>(size, RsqrtExtend<float>,
+  UnaryTest<float, float>(size, RsqrtExtend<float>,
           [](double x){ return 1.0 / sqrt(x);});
 }
 
@@ -30,7 +30,7 @@ INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiRsqrt32,
 class TestApiRsqrt16 : public testing::Test, public testing::WithParamInterface<size_t> {};
 TEST_P(TestApiRsqrt16, Calc) {
   int size = this->GetParam();
-  UnaryTest<half>(size, RsqrtExtend<half>,
+  UnaryTest<half, float>(size, RsqrtExtend<half>,
           [](double x){ return 1.0 / sqrt(x);});
 }
 
