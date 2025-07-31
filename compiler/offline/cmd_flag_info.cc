@@ -93,7 +93,7 @@ public:
   int32_t& GetFlagValueInt32() { return value_int32_; }
   void PrintTypeError(const char *type);
   void PrintValueError();
-  void PrintValueRange();
+  std::string PrintValueRange();
 
 private:
   enum class DataType {
@@ -144,41 +144,41 @@ CmdFlagInfo::CmdFlagInfo(int32_t has_arg, int32_t index, const std::string &flag
       value_int32_(default_val) {}
 
 void CmdFlagInfo::PrintTypeError(const char *type) {
-  std::cout << "E10003: Value [" << value_string_ << "] for parameter [--" << flag_name_
-            << "] is invalid. The value type must be [" << type << "]" << std::endl;
-  std::cout << "        Solution: Run the \"atc -h\" command to view the usage. For details, see ATC Instructions."
-            << std::endl;
+  std::string reason = "The value type must be [" + std::string(type) + "]";
+  ErrorManager::GetInstance().ATCReportErrMessage("E10003", {"value", "parameter", "reason"},
+                                                    {value_string_, flag_name_, reason});
 }
 
-void CmdFlagInfo::PrintValueRange() {
+std::string CmdFlagInfo::PrintValueRange() {
   const auto it = kStrValueRange.find(flag_name_);
   if (it != kStrValueRange.cend()) {
+    std::string result;
     const auto &ranges = it->second;
     for (const auto &range : ranges) {
-      std::cout << "[" << range << "] ";
+      result += "[" + range + "] ";
     }
+    return result;
   }
+  return "";
 }
 
 void CmdFlagInfo::PrintValueError() {
   if ((flag_name_ == "status_check") || (flag_name_ == "deterministic") || (flag_name_ == "external_weight") ||
       (flag_name_ == "display_model_info") || (flag_name_ == "atomic_clean_policy") || (flag_name_ == "dump_mode") ||
       (flag_name_ == "disable_reuse_memory")) {
-    std::cout << "E10006: Value [" << value_string_ << "] for parameter [--" << flag_name_
-              << "] is invalid. The value must be either 1 or 0." << std::endl;
+    ErrorManager::GetInstance().ATCReportErrMessage("E10006", {"value", "parameter"},
+                                                    {value_string_, flag_name_});
   } else if (flag_name_ == "log") {
-    std::cout << "E10010: Value [" << value_string_ << "] for parameter [--log] is invalid." << std::endl;
-    std::cout << "        Solution: Select the value from [debug], [info], [warning], [error], and [null]."
-              << std::endl;
+    ErrorManager::GetInstance().ATCReportErrMessage("E10010", {"loglevel"}, {value_string_});
   } else if (flag_name_ == "framework") {
-    std::cout << "E10007: [--framework] is required. The value must be [0(Caffe) or 1(MindSpore) or 3(TensorFlow) or "
-                 "5(Onnx)]."
-              << std::endl;
+    const std::string support = "0(Caffe) or 1(MindSpore) or 3(TensorFlow) or 5(Onnx)";
+    ErrorManager::GetInstance().ATCReportErrMessage("E10007", {"parameter", "support"},
+                                                     {"framework", support});
   } else {
-    std::cout << "E10001: Value [" << value_string_ << "] for parameter [--" << flag_name_
-              << "] is invalid. Reason: The value is not within the range of values: ";
-    PrintValueRange();
-    std::cout << std::endl;
+    std::string parameter = "--" + flag_name_;
+    const std::string reason = "The value is not within the range of values: " + PrintValueRange();
+    ErrorManager::GetInstance().ATCReportErrMessage("E10001", {"value", "parameter", "reason"},
+                                                              {value_string_, parameter, reason});
   }
 }
 
