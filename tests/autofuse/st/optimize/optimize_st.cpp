@@ -31,10 +31,9 @@
 #include "autofuse/utils/autofuse_attrs.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
-#include "task_generator/concat_schedule_case_generator.h"
+#include "task_generator/concat_group_partitioner.h"
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
-#include "schedule_utils.h"
 #include "platform/platform_factory.h"
 
 using namespace std;

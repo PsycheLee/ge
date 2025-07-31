@@ -1,0 +1,72 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#ifndef ASCGEN_DEV_OPTIMIZE_TASK_GENERATOR_CONCAT_GROUP_PARTITIONER_H_
+#define ASCGEN_DEV_OPTIMIZE_TASK_GENERATOR_CONCAT_GROUP_PARTITIONER_H_
+
+#include "ascgen_log.h"
+#include "ascir_ops.h"
+
+namespace optimize {
+class ConcatGroupPartitioner {
+ public:
+  struct ConcatGroup {
+    size_t start;
+    size_t end;
+    int32_t group_type;
+    int64_t size;
+  };
+
+  ConcatGroupPartitioner(ge::AscNodePtr concat_node, size_t concat_dim);
+
+  Status PartitionGroups(std::vector<ConcatGroup> &groups);
+
+ private:
+  Status Initialize();
+  Status IndexIo();
+  void GroupEnd(size_t index_end, int32_t new_group_type);
+  void GroupStart(int64_t index_start, int32_t group_type, int64_t size);
+  static std::vector<const ge::Node *> FindRootNodes(const ge::Node *node);
+  [[nodiscard]] int64_t GetSizeLimitByGroupType(int32_t group_type) const;
+  [[nodiscard]] int32_t GetGroupType(int64_t size) const;
+  void MergeSmallGroups(std::vector<ConcatGroup> &groups);
+  [[nodiscard]] bool CanMerge(const ConcatGroup &lhs, const ConcatGroup &rhs) const;
+  void ConvertToDefaultIfTooSmall();
+  void UpdateStatus(size_t index, int64_t size);
+  [[nodiscard]] bool NeedSubmit(size_t i, int64_t size, int32_t new_group_type) const;
+
+  static constexpr int32_t kGroupTypeDefault = 0;
+  static constexpr int32_t kGroupTypeAligned = 1;
+  static constexpr int32_t kGroupTypeSmallTail = 2;
+  static constexpr int32_t kGroupTypeNone = 3;
+  static constexpr int64_t kGroupEltSizeThreshold = 1024 * 4;  // 单个足够大, 不要重复搬运
+  static constexpr int64_t kMaxBlockSize = 8192;
+  static constexpr int64_t kMaxBlockSizeForSmallTail = 96;
+  static constexpr int32_t kSmallTailLimit = 4;
+
+  ge::AscNodePtr concat_node_;
+  size_t concat_dim_;
+  uint32_t max_input_num_per_group_ = 0U;
+  std::vector<ConcatGroup> groups_;
+  int32_t group_type_ = -1;
+  int64_t index_start_ = -1;
+  size_t last_aligned_index_ = 0U;
+  int64_t last_aligned_size_ = -1;
+  int64_t cur_size_ = 0;
+  int64_t dtype_size_ = 0;
+  int64_t stride_ = 1;
+  bool can_use_small_tail_ = false;
+  std::map<std::string, std::set<size_t>> root_to_in_;
+  std::set<size_t> multi_ref_input_indices_;
+  std::set<std::string> consumed_;
+  std::map<int32_t, int64_t> group_type_to_limit_;
+};
+}  // namespace optimize
+
+#endif  // ASCGEN_DEV_OPTIMIZE_TASK_GENERATOR_CONCAT_GROUP_PARTITIONER_H_
