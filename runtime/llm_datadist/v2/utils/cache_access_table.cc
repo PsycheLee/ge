@@ -124,15 +124,15 @@ ge::Status CacheAccessTableUpdater::Initialize(bool enable) {
   GE_CHK_BOOL_RET_SPECIAL_STATUS(dev_buffer_ != nullptr, ge::SUCCESS, "Already initialized");
   if (enable) {
     buffer_size_ = kCacheAccessTableBufferSize;
-    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
+    LLM_CHK_ACL_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
                            GE_MODULE_NAME_U16));
   } else {
     buffer_size_ = sizeof(CacheTableHeader);
-    GE_CHK_RT_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
+    LLM_CHK_ACL_RET(rtMalloc(&dev_buffer_, buffer_size_, RT_MEMORY_HBM | RT_MEMORY_POLICY_HUGE_PAGE_ONLY,
                            GE_MODULE_NAME_U16));
     CacheTableHeader header{};
     header.version_num = UINT64_MAX;
-    GE_CHK_RT_RET(rtMemcpy(dev_buffer_,
+    LLM_CHK_ACL_RET(rtMemcpy(dev_buffer_,
                            buffer_size_,
                            &header,
                            sizeof(header),
@@ -161,7 +161,7 @@ ge::Status CacheAccessTableUpdater::UpdateTableBuffer(const std::map<int64_t, Ca
                     "version_num = %lu, num_caches = %zu, num_cache_indices = %zu",
                     version_num, cache_id_to_entry.size(), cache_key_to_id.size());
   GELOGI("Generate cache access table success");
-  GE_CHK_RT_RET(rtMemcpy(dev_buffer_,
+  LLM_CHK_ACL_RET(rtMemcpy(dev_buffer_,
                          buffer_size_,
                          buffer.data(),
                          buffer.size(),
@@ -320,7 +320,7 @@ ge::Status CacheAccessTable::SyncFromRemote(int32_t timeout) {
     std::lock_guard<std::mutex> lk(shared_mu_);
     GE_CHK_STATUS_RET(transfer_func_(remote_dev_buffer_, dev_buffer_, kCacheAccessTableBufferSize, timeout));
     GELOGI("Sync cache access table data success");
-    GE_CHK_RT_RET(rtMemcpy(buffer.data(),
+    LLM_CHK_ACL_RET(rtMemcpy(buffer.data(),
                            buffer.size(),
                            dev_buffer_,
                            kCacheAccessTableBufferSize,
@@ -345,7 +345,7 @@ ge::Status CacheAccessTable::CheckRemoteFlag(bool expected_flag) const {
     std::lock_guard<std::mutex> lk(shared_mu_);
     GE_CHK_STATUS_RET(transfer_func_(remote_dev_buffer_, dev_buffer_, buffer.size(), kDefaultTimeout));
     GELOGI("Sync cache access table data success");
-    GE_CHK_RT_RET(rtMemcpy(buffer.data(),
+    LLM_CHK_ACL_RET(rtMemcpy(buffer.data(),
                            buffer.size(),
                            dev_buffer_,
                            buffer.size(),

@@ -12,7 +12,7 @@
 
 #include <vector>
 #include "ge/ge_api_types.h"
-#include "common/ge_common/debug/log.h"
+#include "llm_log.h"
 #include "llm_datadist/llm_engine_types.h"
 
 namespace llm {

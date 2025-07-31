@@ -42,12 +42,12 @@ CommEntity::CommEntity(uint64_t comm_id, uint64_t cluster_id, uint32_t rank_id, 
 }
 
 ge::Status CommEntity::Initialize(bool remote_cache_accessible, bool mem_register) {
-  GE_CHK_RT_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
-  GE_CHK_RT_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
+  LLM_CHK_ACL_RET(rtMallocHost(&req_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
+  LLM_CHK_ACL_RET(rtMallocHost(&resp_, kMetaNum * kDefaultMetaMemSize, GE_MODULE_NAME_U16));
   GE_CHK_STATUS_RET(cache_access_table_.Initialize(remote_cache_accessible, mem_register));
   if (!remote_cache_accessible) {
-    GE_CHK_RT_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-    GE_CHK_RT_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
+    LLM_CHK_ACL_RET(rtMalloc(&transfer_buffer_, kTransferBufferSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    LLM_CHK_ACL_RET(rtMallocHost(&host_transfer_buffer_, kTransferBufferSize, GE_MODULE_NAME_U16));
   }
   return ge::SUCCESS;
 }
@@ -115,7 +115,7 @@ ge::Status CommEntity::SetInfo() {
     std::vector<HcclOneSideOpDesc> op_descs;
     op_descs.emplace_back(HcclOneSideOpDesc{local, remote, size, HCCL_DATA_TYPE_UINT8});
     GE_CHK_STATUS_RET(BatchGetAsync(op_descs, stream_));
-    GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout));
+    LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout));
     return ge::SUCCESS;
   };
 
@@ -355,7 +355,7 @@ ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtS
   fill_request_func(req_info, req_size);
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
-  GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
+  LLM_CHK_ACL_RET(rtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
                               kDefaultMetaMemSize,
                               info_.send_buffer_req_flag_ptr,
                               kFlagSize + req_size,
@@ -385,7 +385,7 @@ ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) 
   fill_response_func(resp_info, resp_size);
   auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
-  GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
+  LLM_CHK_ACL_RET(rtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
                               kDefaultMetaMemSize,
                               info_.send_buffer_resp_flag_ptr,
                               kFlagSize + resp_size,

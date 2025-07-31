@@ -558,4 +558,16 @@ TEST_F(LlmDataDistUTest, CopyCacheNotSupported) {
   EXPECT_EQ(llm_datadist.CopyKvBlocks(src_cache, dst_cache, {0}, {{0}}), ge::UNSUPPORTED);
   llm_datadist.Finalize();
 }
+
+ge::Status LlmDataDistUTestV2TestChkAclRt(int32_t ret) {
+  LLM_CHK_ACL_RET(ret);
+  return ge::SUCCESS;
+}
+
+TEST_F(LlmDataDistUTest, TestChkAclRt) {
+  int32_t test_ret = static_cast<int32_t>(ACL_ERROR_RT_STREAM_SYNC_TIMEOUT);
+  EXPECT_EQ(LlmDataDistUTestV2TestChkAclRt(test_ret), ge::LLM_TIMEOUT);
+  test_ret = 0;
+  EXPECT_EQ(LlmDataDistUTestV2TestChkAclRt(test_ret), ge::SUCCESS);
+}
 }  // namespace llm_datadist
