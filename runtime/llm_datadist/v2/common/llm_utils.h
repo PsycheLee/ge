@@ -10,9 +10,7 @@
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LLM_UTILS_H
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LLM_UTILS_H
 #include <unordered_map>
-#include <utility>
 #include <memory>
-#include <dirent.h>
 #include "llm_datadist/llm_error_codes.h"
 #include "ge/ge_api.h"
 #include "nlohmann/json.hpp"
