@@ -24,7 +24,7 @@ namespace ge {
 namespace ascir {
 
 /*********************************************************************************/
-class DataAscIrCodegenImpl {
+class DataAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -34,7 +34,7 @@ class DataAscIrCodegenImpl {
   }
 };
 
-class ScalarAscIrCodegenImpl {
+class ScalarAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -44,7 +44,7 @@ class ScalarAscIrCodegenImpl {
   }
 };
 
-class IndexExprAscIrCodegenImpl {
+class IndexExprAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -54,7 +54,7 @@ class IndexExprAscIrCodegenImpl {
   }
 };
 
-class OutputAscIrCodegenImpl {
+class OutputAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -64,7 +64,7 @@ class OutputAscIrCodegenImpl {
   }
 };
 
-class WorkspaceAscIrCodegenImpl {
+class WorkspaceAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -74,7 +74,7 @@ class WorkspaceAscIrCodegenImpl {
   }
 };
 
-class LoadAscIrCodegenImpl {
+class LoadAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -84,7 +84,7 @@ class LoadAscIrCodegenImpl {
   }
 };
 
-class BroadcastAscIrCodegenImpl {
+class BroadcastAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcBroadCastTmpSize(node);
@@ -98,7 +98,7 @@ class BroadcastAscIrCodegenImpl {
   }
 };
 
-class NopAscIrCodegenImpl {
+class NopAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -108,7 +108,7 @@ class NopAscIrCodegenImpl {
   }
 };
 
-class CastAscIrCodegenImpl {
+class CastAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcCastTmpSize(node);
@@ -122,7 +122,7 @@ class CastAscIrCodegenImpl {
   }
 };
 
-class AbsAscIrCodegenImpl {
+class AbsAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -132,7 +132,7 @@ class AbsAscIrCodegenImpl {
   }
 };
 
-class ExpAscIrCodegenImpl {
+class ExpAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -142,7 +142,7 @@ class ExpAscIrCodegenImpl {
   }
 };
 
-class RemovePadAscIrCodegenImpl {
+class RemovePadAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -152,7 +152,17 @@ class RemovePadAscIrCodegenImpl {
   }
 };
 
-class LnAscIrCodegenImpl {
+class PadAscIrCodegenImpl : public AscIrCodegen {
+ public:
+  virtual std::string GetApiCallName() const {
+    return "PadApiCall";
+  }
+  virtual std::string GetApiName() const {
+    return "Pad";
+  }
+};
+
+class LnAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -162,7 +172,7 @@ class LnAscIrCodegenImpl {
   }
 };
 
-class SqrtAscIrCodegenImpl {
+class SqrtAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -172,7 +182,7 @@ class SqrtAscIrCodegenImpl {
   }
 };
 
-class RsqrtAscIrCodegenImpl {
+class RsqrtAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcRsqrtTmpSize(node);
@@ -186,7 +196,7 @@ class RsqrtAscIrCodegenImpl {
   }
 };
 
-class NegAscIrCodegenImpl {
+class NegAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -196,7 +206,7 @@ class NegAscIrCodegenImpl {
   }
 };
 
-class ReluAscIrCodegenImpl {
+class ReluAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -206,7 +216,7 @@ class ReluAscIrCodegenImpl {
   }
 };
 
-class ReciprocalAscIrCodegenImpl {
+class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcDefaultTmpSize(node);
@@ -220,7 +230,7 @@ class ReciprocalAscIrCodegenImpl {
   }
 };
 
-class SignAscIrCodegenImpl {
+class SignAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcSignTmpSize(node);
@@ -234,7 +244,7 @@ class SignAscIrCodegenImpl {
   }
 };
 
-class IsnanAscIrCodegenImpl {
+class IsnanAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcIsnanTmpSize(node);
@@ -248,7 +258,7 @@ class IsnanAscIrCodegenImpl {
   }
 };
 
-class IsFiniteAscIrCodegenImpl {
+class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcIsFiniteTmpSize(node);
@@ -262,7 +272,7 @@ class IsFiniteAscIrCodegenImpl {
   }
 };
 
-class LogicalNotAscIrCodegenImpl {
+class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcLogicalNotTmpSize(node);
@@ -276,7 +286,7 @@ class LogicalNotAscIrCodegenImpl {
   }
 };
 
-class MaxAscIrCodegenImpl {
+class MaxAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -290,7 +300,7 @@ class MaxAscIrCodegenImpl {
   }
 };
 
-class SumAscIrCodegenImpl {
+class SumAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -304,7 +314,7 @@ class SumAscIrCodegenImpl {
   }
 };
 
-class MinAscIrCodegenImpl {
+class MinAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -318,7 +328,7 @@ class MinAscIrCodegenImpl {
   }
 };
 
-class MeanAscIrCodegenImpl {
+class MeanAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -332,7 +342,7 @@ class MeanAscIrCodegenImpl {
   }
 };
 
-class ProdAscIrCodegenImpl {
+class ProdAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -346,7 +356,7 @@ class ProdAscIrCodegenImpl {
   }
 };
 
-class AnyAscIrCodegenImpl {
+class AnyAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -360,7 +370,7 @@ class AnyAscIrCodegenImpl {
   }
 };
 
-class AllAscIrCodegenImpl {
+class AllAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcReduceTmpSize(node);
@@ -374,7 +384,7 @@ class AllAscIrCodegenImpl {
   }
 };
 
-class GeAscIrCodegenImpl {
+class GeAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcGeTmpSize(node);
@@ -388,7 +398,7 @@ class GeAscIrCodegenImpl {
   }
 };
 
-class EqAscIrCodegenImpl {
+class EqAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcEqTmpSize(node);
@@ -402,7 +412,7 @@ class EqAscIrCodegenImpl {
   }
 };
 
-class NeAscIrCodegenImpl {
+class NeAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcNeTmpSize(node);
@@ -416,7 +426,7 @@ class NeAscIrCodegenImpl {
   }
 };
 
-class GtAscIrCodegenImpl {
+class GtAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcGtTmpSize(node);
@@ -430,7 +440,7 @@ class GtAscIrCodegenImpl {
   }
 };
 
-class LeAscIrCodegenImpl {
+class LeAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcLeTmpSize(node);
@@ -445,7 +455,7 @@ class LeAscIrCodegenImpl {
   }
 };
 
-class LtAscIrCodegenImpl {
+class LtAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcLtTmpSize(node);
@@ -459,7 +469,7 @@ class LtAscIrCodegenImpl {
   }
 };
 
-class SigmoidAscIrCodegenImpl {
+class SigmoidAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcSigmoidTmpSize(node);
@@ -473,7 +483,7 @@ class SigmoidAscIrCodegenImpl {
   }
 };
 
-class Ub2ubAscIrCodegenImpl {
+class Ub2ubAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "ApiCall";
@@ -484,7 +494,7 @@ class Ub2ubAscIrCodegenImpl {
 };
 
 /**************************************************************/
-class DivAscIrCodegenImpl {
+class DivAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcDivTmpSize(node);
@@ -498,7 +508,7 @@ class DivAscIrCodegenImpl {
   }
 };
 
-class SubAscIrCodegenImpl {
+class SubAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcSubTmpSize(node);
@@ -512,7 +522,7 @@ class SubAscIrCodegenImpl {
   }
 };
 
-class AddAscIrCodegenImpl {
+class AddAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "BinaryApicall";
@@ -522,7 +532,7 @@ class AddAscIrCodegenImpl {
   }
 };
 
-class MulAscIrCodegenImpl {
+class MulAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "BinaryApicall";
@@ -532,7 +542,7 @@ class MulAscIrCodegenImpl {
   }
 };
 
-class TrueDivAscIrCodegenImpl {
+class TrueDivAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcTrueDivTmpSize(node);
@@ -546,7 +556,7 @@ class TrueDivAscIrCodegenImpl {
   }
 };
 
-class MinimumAscIrCodegenImpl {
+class MinimumAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "BinaryApicall";
@@ -556,7 +566,7 @@ class MinimumAscIrCodegenImpl {
   }
 };
 
-class MaximumAscIrCodegenImpl {
+class MaximumAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "BinaryApicall";
@@ -567,7 +577,7 @@ class MaximumAscIrCodegenImpl {
 };
 /*********************************************************************************/
 
-class WhereAscIrCodegenImpl {
+class WhereAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcWhereTmpSize(node);
@@ -581,7 +591,7 @@ class WhereAscIrCodegenImpl {
   }
 };
 
-class SelectAscIrCodegenImpl {
+class SelectAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcSelectTmpSize(node);
@@ -595,7 +605,7 @@ class SelectAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class LeakyReluAscIrCodegenImpl {
+class LeakyReluAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "LeakyReluApiCall";
@@ -605,7 +615,7 @@ class LeakyReluAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class ClipByValueAscIrCodegenImpl {
+class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcClipByValueTmpSize(node);
@@ -619,7 +629,7 @@ class ClipByValueAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class StoreAscIrCodegenImpl {
+class StoreAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
     return "StoreApiCall";
@@ -629,7 +639,7 @@ class StoreAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class ConcatAscIrCodegenImpl {
+class ConcatAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcConcatTmpSize(node);
@@ -643,7 +653,7 @@ class ConcatAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class GatherAscIrCodegenImpl {
+class GatherAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcGatherTmpSize(node);
@@ -657,7 +667,7 @@ class GatherAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class TransposeAscIrCodegenImpl {
+class TransposeAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiTilingTypeName() const {
     return "ConfusionTransposeTiling";
@@ -672,7 +682,7 @@ class TransposeAscIrCodegenImpl {
 };
 /*********************************************************************************/
 
-class ErfAscIrCodegenImpl {
+class ErfAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcErfTmpSize(node);
@@ -686,7 +696,7 @@ class ErfAscIrCodegenImpl {
   }
 };
 
-class TanhAscIrCodegenImpl {
+class TanhAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcTanhTmpSize(node);
@@ -700,7 +710,7 @@ class TanhAscIrCodegenImpl {
   }
 };
 
-class GeluAscIrCodegenImpl {
+class GeluAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcDefaultTmpSize(node);
@@ -714,7 +724,7 @@ class GeluAscIrCodegenImpl {
   }
 };
 /*********************************************************************************/
-class LogicalOrAscIrCodegenImpl {
+class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcLogicalOrTmpSize(node);
@@ -728,7 +738,7 @@ class LogicalOrAscIrCodegenImpl {
   }
 };
 
-class LogicalAndAscIrCodegenImpl {
+class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcLogicalAndTmpSize(node);
@@ -742,7 +752,7 @@ class LogicalAndAscIrCodegenImpl {
   }
 };
 
-class BitwiseAndAscIrCodegenImpl {
+class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcDefaultTmpSize(node);
@@ -756,7 +766,7 @@ class BitwiseAndAscIrCodegenImpl {
   }
 };
 
-class FloorDivAscIrCodegenImpl {
+class FloorDivAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return GetInputDataSizeTmpBuffer(node);
@@ -771,7 +781,7 @@ class FloorDivAscIrCodegenImpl {
 };
 /*********************************************************************************/
 
-class PowAscIrCodegenImpl {
+class PowAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
     return CalcPowTmpSize(node);
