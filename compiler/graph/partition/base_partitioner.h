@@ -31,7 +31,6 @@ constexpr int32_t kInputNodeTypeIndex = 2;
 class BasePartitioner {
  public:
   friend class BaseCluster;
-  friend class AsynchronousBaseCluster;
   friend class HeterogeneousCluster;
   friend class FlowCluster;
   friend class DynamicShapeCluster;

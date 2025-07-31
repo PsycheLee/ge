@@ -250,6 +250,12 @@ struct LoadCustPlatformInfosArgs {
   uint64_t args_size{0UL};
 };
 
+// 兼容处理，引擎不设置sqe_num则表示只有1个任务
+int32_t GetTaskSqeNum(const domi::TaskDef &task) {
+  size_t sqe_num = static_cast<int32_t>(task.sqe_num());
+  return sqe_num == 0 ? 1 : sqe_num;
+}
+
 }  // namespace
 
 DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelListener> &listener)
@@ -1226,7 +1232,7 @@ Status DavinciModel::GetTaskNumOfTaskdef(
     if (task_type == RT_MODEL_TASK_EVENT_WAIT) {
       task_num = kDefaultEventWaitTaskNum;
     } else {
-      task_num = kDefaultTaskNum;
+      task_num = GetTaskSqeNum(task_def);
     }
   }
 
@@ -5834,7 +5840,7 @@ void DavinciModel::DelDependentHcclStreams(const ComputeGraphPtr &compute_graph)
     const uint32_t stream_id = static_cast<uint32_t>(op_desc->GetStreamId());
     if (hcom_streams_.count(stream_id) > 0U) {
       if (!(HcomOmeUtil::IsHCOMOp(op_desc->GetType()) || HcomOmeUtil::IsHorovodOp(op_desc->GetType()) ||
-            IsSendRecvOp(op_desc->GetType()) || IsStreamActiveOp(op_desc->GetType()))) {
+            IsSendRecvOp(op_desc->GetType()))) {
         (void)hcom_streams_.erase(stream_id);
         GELOGI("delete stream_id:%u from hcom_streams, node:%s, op_type:%s.",
                stream_id,
@@ -6780,7 +6786,7 @@ Status DavinciModel::GetAddrAndPrefCnt(const OpDescPtr &op_desc, const std::stri
 /// @return Status
 ///
 Status DavinciModel::InitStreamActive(const OpDescPtr &op_desc) {
-  if (op_desc->HasAttr(ATTR_NAME_SWITCH_BRANCH_NODE_LABEL) || op_desc->HasAttr("_stream_active_for_split_stream")) {
+  if (op_desc->HasAttr(ATTR_NAME_SWITCH_BRANCH_NODE_LABEL)) {
     std::vector<uint32_t> active_stream_list;
     if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_list)) {
       REPORT_INNER_ERROR("E19999", "[Get][Attr] active_stream_list in op:%s(%s) failed, model_id:%u.",
@@ -7957,10 +7963,6 @@ bool DavinciModel::CheckModelNoInputAndOutput() const {
 bool DavinciModel::IsSendRecvOp(const std::string &op_type) {
   return (op_type == "SendMem") || (op_type == "RecvMem") || (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
          (op_type == RECVNOTIFY);
-}
-
-bool DavinciModel::IsStreamActiveOp(const std::string &op_type) {
-  return op_type == STREAMACTIVE;
 }
 
 bool DavinciModel::IsSuperKernelEnable() const {

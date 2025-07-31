@@ -258,7 +258,7 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
   });
   if (access_remote_cache) {
     GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
-                           "src cache is not remote accessible.");
+                           "local cache is not remote accessible.");
     GE_CHK_STATUS_RET(FillRemoteLayerAddrs(timeout_in_ms, transfer_config, transfer_block_config), "Fill remote addrs failed.");
   }
   GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");

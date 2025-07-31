@@ -1089,19 +1089,9 @@ TEST_F(STEST_stream_allocator, partitionedcall_with_subgraph) {
     EXPECT_EQ(stream_id, 0);
     std::vector<int64_t> active_stream_list;
     AttrUtils::GetListInt(active1->GetOpDesc(), "active_stream_list", active_stream_list);
-    EXPECT_EQ(active_stream_list.size(), 1);
-    size_t stream_active_for_split_stream_count = 0U;
-    size_t expect_activated_stream_id = 2U;
-    for (const auto &node: subgraph->GetAllNodesPtr()) {
-      if ((node->GetType() == "StreamActive") && node->GetOpDescBarePtr()->HasAttr("_stream_active_for_split_stream")) {
-        stream_active_for_split_stream_count++;
-        (void)AttrUtils::GetListInt(node->GetOpDesc(), "active_stream_list", active_stream_list);
-        EXPECT_EQ(active_stream_list.size(), 1U);
-        EXPECT_EQ(active_stream_list[0], expect_activated_stream_id);
-        expect_activated_stream_id++;
-      }
-    }
-    EXPECT_EQ(stream_active_for_split_stream_count, 2U);
+    EXPECT_EQ(active_stream_list.size(), 3);
+    EXPECT_EQ(active_stream_list[0], 1);
+    EXPECT_EQ(active_stream_list[1], 2);
   };
 }
 
@@ -1263,19 +1253,9 @@ TEST_F(STEST_stream_allocator, PartitionedcallWithSubgraph_Success_EnableNotify)
     EXPECT_EQ(stream_id, 0);
     std::vector<int64_t> active_stream_list;
     AttrUtils::GetListInt(active1->GetOpDesc(), "active_stream_list", active_stream_list);
-    EXPECT_EQ(active_stream_list.size(), 1);
-    size_t stream_active_for_split_stream_count = 0U;
-    size_t expect_activated_stream_id = 2U;
-    for (const auto &node: subgraph->GetAllNodesPtr()) {
-      if ((node->GetType() == "StreamActive") && node->GetOpDescBarePtr()->HasAttr("_stream_active_for_split_stream")) {
-        stream_active_for_split_stream_count++;
-        (void)AttrUtils::GetListInt(node->GetOpDesc(), "active_stream_list", active_stream_list);
-        EXPECT_EQ(active_stream_list.size(), 1U);
-        EXPECT_EQ(active_stream_list[0], expect_activated_stream_id);
-        expect_activated_stream_id++;
-      }
-    }
-    EXPECT_EQ(stream_active_for_split_stream_count, 2U);
+    EXPECT_EQ(active_stream_list.size(), 3);
+    EXPECT_EQ(active_stream_list[0], 1);
+    EXPECT_EQ(active_stream_list[1], 2);
   };
 }
 
