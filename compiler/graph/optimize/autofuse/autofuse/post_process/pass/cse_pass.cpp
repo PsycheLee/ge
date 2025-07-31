@@ -105,6 +105,7 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     GE_ASSERT_NOTNULL(output_desc);
     auto output_desc_tensor_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(output_desc_tensor_attr);
+    ss << "-" << AutofuseUtils::VectorToStr(output_desc_tensor_attr->axis) << "-";
     ss << "-" << AutofuseUtils::VectorToStr(output_desc_tensor_attr->repeats) << "-";
     ss << "-" << AutofuseUtils::VectorToStr(output_desc_tensor_attr->strides) << "-";
     ss << "-" << TypeUtils::DataTypeToSerialString(output_desc_tensor_attr->dtype) << "-";
