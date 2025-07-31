@@ -195,6 +195,9 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/codegen_tiling_data.cpp
     ${CODEGEN_DIR}/codegen_infershape.cpp
     ${CODEGEN_DIR}/codegen.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_api_call_utils.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_store_api_call.cpp
+    ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/api_call/leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/api_call/clip_by_value_api_call.cpp
     ${CODEGEN_DIR}/api_call/gather_api_call.cpp
@@ -218,6 +221,7 @@ message("metadef dir: " ${METADEF_DIR})
 target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
     ${CODEGEN_DIR}/api_call
+    ${CODEGEN_DIR}/reg_api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     )

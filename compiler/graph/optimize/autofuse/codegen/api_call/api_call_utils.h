@@ -17,6 +17,8 @@ struct DmaParams {
   std::string block_len = "1";  // 这里的单位是数字个数，在DataCopyExtend中会转换成字节数
   std::string src_stride = "0";
   std::string dst_stride = "0";
+  std::string gm_offset = "0";
+  std::string ub_offset = "0";
 };
 
 struct AxisInfo {

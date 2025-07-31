@@ -23,4 +23,4 @@ class LoadApiCall final : public ApiCall {
 };
 }  // namespace codegen
 
-#endif  // __AUTOFUSE_STORE_API_CALL_H__
+#endif  // __AUTOFUSE_LOAD_API_CALL_H__
