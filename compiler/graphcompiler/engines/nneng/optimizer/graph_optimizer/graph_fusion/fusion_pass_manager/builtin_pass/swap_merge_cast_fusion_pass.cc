@@ -45,7 +45,7 @@ vector<FusionPattern *> SwapMergeCastFusionPass::DefinePatterns() {
 
   FusionPattern *pattern = new (std::nothrow) FusionPattern("SwapMergeCastFusionPattern");
    FE_CHECK(pattern == nullptr,
-            REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][DefPtn] Fail to create a new pattern object."),
+            REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][DefPtn] Failed to create a new pattern object."),
             return patterns);
 
   pattern->AddOpDesc(PATTERN_MERGE, {OP_TYPE_MERGE})
@@ -83,7 +83,7 @@ Status SwapMergeCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping
   }
 
   if (graph.RemoveNode(cast_node) != GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][Fus] Fail to remove cast node[%s] from graph.",
+    REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][Fus] Failed to remove cast node[%s] from graph.",
                     cast_node->GetName().c_str());
     return FAILED;
   }
@@ -118,7 +118,7 @@ Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &me
     // copy cast op desc and update the shape of input and output
     OpDescPtr new_cast_op_desc = AttrUtils::CopyOpDesc(cast_op_desc);
     FE_CHECK(new_cast_op_desc == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Fail to copy op desc for cast node[%s].",
+             REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Failed to copy op desc for cast node[%s].",
                              cast_op_desc->GetName().c_str()),
              return FAILED);
 
@@ -130,7 +130,7 @@ Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &me
 
     NodePtr new_cast_node = graph.AddNode(new_cast_op_desc);
     FE_CHECK(new_cast_node == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Fail to add cast node[%s] to graph.",
+             REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Failed to add cast node [%s] to graph.",
                              new_cast_op_desc->GetName().c_str()),
              return FAILED);
 
@@ -139,13 +139,13 @@ Status SwapMergeCastFusionPass::AddCastNodeBeforeMergeNode(const ge::NodePtr &me
     // unlink the indata anchor of merge node
     in_data_anchor->UnlinkAll();
     if (GraphUtils::AddEdge(out_data_anchor, new_cast_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Fail to link in_data_anchor of cast node[%s].",
+      REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][AddCastNd] Failed to link in_data_anchor of cast node[%s].",
                       new_cast_node->GetName().c_str());
       return FAILED;
     }
     if (GraphUtils::AddEdge(new_cast_node->GetOutDataAnchor(0), in_data_anchor) != GRAPH_SUCCESS) {
       REPORT_FE_ERROR(
-          "[GraphOpt][SwapMrgCastFus][AddCastNd] Fail to link in_data_anchor[%zu] of merge node[%s]"
+          "[GraphOpt][SwapMrgCastFus][AddCastNd] Failed to link in_data_anchor[%zu] of merge node[%s]"
           " with cast node.",
           i, merge_node->GetName().c_str());
       return FAILED;
@@ -187,7 +187,7 @@ Status SwapMergeCastFusionPass::RelinkMergeNode(const ge::NodePtr &merge_node, c
   }
 
   if (GraphUtils::AddEdge(merge_node->GetOutDataAnchor(0), netout_in_data_anchor) != GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][RelkMrgNd] Fail to link the output data anchor of merge node[%s].",
+    REPORT_FE_ERROR("[GraphOpt][SwapMrgCastFus][RelkMrgNd] Failed to link the output data anchor of the merge node [%s].",
                     merge_node->GetName().c_str());
     return FAILED;
   }

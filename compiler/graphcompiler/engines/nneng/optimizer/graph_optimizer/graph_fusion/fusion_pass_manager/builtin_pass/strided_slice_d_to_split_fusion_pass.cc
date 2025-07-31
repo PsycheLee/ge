@@ -33,7 +33,7 @@ const int64_t kNumSplitMax = 63;
 vector<FusionPattern *> StridedSliceDToSplitFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("StridedSliceDToSplitFusionPass");
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][StridedSliceDToSplitFus][DefPtn] Fail to new an object."),
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][StridedSliceDToSplitFus][DefPtn] Failed to create a new object."),
            return patterns);
   pattern->AddOpDesc(kPatternStridedSliceD, {STRIDEDSLICED}).SetOutput(kPatternStridedSliceD);
   patterns.push_back(pattern);
@@ -136,7 +136,7 @@ bool StridedSliceDToSplitFusionPass::CheckEvenlySlice(const ge::OpDescPtr &strid
       }
       slice_dim_cnt += 1;
       if ((ori_shape[i] % tmp_slice_size) != 0 || (begins[i] % tmp_slice_size) != 0) {
-        FE_LOGD("Node[%s]: check evenly slice unsuccess.", strided_slice_d_desc->GetName().c_str());
+        FE_LOGD("Node [%s]: Failed to check evenly sliced.", strided_slice_d_desc->GetName().c_str());
         return false;
       }
       split_info.split_dim = static_cast<int64_t>(i);
@@ -145,7 +145,7 @@ bool StridedSliceDToSplitFusionPass::CheckEvenlySlice(const ge::OpDescPtr &strid
     } else if (tmp_slice_size == ori_shape[i]) {
       continue;
     } else {
-      FE_LOGD("Node[%s]: the slice_size %ld check unsuccess.", strided_slice_d_desc->GetName().c_str(), tmp_slice_size);
+      FE_LOGD("Node[%s]: the slice_size %ld check was unsuccessful.", strided_slice_d_desc->GetName().c_str(), tmp_slice_size);
       return false;
     }
   }
@@ -167,7 +167,7 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   // input check
   for (const auto &in_node : strided_slice_d_node->GetInDataNodes()) {
     if (in_node->GetType() == fe::CONCATD || in_node->GetType() == fe::CONCATV2D) {
-      FE_LOGD("Node[%s]: check input[%s] unsuccess.", strided_slice_d_desc->GetName().c_str(),
+      FE_LOGD("Node[%s]: check input[%s] unsuccessful.", strided_slice_d_desc->GetName().c_str(),
               in_node->GetName().c_str());
       return false;
     }
@@ -176,14 +176,14 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   int64_t new_axis_mask = 0;
   (void)ge::AttrUtils::GetInt(strided_slice_d_desc, kAttrNewAxisMask, new_axis_mask);
   if (new_axis_mask != 0) {
-    FE_LOGD("Node[%s]: check the attr new_axis_mask %ld unsuccess.",
+    FE_LOGD("Node[%s]: check the attr new_axis_mask %ld unsuccessful.",
             strided_slice_d_desc->GetName().c_str(), new_axis_mask);
     return false;
   }
   int64_t shrink_axis_mask = 0;
   (void)ge::AttrUtils::GetInt(strided_slice_d_desc, kAttrShrinkAxisMask, shrink_axis_mask);
   if (shrink_axis_mask != 0) {
-    FE_LOGD("Node[%s]: check the attr shrink_axis_mask %ld unsuccess.",
+    FE_LOGD("Node[%s]: failed to check the attribute shrink_axis_mask %ld.",
             strided_slice_d_desc->GetName().c_str(), shrink_axis_mask);
     return false;
   }
@@ -205,7 +205,7 @@ bool StridedSliceDToSplitFusionPass::CheckCommonCondition(const ge::NodePtr &str
   // continuously slice check
   for (auto &stride : strides) {
     if (stride != 1) {
-      FE_LOGD("Node[%s]: check continuous slice unsuccess.", strided_slice_d_desc->GetName().c_str());
+      FE_LOGD("Node[%s]: Continuous slice check failed.", strided_slice_d_desc->GetName().c_str());
       return false;
     }
   }
@@ -245,7 +245,7 @@ Status StridedSliceDToSplitFusionPass::UpdateGraph(ge::ComputeGraph &graph, ge::
   (void)ge::AttrUtils::SetInt(split_d_desc, kNumSplit, split_info.num_split);
   Relations relations_input = {{0, {strided_slice_d_node, 0, PEER}}};
   if (fusion_turbo.LinkInput(relations_input, split_d_node, UPDATE_THIS) != SUCCESS) {
-    FE_LOGE("Node[%s]: fail to link input.", split_d_name.c_str());
+    FE_LOGE("Node[%s]: failed to link input.", split_d_name.c_str());
     return FAILED;
   }
   FE_LOGD("Node[%s]: the split_out_anchor is %ld.", split_d_name.c_str(), split_info.split_out_anchor);
@@ -256,7 +256,7 @@ Status StridedSliceDToSplitFusionPass::UpdateGraph(ge::ComputeGraph &graph, ge::
     if (!peer_in_anchors.empty()) {
       Relations relations_output = {{split_info.split_out_anchor, {strided_slice_d_node, 0, PEER}}};
       if (fusion_turbo.LinkOutput(relations_output, split_d_node, UPDATE_THIS) != SUCCESS) {
-        FE_LOGE("Node[%s]: fail to link output.", split_d_name.c_str());
+        FE_LOGE("Node[%s]: failed to link output.", split_d_name.c_str());
         return FAILED;
       }
     }
@@ -268,12 +268,12 @@ Status StridedSliceDToSplitFusionPass::UpdateGraph(ge::ComputeGraph &graph, ge::
       continue;
     }
     if (split_d_desc->UpdateOutputDesc(static_cast<uint32_t>(i), *split_d_out_tensor_desc) != ge::GRAPH_SUCCESS) {
-      FE_LOGE("Node[%s]: fail to update output %ld tensor.", split_d_name.c_str(), i);
+      FE_LOGE("Node[%s]: failed to update output tensor with ID %ld.", split_d_name.c_str(), i);
       return FAILED;
     }
   }
   if (fusion_turbo.RemoveNodeOnly(strided_slice_d_node) != SUCCESS) {
-    FE_LOGW("Node[%s]: fail to remove node.", strided_slice_d_node->GetName().c_str());
+    FE_LOGW("Node [%s]: failed to remove node.", strided_slice_d_node->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -299,7 +299,7 @@ Status StridedSliceDToSplitFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &
   }
   FE_CHECK_NOTNULL(split_d_node);
   new_nodes.push_back(split_d_node);
-  FE_LOGD("Node[%s]: end to do StridedSliceDToSplitFusionPass.", strided_slice_d_node->GetName().c_str());
+  FE_LOGD("Node[%s]: ending StridedSliceDToSplitFusionPass.", strided_slice_d_node->GetName().c_str());
   return SUCCESS;
 }
 REG_PASS("StridedSliceDToSplitFusionPass", BUILT_IN_GRAPH_PASS,

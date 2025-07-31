@@ -63,7 +63,7 @@ Status TbeJsonFileParseImpl::ParseListTilingRatio(TilingWithRatio &tiling_ratio)
     auto tiling_key = it->at("tilingKey");
     std::string tiling_key_val = std::to_string(tiling_key.get<uint64_t>());
     if (tiling_key_set.count(tiling_key_val) == 1) {
-      FE_LOGE("There is repeat tilingKey[%s] in kernel list.", tiling_key_val.c_str());
+      FE_LOGE("There is a repeated tiling key [%s] in the kernel list.", tiling_key_val.c_str());
       return FAILED;
     }
 
@@ -84,7 +84,7 @@ Status TbeJsonFileParseImpl::ParseListTilingRatio(TilingWithRatio &tiling_ratio)
     tiling_ratio.tiling_key_vec.emplace_back(tiling_key_val);
     tiling_ratio.c_ratio_vec.emplace_back(cube_ratio);
     tiling_ratio.v_ratio_vec.emplace_back(vector_ratio);
-    FE_LOGD("Parse tilingKey[%s] with c/v ratio[%d/%d].", tiling_key_val.c_str(), cube_ratio, vector_ratio);
+    FE_LOGD("Parsing tilingKey[%s] with c/v ratio of [%d/%d].", tiling_key_val.c_str(), cube_ratio, vector_ratio);
     tiling_key_set.insert(tiling_key_val);
   }
   return SUCCESS;
@@ -103,9 +103,9 @@ Status TbeJsonFileParseImpl::ParseTvmKernelList(std::string &kernel_list_first) 
     }
     nlohmann::json first_name = kernel_list.value().begin()->at("kernelName");
     kernel_list_first = first_name.get<std::string>();
-    FE_LOGI("kernel list first node name is %s.", kernel_list_first.c_str());
+    FE_LOGI("The name of the first node in the kernel list is %s.", kernel_list_first.c_str());
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("ParseTvmKernelList get kernelName Exception:%s", e.what());
+    FE_LOGE("ParseTvmKernelList encountered an exception for kernel name: %s", e.what());
   }
   return SUCCESS;
 }
@@ -148,7 +148,7 @@ Status TbeJsonFileParseImpl::ParseTvmWorkSpace(vector<int64_t> &tvm_workspace_si
         return SUCCESS;
       }
       if (!workspace.type.empty() && workspace.num != static_cast<int32_t>(workspace.type.size())) {
-        FE_LOGE("workspace num:%d is not equal to workspace types size:%zu", workspace.num, workspace.type.size());
+        FE_LOGE("workspace num: %d does not match workspace types size: %zu", workspace.num, workspace.type.size());
         return FAILED;
       }
 
@@ -157,7 +157,7 @@ Status TbeJsonFileParseImpl::ParseTvmWorkSpace(vector<int64_t> &tvm_workspace_si
       }
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the workspace failed, exception:%s", e.what());
+    FE_LOGE("Failed to get the workspace, exception: %s", e.what());
     return FAILED;
   }
 
@@ -194,7 +194,7 @@ Status TbeJsonFileParseImpl::ParseTvmParameters(std::vector<int64_t> &parameters
       const std::string float_dtype_str = "float";
       const std::string &dtype = parameter_object.at(dtype_str).get<std::string>();
       ge::DataType ge_dtype;
-      FE_CHECK(TransStringToDtype(dtype, ge_dtype) != SUCCESS, FE_LOGE("dtype [%s] is invalid", dtype.c_str()),
+      FE_CHECK(TransStringToDtype(dtype, ge_dtype) != SUCCESS, FE_LOGE("dtype %s is invalid", dtype.c_str()),
                return FAILED);
       atomic_init_info.dtype_list.emplace_back(static_cast<int32_t>(ge_dtype));
       if (dtype.find(int_dtype_str) != std::string::npos) {
@@ -202,12 +202,12 @@ Status TbeJsonFileParseImpl::ParseTvmParameters(std::vector<int64_t> &parameters
       } else if (dtype.find(float_dtype_str) != std::string::npos) {
         atomic_init_info.init_value_float_list.emplace_back(parameter_object.at(init_value_str).get<float>());
       } else {
-        FE_LOGE("[SubGraphOpt][ParseJson][ParseTvmParameters] dtype[%s] is unsupported", dtype.c_str());
+        FE_LOGE("[SubGraphOpt][ParseJson][ParseTvmParameters] The data type [%s] is not supported.", dtype.c_str());
         return FAILED;
       }
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the parameters failed, exception:%s", e.what());
+    FE_LOGE("Failed to get parameters, exception: %s", e.what());
     return FAILED;
   }
 
@@ -240,7 +240,7 @@ Status TbeJsonFileParseImpl::ParseTvmMetaData(std::string &meta_data) const {
   }
   // check kernel name
   if (binfile_name.empty()) {
-    FE_LOGE("BinFileName is empty. please check json file.");
+    FE_LOGE("BinFileName is empty. Please check the JSON file.");
     return FAILED;
   }
 
@@ -250,7 +250,7 @@ Status TbeJsonFileParseImpl::ParseTvmMetaData(std::string &meta_data) const {
     return FAILED;
   }
   if (sha256.empty()) {
-    FE_LOGE("BinFileSuffix is so but json info is not enough. please check json file.");
+    FE_LOGE("BinFileSuffix is so, but the JSON information is insufficient. Please check the JSON file.");
     return FAILED;
   }
 
@@ -271,7 +271,7 @@ Status TbeJsonFileParseImpl::ParseTvmKernelBinId(std::string &kernel_bin_id) con
   (void)ParseJsonAttr(false, kKeySha256, sha256, sha256);
   kernel_bin_id.append(binfile_name);
   kernel_bin_id.append(sha256);
-  FE_LOGD("Kernel bin id is [%s].", kernel_bin_id.c_str());
+  FE_LOGD("Kernel bin ID is [%s].", kernel_bin_id.c_str());
   return SUCCESS;
 }
 
@@ -304,7 +304,7 @@ Status TbeJsonFileParseImpl::PackageTvmBinFile(vector<char> &buffer) const {
   (void)ParseJsonAttr(false, kKeyBinFileSuffix, binfile_suffix, binfile_suffix);
   (void)ParseJsonAttr(false, kKeyBinFileName, binfile_name, binfile_name);
   if (binfile_suffix.empty() || binfile_name.empty()) {
-    FE_LOGE("BinFileName or binfile_suffix is empty. please check json file.");
+    FE_LOGE("Bin file name or binfile suffix is empty. Please check the JSON file.");
     return FAILED;
   }
 
@@ -315,11 +315,11 @@ Status TbeJsonFileParseImpl::PackageTvmBinFile(vector<char> &buffer) const {
   if (binfile_suffix != ".so") {
     bool ret = ReadBytesFromBinaryFile(bin_file_path, buffer);
     if (ret != SUCCESS) {
-      FE_LOGE("Read bin file failed, file path is %s.", bin_file_path.c_str());
+      FE_LOGE("Failed to read bin file, file path is %s.", bin_file_path.c_str());
       return PARAM_INVALID;
     }
   } else {
-    FE_LOGW("Auto fused node %s, dont set bin file", bin_file_path.c_str());
+    FE_LOGW("Auto-fused node %s, do not set bin file.", bin_file_path.c_str());
   }
 
   return SUCCESS;
@@ -369,22 +369,22 @@ Status TbeJsonFileParseImpl::Initialize(const std::string &json_file_path) {
 
 Status TbeJsonFileParseImpl::Initialize(const std::string &json_file_path,
                                         const TbeJsonPtr &json_ptr, const ge::OpKernelBinPtr &bin_ptr) {
-  FE_LOGD("Begin to initialize tbe json file parse impl, json file path is [%s].", json_file_path.c_str());
+  FE_LOGD("Begin initializing JSON file parsing implementation, JSON file path is [%s].", json_file_path.c_str());
   if (json_file_path.empty()) {
-    FE_LOGE("Json file path is empty.");
+    FE_LOGE("JSON file path is empty.");
     return FAILED;
   }
   SetTvmDirPath(json_file_path);
 
   // try to parse from json and bin object first
   if (json_ptr != nullptr && bin_ptr != nullptr) {
-    FE_LOGD("Parse json info from json and bin object[%s].", bin_ptr->GetName().c_str());
+    FE_LOGD("Parsed JSON info from JSON and binary object [%s].", bin_ptr->GetName().c_str());
     json_handle_ = *json_ptr;
     op_kernel_bin_ = bin_ptr;
   } else {
-    FE_LOGD("Try to parse json info from json file[%s].", json_file_path.c_str());
+    FE_LOGD("Trying to parse JSON info from the JSON file [%s].", json_file_path.c_str());
     if (ReadJsonFile(json_file_path, json_handle_) != SUCCESS) {
-      FE_LOGE("Failed to read json from json file[%s].", json_file_path.c_str());
+      FE_LOGE("Failed to read JSON from the file [%s].", json_file_path.c_str());
       return FAILED;
     }
   }
@@ -425,7 +425,7 @@ Status TbeJsonFileParseImpl::ParseTvmTaskRatio(int32_t &cube_ratio, int32_t &vec
     cube_ratio = std::stoi(cube_vector_ratio[0]);
     vector_ratio = std::stoi(cube_vector_ratio[1]);
   } catch (...) {
-    FE_LOGE("[SubGraphOpt][Compile][ParseTvmTaskRatio] ratio:[%s] is illegal", task_ratio.c_str());
+    FE_LOGE("[SubGraphOpt][Compile][ParseTvmTaskRatio] Ratio value [%s] is invalid.", task_ratio.c_str());
     return FAILED;
   }
 
@@ -460,7 +460,7 @@ Status TbeJsonFileParseImpl::ParseOpDfxOptions(std::vector<std::string> &opt_lis
 */
 Status TbeJsonFileParseImpl::ReadBytesFromBinaryFile(const string& file_name, std::vector<char>& buffer) const {
   if ((file_name.empty())) {
-    FE_LOGE("incorrect parameter. file path is null");
+    FE_LOGE("incorrect parameter: file path is null");
     return FAILED;
   }
 
@@ -472,20 +472,20 @@ Status TbeJsonFileParseImpl::ReadBytesFromBinaryFile(const string& file_name, st
 
   std::ifstream if_stream(real_path.c_str(), std::ios::binary | std::ios::ate);
   if (!if_stream.is_open()) {
-    FE_LOGE("read file %s failed.", file_name.c_str());
+    FE_LOGE("Failed to read file %s.", file_name.c_str());
     return FAILED;
   }
   try {
     std::streamsize size = if_stream.tellg();
     if (size <= 0) {
       if_stream.close();
-      FE_LOGE("file length <= 0, not valid.");
+      FE_LOGE("File length is less than or equal to 0, which is not valid.");
       return FAILED;
     }
 
     if (size > INT_MAX) {
       if_stream.close();
-      FE_LOGE("File size %ld is out of limit: %d.", size, INT_MAX);
+      FE_LOGE("File size %ld exceeds the limit of %d.", size, INT_MAX);
       return FAILED;
     }
     if_stream.seekg(0, std::ios::beg);
@@ -494,9 +494,9 @@ Status TbeJsonFileParseImpl::ReadBytesFromBinaryFile(const string& file_name, st
     if_stream.read(&buffer[0], size);
     FE_LOGD("Release lock file(%s).", real_path.c_str());
     if_stream.close();
-    FE_LOGD("Read size:%ld.", size);
+    FE_LOGD("Read size: %ld bytes.", size);
   } catch (const ifstream::failure& e) {
-    FE_LOGE("Fail to read file %s. Exception: %s.", file_name.c_str(), e.what());
+    FE_LOGE("Failed to read file %s. Exception: %s", file_name.c_str(), e.what());
     if_stream.close();
     return FAILED;
   }
@@ -526,18 +526,18 @@ Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_
     }
     std::vector<int64_t> tvm_workspace_types;
     if (ParseTvmWorkSpace(run_info.tvm_workspace_sizes, tvm_workspace_types) == FAILED) {
-      REPORT_FE_ERROR("parse workspaces failed.");
+      REPORT_FE_ERROR("Failed to parse workspaces.");
       return FAILED;
     }
     if (ParseJsonAttr(j_runinfo.value(), true, "clear_atomic", run_info.clear_atomic, run_info.clear_atomic) != SUCCESS) {
       return FAILED;
     }
     if (ParseJsonAttr(j_runinfo.value(), true, "local_memory_size", run_info.local_memory_size, run_info.local_memory_size) != SUCCESS) {
-      FE_LOGE("parse local_memory_size failed.");
+      FE_LOGE("Failed to parse local_memory_size.");
       return FAILED;
     }
     if (ParseJsonAttr(j_runinfo.value(), true, "schedule_mode", run_info.schedule_mode, run_info.schedule_mode) != SUCCESS) {
-      FE_LOGE("parse schedule_mode failed.");
+      FE_LOGE("Failed to parse schedule_mode.");
       return FAILED;
     }
     if (ParseJsonAttr(j_runinfo.value(), true, "tiling_cond", run_info.tiling_cond, run_info.tiling_cond) != SUCCESS) {
@@ -553,11 +553,11 @@ Status TbeJsonFileParseImpl::ParseRunInfo(OpTilingInfo &run_info, bool &has_run_
       return FAILED;
     }
     if (run_info.tiling_data_str.empty()) {
-      FE_LOGE("empty tiling_data_str.");
+      FE_LOGE("Tiling data string is empty.");
       return FAILED;
     }
   } catch (const JsonExpcetion &e) {
-    FE_LOGE("get the workspace failed, exception:%s", e.what());
+    FE_LOGE("Failed to get the workspace, exception: %s", e.what());
     return FAILED;
   }
   return SUCCESS;

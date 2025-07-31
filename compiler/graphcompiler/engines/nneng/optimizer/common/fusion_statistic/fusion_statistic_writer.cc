@@ -60,7 +60,7 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
   }
   std::ofstream file(temp_file_path);
   if (!file.is_open()) {
-    FE_LOGW("Fail to open this file[%s], errmsg[%s], errno[%d].", temp_file_path.c_str(), strerror(errno), errno);
+    FE_LOGW("Failed to open this file[%s], errmsg[%s], errno[%d].", temp_file_path.c_str(), strerror(errno), errno);
     return;
   }
   file << all_fusion_info_json_data.dump(kJsonDumpIndex);
@@ -70,7 +70,7 @@ void FusionStatisticWriter::WriteAllFusionInfoToJsonFile() {
   FE_LOGI("Begin to rename file[%s] to [%s].", temp_file_path.c_str(), fusion_result_path_.c_str());
   int res = rename(temp_file_path.c_str(), fusion_result_path_.c_str());
   if (res != 0) {
-    FE_LOGW("Fail to rename file[%s] to [%s], errmsg[%s], errno[%d].",
+    FE_LOGW("Failed to rename file[%s] to [%s], errmsg[%s], errno[%d].",
             temp_file_path.c_str(), fusion_result_path_.c_str(), strerror(errno), errno);
     return;
   }

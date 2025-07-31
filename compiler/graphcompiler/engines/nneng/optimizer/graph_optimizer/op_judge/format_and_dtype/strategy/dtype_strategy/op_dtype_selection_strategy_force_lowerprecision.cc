@@ -27,7 +27,7 @@ Status OpDtypeSelectionStrategyForceLowerPrecision::Run(FormatDtypeSelectionBasi
   FE_CHECK_NOTNULL(cur_op_desc_ptr);
   std::string cur_op_desc_name = cur_op_desc_ptr->GetName();
   std::string cur_op_desc_type = cur_op_desc_ptr->GetType();
-  FE_LOGD("Op %s: match dtype for tensor %u in force lowerprecision mode.", cur_op_desc_name.c_str(), basic_info.index);
+  FE_LOGD("Op %s: Matching dtype for tensor %u in force lowerprecision mode.", cur_op_desc_name.c_str(), basic_info.index);
 
   // 2. Match bf16 if original Dtype is fp32
   FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
@@ -35,11 +35,11 @@ Status OpDtypeSelectionStrategyForceLowerPrecision::Run(FormatDtypeSelectionBasi
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                      basic_info.node, input_or_output_dtype_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceLowerPrecision] Fail to get the support data_types.");
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceLowerPrecision] Failed to get the support data_types.");
     return FAILED;
   }
 
-  FE_LOGD("Op %s: match the dtype in force_lowerprecision mode, the expected dtype is %u.", cur_op_desc_name.c_str(),
+  FE_LOGD("Op %s: matches the dtype in force_lowerprecision mode; the expected dtype is %u.", cur_op_desc_name.c_str(),
           origin_dtype);
   bool dtype_float_flag = (origin_dtype == ge::DT_FLOAT || origin_dtype == ge::DT_FLOAT16 ||
                            origin_dtype == ge::DT_BF16);
@@ -56,7 +56,7 @@ Status OpDtypeSelectionStrategyForceLowerPrecision::Run(FormatDtypeSelectionBasi
       op_dtype_precise_matcher_ptr_->Match(input_or_output_dtype_vec, origin_dtype,
                                            basic_info.matched_index_vec, forbidden_dtype);
     if (match_origin_dtype_res != SUCCESS) {
-      FE_LOGD("Op %s: using force_lowerprecision mode, unsupport bf16, try to match fp16 or other rise dtype.",
+      FE_LOGD("Op %s: using force_lowerprecision mode, does not support bf16; trying to match fp16 or another higher dtype.",
               cur_op_desc_name.c_str());
       if (origin_dtype == ge::DT_BF16) {
         origin_dtype = ge::DT_FLOAT16;

@@ -31,7 +31,7 @@ Status GraphNodeMapUtil::CreatNodeOpTypeMap(NodeMapInfoPtr &node_map_info, ge::C
   *node_map_info = {0, node_map};
 
   for (auto &iter : *node_map) {
-    FE_LOGD("type:%s, nodenum:%zu", iter.first.c_str(), iter.second.size());
+    FE_LOGD("type: %s, node_num: %zu", iter.first.c_str(), iter.second.size());
   }
   return SUCCESS;
 }
@@ -70,13 +70,13 @@ Status GraphNodeMapUtil::ReCreateNodeTypeMapInGraph(ge::ComputeGraph &graph) {
   NodeMapInfoPtr node_map_info = nullptr;
   node_map_info = graph.TryGetExtAttr("NodeMapInfo", node_map_info);
   if (node_map_info == nullptr) {
-    FE_LOGW("Can not get node_type_map from graph.");
+    FE_LOGW("Cannot retrieve node_type_map from the graph.");
     return SUCCESS;
   }
 
   string op_type;
   NodeTypeMapPtr node_type_map_ptr = node_map_info->node_type_map;
-  FE_CHECK(node_type_map_ptr == nullptr, FE_LOGW("Can not get node_type_map from graph."),
+  FE_CHECK(node_type_map_ptr == nullptr, FE_LOGW("Cannot retrieve node_type_map from the graph."),
            return SUCCESS);
   node_type_map_ptr->clear();
   for (auto &node_ptr : graph.GetDirectNode()) {

@@ -818,12 +818,12 @@ Status FusionRulePatternConstructor::LoadGraph(FusionRulePatternPtr pattern, set
   for (const auto &edge : json_graph->GetEdges()) {
     FusionRuleAnchorPtr src_anchor = CreateInnerOutAnchor(edge->GetSrc(), nodes, pattern->GetInputInfo());
     FE_CHECK(src_anchor == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create src anchor and load edge."),
+             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Failed to create src anchor and load edge."),
              return ILLEGAL_RULE);
 
     FusionRuleAnchorPtr dst_anchor = CreateInnerInAnchor(edge->GetDst(), nodes, pattern->GetOutputInfo());
     FE_CHECK(dst_anchor == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Fail to create dst anchor and load edge."),
+             REPORT_FE_ERROR("[GraphOpt][FusionRuleInit][LdGph] Failed to create dst anchor and load edge."),
              return ILLEGAL_RULE);
 
     Status in_ret = FusionRuleAnchorConstructor::AddEdge(src_anchor, dst_anchor, rule_nodes);

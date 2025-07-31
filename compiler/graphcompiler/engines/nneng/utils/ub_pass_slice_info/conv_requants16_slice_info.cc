@@ -23,7 +23,7 @@ Status ConvRequantS16SliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusi
   size_t req_index = -1;
   size_t x1_index = -1;
   if (is_head_fusion) {
-    FE_LOGD("Node[%s] fusion mode is head fusion.", fusion_node->GetName().c_str());
+    FE_LOGD("Node [%s] is in head fusion mode.", fusion_node->GetName().c_str());
     req_index = input_size - SECOND_INDEX;
     x1_index = input_size - FIRST_INDEX;
   } else {
@@ -59,7 +59,7 @@ Status ConvRequantS16SliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusi
       // 3. set requant(trible input) input split info
       InputSplitInfo requant_x1_input_split_info;
       if (!requant_x1_input_split_info.Initialize()) {
-        REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] requant_x1_input_split_info initialize failed");
+        REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] requant_x1_input_split_info initialization failed");
         return FAILED;
       }
       requant_x1_input_split_info.SetIndex(x1_index);
@@ -82,7 +82,7 @@ Status ConvRequantS16SliceInfo::SetOutputSliceInfoForRequantS16(OpCalcInfo &op_c
   // 2. set elemwise(double output) output split info
   OutputSplitInfo elemwise_output_split_info;
   if (!elemwise_output_split_info.Initialize()) {
-    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][SetOutSliceInfo] elemwise_output_split_info initialize failed");
+    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][SetOutSliceInfo] elemwise_output_split_info initialization failed");
     return FAILED;
   }
   elemwise_output_split_info.SetIndex(OUTPUT_INDEX_ONE);

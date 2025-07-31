@@ -55,7 +55,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(const ge::GeTensorDe
   std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
   auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Node[%s]: fail to look up ref relations of %s %d.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Node[%s]: failed to look up reference relations for %s %d.",
                     node_name.c_str(), IS_INPUT_TO_STRING(in_out_flag == ge::NODE_IN), index);
     return FAILED;
   }
@@ -63,7 +63,7 @@ Status SubGraphFormatDtypeUpdate::UpdateDtypeOfRelatedEdges(const ge::GeTensorDe
   // 2. update all related edges
   RelationUpdateInfo relation_update_info = {tensor_desc.GetDataType(), ATTR_NAME_DTYPE_IS_UPDATED, 1};
   if (UpdateDtypeOfRelatedEdges(reflections, relation_update_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Graph[%s], Node[%s]: fail to update related edges.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdDtype] Failed to update related edges for Graph[%s], Node[%s].",
                     graph_name.c_str(), node_name.c_str());
     return FAILED;
   }

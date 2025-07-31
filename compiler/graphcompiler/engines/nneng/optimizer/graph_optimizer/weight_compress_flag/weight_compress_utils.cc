@@ -29,7 +29,7 @@ bool ReadWeightConfig() {
   OptionalInfo opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, opti_compilation_info) !=
       SUCCESS) {
-    FE_LOGD("ReadWeightConfig get platform info by current soc version unsuccess.");
+    FE_LOGD("ReadWeightConfig failed to get platform info using current soc version.");
     return false;
   }
   FE_LOGD("ReadWeightConfig platform sparsity flag = %u.", platform_info.ai_core_spec.sparsity);
@@ -44,7 +44,7 @@ bool ReadWeightConfig() {
 WEIGHCOMPRESSINNERFLAG JudgeIsSparsityFlag() {
   bool enable_sparsity = Configuration::Instance(AI_CORE_NAME).IsEnableSparseMatrixWeight();
   bool enable_config = ReadWeightConfig();
-  FE_LOGD("matrixweight flag = %d , and config flag = %d.", enable_sparsity, enable_config);
+  FE_LOGD("matrixweight flag = %d, and config flag = %d.", enable_sparsity, enable_config);
   if (enable_sparsity && enable_config) {
     return WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG;
   }
@@ -58,7 +58,7 @@ ge::GeShape ReshapeConvWeight(const ge::GeShape &src_shape,
   ExpandDimension(src_format, src_format,
                   reshape_type, src_shape, dst_shape);
   if (src_shape.GetDimNum() != dst_shape.GetDimNum()) {
-    FE_LOGD("cube weight tensor need reshape.");
+    FE_LOGD("Cube weight tensor needs reshaping.");
     return dst_shape;
   }
   return src_shape;
@@ -135,7 +135,7 @@ Status SetSparsityCompressWeightShape(const ge::OpDescPtr &conv_desc, const ge::
   tensor_desc_ptr->SetOriginShape(src_weight_tensor_desc->GetOriginShape());
   tensor_desc_ptr->SetOriginFormat(src_weight_tensor_desc->GetOriginFormat());
 
-  FE_LOGD("success to set _compresss flag attr weight_sparse_4_2 on node[%s].", conv_desc->GetName().c_str());
+  FE_LOGD("success in setting _compress flag attribute weight_sparse_4_2 on node [%s].", conv_desc->GetName().c_str());
   return SUCCESS;
 }
 

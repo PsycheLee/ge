@@ -61,7 +61,7 @@ void PrintTensorSliceInfo(const std::vector<std::vector<std::vector<ffts::DimRan
 
 void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
   FE_LOGD("Print op slice info for op %s.", obj.original_node.c_str());
-  FE_LOGD("%u  %u  %u  %zu  %zu  %zu  %zu  %zu  %zu %zu %zu", obj.thread_scope_id, obj.slice_instance_num,
+  FE_LOGD("%u %u %u %zu %zu %zu %zu %zu %zu %zu %zu", obj.thread_scope_id, obj.slice_instance_num,
           obj.thread_mode, obj.ori_input_tensor_shape.size(), obj.ori_output_tensor_shape.size(),
           obj.input_tensor_slice.size(), obj.output_tensor_slice.size(), obj.ori_input_tensor_slice.size(),
           obj.ori_output_tensor_slice.size(), obj.input_tensor_indexes.size(), obj.output_tensor_indexes.size());
@@ -83,7 +83,7 @@ void PrintSliceInfo(const ffts::ThreadSliceMap &obj) {
       FE_LOGD("%s", StringUtils::IntegerVecToString(obj.ori_output_tensor_shape[i][j]).c_str());
     }
   }
-  FE_LOGD("END  ori_output_tensor_shape");
+  FE_LOGD("END ori_output_tensor_shape");
 
   FE_LOGD("input_tensor_slice:");
   PrintTensorSliceInfo(obj.input_tensor_slice);
@@ -117,13 +117,13 @@ void UpdateInputSgtSliceInfo(const ge::OpDescPtr &dst_op, uint32_t dst_anchor_in
 
   if (ori_slice_info != nullptr) {
     if (fused_slice_info == nullptr) {
-      FE_LOGI("fused_slice_info for fused op %s is nullptr, make a new one.", fus_op->GetName().c_str());
+      FE_LOGI("fused_slice_info for fused op %s is nullptr; creating a new one.", fus_op->GetName().c_str());
       FE_MAKE_SHARED(fused_slice_info = std::make_shared<ffts::ThreadSliceMap>(), return);
       if (fused_slice_info == nullptr) {
-        REPORT_FE_ERROR("[SubGraphOpt][Merge][UpdateSliceInfo]Make slice info pointer failed.");
+        REPORT_FE_ERROR("[SubGraphOpt][Merge][UpdateSliceInfo]Failed to make slice info pointer.");
         return;
       }
-      FE_LOGD("Copy all slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
+      FE_LOGD("Copying all slice info from [%s] to [%s].", dst_op->GetName().c_str(), fus_op->GetName().c_str());
       (void)ge::AttrUtils::SetInt(fus_op, "_thread_scope_id", ori_slice_info->thread_scope_id);
       (void)ge::AttrUtils::SetInt(fus_op, "_thread_mode", ori_slice_info->thread_mode);
 
@@ -167,7 +167,7 @@ Status FusionGraphMerge::MergeFusionGraph(ge::ComputeGraph &fusion_graph) {
 
   ret = AfterMergeFusionGraph(fusion_graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to deal with fusion nodes after merge graph.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to handle fusion nodes after merging the graph.");
     return FAILED;
   }
   FE_LOGD("Finishing merging graph[%s] after fusion.", fusion_graph.GetName().c_str());
@@ -182,20 +182,20 @@ Status FusionGraphMerge::MergeFusionNodes(ge::ComputeGraph &fusion_graph) {
   // 1. Get Same scope nodelist
   ScopeNodeMap fusion_scope_node_map;
   if (GetScopeNodeMap(fusion_graph, fusion_scope_node_map) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to getscope_node_map.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to obtain scope_node_map.");
     return FAILED;
   }
 
   // 2. merge same node
   for (auto it = fusion_scope_node_map.begin(); it != fusion_scope_node_map.end(); it++) {
     if (MergeEachFusionNode(fusion_graph, it->second)) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to merge fusion node.");
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to merge fusion nodes.");
       return FAILED;
     }
   }
   CalcSingleOpStridedSize(fusion_graph);
   if (!fusion_scope_node_map.empty() && fusion_graph.TopologicalSorting() != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] MergeEachFusionNode Topology Fail.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] MergeEachFusionNode Topology Failed.");
     return FAILED;
   }
   FE_LOGD("Finish to merge fusion nodes.");
@@ -213,7 +213,7 @@ Status FusionGraphMerge::MergeFusionNodeL2Info(const ge::ComputeGraph &fusion_gr
       if (ge::AttrUtils::GetInt(op_desc, scope_attr_, scope_id) && scope_id >= 0) {
         ret = SetL2TaskInfoToFusionOp(node_ptr);
         if (ret != SUCCESS) {
-          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Update l2 info failed.");
+          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to update L2 info.");
           return FAILED;
         }
       } else {
@@ -224,7 +224,7 @@ Status FusionGraphMerge::MergeFusionNodeL2Info(const ge::ComputeGraph &fusion_gr
         }
         ret = SetL2NameAndIndexForUnfusNode(origin_l2_info);
         if (ret != SUCCESS) {
-          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Update unfusion node info failed.");
+          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusGraph] Failed to update unfusion node information.");
           return FAILED;
         }
         SetL2FusionInfoToNode(op_desc, origin_l2_info);
@@ -272,7 +272,7 @@ Status FusionGraphMerge::AddRelatedThreadNode(ScopeNodeMap &fusion_scope_map) co
     }
 
     if (has_related_node_cnt != fusion_nodes.size()) {
-      FE_LOGE("some node do not have related nodes.");
+      FE_LOGE("Some nodes do not have related nodes.");
       return FAILED;
     }
 
@@ -315,7 +315,7 @@ Status FusionGraphMerge::GetScopeNodeMap(const ge::ComputeGraph &fusion_graph, S
     bool no_need_compile = false;
     (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_IS_COMPIED_FUSION_OP, no_need_compile);
     if (no_need_compile) {
-      FE_LOGD("Op[name:%s, type:%s] not need optimize fused graph.", node->GetName().c_str(), node->GetType().c_str());
+      FE_LOGD("Op[name:%s, type:%s] does not require optimization of the fused graph.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
     if (ge::AttrUtils::GetInt(op_desc, scope_attr_, scope_id)) {
@@ -426,12 +426,12 @@ Status FusionGraphMerge::MergeEachFusionNode(ge::ComputeGraph &fusion_graph, vec
   vector<pair<uint32_t, ge::NodePtr>> src_op_out_index_in_fus_op;
   if (graph_comm_ptr_->GetFusionNodeEdgeList(fus_nodelist, node_set, fus_input_edge_list,
       fus_output_edge_list) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] GetFusionNodeEdgeList failed.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] Failed to get FusionNode edge list.");
     return FAILED;
   }
   if (graph_comm_ptr_->GetFusionNodeCtrlEdgeList(fus_nodelist, node_set, fus_input_ctrl_edge_list,
       fus_output_ctrl_edge_list) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] GetFusionNodeCtrlEdgeList failed.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] Failed to get Fusion Node Control Edge List.");
     return FAILED;
   }
   if (CreateFusionOpNodeGraph(fus_input_edge_list, fus_output_edge_list, fus_nodelist, fus_op_desc, fusion_graph) !=
@@ -459,12 +459,12 @@ Status FusionGraphMerge::MergeEachFusionNode(ge::ComputeGraph &fusion_graph, vec
   // Merge Same scope node
   if (graph_comm_ptr_->MergeFusionNodeEdgeList(fus_node, fus_nodelist, fus_input_edge_list, fus_output_edge_list) !=
       SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] MergeFusionNodeEdgeList failed!");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] Failed to execute MergeFusionNodeEdgeList!");
     return FAILED;
   }
 
   if (fus_nodelist.empty()) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] fusNodelist is empty!");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MergeFusNode] The fused node list is empty!");
     return FAILED;
   }
   ge::NodePtr first_node = fus_nodelist[0];
@@ -482,13 +482,13 @@ Status FusionGraphMerge::MergeEachFusionNode(ge::ComputeGraph &fusion_graph, vec
   }
 
   if (CalcStridedWriteOutSize(fus_node, fus_nodelist, src_op_out_index_in_fus_op) != SUCCESS) {
-    REPORT_FE_ERROR("%s Fail to calculate fusion node real output tensor size with stride write node.",
+    REPORT_FE_ERROR("%s Failed to calculate the real output tensor size of the fusion node with stride write node.",
                     kStageMergeFusNode.c_str());
     return FAILED;
   }
 
   if (CalcStridedReadInSize(fus_node, fus_nodelist) != SUCCESS) {
-    REPORT_FE_ERROR("%s Fail to calc fusion node real input tensor size with stride read node.",
+    REPORT_FE_ERROR("%s Failed to calculate the real input tensor size for the fusion node with stride read node.",
                     kStageMergeFusNode.c_str());
     return FAILED;
   }
@@ -522,7 +522,7 @@ Status FusionGraphMerge::SetL2TaskInfoToFusionOp(ge::NodePtr fus_node) const {
         vector<ge::NodePtr> fus_nodelist;
         fus_nodelist = fus_node->GetOpDesc()->TryGetExtAttr("ScopeNodeSet", fus_nodelist);
         if (fus_nodelist.empty()) {
-          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] TryGetExtAttr ScopeNodeSet failed.");
+          REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] Failed to TryGetExtAttr for ScopeNodeSet.");
           return FAILED;
         }
         L2FusionInfoPtr origin_l2_info;
@@ -560,7 +560,7 @@ Status FusionGraphMerge::SetL2TaskInfoToFusionOp(ge::NodePtr fus_node) const {
           // update output and l2ctrl
           Status ret = UpdateL2Info(origin_output_index, iter_vec->first, origin_l2_info, new_l2_info);
           if (ret != SUCCESS) {
-            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] update l2_info's output failed.");
+            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] Failed to update l2_info's output.");
             return FAILED;
           }
 
@@ -577,7 +577,7 @@ Status FusionGraphMerge::SetL2TaskInfoToFusionOp(ge::NodePtr fus_node) const {
         } else {
           Status ret = UpdateL2Info(origin_output_index, iter_vec->first, origin_l2_info, fusion_l2_info);
           if (ret != SUCCESS) {
-            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] update l2_info's output failed.");
+            REPORT_FE_ERROR("[SubGraphOpt][PostProcess][SetL2TaskInfo] Failed to update l2_info's output.");
             return FAILED;
           }
           SetL2FusionInfoToNode(fus_desc, fusion_l2_info);
@@ -614,7 +614,7 @@ Status FusionGraphMerge::SetL2NameAndIndex(const L2FusionInfoPtr &originl2_info,
       if (ret == FAILED || fusion_node == nullptr) {
         fusion_l2_info->l2_info.node_name[i] = originl2_info->l2_info.node_name[i];
         fusion_l2_info->l2_info.output_index[i] = originl2_info->l2_info.output_index[i];
-        FE_LOGD("Node %s is not fusion node.", orgin_name.c_str());
+        FE_LOGD("Node %s is not a fusion node.", orgin_name.c_str());
         continue;
       }
       std::string name_temp = fusion_node->GetName();
@@ -670,19 +670,19 @@ Status FusionGraphMerge::ConvertSgtToJsonAttr(ge::OpDescPtr &fus_op) const {
   ffts::ThreadSliceMapPtr slice_info = nullptr;
   slice_info = fus_op->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info);
   if (slice_info == nullptr) {
-    FE_LOGW("fusion op[%s:%s] don't have any sgt struct info.", fus_op->GetName().c_str(), fus_op->GetType().c_str());
+    FE_LOGW("fusion op [%s:%s] does not have any sgt struct info.", fus_op->GetName().c_str(), fus_op->GetType().c_str());
     return FAILED;
   }
   std::string json_str;
   try {
     GetSliceJsonInfoStr(*(slice_info.get()), json_str);
   } catch (std::exception &e) {
-    FE_LOGW("fusion op[%s:%s] catch exception %s", fus_op->GetName().c_str(), fus_op->GetType().c_str(), e.what());
+    FE_LOGW("fusion op[%s:%s] caught exception %s", fus_op->GetName().c_str(), fus_op->GetType().c_str(), e.what());
     return FAILED;
   }
   FE_LOGD("fusion op[%s:%s] json str is %s.", fus_op->GetName().c_str(), fus_op->GetType().c_str(), json_str.c_str());
   if (!ge::AttrUtils::SetStr(fus_op, ffts::kAttrSgtJsonInfo, json_str)) {
-    FE_LOGW("fusion op[%s:%s] set sgt json failed", fus_op->GetName().c_str(), fus_op->GetType().c_str());
+    FE_LOGW("fusion op [%s:%s] failed to set sgt json", fus_op->GetName().c_str(), fus_op->GetType().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -737,7 +737,7 @@ Status CopyOutputSliceInfo(const ffts::ThreadSliceMap &a, size_t output_index, c
   if (!consistent) {
     PrintSliceInfo(a);
     PrintSliceInfo(*b.get());
-    FE_LOGW("Two sgt thread slice is not consistent.");
+    FE_LOGW("Two sgt thread slices are inconsistent.");
     return FAILED;
   }
   is_consistent = true;
@@ -752,7 +752,7 @@ Status CopyOutputSliceInfo(const ffts::ThreadSliceMap &a, size_t output_index, c
     b->ori_output_tensor_shape[t_id].emplace_back(a.ori_output_tensor_shape[t_id].at(output_index));
   }
   if (CopySgtCutList(a.output_cut_list, b->output_cut_list) != SUCCESS) {
-    FE_LOGW("ori node %s output cut list is empty or not same with other node.", a.original_node.c_str());
+    FE_LOGW("Original node %s output cut list is either empty or differs from other nodes.", a.original_node.c_str());
   }
   return SUCCESS;
 }
@@ -896,7 +896,7 @@ Status FusionGraphMerge::AddFusionNodeOutputDesc(ge::OpDescPtr fus_op, vector<Fu
         }
         Status ret = fus_op->AddOutputDesc(*output_desc_ptr);
         if (ret != ge::GRAPH_SUCCESS) {
-          FE_LOGI("fusOp[%s, %s] AddOutputDesc not success", fus_op->GetName().c_str(), fus_op->GetType().c_str());
+          FE_LOGI("fusOp[%s, %s] AddOutputDesc not successfully", fus_op->GetName().c_str(), fus_op->GetType().c_str());
         } else {
           src_op_out_index_in_fus_op.push_back(std::make_pair(src_out_idx,
                                                               out_edge_src_data_anchor_ptr->GetOwnerNode()));
@@ -972,21 +972,21 @@ static Status SetL1Attr(ge::OpDescPtr &fus_op, const vector<int64_t> &op_input_l
 
   if (need_set_l1_attr) {
     if (!ge::AttrUtils::SetListInt(fus_op, ge::ATTR_NAME_OP_INPUT_L1_FLAG, op_input_l1_flag)) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Fail to set op_input_l1_flag attribute on op[%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Failed to set the op_input_l1_flag attribute on op [%s, %s].",
                       fus_op->GetName().c_str(), fus_op->GetType().c_str());
       return FAILED;
     }
     FE_LOGD("OpInputL1Flag of op[%s, %s] is %s.", fus_op->GetName().c_str(), fus_op->GetType().c_str(),
             StringUtils::IntegerVecToString(op_input_l1_flag).c_str());
     if (!ge::AttrUtils::SetListInt(fus_op, ge::ATTR_NAME_OP_INPUT_L1_ADDR, op_input_l1_addr)) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Fail to set op_input_l1_addr attribute on op[%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Failed to set op_input_l1_addr attribute for op[%s, %s].",
                       fus_op->GetName().c_str(), fus_op->GetType().c_str());
       return FAILED;
     }
     FE_LOGD("OpInputL1Addr of op[%s, %s] is %s.", fus_op->GetName().c_str(), fus_op->GetType().c_str(),
             StringUtils::IntegerVecToString(op_input_l1_addr).c_str());
     if (!ge::AttrUtils::SetListInt(fus_op, ge::ATTR_NAME_OP_INPUT_L1_VALID_SIZE, op_input_l1_valid_size)) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Fail to set op_input_l1_valid_size attribute on op[%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][SetL1Attr] Failed to set the op_input_l1_valid_size attribute on op [%s, %s].",
                       fus_op->GetName().c_str(), fus_op->GetType().c_str());
       return FAILED;
     }
@@ -1043,7 +1043,7 @@ Status CopyInputSliceInfo(const ffts::ThreadSliceMap &a, size_t input_index, con
   if (!consistent) {
     PrintSliceInfo(a);
     PrintSliceInfo(*b.get());
-    FE_LOGW("Two sgt thread slice is not consistent.");
+    FE_LOGW("Two sgt thread slices are inconsistent.");
     return FAILED;
   }
   for (uint32_t t_id = 0; t_id < slice_num; t_id++) {
@@ -1057,7 +1057,7 @@ Status CopyInputSliceInfo(const ffts::ThreadSliceMap &a, size_t input_index, con
     b->ori_input_tensor_shape[t_id].emplace_back(a.ori_input_tensor_shape[t_id].at(input_index));
   }
   if (CopySgtCutList(a.input_cut_list, b->input_cut_list) != SUCCESS) {
-    FE_LOGW("ori node %s input cut list is empty or not same with other node", a.original_node.c_str());
+    FE_LOGW("Original node %s input cut list is either empty or differs from other nodes", a.original_node.c_str());
   }
   return SUCCESS;
 }
@@ -1109,7 +1109,7 @@ static Status SetInputParaTypeList(ge::OpDescPtr &op_desc, std::vector<uint32_t>
                             const uint32_t &idx) {
   std::vector<uint32_t> dst_input_type_list;
   if (!ge::AttrUtils::GetListInt(op_desc, kInputParaTypeList, dst_input_type_list)) {
-    FE_LOGW("Get attr input_para_type_list from node[%s] failed.", op_desc->GetName().c_str());
+    FE_LOGW("Failed to get attribute input_para_type_list from node [%s].", op_desc->GetName().c_str());
     return SUCCESS;
   }
   if (idx >= dst_input_type_list.size()) {
@@ -1197,7 +1197,7 @@ Status FusionGraphMerge::AddFusionNodeInputDesc(ge::OpDescPtr fus_op, vector<Fus
         if (op_infer_depends[idx] ==
             in_edge_dst_op_desc_ptr->GetInputNameByIndex(in_anchor_idx)) {
           op_infer_depends[idx] = fus_op->GetInputNameByIndex(tensor_desc_index);
-          FE_LOGD("Update _op_infer_depends attr of fusion op[%s]: %zu, %s", fus_op->GetName().c_str(), idx,
+          FE_LOGD("Update _op_infer_depends attribute of fusion op[%s]: %zu, %s", fus_op->GetName().c_str(), idx,
                   op_infer_depends[idx].c_str());
         }
       }
@@ -1235,7 +1235,7 @@ Status FusionGraphMerge::AddFusionNodeInputDesc(ge::OpDescPtr fus_op, vector<Fus
     fus_op->SetIsInputConst(fusion_is_input_const_vector);
     graph_comm_ptr_->AddFusionInputSrc(src_op_id, inedge.first, fusion_dst_index, node_dstindex_pair);
     (void)ge::AttrUtils::SetListInt(fus_op, kInputParaTypeList, fusion_input_para_type);
-    FE_LOGD("Succeed to set input_para_type_list[len:%zu] for op[%s, %s].", fusion_input_para_type.size(),
+    FE_LOGD("Succeeded in setting input_para_type_list[len: %zu] for op [%s, %s].", fusion_input_para_type.size(),
             fus_op->GetName().c_str(), fus_op->GetType().c_str());
   }
 
@@ -1347,7 +1347,7 @@ Status FusionGraphMerge::SetDataOutPutMapingAttr(
         }
 
         FE_LOGD(
-            "original node %s has original attr, we copy it to fuse node %s successfully.",
+            "Original node %s has an original attribute; we successfully copied it to the fused node %s.",
             iter->first->GetName().c_str(), fus_node->GetName().c_str());
       } else {
         (void)ge::AttrUtils::SetStr(fuse_node_output_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_NAME, iter->first->GetName());
@@ -1554,7 +1554,7 @@ Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const g
             map_temp->second.emplace(std::make_pair(fusion_anchor_idx, fusion_node));
             fusion_op_name_map_all_.insert(std::make_pair(original_name, map_temp->second));
           } else {
-            FE_LOGW("Node %s belong to two node: %s and %s.", original_name.c_str(), fusion_node->GetName().c_str(),
+            FE_LOGW("Node %s belongs to two nodes: %s and %s.", original_name.c_str(), fusion_node->GetName().c_str(),
                     map_temp->first.c_str());
           }
         }
@@ -1562,7 +1562,7 @@ Status FusionGraphMerge::RefreshFusionNodeDataFlow(ge::NodePtr fus_node, const g
     }
   }
 
-  FE_LOGD("Refresh node:%s successfully.", fus_node->GetName().c_str());
+  FE_LOGD("Node %s refreshed successfully.", fus_node->GetName().c_str());
   return SUCCESS;
 }
 
@@ -1682,7 +1682,7 @@ Status FusionGraphMerge::CalcStridedWriteOutSize(const ge::NodePtr &fus_node_ptr
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(strided_opdesc->GetInputDescPtr(0)->GetFormat()));
   if (primary_format != ge::FORMAT_NC1HWC0) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][Merge][Stride] strided write node [%s] format if not 5HD, can not calc real output size.",
+        "[SubGraphOpt][Merge][Stride] Strided write node [%s] format must be 5HD to calculate the actual output size.",
         strided_node->GetName().c_str());
     return FAILED;
   }
@@ -1727,7 +1727,7 @@ Status FusionGraphMerge::CalcStridedReadInSize(const ge::NodePtr &fus_node_ptr,
   auto primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(strided_opdesc->GetInputDescPtr(0)->GetFormat()));
   if (primary_format != ge::FORMAT_NC1HWC0) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][Merge][Stride] strided read node [%s] format if not 5HD, can not calc real output size.",
+        "[SubGraphOpt][Merge][Stride] Strided read node [%s] format must be 5HD to calculate the real output size.",
         strided_node->GetName().c_str());
     return FAILED;
   }

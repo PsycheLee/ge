@@ -103,7 +103,7 @@ void GetSliceInfoFromJson(ThreadSliceMap &value, const std::string &json_str) {
       slice_info_json.get_to(value);
     }
   } catch (const nlohmann::json::exception &e) {
-    FE_LOGW("Parse json str failed, %s", e.what());
+    FE_LOGW("Parse JSON string failed: %s", e.what());
     return;
   }
 }

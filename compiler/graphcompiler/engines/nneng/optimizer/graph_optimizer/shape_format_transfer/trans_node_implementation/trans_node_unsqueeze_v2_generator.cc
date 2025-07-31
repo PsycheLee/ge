@@ -46,13 +46,13 @@ Status TransNodeUnsqueezeV2Generator::AddTransNode(ge::ComputeGraph &fused_graph
     ge::GeShape new_shape;
     ExpandDimension(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_primary_format,
                     trans_info_ptr_->dst_reshape_type, trans_info_ptr_->src_out_shape, new_shape);
-    FE_LOGD("After unsqueeze the new shape is %s.", GetShapeDims(new_shape).c_str());
-    FE_LOGD("Source node is %s, dst node is %s.", trans_info_ptr_->src_op_desc->GetName().c_str(),
+    FE_LOGD("After applying unsqueeze, the new shape is %s.", GetShapeDims(new_shape).c_str());
+    FE_LOGD("Source node is %s, destination node is %s.", trans_info_ptr_->src_op_desc->GetName().c_str(),
             trans_info_ptr_->dst_op_desc->GetName().c_str());
     return AddOpAndNode(fused_graph, new_shape, trans_info_ptr_->src_out_primary_format,
                         trans_info_ptr_->src_out_sub_format, trans_info_ptr->src_out_data_type);
   } else {
-    FE_LOGI("[GraphOpt][Trans][Unsqueeze] can not unsqueeze from node[%s] to node[%s].",
+    FE_LOGI("[GraphOpt][Trans][Unsqueeze] cannot unsqueeze from node [%s] to node [%s].",
             trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str());
     return SUCCESS;
   }
@@ -95,7 +95,7 @@ Status TransNodeUnsqueezeV2Generator::SetAttr(const ge::OpDescPtr &op_desc_ptr) 
   }
 
   if (!ge::AttrUtils::SetListInt(op_desc_ptr, AXIS_ATTR_NAME, axis)) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Unsqueeze] Set unsqueeze op [%s] axis failed!", op_desc_ptr->GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][Trans][Unsqueeze] Failed to set unsqueeze op [%s] axis!", op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -132,19 +132,19 @@ Status TransNodeUnsqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph
   if (op_desc_ptr->AddInputDesc(UNSQUEEZE_V2_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                                           trans_info_ptr_->src_out_data_type)) !=
       SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add input desc unsuccess.");
+    FE_LOGD("CreateReshapeOp: Unable to add input description for op [UNSQUEEZE_V2].");
     return FAILED;
   }
 
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(UNSQUEEZE_V2_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add output desc unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add output desc unsuccessful.");
     return FAILED;
   }
 
   /* The output shape of unsqueeze depends on its attr value which name is "axes". */
   if (SetAttr(op_desc_ptr) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: set attr axes unsuccess.");
+    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: Unable to set attribute axes.");
     return FAILED;
   }
 
@@ -154,7 +154,7 @@ Status TransNodeUnsqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph
   // for data dump
   std::vector<std::string> original_names;
   if (!ge::AttrUtils::SetListStr(op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names)) {
-    REPORT_FE_ERROR("[GraphOpt][Trans][Unsqueeze] Set op[%s] attr ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES failed.",
+    REPORT_FE_ERROR("[GraphOpt][Trans][Unsqueeze] Failed to set op[%s] attribute ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -164,7 +164,7 @@ Status TransNodeUnsqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, dst_in_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Add edge unsuccessful!");
     return FAILED;
   }
   return SUCCESS;

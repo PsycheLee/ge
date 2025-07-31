@@ -40,11 +40,11 @@ Status OpCompilerNormal::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_fl
   Status ret;
   bool need_re_precompile_graph = false;
   (void)ge::AttrUtils::GetBool(graph, NEED_RE_PRECOMPILE, need_re_precompile_graph);
-  FE_LOGI("Graph %s need to re_precompile flag is %u.", graph.GetName().c_str(), need_re_precompile_graph);
+  FE_LOGI("Graph %s re-precompile flag is %u.", graph.GetName().c_str(), need_re_precompile_graph);
   if (need_re_precompile_graph) {
     ret = PreCompileOp(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][Normal] PreCompileOp failed after buffer fusion for graph %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][Normal] PreCompileOp failed after buffer fusion for graph [%s].",
                       graph.GetName().c_str());
       return ret;
     }
@@ -52,11 +52,11 @@ Status OpCompilerNormal::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_fl
 
   ret = PreCompileThreadOp(graph, sgt_flag);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][Normal] PreCompileThreadOp failed after buffer fusion for graph %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][Normal] PreCompileThreadOp failed after buffer fusion for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
-  FE_LOGI("Finish PreCompileProcess graph %s. Ffts sgt flag is %u.", graph.GetName().c_str(), sgt_flag);
+  FE_LOGI("Finish PreCompileProcess graph %s. FFTS SGT flag is %u.", graph.GetName().c_str(), sgt_flag);
   return SUCCESS;
 }
 
@@ -105,7 +105,7 @@ Status OpCompilerNormal::RunCompileProcess(ge::ComputeGraph& graph) {
 
   /* Compile first to get a completely same graph as tuinng step which will lead us find
    * a optimization strategy. */
-  FE_LOGD("Compile op to ensure the whole graph successfully compiled.");
+  FE_LOGD("Compile the op to ensure the entire graph compiles successfully.");
   FE_LOGD("Nodes_be_compiled total size is [%zu].", nodes_be_compiled.size());
   ret = CompileOpOnly(compile_info);
   if (ret != SUCCESS) {
@@ -127,7 +127,7 @@ Status OpCompilerNormal::RunCompileProcess(ge::ComputeGraph& graph) {
       return FAILED;
     }
   }
-  FE_LOGD("Finish optimizing the graph[%s] by lxfusion. LxFusion optimize result[%d].",
+  FE_LOGD("Finished optimizing the graph [%s] with lxfusion. LxFusion optimization result: %d.",
           graph.GetName().c_str(), static_cast<int32_t>(buffer_ret));
   // pre compile op which l1fusion or l2fusion changed
   compile_info.compile_strategy = CompileStrategy::COMPILE_STRATEGY_OP_SPEC;
@@ -153,7 +153,7 @@ Status OpCompilerNormal::RunCompileProcess(ge::ComputeGraph& graph) {
                     graph.GetName().c_str());
     return ret;
   }
-  FE_LOGI("Successfully compile op in normal mode, graph[%s].", graph.GetName().c_str());
+  FE_LOGI("Successfully compiled op in normal mode: graph[%s].", graph.GetName().c_str());
   return SUCCESS;
 }
 }

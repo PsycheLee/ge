@@ -54,7 +54,7 @@ bool InferShape(const ge::NodePtr &node) {
 
   FE_LOGI("node %s: start to InferOriginFormat.", node->GetName().c_str());
   if (ge::NodeUtilsEx::InferOriginFormat(node) != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] InferOriginFormat failed", node->GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InferShape] node[%s] failed to InferOriginFormat", node->GetName().c_str());
     return false;
   }
   return true;
@@ -83,7 +83,7 @@ bool UpdateSingleFusedNode(const ge::NodePtr &node, const map<ge::NodePtr, Fusio
         FE_CHECK(input_tensor == nullptr,
                  REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] Input_tensor is null."), return false);
         if (node->GetOpDesc()->UpdateOutputDesc(output_index, *input_tensor) == ge::GRAPH_FAILED) {
-          REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] node[%s] update output desc failed",
+          REPORT_FE_ERROR("[GraphOpt][RunFusionRule][InfShpDtpFmt] Failed to update output description for node [%s]",
                           node->GetName().c_str());
           return false;
         }
@@ -117,7 +117,7 @@ Status GraphReplace::ReplaceGraph(vector<GraphMatchResult> &match_results, const
     Status ret = CreateFusionNodes(fusion_rule_pattern, match_result.origin_nodes, fusion_graph, graph);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR(
-          "[GraphOpt][RunFusionRule][RplGph] fusion rule name[%s] No.%zu sub_graph, fusion sub_graph create failed.",
+          "[GraphOpt][RunFusionRule][RplGph] Failed to create fusion sub_graph for fusion rule name: %s, at sub_graph number: %zu.",
           fusion_rule_pattern.GetRuleName().c_str(), (i + 1));
       return ret;
     }
@@ -133,13 +133,13 @@ Status GraphReplace::ReplaceGraph(vector<GraphMatchResult> &match_results, const
     ret = UpdateSpecialAttr(match_result.origin_nodes, fusion_graph);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR(
-          "[GraphOpt][RunFusionRule][RplGph] No.%zu sub_graph, fail to update special attribute value by rule[%s].",
+          "[GraphOpt][RunFusionRule][RplGph] Failed to update the special attribute value for sub_graph No.%zu by rule [%s].",
           (i + 1), fusion_rule_pattern.GetRuleName().c_str());
       return ret;
     }
 
     if (CheckFusionNode(match_result, fusion_graph) == FAILED) {
-      FE_LOGW("fusion rule name[%s] No.%zu time fusion Failed, fusion node not support.",
+      FE_LOGW("Fusion rule name [%s], failed to fuse for the %zu time, reason: fusion node not supported.",
               fusion_rule_pattern.GetRuleName().c_str(), (i + 1));
       if (DeleteNodes(fusion_graph, fusion_rule_pattern.GetFusionRuleNodes(), graph) == FAILED) {
         REPORT_FE_ERROR(
@@ -274,7 +274,7 @@ Status GraphReplace::CreateFusionNodes(const FusionRulePattern &fusion_rule_patt
       }
       node = graph.AddNode(op_desc);
       FE_CHECK(node == nullptr,
-               REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Replace] Fail to create fusion node."),
+               REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Replace] Failed to create fusion node."),
                return GRAPH_REPLACE_CREATE_FUSION_NODES_FAILED);
 
       fusion_graph[fusion_rule_node] = node;
@@ -284,7 +284,7 @@ Status GraphReplace::CreateFusionNodes(const FusionRulePattern &fusion_rule_patt
     string node_name = CreateNodeName(origin_sub_graph, fusion_rule_pattern, fusion_rule_node->GetNodeType());
     node = CreateNode(fusion_rule_node, node_name, graph);
     FE_CHECK(node == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Replace] Fail to create fusion node with new opdesc."),
+             REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Replace] Failed to create fusion node with new opdesc."),
              return GRAPH_REPLACE_CREATE_FUSION_NODES_FAILED);
 
     fusion_graph[fusion_rule_node] = node;
@@ -426,7 +426,7 @@ void GraphReplace::RecordOriginOpNames(const GraphMatchResult &match_result, con
     GraphPassUtil::RecordOriginalNames(original_nodes, node);
     GraphPassUtil::RecordOriginalOpAttrs(original_nodes, node->GetOpDesc(), rule_name);
     if (GraphPassUtil::StoreAndUpdataOriginFusionPassName(node->GetOpDesc(), original_nodes, rule_name) != SUCCESS) {
-      FE_LOGD("Record node[%s] Origin fusion pass name unsuccess", node->GetName().c_str());
+      FE_LOGD("Record node[%s] Origin fusion pass name unsuccessful", node->GetName().c_str());
     }
   }
 
@@ -503,19 +503,19 @@ ge::NodePtr GraphReplace::CreateNode(const FusionRuleNodePtr fusion_rule_node, c
   ge::OpDescPtr op_desc = ge::AttrUtils::CopyOpDesc(temp_opdesc);
   for (size_t i = op_desc->GetInputsSize(); i < in_anchor_num; ++i) {
     if (op_desc->AddInputDesc(tensor_desc) != ge::SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] Fail to add input desc for node[%s].", node_name.c_str());
+      REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] Failed to add input description for node [%s].", node_name.c_str());
       return nullptr;
     }
   }
   for (size_t i = op_desc->GetOutputsSize(); i < out_anchor_num; ++i) {
     if (op_desc->AddOutputDesc(tensor_desc) != ge::SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] Fail to add output desc for node[%s].", node_name.c_str());
+      REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] Failed to add output description for node [%s].", node_name.c_str());
       return nullptr;
     }
   }
   ge::NodePtr node = graph.AddNode(op_desc);
   if (node == nullptr) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] AddNode node[%s] failed.", node_name.c_str());
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][CrtNd] Failed to add node [%s].", node_name.c_str());
     return nullptr;
   }
   NodeMapInfoPtr node_map_info = nullptr;
@@ -631,7 +631,7 @@ Status GraphReplace::ReplaceInputCtrlAnchors(const FusionRuleNodePtr &rule_node,
       peer_node = fusion_sub_graph.at(peer_rule_node);
       src_anchor = peer_node->GetOutControlAnchor();
       if (ge::GraphUtils::AddEdge(src_anchor, dst_anchor) == ge::GRAPH_FAILED) {
-        REPORT_FE_ERROR("[GraphOpt][RunFusionRule][RplInCtrlAncr] add in ctrl edge from node[%s] to node[%s] failed",
+        REPORT_FE_ERROR("[GraphOpt][RunFusionRule][RplInCtrlAncr] Failed to add control edge from node [%s] to node [%s]",
                         peer_node->GetName().c_str(), fusion_node->GetName().c_str());
         return FAILED;
       }
@@ -838,7 +838,7 @@ Status GraphReplace::CheckFusionNode(GraphMatchResult &match_result,
                                      const FusionRuleNodeMapping &fusion_nodes) {
   vector<ge::NodePtr> sort_nodes;
   if (!LinkFusionNode(fusion_nodes)) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][ChkFusNd] link the edges between the fusion nodes failed");
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][ChkFusNd] Failed to link edges between fusion nodes");
     return FAILED;
   }
   if (!TopoSortFusionNode(fusion_nodes, sort_nodes)) {
@@ -852,7 +852,7 @@ Status GraphReplace::CheckFusionNode(GraphMatchResult &match_result,
 
   if (!LinkOuterInputsEdge(fusion_nodes, match_result.outer_inputs_set)) {
     REPORT_FE_ERROR(
-        "[GraphOpt][RunFusionRule][ChkFusNd] link the edges between the fusion nodes and outer nodes failed");
+        "[GraphOpt][RunFusionRule][ChkFusNd] Failed to link edges between the fusion nodes and outer nodes.");
     return FAILED;
   }
   if (!InferShapeDtypeAndFormat(sort_nodes, search_nodes, match_result.outer_outputs)) {

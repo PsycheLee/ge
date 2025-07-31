@@ -87,7 +87,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (input_infos.at(input_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("Node[%s] input[%zu] need tuneformat.", node->GetName().c_str(), input_info_index);
+      FE_LOGD("Node[%s] input[%zu] needs tuning for format.", node->GetName().c_str(), input_info_index);
       input_tuneformat_index_vec.emplace_back(input_info_index);
     }
   }
@@ -97,7 +97,7 @@ bool OpCompilerFormatTune::HasTuneFormatSwitch(const ge::NodePtr &node, const Op
       return false;
     }
     if (output_infos.at(output_info_index)->GetTuneFormatSwitch()) {
-      FE_LOGD("Node[%s] output[%zu] need tuneformat.", node->GetName().c_str(), output_info_index);
+      FE_LOGD("Node[%s] output[%zu] needs tuning for format.", node->GetName().c_str(), output_info_index);
               output_tuneformat_index_vec.emplace_back(output_info_index);
     }
   }
@@ -277,7 +277,7 @@ Status OpCompilerFormatTune::GetFormatSolutionSpace(const ge::NodePtr &node, con
   OpImplType impl_type = static_cast<OpImplType>(op_impl_type);
   const auto sub_ops_store_ptr = ops_kernel_info_store_ptr_->GetSubOpsStore(impl_type);
   FE_CHECK(sub_ops_store_ptr == nullptr,
-           FE_LOGW("sub op store[%s] is not found.", GetImplTypeString(impl_type).c_str()),
+           FE_LOGW("sub op store [%s] not found.", GetImplTypeString(impl_type).c_str()),
            return FAILED);
   bool is_dynamic_impl = false;
   (void)ge::AttrUtils::GetBool(op_desc_ptr, ATTR_NAME_IS_OP_DYNAMIC_IMPL, is_dynamic_impl);
@@ -285,7 +285,7 @@ Status OpCompilerFormatTune::GetFormatSolutionSpace(const ge::NodePtr &node, con
   Status ret = sub_ops_store_ptr->GetSupportFormatAndDtype(node, op_kernel_info_ptr, is_dynamic_impl,
                                                            format_dtype_info);
   if (ret != SUCCESS) {
-    FE_LOGW("node[%s %s] Fail to get the support format map",
+    FE_LOGW("Node [%s %s] failed to obtain the supported format map",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
@@ -299,7 +299,7 @@ Status OpCompilerFormatTune::GetFormatSolutionSpace(const ge::NodePtr &node, con
   FilterFormatIndex(output_infos, output_tuneformat_index_vec, output_descs, format_dtype_info.format_map);
   if (SetTuneFormatReqAttr(input_infos, input_descs, format_dtype_info.format_map) != SUCCESS ||
       SetTuneFormatReqAttr(output_infos, output_descs, format_dtype_info.format_map) != SUCCESS) {
-    FE_LOGW("Fail to set tuneformat_req attr for node[%s]", node->GetName().c_str());
+    FE_LOGW("Failed to set tuneformat_req attr for node[%s]", node->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -317,18 +317,18 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
 
   std::vector<std::string> op_unique_keys;
   if (op_store_adapter->GetOpUniqueKeys(node, op_kernel_info_ptr, op_unique_keys) != SUCCESS) {
-    FE_LOGD("Op[name=%s, type=%s]: get op_unique_keys unsuccess.",
+    FE_LOGD("Op[name=%s, type=%s]: failed to get op_unique_keys.",
             node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }
-  FE_LOGD("Op[name=%s, type=%s]: Op_unique_keys size is [%zu].",
+  FE_LOGD("Op[name=%s, type=%s]: The size of op_unique_keys is [%zu].",
           node->GetName().c_str(), node->GetType().c_str(), op_unique_keys.size());
 
   std::map<std::string, std::string> config_map;
   config_map.emplace(EM_OP_TYPE, kCannKbOpFormatType);
   std::string kb_result_str;
   if (!FeGraphUtils::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
-    FE_LOGD("Op[name=%s, type=%s]: get tune knowledge unsuccess.",
+    FE_LOGD("Op[name=%s, type=%s]: Failed to get tune knowledge.",
             node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }
@@ -342,7 +342,7 @@ Status OpCompilerFormatTune::GetFormatTuneKnowledge(ge::NodePtr &node, nlohmann:
   try {
     params_json = nlohmann::json::parse(kb_result_str);
   } catch (nlohmann::json::parse_error& ex) {
-    FE_LOGW("[%s] is not json.", kb_result_str.c_str());
+    FE_LOGW("[%s] is not in JSON format.", kb_result_str.c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -363,7 +363,7 @@ Status OpCompilerFormatTune::UpdataFormatAndShapeByFormatTune(FormatTuneInfo &fo
   }
   auto tensor_iter = index_map.find(fomat_tune_info.anchor_index);
   if (tensor_iter == index_map.end() || tensor_iter->second.empty()) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Fail to find tensor.",
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to find tensor.",
             fomat_tune_info.node->GetName().c_str(), fomat_tune_info.node->GetType().c_str(),
             IS_INPUT_TO_STRING(fomat_tune_info.is_input), fomat_tune_info.anchor_index);
     return FAILED;
@@ -371,7 +371,7 @@ Status OpCompilerFormatTune::UpdataFormatAndShapeByFormatTune(FormatTuneInfo &fo
   InputOrOutputInfoPtr tensor_info_ptr = nullptr;
   if (op_kernel_info_ptr->GetTensorInfoByName(fomat_tune_info.is_input,
                                               tensor_iter->second, tensor_info_ptr) != SUCCESS) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Fail to get tensor info.",
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to obtain tensor information.",
             fomat_tune_info.node->GetName().c_str(), fomat_tune_info.node->GetType().c_str(),
             IS_INPUT_TO_STRING(fomat_tune_info.is_input), fomat_tune_info.anchor_index);
     return FAILED;
@@ -387,7 +387,7 @@ Status OpCompilerFormatTune::UpdataFormatAndShapeByFormatTune(FormatTuneInfo &fo
   UpdateInfo update_info = {op_kernel_info_ptr, tensor_info_ptr, matched_index, fomat_tune_info.node,
       static_cast<uint32_t>(fomat_tune_info.anchor_index), *tensor_desc, fomat_tune_info.is_input};
   if (CalcNewShapeAndUpdate(update_info, fomat_tune_info.new_format, tensor_desc->GetDataType()) != SUCCESS) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Update format and shape failed.",
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to update format and shape.",
             fomat_tune_info.node->GetName().c_str(), fomat_tune_info.node->GetType().c_str(),
             IS_INPUT_TO_STRING(fomat_tune_info.is_input), fomat_tune_info.anchor_index);
     return FAILED;
@@ -409,7 +409,7 @@ Status OpCompilerFormatTune::UpdataGraphByFormatTune(ge::ComputeGraph &graph, ge
                  return fe::OP_COMPILER_MAKE_SHARED_FAILED);
   FE_CHECK_NOTNULL(trans_node_mgr_ptr);
   if (trans_node_mgr_ptr->Initialize() != SUCCESS) {
-    FE_LOGE("Failed to init transNodeMgrPtr for graph %s.", graph.GetName().c_str());
+    FE_LOGE("Failed to initialize transNodeMgrPtr for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
 
@@ -421,7 +421,7 @@ Status OpCompilerFormatTune::UpdataGraphByFormatTune(ge::ComputeGraph &graph, ge
   }
 
   if (update_graph_forward_flag) {
-    FE_LOGD("Start UpdataGraphByFormatTune forward.");
+    FE_LOGD("Start UpdateGraphByFormatTune forward.");
     // forward
     if (trans_node_mgr_ptr->InsertTransNodes(graph, node) != SUCCESS) {
       FE_LOGW("[SubGraphOpt][FormatTune][ShapeTrans][InsTrans] InsertTransNodes failed!");
@@ -465,19 +465,19 @@ Status OpCompilerFormatTune::UpdateTensorByCannKbResult(ge::NodePtr &node, const
   ge::OpDescPtr op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   size_t tensor_size = is_input ? op_desc->GetInputsSize() : op_desc->GetOutputsSize();
-  FE_LOGI("Op[name=%s, type=%s]: tensor_size is %zu.", node->GetName().c_str(), node->GetType().c_str(), tensor_size);
+  FE_LOGI("Op[name=%s, type=%s]: The tensor size is %zu.", node->GetName().c_str(), node->GetType().c_str(), tensor_size);
   for (size_t tensor_index = 0U; tensor_index < tensor_size; ++tensor_index) {
     std::string tuneformat_key = IS_INPUT_TO_STRING(is_input) + std::to_string(tensor_index);
     auto iter = json.find(tuneformat_key);
     if (iter == json.end()) {
-      FE_LOGW("Op[name=%s, type=%s, %s %zu]: Fail to get tuneformat value.",
+      FE_LOGW("Op[name=%s, type=%s, %s %zu]: Failed to get tuneformat value.",
               node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       return FAILED;
     }
     std::string tuneformat_string = iter.value();
     ge::Format tuneformat = ge::TypeUtils::SerialStringToFormat(StringUtils::Trim(tuneformat_string));
     if (!ge::TypeUtilsInner::IsFormatValid(tuneformat)) {
-      FE_LOGW("Op[name=%s,type=%s, %s %zu]: Tuneformat is invalid.", node->GetName().c_str(),
+      FE_LOGW("Op[name=%s, type=%s, %s %zu]: Tune format is invalid.", node->GetName().c_str(),
               node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       return FAILED;
     }
@@ -486,18 +486,18 @@ Status OpCompilerFormatTune::UpdateTensorByCannKbResult(ge::NodePtr &node, const
     FE_CHECK_NOTNULL(tensor_desc);
     ge::Format format = static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_desc->GetFormat()));
     if (tuneformat == format) {
-      FE_LOGD("Op[name=%s, type=%s, %s %zu]: TuneFormat is equal to format.",
+      FE_LOGD("Op[name=%s, type=%s, %s %zu]: TuneFormat matches the format.",
               node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       continue;
     }
-    FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat %s is not equal to format %s, need to update graph.",
+    FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat %s does not match format %s, need to update graph.",
             node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index,
             ge::TypeUtils::FormatToSerialString(tuneformat).c_str(),
             ge::TypeUtils::FormatToSerialString(format).c_str());
     update_graph_flag = true;
     FormatTuneInfo format_tune_info = {node, tensor_index, tuneformat, is_input};
     if (UpdataFormatAndShapeByFormatTune(format_tune_info) != SUCCESS) {
-      FE_LOGE("Op[name=%s,type=%s, %s %zu]: Fail to update format and shape by cann kb result.",
+      FE_LOGE("Op[name=%s, type=%s, %s %zu]: Failed to update format and shape with CANN KB result.",
               node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       return FAILED;
     }
@@ -510,7 +510,7 @@ Status OpCompilerFormatTune::UpdateTensorByNodeAttr(ge::NodePtr &node, const boo
   ge::OpDescPtr op_desc = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc);
   size_t tensor_size = is_input ? op_desc->GetInputsSize() : op_desc->GetOutputsSize();
-  FE_LOGI("Op[name=%s, type=%s]: tensor_size is %zu.", node->GetName().c_str(),
+  FE_LOGI("Op[name=%s, type=%s]: The tensor size is %zu.", node->GetName().c_str(),
           node->GetType().c_str(), tensor_size);
   for (size_t tensor_index = 0U; tensor_index < tensor_size; ++tensor_index) {
     ge::GeTensorDescPtr tensor_desc = is_input ?
@@ -522,24 +522,24 @@ Status OpCompilerFormatTune::UpdateTensorByNodeAttr(ge::NodePtr &node, const boo
     }
     ge::Format tuneformat = static_cast<ge::Format>(tuneformat_int);
     if (!ge::TypeUtilsInner::IsFormatValid(tuneformat)) {
-      FE_LOGE("Op[name=%s,type=%s, %s %zu]: Tuneformat is invalid.", node->GetName().c_str(),
+      FE_LOGE("Op[name=%s, type=%s, %s %zu]: Tune format is invalid.", node->GetName().c_str(),
               node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       return FAILED;
     }
     ge::Format format = static_cast<ge::Format>(ge::GetPrimaryFormat(tensor_desc->GetFormat()));
     if (tuneformat == format) {
-      FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat is equal to format.",
+      FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat matches the format.",
               node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       continue;
     }
-    FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat %s is not equal to format %s, need to update graph.",
+    FE_LOGI("Op[name=%s, type=%s, %s %zu]: TuneFormat %s does not match format %s, need to update graph.",
             node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index,
             ge::TypeUtils::FormatToSerialString(tuneformat).c_str(),
             ge::TypeUtils::FormatToSerialString(format).c_str());
     update_graph_flag = true;
     FormatTuneInfo fomat_tune_info = {node, tensor_index, tuneformat, is_input};
     if (UpdataFormatAndShapeByFormatTune(fomat_tune_info) != SUCCESS) {
-      FE_LOGE("Op[name=%s, type=%s, %s %zu]: Fail to update format and shape by node attr.",
+      FE_LOGE("Op[name=%s, type=%s, %s %zu]: Failed to update format and shape by node attribute.",
               node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), tensor_index);
       return FAILED;
     }
@@ -568,7 +568,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByCannKbResult(ge::ComputeGraph &gr
     if (!IsNeedTuneFormat(node, op_kernel_info_ptr, input_tuneformat_index_vec, output_tuneformat_index_vec)) {
       continue;
     }
-    FE_LOGD("Op[name=%s,type=%s]: Need tuneformat.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Op[name=%s, type=%s]: Need to tune format.", node->GetName().c_str(), node->GetType().c_str());
     nlohmann::json params_json;
     if (GetFormatTuneKnowledge(node, params_json) != SUCCESS) {
       continue;
@@ -589,7 +589,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByCannKbResult(ge::ComputeGraph &gr
     }
     if (UpdataGraphByFormatTune(graph, node, update_graph_forward_flag,
                                 update_graph_backward_flag) != SUCCESS) {
-      FE_LOGW("Op[name=%s,type=%s]: Fail to Update graph by cann kb result.", node->GetName().c_str(),
+      FE_LOGW("Op[name=%s,type=%s]: Failed to Update graph by cann kb result.", node->GetName().c_str(),
               node->GetType().c_str());
       return SUCCESS;
     }
@@ -623,7 +623,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttrInner(ge::ComputeGraph &g
     }
     if (UpdataGraphByFormatTune(graph, node, update_graph_forward_flag,
                                 update_graph_backward_flag) != SUCCESS) {
-      FE_LOGW("Op[name=%s,type=%s]: Fail to update graph by node attr.", node->GetName().c_str(),
+      FE_LOGW("Op[name=%s, type=%s]: Failed to update graph with node attribute.", node->GetName().c_str(),
               node->GetType().c_str());
       return FAILED;
     }
@@ -637,7 +637,7 @@ Status OpCompilerFormatTune::ReplacePldAndEnd(std::map<std::string, ge::NodePtr>
     FE_CHECK_NOTNULL(node);
     const auto iter = ori_node_map.find(node->GetName());
     if (iter == ori_node_map.end() || iter->second == nullptr) {
-      FE_LOGE("Op[name=%s,type=%s]: Fail to find node from ori_node_map.", node->GetName().c_str(),
+      FE_LOGE("Op[name=%s,type=%s]: Failed to find node from ori_node_map.", node->GetName().c_str(),
               node->GetType().c_str());
       return FAILED;
     }
@@ -664,14 +664,14 @@ Status OpCompilerFormatTune::ReplacePldAndEnd(std::map<std::string, ge::NodePtr>
     // replace pld_and_end in in graph bac with original pld_and_end
     auto ret = ge::GraphUtils::ReplaceNodeAnchors(iter->second, node, input_map, output_map);
     if (ret != ge::GRAPH_SUCCESS) {
-      FE_LOGE("Op[name=%s,type=%s]: Fail to replace node.", node->GetName().c_str(),
+      FE_LOGE("Op[name=%s,type=%s]: Failed to replace node.", node->GetName().c_str(),
               node->GetType().c_str());
       return FAILED;
     }
     ge::NodeUtils::UnlinkAll(*node);
     ret = ge::GraphUtils::RemoveNodeWithoutRelink(graph_ptr, node);
     if (ret != ge::GRAPH_SUCCESS) {
-      FE_LOGE("Op[name=%s,type=%s]: Fail to remove node.", node->GetName().c_str(),
+      FE_LOGE("Op[name=%s,type=%s]: Failed to remove node.", node->GetName().c_str(),
               node->GetType().c_str());
       return FAILED;
     }
@@ -684,7 +684,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph)
   // copy original graph
   auto nodes = graph.GetDirectNode();
   if (nodes.empty()) {
-    FE_LOGW("[SubGraphOpt][FormatTune][GetNodes] Fail to get nodes in graph[%s].", graph.GetName().c_str());
+    FE_LOGW("[SubGraphOpt][FormatTune][GetNodes] Failed to retrieve nodes from graph [%s].", graph.GetName().c_str());
     return FAILED;
   }
   GE_CHECK_NOTNULL(nodes.at(0));
@@ -694,7 +694,7 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph)
   FE_MAKE_SHARED(graph_bac_ptr = std::make_shared<ge::ComputeGraph>(graph.GetName()), return FAILED);
   GE_CHECK_NOTNULL(graph_bac_ptr);
   if (ge::GraphUtils::CopyComputeGraph(graph_ptr, graph_bac_ptr) != ge::GRAPH_SUCCESS) {
-    FE_LOGW("[SubGraphOpt][FormatTune][CopyGraph] Fail tp copy graph[%s] by ge.", graph.GetName().c_str());
+    FE_LOGW("[SubGraphOpt][FormatTune][CopyGraph] Failed to copy graph [%s] by ge.", graph.GetName().c_str());
     return FAILED;
   }
   // generate original node map
@@ -713,12 +713,12 @@ Status OpCompilerFormatTune::UpdateTuneFormatByNodeAttr(ge::ComputeGraph &graph)
   }
   // if inserting transnodes failed, return graph bac with original pld_and_end
   if (ReplacePldAndEnd(ori_node_map, graph_bac_ptr) != SUCCESS) {
-    FE_LOGE("[SubGraphOpt][FormatTune][Replace] Fail to replace pld_and_end in graph[%s].",
+    FE_LOGE("[SubGraphOpt][FormatTune][Replace] Failed to replace pld_and_end in graph [%s].",
             graph.GetName().c_str());
     return FAILED;
   }
   graph = *(graph_bac_ptr.get());
-  FE_LOGD("[SubGraphOpt][FormatTune][ReturnGraph] Return to original graph[%s].",
+  FE_LOGD("[SubGraphOpt][FormatTune][ReturnGraph] Returning to the original graph [%s].",
           graph.GetName().c_str());
   return SUCCESS;
 }

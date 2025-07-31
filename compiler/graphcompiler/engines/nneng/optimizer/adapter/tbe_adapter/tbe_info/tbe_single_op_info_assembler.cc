@@ -336,36 +336,36 @@ Status TbeSingleOpInfoAssembler::AssembleSingleTbeInfo(ge::Node *node, te::TbeOp
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   std::string opFileName;
   if (!ge::AttrUtils::GetStr(op_desc_ptr, ge::ATTR_NAME_UNREGST_OPPATH, opFileName)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to get _unregst_oppath of node[%s]",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to get _unregst_oppath of node[%s]",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   FE_LOGD("Op[%s, %s]: tbe_op_info.opFileName=[%s].", node->GetNamePtr(), node->GetTypePtr(), opFileName.c_str());
   vector<OpTensorStruct> op_input_tensor_struct;
   if (ParseInputInfoFromOp(node, op_desc_ptr, op_input_tensor_struct) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to ParseInputInfoFromOp of node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to ParseInputInfoFromOp of node[%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (FeedInputInfoToSingleTbeInfo(op_desc_ptr, op_input_tensor_struct, tbe_op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedInputInfoToSingleTbeInfo of node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to feed input info to single TBE info for node [%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   vector<OpTensorStruct> op_output_tensor_struct;
   if (ParseOutputInfoFromOp(node, op_desc_ptr, op_output_tensor_struct) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to ParseOutputInfoFromOp of node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to parse output info from op for node [%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (FeedOutputInfoToSingleTbeInfo(op_desc_ptr, op_output_tensor_struct, tbe_op_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedOutputInfoToSingleTbeInfo of node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to execute FeedOutputInfoToSingleTbeInfo for node [%s].",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (op_desc_ptr->HasAttr(ge::ATTR_NAME_UNREGST_ATTRLIST)) {
     if (FeedAttrsToSingleTbeOpInfo(op_desc_ptr, tbe_op_info) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Fail to FeedAttrsToSingleTbeOpInfo of node[%s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][AssmSingleTbeInfo] Failed to FeedAttrsToSingleTbeOpInfo of node[%s].",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }

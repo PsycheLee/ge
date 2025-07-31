@@ -80,7 +80,7 @@ Status OpImplTypeJudge::MultiThreadJudge(ge::ComputeGraph &graph) {
     try {
       ret_status = vector_future[i].get();
     } catch (const std::exception &exp) {
-      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      FE_LOGE("Exception occurred, error message: [%s].", exp.what());
       ret_status = FAILED;
     }
     if (ret_status != SUCCESS) {
@@ -97,7 +97,7 @@ Status OpImplTypeJudge::SetEngineType(ge::OpDescPtr op_desc_ptr) {
   if (ge::AttrUtils::SetStr(op_desc_ptr, kAttrEngineType, eng_type)) {
     return SUCCESS;
   } else {
-    FE_LOGW("Set attr %s failed! Engine name is %s.", kAttrEngineType.c_str(), eng_type.c_str());
+    FE_LOGW("Setting attribute %s failed! Engine name: %s.", kAttrEngineType.c_str(), eng_type.c_str());
     return FAILED;
   }
 }
@@ -128,7 +128,7 @@ Status OpImplTypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
     return SUCCESS;
   }
   if (ge::AttrUtils::HasAttr(op_desc_ptr, FE_IMPLY_TYPE)) {
-    FE_LOGD("Op[name=%s,type=%s] has been setted FE_IMPLY_TYPE",
+    FE_LOGD("Op[name=%s,type=%s] has been set with FE_IMPLY_TYPE.",
             op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
   }
 
@@ -177,7 +177,7 @@ Status OpImplTypeJudge::SetOpImplType(const ge::NodePtr &node, OpImplType& imply
     for (auto &comp_para : node_map) {
       OpStoreAdapterPtr op_store_adapter = comp_para.first;
       if (op_store_adapter->PreCompileOp(comp_para.second) != SUCCESS) {
-        REPORT_FE_ERROR("[Graph][Compile][GetOpCoreType] PreCompileOp %s failed", op_type.c_str());
+        REPORT_FE_ERROR("[Graph][Compile][GetOpCoreType] Failed to PreCompileOp %s", op_type.c_str());
         return FAILED;
       }
     }
@@ -208,7 +208,7 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
   OpKernelInfoPtr op_kernel_info_ptr;
   Status ret = ops_kernel_info_store_ptr_->GetHighPrioOpKernelInfoPtr(op_type, op_kernel_info_ptr);
   if (ret != SUCCESS) {
-    FE_LOGE("Op[name=%s,type=%s]: get GetHighPrioOpKernelInfoPtr failed.", op_name.c_str(), op_type.c_str());
+    FE_LOGE("Op[name=%s,type=%s]: Failed to get GetHighPrioOpKernelInfoPtr.", op_name.c_str(), op_type.c_str());
     return FAILED;
   }
   if (op_kernel_info_ptr == nullptr) {
@@ -220,13 +220,13 @@ Status OpImplTypeJudge::GetLXCoreType(ge::NodePtr &node_ptr) {
     OpImplType impl_type = op_kernel_info_ptr->GetOpStoreImplType();
     OpStoreAdapterPtr op_store_adapter = nullptr;
     if (ops_kernel_info_store_ptr_->GetOpStoreAdapter(impl_type, op_store_adapter) != SUCCESS) {
-      REPORT_FE_ERROR("Op %s,type %s:fail to get op_store_adapter by op impl type [%ld].",
+      REPORT_FE_ERROR("Op %s,type %s:failed to get op_store_adapter by op impl type [%ld].",
                       op_name.c_str(), op_type.c_str(), impl_type);
       return FAILED;
     }
     bool is_dynamic_impl = IsOpDynamicImpl(node_ptr->GetOpDesc());
     if (op_store_adapter->GetLXOpCoreType(node_ptr, op_kernel_info_ptr, is_dynamic_impl, lx_core_type_str) !=SUCCESS) {
-      FE_LOGW("Op %s,type %s:fail to GetLXOpCoreType.", op_name.c_str(), op_type.c_str());
+      FE_LOGW("Op %s, type %s: failed to get LXOpCoreType.", op_name.c_str(), op_type.c_str());
     }
   }
   (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), CORE_TYPE_VALUE, lx_core_type_str);
@@ -239,7 +239,7 @@ Status OpImplTypeJudge::JudgeInSubGraph(ge::ComputeGraph& graph) {
   FE_CHECK_NOTNULL(ops_kernel_info_store_ptr_);
   for (auto &node : graph.GetDirectNode()) {
     if (GetLXCoreType(node) != SUCCESS) {
-      FE_LOGE("Op %s,type %s:fail to GetLXOpCoreType.",
+      FE_LOGE("Op %s, type %s: failed to get LXOpCoreType.",
               node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
       return FAILED;
     }

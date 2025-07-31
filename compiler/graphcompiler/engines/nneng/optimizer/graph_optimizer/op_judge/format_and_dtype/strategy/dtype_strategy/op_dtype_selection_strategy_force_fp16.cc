@@ -25,7 +25,7 @@ Status OpDtypeSelectionStrategyForceFp16::Run(FormatDtypeSelectionBasicInfo& bas
   FE_CHECK_NOTNULL(cur_op_desc_ptr);
   std::string cur_op_desc_name = cur_op_desc_ptr->GetName();
   std::string cur_op_desc_type = cur_op_desc_ptr->GetType();
-  FE_LOGD("Op %s: match dtype for tensor %u in force fp16 mode.", cur_op_desc_name.c_str(), basic_info.index);
+  FE_LOGD("Op %s: matching dtype for tensor %u in forced fp16 mode.", cur_op_desc_name.c_str(), basic_info.index);
 
   // 2. Match fp16 if original Dtype is fp32
   FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
@@ -36,11 +36,11 @@ Status OpDtypeSelectionStrategyForceFp16::Run(FormatDtypeSelectionBasicInfo& bas
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                      basic_info.node, input_or_output_dtype_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceFp16] Fail to get the support data_types.");
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceFp16] Failed to get the support data_types.");
     return FAILED;
   }
 
-  FE_LOGD("Op %s: match the dtype in force_fp16 mode, the expected dtype is %u.", cur_op_desc_name.c_str(),
+  FE_LOGD("Op %s: matches the dtype in force_fp16 mode; the expected dtype is %u.", cur_op_desc_name.c_str(),
           origin_dtype);
   Status match_origin_dtype_res =
       op_dtype_rise_matcher_ptr_->Match(input_or_output_dtype_vec, origin_dtype,

@@ -100,7 +100,7 @@ Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatPr
       FormatProccessInputArg input_arg(input_formats[i], input_dtypes[i], input_shapes[i], propagat_primary_format,
                                        propagat_sub_format);
       if (!CheckPartNonScalarInputs(input_arg)) {
-        FE_LOGD("Op[name=%s,type=%s]: check non-scalar input [%zu] not success.", op_name.c_str(), op_type.c_str(), i);
+        FE_LOGD("Op[name=%s,type=%s]: check non-scalar input [%zu] not successfully.", op_name.c_str(), op_type.c_str(), i);
         return FAILED;
       }
       FE_LOGD("Op[name=%s,type=%s]: input %zu is non-scalar.", op_name.c_str(), op_type.c_str(), i);
@@ -116,7 +116,7 @@ Status BroadcastFormatProcess::Process(const ge::OpDesc &op_desc, const FormatPr
 
   // 4. has no scalar inputs
   if (!CheckAllNonScalarInputs(args)) {
-    FE_LOGD("Op[name=%s,type=%s]: check all non-scalar inputs not success.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: check all non-scalar inputs not successfully.", op_name.c_str(), op_type.c_str());
     return FAILED;
   }
 

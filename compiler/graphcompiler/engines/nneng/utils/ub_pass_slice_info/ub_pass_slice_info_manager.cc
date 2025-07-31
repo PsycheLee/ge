@@ -88,7 +88,7 @@ static bool CheckElemWiseNode(vector<ge::NodePtr> &fusion_nodes) {
           continue;
         }
         if (input_node->GetType() == PLACE_HOLDER) {
-          FE_LOGD("Node[%s] is elemwise node and has place_holder input, not set fusion slice info.",
+          FE_LOGD("Node[%s] is an element-wise node and has a placeholder input; fusion slice information is not set.",
                   fusion_node->GetName().c_str());
           return true;
         }
@@ -103,7 +103,7 @@ static bool CheckHasBnReduce(const vector<ge::NodePtr> &fusion_nodes) {
     std::string op_pattern;
     (void)ge::AttrUtils::GetStr(fusion_node->GetOpDesc(), kOpPattern, op_pattern);
     if (op_pattern == OP_PATTERN_BNREDUCE) {
-      FE_LOGD("Fusion nodes include bnreduce node, not set fusion slice info.");
+      FE_LOGD("Fusion nodes include bnreduce nodes, and fusion slice info is not set.");
       return true;
     }
   }
@@ -113,7 +113,7 @@ static bool CheckHasBnReduce(const vector<ge::NodePtr> &fusion_nodes) {
 Status UbPassSliceInfoManager::SetSliceInfoForFusionNodes(vector<ge::NodePtr> &fusion_nodes) {
   fe::OpCalcInfo op_calc_info;
   if (!op_calc_info.Initialize()) {
-    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][SetSliceInfo] op_calc_info initialize failed");
+    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][SetSliceInfo] op_calc_info initialization failed");
     return FAILED;
   }
 
@@ -125,14 +125,14 @@ Status UbPassSliceInfoManager::SetSliceInfoForFusionNodes(vector<ge::NodePtr> &f
     FE_CHECK(fusion_node == nullptr, FE_LOGW("Null pointer is unexpected."), return FAILED);
     if ((fusion_node->GetType() == CONV2D) || (fusion_node->GetType() == DEPTHWISECONV2D)) {
       input_size = fusion_node->GetInDataNodes().size();
-      FE_LOGD("conv2d input size is %zu", input_size);
+      FE_LOGD("conv2d input size is %zu bytes", input_size);
       conv_node = fusion_node;
       (void)ge::AttrUtils::GetStr(fusion_node->GetOpDesc(), OP_SLICE_INFO, op_calc_info_str);
       break;
     }
   }
   if (conv_node == nullptr) {
-    FE_LOGD("Conv node is nullptr, not set fusion slice info.");
+    FE_LOGD("Conv node is nullptr, unable to set fusion slice info.");
     return SUCCESS;
   }
   if (CheckElemWiseNode(fusion_nodes) || CheckHasBnReduce(fusion_nodes)) {
@@ -148,7 +148,7 @@ Status UbPassSliceInfoManager::SetSliceInfoForFusionNodes(vector<ge::NodePtr> &f
     }
     std::string op_pattern;
     (void)ge::AttrUtils::GetStr(fusion_node->GetOpDesc(), kOpPattern, op_pattern);
-    FE_LOGD("Get node [%s] ub fusion pattern is [%s]", fusion_node->GetName().c_str(), op_pattern.c_str());
+    FE_LOGD("Got node [%s] with fusion pattern as [%s]", fusion_node->GetName().c_str(), op_pattern.c_str());
     UbMatchedType matched_pattern = GetMatchedPatternMode(op_pattern);
     slice_info_base_ptr = SwitchSliceInfoPtrByPattern(matched_pattern, fusion_node, input_size);
     FE_CHECK_NOTNULL(slice_info_base_ptr);
@@ -212,7 +212,7 @@ UbPassSliceInfoBasePtr UbPassSliceInfoManager::SwitchSliceInfoPtrByPattern(const
       break;
     }
     default: {
-      FE_LOGI("not support this kind of pattern by now.");
+      FE_LOGI("Does not support this type of pattern at present.");
       input_size += fusion_node->GetInDataNodes().size() - 1;
       FE_MAKE_SHARED(slice_info_base_ptr = std::make_shared<UbPassSliceInfoBase>(), return nullptr);
     }
@@ -223,11 +223,11 @@ UbPassSliceInfoBasePtr UbPassSliceInfoManager::SwitchSliceInfoPtrByPattern(const
 bool UbPassSliceInfoManager::IsHeadFusion(const ge::NodePtr &fusion_node, const vector<ge::NodePtr> &fusion_nodes) {
   ge::NodePtr pre_node = fusion_node->GetInDataNodes().at(0);
   if (pre_node == nullptr) {
-    FE_LOGW("Node[%s] first input node is nullptr", fusion_node->GetName().c_str());
+    FE_LOGW("Node [%s] has a null pointer as its first input node", fusion_node->GetName().c_str());
     return false;
   }
   if (std::find(fusion_nodes.begin(), fusion_nodes.end(), pre_node) != fusion_nodes.end()) {
-    FE_LOGD("Node[%s] fusion mode is head fusion.", fusion_node->GetName().c_str());
+    FE_LOGD("Node [%s] is in head fusion mode.", fusion_node->GetName().c_str());
     return true;
   }
   return false;
@@ -396,7 +396,7 @@ static string GetAxisByIndex(ge::Format op_format, int64_t index) {
       sub_strs_vec.push_back(temp);
   }
   if (static_cast<size_t>(index) >= sub_strs_vec.size()) {
-    FE_LOGW("index over sub_strs_vec size");
+    FE_LOGW("index exceeds sub_strs_vec size");
     return "";
   }
   return sub_strs_vec[index];
@@ -414,12 +414,12 @@ static bool CheckAxisSplitChoice(const ge::NodePtr &node,
   bool axis_can_not_compare = (JUDGE_SPLIT_AXIS_FORMAT.count(tail_node_op_format) == 0 ||
       JUDGE_SPLIT_AXIS_FORMAT.count(axis_split_choice_with_format.second) == 0);
   if (tail_node_op_format == axis_split_choice_with_format.second || axis_can_not_compare) {
-    FE_LOGD("head node aixs %ld, tail node axis %ld.", axis_split_choice_with_format.first, split_axis);
+    FE_LOGD("head node axis %ld, tail node axis %ld.", axis_split_choice_with_format.first, split_axis);
     return split_axis == axis_split_choice_with_format.first;
   }
   string tail_node_format = GetAxisByIndex(tail_node_op_format, split_axis);
   string head_node_format = GetAxisByIndex(axis_split_choice_with_format.second, axis_split_choice_with_format.first);
-  FE_LOGD("head node aixs %s, tail node axis %s.", head_node_format.c_str(), tail_node_format.c_str());
+  FE_LOGD("head node axis: %s, tail node axis: %s.", head_node_format.c_str(), tail_node_format.c_str());
   return tail_node_format.compare(head_node_format) == 0;
 }
 
@@ -573,7 +573,7 @@ static Status UpDownSearchAxisSplitMapChain(const ge::NodePtr &node, const AxisS
         }
         node_visited[last_node] = true;
       } else {
-        FE_LOGD("UpDown search split_info_map chain for node [%s] unsuccess.", last_node->GetName().c_str());
+        FE_LOGD("UpDown search split_info_map chain for node [%s] was unsuccessful.", last_node->GetName().c_str());
         return FAILED;
       }
     }
@@ -585,7 +585,7 @@ static Status UpDownSearchAxisSplitMapChain(const ge::NodePtr &node, const AxisS
   for (auto &new_output_split_info : new_output_split_infos) {
     new_axis_split_map->AddOutputSplitInfo(new_output_split_info);
   }
-  FE_LOGD("UpDown search split_info_map chain for node [%s] success.", node->GetName().c_str());
+  FE_LOGD("UpDown search split_info_map chain for node [%s] succeeded.", node->GetName().c_str());
   return SUCCESS;
 }
 

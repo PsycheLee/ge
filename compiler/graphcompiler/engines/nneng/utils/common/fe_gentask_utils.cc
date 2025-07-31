@@ -71,7 +71,7 @@ bool GetOppSoFilePath(const ge::OpDescPtr op_desc, const std::string &opp_path, 
   std::string dir_path = opp_path + "/built-in/op_impl/ai_core/tbe/op_master_device/lib/";
   dir = opendir(dir_path.c_str());
   if (dir == nullptr) {
-    FE_LOGD("Unable to open directory[%s].", dir_path.c_str());
+    FE_LOGD("Unable to access directory [%s].", dir_path.c_str());
     return false;
   };
 
@@ -83,10 +83,10 @@ bool GetOppSoFilePath(const ge::OpDescPtr op_desc, const std::string &opp_path, 
       break;
     }
   }
-  FE_LOGD("Finish find dir file %s", dir_path.c_str());
+  FE_LOGD("Finished finding files in directory %s", dir_path.c_str());
   closedir(dir);
   if (file_name != so_name) {
-    FE_LOGD("Get file name from dir[%s] failed file name is [%s], so name is [%s].",
+    FE_LOGD("Failed to get file name from directory [%s], file name is [%s], so name is [%s].",
             dir_path.c_str(), file_name.c_str(), so_name.c_str());
     return false;
   }
@@ -114,7 +114,7 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
       FE_LOGD("The ops impl version is oppkernel.");
     }
     if (opp_kernel_ret) {
-      FE_LOGD("The version of cann and oppkernel is different.");
+      FE_LOGD("The versions of CANN and OPPKernel are different.");
     } else {
       if (!GetOppSoFilePath(op_desc, opp_path, so_path)) {
         FE_LOGE("Node[%s, %s] So path:%s is not exists", op_desc->GetNamePtr(),
@@ -138,14 +138,14 @@ Status GetSoPath(const ge::Node &node, std::string &so_path) {
 
 bool FeedParamDefInfo(const ge::Node &node, ParamDef &param) {
   FE_CHECK(strcpy_s(param.kernelName, sizeof(param.kernelName), "RunAicpuRpcSrvLaunch") != 0,
-           FE_LOGI("Node[%s, %s] strcpy kernel name unsuccess", node.GetNamePtr(), node.GetTypePtr()),
+           FE_LOGI("Node[%s, %s]: unable to copy kernel name", node.GetNamePtr(), node.GetTypePtr()),
            return false);
   std::string so_path;
   FE_CHECK(GetSoPath(node, so_path) != SUCCESS,
-          FE_LOGI("Node[%s, %s] get so path unsuccess", node.GetNamePtr(), node.GetTypePtr()),
+          FE_LOGI("Node [%s, %s] unable to get the So path successfully", node.GetNamePtr(), node.GetTypePtr()),
           return false);
   FE_CHECK(strcpy_s(param.soName, sizeof(param.soName), so_path.c_str()) != 0,
-          FE_LOGI("Node[%s, %s] strcpy so path unsuccess", node.GetNamePtr(), node.GetTypePtr()),
+          FE_LOGI("Node [%s, %s] unable to copy the so path", node.GetNamePtr(), node.GetTypePtr()),
           return false);
   param.is_custom = IsCustomiseOp(*(node.GetOpDesc()));
   FE_LOGI("Node[%s, %s]Feed param def info success, is_custom[%d]", node.GetNamePtr(), node.GetTypePtr(),
@@ -156,7 +156,7 @@ bool FeedParamDefInfo(const ge::Node &node, ParamDef &param) {
 Status CreateTilingTask(const gert::ExeResGenerationContext* context, const ParamDef &param,
                           domi::TaskDef &aicpu_task) {
   const vector<gert::StreamInfo> stream_v = context->GetAttachedStreamInfos();
-  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s]stream_v size not 1", context->GetNodeName(),
+  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size is not equal to 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   const int64_t stream_id = stream_v[0].stream_id;
   aicpu_task.set_type(RT_MODEL_TASK_PREPROCESS_KERNEL);
@@ -184,7 +184,7 @@ Status CreateTilingTask(const gert::ExeResGenerationContext* context, const Para
     auto workspace_bytes = context->GetWorkspaceBytes();
     auto workspace_index = workspace_bytes.empty() ? 0 : workspace_bytes.size() - 1;
     args_desc_util.Append(arg_descs, ge::AddrType::WORKSPACE, workspace_index);
-    FE_LOGI("Node[%s, %s]tiling sink custom op append WORKSPACE[%lu]", context->GetNodeName(), context->GetNodeType(),
+    FE_LOGI("Node[%s, %s] tiling sink custom op append WORKSPACE[%lu]", context->GetNodeName(), context->GetNodeType(),
             workspace_index);
   }
   const std::string args_format = args_desc_util.ToString(arg_descs);
@@ -195,7 +195,7 @@ Status CreateTilingTask(const gert::ExeResGenerationContext* context, const Para
 
 Status CreateRefreshTask(const gert::ExeResGenerationContext* context, domi::TaskDef &task) {
   const vector<gert::StreamInfo> stream_v = context->GetAttachedStreamInfos();
-  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size not 1", context->GetNodeName(),
+  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size is not equal to 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   const int64_t stream_id = stream_v[0].stream_id;
   task.set_type(RT_MODEL_TASK_UPDATE);
@@ -213,7 +213,7 @@ Status CreateRefreshTask(const gert::ExeResGenerationContext* context, domi::Tas
 
 Status CreateRecordTask(const gert::ExeResGenerationContext* context, domi::TaskDef &task) {
   std::vector<gert::SyncResInfo> sync_res_info_v = context->GetSyncResInfos();
-  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s]sync_res_info_v size not 1", context->GetNodeName(),
+  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s]: sync_res_info_v size is not 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   int32_t event_id = sync_res_info_v[0].sync_res_id;
   task.mutable_event_ex()->set_op_index(context->GetOpId());
@@ -222,7 +222,7 @@ Status CreateRecordTask(const gert::ExeResGenerationContext* context, domi::Task
   task.set_type(RT_MODEL_TASK_EVENT_RECORD);
 
   const vector<gert::StreamInfo> stream_v = context->GetAttachedStreamInfos();
-  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size not 1", context->GetNodeName(),
+  FE_CHECK(stream_v.size() != 1, FE_LOGE("Node[%s, %s] stream_v size is not equal to 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   const int64_t stream_id = stream_v[0].stream_id;
   task.set_stream_id(stream_id);
@@ -231,7 +231,7 @@ Status CreateRecordTask(const gert::ExeResGenerationContext* context, domi::Task
 
 Status CreateWaitTask(const gert::ExeResGenerationContext* context, domi::TaskDef &task) {
   std::vector<gert::SyncResInfo> sync_res_info_v = context->GetSyncResInfos();
-  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s] sync_res_info_v size not 1", context->GetNodeName(),
+  FE_CHECK(sync_res_info_v.size() != 1, FE_LOGE("Node[%s, %s] sync_res_info_v size is not 1", context->GetNodeName(),
            context->GetNodeType()), return FAILED);
   int32_t event_id = sync_res_info_v[0].sync_res_id;
   task.mutable_event_ex()->set_op_index(context->GetOpId());
@@ -280,7 +280,7 @@ Status ProcessFftsPlusTask(const gert::ExeResGenerationContext* context, domi::T
   std::vector<ge::ArgDesc> arg_descs;
   const std::string args_format = mixl2_task_ctx->args_format();
   FE_CHECK(ge::ArgsFormatDescUtils::Parse(args_format, arg_descs) != SUCCESS || arg_descs.empty(),
-           FE_LOGE("Node[%s, %s]Failed to parse, args_format[%s]", op_name, op_type, args_format.c_str()),
+           FE_LOGE("Node[%s, %s] failed to parse, args_format[%s]", op_name, op_type, args_format.c_str()),
            return FAILED);
   int64_t insert_idx = static_cast<int64_t>(arg_descs.size()) - 1;
   for (; insert_idx >= 0; --insert_idx) {
@@ -292,7 +292,7 @@ Status ProcessFftsPlusTask(const gert::ExeResGenerationContext* context, domi::T
         arg_descs[insert_idx + 1].ir_idx = static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA);
       } else {
         // 插入一个新的
-        FE_LOGD("Node[%s, %s]Insert new after workspace", op_name, op_type);
+        FE_LOGD("Node [%s, %s] inserted new after workspace", op_name, op_type);
         arg_descs.insert(arg_descs.begin() + insert_idx + 1,
           {ge::AddrType::TILING_CONTEXT, static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA), false, {0}});
         // 刷新args size
@@ -302,11 +302,11 @@ Status ProcessFftsPlusTask(const gert::ExeResGenerationContext* context, domi::T
       break;
     }
     if (insert_idx == 0) {
-      FE_LOGE("Node[%s, %s]Origin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
+      FE_LOGE("Node [%s, %s] Origin format is %s, failed to find workspace", op_name, op_type, args_format.c_str());
       return FAILED;
     }
   }
-  FE_LOGD("Node[%s, %s]Origin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(),
+  FE_LOGD("Node [%s, %s]: Original format is %s, insertion position is %ld", op_name, op_type, args_format.c_str(),
           insert_idx);
   const std::string new_args_format = ge::ArgsFormatDescUtils::Serialize(arg_descs);
   mixl2_task_ctx->set_args_format(new_args_format);
@@ -321,7 +321,7 @@ Status ProcessMixAicoreTask(const gert::ExeResGenerationContext* context, domi::
   const std::string args_format = task_ctx->args_format();
   std::vector<ge::ArgDesc> arg_descs;
   FE_CHECK(ge::ArgsFormatDescUtils::Parse(args_format, arg_descs) != SUCCESS || arg_descs.empty(),
-           FE_LOGE("Node[%s, %s]Failed to parse, args_format[%s].", op_name, op_type, args_format.c_str()),
+           FE_LOGE("Node [%s, %s] failed to parse, args_format [%s].", op_name, op_type, args_format.c_str()),
            return FAILED);
   int64_t insert_idx = static_cast<int64_t>(arg_descs.size()) - 1;
   for (; insert_idx >= 0; --insert_idx) {
@@ -333,14 +333,14 @@ Status ProcessMixAicoreTask(const gert::ExeResGenerationContext* context, domi::
         arg_descs[insert_idx + 1].ir_idx = static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA);
       } else {
         // 插入一个新的
-        FE_LOGD("Node[%s, %s]Insert new after workspace", op_name, op_type);
+        FE_LOGD("Node [%s, %s] inserted into new workspace.", op_name, op_type);
         arg_descs.insert(arg_descs.begin() + insert_idx + 1,
           {ge::AddrType::TILING_CONTEXT, static_cast<int32_t>(ge::TilingContextSubType::TILING_DATA), false, {0}});
       }
       break;
     }
     if (insert_idx == 0) {
-      FE_LOGE("Node[%s, %s]Origin format is %s, find workspace fail", op_name, op_type, args_format.c_str());
+      FE_LOGE("Node [%s, %s] Origin format is %s, failed to find workspace", op_name, op_type, args_format.c_str());
       return FAILED;
     }
   }
@@ -365,7 +365,7 @@ Status PreProcessTasks(const gert::ExeResGenerationContext* context, std::vector
     }
   }
   if (i == tasks.size()) {
-    FE_LOGE("Node[%s, %s]Failed to find valid task", op_name, op_type);
+    FE_LOGE("Node [%s, %s] failed to find a valid task", op_name, op_type);
     return FAILED;
   }
   return SUCCESS;
@@ -376,7 +376,7 @@ bool CheckTilingSink(const ge::Node &node) {
   gert::ExecuteMode exe_mode;
   auto ret = GetExecuteMode(node, exe_mode);
   if (ret != SUCCESS || exe_mode != gert::ExecuteMode::kStaticOffloadExecute) {
-    FE_LOGD("Node[%s, %s]exe_mode not static, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGD("Node [%s, %s] exe_mode is not static, skipping tiling sink.", node.GetNamePtr(), node.GetTypePtr());
     return false;
   }
   auto op_desc = node.GetOpDesc();
@@ -384,13 +384,13 @@ bool CheckTilingSink(const ge::Node &node) {
   bool is_support_tiling_sink = false;
   (void)ge::AttrUtils::GetBool(op_desc, TILING_SINK_OP, is_support_tiling_sink);
   if (!is_support_tiling_sink) {
-    FE_LOGD("Node[%s, %s] TILING_SINK_OP is false, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGD("Node[%s, %s]: TILING_SINK_OP is false, skipping tiling sink.", node.GetNamePtr(), node.GetTypePtr());
     return false;
   }
   std::string compile_info_json;
   (void)ge::AttrUtils::GetStr(op_desc, COMPILE_INFO_JSON, compile_info_json);
   if (compile_info_json.empty()) {
-    FE_LOGD("Node[%s, %s] COMPILE_INFO_JSON is empty, skip tiling sink", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGD("Node [%s, %s]: COMPILE_INFO_JSON is empty, skipping tiling sink.", node.GetNamePtr(), node.GetTypePtr());
     return false;
   }
   return true;
@@ -399,10 +399,10 @@ bool CheckTilingSink(const ge::Node &node) {
 ge::Status CreateTilingTaskSuperKernel(const gert::ExeResGenerationContext* context,
     domi::TaskDef &aicpu_task, const ParamDef &param) {
   FE_CHECK(CreateTilingTask(context, param, aicpu_task) != SUCCESS,
-           FE_LOGE("Creat tiling task fail."), return FAILED);
+           FE_LOGE("Creat tiling task failed."), return FAILED);
   std::vector<gert::SyncResInfo> sync_res_info_v = context->GetSyncResInfos();
   FE_CHECK(sync_res_info_v.size() != 1,
-           FE_LOGE("stream_v size is not 1"), return FAILED);
+           FE_LOGE("stream_v size is not equal to 1"), return FAILED);
   int32_t event_id = sync_res_info_v[0].sync_res_id;
   ge::ArgsFormatDescUtils args_des_util;
   vector<ge::ArgDesc> arg_descs;
@@ -422,7 +422,7 @@ ge::Status GenerateTaskSuperKernel(const gert::ExeResGenerationContext* context,
   FE_LOGD("Start to generate super kernel task for FIA.");
   const std::vector<gert::SyncResInfo> &sync_res_info_v = context->GetSyncResInfos();
   FE_CHECK(sync_res_info_v.size() != 1,
-           FE_LOGE("stream_v size is not 1"), return FAILED);
+           FE_LOGE("stream_v size is not equal to 1"), return FAILED);
   int32_t eventId = sync_res_info_v[0].sync_res_id;
   int64_t index = -1L;
   // find aicore task
@@ -435,19 +435,19 @@ ge::Status GenerateTaskSuperKernel(const gert::ExeResGenerationContext* context,
   FE_CHECK(index < 0,
            FE_LOGE("FIA failed to find aicore task."),
            return FAILED);
-  FE_LOGD("FIA aicore index [%ld].", index);
+  FE_LOGD("FIA aicore index: %ld.", index);
   // get aicore context
   domi::KernelContext *kernel_context;
   if (tasks[index].type() == RT_MODEL_TASK_KERNEL) {
     auto kernel_def = tasks[index].mutable_kernel();
     FE_CHECK(kernel_def == nullptr,
-             FE_LOGE("kernel_def from aicore task is nullptr."),
+             FE_LOGE("kernel_def for aicore task is nullptr."),
              return FAILED);
     kernel_context = kernel_def->mutable_context();
   } else if (tasks[index].type() == RT_MODEL_TASK_ALL_KERNEL) {
     auto kernelWithHandle = tasks[index].mutable_kernel_with_handle();
     FE_CHECK(kernelWithHandle == nullptr,
-             FE_LOGE("kernel_def from aicore task is nullptr."),
+             FE_LOGE("The kernel_def for the aicore task is nullptr."),
              return FAILED);
     kernel_context = kernelWithHandle->mutable_context();
   } else {
@@ -455,7 +455,7 @@ ge::Status GenerateTaskSuperKernel(const gert::ExeResGenerationContext* context,
     return FAILED;
   }
   FE_CHECK(kernel_context == nullptr,
-           FE_LOGE("kernel context from aicore task is nullptr."),
+           FE_LOGE("Kernel context for aicore task is nullptr."),
            return FAILED);
   const std::string argsFormat = kernel_context->args_format();
   std::vector<ge::ArgDesc> argDescs;
@@ -498,7 +498,7 @@ ge::Status GenerateTaskSuperKernel(const gert::ExeResGenerationContext* context,
  
   domi::TaskDef tilingTask;
   FE_CHECK(CreateTilingTaskSuperKernel(context, tilingTask, param) != SUCCESS,
-            FE_LOGE("create tiling task fail"),
+            FE_LOGE("create tiling task failed"),
             return FAILED);
   tasks.insert(tasks.begin() + index, tilingTask);
   return SUCCESS;
@@ -511,7 +511,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   bool is_spk_scene = false;
   int64_t spk_cnt = -1;
   is_spk_scene = context->GetIntAttrVal("_ascendc_sp_cnt", spk_cnt);
-  FE_LOGI("Node[%s, %s] Start to generate task for tiling sink, sk_flag[%d].", op_name, op_type, is_spk_scene);
+  FE_LOGI("Node [%s, %s] starts to generate tasks for the tiling sink, sk_flag [%d].", op_name, op_type, is_spk_scene);
   if (is_spk_scene) {
     GenerateTaskSuperKernel(context, tasks, param);
     return SUCCESS;
@@ -525,13 +525,13 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   domi::TaskDef wait_task;
   domi::TaskDef nop_task;
   FE_CHECK(CreateTilingTask(context, param, tiling_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat tiling task fail.", op_name, op_type), return FAILED);
+           FE_LOGE("Node [%s, %s] failed to create tiling task.", op_name, op_type), return FAILED);
   FE_CHECK(CreateRefreshTask(context, refresh_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat refresh task fail.", op_name, op_type), return FAILED);
+           FE_LOGE("Node [%s, %s] creat refresh task failed.", op_name, op_type), return FAILED);
   FE_CHECK(CreateRecordTask(context, record_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat record task fail.", op_name, op_type), return FAILED);
+           FE_LOGE("Node [%s, %s] failed to create record task.", op_name, op_type), return FAILED);
   FE_CHECK(CreateWaitTask(context, wait_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat wait task fail.", op_name, op_type), return FAILED);
+           FE_LOGE("Node [%s, %s] Create wait task failed.", op_name, op_type), return FAILED);
   CreateNopTask(context, nop_task);
   // tiling -> wait -> nops -> aicore -> refresh -> record
   tasks.insert(tasks.begin() + i + 1, record_task);
@@ -540,7 +540,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   PlatFormInfos platform_infos;
   OptionalInfos optional_infos;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
-    FE_LOGE("Fail to get platform info without soc version.");
+    FE_LOGE("Failed to retrieve platform information due to missing SoC version.");
     return FAILED;
   }
 
@@ -548,7 +548,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   platform_infos.GetPlatformResWithLock("SoCInfo", "prefetch_num", nop_num_str);
   uint32_t nop_num = atoi(nop_num_str.c_str());
   // 910b应该为8，310p应该为5
-  FE_LOGD("Node[%s, %s] End to generate task for tiling sink, prefetch_num=%u", op_name, op_type, nop_num);
+  FE_LOGD("Node [%s, %s] finished generating tasks for the tiling sink, with prefetch_num=%u.", op_name, op_type, nop_num);
 
   // 硬件预取指令与notify有时间差，根据GE经验插入空task
   for(uint32_t j = 0; j < nop_num; ++j) {
@@ -562,7 +562,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
 bool IsCustomiseOp(const ge::OpDesc &op_desc) {
   int64_t tmp_implt_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc, FE_IMPLY_TYPE, tmp_implt_type)) {
-    FE_LOGW("Node[%s, %s]Failed to get impl type", op_desc.GetNamePtr(), op_desc.GetTypePtr());
+    FE_LOGW("Node [%s, %s] failed to get implementation type", op_desc.GetNamePtr(), op_desc.GetTypePtr());
     return false;
   }
   int64_t impl_type = GetMainImplType<int64_t>(tmp_implt_type);
@@ -585,7 +585,7 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
   const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
                                   .GetDefaultSpaceRegistry(node.GetOpDesc()->GetOppImplVersion());
   if (space_registry == nullptr) {
-    FE_LOGW("Node[%s, %s]Get default space registry failed", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGW("Node [%s, %s]: Failed to get default space registry", node.GetNamePtr(), node.GetTypePtr());
     return SUCCESS;
   }
   auto funcs_ptr = space_registry->GetOpCtImpl(node.GetType());
@@ -601,11 +601,11 @@ Status GenerateOpExtTask(const ge::Node &node, const bool is_tiling_sink, std::v
     size_t pb_size = task.ByteSizeLong();
     FE_CHECK(pb_size == 0U, FE_LOGE("pb_size is 0."), return FAILED);
     std::vector<uint8_t> pb_buff(pb_size, 0);
-    FE_CHECK(task.SerializeToArray(pb_buff.data(), pb_size) != true, FE_LOGE("Serialize pb failed."), return FAILED);
+    FE_CHECK(task.SerializeToArray(pb_buff.data(), pb_size) != true, FE_LOGE("Failed to serialize PB."), return FAILED);
     serialize_tasks.emplace_back(std::move(pb_buff));
   }
   if (funcs_ptr->gen_task(op_exe_res_ctx, serialize_tasks) != SUCCESS) {
-    FE_LOGE("Node[%s][%s] failed gen extra task.", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGE("Node [%s][%s] failed to generate extra task.", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   FE_LOGI("Node[%s][%s] after gen task size is:%zu.", node.GetNamePtr(), node.GetTypePtr(), serialize_tasks.size());

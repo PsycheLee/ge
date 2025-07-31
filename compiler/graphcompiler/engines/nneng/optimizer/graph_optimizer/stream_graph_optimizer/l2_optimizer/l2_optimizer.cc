@@ -41,7 +41,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
       L2FusionInfoPtr input_l2_info = GetL2FusionInfoFromJson(input_node_desc);
       // input node does not has l2_info
       if (input_l2_info == nullptr) {
-        FE_LOGD("node:%s does not has l2_info", input_node->GetName().c_str());
+        FE_LOGD("node: %s does not have l2_info", input_node->GetName().c_str());
         ++input_idx;
         continue;
       }
@@ -53,7 +53,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
       auto iter = input_l2_info->output.find(idx);
       // input node this output does not alloc l2 address.
       if (iter == input_l2_info->output.end()) {
-        FE_LOGD("L2 info output[%d] of node[%s] is not found.", idx, input_node->GetName().c_str());
+        FE_LOGD("L2 info output [%d] for node [%s] not found.", idx, input_node->GetName().c_str());
         ++input_idx;
         continue;
       }
@@ -61,7 +61,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
       ge::OpDescPtr node_desc = node->GetOpDesc();
       L2FusionInfoPtr l2_info = GetL2FusionInfoFromJson(node_desc);
       if (l2_info == nullptr) {
-        FE_LOGD("node:%s does not has output l2_info", node->GetName().c_str());
+        FE_LOGD("node %s does not have output l2_info", node->GetName().c_str());
         FE_MAKE_SHARED(l2_info = std::make_shared<TaskL2FusionInfo_t>(), return FAILED);
         FE_CHECK_NOTNULL(l2_info);
         SetL2FusionInfoToNode(node_desc, l2_info);
@@ -69,7 +69,7 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
 
       L2FusionData_t &output = iter->second;
       if (l2_info->input.find(input_idx) != l2_info->input.end()) {
-        REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] node:%s l2_info already has input which index is %lu.",
+        REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] Node: %s, l2_info already has an input with index: %lu.",
                         node->GetName().c_str(), input_idx);
         return FAILED;
       }
@@ -87,12 +87,12 @@ Status L2Optimizer::UpdateInputForL2Fusion(const ge::ComputeGraph &stream_graph)
         l2_info->l2_info.l2ctrl.data[output.l2Index].L2_preload = 1;
         l2_info->l2_info.l2ctrl.data[output.l2Index].prev_L2_page_offset_base = -1;
       }
-      FE_LOGD("node:%s input which index is %lu set l2_info successfully.", node->GetName().c_str(), input_idx);
+      FE_LOGD("Node: %s, input with index %lu has successfully set the l2_info.", node->GetName().c_str(), input_idx);
       ++input_idx;
     }
     ge::OpDescPtr node_desc = node->GetOpDesc();
     L2FusionInfoPtr l2_info = GetL2FusionInfoFromJson(node_desc);
-    FE_LOGD("Set all l2fusion info to node:[%s].", node_desc->GetName().c_str());
+    FE_LOGD("Set all l2fusion information to node: [%s].", node_desc->GetName().c_str());
     SetL2FusionInfoToNode(node_desc, l2_info);
   }
   return SUCCESS;
@@ -103,7 +103,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
     ge::OpDescPtr node_desc = node->GetOpDesc();
     L2FusionInfoPtr l2_info = GetL2FusionInfoFromJson(node_desc);
     if (l2_info == nullptr) {
-      FE_LOGD("node:%s does not has l2_info", node->GetName().c_str());
+      FE_LOGD("node: %s does not have l2_info", node->GetName().c_str());
       continue;
     }
 
@@ -121,7 +121,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
       l2_info->l2_info.l2ctrl.data[input.l2Index].L2_mirror_addr = mem_base + input_vector[i];
       processed_l2_index.push_back(input.l2Index);
       l2_info->input.erase(i);
-      FE_LOGD("node:%s input which index is %zu set ddr: 0x%lx successfully.", node->GetName().c_str(), i,
+      FE_LOGD("Node: %s, input with index %zu, DDR set to 0x%lx successfully.", node->GetName().c_str(), i,
               mem_base + input_vector[i]);
     }
 
@@ -148,7 +148,7 @@ Status L2Optimizer::UpdateDDRForL2Fusion(const ge::ComputeGraph &stream_graph, u
             vector<int64_t> output = node_ptr->GetOpDesc()->GetOutputOffset();
             uint8_t output_index = l2_info->l2_info.output_index[i];
             l2_info->l2_info.l2ctrl.data[i].L2_mirror_addr = mem_base + output[output_index];
-            FE_LOGD("node:%s output which index is %u set ddr: 0x%lx success.", node_ptr->GetName().c_str(), i,
+            FE_LOGD("node: %s output which has index %u set ddr: 0x%lx successfully.", node_ptr->GetName().c_str(), i,
                     mem_base + output[output_index]);
           }
         }
@@ -171,7 +171,7 @@ Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_
   // l2 buffer
   if ((CheckL2BufferFusionStrategy(stream_graph) && Configuration::Instance(engine_name_).IsEnableL2Buffer() &&
        build_mode_value != ge::BUILD_MODE_TUNING)) {
-    FE_LOGD("L2 buffer enable. build mode is %s, graph_name: %s.",
+    FE_LOGD("L2 buffer enabled. Build mode is %s, graph name: %s.",
             build_mode_value.c_str(), stream_graph.GetName().c_str());
     TaskL2InfoMap l2_info_map;
     FE_CHECK(L2FusionHandler::GetL2DataAlloc(mem_base, stream_graph, l2_info_map) != fe::SUCCESS,
@@ -180,14 +180,14 @@ Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_
     FE_LOGD("Allocate L2 Buffer Address for stream graph successfully.");
 
     FE_CHECK(!SetFunctionState(fe::FuncParamType::FUSION_L2, true),
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetL2DataAlloc] Set Func State true failed!"),
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetL2DataAlloc] Failed to set Func State to true!"),
              return fe::FAILED);
 
     FE_LOGD("Set function state successfully.");
     std::string batch_label = "Batch_-1";
     (void)ge::AttrUtils::GetStr(stream_graph, ge::ATTR_NAME_BATCH_LABEL, batch_label);
     FE_CHECK(StreamL2Info::Instance().SetStreamL2Info(stream_id, l2_info_map, batch_label) != fe::SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] Set Stream L2 Map failed!"), return fe::FAILED);
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] Failed to set Stream L2 Map!"), return fe::FAILED);
     FE_LOGD("Set stream L2 map successfully.");
   }
   if (build_mode_value == ge::BUILD_MODE_TUNING ||
@@ -197,7 +197,7 @@ Status L2Optimizer::GetL2DataAlloc(ge::ComputeGraph &stream_graph, uint64_t mem_
              return fe::FAILED);
     // update Input
     FE_CHECK(UpdateInputForL2Fusion(stream_graph) != fe::SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetL2DataAlloc] Updata input for L2Fusion failed!"),
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetL2DataAlloc] Failed to update input for L2Fusion!"),
              return fe::FAILED);
     // update ddr
     FE_CHECK(UpdateDDRForL2Fusion(stream_graph, mem_base) != fe::SUCCESS,

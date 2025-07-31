@@ -76,7 +76,7 @@ Status OpImplModeConfigParser::InitializeFromOptions(const std::map<std::string,
   iter = options.find(ge::ALLOW_HF32);
   if (iter != options.end() && !iter->second.empty()) {
     allow_hf32 = iter->second;
-    FE_LOGI("[Init][AllowHF32]Parameter ge.exec.allow_hf32 is [%s].", allow_hf32.c_str());
+    FE_LOGI("[Init][AllowHF32] Parameter ge.exec.allow_hf32 is set to %s.", allow_hf32.c_str());
   }
   UpDateDefaultValue(op_precision_mode, op_select_impl_mode, allow_hf32);
   return Initialize(op_precision_mode, op_select_impl_mode, op_type_list_str, allow_hf32);
@@ -91,7 +91,7 @@ Status OpImplModeConfigParser::InitializeFromContext() {
   (void)ge::GetContext().GetOption(ge::OPTYPELIST_FOR_IMPLMODE, op_type_list_str);
   std::string allow_hf32;
   (void)ge::GetContext().GetOption(ge::ALLOW_HF32, allow_hf32);
-  FE_LOGD("[Refresh][AllowHF32] Parameter[ge.exec.allow_hf32] is [%s].", allow_hf32.c_str());
+  FE_LOGD("[Refresh][AllowHF32] Parameter [ge.exec.allow_hf32] is set to [%s].", allow_hf32.c_str());
 
   UpDateDefaultValue(op_precision_mode, op_select_impl_mode, allow_hf32);
   return Initialize(op_precision_mode, op_select_impl_mode, op_type_list_str, allow_hf32);
@@ -110,7 +110,7 @@ void OpImplModeConfigParser::UpDateDefaultValue(const std::string &op_precision_
             ge::OP_SELECT_IMPL_MODE.c_str(), kOpSelectImplModeDefaultValue);
     op_select_impl_mode = kOpSelectImplModeDefaultValue;
     if (op_precision_mode.empty() && allow_hf32.empty()) {
-      FE_LOGD("[UpDate][AllowHF32] Parameter[ge.exec.allow_hf32] uses default value[%s].",
+      FE_LOGD("[Update][AllowHF32] Parameter ge.exec.allow_hf32 uses the default value %s.",
               kAllowHF32DefaultMode);
       allow_hf32 = kAllowHF32DefaultMode;
     }
@@ -131,7 +131,7 @@ Status OpImplModeConfigParser::Initialize(const std::string &op_precision_mode,
   bool not_change = op_precision_mode == op_precision_mode_ && op_select_impl_mode == op_select_impl_mode_ &&
                     op_type_list_for_impl_mode == op_type_list_for_impl_mode_ && tmp_allow_hf32 == allow_hf32_;
   if (not_change) {
-    FE_LOGD("The params of op_impl_mode are the same with the last time.");
+    FE_LOGD("The parameters of op_impl_mode are the same as last time.");
     return SUCCESS;
   }
   op_precision_mode_ = op_precision_mode;
@@ -207,13 +207,13 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByPrecisionMode(const std::str
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
                                {op_precision_mode, ge::OP_PRECISION_MODE, "File is not existed"});
     ReportErrorMessage(err_msg);
-    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] op precision mode config file [%s] is not existed.",
+    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] The op precision mode configuration file [%s] does not exist.",
                     op_precision_mode.c_str());
     return FAILED;
   }
   Status ret = GetOpPrecisonModeStrFromConfigFile(file_path);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Fail to get op_precision_mode string from [%s]file.",
+    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Failed to retrieve op_precision_mode string from file [%s].",
                     op_precision_mode.c_str());
     return ret;
   }
@@ -229,7 +229,7 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByImplModeAll(const std::strin
   }
   Status ret = GetOpPrecisonModeStrFromConfigFile(real_file_path);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Fail to get op_precision_mode string from [%s]file.",
+    REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Failed to retrieve op_precision_mode string from file [%s].",
                     op_select_impl_mode_all.c_str());
     return ret;
   }
@@ -253,7 +253,7 @@ Status OpImplModeConfigParser::InitOpPrecisionModeByImplMode(const std::string &
     }
     Status status = GetOpPrecisonModeStrFromConfigFile(real_file_path);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Fail to get op_precision_mode string from [%s]file.",
+      REPORT_FE_ERROR("[GraphOpt][Init][InitOpPrecisionMode] Failed to retrieve op_precision_mode string from file [%s].",
                       op_select_impl_mode.c_str());
       return status;
     }
@@ -270,12 +270,12 @@ Status OpImplModeConfigParser::InitAllowHF32Mode(const std::string &allow_hf32) 
   std::string file_path = ascend_opp_path_ + kOpImplModeRelativePath + allow_hf32_mode + kConfigFileSuffix;
   std::string real_file_path = GetRealPath(file_path);
   if (real_file_path.empty()) {
-    FE_LOGW("Allow hf32 file [%s] is not existed.", file_path.c_str());
+    FE_LOGW("Allow hf32 file [%s] does not exist.", file_path.c_str());
     return SUCCESS;
   }
   Status status = GetOpPrecisonModeStrFromConfigFile(real_file_path);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init][InitAllowHF32Mode] Fail to get allow_hf32 string from [%s]file.",
+    REPORT_FE_ERROR("[GraphOpt][Init][InitAllowHF32Mode] Failed to retrieve allow_hf32 string from [%s] file.",
                     allow_hf32_mode.c_str());
     return status;
   }
@@ -307,7 +307,7 @@ void OpImplModeConfigParser::ParseLineContentWithMode(const std::string &line_co
     return;
   }
   if (!CheckConfigImplType(impl_mode)) {
-    FE_LOGW("Op_type_or_name %s op_impl_mode %s is invalid from config", op_type_or_name.c_str(),
+    FE_LOGW("Op_type_or_name %s with op_impl_mode %s is invalid according to the configuration.", op_type_or_name.c_str(),
             impl_mode.c_str());
     return;
   }
@@ -320,12 +320,12 @@ void OpImplModeConfigParser::ParseLineContentWithMode(const std::string &line_co
 }
 
 Status OpImplModeConfigParser::GetOpPrecisonModeStrFromConfigFile(const std::string &file_path) {
-  FE_LOGD("Begin to load op select impl mode file[%s].", file_path.c_str());
+  FE_LOGD("Begin to load op select implementation mode file [%s].", file_path.c_str());
   std::ifstream ifs(file_path);
   if (!ifs.is_open()) {
     ErrorMessageDetail err_msg(EM_OPEN_FILE_FAILED, {file_path});
     ReportErrorMessage(err_msg);
-    REPORT_FE_ERROR("[GraphOpt][InitOpPrecisonMode] Fail to open config file[%s].", file_path.c_str());
+    REPORT_FE_ERROR("[GraphOpt][InitOpPrecisionMode] Failed to open config file [%s].", file_path.c_str());
     return INVALID_FILE_PATH;
   }
 
@@ -348,7 +348,7 @@ Status OpImplModeConfigParser::GetOpPrecisonModeStrFromConfigFile(const std::str
     ParseLineContentWithMode(line, parse_by_op_type, pos_of_equal);
   }
   ifs.close();
-  FE_LOGD("Finish parsing op select impl mode file[%s].", file_path.c_str());
+  FE_LOGD("Finish parsing select implementation mode file [%s].", file_path.c_str());
   return SUCCESS;
 }
 

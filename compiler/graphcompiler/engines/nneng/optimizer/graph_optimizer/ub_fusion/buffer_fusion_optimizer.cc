@@ -35,10 +35,10 @@ void BufferFusionOptimizer::Initialize(const ge::ComputeGraph &graph) {
       op_type_nodes_map_[op_type] = {};
     }
     op_type_nodes_map_[op_type].emplace_back(node);
-    FE_LOGD("Add node[%s] for key type[%s].", node->GetName().c_str(), op_type.c_str());
+    FE_LOGD("Added node [%s] for key type [%s].", node->GetName().c_str(), op_type.c_str());
     std::string op_pattern;
     if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_pattern)) {
-      FE_LOGD("Node[%s] get pattern unsuccess.", node->GetName().c_str());
+      FE_LOGD("Node[%s] get pattern unsuccessful.", node->GetName().c_str());
       continue;
     }
     if (op_pattern_nodes_map_.find(op_pattern) == op_pattern_nodes_map_.end()) {

@@ -76,7 +76,7 @@ Status OpFormatDtypeUpdateDesc::UpdateTensorDescInfo(const OpKernelInfoPtr& op_k
       ret = op_format_dtype_update_tensor_desc_ptr_->UpdateFormat(update_info);
     }
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Fail to update %s of node[%s, %s].",
+      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Failed to update %s for node [%s, %s].",
                      DtypeFormatToString(is_dtype).c_str(), node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
       return ret;
     }

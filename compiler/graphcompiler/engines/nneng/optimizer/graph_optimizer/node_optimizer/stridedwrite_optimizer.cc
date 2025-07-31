@@ -36,7 +36,7 @@ int32_t StridedWriteOptimizer::GetRealConcatDim(const ge::OpDescPtr &op_desc) co
   size_t shape_size = input_shape.size();
   size_t out_shape_size = output_shape.size();
   if (shape_size != out_shape_size) {
-    FE_LOGW("Cur node[%s], input_shape_size[%zu] is not equal to output_shape_size[%zu]",
+    FE_LOGW("Cur node[%s], input_shape_size[%zu] does not match output_shape_size[%zu]",
             op_desc->GetName().c_str(), shape_size, out_shape_size);
     return -1;
   }
@@ -58,7 +58,7 @@ Status StridedWriteOptimizer::SetStrideWriteInfoPhonyConcat(const ge::NodePtr &c
   auto in_anchors = concat_node->GetAllInDataAnchors();
   int32_t phony_concat_dim = GetRealConcatDim(op_desc);
   if (phony_concat_dim == -1) {
-    REPORT_FE_ERROR("[ConcatOptimize][SetSwInfo] node phony_concat_dim is negative.");
+    REPORT_FE_ERROR("[ConcatOptimize][SetSwInfo] The value of node phony_concat_dim is negative.");
     return FAILED;
   }
   int64_t offset = 0;
@@ -128,7 +128,7 @@ void StridedWriteOptimizer::CalSliceOffset(const std::vector<int64_t> &output_sh
                                            const int32_t &concat_dim) const {
   int32_t shape_size = static_cast<int32_t>(output_shape.size());
   if (shape_size < concat_dim + 1) {
-    FE_LOGE("Invalid output_shape size[%d], concat_dim[%d].", shape_size, concat_dim);
+    FE_LOGE("Invalid output_shape size [%d], concat_dim [%d].", shape_size, concat_dim);
     return;
   }
 
@@ -137,7 +137,7 @@ void StridedWriteOptimizer::CalSliceOffset(const std::vector<int64_t> &output_sh
   for (int32_t i = concat_dim; i < shape_size; ++i) {
     tmp = output_shape[i];
     if (tmp == 0) {
-      FE_LOGE("Invalid output_shape_idx[%d], val is 0.", i);
+      FE_LOGE("Invalid output_shape_idx[%d], value should not be 0.", i);
       return;
     }
     element_cnt *= tmp;
@@ -178,11 +178,11 @@ Status StridedWriteOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, const s
   std::vector<int64_t> output_i(out_size, 0);
   concat_outputs_shape[idx] = concat_out_shape;
   int64_t output_offset_buff = -1;
-  FE_LOGD("Concat output_node[%s] offset size is [%zu].", op_desc->GetName().c_str(), out_size);
+  FE_LOGD("Concat output_node %s offset size is %zu.", op_desc->GetName().c_str(), out_size);
 
   CalSliceOffset(output_shape, tensor_desc->GetDataType(), output_offset_buff, concat_dim);
   if (output_offset_buff == -1) {
-    FE_LOGE("Concat input_node[%s] is unexpected.", op_desc->GetName().c_str());
+    FE_LOGE("Concat input_node [%s] is unexpected.", op_desc->GetName().c_str());
     return fe::FAILED;
   }
   if (set_offset) {
@@ -196,10 +196,10 @@ Status StridedWriteOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, const s
   }
   if (is_last_input) {
     output_offset_buff = 0;
-    FE_LOGD("Concat input_node[%s] is the last input, no need to calculate output_offset_buff.",
+    FE_LOGD("Concat input_node[%s] is the final input; therefore, there is no need to calculate the output_offset_buff.",
             op_desc->GetName().c_str());
   }
-  FE_LOGD("Concat input_node[%s], phony_concat_offset is [%ld], output_offset_buff is [%ld].",
+  FE_LOGD("Concat input_node[%s], phony_concat_offset is [%ld], and output_offset_buff is [%ld].",
           op_desc->GetName().c_str(), phony_concat_offset, output_offset_buff);
   outputs_offset[idx] = output_offset_buff;
 
@@ -214,12 +214,12 @@ Status StridedWriteOptimizer::FeedToOpStructInfo(ge::OpDescPtr& op_desc, const s
   optimize_info->slice_output_shape = concat_outputs_shape;
   SetStridedInfoToNode(op_desc, optimize_info, kConcatCOptimizeInfoPtr, kConcatCOptimizeInfoStr);
   (void)ge::AttrUtils::SetBool(op_desc, NEED_RE_PRECOMPILE, true);
-  FE_LOGD("Op[%s] set ext concat strided attr successfully.", op_desc->GetName().c_str());
+  FE_LOGD("Op[%s] set the extended concatenated strided attribute successfully.", op_desc->GetName().c_str());
   return fe::SUCCESS;
 }
 
 void StridedWriteOptimizer::DoOptimizeForConcat(const ge::ComputeGraph &graph) const {
-  FE_LOGD("start to do StridedWriteOptimizer for graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Starting the StridedWriteOptimizer for graph[%s].", graph.GetName().c_str());
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetAllNodes();
   for (auto &node : nodes) {
     bool support_optimize = false;
@@ -245,8 +245,8 @@ void StridedWriteOptimizer::DoOptimizeForConcat(const ge::ComputeGraph &graph) c
       continue;
     }
     SetAttrForConcat(node, op_desc);
-    FE_LOGD("Node:[%s] finish to optimize.", op_desc->GetName().c_str());
+    FE_LOGD("Node:[%s] has finished optimizing.", op_desc->GetName().c_str());
   }
-  FE_LOGD("End to do StridedWriteOptimizer for graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Completed StridedWriteOptimizer for graph [%s].", graph.GetName().c_str());
 }
 }  // namespace fe

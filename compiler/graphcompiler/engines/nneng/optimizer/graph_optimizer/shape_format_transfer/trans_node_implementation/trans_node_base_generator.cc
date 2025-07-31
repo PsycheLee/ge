@@ -61,11 +61,11 @@ void TransNodeBaseGenerator::SetNodeParallelGroupId(ge::OpDescPtr &op_desc_ptr, 
   GetGroupIdFromSrcOrDst(src_op_desc, parallel_group_id, heavy_op_parallel_group_id);
   GetGroupIdFromSrcOrDst(dst_op_desc, parallel_group_id, heavy_op_parallel_group_id);
   if (heavy_op_parallel_group_id != static_cast<uint32_t>(DefaultGroupID)) {
-    FE_LOGD("Create op [%s], set groupId from heavy op and group Id is %u.",
+    FE_LOGD("Create op [%s], set group ID from heavy op; group ID is %u.",
         op_desc_ptr->GetName().c_str(), heavy_op_parallel_group_id);
     ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_PARALLEL_GROUP_ID, heavy_op_parallel_group_id);
   } else if (parallel_group_id != static_cast<uint32_t>(DefaultGroupID)) {
-    FE_LOGD("Create op [%s], set groupId from general op and group Id is %u.",
+    FE_LOGD("Create op [%s], set group Id from general op; the group Id is %u.",
         op_desc_ptr->GetName().c_str(), parallel_group_id);
     ge::AttrUtils::SetInt(op_desc_ptr, ge::ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id);
   }
@@ -170,7 +170,7 @@ Status TransNodeBaseGenerator::AddEdgesAndFreshTransInfo(ge::ComputeGraph &fused
 
   Status ret = AddNecessaryPeerNodes(fused_graph, new_trans_node);
   if (ret != SUCCESS) {
-    FE_LOGD("Add edges for src_node[%s] and node[%s] unsuccess.",
+    FE_LOGD("Add edges between src_node[%s] and node[%s] unsuccessful.",
             trans_info_ptr_->src_op_desc->GetName().c_str(), new_trans_node->GetName().c_str());
     return ret;
   }
@@ -200,7 +200,7 @@ bool TransNodeBaseGenerator::InsertNodeBeforeJudge() const {
         const std::string &peer_in_type = peer_in_node->GetType();
         bool is_var = peer_in_type == "Variable" || peer_in_type == "RefData";
         if (is_var && peer_in_node == trans_info_ptr_->src_node_ptr) {
-          FE_LOGD("Dst node [%s, %s] OutCtrl peer node [%s, %s] size [%u] meet BeforeJudge condition.",
+          FE_LOGD("Dst node [%s, %s], OutCtrl peer node [%s, %s], size [%u] meets BeforeJudge condition.",
                   trans_info_ptr_->dst_node_ptr->GetNamePtr(), trans_info_ptr_->dst_node_ptr->GetTypePtr(),
                   peer_node->GetNamePtr(), peer_node->GetTypePtr(), peer_node->GetOutDataNodesSize());
           return true;

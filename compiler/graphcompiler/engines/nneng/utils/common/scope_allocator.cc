@@ -138,7 +138,7 @@ bool ScopeAllocator::GetSkpScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &sk_sco
 
 bool ScopeAllocator::SetSkpScopeAttr(const ge::OpDescPtr op_desc, const int64_t &sk_scope_id) {
   if (op_desc == nullptr) {
-    FE_LOGI("Set skp scope id not success, op desc is nullptr.");
+    FE_LOGI("Setting skp scope id unsuccessful, op description is nullptr.");
     return false;
   }
 

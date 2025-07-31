@@ -201,7 +201,7 @@ int32_t BufferFusionPassRunner::GetPatternTypeIndex(const vector<string> &types,
 bool BufferFusionPassRunner::IsOpTypeExist(const ge::NodePtr node, const BufferFusionOpDesc *op_desc,
                                            int32_t &pattern_type_index) const {
   string op_type;
-  FE_CHECK(node == nullptr || op_desc == nullptr, FE_LOGW("Null pointer is unexpected."), return false);
+  FE_CHECK(node == nullptr || op_desc == nullptr, FE_LOGW("Unexpected null pointer."), return false);
   string name = node->GetName();
   const std::vector<string> types = op_desc->types;
   bool res = GetOpAttrType(node, op_type, op_desc->not_pattern);
@@ -209,10 +209,10 @@ bool BufferFusionPassRunner::IsOpTypeExist(const ge::NodePtr node, const BufferF
   if (!res) {
       pattern_type_index = GetPatternTypeIndex(types, TBE_PATTERN_OUTPUT_NODE);
       if (pattern_type_index != kInvalidShapeRuleTypeIndex) {
-      FE_LOGD("Node:[%s] is output node.", node->GetName().c_str());
+      FE_LOGD("Node [%s] is an output node.", node->GetName().c_str());
       return true;
     } else {
-      FE_LOGD("Node:[%s] is not output node.", node->GetName().c_str());
+      FE_LOGD("Node [%s] is not an output node.", node->GetName().c_str());
       return false;
     }
   }
@@ -224,12 +224,12 @@ bool BufferFusionPassRunner::IsOpTypeExist(const ge::NodePtr node, const BufferF
   }
   pattern_type_index = GetPatternTypeIndex(types, TBE_PATTERN_OP_TYPE_ANY);
   if (pattern_type_index != kInvalidShapeRuleTypeIndex) {
-    FE_LOGD("Node:%s, Type:%s, Match Op Pattern ANY, type index:%d", name.c_str(), op_type.c_str(), pattern_type_index);
+    FE_LOGD("Node: %s, Type: %s, Match Operation Pattern: ANY, Type Index: %d", name.c_str(), op_type.c_str(), pattern_type_index);
     return true;
   }
   pattern_type_index = GetPatternTypeIndex(types, TBE_PATTERN_OUTPUT_NODE);
   if (pattern_type_index != kInvalidShapeRuleTypeIndex) {
-    FE_LOGD("Node:%s, Type:%s, Match Op Pattern OUTNODE, type index:%d",
+    FE_LOGD("Node: %s, Type: %s, Match Operation Pattern: OUTNODE, Type Index: %d",
             name.c_str(), op_type.c_str(), pattern_type_index);
     return true;
   }
@@ -246,13 +246,13 @@ bool BufferFusionPassRunner::IsOpTypeExist(const ge::NodePtr node, const BufferF
 bool BufferFusionPassRunner::SkipDiffSizeDesc(ge::NodePtr node, const BufferFusionOpDesc *op_desc,
                                               const string &pattern_name) const {
   (void) pattern_name;
-  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][UbFusion][SkipDiffSizeDesc] node is null."), return false);
+  FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][UbFusion][SkipDiffSizeDesc] Node is null."), return false);
   FE_CHECK(op_desc == nullptr,
            REPORT_FE_ERROR("[SubGraphOpt][UbFusion][SkipDiffSizeDesc] opDesc is null."), return false);
 
   // single output node match single desc, and binary node match binary desc
   if (node->GetOutDataNodes().size() == 1 && op_desc->out_branch_type == TBE_OUTPUT_BRANCH_MULTI) {
-    FE_LOGD("Node[%s]: the size of out_data_nodes is 1, but the out_brand_type is TBE_OUTPUT_BRANCH_MULTI, skip.",
+    FE_LOGD("Node[%s]: The size of out_data_nodes is 1, but the out_brand_type is TBE_OUTPUT_BRANCH_MULTI; skipping.",
             node->GetName().c_str());
     return true;
   }
@@ -382,7 +382,7 @@ bool BufferFusionPassRunner::GetPatternMatchStatus(BufferFusionPattern &pattern)
         break;
       }
     } else if (desc->repeate_curr < desc->repeate_min) {
-      FE_LOGD("pattern %s not match info: desc name=[%s] curr_match cnt=[%ld], min_match cnt=[%ld]",
+      FE_LOGD("pattern %s did not match; description name=[%s], current match count=[%ld], minimum match count=[%ld]",
           pattern.GetName().c_str(), desc->desc_name.c_str(), desc->repeate_curr, desc->repeate_min);
       status = false;
       break;
@@ -431,7 +431,7 @@ BufferFusionOpDesc *BufferFusionPassRunner::GetMatchedNormalDesc(
   std::string node_name = node->GetName();
 
   for (auto out_desc : descs) {
-    FE_LOGD("Check whether desc %s and node %s are matched. Usage: %d.",
+    FE_LOGD("Check whether description %s and node %s are matched. Usage: %d.",
             out_desc->desc_name.c_str(), node->GetName().c_str(), usage[out_desc]);
     int32_t pattern_type_index = kInvalidShapeRuleTypeIndex;
     if (!IsOpTypeExist(node, out_desc, pattern_type_index)) {
@@ -446,13 +446,13 @@ BufferFusionOpDesc *BufferFusionPassRunner::GetMatchedNormalDesc(
         lower_prior_desc = out_desc;
         continue;
       }
-      FE_LOGD("Match node [name:%s, desc:%s].", node_name.c_str(), out_desc->desc_name.c_str());
+      FE_LOGD("Match node [name:%s, description:%s].", node_name.c_str(), out_desc->desc_name.c_str());
       return out_desc;
     }
   }
 
   if (lower_prior_desc != nullptr) {
-    FE_LOGD("Match node [name:%s, desc:%s].", node_name.c_str(), lower_prior_desc->desc_name.c_str());
+    FE_LOGD("Match node [name:%s, description:%s].", node_name.c_str(), lower_prior_desc->desc_name.c_str());
   }
   return lower_prior_desc;
 }
@@ -488,14 +488,14 @@ bool BufferFusionPassRunner::TempCycleDetection(const ge::NodePtr &out_node, boo
         m_info_pair.first.emplace_back(out_node);
         m_info_stack.emplace_back(std::move(m_info_pair));
         m_info.m_st.m_rs.cycle_pos.emplace_back(m_info_stack.size() - 1);
-        FE_LOGD("Push this mapping into stack. Cycle related node %s. cycle pos %zu.",
+        FE_LOGD("Push this mapping into the stack. Cycle-related node: %s. Cycle position: %zu.",
                 out_node->GetName().c_str(), (m_info_stack.size() - 1));
         is_stacked = true;
       }
       m_info.m_st.m_rs.nodes_lead_to_cycle.emplace_back(node_lead_to_cycle);
       return false;
     } else {
-      FE_LOGD("Cannot match %s because it's in black list.", out_node->GetName().c_str());
+      FE_LOGD("Cannot match %s because it is in the blacklist.", out_node->GetName().c_str());
       return true;
     }
   }
@@ -537,7 +537,7 @@ void BufferFusionPassRunner::MatchFollowingNodes(ge::NodePtr node, std::vector<B
       continue;
     }
     if (CheckMatchedNodesCanFusion(m_info.m_st.m_rs.matched_nodes, out_node) != SUCCESS) {
-      FE_LOGD("outdesc node [%s] cannot be fused.", out_node->GetName().c_str());
+      FE_LOGD("Node [%s] cannot be fused.", out_node->GetName().c_str());
       continue;
     }
     if (!m_info.m_st.m_rs.matched_nodes.empty()) {
@@ -591,7 +591,7 @@ void BufferFusionPassRunner::GetExistingFusionScopes(ge::ComputeGraph &graph,
 }
 
 bool BufferFusionPassRunner::IsOptionalOutput(const BufferFusionOpDesc *desc) const {
-  FE_CHECK(desc == nullptr, FE_LOGW("Null pointer is unexpected."), return false);
+  FE_CHECK(desc == nullptr, FE_LOGW("Unexpected null pointer."), return false);
   if (desc->out_branch_type > static_cast<int>(desc->outputs.size())) {
     FE_LOGW("%s outputs size is less than out_branch_type required, consider it as optional output.",
         desc->desc_name.c_str());
@@ -711,7 +711,7 @@ void BufferFusionPassRunner::RecoverMappingAndQueue(
       /* Keep matching from last save queue descs. */
       m_info.m_st = m_info.saved_m_st.back();
       m_info.saved_m_st.pop_back();
-      FE_LOGD("Recover to saved descs {%s}. Updated %d.",
+      FE_LOGD("Recovered to saved descriptions: {%s}. Updated %d entries.",
               AssmbleDescNames(m_info.m_st.queue_descs).c_str(), longest_updated);
     } else {
       /* Matching ends. */
@@ -727,7 +727,7 @@ void BufferFusionPassRunner::RecoverMappingAndQueue(
 
 bool BufferFusionPassRunner::SkipNodeForNormalDesc(BufferFusionOpDesc *out_desc, ge::NodePtr node,
                                                    MatchInfo &m_info, const int32_t pattern_type_index) const {
-  FE_CHECK(out_desc == nullptr || node == nullptr, FE_LOGW("Null pointer is unexpected."), return false);
+  FE_CHECK(out_desc == nullptr || node == nullptr, FE_LOGW("Unexpected null pointer."), return false);
   string node_name = node->GetName();
 
   auto it = m_info.matched_output_nodes.find(out_desc->desc_name);
@@ -742,7 +742,7 @@ bool BufferFusionPassRunner::SkipNodeForNormalDesc(BufferFusionOpDesc *out_desc,
   bool output_match = out_desc->ignore_output_num || !SkipDiffSizeDesc(node, out_desc, m_info.pattern->GetName());
   if (!output_match) {
     if (!IsOpTypeAny(out_desc->types) && !IsOutputNode(out_desc->types) && !IsOptionalOutput(out_desc)) {
-      FE_LOGD("[node %s, desc %s]'s output number is not matched.", node->GetName().c_str(),
+      FE_LOGD("[node %s, desc %s]'s output count does not match.", node->GetName().c_str(),
               out_desc->desc_name.c_str());
       return true;
     }
@@ -750,7 +750,7 @@ bool BufferFusionPassRunner::SkipNodeForNormalDesc(BufferFusionOpDesc *out_desc,
   bool input_match = out_desc == m_info.head_desc || out_desc->ignore_input_num ||
                       node->GetInDataNodes().size() == out_desc->inputs.size() || IsOutputNode(out_desc->types);
   if (!input_match) {
-    FE_LOGD("node size not same with desc, node name=[%s], input cnt=[%zu], desc inputsize=[%zu].",
+    FE_LOGD("node size does not match desc, node name=[%s], input count=[%zu], desc input size=[%zu].",
         node_name.c_str(), node->GetInDataNodes().size(), out_desc->inputs.size());
     return true;
   }
@@ -765,16 +765,16 @@ bool BufferFusionPassRunner::SkipNodeForNormalDesc(BufferFusionOpDesc *out_desc,
 bool BufferFusionPassRunner::SkipNodeBeforeMatch(const ge::NodePtr &node, size_t curr_node_num, size_t curr_desc_num,
                                                  const BufferFusionOpDesc *op_desc, bool get_output_result) const {
   if (!curr_node_num) {
-    FE_LOGD("current node %s has no output node. skip it.", node->GetName().c_str());
+    FE_LOGD("Current node %s has no output nodes. Skipping it.", node->GetName().c_str());
     return true;
   }
   if (op_desc->output_max_limit != -1 && curr_node_num > static_cast<size_t>(op_desc->output_max_limit)) {
-    FE_LOGD("output nodes[%zu] of current node %s is greater than 10. skip it.", curr_node_num,
+    FE_LOGD("output nodes[%zu] of current node %s exceeds 10. skipping...", curr_node_num,
             node->GetName().c_str());
     return true;
   }
   if (!get_output_result) {
-    FE_LOGD("Get output desc for %s unsuccess. skip it.", op_desc->desc_name.c_str());
+    FE_LOGD("Get output desc for %s unsuccessful. skip it.", op_desc->desc_name.c_str());
     return true;
   }
   if (!op_desc->ignore_output_num && curr_node_num > 1 &&
@@ -800,13 +800,13 @@ void BufferFusionPassRunner::SaveQueueBeforeMatch(std::vector<BufferFusionOpDesc
       first_desc->multi_output_skip_status[first_desc->repeate_curr] == SkipStatus::AVAILABLE &&
       curr_nodes.size() == 1 && curr_nodes.at(0)->GetOutDataNodes().size() > 1) {
     first_desc->multi_output_skip_status[first_desc->repeate_curr] = SkipStatus::SKIPPED;
-    FE_LOGD("Try skipping node %s from repeated opdesc %s first.", curr_nodes.at(0)->GetName().c_str(),
+    FE_LOGD("Trying to skip node %s from repeated opdesc %s first.", curr_nodes.at(0)->GetName().c_str(),
             first_desc->desc_name.c_str());
     out_descs.erase(out_descs.cbegin(), out_descs.cbegin() + 1);
     m_info.saved_m_st.emplace_back(m_info.m_st);
 
     PrintMapping(m_info.m_st.m_rs.mapping, "SaveQueueBeforeMatch");
-    FE_LOGD("Save queue for skip case");
+    FE_LOGD("Saved queue for skipped case");
   }
 
   /* When current op_desc's output type is TBE_OUTPUT_BRANCH_MULTI
@@ -830,7 +830,7 @@ void BufferFusionPassRunner::SaveQueueBeforeMatch(std::vector<BufferFusionOpDesc
     m_info.saved_m_st.emplace_back(m_info.m_st);
     m_info.saved_count++;
 
-    FE_LOGD("save queue for multiple output branch.");
+    FE_LOGD("saved queue for multiple output branches");
   }
 
   if (op_desc->ignore_output_num && curr_nodes.size() > 1) {
@@ -892,7 +892,7 @@ void BufferFusionPassRunner::BreathFirstMatch(MatchInfo &m_info,
       RecoverMappingAndQueue(m_info, true, longest_num);
     }
   }
-  FE_LOGD("After breath first matching, longest mapping is :");
+  FE_LOGD("After breadth-first matching, the longest mapping is:");
   PrintMapping(m_info.longest_m_rs.mapping, "After One Time Matching");
 }
 
@@ -957,7 +957,7 @@ Status BufferFusionPassRunner::MatchFusionPattern(MatchInfo &m_info, BufferFusio
         continue;
       }
 
-      FE_LOGD("Try to recover to cycle-related node %s.", cycle_related_nodes[0]->GetName().c_str());
+      FE_LOGD("Trying to recover to the cycle-related node %s.", cycle_related_nodes[0]->GetName().c_str());
       for (auto &ele : cycle_related_nodes) {
         m_info.black_list.emplace(ele);
       }
@@ -968,20 +968,20 @@ Status BufferFusionPassRunner::MatchFusionPattern(MatchInfo &m_info, BufferFusio
     }
 
     BreathFirstMatch(m_info, m_info_stack);
-    FE_LOGD("After breath first match, m_info_stack is %zu.", m_info_stack.size());
+    FE_LOGD("After breadth-first match, m_info_stack is %zu.", m_info_stack.size());
     if (!m_info.longest_m_rs.cycle_pos.empty() && FinalCycleDetection(m_info.longest_m_rs)) {
       /* When cycle is found, we need to back track to the
        * state that some one of fusion nodes is not matched.
        * Because in function MatchFollowingNodes, we have marked
        * nodes which may lead to cycle, we just revert the matching
        * result to */
-      FE_LOGD("An actual cycle is found, need to track back to last node. Temp cycle vec: %s.",
+      FE_LOGD("A cycle has been detected; need to trace back to the last node. Temporary cycle vector: %s.",
               StringUtils::IntegerVecToString(m_info.longest_m_rs.cycle_pos).c_str());
       continue;
     } else {
       FE_CHECK_NOTNULL(m_info.pattern);
       /* No cycle is found and we got the longgest match. */
-      FE_LOGD("No final cycle is found and we have got the longer match for pattern %s. Temp cycle vec: %s.",
+      FE_LOGD("No final cycle was found, and we have obtained the longer match for pattern %s. Temp cycle vector: %s.",
               m_info.pattern->GetName().c_str(),
               StringUtils::IntegerVecToString(m_info.longest_m_rs.cycle_pos).c_str());
 
@@ -1055,12 +1055,12 @@ Status BufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &graph, B
     vector<ge::NodePtr> fusion_nodes;
     Status status = GetFusionNodesByMapping(node_g, mapping, fusion_nodes);
     if (status != SUCCESS && status != NOT_CHANGED) {
-      REPORT_FE_ERROR("[SubGraphOpt][UB][RunOnePtn] Pass[%s] Pattern[%s] Failed to get fusion nodes because %u.",
+      REPORT_FE_ERROR("[SubGraphOpt][UB][RunOnePtn] Pass[%s], Pattern[%s], Failed to obtain fusion nodes due to %u.",
                       GetPassName().c_str(), pattern_name.c_str(), status);
       return FAILED;
     }
     if (fusion_nodes.empty()) {
-      FE_LOGD("Fusion nodes is empty, no need to do buffer fusion.");
+      FE_LOGD("Fusion nodes are empty, no need to perform buffer fusion.");
       continue;
     }
 
@@ -1076,7 +1076,7 @@ Status BufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &graph, B
 
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccessful, reason: [%s].", reason_not_support.c_str());
       continue;
     }
 
@@ -1107,7 +1107,7 @@ bool BufferFusionPassRunner::CheckAttrMatch(BufferFusionMapping &mapping) const 
     if (stream_label.empty()) {
       stream_label = stream_label_tmp;
     } else if (!stream_label.empty() && stream_label != stream_label_tmp) {
-      FE_LOGD("_stream_label not equal, pattern matching unsuccess.");
+      FE_LOGD("_stream_label is not equal, the pattern matching unsuccessful.");
       return false;
     }
   }

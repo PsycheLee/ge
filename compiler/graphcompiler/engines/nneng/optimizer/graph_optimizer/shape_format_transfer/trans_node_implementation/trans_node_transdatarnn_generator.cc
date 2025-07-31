@@ -57,7 +57,7 @@ Status TransNodeTransdataRNNGenerator::AddOpAndNode(ge::ComputeGraph &fused_grap
     (void)ge::AttrUtils::SetInt(op_desc_ptr, "state_size", trans_info_ptr->state_size);
   }
   if (!TransNodeCheckSupportedByFormatTune(fused_graph, op_desc_ptr)) {
-    FE_LOGW("[GraphOpt][Trans][TransDataRNN] Format %u to %u of op %s to %s is not supported by %s!",
+    FE_LOGW("[GraphOpt][Trans][TransDataRNN] Format conversion from %u to %u for op %s to %s is not supported by %s!",
             trans_info_ptr_->src_out_primary_format, trans_info_ptr_->dst_in_primary_format,
             trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str(),
             op_desc_ptr->GetName().c_str());
@@ -79,7 +79,7 @@ Status TransNodeTransdataRNNGenerator::AddOpAndNode(ge::ComputeGraph &fused_grap
   SetNewShapeRange(op_desc_ptr, new_in_range, new_out_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Add edge unsuccessful!");
     return FAILED;
   }
   return SUCCESS;

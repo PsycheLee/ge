@@ -29,14 +29,14 @@ Status GenerateCMOWritebackTask::GenerateTask(std::vector<domi::TaskDef> &task_d
     task_def.set_type(RT_MODEL_TASK_CMO);
     domi::CmoTaskDef *cmo_task_def = task_def.mutable_cmo_task();
     if (cmo_task_def == nullptr) {
-      FE_LOGW("Create cmo task def for node[%s] failed.", node_.GetName().c_str());
+      FE_LOGW("Failed to create cmo task definition for node [%s].", node_.GetName().c_str());
       return FAILED;
     }
     cmo_task_def->set_cmo_type(static_cast<uint32_t>(rtCMOType::rtCMOWriteBack));
     // gen cmo id
     uint32_t cmo_id = static_cast<uint32_t>(CMOIdGenStrategy::Instance().GenerateCMOId(node_));
     if (cmo_id == 0) {
-      FE_LOGW("Generate cmo id for mode[%s] failed, not launch cmo task.", node_.GetName().c_str());
+      FE_LOGW("Failed to generate cmo id for node [%s], will not launch cmo task.", node_.GetName().c_str());
       return FAILED;
     }
     cmo_task_def->set_logic_id(cmo_id);
@@ -45,7 +45,7 @@ Status GenerateCMOWritebackTask::GenerateTask(std::vector<domi::TaskDef> &task_d
     uint64_t source_addr;
     Status status = ParseTensorInfo(cmo_attr, task_args, data_type, source_addr, length_inner);
     if (status != SUCCESS) {
-      FE_LOGW("Generate cmo task def for node[%s] failed.", node_.GetName().c_str());
+      FE_LOGW("Failed to generate cmo task definition for node [%s].", node_.GetName().c_str());
       return FAILED;
     }
 

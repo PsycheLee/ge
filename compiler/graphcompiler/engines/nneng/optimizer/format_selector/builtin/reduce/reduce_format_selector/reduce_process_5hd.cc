@@ -23,7 +23,7 @@ Status ReduceProcess5HD::Process(const ge::OpDesc &op_desc, const FormatProccess
   size_t min_dim = DIM_DEFAULT_SIZE;
 
   if (!CheckOriginFormatAndShape(input_formats, output_formats, input_shapes, min_dim)) {
-    FE_LOGD("Op[name=%s,type=%s]: check origin format and shape not success.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: check origin format and shape not successfully.", op_name.c_str(), op_type.c_str());
     return FAILED;
   }
 

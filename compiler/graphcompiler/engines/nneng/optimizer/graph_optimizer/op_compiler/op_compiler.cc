@@ -102,7 +102,7 @@ Status CountThread1Node(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_node
     ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
     bool ret = IsNodeQualified(node, slice_info_ptr);
     if (!ret) {
-      FE_LOGD("Node %s is not qualified ffts node.", node->GetName().c_str());
+      FE_LOGD("Node %s is not qualified as an FFTs node.", node->GetName().c_str());
       continue;
     }
 
@@ -151,7 +151,7 @@ void CountOtherThreadsNode(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_n
       continue;
     }
     FullOriginalNode(node, slice_info_ptr);
-    FE_LOGD("Node %s thread_id:%u, slice instance num %u, original node [%s].", node->GetName().c_str(),
+    FE_LOGD("Node %s, thread_id: %u, slice instance number: %u, original node: [%s].", node->GetName().c_str(),
             slice_info_ptr->thread_id, slice_info_ptr->slice_instance_num,
             slice_info_ptr->original_node.c_str());
     if (slice_info_ptr->original_node.empty()) {
@@ -159,7 +159,7 @@ void CountOtherThreadsNode(const ge::ComputeGraph::Vistor<ge::NodePtr> &direct_n
     }
     auto iter = thread1_nodes.find(slice_info_ptr->original_node);
     if (iter == thread1_nodes.end()) {
-      FE_LOGD("Cannot find original node %s for node %s.", slice_info_ptr->original_node.c_str(),
+      FE_LOGD("Cannot find the original node [%s] for node [%s].", slice_info_ptr->original_node.c_str(),
               node->GetName().c_str());
       continue;
     } else {
@@ -185,7 +185,7 @@ Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int6
   if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "H",
                                    fm_h)) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of output feature map with format %d.",
+        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to obtain the dimension H of the output feature map with format %d.",
         op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
     return FAILED;
   }
@@ -198,13 +198,13 @@ Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int6
   }
   if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "H",
                                    weight_h)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim H of weight with format %d",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim H of weight with format %d.",
                     op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
     return FAILED;
   }
   if (!GetDimValueByFormatAndShape(weight_tensor_desc->GetOriginFormat(), weight_tensor_desc->GetOriginShape(), "W",
                                    weight_w)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s]Failed to get Dim W of weight with format %d",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to retrieve Dim W of the weight with format %d",
                     op_desc->GetName().c_str(), weight_tensor_desc->GetOriginFormat());
     return FAILED;
   }
@@ -218,7 +218,7 @@ Status GetParam(const ge::OpDescPtr& op_desc, int64_t& fm_h, int64_t& fm_w, int6
   if (!GetDimValueByFormatAndShape(fm_out_tensor_desc->GetOriginFormat(), fm_out_tensor_desc->GetOriginShape(), "C",
                                    cout)) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][Compile][WeightCmprs][node %s] Failed to get Dim C of output feature map with format %d",
+        "[SubGraphOpt][Compile][WeightCmprs] Failed to get Dim C of output feature map for node %s with format %d",
         op_desc->GetName().c_str(), fm_out_tensor_desc->GetOriginFormat());
     return FAILED;
   }
@@ -343,7 +343,7 @@ Status OpCompiler::GetScopeNodeMap(const ge::ComputeGraph& graph, ScopeNodeIdMap
     all_nodes.push_back(node);
   }
   if (GetScopeNodeMap(graph, all_nodes, fusion_node_map) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][GetScopeNdMap] Get scope_node_map failed.");
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][GetScopeNdMap] Failed to get scope_node_map.");
     return FAILED;
   }
 
@@ -363,9 +363,9 @@ Status OpCompiler::VerifyScopeIdAttr(const int64_t &scope_id, const bool &is_l1_
             scope_id);
       } else {
         FE_LOGE(
-            "The scopeId[%ld] of this node is used for UB fusion"
-            "while the same scopeId of other node is used for L1 fusion."
-            "The scope id of L1 and UB fusion must not be the same.",
+            "The scopeId[%ld] of this node is used for UB fusion,"
+            "while the same scopeId of another node is used for L1 fusion."
+            "The scope id for L1 and UB fusion must not be the same.",
             scope_id);
       }
       return FAILED;
@@ -402,12 +402,12 @@ Status OpCompiler::AddNormalTbeNodeIntoMap(ge::NodePtr node, ge::OpDescPtr op_de
    * 2. ms-tuning process, some nodes will be duplicated and their negative scope id is also duplicated. */
   if (has_scope_id && is_tbe && scope_id >= 0) {
     if (VerifyScopeIdAttr(scope_id, is_l1_fusion, fusion_scope_type_map) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CheckScopeId] The scope_id of node[%s], type [%s] is not valid.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CheckScopeId] The scope_id of node [%s, type: %s], is not valid.",
                       node->GetName().c_str(), op_type.c_str());
       return FAILED;
     }
     if (AddNodeToFusionMap(*node, scope_id, fusion_node_map) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][AddNdIntoMap] AddNodeToFusionMap failed, node [%s, type [%s]].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][AddNdIntoMap] Failed to add node to Fusion Map, node [%s, type: %s].",
                       node->GetName().c_str(), op_type.c_str());
       return FAILED;
     }
@@ -415,7 +415,7 @@ Status OpCompiler::AddNormalTbeNodeIntoMap(ge::NodePtr node, ge::OpDescPtr op_de
     FEOpsStoreInfo op_store_info;
     if (Configuration::Instance(node->GetOpDesc()->GetOpEngineName()).
             GetOpStoreInfoByImplType(static_cast<OpImplType>(tmp_imply_type), op_store_info) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][AddNdIntoMap] node [%s] Failed to get op store info by impl_type[%ld].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][AddNdIntoMap] Failed to get op store info for node [%s] by impl_type [%ld].",
                       node->GetName().c_str(), tmp_imply_type);
       return OP_COMPILER_CHECK_FALSE_FAILED;
     }
@@ -435,26 +435,26 @@ bool OpCompiler::CheckCompileCondition(const ge::NodePtr &node) const {
   bool is_virtual_op = false;
   (void)ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_NAME_NOTASK, is_virtual_op);
   if (is_virtual_op) {
-    FE_LOGD("Op %s is virtual, type = %s, no need compile.", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Op %s is virtual, type = %s; no compilation needed.", node->GetName().c_str(), node->GetType().c_str());
     return false;
   }
 
   bool need_single_op_compile = false;
   (void)ge::AttrUtils::GetBool(op_desc_ptr, ge::ATTR_NEED_COMPILE, need_single_op_compile);
   if (need_single_op_compile) {
-    FE_LOGD("Op %s needs single-op-compile, type = %s, no need compile.", node->GetName().c_str(),
+    FE_LOGD("Op %s requires single-op compilation, type=%s, no compilation needed.", node->GetName().c_str(),
             node->GetType().c_str());
     return false;
   }
 
   if (IsThread1Node(node)) {
-    FE_LOGD("Node[%s, %s] is sliced and is not the first slice, no need to compile.",
+    FE_LOGD("Node [%s, %s] has been sliced and is not the first slice; hence, there is no need for compilation.",
             node->GetName().c_str(), node->GetType().c_str());
     return false;
   }
 
   if (ge::AttrUtils::HasAttr(op_desc_ptr, kOpShapeOrRangeUnsupport)) {
-    FE_LOGD("Op[name:%s] is unknown rank shape, no need compile.", node->GetName().c_str());
+    FE_LOGD("op [name: %s] has an unknown rank shape, no compilation needed.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -518,7 +518,7 @@ bool OpCompiler::IsNeedPreCompile(ge::NodePtr &node, ge::OpDescPtr &op_desc_ptr,
   }
 
   if (CheckFallbackAclnn(op_desc_ptr)) {
-    FE_LOGD("Op[%s, %s] needs to do fallback aclnn. No need to precompile.", node->GetName().c_str(),
+    FE_LOGD("Op[%s, %s] requires a fallback to aclnn. Precompilation is not necessary.", node->GetName().c_str(),
             node->GetType().c_str());
     op_desc_ptr->DelAttr(ATTR_NAME_FALLBACK_ACLNN);
     (void)ge::AttrUtils::SetBool(op_desc_ptr, ge::ATTR_NAME_NOTASK, true);
@@ -526,7 +526,7 @@ bool OpCompiler::IsNeedPreCompile(ge::NodePtr &node, ge::OpDescPtr &op_desc_ptr,
   }
 
   if (!CheckCompileCondition(node)) {
-    FE_LOGD("Op[name:%s] is get CheckScopeNodeMap unsuccess.", node->GetName().c_str());
+    FE_LOGD("Op[name:%s] failed to get CheckScopeNodeMap.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -535,13 +535,13 @@ bool OpCompiler::IsNeedPreCompile(ge::NodePtr &node, ge::OpDescPtr &op_desc_ptr,
 void OpCompiler::GetRePreCompileSwitch(ge::ComputeGraph &graph, string &session_graph_id,
                                        bool &need_precompile_graph) const {
   if (!ge::AttrUtils::GetStr(graph, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-    FE_LOGW("Attribute session_graph_id is not found from graph.");
+    FE_LOGW("Attribute session_graph_id not found in graph.");
   }
 
   if (!ge::AttrUtils::GetBool(graph, NEED_RE_PRECOMPILE, need_precompile_graph)) {
     FE_LOGD("Attribute need_re_precompile is not found from graph.");
   }
-  FE_LOGD("The need_re_precompile flag %d.", need_precompile_graph);
+  FE_LOGD("The need_re_precompile flag is %d.", need_precompile_graph);
 }
 
 Status OpCompiler::SetPreCompParameter(
@@ -562,7 +562,7 @@ Status OpCompiler::SetPreCompParameter(
                                            GetOpKernelInfoByOpType(imply_type_str, node->GetType());
     if (op_kernel_info_ptr == nullptr) {
       REPORT_FE_ERROR(
-          "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: fail to get op kernel info. The imply_type is %s.",
+          "[SubGraphOpt][Compile][SetPreCompPara] Node[%s]: failed to obtain op kernel information. The imply_type is %s.",
           node->GetType().c_str(), imply_type_str.c_str());
       return FAILED;
     }
@@ -605,20 +605,20 @@ bool OpCompiler::UpdateOpAttrByCannKbResult(const std::string &kb_result_str, co
     auto iter = params_json.find(kCannKbDynamicCompileStatic);
     if (iter != params_json.end()) {
       std::string dynamic_compile_static_str = iter.value();
-      FE_LOGD("Dynamic compile static param from cann kb repository is [%s].", dynamic_compile_static_str.c_str());
+      FE_LOGD("Dynamic compile static parameter from CANN KB repository: %s.", dynamic_compile_static_str.c_str());
       StringUtils::Trim(dynamic_compile_static_str);
       if (!dynamic_compile_static_str.empty()) {
         StringUtils::ToLowerString(dynamic_compile_static_str);
         bool dynamic_compile_static_flag = dynamic_compile_static_str == kStrTrue;
         (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_IS_OP_DYNAMIC_IMPL, dynamic_compile_static_flag);
-        FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%d] due to repository.", ATTR_NAME_IS_OP_DYNAMIC_IMPL.c_str(),
+        FE_LOGD("Attribute [%s] of operator [%s, %s] has been set to [%d] due to repository.", ATTR_NAME_IS_OP_DYNAMIC_IMPL.c_str(),
                 op_desc->GetName().c_str(), op_desc->GetType().c_str(), dynamic_compile_static_flag);
       }
     }
     iter = params_json.find(kCannKbOpImplSwitch);
     if (iter != params_json.end()) {
       std::string op_impl_str = iter.value();
-      FE_LOGD("Op impl switch param from cann kb repository is [%s].", op_impl_str.c_str());
+      FE_LOGD("Op impl switch param from CANN KB repository is [%s].", op_impl_str.c_str());
       if (!op_impl_str.empty()) {
         (void)ge::AttrUtils::SetStr(op_desc, kAttrOpImplSwitchValue, op_impl_str);
         FE_LOGD("Attr[%s] of op[%s, %s] has been set to [%s] due to repository.", kAttrOpImplSwitchValue.c_str(),
@@ -626,7 +626,7 @@ bool OpCompiler::UpdateOpAttrByCannKbResult(const std::string &kb_result_str, co
       }
     }
   } catch (nlohmann::json::parse_error& ex) {
-    FE_LOGW("[%s] is not json.", kb_result_str.c_str());
+    FE_LOGW("[%s] is not in JSON format.", kb_result_str.c_str());
     return false;
   }
   return true;
@@ -665,23 +665,23 @@ Status OpCompiler::UpdateNodeCompileParams(const ge::NodePtr &node, const OpKern
       FE_CHECK_NOTNULL(op_store_adapter);
       std::vector<std::string> op_unique_keys;
       (void)op_store_adapter->GetOpUniqueKeys(node, op_kernel_info_ptr, op_unique_keys);
-      FE_LOGD("Op_unique_key size of op[%s, %s] is [%zu].",
+      FE_LOGD("The Op_unique_key size of op [%s, %s] is [%zu].",
               node->GetName().c_str(), node->GetType().c_str(), op_unique_keys.size());
       std::map<std::string, std::string> config_map;
       config_map.emplace(EM_OP_TYPE, kCannKbImplType);
       std::string kb_result_str;
       if (!FeGraphUtils::GetTuneKnowledgeResult(node, op_unique_keys, config_map, kb_result_str)) {
-        REPORT_FE_ERROR("Fail to get tune knowledge for op[%s, %s].",
+        REPORT_FE_ERROR("Failed to retrieve tuning knowledge for op [%s, %s].",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
       if (kb_result_str.empty()) {
-        FE_LOGD("The cann kb result is empty for node[%s, %s].",
+        FE_LOGD("The CANN KB result is empty for node [%s, %s].",
                 node->GetName().c_str(), node->GetType().c_str());
         return SUCCESS;
       }
       if (!UpdateOpAttrByCannKbResult(kb_result_str, op_desc_ptr)) {
-        REPORT_FE_ERROR("Fail to parse kb result str for op[%s, %s].",
+        REPORT_FE_ERROR("Failed to parse kb result string for op [%s, %s].",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
@@ -702,7 +702,7 @@ void OpCompiler::MarkDuplicatedNode(const ge::ComputeGraph &graph) const {
 
   for (const auto &thread1_iter : thread1_nodes) {
     auto thread1_node = thread1_iter.second;
-    FE_LOGD("Set other thread nodes for thread 1 node %s.",
+    FE_LOGD("Setting other thread nodes for thread 1 node %s.",
             thread1_node->GetName().c_str());
     auto other_thread_nodes_iter = related_threads_nodes.find(thread1_node);
     if (other_thread_nodes_iter != related_threads_nodes.end()) {
@@ -757,7 +757,7 @@ Status OpCompiler::PreCompileOp(ge::ComputeGraph &graph) {
   GetRePreCompileSwitch(graph, session_graph_id, need_precompile_graph);
   std::unordered_map<OpStoreAdapterPtr, vector<PreCompileNodePara>> pre_comp_map;
   for (auto &node : graph.GetDirectNode()) {
-    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] node is nullptr."), return FAILED);
+    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] Node is nullptr."), return FAILED);
     string op_type = node->GetType();
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     FE_CHECK(op_desc_ptr == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] opDescPtr is nullptr."),
@@ -767,7 +767,7 @@ Status OpCompiler::PreCompileOp(ge::ComputeGraph &graph) {
     bool no_need_compile = false;
     (void)ge::AttrUtils::GetBool(op_desc_ptr, ATTR_NAME_IS_COMPIED_FUSION_OP, no_need_compile);
     if (no_need_compile) {
-      FE_LOGD("Op[name:%s, type:%s] not need optimize fused graph.", node->GetName().c_str(), node->GetType().c_str());
+      FE_LOGD("Op[name:%s, type:%s] does not require optimization of the fused graph.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
 
@@ -779,7 +779,7 @@ Status OpCompiler::PreCompileOp(ge::ComputeGraph &graph) {
     // get op imply type
     int64_t tmp_imply_type = 0;
     if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, tmp_imply_type)) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] get imply type failed, op[%s, optype [%s], imply_type [%ld]].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] Failed to obtain imply type for op [%s], optype [%s], imply_type [%ld].",
                       op_desc_ptr->GetName().c_str(), op_type.c_str(), tmp_imply_type);
       return OP_COMPILER_CHECK_FALSE_FAILED;
     }
@@ -790,7 +790,7 @@ Status OpCompiler::PreCompileOp(ge::ComputeGraph &graph) {
     auto engine_name = node->GetOpDesc()->GetOpEngineName();
     if (Configuration::Instance(engine_name).
             GetOpStoreInfoByImplType(imply_type, op_store_info) != SUCCESS) {
-      FE_LOGW("Engine[%s] failed to get op store info by impl_type[%ld].", engine_name.c_str(), imply_type);
+      FE_LOGW("Engine[%s] failed to retrieve op store info for impl_type[%ld].", engine_name.c_str(), imply_type);
       return SUCCESS;
     }
 
@@ -819,7 +819,7 @@ Status OpCompiler::PreCompileThreadOpHelper(const ge::NodePtr &node, const ge::O
    // get op imply type
   int64_t tmp_imply_type = 0;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, tmp_imply_type)) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] get imply type failed, op[%s, optype [%s], imply_type [%ld]].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] Failed to obtain imply type for op [%s], optype [%s], imply_type [%ld].",
                     op_desc_ptr->GetName().c_str(), node->GetType().c_str(), tmp_imply_type);
     return OP_COMPILER_CHECK_FALSE_FAILED;
   }
@@ -829,7 +829,7 @@ Status OpCompiler::PreCompileThreadOpHelper(const ge::NodePtr &node, const ge::O
   FEOpsStoreInfo op_store_info;
   auto engine_name = node->GetOpDesc()->GetOpEngineName();
   if (Configuration::Instance(engine_name).GetOpStoreInfoByImplType(imply_type, op_store_info) != SUCCESS) {
-    FE_LOGW("Engine[%s] failed to get op store info by impl_type[%ld].", engine_name.c_str(), imply_type);
+    FE_LOGW("Engine[%s] failed to retrieve op store info for impl_type[%ld].", engine_name.c_str(), imply_type);
     return SUCCESS;
   }
 
@@ -872,7 +872,7 @@ Status OpCompiler::PreCompileThreadOpHelper(const ge::NodePtr &node, const ge::O
 Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
   string session_graph_id;
   for (auto &node : graph.GetDirectNode()) {
-    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] node is nullptr."), return FAILED);
+    FE_CHECK(node == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] Node is nullptr."), return FAILED);
     string op_type = node->GetType();
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     FE_CHECK(op_desc_ptr == nullptr, REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompOp] opDescPtr is nullptr."),
@@ -891,7 +891,7 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
       return SUCCESS;
     }
     sgt_flag = true;
-    FE_LOGD("Start to do pre compile thread op, sgt_flag: %d.", sgt_flag);
+    FE_LOGD("Start pre-compile thread op, sgt_flag: %d.", sgt_flag);
     ge::OpDescPtr old_op_desc = ge::AttrUtils::CopyOpDesc(op_desc_ptr);
     FE_CHECK_NOTNULL(old_op_desc);
     string op_name = op_desc_ptr->GetName();
@@ -901,11 +901,11 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
     FE_CHECK(slice_info_ptr == nullptr,
              REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] slice_info_ptr is nullptr."), return FAILED);
     FE_CHECK((slice_info_ptr->input_tensor_slice.size() != slice_info_ptr->ori_input_tensor_shape.size()),
-             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice input and ori size is not equal."), return FAILED);
+             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice input size does not match original size."), return FAILED);
     FE_CHECK((slice_info_ptr->output_tensor_slice.size() != slice_info_ptr->ori_output_tensor_shape.size()),
-             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice output and ori size is not equal."), return FAILED);
+             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice output size does not match original size."), return FAILED);
     FE_CHECK((slice_info_ptr->input_tensor_slice.size() != slice_info_ptr->output_tensor_slice.size()),
-             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice input and output size is not equal."), return FAILED);
+             REPORT_FE_ERROR("[Compile][PreCompThreadOp] Slice input and output sizes are not equal."), return FAILED);
     auto slice_size = slice_info_ptr->input_tensor_slice.size();
     FE_LOGD("slice_size: %zu.", slice_size);
     for (size_t i = 0; i < slice_size; i++) {
@@ -915,9 +915,9 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
       op_desc_ptr->SetName(op_name + "_thread_" + to_string(i));
       auto input_tensors = op_desc_ptr->GetAllInputsDescPtr();
       FE_CHECK((slice_info_ptr->input_tensor_slice[i].size() != input_tensors.size()),
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice input size is err."), return FAILED);
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice input size is in error."), return FAILED);
       FE_CHECK((slice_info_ptr->ori_input_tensor_shape[i].size() != input_tensors.size()),
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice ori input size is err."), return FAILED);
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Original input size for Slice op is incorrect."), return FAILED);
       for (size_t j = 0; j < input_tensors.size(); j++) {
         auto tensor = input_tensors.at(j);
         ge::GeShape slice_shape;
@@ -930,16 +930,16 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
 
         ge::GeShape slice_origin_shape = ge::GeShape(slice_info_ptr->ori_input_tensor_shape[i][j]);
         tensor->SetOriginShape(slice_origin_shape);
-        FE_LOGD("Node[%s, %s]: set thread %zu's for input[%zu, %s]. slice shape is %s. Slice original shape is %s.",
+        FE_LOGD("Node[%s, %s]: set thread %zu's configuration for input[%zu, %s]. The slice shape is %s. The original slice shape is %s.",
                 node->GetType().c_str(), node->GetName().c_str(), i, j, tensor->GetName().c_str(),
                 StringUtils::IntegerVecToString(slice_shape.GetDims()).c_str(),
                 StringUtils::IntegerVecToString(slice_origin_shape.GetDims()).c_str());
       }
       auto output_tensors = op_desc_ptr->GetAllOutputsDescPtr();
       FE_CHECK((slice_info_ptr->output_tensor_slice[i].size() != output_tensors.size()),
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice output size is err."), return FAILED);
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice output size error."), return FAILED);
       FE_CHECK((slice_info_ptr->ori_output_tensor_shape[i].size() != output_tensors.size()),
-               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Slice ori output size is err."), return FAILED);
+               REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompThreadOp] Original slice output size is erroneous."), return FAILED);
       for (size_t j = 0; j < output_tensors.size(); j++) {
         auto tensor = output_tensors.at(j);
         ge::GeShape slice_shape;
@@ -963,7 +963,7 @@ Status OpCompiler::PreCompileThreadOp(ge::ComputeGraph &graph, bool &sgt_flag) {
         }
         slice_origin_shape = ge::GeShape(dims_origin_shape);
         tensor->SetOriginShape(slice_origin_shape);
-        FE_LOGD("Node[%s, %s]: set thread %zu's for output[%zu, %s]. Slice shape is %s. Slice original shape is %s.",
+        FE_LOGD("Node[%s, %s]: set thread %zu for output[%zu, %s]. Slice shape is %s. Slice original shape is %s.",
                 node->GetType().c_str(), node->GetName().c_str(), i, j, tensor->GetName().c_str(),
                 StringUtils::IntegerVecToString(slice_shape.GetDims()).c_str(),
                 StringUtils::IntegerVecToString(slice_origin_shape.GetDims()).c_str());
@@ -1008,7 +1008,7 @@ Status OpCompiler::SetMemoryTypeForOutput(const ge::NodePtr &node, const OpKerne
 
     std::map<uint32_t, std::string>::const_iterator tensor_iter = output_index_map.find(i);
     if (tensor_iter == output_index_map.end()) {
-      FE_LOGW("Node[type=%s,name=%s]: the output %zu is not found in the ops store.", op_type.c_str(), op_name.c_str(),
+      FE_LOGW("Node[type=%s, name=%s]: The output %zu is not found in the ops store.", op_type.c_str(), op_name.c_str(),
               i);
       continue;
     }
@@ -1054,7 +1054,7 @@ Status OpCompiler::ParseTvmJsonToSetAttr(const ge::NodePtr& node, const ge::OpDe
 Status OpCompiler::ParseSgtTvmJsonToSetAttr(const ge::NodePtr &node, const ge::OpDescPtr op_desc_ptr,
                                             const std::vector<CompileResultInfo> &compile_results) const {
   // package tvm json info
-  FE_LOGI("Parse sgt json file for node %s.",  op_desc_ptr->GetName().c_str());
+  FE_LOGI("Parsing SGT JSON file for node %s.",  op_desc_ptr->GetName().c_str());
   TbeSgtJsonFileParsePtr parse_ptr = nullptr;
   FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeSgtJsonFileParse>(*node), return fe::OP_COMPILER_MAKE_SHARED_FAILED);
   FE_CHECK(parse_ptr == nullptr, FE_LOGE("parsePtr is nullptr."), return FAILED);
@@ -1089,13 +1089,13 @@ Status OpCompiler::ParseJsonAndUpdateOp(const ge::NodePtr &node, const ge::OpDes
     }
 
     if (InsertCompressOp(node) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParseJsUpdOp] Fail to insert compress op for node[%s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParseJsUpdOp] Failed to insert compress op for node[%s].",
                       node->GetName().c_str());
       return FAILED;
     }
 
     if (SetCompressWeightAttr(node) != SUCCESS) {
-      FE_LOGW("Fail to set compress weight attribute on node[%s].", node->GetName().c_str());
+      FE_LOGW("Failed to set compress weight attribute on node[%s].", node->GetName().c_str());
     }
   } else {
     if (ParseSgtTvmJsonToSetAttr(node, op_desc_ptr, compile_results) == FAILED) {
@@ -1138,11 +1138,11 @@ Status OpCompiler::ParseJsonAndCompressOp(const ge::ComputeGraph& graph, const C
                 op_desc_ptr->GetType().c_str());
         continue;
       } else if (is_after_merge_step) {
-        FE_LOGW("Node[%s, %s] has scope id[%ld], but compile result is not found during after merge step.",
+        FE_LOGW("Node [%s, %s] has scope ID [%ld], but the compile result was not found after the merge step.",
                 op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), scope_id);
         continue;
       } else {
-        REPORT_FE_ERROR("[SubGraphOpt][Compile][ParseJson] scopeId [%ld], op[%s, %s], compile result is not found.",
+        REPORT_FE_ERROR("[SubGraphOpt][Compile][ParseJson] scopeId [%ld], op[%s, %s], compile result not found.",
                         scope_id, op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
         return OP_COMPILER_CHECK_FALSE_FAILED;
       }
@@ -1170,7 +1170,7 @@ bool OpCompiler::StopCompileOpInTuningAndAfterBuilderMode() const {
        (step_mode_value == ge::BUILD_STEP_AFTER_BUILDER || step_mode_value == ge::BUILD_STEP_AFTER_BUILDER_SUB ||
         step_mode_value == ge::BUILD_STEP_BEFORE_UB_MATCH));
   if (no_need_to_wait_task_finish) {
-    FE_LOGD("No need to wait task finish if build_mode is [%s] and step is [%s].", build_mode_value.c_str(),
+    FE_LOGD("No need to wait for the task to finish if build_mode is [%s] and step is [%s].", build_mode_value.c_str(),
             step_mode_value.c_str());
     return true;
   }
@@ -1236,7 +1236,7 @@ bool OpCompiler::CheckCompiledFusionGraph(const ge::ComputeGraph& graph) const {
     bool no_need_compile = false;
     (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_IS_COMPIED_FUSION_OP, no_need_compile);
     if (no_need_compile) {
-      FE_LOGD("Find op[name:%s, type:%s] is compiled fusion op.", node->GetName().c_str(), node->GetType().c_str());
+      FE_LOGD("Found compiled fusion op with name: %s and type: %s.", node->GetName().c_str(), node->GetType().c_str());
       return true;
     }
   }
@@ -1247,7 +1247,7 @@ Status OpCompiler::GetMixComFusionScope(const ge::ComputeGraph& graph,
                                         const std::vector<ge::NodePtr>& buff_fus_rollback_nodes,
                                         ScopeNodeIdMap &fusion_nodes_map, std::vector<ge::NodePtr> &nodes_be_compiled) {
   (void)buff_fus_rollback_nodes;
-  FE_LOGD("Graph has compiled fusion node, filter compiled nodes and calculate scope id when get need compile nodes.");
+  FE_LOGD("Graph has compiled fusion nodes; it filters the compiled nodes and calculates the scope ID when obtaining the nodes that need to be compiled.");
   std::string graph_name = graph.GetName();
   auto all_nodes = graph.GetDirectNode();
   for (const auto &node : all_nodes) {
@@ -1255,13 +1255,13 @@ Status OpCompiler::GetMixComFusionScope(const ge::ComputeGraph& graph,
     bool no_need_compile = false;
     (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_IS_COMPIED_FUSION_OP, no_need_compile);
     if (no_need_compile) {
-      FE_LOGD("Op[name:%s, type:%s] not need optimize fused graph.", node->GetName().c_str(), node->GetType().c_str());
+      FE_LOGD("Op[name:%s, type:%s] does not require optimization of the fused graph.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
     nodes_be_compiled.emplace_back(node);
   }
 
-  FE_LOGD("Size of nodes_be_compiled is %zu.", nodes_be_compiled.size());
+  FE_LOGD("The size of nodes_be_compiled is %zu.", nodes_be_compiled.size());
 
   if (GetScopeNodeMap(graph, nodes_be_compiled, fusion_nodes_map) != SUCCESS) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][GetMixComFusionScope] GetScopeNodeMap failed, graph [%s].",
@@ -1315,7 +1315,7 @@ Status OpCompiler::CompileOp(ge::ComputeGraph& graph,
   // rollback l1 fusion failed nodes
   ret = ReCompileL1FusionFailedNodes(graph, compile_info);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOp] Failed to recompile l1 fusion failed nodes for graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompOp] Failed to recompile L1 fusion failed nodes for graph [%s].",
                     graph.GetName().c_str());
     return ret;
   }
@@ -1337,7 +1337,7 @@ Status OpCompiler::PostCompileOp(ge::ComputeGraph& graph, std::vector<ge::NodePt
     Status status = lx_fusion_optimizer_ptr_->LxFusionRecovery(graph, buff_fus_compile_failed_nodes,
                                                                buff_fus_rollback_nodes, buff_fus_to_del_nodes);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to recovery lxfusion for graph %s.",
+      REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to recover lxfusion for graph %s.",
                       graph.GetName().c_str());
       return status;
     }
@@ -1345,14 +1345,14 @@ Status OpCompiler::PostCompileOp(ge::ComputeGraph& graph, std::vector<ge::NodePt
     buff_fus_compile_failed_nodes.clear();
     status = CompileOp(graph, buff_fus_compile_failed_nodes, buff_fus_rollback_nodes, buff_fus_to_del_nodes);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to compile roll-backed nodes for graph %s. Result is %u.",
+      REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to compile rolled-back nodes for graph %s. Result is %u.",
                       graph.GetName().c_str(), status);
       return status;
     }
   }
 
   if (lx_fusion_optimizer_ptr_->LxFusionFinalize(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to finalize lxfusion for graph %s.",
+    REPORT_FE_ERROR("[PostCompileOp][CompileFailed] Failed to finalize lxfusion for graph: %s.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -1366,7 +1366,7 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
   std::string node_type = node->GetType();
   if (node_type == kFullyConnection) {
     (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_FE_WEIGHT_COMPRESS, true);
-    FE_LOGI("Node[%s, %s] has been set _fe_weight_compress attribute.", node->GetName().c_str(),
+    FE_LOGI("Node[%s, %s] has set the _fe_weight_compress attribute.", node->GetName().c_str(),
             node->GetType().c_str());
     return SUCCESS;
   }
@@ -1385,18 +1385,18 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
   if (node->GetType() == MATMULV2OP) {
     ge::ConstGeTensorDescPtr weight_tensor_desc_ptr = node->GetOpDesc()->GetInputDescPtr(1);
     if (weight_tensor_desc_ptr == nullptr) {
-      FE_LOGW("The weight desc of node[%s] is empty.", node->GetName().c_str());
+      FE_LOGW("The weight description for node [%s] is empty.", node->GetName().c_str());
       return SUCCESS;
     }
     int64_t element_cnt = 1;
     ge::GeShape weight_origin_shape = weight_tensor_desc_ptr->GetOriginShape();
     ge::DataType weight_origin_dtype = weight_tensor_desc_ptr->GetOriginDataType();
     if (weight_origin_dtype == ge::DT_UNDEFINED) {
-      FE_LOGW("Origin data type of weight desc of node[%s] is invalid.", node->GetName().c_str());
+      FE_LOGW("The origin data type of the weight description for node [%s] is invalid.", node->GetName().c_str());
       return FAILED;
     }
     if (TensorComputeUtil::GetElementCountByMultiply(weight_origin_shape, element_cnt) != SUCCESS) {
-      FE_LOGW("Node[%s] get element count failed.", node->GetName().c_str());
+      FE_LOGW("Failed to get element count for Node [%s].", node->GetName().c_str());
       return FAILED;
     }
     int64_t matmul_weight_size = -1;
@@ -1404,10 +1404,10 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
 
     if (TensorComputeUtil::GetTensorSizeByDataType(element_cnt, weight_origin_dtype, matmul_weight_size,
                                                    output_real_calc_flag) != SUCCESS) {
-      FE_LOGW("Get tensor size failed! element_cnt[%ld], ge::DataType[%d].", element_cnt, weight_origin_dtype);
+      FE_LOGW("Get tensor size failed! element_cnt[%ld], datatype[%d].", element_cnt, weight_origin_dtype);
       return FAILED;
     }
-    FE_LOGI("The weight size of node[%s] is %ld.", node->GetName().c_str(), matmul_weight_size);
+    FE_LOGI("The weight size of node [%s] is %ld bytes.", node->GetName().c_str(), matmul_weight_size);
     if (matmul_weight_size > WEIGHT_SIZE_THRESHOLD) {
       (void)ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_FE_WEIGHT_COMPRESS, true);
       FE_LOGI("Node[%s, %s] has been set _fe_weight_compress attr.", node->GetName().c_str(), node->GetType().c_str());
@@ -1419,7 +1419,7 @@ Status OpCompiler::SetCompressWeightAttr(ge::NodePtr node) const {
   PlatformInfo platform_info;
   OptionalInfo optional_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != SUCCESS) {
-    FE_LOGW("Fail to get platform info by current soc version.");
+    FE_LOGW("Failed to get platform info by current soc version.");
     return FAILED;
   }
   uint64_t cube_k = platform_info.ai_core_spec.cube_k_size;
@@ -1492,7 +1492,7 @@ Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {
   }
 
   WEIGHCOMPRESSINNERFLAG enable_sparsity = JudgeIsSparsityFlag();
-  FE_LOGD("Begin to insert compress op for node[%s, %s], enable sparsity is [%d].",
+  FE_LOGD("Begin to insert compression op for node [%s, %s], with sparsity enabled as [%d].",
           node->GetName().c_str(), node->GetType().c_str(), static_cast<int32_t>(enable_sparsity));
 
   ge::OpDescPtr conv_desc = node->GetOpDesc();
@@ -1501,13 +1501,13 @@ Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {
   // 3. Get the compress_parameters from conv compress node and update compress index input's shape
   std::vector<int64_t> compress_param_vec;
   (void)ge::AttrUtils::GetListInt(conv_desc, ATTR_NAME_COMPRESS_PARAMETERS, compress_param_vec);
-  FE_LOGD("The compress parameter of node[%s, %s] is [%s].", node->GetName().c_str(), node->GetType().c_str(),
+  FE_LOGD("The compression parameter of node [%s, %s] is [%s].", node->GetName().c_str(), node->GetType().c_str(),
           StringUtils::IntegerVecToString(compress_param_vec).c_str());
 
   // 4. Refresh conv2d compress index shape
   if (enable_sparsity != WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG) {
     if (UpdateCompressIndexShape(conv_desc, compress_param_vec) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Fail to update compress index shape of node[%s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Failed to update compress index shape for node [%s].",
                       conv_desc->GetName().c_str());
       return FAILED;
     }
@@ -1516,7 +1516,7 @@ Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {
   // 5. Create compress node
   ge::OpDescPtr compress_opdesc = CreateCompressOp(conv_desc, compress_param_vec);
   if (compress_opdesc == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Fail to create compress op by node[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Failed to create compress op for node [%s].",
                     conv_desc->GetName().c_str());
     return FAILED;
   }
@@ -1526,19 +1526,19 @@ Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {
     int64_t weight_compress_type = -1;
     (void)ge::AttrUtils::GetInt(conv_desc, ATTR_NAME_WEIGHT_COMPRESS_TYPE, weight_compress_type);
     if (kWeightCompressTypes.count(static_cast<WeightCompressType>(weight_compress_type)) == 0) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Fail to get weight compress type from node[%s, %s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Failed to retrieve the weight compression type from node [%s, %s].",
                       conv_desc->GetName().c_str(), conv_desc->GetType().c_str());
       return FAILED;
     }
     (void)ge::AttrUtils::SetInt(compress_opdesc, ATTR_NAME_WEIGHT_COMPRESS_TYPE, weight_compress_type);
-    FE_LOGD("The weight compress type of node[%s, %s] is %ld.", node->GetName().c_str(), node->GetType().c_str(),
+    FE_LOGD("The weight compression type of node [%s, %s] is %ld.", node->GetName().c_str(), node->GetType().c_str(),
             weight_compress_type);
   }
 
   // 7. set attr and update the weight shape of compress op
   if (enable_sparsity == WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG) {
     if (RefreshCompressShapeForSpasity(conv_desc, compress_opdesc) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Fail to refresh shape of compress op[%s].",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Failed to refresh shape of compress op[%s].",
                       compress_opdesc->GetName().c_str());
       return FAILED;
     }
@@ -1546,7 +1546,7 @@ Status OpCompiler::InsertCompressOp(const ge::NodePtr &node) const {
 
   // 8. add compress node between conv compress and weight, then link anchor for conv and compress
   if (AddCompressNodeAndCopyWeight(node, compress_opdesc) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Fail to insert compress node before node[%s, %s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][InsrtCmprsOp] Failed to insert compression node before node [%s, %s].",
                     conv_desc->GetName().c_str(), conv_desc->GetType().c_str());
     return FAILED;
   }
@@ -1579,19 +1579,19 @@ bool OpCompiler::HasInsertCompressOp(const ge::NodePtr &conv_node) const {
 Status OpCompiler::UpdateCompressIndexShape(const ge::OpDescPtr &conv_desc,
                                             const std::vector<int64_t> &compress_param_vec) const {
   if (compress_param_vec.size() <= COMPRESS_PARAMETER_INFOSIZE_INDEX) {
-    FE_LOGE("The compress params size[%zu] of conv node[%s, %s] is less than 2.", compress_param_vec.size(),
+    FE_LOGE("The compress params size [%zu] of the conv node [%s, %s] is less than 2.", compress_param_vec.size(),
             conv_desc->GetName().c_str(), conv_desc->GetType().c_str());
     return FAILED;
   }
   std::vector<int64_t> compress_index_desc_dims = {compress_param_vec[COMPRESS_PARAMETER_INFOSIZE_INDEX]};
   ge::GeTensorDescPtr index_tensor_desc_ptr = conv_desc->MutableInputDesc(TENSOR_INDEX_COMPRESS_INDEX);
   if (index_tensor_desc_ptr == nullptr) {
-    FE_LOGE("The compress index input of conv node[%s, %s] is null.",
+    FE_LOGE("The compress index input for the conv node [%s, %s] is null.",
             conv_desc->GetName().c_str(), conv_desc->GetType().c_str());
     return FAILED;
   }
   if (index_tensor_desc_ptr->MutableShape().GetDims() == compress_index_desc_dims) {
-    FE_LOGE("The shape of compress index of conv node[%s, %s] has already been updated.",
+    FE_LOGE("The shape of the compressed index for the convolution node [%s, %s] has already been updated.",
             conv_desc->GetName().c_str(), conv_desc->GetType().c_str());
     return FAILED;
   }
@@ -1678,11 +1678,11 @@ void OpCompiler::GetNodesNeedRePrcmpl(const Vistor<ge::NodePtr> &all_nodes,
         need_re_compile_scope_id.emplace(scope_id);
         /* fusion nodes will be emplaced into nodes_be_compiled in the following step.
          * Here only count all possible scope-ids. */
-        FE_LOGD("Node %s need re-precompile and compile. We need to find all nodes with its scope id %ld.",
+        FE_LOGD("Node [%s] needs re-precompile and compile. We need to find all nodes within its scope ID [%ld].",
                 node->GetName().c_str(), scope_id);
       } else {
         nodes_be_compiled.emplace_back(node);
-        FE_LOGD("Single Node %s need re-precompile and compile.", node->GetName().c_str());
+        FE_LOGD("Single Node %s requires re-precompilation and compilation.", node->GetName().c_str());
       }
     }
   }
@@ -1728,7 +1728,7 @@ Status OpCompiler::ReCompileL1FusionFailedNodes(const ge::ComputeGraph &graph, C
   if (compile_info.l1_fusion_failed_nodes.empty()) {
     return SUCCESS;
   }
-  FE_LOGI("Compile l1 fusion nodes not success, try to do ub fusion compile for l1 fusion not success nodes.");
+  FE_LOGI("L1 fusion node compilation unsuccessful, attempting UB fusion compile for l1 fusion failed nodes.");
   compile_info.fusion_nodes_map.clear();
   if (GetScopeNodeMap(graph, compile_info.l1_fusion_failed_nodes, compile_info.fusion_nodes_map) != SUCCESS) {
     REPORT_FE_ERROR("[SubGraphOpt][Compile][Lx] Failed to get scope map for l1 fusion failed nodes of graph[%s].",
@@ -1737,7 +1737,7 @@ Status OpCompiler::ReCompileL1FusionFailedNodes(const ge::ComputeGraph &graph, C
   }
 
   if (CompileOpOnly(compile_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][Lx] Failed to compile l1 fusion failed nodes of graph[%s].",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][Lx] Failed to compile L1 fusion nodes that previously failed in graph [%s].",
                     graph.GetName().c_str());
     return FAILED;
   }

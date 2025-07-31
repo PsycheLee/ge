@@ -21,7 +21,7 @@ namespace fe {
 Status L2FusionParser::GetDataDependentCountMap(const ge::ComputeGraph &graph,
                                                 std::map<uint64_t, size_t> &data_dependent_count_map) {
   for (const ge::NodePtr &node : graph.GetDirectNode()) {
-    FE_LOGD("Node [%s, %s].", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Node [%s, %s]", node->GetName().c_str(), node->GetType().c_str());
     // jump over CONSTANT and other non-valid node
     if (L2FusionComm::IsNonValidOp(node)) {
       continue;
@@ -29,7 +29,7 @@ Status L2FusionParser::GetDataDependentCountMap(const ge::ComputeGraph &graph,
     int64_t node_id = node->GetOpDesc()->GetId();
     for (auto out_anchor : node->GetAllOutDataAnchors()) {
       FE_CHECK(out_anchor == nullptr,
-               REPORT_FE_ERROR("[StreamOpt][L2Opt][GetDataDepdCountMap] node %s out anchor is null",
+               REPORT_FE_ERROR("[StreamOpt][L2Opt][GetDataDepdCountMap] Node %s out anchor is null.",
                node->GetName().c_str()), return FAILED);
       size_t peer_anchor_num = out_anchor->GetPeerAnchors().size();
       if (peer_anchor_num == 0) {
@@ -45,7 +45,7 @@ Status L2FusionParser::GetDataDependentCountMap(const ge::ComputeGraph &graph,
       uint64_t tmp_id = DATA_OVERALL_ID(static_cast<uint64_t>(node_id), OUTPUT_DATA,
                                         static_cast<uint32_t>(out_anchor->GetIdx()));
       if (data_dependent_count_map.find(tmp_id) != data_dependent_count_map.end()) {
-        FE_LOGD("There is already output tensors, node %s, index %d", node->GetName().c_str(), out_anchor->GetIdx());
+        FE_LOGD("There are already output tensors for node %s, index %d.", node->GetName().c_str(), out_anchor->GetIdx());
       }
       data_dependent_count_map[tmp_id] = peer_anchor_num;
       FE_LOGD("node %s: node_id %ld, out_anchor_index %d; id is %lu, peer_anchor_num is %zu.",
@@ -81,7 +81,7 @@ Status L2FusionParser::GetDataFromGraph(const ge::ComputeGraph &graph,
     OpL2DataInfo op_l2_data;
     op_l2_data.node_id = node->GetOpDesc()->GetId();
     op_l2_data.node_name = node->GetName();
-    FE_LOGD("Begin to generate l2 data info for node[%s, %s].", node->GetName().c_str(), node->GetType().c_str());
+    FE_LOGD("Begin generating L2 data info for node [%s, %s].", node->GetName().c_str(), node->GetType().c_str());
     FE_CHECK(GetDataFromNode(node, refer_tensor_index_map, op_l2_data, end_node_vec) != SUCCESS,
              REPORT_FE_ERROR("[StreamOpt][L2Opt][GetDataFromGph] GetDataFromNode failed!"), return FAILED);
     op_l2_data_vec.push_back(op_l2_data);
@@ -105,7 +105,7 @@ Status L2FusionParser::GetDataFromNode(const ge::NodePtr &node, const OpReferTen
     return SUCCESS;
   }
   FE_CHECK(GetOutputDataFromNode(node, refer_tensor_index_map, (op_l2_data.output)) != SUCCESS,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][GetDataFromGph] GetOutputDataFromNode failed!"),
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][GetDataFromGph] Failed to get output data from node!"),
            return FAILED);
   return SUCCESS;
 }
@@ -121,7 +121,7 @@ Status L2FusionParser::GetInputDataFromNode(const ge::NodePtr &node, TensorL2Dat
   size_t input_size = opdef->GetAllInputsSize();
   for (size_t i = 0; i < input_size; ++i) {
     if (L2FusionComm::IsConstInput(node, i)) {
-      FE_LOGD("Peer out node of node[%s]'s input[%zu] is const node, do not processed.", node->GetName().c_str(), i);
+      FE_LOGD("Peer output node of node[%s]'s input[%zu] is a constant node, thus not processed.", node->GetName().c_str(), i);
       continue;
     }
     ge::InDataAnchorPtr in_anchor = node->GetInDataAnchor(i);
@@ -136,11 +136,11 @@ Status L2FusionParser::GetInputDataFromNode(const ge::NodePtr &node, TensorL2Dat
     const ge::GeTensorDesc tensor_desc = opdef->GetInputDesc(i);
     TensorL2DataInfo l2_data;
     l2_data.id = GetDataUnitDataId(node, i, INPUT_DATA, tensor_desc);
-    FE_LOGD("Data id of node[%s, %s]'s input[%zu] is [%lu].", node->GetName().c_str(), node->GetType().c_str(),
+    FE_LOGD("Data ID of node [%s, %s]'s input [%zu] is [%lu].", node->GetName().c_str(), node->GetType().c_str(),
             i, l2_data.id);
     l2_data.ddr_addr = (op_input_offset.size() > i) ? op_input_offset[i] : 0;
     FE_CHECK(L2FusionComm::GetGraphDataSize(node, i, INPUT_DATA, l2_data.data_size) != SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetInDataFromInNd] GetGraphDataSize failed!"), return FAILED);
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetInDataFromInNd] Failed to get graph data size!"), return FAILED);
     l2_data.occupy_data_ids.clear();
     input_tensor_l2_map.insert(TensorL2DataPair(l2_data.id, l2_data));
   }
@@ -159,18 +159,18 @@ Status L2FusionParser::GetOutputDataFromNode(const ge::NodePtr &node,
   for (size_t i = 0; i < output_size; ++i) {
     auto output_desc = op_desc_ptr->GetOutputDesc(i);
     if (NoNeedAllocOutput(output_desc)) {
-      FE_LOGI("Node[type=%s,name=%s]: does not alloc l2 for the output %s.", op_desc_ptr->GetType().c_str(),
+      FE_LOGI("Node[type=%s, name=%s]: does not allocate L2 for the output %s.", op_desc_ptr->GetType().c_str(),
               op_desc_ptr->GetName().c_str(), op_desc_ptr->GetOutputNameByIndex(i).c_str());
       continue;
     }
 
     TensorL2DataInfo l2_data;
     l2_data.id = GetDataUnitDataId(node, i, OUTPUT_DATA, output_desc);
-    FE_LOGD("Data id of node[%s, %s]'s output[%zu] is [%lu].", node->GetName().c_str(), node->GetType().c_str(),
+    FE_LOGD("Data ID of node [%s, %s]'s output [%zu] is [%lu].", node->GetName().c_str(), node->GetType().c_str(),
             i, l2_data.id);
     l2_data.ddr_addr = (output_offset.size() > i) ? output_offset[i] : 0;  // hyz,output
     FE_CHECK(L2FusionComm::GetGraphDataSize(node, i, OUTPUT_DATA, l2_data.data_size) != SUCCESS,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetOutDataFromInNd] GetGraphDataSize failed!"), return FAILED);
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][GetOutDataFromInNd] GetGraphDataSize operation failed!"), return FAILED);
     l2_data.occupy_data_ids.clear();
     l2_data.refer_data_id = 0;
     OpReferTensorIndexMap::const_iterator iter = refer_tensor_index_map.find(l2_data.id);
@@ -220,14 +220,14 @@ void L2FusionParser::ClearReferTensorData(const ge::InDataAnchorPtr &in_data_anc
 
 void L2FusionParser::ClearReferDataInfo(const ge::NodePtr &node, const OpReferTensorIndexMap &refer_tensor_index_map,
                                         std::vector<OpL2DataInfo> &op_l2_data_vec) {
-  FE_LOGD("Begin to clean refer data for node[%s, %s].", node->GetName().c_str(), node->GetType().c_str());
+  FE_LOGD("Begin cleaning reference data for node [%s, %s].", node->GetName().c_str(), node->GetType().c_str());
   size_t output_size = node->GetOpDesc()->GetOutputsSize();
   for (size_t i = 0; i < output_size; ++i) {
     uint64_t data_id = DATA_OVERALL_ID(static_cast<uint64_t>(node->GetOpDesc()->GetId()), OUTPUT_DATA,
                                        static_cast<uint64_t>(i));
     OpReferTensorIndexMap::const_iterator iter = refer_tensor_index_map.find(data_id);
     if (iter != refer_tensor_index_map.end()) {
-      FE_LOGD("The reference of output[%zu] of node[%s, %s] is input[%u].",
+      FE_LOGD("The reference of output[%zu] from node[%s, %s] is input[%u].",
               i, node->GetName().c_str(), node->GetType().c_str(), iter->second);
       ge::InDataAnchorPtr in_data_anchor = node->GetInDataAnchor(static_cast<int32_t>(iter->second));
       ClearReferTensorData(in_data_anchor, refer_tensor_index_map, op_l2_data_vec);
@@ -238,12 +238,12 @@ void L2FusionParser::ClearReferDataInfo(const ge::NodePtr &node, const OpReferTe
 bool L2FusionParser::IsNotSupportOp(const ge::NodePtr &node) {
   ge::OpDescPtr op_desc = node->GetOpDesc();
   if (CheckVirtualOp(op_desc)) {
-    FE_LOGD("Node %s is virtual node, don't alloc l2 buffer.", node->GetName().c_str());
+    FE_LOGD("Node %s is a virtual node; do not allocate l2 buffer.", node->GetName().c_str());
     return true;
   }
 
   if (HasAtomicNode(node)) {
-    FE_LOGD("Node %s has the atomic input node, don't alloc l2 buffer.", node->GetName().c_str());
+    FE_LOGD("Node %s has an atomic input node; do not allocate L2 buffer.", node->GetName().c_str());
     return true;
   }
   return false;
@@ -259,19 +259,19 @@ bool L2FusionParser::NoNeedAllocOpL2Info(const ge::NodePtr &node) {
 
 bool L2FusionParser::NoNeedAllocOutputs(const ge::NodePtr &node) {
   if (node->GetOutDataNodes().size() == 0) {
-    FE_LOGD("Node[%s] has no out data node, don't alloc l2 buffer for its outputs.", node->GetName().c_str());
+    FE_LOGD("Node [%s] has no output data nodes; skipping L2 buffer allocation for its outputs.", node->GetName().c_str());
     return true;
   }
   for (const auto &anchor : node->GetAllOutDataAnchors()) {
     if (anchor != nullptr) {
       for (const auto &dst_anchor : anchor->GetPeerInDataAnchors()) {
         FE_CHECK(dst_anchor == nullptr,
-                 REPORT_FE_ERROR("[StreamOpt][L2Opt][NoNeedAllocOut] node %s peer in anchor is null",
+                 REPORT_FE_ERROR("[StreamOpt][L2Opt][NoNeedAllocOut] Node %s peer in anchor is null.",
                  node->GetName().c_str()),
                  return FAILED);
         auto peer_node = dst_anchor->GetOwnerNode();
         if (peer_node->GetType() == OP_TYPE_END) {
-          FE_LOGD("Node %s is the last node, don't alloc l2 buffer for its outputs.", node->GetName().c_str());
+          FE_LOGD("Node %s is the final node; do not allocate L2 buffer for its outputs.", node->GetName().c_str());
           return true;
         }
       }
@@ -309,7 +309,7 @@ uint64_t L2FusionParser::GetDataUnitDataId(const ge::NodePtr &node, const size_t
   if (data_type == INPUT_DATA) {
     ge::InDataAnchorPtr in_anchor = node->GetInDataAnchor(static_cast<int32_t>(tensor_index));
     FE_CHECK(in_anchor == nullptr,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][NoNeedAllocOut] node %s in anchor is null", node->GetName().c_str()),
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][NoNeedAllocOut] Node %s in anchor is null.", node->GetName().c_str()),
              return FAILED);
     ge::OutDataAnchorPtr peer_out_anchor = in_anchor->GetPeerOutAnchor();
     if (peer_out_anchor != nullptr) {

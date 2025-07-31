@@ -49,7 +49,7 @@ Status RelinkControlEdges(ge::NodePtr conv_node, ge::NodePtr conv_compress_node)
            conv_node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
         if (ge::GraphUtils::AddEdge(out_ctrl_anchor_ptr, conv_compress_node->GetInControlAnchor()) !=
             ge::GRAPH_SUCCESS) {
-          REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Fail to add input control edge for node[%s].",
+          REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkCtrlEdge] Failed to add input control edge for node [%s].",
                           conv_compress_node->GetName().c_str());
           return FAILED;
         }
@@ -100,7 +100,7 @@ Status RelinkDataEdgesOfMergeNode(ge::NodePtr conv_node, ge::NodePtr conv_compre
   // link the output anchor of merge node
   for (const auto &peer_in_data_anchor : conv_out_peer_data_anchors) {
     if (ge::GraphUtils::AddEdge(merge_node->GetOutDataAnchor(0), peer_in_data_anchor) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Fail to add edge for output anchor of merge node[%s].",
+      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkDataEdge] Failed to add edge for the output anchor of merge node [%s].",
                       merge_node->GetName().c_str());
       return FAILED;
     }
@@ -124,7 +124,7 @@ const float kDefaultCompressRatioThreshold = 0.8f;
 vector<FusionPattern *> ConvWeightCompressFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern("ConvWeightCompressFusion");
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][DefPtn] Fail to new an object."),
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][DefPtn] Failed to create a new object."),
            return patterns);
 
   // conv2d / FC / MatMulV2
@@ -179,8 +179,8 @@ Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &ma
   // check all the node between conv and weight node can be fold
   if (!CheckWeightConstFoldNode(conv_node)) {
     FE_LOGD(
-        "There is some node between Node[%s, %s] and weight node "
-        "which can not be fold.",
+        "There is some node between Node[%s, %s] and the weight node "
+        "that cannot be folded.",
         conv_name.c_str(), conv_node->GetType().c_str());
     return NOT_CHANGED;
   }
@@ -198,7 +198,7 @@ Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &ma
   ge::OpDescUtilsEx::SetType(conv_compress_op_desc, iter->second);
 
   if (CreateConvCompressOpDesc(conv_op_desc, conv_compress_op_desc, compress_flag) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Fail to create compress type op of node[%s, %s].",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Failed to create compression type operation for node [%s, %s].",
                     conv_op_desc->GetName().c_str(), conv_op_desc->GetType().c_str());
     return FAILED;
   }
@@ -212,30 +212,30 @@ Status ConvWeightCompressFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &ma
   // add node to graph
   ge::NodePtr conv_compress_node = graph.AddNode(conv_compress_op_desc);
   FE_CHECK(conv_compress_node == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Fail to add op[%s, %s] to graph.",
+           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Failed to add op[%s, %s] to graph.",
                            conv_compress_op_desc->GetName().c_str(), conv_compress_op_desc->GetType().c_str()),
            return FAILED);
 
   // add host op
   ge::NodePtr host_node = CreateHostNode(conv_op_desc, graph, compress_flag);
   FE_CHECK(host_node == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Fail to add weight compress host node to graph."),
+           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Failed to add weight compress host node to graph."),
            return FAILED);
   // add switch op
   ge::NodePtr switch_node = CreateSwitchNode(conv_op_desc, graph);
-  FE_CHECK(switch_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion]Fail to add switch to graph."),
+  FE_CHECK(switch_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion]Failed to add switch to graph."),
            return FAILED);
   // add merge op
   ge::NodePtr merge_node = CreateMergeNode(conv_op_desc, graph);
-  FE_CHECK(merge_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion]Fail to add merge node to graph."),
+  FE_CHECK(merge_node == nullptr, REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion]Failed to add merge node to graph."),
            return FAILED);
 
   if (RelinkNodeEdges(conv_node, conv_compress_node, host_node, switch_node, merge_node) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Fail to link edges around node[%s, %s].",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][Fusion] Failed to link edges around node[%s, %s].",
                     conv_node->GetName().c_str(), conv_node->GetType().c_str());
     return FAILED;
   }
-  FE_LOGD("Finish converting to compress type of node[%s].", conv_compress_node->GetName().c_str());
+  FE_LOGD("Finished converting to compressed node type [%s].", conv_compress_node->GetName().c_str());
   return SUCCESS;
 }
 
@@ -248,25 +248,25 @@ Status ConvWeightCompressFusionPass::RelinkNodeEdges(ge::NodePtr conv_node, ge::
            return FAILED);
   ge::OutDataAnchorPtr conv_weight_output_anchor = conv_node->GetInDataAnchor(1)->GetPeerOutAnchor();
   if (ge::GraphUtils::RemoveEdge(conv_weight_output_anchor, conv_node->GetInDataAnchor(1)) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to remove edge of conv node[%s]'s 1st input anchor.",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to remove the first input anchors edge from the conv node [%s].",
                     conv_node->GetName().c_str());
     return FAILED;
   }
   // link the input of host node
   if (ge::GraphUtils::AddEdge(conv_weight_output_anchor, host_node->GetInDataAnchor(0)) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge for host node[%s]'s 1st indata anchor.",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge for the host node [%s]'s first indata anchor.",
                     host_node->GetName().c_str());
     return FAILED;
   }
 
   // link the input of switch node with weight and host node
   if (ge::GraphUtils::AddEdge(conv_weight_output_anchor, switch_node->GetInDataAnchor(0)) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge for switch node[%s]'s 1st indata anchor.",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge for switch node [%s]'s first indata anchor.",
                     switch_node->GetName().c_str());
     return FAILED;
   }
   if (ge::GraphUtils::AddEdge(host_node->GetOutDataAnchor(0), switch_node->GetInDataAnchor(1)) != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge between host node[%s] and switch node[%s]",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge between host node[%s] and switch node[%s]",
                     host_node->GetName().c_str(), switch_node->GetName().c_str());
     return FAILED;
   }
@@ -274,7 +274,7 @@ Status ConvWeightCompressFusionPass::RelinkNodeEdges(ge::NodePtr conv_node, ge::
   // link the output of switch node with two conv node
   if (ge::GraphUtils::AddEdge(switch_node->GetOutDataAnchor(0), conv_node->GetInDataAnchor(1)) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge between switch node[%s] and conv node[%s].",
+        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge between switch node [%s] and conv node [%s].",
         switch_node->GetName().c_str(), conv_node->GetName().c_str());
     return FAILED;
   }
@@ -282,7 +282,7 @@ Status ConvWeightCompressFusionPass::RelinkNodeEdges(ge::NodePtr conv_node, ge::
                               conv_compress_node->GetInDataAnchor(TENSOR_INDEX_FILTER_COMPRESS)) !=
       ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge between SwitchNode[%s] and ConvCompressNode[%s].",
+        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge between SwitchNode[%s] and ConvCompressNode[%s].",
         switch_node->GetName().c_str(), conv_compress_node->GetName().c_str());
     return FAILED;
   }
@@ -290,7 +290,7 @@ Status ConvWeightCompressFusionPass::RelinkNodeEdges(ge::NodePtr conv_node, ge::
   if (ge::GraphUtils::AddEdge(conv_node->GetInDataAnchor(0)->GetPeerOutAnchor(),
                               conv_compress_node->GetInDataAnchor(0)) != ge::GRAPH_SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Fail to add edge between SwitchNode[%s] and ConvCompressNode[%s].",
+        "[GraphOpt][ConvWgtCmpsFus][RelkNdEdge] Failed to add edge between SwitchNode[%s] and ConvCompressNode[%s].",
         switch_node->GetName().c_str(), conv_compress_node->GetName().c_str());
     return FAILED;
   }
@@ -326,7 +326,7 @@ Status ConvWeightCompressFusionPass::CreateConvCompressOpDesc(ge::OpDescPtr conv
   // remove all tensor desc except input
   for (uint32_t i = conv_compress_op_desc->GetAllInputsSize() - 1; i > 0; i--) {
     if (!ge::OpDescUtils::ClearInputDesc(conv_compress_op_desc, i)) {
-      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Fail to clear input[%u] of node[%s].", i,
+      REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Failed to clear input [%u] of node [%s].", i,
                       conv_compress_op_desc->GetName().c_str());
       return FAILED;
     }
@@ -336,7 +336,7 @@ Status ConvWeightCompressFusionPass::CreateConvCompressOpDesc(ge::OpDescPtr conv
   std::map<string, uint32_t> new_conv_desc_input_name;
   new_conv_desc_input_name.emplace(conv_op_desc->GetInputNameByIndex(0), 0);
   if (!conv_compress_op_desc->UpdateInputName(new_conv_desc_input_name)) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Fail to update the input name of node[%s].",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Failed to update the input name of node [%s].",
                     conv_compress_op_desc->GetName().c_str());
     return FAILED;
   }
@@ -367,7 +367,7 @@ Status ConvWeightCompressFusionPass::CreateConvCompressOpDesc(ge::OpDescPtr conv
   }
   // update input name mapping
   if (!conv_compress_op_desc->UpdateInputName(new_conv_desc_input_name)) {
-    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Fail to update the input name of node[%s].",
+    REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtConvCprsOpDesc] Failed to update the input name of node [%s].",
                     conv_compress_op_desc->GetName().c_str());
     return FAILED;
   }
@@ -386,13 +386,13 @@ Status ConvWeightCompressFusionPass::CreateConvCompressOpDesc(ge::OpDescPtr conv
   if (compress_flag == static_cast<uint8_t>(WEIGHCOMPRESSINNERFLAG::WEIGHT_COMPRESS_FLAG)) {
     // add _weight_compress
     if (!ge::AttrUtils::SetBool(conv_compress_op_desc, ATTR_NAME_WEIGHT_COMPRESS, true)) {
-      FE_LOGD("Set _weight_compress attr on node[%s] unsuccess.", conv_compress_op_desc->GetName().c_str());
+      FE_LOGD("Setting _weight_compress attribute on node [%s] was unsuccessful.", conv_compress_op_desc->GetName().c_str());
       return FAILED;
     }
     return SUCCESS;
   } else {
     if (!ge::AttrUtils::SetStr(conv_compress_op_desc, ATTR_NAME_COMPRESS_TYPE_FLAG, kWeightSparseFourToTwo)) {
-      FE_LOGD("Set alg attr on node[%s] unsuccess.", conv_compress_op_desc->GetName().c_str());
+      FE_LOGD("Setting alg attribute on node [%s] was unsuccessful.", conv_compress_op_desc->GetName().c_str());
       return FAILED;
     }
     ge::GeTensorDescPtr compress_weight_descptr = conv_compress_op_desc->MutableInputDesc(TENSOR_NAME_FILTER_COMPRESS);
@@ -413,7 +413,7 @@ ge::NodePtr ConvWeightCompressFusionPass::CreateHostNode(const ge::OpDescPtr &co
   ge::OpDescPtr host_op_desc = nullptr;
   FE_MAKE_SHARED(host_op_desc = std::make_shared<ge::OpDesc>(op_name, HOST_OP_TYPE), return nullptr);
   FE_CHECK(host_op_desc == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtHostNd] Fail to make shared of host op desc."),
+           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtHostNd] Failed to make shared of host op desc."),
            return nullptr);
   ge::GeTensorDesc tensor_desc = conv_op_desc->GetInputDesc(1);
 
@@ -438,7 +438,7 @@ ge::NodePtr ConvWeightCompressFusionPass::CreateHostNode(const ge::OpDescPtr &co
   host_op_desc->AddOutputDesc("iscompress", output_desc);
   if (compress_flag == static_cast<uint8_t>(WEIGHCOMPRESSINNERFLAG::FOUR_TO_TWO_FLAG)) {
    (void)ge::AttrUtils::SetStr(host_op_desc, ATTR_NAME_COMPRESS_TYPE_FLAG, kWeightSparseFourToTwo);
-   FE_LOGD("Success to set _compresss flag attr %d on node[%s].", compress_flag, host_op_desc->GetName().c_str());
+   FE_LOGD("Successfully set _compress flag attribute %d on node [%s].", compress_flag, host_op_desc->GetName().c_str());
   }
   ge::NodePtr host_node = graph.AddNode(host_op_desc);
   return host_node;
@@ -451,7 +451,7 @@ ge::NodePtr ConvWeightCompressFusionPass::CreateSwitchNode(const ge::OpDescPtr &
   ge::OpDescPtr switch_op_desc = nullptr;
   FE_MAKE_SHARED(switch_op_desc = std::make_shared<ge::OpDesc>(op_name, SWITCH_OP_TYPE), return nullptr);
   FE_CHECK(switch_op_desc == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtSwtNd] Fail to make shared of switch op desc."),
+           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtSwtNd] Failed to make shared of switch op desc."),
            return nullptr);
   switch_op_desc->AddInputDesc("data", conv_op_desc->GetInputDesc(1));
 
@@ -480,7 +480,7 @@ ge::NodePtr ConvWeightCompressFusionPass::CreateMergeNode(const ge::OpDescPtr &c
   ge::OpDescPtr merge_op_desc = nullptr;
   FE_MAKE_SHARED(merge_op_desc = std::make_shared<ge::OpDesc>(op_name, MERGE_OP_TYPE), return nullptr);
   FE_CHECK(merge_op_desc == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtMrgNd] Fail to make shared of host op desc."),
+           REPORT_FE_ERROR("[GraphOpt][ConvWgtCmpsFus][CrtMrgNd] Failed to create shared of host op descriptor."),
            return nullptr);
 
   merge_op_desc->AddInputDesc("x1", conv_op_desc->GetOutputDesc(0));

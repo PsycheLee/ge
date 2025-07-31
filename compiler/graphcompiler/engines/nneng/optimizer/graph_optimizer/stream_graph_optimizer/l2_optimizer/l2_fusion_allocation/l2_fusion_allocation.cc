@@ -51,9 +51,9 @@ Status L2FusionAllocation::AllocateData(const L2BufferInfo &l2_buffer_info,
   uint64_t page_size = l2_buffer_info.l2_buffer_size / l2_buffer_info.page_num;
   TensorL2AllocMap tensor_l2_alloc_map;  // all output l2 alloc info
   op_l2_alloc_map.clear();
-  FE_LOGD("AllocateData data size is %zu.", op_l2_data_vec.size());
+  FE_LOGD("AllocateData data size is %zu bytes.", op_l2_data_vec.size());
   for (const OpL2DataInfo &op_l2_data : op_l2_data_vec) {
-    FE_LOGD("Begin to alloc l2 info for node %s.", op_l2_data.node_name.c_str());
+    FE_LOGD("Begin allocation of L2 info for node %s.", op_l2_data.node_name.c_str());
     int32_t page_num_left = static_cast<int32_t>(l2_buffer_info.page_num);
     int32_t data_numleft = static_cast<int32_t>(l2_buffer_info.max_data_num);
     const TensorL2DataMap &input_data_map = op_l2_data.input;
@@ -76,12 +76,12 @@ Status L2FusionAllocation::AllocateData(const L2BufferInfo &l2_buffer_info,
     data_numleft = data_numleft - static_cast<int32_t>(tensor_l2_alloc_map.size());
     FE_CHECK(AllocateOutputData(page_size, l2_buffer_info.page_num, output_data_map, data_in_l2_id, data_numleft,
                                 page_num_left, tensor_l2_alloc_map, op_alloc_info.output) != SUCCESS,
-             FE_LOGW("Allocate OutputData not success!"), return FAILED);
+             FE_LOGW("OutputData allocation failed!"), return FAILED);
 
     op_l2_alloc_map.insert(std::pair<string, OpL2AllocInfo>(op_alloc_info.node_name, op_alloc_info));
 
     /* update max page num info */
-    FE_LOGD("After Alloc page_num_left value is %d, max_page_num is %lu, l2.page_num %lu.",
+    FE_LOGD("After allocation, the page_num_left value is %d, max_page_num is %lu, and l2.page_num is %lu.",
             page_num_left, max_page_num, l2_buffer_info.page_num);
     if (l2_buffer_info.page_num - page_num_left > max_page_num) {
       max_page_num = l2_buffer_info.page_num - page_num_left;
@@ -96,7 +96,7 @@ void L2FusionAllocation::EraseStandingDataAllocCountMapZero(const std::map<uint6
     const auto iter = count_map.find(it->first);
     if(iter != count_map.cend()) {
       if(iter->second == 0) {
-        FE_LOGD("countMap[%lu] is 0, need to erase it.", it->first);
+        FE_LOGD("countMap[%lu] is 0; need to remove it.", it->first);
         it = tensor_l2_alloc_map.erase(it);
         continue;
       }
@@ -112,10 +112,10 @@ Status L2FusionAllocation::AllocateStandingData(const int64_t &page_size, const 
                                                 const TensorL2DataMap &output_data_map,
                                                 TensorL2AllocMap &tensor_l2_alloc_map, uint32_t &data_in_l2_id,
                                                 int32_t &page_num_left) {
-  FE_LOGD("The size of all tensor l2 alloc info is %zu.", tensor_l2_alloc_map.size());
+  FE_LOGD("The size of all tensor L2 allocation information is %zu bytes.", tensor_l2_alloc_map.size());
   EraseStandingDataAllocCountMapZero(count_map, tensor_l2_alloc_map);
   Status ret = UpdateStandingDataSizeWithOutputSet(page_size, output_data_map, tensor_l2_alloc_map, page_num_left);
-  FE_CHECK(ret != SUCCESS, FE_LOGD("UpdateStandingDataSizeWithOutputSet directly return."), return ret);
+  FE_CHECK(ret != SUCCESS, FE_LOGD("UpdateStandingDataSizeWithOutputSet directly returns."), return ret);
   uint8_t cur_page_offset_base = 0;
   for (TensorL2AllocMap::iterator it = tensor_l2_alloc_map.begin(); it != tensor_l2_alloc_map.end(); ++it) {
     TensorL2AllocInfo &cur_l2_data = it->second;
@@ -134,7 +134,7 @@ Status L2FusionAllocation::AllocateStandingData(const int64_t &page_size, const 
   for (auto it = tensor_l2_alloc_map.cbegin(); it != tensor_l2_alloc_map.cend(); ++it) {
     page_num_left -= it->second.l2PageNum;
     FE_CHECK((page_num_left < 0),
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocStandData] Left page number %d, less than zero.", page_num_left),
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocStandData] Left page number %d is less than zero.", page_num_left),
              return FAILED);
   }
   return SUCCESS;
@@ -180,18 +180,18 @@ Status L2FusionAllocation::AllocateInputData(const TensorL2AllocMap &tensor_l2_a
   for (auto it = input_data_map.cbegin(); it != input_data_map.cend(); ++it) {
     auto count_iter = count_map.find(it->first);
     if (count_iter == count_map.end()) {
-      FE_LOGD("Input id[%lu] can not be find in count map.", it->first);
+      FE_LOGD("Input id [%lu] cannot be found in count map.", it->first);
       continue;
     }
 
     FE_CHECK(count_iter->second <= 0,
-             REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocInData] Count map value %zu is zero, id is %zu.",
+             REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocInData] Count map value %zu is zero, with id %zu.",
                              count_iter->second, it->first),
              return FAILED);
     count_iter->second--;
 
     TensorL2AllocMap::const_iterator alloc_iter = tensor_l2_alloc_map.find(it->first);
-    FE_LOGD("The size of tensor l2 alloc info is %zu.", tensor_l2_alloc_map.size());
+    FE_LOGD("The size of the tensor l2 alloc info is %zu.", tensor_l2_alloc_map.size());
     if (alloc_iter != tensor_l2_alloc_map.end()) {
       input_alloc_map.insert(TensorL2AllocPair(it->first, alloc_iter->second));
     }
@@ -209,7 +209,7 @@ Status L2FusionAllocation::InitDataAlloc(const TensorL2DataInfo &l2_data, const 
   tensor_alloc_info.pre_L2_page_offset_base = -1;
   if ((static_cast<int64_t>(max_page_num) - static_cast<int64_t>(page_num_left) < 0) ||
       (static_cast<int64_t>(max_page_num) - static_cast<int64_t>(page_num_left) > UINT8_MAX)) {
-    REPORT_FE_ERROR("[StreamOpt][L2Opt][InitDataAlloc] Fail to init l2 alloc info, max_page_num %u, page_num_left %d.",
+    REPORT_FE_ERROR("[StreamOpt][L2Opt][InitDataAlloc] Failed to initialize L2 allocation information, max_page_num: %u, page_num_left: %d.",
                     max_page_num, page_num_left);
     return FAILED;
   }
@@ -238,16 +238,16 @@ Status L2FusionAllocation::AllocateOutputData(const int64_t &page_size, const ui
   // error checking
   FE_CHECK(page_size == 0, REPORT_FE_ERROR("[StreamOpt][L2Opt][AllocOutData] Page size is zero."), return FAILED);
   for (auto it = output_data_map.cbegin(); it != output_data_map.cend(); ++it) {
-    FE_LOGD("Begin to alloc l2 info for output data id[%lu].", it->first);
+    FE_LOGD("Begin to allocate L2 info for output data with ID [%lu].", it->first);
     if (it->second.refer_data_id > 0) {
-      FE_LOGD("The reference data id of this output id[%lu] is [%lu]. Reference l2 alloc info will be used.",
+      FE_LOGD("The reference data ID for output ID [%lu] is [%lu]. The reference L2 allocation information will be utilized.",
               it->first, it->second.refer_data_id);
       TensorL2AllocMap::const_iterator iter = tensor_l2_alloc_map.find(it->second.refer_data_id);
       if (iter != tensor_l2_alloc_map.cend()) {
         output_alloc_map.insert(TensorL2AllocPair(it->first, iter->second));
         tensor_l2_alloc_map.insert(TensorL2AllocPair(it->first, iter->second));
       } else {
-        FE_LOGD("The l2 alloc info of reference data id[%lu] is not found.", it->second.refer_data_id);
+        FE_LOGD("The L2 allocation information for reference data ID [%lu] was not found.", it->second.refer_data_id);
       }
       // if the l2 of refer data id is not alloced, the l2 of current of this output will also not be alloced.
       continue;
@@ -259,7 +259,7 @@ Status L2FusionAllocation::AllocateOutputData(const int64_t &page_size, const ui
       FE_LOGD("page is %d, page_size is %ld, page_num_left is %d.", page, page_size, page_num_left);
       // the data num and page num both has left space
       bool is_has_left_space = (data_num_left > 0) && (page <= page_num_left);
-      FE_LOGD("isHasLeftSpace is %d", is_has_left_space);
+      FE_LOGD("is_has_left_space is %d", is_has_left_space);
       if (is_has_left_space) {
         TensorL2AllocInfo tensor_l2_alloc_info;
         FE_CHECK(InitDataAlloc(it->second, 1, page, max_page_num, page_num_left, page_size,
@@ -272,11 +272,11 @@ Status L2FusionAllocation::AllocateOutputData(const int64_t &page_size, const ui
         data_num_left--;
       }
     } else {
-      FE_LOGD("standingAlloc id is %lu. it id is %lu.", alloc_iter->first, it->first);
+      FE_LOGD("StandingAlloc ID is %lu. Its ID is %lu.", alloc_iter->first, it->first);
       // the output is already allocted
       // converge data, make sure standing space is enough for output data
       FE_CHECK(alloc_iter->second.data.data_size < it->second.data_size,
-               FE_LOGW("Standing data size %ld, less than output size %ld.", alloc_iter->second.data.data_size,
+               FE_LOGW("Standing data size %ld is less than output size %ld.", alloc_iter->second.data.data_size,
                        it->second.data_size),
                return FAILED);
       output_alloc_map.insert(TensorL2AllocPair(it->first, alloc_iter->second));
@@ -290,7 +290,7 @@ Status L2FusionAllocation::UpdateStandingDataSizeWithOutputSet(const int64_t &pa
                                                                TensorL2AllocMap &tensor_l2_alloc_map,
                                                                int32_t page_num_left) {
   FE_CHECK(page_size == 0,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdStandDataSize] pageSize is zero."), return FAILED);
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdStandDataSize] The pageSize is set to zero."), return FAILED);
   for (TensorL2AllocMap::iterator it = tensor_l2_alloc_map.begin(); it != tensor_l2_alloc_map.end(); ++it) {
     TensorL2DataMap::const_iterator data_iterator = output_data_map.find(it->first);
     // output batch

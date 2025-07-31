@@ -25,7 +25,7 @@ vector<FusionPattern *> NodeOptimizePassBase::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern(GetPatternName());
   FE_CHECK(pattern == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][NdOpti][DefPtn] new an object failed."), return patterns);
+           REPORT_FE_ERROR("[GraphOpt][NdOpti][DefPtn] Failed to create a new object."), return patterns);
   vector<string> node_types = GetNodeTypes();
   pattern->AddOpDesc(GetPatternName(), node_types).SetOutput(GetPatternName());
   patterns.push_back(pattern);
@@ -60,11 +60,11 @@ Status NodeOptimizePassBase::InsertNode(const ge::OutDataAnchorPtr &src, const g
   FE_CHECK_NOTNULL(dst_node);
 
   if (new_node->GetOpDesc()->UpdateInputDesc(0, src_node->GetOpDesc()->GetOutputDesc(src->GetIdx())) != SUCCESS) {
-    FE_LOGI("%s update input_desc not success.", new_node->GetName().c_str());
+    FE_LOGI("%s update of input_desc was unsuccessful.", new_node->GetName().c_str());
     return FAILED;
   }
   if (new_node->GetOpDesc()->UpdateOutputDesc(0, dst_node->GetOpDesc()->GetInputDesc(dst->GetIdx())) != SUCCESS) {
-    FE_LOGI("%s update output_desc not success.", new_node->GetName().c_str());
+    FE_LOGI("%s update of output_desc was unsuccessful.", new_node->GetName().c_str());
     return FAILED;
   }
   if (new_node->GetType() == QUANT) {
@@ -72,17 +72,17 @@ Status NodeOptimizePassBase::InsertNode(const ge::OutDataAnchorPtr &src, const g
     new_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginDataType(quant_data_type);
   }
   if (ge::GraphUtils::RemoveEdge(src, dst) != SUCCESS) {
-    FE_LOGI("Remove %s input0 edge unsuccess.", dst_node->GetName().c_str());
+    FE_LOGI("Remove %s input0 edge unsuccessful.", dst_node->GetName().c_str());
     return FAILED;
   }
   if (ge::GraphUtils::AddEdge(src, new_node->GetInDataAnchor(0)) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s and node %s failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Adding edge between node %s and node %s failed.",
                     src_node->GetName().c_str(), new_node->GetName().c_str());
     return FAILED;
   }
 
   if (ge::GraphUtils::AddEdge(new_node->GetOutDataAnchor(0), dst) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Add edge between node %s and node %s failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][InsNd] Adding edge between node %s and node %s failed.",
                     new_node->GetName().c_str(), dst_node->GetName().c_str());
     return FAILED;
   }
@@ -98,12 +98,12 @@ Status NodeOptimizePassBase::CreateStridedRead(ge::NodePtr next_node,
   ge::GeTensorDesc input_desc;
   ge::GeTensorDesc output_desc;
   if (strided_read_opdesc->AddInputDesc("x", input_desc) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdRead] %s add input_desc failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdRead] Failed to add input_desc for %s.",
                     strided_read_opdesc->GetName().c_str());
     return FAILED;
   }
   if (strided_read_opdesc->AddOutputDesc("y", output_desc) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdRead] %s add output_desc failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdRead] Failed to add output_desc: %s.",
                     strided_read_opdesc->GetName().c_str());
     return FAILED;
   }
@@ -120,18 +120,18 @@ Status NodeOptimizePassBase::CreateStridedWrite(ge::NodePtr prev_node,
   std::vector<std::string> datadump_origin_op_names;
   if (!ge::AttrUtils::SetListStr(strided_write_opdesc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
                                  datadump_origin_op_names)) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] Set _datadump_original_op_names attr failed.");
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] Failed to set the _datadump_original_op_names attribute.");
     return FAILED;
   }
   ge::GeTensorDesc input_desc;
   ge::GeTensorDesc output_desc;
   if (strided_write_opdesc->AddInputDesc("x", input_desc) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] %s add input_desc failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] Failed to add input_desc: %s.",
                     strided_write_opdesc->GetName().c_str());
     return FAILED;
   }
   if (strided_write_opdesc->AddOutputDesc("y", output_desc) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] %s add output_desc failed.",
+    REPORT_FE_ERROR("[GraphOpt][NdOpti][CrtStrdWrt] Failed to add output_desc: %s.",
                     strided_write_opdesc->GetName().c_str());
     return FAILED;
   }
@@ -165,11 +165,11 @@ Status NodeOptimizePassBase::JudgeOp(ge::NodePtr node) const {
   FE_CHECK_NOTNULL(dst_node);
 
   if (node->GetOpDesc()->UpdateInputDesc(0, src_node->GetOpDesc()->GetOutputDesc(src->GetIdx())) != SUCCESS) {
-    FE_LOGI("%s update input_desc not success.", node->GetName().c_str());
+    FE_LOGI("%s update of input_desc was unsuccessful.", node->GetName().c_str());
     return FAILED;
   }
   if (node->GetOpDesc()->UpdateOutputDesc(0, dst_node->GetOpDesc()->GetInputDesc(dst->GetIdx())) != SUCCESS) {
-    FE_LOGI("%s update output_desc not success.", node->GetName().c_str());
+    FE_LOGI("%s update of output_desc was unsuccessful.", node->GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
