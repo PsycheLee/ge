@@ -43,7 +43,7 @@ class ConcatApiCall final : public ApiCall {
     std::vector<ge::Expression> dst_offsets;
     std::vector<uint32_t> src_strides;
     std::vector<uint32_t> src_buffer_offsets;
-    std::vector<uint32_t> is_padded;
+    std::vector<bool> is_padded;
     std::vector<uint32_t> second_last_dim_strides;
     std::vector<uint32_t> gather_mask_dim_sizes;
     ge::Expression total_rows_expr;
@@ -69,7 +69,7 @@ class ConcatApiCall final : public ApiCall {
                             std::stringstream &ss);
   Status CalcTiling(size_t concat_dim,
                     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                    ConcatTiling &concat_tiling) const;
+                    ConcatTiling &tiling) const;
   static Status InitializeTiling(size_t concat_dim,
                                  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                                  const Tensor &y,

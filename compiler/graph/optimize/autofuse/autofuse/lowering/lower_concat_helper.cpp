@@ -114,7 +114,7 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
     }
   }
   size_t num_aligned = 0;
-  for (const auto &in_anchor : concat_asc_backend_node_->GetAllInDataAnchors()) {
+  for (const auto in_anchor : concat_asc_backend_node_->GetAllInDataAnchorsPtr()) {
     if (in_anchor != nullptr) {
       GE_ASSERT_TRUE(static_cast<size_t>(in_anchor->GetIdx()) < input_shapes_.size());
       auto &input_shape = input_shapes_[in_anchor->GetIdx()];
@@ -129,7 +129,7 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       GE_CHK_BOOL_RET_SPECIAL_STATUS(dim_size_val < 0, ge::SUCCESS,
                                      "input[%zu] contains %ld dim", in_anchor->GetIdx(), dim_size_val);
       GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor());
-      const auto &peer_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+      const auto peer_node = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
       GE_ASSERT_NOTNULL(peer_node);
       GELOGI("input[%d] connected to %s(%s)", in_anchor->GetIdx(), peer_node->GetNamePtr(), peer_node->GetTypePtr());
       if (peer_node->GetType() == kAscBackendType) {
