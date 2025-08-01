@@ -117,4 +117,5 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
 }
 
 REGISTER_API_CALL_INFO(Pow, PowApiCall, Pow);
+static ApiCallRegister<PowApiCall> register_pow_api_call("PowApiCall");
 }  // namespace codegen

@@ -99,4 +99,6 @@ REGISTER_API_CALL_INFO(LogicalOr, BinaryTmpApiCall, LogicalOr);
 REGISTER_API_CALL_INFO(LogicalAnd, BinaryTmpApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(BitwiseAnd, BinaryTmpApiCall, BitwiseAndExtend);
 REGISTER_API_CALL_INFO(FloorDiv, BinaryTmpApiCall, FloorDivExtend);
+static ApiCallRegister<BinaryTmpApiCall> register_binary_tmp_api_call("BinaryTmpApiCall");
+
 }  // namespace codegen

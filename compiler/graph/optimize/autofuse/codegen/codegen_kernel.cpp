@@ -4492,6 +4492,7 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   }
   return ge::SUCCESS;
 }
+static ApiCallRegister<ApiCall> register_api_call("ApiCall");
 
 REGISTER_API_CALL_INFO(Data, ApiCall, Data);
 REGISTER_API_CALL_INFO(Scalar, ApiCall, Scalar);

@@ -77,4 +77,5 @@ Status RsqrtApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 }
 
 REGISTER_API_CALL_INFO(Rsqrt, RsqrtApiCall, RsqrtExtend);
+static ApiCallRegister<RsqrtApiCall> register_rsqrt_api_call("RsqrtApiCall");
 }  // namespace codegen

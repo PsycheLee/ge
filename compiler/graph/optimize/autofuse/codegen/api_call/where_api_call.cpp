@@ -436,4 +436,5 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 
 REGISTER_API_CALL_INFO(Where, WhereApiCall, Where);
 REGISTER_API_CALL_INFO(Select, WhereApiCall, Select);
+static ApiCallRegister<WhereApiCall> register_where_api_call("WhereApiCall");
 }

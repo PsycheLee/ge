@@ -115,4 +115,5 @@ Status StoreApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 }
 
 REGISTER_API_CALL_INFO(Store, StoreApiCall, Store);
+static ApiCallRegister<StoreApiCall> register_store_api_call("StoreApiCall");
 }  // namespace codegen

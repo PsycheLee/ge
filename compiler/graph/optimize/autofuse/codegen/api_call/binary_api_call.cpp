@@ -209,4 +209,5 @@ REGISTER_API_CALL_INFO(Mul, BinaryApicall, Mul);
 REGISTER_API_CALL_INFO(TrueDiv, BinaryApicall, Div);
 REGISTER_API_CALL_INFO(Minimum, BinaryApicall, AscendC::Min);
 REGISTER_API_CALL_INFO(Maximum, BinaryApicall, AscendC::Max);
+static ApiCallRegister<BinaryApicall> register_binary_api_call("BinaryApicall");
 }  // namespace codegen

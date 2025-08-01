@@ -77,4 +77,5 @@ Status LogicalNotApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::
 }
 
 REGISTER_API_CALL_INFO(LogicalNot, LogicalNotApiCall, LogicalNot);
+static ApiCallRegister<LogicalNotApiCall> register_logical_not_api_call("LogicalNotApiCall");
 }  // namespace codegen

@@ -432,4 +432,5 @@ void ConcatApiCall::GenSrcTensors(const std::vector<std::reference_wrapper<const
 }
 
 REGISTER_API_CALL_INFO(Concat, ConcatApiCall, Concat);
+static ApiCallRegister<ConcatApiCall> register_concat_api_call("ConcatApiCall");
 }  // namespace codegen

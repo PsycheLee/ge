@@ -307,4 +307,6 @@ REGISTER_API_CALL_INFO(Mean, ReduceApiCall, Mean);
 REGISTER_API_CALL_INFO(Prod, ReduceApiCall, Prod);
 REGISTER_API_CALL_INFO(Any, ReduceApiCall, Any);
 REGISTER_API_CALL_INFO(All, ReduceApiCall, All);
+static ApiCallRegister<ReduceApiCall> register_reduce_api_call("ReduceApiCall");
+
 }  // namespace codegen

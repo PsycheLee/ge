@@ -713,7 +713,7 @@ class TanhAscIrCodegenImpl : public AscIrCodegen {
 class GeluAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
   }
 
   virtual std::string GetApiCallName() const {

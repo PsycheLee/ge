@@ -274,4 +274,6 @@ Status GatherApiCall::ParseAttr(const ascir::NodeView &node) {
 }
 
 REGISTER_API_CALL_INFO(Gather, GatherApiCall, GatherExtend);
+static ApiCallRegister<GatherApiCall> register_gather_api_call("GatherApiCall");
+
 }  // namespace codegen

@@ -200,4 +200,5 @@ Status TransposeApiCall::ParseAttr(const ascir::NodeView &node) {
 }
 
 REGISTER_API_CALL_INFO(Transpose, TransposeApiCall, Transpose);
+static ApiCallRegister<TransposeApiCall> register_transpose_api_call("TransposeApiCall");
 }  // namespace codegen
