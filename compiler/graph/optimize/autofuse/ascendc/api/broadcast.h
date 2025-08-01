@@ -12,6 +12,11 @@
 
 #include "kernel_operator.h"
 
+constexpr uint32_t BRCB_ONE_SIZE_A = 8;
+constexpr uint32_t BRCB_HALF_MAX_REPEATE_TIMES_A = 254;
+constexpr uint32_t BRCB_FLOAT_MAX_REPEATE_TIMES_A = 255;
+constexpr uint32_t GATHER_MASK_PATTERN_A = 7;
+
 template <typename T>
 inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
                                          const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m,
@@ -94,10 +99,10 @@ inline __aicore__ void BroadcastMiddleDim(const LocalTensor<T> &dst, const Local
 template <typename T>
 __aicore__ inline void BrcbSrcToOneBlock(const LocalTensor<T> &src_local, const uint32_t first_dim,
                                          uint32_t one_blk_num, LocalTensor<T> &brcb_buf) {
-  const uint32_t brcb_rpt_times = (first_dim + BRCB_ONE_SIZE - 1) / BRCB_ONE_SIZE;
-  uint32_t brcb_max_rpt_times = BRCB_HALF_MAX_REPEATE_TIMES;
+  const uint32_t brcb_rpt_times = (first_dim + BRCB_ONE_SIZE_A - 1) / BRCB_ONE_SIZE_A;
+  uint32_t brcb_max_rpt_times = BRCB_HALF_MAX_REPEATE_TIMES_A;
   if constexpr (sizeof(T) == sizeof(float)) {
-    brcb_max_rpt_times = BRCB_FLOAT_MAX_REPEATE_TIMES;
+    brcb_max_rpt_times = BRCB_FLOAT_MAX_REPEATE_TIMES_A;
   }
   const uint32_t loop_cnt = brcb_rpt_times / brcb_max_rpt_times;
   const uint32_t tail_rpt = brcb_rpt_times % brcb_max_rpt_times;
@@ -105,8 +110,8 @@ __aicore__ inline void BrcbSrcToOneBlock(const LocalTensor<T> &src_local, const 
   uint32_t brcb_dst_offset = 0;
   for (uint32_t i = 0; i < loop_cnt; i++) {
     Brcb(brcb_buf[brcb_dst_offset], src_local[brcb_src_offset], brcb_max_rpt_times, {1, DEFAULT_REPEAT_STRIDE});
-    brcb_dst_offset += brcb_max_rpt_times * one_blk_num * BRCB_ONE_SIZE;
-    brcb_src_offset += brcb_max_rpt_times * BRCB_ONE_SIZE;
+    brcb_dst_offset += brcb_max_rpt_times * one_blk_num * BRCB_ONE_SIZE_A;
+    brcb_src_offset += brcb_max_rpt_times * BRCB_ONE_SIZE_A;
   }
   if (tail_rpt != 0) {
     Brcb(brcb_buf[brcb_dst_offset], src_local[brcb_src_offset], tail_rpt, {1, DEFAULT_REPEAT_STRIDE});
@@ -163,7 +168,7 @@ __aicore__ inline void TwoDimBroadCastLastDimNotAlign(const LocalTensor<T> &dst_
   AscendC::PipeBarrier<PIPE_V>();
   const GatherMaskParams gather_params = {1, (uint16_t)first_dim, (uint16_t)align_blk_num, 0};  // uint32 cast to uint16
   uint64_t rsvd_cnt = 0;
-  GatherMask(dst_local, copy_tmp_buffer, GATHER_MASK_PATTERN, true, block_count, gather_params, rsvd_cnt);
+  GatherMask(dst_local, copy_tmp_buffer, GATHER_MASK_PATTERN_A, true, block_count, gather_params, rsvd_cnt);
   SetMaskCount();
   AscendC::PipeBarrier<PIPE_V>();
 }
