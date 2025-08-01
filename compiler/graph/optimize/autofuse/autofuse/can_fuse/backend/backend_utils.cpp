@@ -535,6 +535,7 @@ std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims) {
     if ((dims[i] == Symbol(1)) || (dims[i] == Symbol(0))) {
       strides[i] = Symbol(0);  // 保证dim size为0或1时，stride必定为0，简化stride判定规则，
     }
+    strides[i] = strides[i].Simplify();
   }
   return strides;
 }

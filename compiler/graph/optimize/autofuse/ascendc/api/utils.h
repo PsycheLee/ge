@@ -28,6 +28,10 @@ constexpr inline __aicore__ unsigned int Ceiling(unsigned int num) {
   return num;
 }
 
+constexpr inline __aicore__ int64_t Ceiling(int64_t num) {
+  return num;
+}
+
 constexpr inline __aicore__ unsigned int Ceiling(int num) {
   return num;
 }
