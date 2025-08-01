@@ -8285,6 +8285,13 @@
                     "isRef":false
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "attrsMapDesc":[
                 {
                     "srcFieldName":"",
@@ -9836,6 +9843,13 @@
                     "parserExpress":"input_1"
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "inputRefMapDesc":[
                 {
                     "srcInOutputName":"var",
@@ -9866,6 +9880,13 @@
                     "parserExpress":"input_1"
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "inputRefMapDesc":[
                 {
                     "srcInOutputName":"var",
@@ -9894,6 +9915,13 @@
                     "srcFieldName":"",
                     "dstFieldName":"Tindices",
                     "parserExpress":"input_1"
+                }
+            ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
                 }
             ],
             "inputRefMapDesc":[
@@ -12225,6 +12253,13 @@
                     "parserExpress": "input_1"
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "outputRefDesc": [
                 {
                     "srcInOutputName": "output",
@@ -12248,6 +12283,13 @@
                     "parserExpress": "input_1"
                 }
             ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
+                }
+            ],
             "outputRefDesc": [
                 {
                     "srcInOutputName": "output",
@@ -12269,6 +12311,13 @@
                     "srcFieldName": "",
                     "dstFieldName": "Tindices",
                     "parserExpress": "input_1"
+                }
+            ],
+            "attrExtDesc":[
+                {
+                    "fieldName":"bad_indices_policy",
+                    "dataType":"string",
+                    "defaultValue":""
                 }
             ],
             "outputRefDesc": [
