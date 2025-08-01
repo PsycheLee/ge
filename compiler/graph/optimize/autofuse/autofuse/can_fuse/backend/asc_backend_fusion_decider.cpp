@@ -26,6 +26,65 @@
 
 namespace ge {
 
+// 子图融合流程缓存dump图和缓存当前正在融合的节点名字
+Status CacheGraphBeforeSubGraphMerge(const NodePtr &node1, const NodePtr &node2, const ComputeGraphPtr &origin_graph) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  // 缓存dump图，此处缓存的origin_graph是FusedAscBackend的merged_graph
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node1));
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node2));
+  GE_ASSERT_SUCCESS(BackendUtils::CacheCurrentGraphName(node1->GetName(), node2->GetName(), origin_graph->GetName()));
+  return SUCCESS;
+}
+
+// 子图融合流程缓存dump图和缓存当前正在融合的节点名字
+Status CacheGraphAfterSubGraphMerge(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                    const ComputeGraphPtr &merged_graph) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  // 后处理的子图dump后需要dump融合过程，如果没有在融合后缓存new_node下一次融合就没法通过node1或者node2来缓存这一次new_node
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(new_node->GetName(), merged_graph));
+  // 缓存dump图映射
+  GE_ASSERT_SUCCESS(BackendUtils::AddSubGraphMergeGraphMap(
+      new_node->GetName(), node1->GetName(),
+      node2->GetName()));  // 不能直接使用graph1来获取name，中间流程会更改graph1的名字
+  return SUCCESS;
+}
+
+// 缓存dump图和缓存当前正在融合的节点名字
+Status CacheGraphBeforeMerge(const NodePtr &node1, const NodePtr &node2) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node1));
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node2));
+  GE_ASSERT_SUCCESS(BackendUtils::CacheCurrentGraphName(node1->GetName(), node2->GetName()));
+  return SUCCESS;
+}
+
+// 缓存dump图和缓存当前正在融合的节点名字
+Status CacheGraphAfterMerge(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                            const ComputeGraphPtr &merged_graph) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  // 后处理的子图dump后需要dump融合过程，如果没有在融合后缓存new_node下一次融合就没法通过node1或者node2来缓存这一次new_node
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(new_node->GetName(), merged_graph));
+  // FusedAscBackend的子图dump后需要dump FusedAscBackend的融合过程
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(merged_graph->GetName(), merged_graph));
+  // 缓存dump图映射,如果是FusedAscBackend，在子图融合的时候需要找到融合获得FusedAscBackend的过程dump图
+  GE_ASSERT_SUCCESS(BackendUtils::AddMergeGraphMap(
+      new_node->GetName(), node1->GetName(), node2->GetName(),
+      merged_graph->GetName()));  // 不能直接使用node1的子图graph1来获取name，中间流程会更改graph1的名字
+  return SUCCESS;
+}
+
 bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
@@ -86,6 +145,9 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GELOGI("AscBackendGraphFuse: before fuse fusedAscBackend graph: %s, fuse node: %s(%s) and %s(%s).",
          origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
+  // 子图融合流程异常时dump图的缓存融合前dump图流程
+  GE_ASSERT_SUCCESS(CacheGraphBeforeSubGraphMerge(node1, node2, origin_graph));
+
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   AscGraphAxisMapping graph_axis_map(false);
@@ -104,6 +166,9 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
+  // 子图融合流程异常时dump图的缓存融合后dump图流程
+  GE_ASSERT_SUCCESS(CacheGraphAfterSubGraphMerge(new_node, node1, node2, merged_graph));
+
   // 融合后做反推和补轴，下次融合时具备完整信息
   GE_ASSERT_SUCCESS(BackendUtils::ProcessAscgraphAfterMerge(new_node));
   return new_node;
@@ -831,6 +896,9 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GELOGI("AscBackendGraphFuse: before fuse origin graph: %s, fuse node: %s(%s) and %s(%s).",
          origin_graph->GetName().c_str(), node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(),
          node2->GetType().c_str());
+  // 异常时dump图的缓存融合前dump图流程
+  GE_ASSERT_SUCCESS(CacheGraphBeforeMerge(node1, node2));
+
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph1, node1));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   // 真正的轴映射，刷新两个子图的轴为一套轴
@@ -876,6 +944,8 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
   GELOGD("dump merged node:%s(%s) asc subgraph info:", new_node->GetNamePtr(), new_node->GetType().c_str());
   BackendUtils::DumpAscGraph(new_node);
+  // 异常时dump图的缓存融合后dump图流程
+  GE_ASSERT_SUCCESS(CacheGraphAfterMerge(new_node, node1, node2, merged_graph));
 
   // 融合后做反推和补轴，下次融合时具备完整信息
   if (new_node->GetType() == kAscBackendType) {

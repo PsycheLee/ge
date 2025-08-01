@@ -24,8 +24,10 @@
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"
 #include "autofuser.h"
+#include "attribute_group/attr_group_shape_env.h"
 #include "post_process/asc_backend_post_processor.h"
 #include "lowering/lower_concat_helper.h"
+#include "can_fuse/graph_manager.h"
 
 using namespace std;
 using namespace testing;
@@ -238,6 +240,147 @@ class UtestFusionStrategySolver : public testing::Test {
       compute_graph->SetOutputSize(1U);
       compute_graph->SetGraphOutNodesInfo(output_nodes);
     }
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreatAdd2InputsAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    std::string data_name1 = "data1_" + graph.GetName();
+    ge::ascir_op::Data x1(data_name1.c_str(), graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string load1 = "load1_" + graph.GetName();
+    ge::ascir_op::Load x1Local(load1.c_str());
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string data_name2 = "data2_" + graph.GetName();
+    ge::ascir_op::Data x2(data_name2.c_str(), graph);
+    x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2.attr.sched.loop_axis = c.id;
+    *x2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2.y.repeats = {A, B, C, D, E};
+    *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string load2 = "load2_" + graph.GetName();
+    ge::ascir_op::Load x2Local(load2.c_str());
+    x2Local.x = x2.y;
+    x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x2Local.y.repeats = {A, B, C, D, E};
+    *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Add add(graph.GetName().c_str());
+    add.x1 = x1Local.y;
+    add.x2 = x2Local.y;
+    add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *add.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *add.y.repeats = {A, B, C, D, E};
+    *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string store = "store" + graph.GetName();
+    ge::ascir_op::Store x_store(store.c_str());
+    x_store.x = add.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, C, D, E};
+    *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string out = "out" + graph.GetName();
+    ge::ascir_op::Output x_out(out.c_str());
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode(out.c_str());
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  static std::shared_ptr<ge::AscGraph> CreatAbsAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    std::string data_name = "data" + graph.GetName();
+    ge::ascir_op::Data x1(data_name.c_str(), graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string load = "load" + graph.GetName();
+    ge::ascir_op::Load x1Local(load.c_str());
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Abs add(graph.GetName().c_str());
+    add.x = x1Local.y;
+    add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *add.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *add.y.repeats = {A, B, C, D, E};
+    *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string store = "store" + graph.GetName();
+    ge::ascir_op::Store x_store(store.c_str());
+    x_store.x = add.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = {A, B, C, D, E};
+    *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    std::string out = "out" + graph.GetName();
+    ge::ascir_op::Output x_out(out.c_str());
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode(out.c_str());
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
@@ -650,8 +793,10 @@ class UtestFusionStrategySolver : public testing::Test {
     GE_ASSERT_NOTNULL(attr);
 
     ge::AscGraph add_graph(node->GetName().c_str());
-    if (node->GetName() == "D") {
-      attr->SetAscGraph(CreatAddAscGraph(add_graph, 2U));
+    if (node->GetName() == "D" || node->GetName() == "A" || node->GetName() == "R" || node->GetName() == "R1" || node->GetName() == "E1") {
+      attr->SetAscGraph(CreatAbsAscGraph(add_graph));
+    } else if (node->GetName() == "E" || node->GetName() == "C") {
+      attr->SetAscGraph(CreatAdd2InputsAscGraph(add_graph));
     } else if ((node->GetName() == "F2") || (node->GetName() == "G2") || (node->GetName() == "H2")) {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U));
     } else if (node->GetName().find("Concat") != std::string::npos) {
@@ -985,6 +1130,101 @@ TEST_F(UtestFusionStrategySolver, Fuse_cycle) {
   EXPECT_EQ(pre_nodes_size - 3 , post_nodes_size);
 }
 
+TEST_F(UtestFusionStrategySolver, Fuse_failed_dump_cache_graph) {
+  setenv("DUMP_GE_GRAPH", "1", 1);
+  setenv("DUMP_GRAPH_LEVEL", "1", 1);
+  setenv("DUMP_GRAPH_PATH", "./", 1);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  class FuseMockFusionDecider : public MockFusionDecider {
+    Status CacheGraphBeforeMerge(const NodePtr &node1, const NodePtr &node2) {
+      if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+        return SUCCESS;
+      }
+
+      GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node1));
+      GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node2));
+      GE_ASSERT_SUCCESS(BackendUtils::CacheCurrentGraphName(node1->GetName(), node2->GetName()));
+      return SUCCESS;
+    }
+    Status CacheGraphAfterMerge(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2,
+                                const ComputeGraphPtr &merged_graph) {
+      if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+        return SUCCESS;
+      }
+
+      // 后处理的子图dump后需要dump融合过程，如果没有在融合后缓存new_node下一次融合就没法通过node1或者node2来缓存这一次new_node
+      GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(new_node->GetName(), merged_graph));
+      // FusedAscBackend的子图dump后需要dump FusedAscBackend的融合过程
+      GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(merged_graph->GetName(), merged_graph));
+      // 缓存dump图映射,如果是FusedAscBackend，在子图融合的时候需要找到融合获得FusedAscBackend的过程dump图
+      GE_ASSERT_SUCCESS(BackendUtils::AddMergeGraphMap(
+          new_node->GetName(), node1->GetName(), node2->GetName(),
+          merged_graph->GetName()));  // 不能直接使用node1的子图graph1来获取name，中间流程会更改graph1的名字
+      return SUCCESS;
+    }
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      auto op_desc = node1->GetOpDescBarePtr();
+      GE_ASSERT_NOTNULL(op_desc);
+      GetOrCreateAutoFuseAttrs(op_desc);
+      op_desc = node2->GetOpDescBarePtr();
+      GE_ASSERT_NOTNULL(op_desc);
+      GetOrCreateAutoFuseAttrs(op_desc);
+      NodeFuseInfo node_fuse_info;
+      GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+      // 异常时dump图的缓存融合前dump图流程
+      GE_ASSERT_SUCCESS(CacheGraphBeforeMerge(node1, node2));
+      auto new_node = FuseNode(node1, node2, nullptr, node_fuse_info, counter);
+      // 异常时dump图的缓存融合后dump图流程
+      ComputeGraphPtr merged_graph;
+      GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(new_node, merged_graph));
+      GE_ASSERT_SUCCESS(CacheGraphAfterMerge(new_node, node1, node2, merged_graph));
+      GE_ASSERT_NOTNULL(new_node);
+      if (new_node != nullptr) {
+        SetAttrsGroup(new_node);
+      }
+      if (node1->GetName() == "G") {
+        return nullptr;
+      } else {
+        return new_node;
+      }
+    }
+  };
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("E");
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("F");
+  auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("G");
+  auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("H");
+  auto k = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("K");
+  DEF_GRAPH(g1) {
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(f)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(g)->NODE(h)->NODE(k)->NODE(d)->EDGE(0, 1)->NODE(e));
+      CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new FuseMockFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  ASSERT_NE(fusion_strategy_solver.Fuse(graph), SUCCESS);
+
+  auto &manager = GraphManager::GetInstance();
+  // FusedAscBackend子图融合时缓存正在融合图的名字
+  manager.CacheCurrentGraphName("graph_name1", "graph_name2", "origin_graph_name");
+  // dump CacheCurrentGraphName缓存的对应图
+  (void)(manager.DumpCurrentGraphAndSubgraphs(kCanFuseDir));
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  unsetenv("DUMP_GE_GRAPH");
+  unsetenv("DUMP_GRAPH_LEVEL");
+  unsetenv("DUMP_GRAPH_PATH");
+}
+
 /*
  *    data
  *     |
@@ -1027,7 +1267,7 @@ auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCn
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = 16U;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
 }
 
 TEST_F(UtestFusionStrategySolver, Fuse_exceed_max_fusion_size_22) {
@@ -1546,8 +1786,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
       .OutNames({"y"}).Build("D");
   auto h = OP_CFG("H").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("H2");
-  auto e = OP_CFG("E").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
-      .OutNames({"y"}).Build("E");
+  auto e = OP_CFG("E1").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("E1");
   auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("F2");
   auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
@@ -1573,7 +1813,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
       gert::SymbolShape symbol_shape;
       if (((node_desc->GetName() == "D") && (out_anchor->GetIdx() == 0))) {
         symbol_shape = symbol_shape2;
-      } else if (node_desc->GetName() == "E") {
+      } else if (node_desc->GetName() == "E1") {
         symbol_shape = symbol_shape1;
       }
       output_tensor_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.MutableOriginSymbolShape() =
@@ -1586,7 +1826,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
   FusionStrategySolver  fusion_strategy_solver;
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
 
   // 预期D，F2，G2融合在一起
 }
@@ -2447,6 +2687,88 @@ TEST_F(UtestFusionStrategySolver, Concat_Can_Not_Fuse_By_Only_Horizontal) {
   expect_nodes[0].insert("E");
   expect_nodes[0].insert("Concat");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+}
+
+// FusedAscBackend融合过程测试debug日志级别的dump缓存能力
+TEST_F(UtestFusionStrategySolver, Concat_Fuse_For_CacheGraph) {
+  setenv("DUMP_GE_GRAPH", "1", 1);
+  setenv("DUMP_GRAPH_LEVEL", "1", 1);
+  setenv("DUMP_GRAPH_PATH", "./", 1);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto r = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("R");
+  auto r1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("R1");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  auto b1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B1");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("C");
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("F");
+  auto e1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E1");
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("E");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("Concat");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(r1));
+    CHAIN(NODE(r1)->EDGE(0, 0)->NODE(r));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(f));
+    CHAIN(NODE(data3)->EDGE(0, 0)->NODE(e1));
+    CHAIN(NODE(e1)->EDGE(0, 0)->NODE(e));
+    CHAIN(NODE(c)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(f)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(e)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(r)->EDGE(0, 0)->NODE(b));
+    CHAIN(NODE(r)->EDGE(0, 0)->NODE(c));
+    CHAIN(NODE(b)->EDGE(0, 0)->NODE(b1));
+    CHAIN(NODE(b1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt,Sum;", 0);
+  (void)setenv("EXPERIMENTAL_DUMP_CACHE_GRAPHS", "F_complete_asc_io_index_before,F,fused_graph_1444,fused_graph_1454;", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  AscBackendPostProcessor post_processor;
+  ASSERT_EQ(post_processor.Do(graph), SUCCESS);
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_DUMP_CACHE_GRAPHS");
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 7U, post_nodes_size);
+
+  // 预期 "C", "Concat", "E", "E1", "F", "R", "R1" 融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("C");
+  expect_nodes[0].insert("F");
+  expect_nodes[0].insert("E");
+  expect_nodes[0].insert("E1");
+  expect_nodes[0].insert("R");
+  expect_nodes[0].insert("R1");
+  expect_nodes[0].insert("Concat");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  unsetenv("DUMP_GE_GRAPH");
+  unsetenv("DUMP_GRAPH_LEVEL");
+  unsetenv("DUMP_GRAPH_PATH");
 }
 
 TEST_F(UtestFusionStrategySolver, Concat_Can_Fuse_By_Same_Sched_Info_Both_Horizontal_And_Vertical) {

@@ -734,6 +734,30 @@ class BackendUtils {
    */
   static bool IsHorizontal(const NodePtr &node1, const NodePtr &node2);
 
+  // 单图Dump
+  static Status DumpGraph(const std::string &graph_name, const std::string &path, const std::string &suffix);
+
+  // 图融合关系
+  static Status AddMergeGraphMap(const std::string &new_node, const std::string &node1, const std::string &node2,
+                                 const std::string &merged_graph);
+  static Status AddSubGraphMergeGraphMap(const std::string &new_node, const std::string &node1,
+                                         const std::string &node2);
+
+  // 单图缓存
+  static Status CacheGraph(const NodePtr &node);
+  static Status CacheGraph(const std::string &graph_name, const ComputeGraphPtr &graph);
+
+  // 缓存当前图名
+  static Status CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2);
+  static Status CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2,
+                                      const std::string &origin_graph_name);
+
+  // Dump当前正在做融合的图及子图
+  static Status DumpCurrentGraphAndSubgraphs();
+
+  // Dump当前图及子图
+  static Status DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs, const std::string &path);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);

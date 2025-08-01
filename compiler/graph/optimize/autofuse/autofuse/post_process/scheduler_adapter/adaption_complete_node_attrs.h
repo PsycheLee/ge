@@ -579,7 +579,16 @@ inline Status RemoveInvalidAxisOnAscGraph(const ComputeGraphPtr &graph) {
       const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
       GE_ASSERT_NOTNULL(attr->GetAscGraph());
-      GE_ASSERT_SUCCESS(GetAndRemoveInvalidAxis(*(attr->GetAscGraph())));
+      const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      std::string proc_name= "remove_invalid_axis";
+      GE_ASSERT_SUCCESS(CacheGraphBeforePostProcess(node, proc_name, fused_graph));
+      auto ret = GetAndRemoveInvalidAxis(*(attr->GetAscGraph()));
+      if (ret != SUCCESS) {
+        GELOGE(FAILED, "AscBackend node(%s %s), post process(%s) failed, start to dump cache graphs;",
+               node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
+        GE_ASSERT_SUCCESS(DumpCacheGraphForExceptionPostProcess(node, proc_name));
+        return ret;
+      }
       GELOGD("after remove invalid axis, dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(),
              node->GetType().c_str());
       BackendUtils::DumpAscGraph(node);

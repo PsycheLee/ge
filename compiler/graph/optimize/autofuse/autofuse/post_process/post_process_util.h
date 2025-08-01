@@ -74,6 +74,82 @@ inline bool IsSatisfyAscBackendNoKernelFunc(const NodePtr &node, const std::stri
          ((proc_name == "complete_attrs") || (proc_name == "complete_asc_io_index"));
 }
 
+inline std::vector<std::string> ReadListStrEnv(const char *env_name, const char sep = ',') {
+  std::vector<std::string> result;
+  std::unordered_set<std::string> single_result;
+  const char *env_value = std::getenv(env_name);
+
+  if (env_value == nullptr || env_value[0] == '\0') {
+    return result;
+  }
+
+  std::string env_str(env_value);
+
+  // 移除末尾的分号（如果存在）
+  if (!env_str.empty() && env_str.back() == ';') {
+    env_str.pop_back();
+  }
+
+  std::istringstream iss(env_str);
+  std::string token;
+
+  while (std::getline(iss, token, sep)) {
+    if (!token.empty()) {
+    if (single_result.insert(token).second) {
+      result.push_back(token);
+    }
+    }
+  }
+
+  return result;
+}
+
+inline Status DumpCacheGraphByConfigEnv() {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+  const static std::vector<std::string> dump_cache_graphs = ReadListStrEnv("EXPERIMENTAL_DUMP_CACHE_GRAPHS");
+  if (dump_cache_graphs.empty()) {
+    return SUCCESS;
+  }
+  for (const auto& node_name : dump_cache_graphs) {
+    GE_ASSERT_SUCCESS(BackendUtils::DumpGraph(node_name, kPostProcessDir, ""));
+    GE_ASSERT_SUCCESS(BackendUtils::DumpGraphAndSubgraphs({node_name}, kPostProcessDir));
+  }
+  return SUCCESS;
+}
+
+// 后处理异常流程dump正在处理的dump图
+inline Status CacheGraphBeforePostProcess(const NodePtr &node, const std::string &proc_name, const ComputeGraphPtr &graph) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(BackendUtils::CacheGraph(node->GetName() + "_" + proc_name + "_before", graph));
+  return SUCCESS;
+}
+
+// 后处理异常流程dump正在处理的dump图
+inline Status DumpCacheGraphForExceptionPostProcess(const NodePtr &node, const std::string &proc_name) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(BackendUtils::DumpGraph(node->GetName() + "_" + proc_name + "_before", kPostProcessDir, ""));
+  GE_ASSERT_SUCCESS(BackendUtils::DumpGraphAndSubgraphs({node->GetName()}, kPostProcessDir));
+  return SUCCESS;
+}
+
+// 后处理异常流程dump正在处理的dump图
+inline Status DumpFusedCacheGraphForExceptionPostProcess(const std::string &fused_graph_name, const std::string &proc_name) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(BackendUtils::DumpGraphAndSubgraphs({fused_graph_name}, kPostProcessDir));
+  return SUCCESS;
+}
+
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
                                      const std::string &proc_name) {
@@ -82,7 +158,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       continue;
     }
     if ((node->GetType() == kAscBackendType) || IsSatisfyAscBackendNoKernelFunc(node, proc_name)) {
-      GELOGI("node %s(%s) start to run the process(%s).", node->GetName().c_str(), node->GetType().c_str(),
+      GELOGI("node: %s(%s) start to run the process(%s).", node->GetName().c_str(), node->GetType().c_str(),
              proc_name.c_str());
       const auto &op_desc = node->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
@@ -95,19 +171,33 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       GE_ASSERT_NOTNULL(attr->GetAscGraph());
       const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
       GE_ASSERT_SUCCESS(BackendUtils::AddInputOutputNodesForAscGraph(fused_graph));
-      GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph()), node));
+      GE_ASSERT_SUCCESS(CacheGraphBeforePostProcess(node, proc_name, fused_graph));
+      auto ret = adatper_func(*(attr->GetAscGraph()), node);
+      if (ret != SUCCESS) {
+        GELOGE(FAILED, "AscBackend node: %s(%s), post process(%s) failed, start to dump cache graphs;",
+               node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
+        GE_ASSERT_SUCCESS(DumpCacheGraphForExceptionPostProcess(node, proc_name));
+        return ret;
+      }
       GELOGI("AscBackendPostProcessor: End to run the process(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
       GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
       BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {
-      GELOGI("FusedAscbackend node %s(%s) start to run the process(%s).", node->GetName().c_str(),
+      GELOGI("FusedAscbackend node: %s(%s) start to run the process(%s).", node->GetName().c_str(),
              node->GetType().c_str(), proc_name.c_str());
       GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
       const auto attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
       GE_ASSERT_NOTNULL(attr->GetFuseComputeGraph());
-      GE_ASSERT_SUCCESS(ProcessAscBackendNodes(attr->GetFuseComputeGraph(), adatper_func, proc_name));
+      auto ret = ProcessAscBackendNodes(attr->GetFuseComputeGraph(), adatper_func, proc_name);
+      if (ret != SUCCESS) {
+        GELOGE(FAILED, "FusedAscBackend node: %s(%s), post process(%s) failed, start to dump cache graphs;",
+               node->GetName().c_str(), node->GetType().c_str(), proc_name.c_str());
+        GE_ASSERT_SUCCESS(
+            DumpFusedCacheGraphForExceptionPostProcess((attr->GetFuseComputeGraph())->GetName(), proc_name));
+        return ret;
+      }
     }
   }
   return SUCCESS;
@@ -150,7 +240,7 @@ inline Status DelNode(const AscGraph &asc_graph, const NodePtr &node) {
   }
 
   // 删除del node和边
-  GELOGD("Remove node %s(%s) from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
+  GELOGD("Remove node: %s(%s) from asc_graph:%s.", node->GetName().c_str(), node->GetType().c_str(),
          asc_graph.GetName().c_str());
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNode(AscGraphUtils::GetComputeGraph(asc_graph), node),
                           "[Remove][JustNode] failed, graph:%s, node:%s.", asc_graph.GetName().c_str(),
@@ -168,7 +258,7 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
     GE_ASSERT_NOTNULL(output_tensor_desc);
     if (output_tensor_desc->GetDataType() == s_dtype) {
       output_tensor_desc->SetDataType(d_dtype);
-      GELOGI("node %s(%s) output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
+      GELOGI("node: %s(%s) output_idx(%d) dtype change from %s to DT_FLOAT.", node->GetName().c_str(),
              node->GetType().c_str(), i, TypeUtils::DataTypeToSerialString(s_dtype).c_str(),
              TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str());
     }
@@ -346,10 +436,10 @@ inline Status GetGatherAxis(const NodePtr &node, int64_t &axis) {
   auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(gather_ir_attr);
   if (ge::GRAPH_SUCCESS == (gather_ir_attr->GetAxis(axis))) {
-    GELOGI("get gather axis index from node %s(%s) is %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(),
+    GELOGI("get gather axis index from node: %s(%s) is %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(),
            axis);
   } else {
-    GELOGW("get gather axis index from node(%s %s) is null.", node->GetName().c_str(), node->GetType().c_str());
+    GELOGW("get gather axis index from node: %s(%s) is null.", node->GetName().c_str(), node->GetType().c_str());
   }
   return SUCCESS;
 }
@@ -362,9 +452,9 @@ inline Status SetGatherAxis(const NodePtr &node, const int64_t &axis) {
   auto gather_ir_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(gather_ir_attr);
   if (ge::GRAPH_SUCCESS == (gather_ir_attr->SetAxis(axis))) {
-    GELOGI("set gather axis index to node %s(%s) %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(), axis);
+    GELOGI("set gather axis index to node: %s(%s) %" PRId64 ".", node->GetName().c_str(), node->GetType().c_str(), axis);
   } else {
-    GELOGW("set gather axis index to node(%s %s) null.", node->GetName().c_str(), node->GetType().c_str());
+    GELOGW("set gather axis index to node: %s(%s) null.", node->GetName().c_str(), node->GetType().c_str());
   }
   return SUCCESS;
 }

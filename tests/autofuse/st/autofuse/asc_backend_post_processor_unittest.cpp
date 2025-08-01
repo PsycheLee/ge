@@ -33,15 +33,15 @@ class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    // setenv("DUMP_GE_GRAPH", "1", 1);
-    // setenv("DUMP_GRAPH_LEVEL", "1", 1);
-    // setenv("experimental_autofusion_dump_origin_graph", "1", 1);
+  //   setenv("DUMP_GE_GRAPH", "1", 1);
+  //   setenv("DUMP_GRAPH_LEVEL", "1", 1);
+  //   setenv("DUMP_GRAPH_PATH", "./", 1);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     // unsetenv("DUMP_GE_GRAPH");
     // unsetenv("DUMP_GRAPH_LEVEL");
-    // unsetenv("experimental_autofusion_dump_origin_graph");
+    // unsetenv("DUMP_GRAPH_PATH");
   }
   std::string work_path;
 };

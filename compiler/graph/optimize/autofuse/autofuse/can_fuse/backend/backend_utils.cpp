@@ -28,6 +28,7 @@
 #include "post_process/scheduler_adapter/torch_adaption_fallback_load.h"
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 #include "asc_graph_axis_mapping.h"
+#include "can_fuse/graph_manager.h"
 
 namespace ge {
 namespace {
@@ -2699,4 +2700,71 @@ bool BackendUtils::IsHorizontal(const NodePtr &node1, const NodePtr &node2) {
   return false;
 }
 
+Status BackendUtils::DumpGraph(const std::string &graph_name, const std::string &path, const std::string &suffix) {
+  auto &manager = GraphManager::GetInstance();
+  GE_ASSERT_SUCCESS(manager.DumpGraph(graph_name, path, suffix));
+  return SUCCESS;
+}
+
+Status BackendUtils::AddMergeGraphMap(const std::string &new_node, const std::string &node1,
+                                      const std::string &node2, const std::string &merged_graph) {
+  auto &manager = GraphManager::GetInstance();
+  // 添加融合关系
+  GE_ASSERT_SUCCESS(manager.AddMergeGraphMap(new_node, node1, node2));
+  GE_ASSERT_SUCCESS(manager.AddMergeGraphMap(merged_graph, node1, node2));
+  return SUCCESS;
+}
+
+Status BackendUtils::AddSubGraphMergeGraphMap(const std::string &new_node, const std::string &node1,
+                                      const std::string &node2) {
+  auto &manager = GraphManager::GetInstance();
+  // 添加融合关系
+  GE_ASSERT_SUCCESS(manager.AddMergeGraphMap(new_node, node1, node2));
+  return SUCCESS;
+}
+
+Status BackendUtils::CacheGraph(const NodePtr &node) {
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
+  auto &manager = GraphManager::GetInstance();
+  GE_ASSERT_SUCCESS(manager.CacheGraph(node->GetName(), graph));
+  return SUCCESS;
+}
+
+Status BackendUtils::CacheGraph(const std::string &graph_name, const ComputeGraphPtr &graph) {
+  auto &manager = GraphManager::GetInstance();
+  // 缓存图
+  GE_ASSERT_SUCCESS(manager.CacheGraph(graph_name, graph));
+  return SUCCESS;
+}
+
+Status BackendUtils::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2,
+                                           const std::string &origin_graph_name) {
+  auto &manager = GraphManager::GetInstance();
+  // FusedAscBackend子图融合时缓存正在融合图的名字
+  manager.CacheCurrentGraphName(graph_name1, graph_name2, origin_graph_name);
+  return SUCCESS;
+}
+
+Status BackendUtils::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2) {
+  auto &manager = GraphManager::GetInstance();
+  // AscBackend图融合时缓存正在融合图的名字
+  manager.CacheCurrentGraphName(graph_name1, graph_name2);
+  return SUCCESS;
+}
+
+Status BackendUtils::DumpCurrentGraphAndSubgraphs() {
+  auto &manager = GraphManager::GetInstance();
+  // dump CacheCurrentGraphName缓存的对应图
+  GE_ASSERT_SUCCESS(manager.DumpCurrentGraphAndSubgraphs(kCanFuseDir));
+  return SUCCESS;
+}
+
+Status BackendUtils::DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs,
+                                           const std::string &path) {
+  auto &manager = GraphManager::GetInstance();
+  // dump图
+  GE_ASSERT_SUCCESS(manager.DumpGraphAndSubgraphs(target_graphs, path));
+  return SUCCESS;
+}
 }  // namespace ge

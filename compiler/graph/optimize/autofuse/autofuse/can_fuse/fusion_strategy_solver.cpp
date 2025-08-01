@@ -160,6 +160,16 @@ static bool CompareBuffer(const MemoryBuffer *const left, const MemoryBuffer *co
   return left->hash_name < right->hash_name;
 }
 
+// 融合异常流程dump正在融合的dump图和前序融合缓存的dump图
+Status DumpCacheGraphForExceptionMerging() {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return SUCCESS;
+  }
+
+  GE_ASSERT_SUCCESS(BackendUtils::DumpCurrentGraphAndSubgraphs());
+  return SUCCESS;
+}
+
 bool MemoryBuffer::operator<(const MemoryBuffer &other) const {
   if (buffer == other.buffer) {
     return false;
@@ -640,7 +650,9 @@ FusingNodePtr FusionStrategySolver::FuseNode(const ComputeGraphPtr &graph, const
     GELOGI("fuse %s with %s to %s success.", node1->GetNamePtr(), node2->GetNamePtr(), snode->GetNamePtr());
     return snode;
   } else {
-    GELOGE(FAILED, "fuse %s with %s failed.", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGE(FAILED, "fuse %s with %s failed, start to dump cache graphs.", node1->GetNamePtr(), node2->GetNamePtr());
+    // dump正在融合的dump图和前序融合缓存的dump图
+    GE_ASSERT_SUCCESS(DumpCacheGraphForExceptionMerging());
   }
   return nullptr;
 }
