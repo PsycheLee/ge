@@ -662,7 +662,8 @@ class BackendUtils {
   static Status GetGraphAttrInfo(const AscGraph &asc_graph, TensorAttrInfo &current_node_attr);
   static Status SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
                               std::vector<AxisPtr> &axis);
-  static bool HasSliceVertical(const NodePtr &node1, const NodePtr &node2);
+  static bool SliceHasSameLoad(const NodePtr &node1, const NodePtr &node2,
+                               std::vector<std::pair<int32_t, int32_t>> &same_input_map_);
   static bool IsSameBroadCastInfo(std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2);
   static bool IsNodeAllInputsAreSimplestLoad(const NodePtr &node);
 

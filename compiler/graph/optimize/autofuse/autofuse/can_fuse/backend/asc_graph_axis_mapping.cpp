@@ -246,7 +246,6 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   // 融合的两个节点如果垂直融合，一定是node1是前序，node2是后续
   GE_ASSERT_TRUE(node1_to_node2_link_map_.empty());
   Clear();
-  has_slice_vertical_ = BackendUtils::HasSliceVertical(node1, node2);
   GE_ASSERT_SUCCESS(GetSubgraphLinkIndex(node1, node2, node1_to_node2_link_map_));
   // 垂直融合场景，node1是前序节点
   node1_in_data_size_ = node1->GetAllInDataAnchorsSize();
@@ -256,6 +255,7 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node1, node1_out_node_size_, node1_out_data_size_, node1_output_index_));
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node2, node2_out_node_size_, node2_out_data_size_, node2_output_index_));
   GE_ASSERT_SUCCESS(GetSubgraphSameInputIndex(node1, node2, same_input_map_));
+  has_slice_vertical_ = BackendUtils::SliceHasSameLoad(node1, node2, same_input_map_);
   // 如果两个node毫无关联返回FAILED
   if (same_input_map_.empty() && node1_to_node2_link_map_.empty()) {
     GELOGD_IF(open_log_, "node1 %s(%s) and node2 %s(%s) have no relation.", node1->GetNamePtr(),

@@ -540,20 +540,75 @@ std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims) {
   return strides;
 }
 
-bool BackendUtils::HasSliceVertical(const NodePtr &node1, const NodePtr &node2) {
-  const auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(attr1);
-  const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
-  GE_ASSERT_NOTNULL(attr2);
-  bool has_vertical = BackendUtils::IsVertical(node1, node2) && attr1->HasFuseType(loop::FuseType::kSliceSplit)
-                      && attr2->HasFuseType(loop::FuseType::kSliceSplit);
-  string is_vertical = BackendUtils::IsVertical(node1, node2) ? "true":"false";
-  string attr1_has_slice_type = attr1->HasFuseType(loop::FuseType::kSliceSplit) ? "true":"false";
-  string attr2_has_slice_type = attr2->HasFuseType(loop::FuseType::kSliceSplit) ? "true":"false";
-  GELOGD("node1 %s(%s) and node2 %s(%s), is_vertical: %s, attr1_has_slice_type: %s, attr2_has_slice_type: %s.",
-         node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
-         is_vertical.c_str(), attr1_has_slice_type.c_str(), attr2_has_slice_type.c_str());
-  return has_vertical;
+bool IsNeedCheckLoadSame(const NodePtr &node1, const NodePtr &node2,
+                         std::vector<ViewOpAttrInfo> &attr_infos1, std::vector<ViewOpAttrInfo> &attr_infos2) {
+    /* 如果都不为0，需要判断这两个load上是不是都是slice，如果不是，也不进行任何操作 */
+    bool attr_infos1_all_is_slice = true;
+    bool attr_infos2_all_is_slice = true;
+    for (auto index1 = 0U; index1 < attr_infos1.size(); index1++) {
+      if (attr_infos1[index1].slice_info.two_slice_node_flag != true) {
+        attr_infos1_all_is_slice = false;
+        break;
+      }
+    }
+
+    for (auto index2 = 0U; index2 < attr_infos2.size(); index2++) {
+      if (attr_infos2[index2].slice_info.two_slice_node_flag != true) {
+        attr_infos2_all_is_slice = false;
+        break;
+      }
+    }
+    GELOGD("attr size: node1 %s(size is %d). node2 %s(size is %d).", node1->GetNamePtr(), attr_infos1.size(), node2->GetNamePtr(), attr_infos2.size());
+    GELOGD("slice flag : node1 %s(flag is %d). node2 %s(flag is %d).", node1->GetNamePtr(), attr_infos1_all_is_slice, node2->GetNamePtr(), attr_infos2_all_is_slice);
+    if ((((attr_infos1_all_is_slice == true) && (attr_infos1.size() == 1U))
+         && ((attr_infos2_all_is_slice == true) && (attr_infos2.size() == 1U)))) {
+      return true;
+    } 
+    return false;
+}
+
+bool BackendUtils::SliceHasSameLoad(const NodePtr &node1, const NodePtr &node2,
+                                    std::vector<std::pair<int32_t, int32_t>> &same_input_map_) {
+  bool slice_has_nosame_load_flag = false;
+  for (const auto &same_input : same_input_map_) {
+    std::vector<ViewOpAttrInfo> attr_infos1, attr_infos2;
+    BackendUtils::CurNodeInputIsSimplestLoad(node1, same_input.first, attr_infos1);
+    BackendUtils::CurNodeInputIsSimplestLoad(node2, same_input.second, attr_infos2);
+    if ((attr_infos1.size() == 0U) || (attr_infos2.size() == 0U)) {
+      continue;
+    }
+    if (IsNeedCheckLoadSame(node1, node2, attr_infos1, attr_infos2) != true) {
+      break;
+    }
+
+    for (auto index = 0U; index < attr_infos1.size(); index++) {
+      auto &node1_slice_info = attr_infos1[index].slice_info;
+      auto &node2_slice_info = attr_infos2[index].slice_info;
+      
+      GE_ASSERT_TRUE((node1_slice_info.pre_load_offsets.size() != 0) && (node2_slice_info.pre_load_offsets.size() != 0));
+      if (node1_slice_info.pre_load_offsets[0] != node2_slice_info.pre_load_offsets[0]) {
+        GELOGD("two slice offset is not equal: node1 %s(%s). node2 %s(%s).", 
+                node1->GetNamePtr(), node1_slice_info.pre_load_offsets[0].Serialize().get(),
+                node2->GetNamePtr(), node2_slice_info.pre_load_offsets[0].Serialize().get()); 
+        slice_has_nosame_load_flag = true;
+        break;
+      }
+      bool not_equal_flag = false;
+      for (auto dim_index = 0U; dim_index < node1_slice_info.pre_load_strides_save.size(); dim_index++) {
+        if ((node1_slice_info.pre_load_strides_save[dim_index] != node2_slice_info.pre_load_strides_save[dim_index]) || (node1_slice_info.pre_data_repeat_save[dim_index] != node2_slice_info.pre_data_repeat_save[dim_index])) {
+          GELOGD("two slice stride or repeat not equal: node1 %s, node2 %s, stride or repeat index is %u.", 
+                 node1->GetNamePtr(), node2->GetNamePtr(), dim_index);
+          not_equal_flag = true;
+          break;
+        }
+      }
+      if (not_equal_flag == true) {
+        slice_has_nosame_load_flag = true;
+        break;         
+      }
+    }
+  }
+  return slice_has_nosame_load_flag;
 }
 
 bool IsSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr, ViewOpAttrInfo &attr_info,
@@ -601,10 +656,6 @@ Status BackendUtils::BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, Ten
   }
 
   attr_info.slice_info.two_slice_node_flag = true;
-  if (is_merge_check) {
-    GELOGD("Is merge check, not change node attr.");
-    return SUCCESS;
-  }
   if (is_fuse) {
     GE_ASSERT_SUCCESS(SliceGetNodeOffset(load_node, pre_load_offset, pre_node_slice_op_flag));
     GELOGD("pre load offset is:%s. load node name is:%s.", pre_load_offset.Serialize().get(),
@@ -612,6 +663,10 @@ Status BackendUtils::BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, Ten
     GE_ASSERT_SUCCESS(SlicePreLoadDataNodePro(temp_data_attr, temp_load_attr, attr_info, pre_load_offset));
   }
 
+  if (is_merge_check) {
+    GELOGD("Is merge check, not change node attr.");
+    return SUCCESS;
+  }
   temp_load_attr.strides = temp_data_attr.strides;
   auto op_desc = load_node->GetOpDesc();
   AscNodeAttr *node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();

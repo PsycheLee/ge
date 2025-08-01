@@ -2352,7 +2352,7 @@ TEST_F(UtestFusionStrategySolver, Slice_Horizontal_Has_Multi_Same_Input_Fuse_ok)
   FusionStrategySolver solver;
   EXPECT_EQ(solver.Fuse(graph), SUCCESS);
   const auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 1, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size, post_nodes_size);
 }
 
 TEST_F(UtestFusionStrategySolver, Fuse_concat_has_vertical_and_horizontal_fuse) {

@@ -18,6 +18,20 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   GE_ASSERT_NOTNULL(attr1);
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
+
+  // slice 不做水平融合,但是既有水平又有垂直还是要融合
+   if (BackendUtils::IsHorizontal(node1, node2) && 
+      ((attr1->HasFuseType(loop::FuseType::kSliceSplit)) && (attr1->HasFuseType(loop::FuseType::kSliceSplit)))) {
+        if (BackendUtils::IsVertical(node1, node2)) {
+          GELOGI("node1 %s(%s), node2 %s(%s), can fuse, the reason is [node1 and node2 has vertical link].", 
+                 node1->GetNamePtr(), node1->GetType(), node2->GetNamePtr(), node2->GetType());
+        } else {
+          GELOGI("node1 %s(%s), node2 %s(%s), can not fuse, the reason is [node1 and node2 is horizontal,but has no vertical link].", 
+                 node1->GetNamePtr(), node1->GetType(), node2->GetNamePtr(), node2->GetType());
+          return false;
+        }
+  } 
+
   // node2为slice和split类型时，不支持垂直向前融合
   if (BackendUtils::IsVertical(node1, node2) && 
       (attr1->GetFuseType() != loop::FuseType::kSliceSplit && attr2->HasFuseType(loop::FuseType::kSliceSplit))) {
