@@ -155,6 +155,7 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_json_parse_impl.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_sgt_json_parse.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/tbe_json_parse.cc
+        ${FE_ROOT_PATH}/optimizer/graph_optimizer/json_parser/fatbin_info.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/fusion_common/fusion_pass_manager.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/fusion_common/graph_node_map_util.cc
         ${FE_ROOT_PATH}/optimizer/graph_optimizer/dynamic_shape_optimizer/fuzzy_compiler/fuzzy_generalize.cc
@@ -269,7 +270,6 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/aicore_ops_kernel_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/dsa_ops_kernel_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/task_builder.cc
-        ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/ascendcpp_task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/superkernel_task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/ffts_task_builder.cc
         ${FE_ROOT_PATH}/optimizer/ops_kernel_builder/task_builder/dsa_task_builder.cc
@@ -288,7 +288,8 @@ set(FE_SRC_CC_LIST
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_handle_manager.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/compile_process_trace_msg.cc
         ${FE_ROOT_PATH}/optimizer/trace_handle_manager/trace_msg/long_time_trace_msg.cc
-        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc)
+        ${FFTS_ROOT_PATH}/utils/param_calculate/ffts_param_calculator.cc
+        ${FE_ROOT_PATH}/optimizer/runtime/aicore_runtime.cc)
 
 set(FFTS_SRC_CC_LIST
         ${FFTS_ROOT_PATH}/common/ffts_configuration.cc

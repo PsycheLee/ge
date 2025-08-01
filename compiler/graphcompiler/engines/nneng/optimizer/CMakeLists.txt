@@ -103,6 +103,7 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "cmo/*.cc"
         "trace_handle_manager/*.cc"
         "trace_handle_manager/trace_msg/*.cc"
+        "runtime/*.cc"
         ${ENG_DIR}/fftseng/utils/param_calculate/ffts_param_calculator.cc)
 
 add_library(fe SHARED
@@ -120,6 +121,7 @@ target_include_directories(fe PRIVATE
         ${AIR_CODE_DIR}/base
         ${ENG_DIR}/fftseng/inc
         ${ENG_DIR}/fftseng
+        ${TOP_DIR}/inc
         ${CMAKE_BINARY_DIR}/proto/fe_proto)
 
 target_compile_options(fe PRIVATE
@@ -139,6 +141,7 @@ target_link_libraries(fe PRIVATE
         msprof_headers
         cce_headers
         graph_tuner_headers
+        $<$<BOOL:${BUILD_OPEN_PROJECT}>:ascend_hal_headers>
         $<$<BOOL:${BUILD_OPEN_PROJECT}>:opcompiler_headers>
         $<$<NOT:$<BOOL:${BUILD_OPEN_PROJECT}>>:$<BUILD_INTERFACE:tensor_engine_headers>>
         $<BUILD_INTERFACE:atrace_headers>

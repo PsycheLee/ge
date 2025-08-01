@@ -255,6 +255,12 @@ class OpStoreAdapter {
   virtual std::string GetCurKernelMetaDir() const {
     return "";
   }
+
+  virtual bool IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr) const {
+    (void)node;
+    (void)op_kernel_info_ptr;
+    return false;
+  }
 };
 using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
 }  // namespace fe

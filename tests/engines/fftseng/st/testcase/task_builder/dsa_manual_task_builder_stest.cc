@@ -46,9 +46,7 @@ class FFTSPlusDsaTaskBuilderSTest : public testing::Test
 private:
   static RunContext CreateContext()
   {
-    rtStream_t stream = nullptr;
     RunContext context;
-    context.stream = stream;
     context.dataMemSize = 100;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
     context.weightMemSize = 200;

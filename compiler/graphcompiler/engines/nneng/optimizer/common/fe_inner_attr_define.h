@@ -185,5 +185,11 @@ const std::string kPromoteInfo = "_promote_info";
 const std::string kAttrDumpAble = "_dump_able";
 
 const std::string kAttrTilingDataStr = "_tiling_data_str";
+
+const std::string kAttrTileFwkOpStr = "_tile_kwk_op";
+
+const std::string kAttrPrefixStr = "_prefix";
+
+const std::string kAttrSubkernelOpBinaryStr = "_subkernel_op_binary";
 }
 #endif  // FUSION_ENGINE_OPTIMIZER_COMMON_FE_INNER_ATTR_DEFINE_H_

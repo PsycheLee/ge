@@ -298,6 +298,8 @@ std::string GetFusionNodesDescStr(const std::vector<ge::Node*> &fusion_nodes);
 
 Status TilingForOneNode(const ge::NodePtr &node);
 
+Status UpdateTileFwkKernelInfo(const ge::OpDescPtr &op_desc, const RunInfoPtr &tiling_info);
+
 bool CheckWeightTypeQualifiedWithCount(const ge::NodePtr& weight_node, const string& expected_type,
                                        uint32_t& recursion_count);
 

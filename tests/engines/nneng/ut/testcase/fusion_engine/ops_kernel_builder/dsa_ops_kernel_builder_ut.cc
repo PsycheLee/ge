@@ -55,12 +55,7 @@ class DsaOpsKernelBuilderTest : public testing::Test {
  private:
   static RunContext CreateContext()
   {
-    rtStream_t stream = nullptr;
-
-    assert(rtStreamCreate(&stream, 0) == ACL_RT_SUCCESS);
-
     RunContext context;
-    context.stream = stream;
     context.dataMemSize = 100;
     context.dataMemBase = (uint8_t *) (intptr_t) 1000;
     context.weightMemSize = 200;
