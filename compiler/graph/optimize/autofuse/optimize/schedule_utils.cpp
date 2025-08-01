@@ -689,6 +689,21 @@ bool ScheduleUtils::IsScalarInput(const std::vector<ge::Expression> &repeats) {
                      [](const ge::Expression &repeat) { return repeat == ge::sym::kSymbolOne; });
 }
 
+bool ScheduleUtils::HasSameInput(const ge::AscNodePtr &node) {
+  std::set<ge::NodePtr> inputs;
+  for (const auto& in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor());
+    GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor()->GetOwnerNode());
+    const ge::NodePtr in_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+    if (inputs.count(in_node) > 0) {
+      return true;
+    }
+    inputs.emplace(in_node);
+  }
+  return false;
+}
+
 Status ScheduleUtils::SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2) {
   GELOGD("Swap input %d and %d for node %s[%s].", idx1, idx2, node->GetTypePtr(), node->GetNamePtr());
   GE_ASSERT_TRUE(static_cast<uint32_t>(std::max(idx1, idx2)) < node->GetAllInDataAnchorsSize());

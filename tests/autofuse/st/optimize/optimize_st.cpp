@@ -2183,6 +2183,104 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
   EXPECT_EQ(compute_graph_2->FindNode("brc3"), nullptr);
 }
 
+TEST_F(OptimizerSt, ScalarBroadcastOptimization_Same_Input) {
+  ge::AscGraph graph("ScalarBroadcastOptimization_Same_Input");
+
+  auto s0 = graph.CreateSizeVar("4");
+  auto s1 = graph.CreateSizeVar("5");
+  auto s2 = graph.CreateSizeVar("6");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data data("data", graph);
+  data.ir_attr.SetIndex(0);
+  data.y.dtype = ge::DT_FLOAT;
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One};
+  *load.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero};
+
+  Broadcast brc1("brc1");
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.x = load.y;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  brc1.y.dtype = ge::DT_FLOAT;
+  *brc1.y.repeats = {ge::ops::One, ge::ops::One, s2};
+  *brc1.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::One};
+
+  Broadcast brc2("brc2");
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.x = brc1.y;
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  brc2.y.dtype = ge::DT_FLOAT;
+  *brc2.y.repeats = {ge::ops::One, s1, s2};
+  *brc2.y.strides = {ge::ops::Zero, s2, ge::ops::One};
+
+  Broadcast brc3("brc3");
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.x = brc2.y;
+  *brc3.y.axis = {z0.id, z1.id, z2.id};
+  brc3.y.dtype = ge::DT_FLOAT;
+  *brc3.y.repeats = {s0, s1, s2};
+  *brc3.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Add add("add");
+  add.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add.x1 = brc3.y;
+  add.x2 = brc3.y;
+  *add.y.axis = {z0.id, z1.id, z2.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.repeats = {s0, s1, s2};
+  *add.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store_op.x = add.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id, z1.id, z2.id};
+  *store_op.y.repeats = {s0, s1, s2};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
+
+  Output output_op("output");
+  output_op.ir_attr.SetIndex(0);
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 5UL);
+
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
+  EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
+
+  auto impl_graph_1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[1];
+  auto compute_graph_1 = ge::AscGraphUtils::GetComputeGraph(impl_graph_1);
+  EXPECT_EQ(compute_graph_1->GetAllNodesSize(), 6);
+  EXPECT_EQ(compute_graph_1->FindNode("brc1"), nullptr);
+  EXPECT_NE(compute_graph_1->FindNode("brc2"), nullptr);
+  EXPECT_EQ(compute_graph_1->FindNode("brc3"), nullptr);
+
+  auto impl_graph_2 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[2];
+  auto compute_graph_2 = ge::AscGraphUtils::GetComputeGraph(impl_graph_2);
+  EXPECT_EQ(compute_graph_2->GetAllNodesSize(), 6);
+  EXPECT_NE(compute_graph_2->FindNode("brc1"), nullptr);
+  EXPECT_EQ(compute_graph_2->FindNode("brc2"), nullptr);
+  EXPECT_EQ(compute_graph_2->FindNode("brc3"), nullptr);
+}
+
 TEST_F(OptimizerSt, ScalarBroadcastOptimization_Gt_Int32_Not_Support_Scalar) {
   ge::AscGraph graph("ScalarBroadcastOptimization_Gt_Int32_Not_Support_Scalar");
 

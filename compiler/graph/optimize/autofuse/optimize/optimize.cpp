@@ -303,7 +303,13 @@ Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_su
                next_node->GetNamePtr(), idx);
         return ge::SUCCESS;
       }
-      // step5: 交换两个输入
+      // step5: 如果可以交换顺序，且api只支持1个scalar输入，则不允许所有输入中存在相同节点的情况。
+      if (suppt_info.swap_with_2nd_input && suppt_info.api_indices.size() == 1UL &&
+          ScheduleUtils::HasSameInput(next_node)) {
+        GELOGD("Node %s(%s) has same input, not support.", next_node->GetTypePtr(), next_node->GetNamePtr());
+        return ge::SUCCESS;
+      }
+      // step6: 交换两个输入
       GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, idx, swap_input_index));
     }
   }
