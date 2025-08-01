@@ -32,7 +32,10 @@ Status NpuProcessNodeEngineImpl::OptimizeGraph(const std::vector<GeTensor> &inpu
 Status NpuProcessNodeEngineImpl::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
   GeRootModelPtr ge_root_model = nullptr;
   GE_CHK_STATUS_RET(graph_manager_->BuildGraph(compute_graph, ge_root_model), "Failed to build graph");
-  model = FlowModelHelper::ToPneModel(ge_root_model);
+  // BUILD_MODE_TUNING return null is not error
+  if (ge_root_model != nullptr) {
+    model = FlowModelHelper::ToPneModel(ge_root_model);
+  }
   return SUCCESS;
 }
 }  // namespace ge
