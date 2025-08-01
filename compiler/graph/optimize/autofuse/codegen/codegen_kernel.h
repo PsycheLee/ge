@@ -343,8 +343,6 @@ struct ApiTensor {
 // todo: 后面api_attr中属性都要收编到子类中, 收编完成之后, 删除api_attr; 不允许在ApiAttr中新增字段
 struct ApiAttr {
   ge::Expression offset;
-  bool isNumericReduce = false;
-  bool isTailBlock = false;
   float negative_slope = 0.0;
   int64_t gather_axis = 0;
 };
@@ -418,19 +416,16 @@ struct Loop {
   Status Generate(const Tiler& tiler, const TPipe& tpipe, std::string &result);
   bool IsReduceAxisNeedDivideSum(const TPipe &tpipe) const;
   const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
-  Status GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                              std::stringstream &ss, bool is_tail_block = false);
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
 
  private:
   Status GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
   Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis,
-                      std::stringstream& ss, bool api_call_mask);
+                      std::stringstream& ss);
   void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss,
                                 bool is_need_divide_sum, bool is_redefine_var = false) const;
   bool IsFindInUsedCalls(const ApiCall *call) const;
   std::string GetReduceType() const;
-  bool IsNumericReduction(std::string reduce_type) const;
   bool IsBodyContainLoop() const;
 };
 

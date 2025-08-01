@@ -3198,10 +3198,6 @@ bool Loop::IsFindInUsedCalls(const ApiCall *call) const {
   return parent->IsFindInUsedCalls(call);
 }
 
-bool Loop::IsNumericReduction(std::string reduce_type) const {
-  return ((reduce_type == Sum::Type) || (reduce_type == Mean::Type) || (reduce_type == Prod::Type));
-}
-
 bool Loop::IsBodyContainLoop() const {
   size_t loop_count = 0;
   for (auto &body : bodys) {
@@ -3231,7 +3227,7 @@ static const bool IsReduceDoubleTile(const Tiler &tiler, const TPipe &tpipe, boo
 }
 
 Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                          std::stringstream &ss, bool api_call_mask = false) {
+                          std::stringstream &ss) {
   bool need_collect = this->bodys.size() > 1;
   std::map<ascir::AxisId, std::vector<ApiCall *>> api_calls_cross_loop;
   if (need_collect) {
@@ -3272,10 +3268,10 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
       }
-      if (!(IsNumericReduction(body.call->type) && api_call_mask)) {
-        GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
-        ss << call;
-      }
+
+      GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
+      ss << call;
+
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
         bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
@@ -3334,27 +3330,6 @@ const Tensor &Loop::GetReduceApiTensor(const TPipe &tpipe, bool is_input) const 
     return *out_tensor_ptr;
   }
   throw std::runtime_error("No valid tensor found.");
-}
-
-Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                                  std::stringstream &ss, bool is_tail_block) {
-  (void)tiler;
-  for (auto body : this->bodys) {
-    if (body.type == LoopType::CALL) {
-      if (body.call->unit == ge::ComputeUnit::kUnitNone) {
-        continue;
-      }
-      std::string call;
-      if (IsNumericReduction(body.call->type)) {
-        body.call->api_attr.isNumericReduce = true;
-        body.call->api_attr.isTailBlock = is_tail_block;
-        GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
-        ss << call << std::endl;
-      }
-    }
-  }
-
-  return ge::SUCCESS;
 }
 
 void CreateInnerLoopSizeAndActualSize(const TPipe &tpipe, const Tiler &tiler, const Axis &axis, std::stringstream &ss) {
