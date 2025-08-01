@@ -8,10 +8,16 @@
  * ===================================================================================================================*/
 
 #include "platformv2.h"
+#include "un_alignment_strategy.h"
+
 namespace optimize {
 ge::Status PlatformV2::MergeSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
 
-static PlatformRegistrar<PlatformV2> registrar("defaultv2");
+std::unique_ptr<BaseAlignmentStrategy> PlatformV2::GetAlignmentStrategy() {
+  return ge::ComGraphMakeUnique<UnAlignmentStrategy>();
+}
+
+static PlatformRegistrar<PlatformV2> registrar(kName);
 }  // namespace optimize

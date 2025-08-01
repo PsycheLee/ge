@@ -29,6 +29,8 @@
 #include "autoschedule/tiling_group.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "schedule_utils.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
 
 using namespace std;
 using namespace ascir;
@@ -41,9 +43,10 @@ using namespace ge;
 class TilingGroupUT : public testing::Test {
  protected:
   void SetUp() override {
+    PlatformContext::GetInstance().Initialize({.name = kName});
   }
 };
-TEST(TilingGroupUT, get_group_type) {
+TEST_F(TilingGroupUT, get_group_type) {
   AxisGroup g0;
   EXPECT_EQ(TilingGroup::GetGroupType(g0), GroupType::GROUP_INVALID);
 
@@ -76,7 +79,7 @@ TEST(TilingGroupUT, get_group_type) {
   EXPECT_EQ(TilingGroup::GetGroupType(g6), GroupType::GROUP_XYR);
 }
 
-TEST(TilingGroupUT, group_merge_y_y) {
+TEST_F(TilingGroupUT, group_merge_y_y) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -109,7 +112,7 @@ TEST(TilingGroupUT, group_merge_y_y) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
-TEST(TilingGroupUT, group_merge_y_yr) {
+TEST_F(TilingGroupUT, group_merge_y_yr) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -144,7 +147,7 @@ TEST(TilingGroupUT, group_merge_y_yr) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
-TEST(TilingGroupUT, group_merge_yr_y) {
+TEST_F(TilingGroupUT, group_merge_yr_y) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -180,7 +183,7 @@ TEST(TilingGroupUT, group_merge_yr_y) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
-TEST(TilingGroupUT, group_merge_y_xy) {
+TEST_F(TilingGroupUT, group_merge_y_xy) {
   // Y merge XY
   AxisGroup axes_group;
   axes_group.x_group = {0};
@@ -201,7 +204,7 @@ TEST(TilingGroupUT, group_merge_y_xy) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group2, y_case2));
 }
 
-TEST(TilingGroupUT, group_merge_xy_y) {
+TEST_F(TilingGroupUT, group_merge_xy_y) {
   // XY merge Y
   AxisGroup axes_group1;
   axes_group1.y_group = {0, 1};
@@ -221,7 +224,7 @@ TEST(TilingGroupUT, group_merge_xy_y) {
   y_case2.axes_order = {0, 1, 2};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group2, y_case2));
 }
-TEST(TilingGroupUT, group_merge_yr_yr) {
+TEST_F(TilingGroupUT, group_merge_yr_yr) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -261,7 +264,7 @@ TEST(TilingGroupUT, group_merge_yr_yr) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
-TEST(TilingGroupUT, group_merge_concat_like) {
+TEST_F(TilingGroupUT, group_merge_concat_like) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -286,7 +289,7 @@ TEST(TilingGroupUT, group_merge_concat_like) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 }
 
-TEST(TilingGroupUT, axis_group_is_empty) {
+TEST_F(TilingGroupUT, axis_group_is_empty) {
   AxisGroup axis_group1;
   axis_group1.x_group = {0};
   EXPECT_FALSE(axis_group1.IsEmpty());
@@ -308,7 +311,7 @@ TEST(TilingGroupUT, axis_group_is_empty) {
 }
 
 
-TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
+TEST_F(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
@@ -396,7 +399,7 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   EXPECT_EQ(res.n_group, golden_n);
 }
 
-TEST(TilingGroupUT, transpose_axis_group1) {
+TEST_F(TilingGroupUT, transpose_axis_group1) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
@@ -456,7 +459,7 @@ TEST(TilingGroupUT, transpose_axis_group1) {
   EXPECT_EQ(res.axes_order, golden_order);
 }
 
-TEST(TilingGroupUT, transpose_axis_group2) {
+TEST_F(TilingGroupUT, transpose_axis_group2) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
@@ -515,7 +518,7 @@ TEST(TilingGroupUT, transpose_axis_group2) {
   EXPECT_EQ(res.axes_order, golden_order);
 }
 
-TEST(TilingGroupUT, transpose_axis_group3) {
+TEST_F(TilingGroupUT, transpose_axis_group3) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
@@ -572,7 +575,7 @@ TEST(TilingGroupUT, transpose_axis_group3) {
   EXPECT_EQ(res.n_group, golden_n);
 }
 
-TEST(TilingGroupUT, transpose_axis_group4) {
+TEST_F(TilingGroupUT, transpose_axis_group4) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
@@ -622,7 +625,7 @@ TEST(TilingGroupUT, transpose_axis_group4) {
   EXPECT_EQ(TilingGroup::GenTransposeTilingGroup(*transpose_node, res), ge::FAILED);
 }
 
-TEST(TilingGroupUT, gen_first_axis_concat_axis_group) {
+TEST_F(TilingGroupUT, gen_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar(1);
@@ -718,7 +721,7 @@ TEST(TilingGroupUT, gen_first_axis_concat_axis_group) {
   EXPECT_TRUE(res.n_group.empty());
 }
 
-TEST(TilingGroupUT, t_merge_tr) {
+TEST_F(TilingGroupUT, t_merge_tr) {
   AxisGroup axes_group;
   axes_group.y_group = {0};
   axes_group.r_group = {1};
@@ -731,7 +734,7 @@ TEST(TilingGroupUT, t_merge_tr) {
   EXPECT_TRUE(!axes_group.ToString().empty());
 }
 
-TEST(TilingGroupUT, y_merge_xy) {
+TEST_F(TilingGroupUT, y_merge_xy) {
   AxisGroup axes_group;
   axes_group.y_group = {0, 1};
   axes_group.axes_order = {0, 1};
@@ -751,7 +754,7 @@ TEST(TilingGroupUT, y_merge_xy) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2, true));
 }
 
-TEST(TilingGroupUT, gencase_success) {
+TEST_F(TilingGroupUT, gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar(1);
@@ -840,7 +843,7 @@ TEST(TilingGroupUT, gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-TEST(TilingGroupUT, hint_graph_gencase_success) {
+TEST_F(TilingGroupUT, hint_graph_gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar(1);
@@ -890,7 +893,7 @@ TEST(TilingGroupUT, hint_graph_gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-TEST(TilingGroupUT, hint_graph_1axis_gencase_success) {
+TEST_F(TilingGroupUT, hint_graph_1axis_gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto z0 = graph.CreateAxis("z0", s0);
@@ -940,7 +943,7 @@ TEST(TilingGroupUT, hint_graph_1axis_gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-TEST(TilingGroupUT, hint_graph_2axis_gencase_success) {
+TEST_F(TilingGroupUT, hint_graph_2axis_gencase_success) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -992,7 +995,7 @@ TEST(TilingGroupUT, hint_graph_2axis_gencase_success) {
   ASSERT_EQ(res, 0);
 }
 
-TEST(TilingGroupUT, gencase_cannot_fuse) {
+TEST_F(TilingGroupUT, gencase_cannot_fuse) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1003,7 +1006,7 @@ TEST(TilingGroupUT, gencase_cannot_fuse) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, canfuse_disorder_y_y) {
+TEST_F(TilingGroupUT, canfuse_disorder_y_y) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1014,7 +1017,7 @@ TEST(TilingGroupUT, canfuse_disorder_y_y) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, cannot_fuse_disorder_y_y) {
+TEST_F(TilingGroupUT, cannot_fuse_disorder_y_y) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1025,7 +1028,7 @@ TEST(TilingGroupUT, cannot_fuse_disorder_y_y) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, canfuse_disorder_y_yr) {
+TEST_F(TilingGroupUT, canfuse_disorder_y_yr) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1037,7 +1040,7 @@ TEST(TilingGroupUT, canfuse_disorder_y_yr) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, cannot_fuse_disorder_y_yr) {
+TEST_F(TilingGroupUT, cannot_fuse_disorder_y_yr) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1049,7 +1052,7 @@ TEST(TilingGroupUT, cannot_fuse_disorder_y_yr) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, canfuse_disorder_yr_y) {
+TEST_F(TilingGroupUT, canfuse_disorder_yr_y) {
   AxisGroup lhs;
   lhs.y_group = {2, 1};
   lhs.r_group = {0, 3};
@@ -1061,7 +1064,7 @@ TEST(TilingGroupUT, canfuse_disorder_yr_y) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, cannot_fuse_disorder_yr_y) {
+TEST_F(TilingGroupUT, cannot_fuse_disorder_yr_y) {
   AxisGroup lhs;
   lhs.y_group = {2, 1};
   lhs.r_group = {0, 3};
@@ -1073,7 +1076,7 @@ TEST(TilingGroupUT, cannot_fuse_disorder_yr_y) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, canfuse_disorder_yr_yr) {
+TEST_F(TilingGroupUT, canfuse_disorder_yr_yr) {
   AxisGroup lhs;
   lhs.y_group = {2, 1};
   lhs.r_group = {0, 3};
@@ -1086,7 +1089,7 @@ TEST(TilingGroupUT, canfuse_disorder_yr_yr) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
+TEST_F(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 3};
   lhs.r_group = {2};
@@ -1099,7 +1102,7 @@ TEST(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
-TEST(TilingGroupUT, gencase_canfuse) {
+TEST_F(TilingGroupUT, gencase_canfuse) {
   AxisGroup lhs;
   lhs.y_group = {0, 1, 2, 3};
   lhs.axes_order = {0, 1, 2, 3};
@@ -1117,7 +1120,7 @@ TEST(TilingGroupUT, gencase_canfuse) {
   ASSERT_EQ(rhs.axes_order, golden_order);
 }
 
-TEST(TilingGroupUT, get_loop_strides_0dim) {
+TEST_F(TilingGroupUT, get_loop_strides_0dim) {
   ge::AscGraph graph("test_graph");
   ge::ascir_op::Data data_i("data_i", graph);
   data_i.y.dtype = ge::DT_FLOAT16;
@@ -1142,7 +1145,7 @@ TEST(TilingGroupUT, get_loop_strides_0dim) {
   ASSERT_TRUE(res_strides.empty());
 }
 
-TEST(TilingGroupUT, get_loop_strides_1dim_not1) {
+TEST_F(TilingGroupUT, get_loop_strides_1dim_not1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto z0 = graph.CreateAxis("z0", s0);
@@ -1172,7 +1175,7 @@ TEST(TilingGroupUT, get_loop_strides_1dim_not1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_1dim_is1) {
+TEST_F(TilingGroupUT, get_loop_strides_1dim_is1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto z0 = graph.CreateAxis("z0", s0);
@@ -1202,7 +1205,7 @@ TEST(TilingGroupUT, get_loop_strides_1dim_is1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_2dim_no1) {
+TEST_F(TilingGroupUT, get_loop_strides_2dim_no1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -1234,7 +1237,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_no1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_2dim_last1) {
+TEST_F(TilingGroupUT, get_loop_strides_2dim_last1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar(1);
@@ -1266,7 +1269,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_last1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_2dim_first1) {
+TEST_F(TilingGroupUT, get_loop_strides_2dim_first1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar("s1");
@@ -1298,7 +1301,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_first1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_2dim_both1) {
+TEST_F(TilingGroupUT, get_loop_strides_2dim_both1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar(1);
@@ -1330,7 +1333,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_both1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_case1) {
+TEST_F(TilingGroupUT, get_loop_strides_case1) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar(1);
@@ -1366,7 +1369,7 @@ TEST(TilingGroupUT, get_loop_strides_case1) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_case2) {
+TEST_F(TilingGroupUT, get_loop_strides_case2) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -1409,7 +1412,7 @@ TEST(TilingGroupUT, get_loop_strides_case2) {
   }
 }
 
-TEST(TilingGroupUT, get_loop_strides_case3) {
+TEST_F(TilingGroupUT, get_loop_strides_case3) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar("s1");

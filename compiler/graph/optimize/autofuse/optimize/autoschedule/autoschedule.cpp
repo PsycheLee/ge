@@ -498,8 +498,7 @@ Status Scheduler::DoScheduler() {
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
   GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
-  AlignmentHandler handler;
-  GE_ASSERT_SUCCESS(handler.AlignVectorizedStrides(graph_));
+  GE_ASSERT_SUCCESS(AlignmentHandler::AlignVectorizedStrides(graph_));
   ascir::utils::DumpGraph(graph_, "AfterDoTiling");
   return ge::SUCCESS;
 }

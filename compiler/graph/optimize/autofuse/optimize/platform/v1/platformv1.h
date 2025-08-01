@@ -13,10 +13,13 @@
 #include "platform/base_platform.h"
 #include "platform/platform_factory.h"
 namespace optimize {
+const std::string kName = "default";
+
 class PlatformV1 : public BasePlatform {
  public:
   ~PlatformV1() override = default;
   ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) override;
+  std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V1_PLATFORM_V1_H

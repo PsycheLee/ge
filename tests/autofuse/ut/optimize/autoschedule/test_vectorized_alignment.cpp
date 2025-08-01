@@ -7,15 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License.
- * ===================================================================================================================*/
-
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
@@ -27,6 +18,9 @@
 #undef private
 #include "ascir_ops_utils.h"
 #include "schedule_utils.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
+#include "platform/v1/alignment_strategy.h"
 
 using namespace std;
 using namespace ascir;
@@ -38,10 +32,33 @@ namespace optimize {
 using namespace ge;
 class VectorizedAlignmentUT : public testing::Test {
  protected:
-  void SetUp() override {}
+  void SetUp() override {
+    PlatformContext::GetInstance().Initialize({.name = kName});
+  }
+
+  class AlignmentStrategyShadow : public AlignmentStrategy {
+   public:
+    AlignmentStrategyShadow() {
+      AlignmentStrategy::InitAlignmentInferFunc();
+    }
+
+    ge::Status AccessAddRemovePadForTailAxisDiscontinuousLoad(ImplGraph &impl_graph) {
+      return AddRemovePadForTailAxisDiscontinuousLoad(impl_graph);
+    }
+    ge::Status AccessAddPadForAlignmentConflictNode(ImplGraph &impl_graph) {
+      return AddPadForAlignmentConflictNode(impl_graph);
+    }
+    ge::Status AccessInferAlignmentForOneNode(const ge::AscNodePtr &node) {
+      return InferAlignmentForOneNode(node);
+    }
+    // 当前tensor的对齐行为只会出现在尾轴,如果没有新的对齐行为或者类型,该函数不应该修改
+    ge::Status AccessSetVectorizedStridesForOneNode(const ge::AscNodePtr &node) {
+      return SetVectorizedStridesForOneNode(node);
+    }
+  };
 };
 
-TEST(VectorizedAlignmentUT, concat_with_small_tail_axis) {
+TEST_F(VectorizedAlignmentUT, concat_with_small_tail_axis) {
   ge::AscGraph graph("SmallTailAxisConcat");
   auto s0 = ge::Symbol(2);
   auto s1 = ge::Symbol(31);
@@ -112,7 +129,7 @@ TEST(VectorizedAlignmentUT, concat_with_small_tail_axis) {
   EXPECT_EQ(concat_node->outputs[0].attr.vectorized_strides, golden_strides_concat);
 }
 
-TEST(VectorizedAlignmentUT, brc_align_input_not_need_align) {
+TEST_F(VectorizedAlignmentUT, brc_align_input_not_need_align) {
   ge::AscGraph graph("Concat");
   auto s0 = ge::Symbol(999);
   auto s1 = ge::Symbol(10);
@@ -195,7 +212,7 @@ TEST(VectorizedAlignmentUT, brc_align_input_not_need_align) {
   EXPECT_EQ(concat_node->outputs[0].attr.vectorized_strides, golden_strides_brc);
 }
 
-TEST(VectorizedAlignmentUT, brc_align_input_need_align) {
+TEST_F(VectorizedAlignmentUT, brc_align_input_need_align) {
   ge::AscGraph graph("LoadBrc");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(10);
@@ -244,7 +261,7 @@ TEST(VectorizedAlignmentUT, brc_align_input_need_align) {
   EXPECT_EQ(brc_node->outputs[0].attr.vectorized_strides, golden_strides_brc);
 }
 
-TEST(VectorizedAlignmentUT, brc_1b1_to_abc_need_align) {
+TEST_F(VectorizedAlignmentUT, brc_1b1_to_abc_need_align) {
   ge::AscGraph graph("LoadBrc");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(10);
@@ -293,7 +310,7 @@ TEST(VectorizedAlignmentUT, brc_1b1_to_abc_need_align) {
   EXPECT_EQ(brc_node->outputs[0].attr.vectorized_strides, golden_strides_brc);
 }
 
-TEST(VectorizedAlignmentUT, brc_111_to_abc_no_need_align) {
+TEST_F(VectorizedAlignmentUT, brc_111_to_abc_no_need_align) {
   ge::AscGraph graph("LoadBrc");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(10);
@@ -342,7 +359,7 @@ TEST(VectorizedAlignmentUT, brc_111_to_abc_no_need_align) {
   EXPECT_EQ(brc_node->outputs[0].attr.vectorized_strides, golden_strides_brc);
 }
 
-TEST(VectorizedAlignmentUT, last_axis_slice_discontinuous) {
+TEST_F(VectorizedAlignmentUT, last_axis_slice_discontinuous) {
   ge::AscGraph graph("Concat");
   auto s0 = ge::Symbol(2);
   auto s1 = ge::Symbol(10);
@@ -401,7 +418,7 @@ TEST(VectorizedAlignmentUT, last_axis_slice_discontinuous) {
   EXPECT_EQ(add_node->outputs[0].attr.vectorized_strides, golden_strides);
 }
 
-TEST(VectorizedAlignmentUT, nouse_brc_need_input_align) {
+TEST_F(VectorizedAlignmentUT, nouse_brc_need_input_align) {
   ge::AscGraph graph("Concat");
   auto s0 = ge::Symbol(2);
   auto s1 = ge::Symbol(10);
@@ -481,7 +498,7 @@ TEST(VectorizedAlignmentUT, nouse_brc_need_input_align) {
   EXPECT_EQ(add_node->outputs[0].attr.vectorized_strides, golden_strides);
 }
 
-TEST(VectorizedAlignmentUT, discontinuous_write_need_align) {
+TEST_F(VectorizedAlignmentUT, discontinuous_write_need_align) {
   ge::AscGraph graph("Concat");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(1);
@@ -527,7 +544,7 @@ TEST(VectorizedAlignmentUT, discontinuous_write_need_align) {
   EXPECT_EQ(stode_node->outputs[0].attr.vectorized_strides, golden_strides);
 }
 
-TEST(VectorizedAlignmentUT, removepad_and_add_pad) {
+TEST_F(VectorizedAlignmentUT, removepad_and_add_pad) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = ge::Symbol(2);
   auto s1 = ge::Symbol(3);
@@ -626,18 +643,18 @@ TEST(VectorizedAlignmentUT, removepad_and_add_pad) {
     n->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
   }
   // codegen pad算子暂未支持,先在ut/st中模拟整个流程
-  AlignmentHandler handler;
-  EXPECT_EQ(handler.AddRemovePadForTailAxisDiscontinuousLoad(graph), SUCCESS);
+  AlignmentStrategyShadow handler;
+  EXPECT_EQ(handler.AccessAddRemovePadForTailAxisDiscontinuousLoad(graph), SUCCESS);
   for (const auto &node : graph.GetAllNodes()) {
-    EXPECT_EQ(handler.InferAlignmentForOneNode(node), ge::SUCCESS);
+    EXPECT_EQ(handler.AccessInferAlignmentForOneNode(node), ge::SUCCESS);
   }
-  EXPECT_EQ(handler.AddPadForAlignmentConflictNode(graph), SUCCESS);
+  EXPECT_EQ(handler.AccessAddPadForAlignmentConflictNode(graph), SUCCESS);
 
   for (const auto &node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
-    EXPECT_EQ(handler.SetVectorizedStridesForOneNode(node), SUCCESS);
+    EXPECT_EQ(handler.AccessSetVectorizedStridesForOneNode(node), SUCCESS);
   }
 
   std::vector<ge::Expression> golden1 = {ge::Symbol(160), ge::Symbol(16)};
@@ -654,5 +671,67 @@ TEST(VectorizedAlignmentUT, removepad_and_add_pad) {
   auto load1_node = graph.FindNode("load1");
   ASSERT_NE(load1_node, nullptr);
   EXPECT_EQ(load1_node->outputs[0].attr.vectorized_strides, golden3);
+}
+
+TEST_F(VectorizedAlignmentUT, reduce_alignment) {
+  ge::AscGraph graph("reduce_align");
+  auto s0 = ge::Symbol(7);
+  auto s1 = ge::Symbol(8);
+  auto s2 = ge::Symbol(9);
+  auto s3 = ge::Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.y.dtype = ge::DT_FLOAT16;
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s3};
+  *load.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Max max("max");
+  max.x = load.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *max.y.repeats = {s0, s1, One, s3};
+  *max.y.strides = {s1 * s3, s3, Zero, One};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  *max.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Store store("store");
+  store.y.dtype = ge::DT_FLOAT16;
+  store.x = max.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, One, s3};
+  *store.y.strides = {s1 * s3, s3, Zero, One};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  *store.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  EXPECT_EQ(AlignmentHandler::AlignVectorizedStrides(graph), SUCCESS);
+
+  auto s16 = Symbol(16);
+  std::vector<Expression> load_golden_stride = {s2 * s16, s16, One};
+  std::vector<Expression> golden_stride = {s16, Zero, One};
+
+  auto load_node = graph.FindNode("load");
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, load_golden_stride);
+
+  auto reduce_node = graph.FindNode("max");
+  EXPECT_EQ(reduce_node->outputs[0].attr.vectorized_strides, golden_stride);
+
+  auto store_node = graph.FindNode("store");
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 }  // namespace optimize

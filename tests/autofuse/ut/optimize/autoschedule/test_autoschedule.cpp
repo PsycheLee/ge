@@ -28,6 +28,8 @@
 #include "autoschedule/tiling_group.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
 
 using namespace std;
 using namespace ascir;
@@ -1735,9 +1737,11 @@ void Construct_Normal_Struct(ge::AscGraph &graph) {
 namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
-  virtual void SetUp() {}
+  void SetUp() override {
+    PlatformContext::GetInstance().Initialize({.name = kName});
+  }
 };
-TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
+TEST_F(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_LoadAbsStore(graph);
 
@@ -1756,7 +1760,7 @@ TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
   EXPECT_EQ(group, expect_group);
 }
 
-TEST(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
+TEST_F(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_LoadAbsStore(graph);
 
@@ -1772,7 +1776,7 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
   EXPECT_EQ(autoSchedule.axes_group_.y_group, y_group);
 }
 
-TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
+TEST_F(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_ElementwiseFusion(graph);
 
@@ -1789,7 +1793,7 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
   EXPECT_EQ(autoSchedule.axes_group_.y_group, y_group);
 }
 
-TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
+TEST_F(AutoSchedulerUT, AutoSchedule_Tiling) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_LoadAbsStore(graph);
 
@@ -1816,7 +1820,7 @@ TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
   EXPECT_EQ(std::get<1>(scheduler.tiling_case_.block_tling)->id, 7);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
+TEST_F(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_LoadAbsStore(graph);
 
@@ -1869,7 +1873,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
   EXPECT_EQ(dump_graph, dump_except_graph);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis) {
+TEST_F(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_ElementwiseAbs(graph);
 
@@ -1917,7 +1921,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis) {
   EXPECT_EQ(dump_graph, dump_except_graph);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis) {
   ge::AscGraph graph("LoadAbsStore");
   Construct_ElementwiseAbs(graph);
 
@@ -1958,7 +1962,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_1axis) {
   EXPECT_EQ(dump_graph, dump_except_graph);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion) {
   ge::AscGraph graph("AbsFusion");
   Construct_ElementwiseFusion(graph);
 
@@ -1999,7 +2003,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion) {
   EXPECT_EQ(dump_graph, dump_except_graph);
 }
 
-TEST(AutoSchedulerUT, ConcatGraph_scheduler) {
+TEST_F(AutoSchedulerUT, ConcatGraph_scheduler) {
   ge::AscGraph graph("test_graph");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2098,7 +2102,7 @@ TEST(AutoSchedulerUT, ConcatGraph_scheduler) {
   ASSERT_EQ(results.size(), 1UL);
 }
 
-TEST(AutoSchedulerUT, align_vectorized_strides) {
+TEST_F(AutoSchedulerUT, align_vectorized_strides) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2173,7 +2177,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[2].Str().get()), "0");
 }
 
-TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
+TEST_F(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   ge::AscGraph graph("align_vectorize");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(10);
@@ -2206,7 +2210,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
-TEST(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
+TEST_F(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
   ge::AscGraph graph("align_vectorize");
   auto s0 = ge::Symbol(7);
   auto s1 = ge::Symbol(9);
@@ -2258,7 +2262,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
-TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
+TEST_F(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = ge::Symbol(10);
   auto s1 = ge::Symbol(9);
@@ -2334,7 +2338,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_by_repeat) {
   EXPECT_EQ(std::string(load_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
 
-TEST(AutoSchedulerUT, merge_axis_x_y) {
+TEST_F(AutoSchedulerUT, merge_axis_x_y) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2389,7 +2393,7 @@ TEST(AutoSchedulerUT, merge_axis_x_y) {
   EXPECT_EQ(schedule.axes_group_.axes_order, golden_exe_order);
 }
 
-TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
+TEST_F(AutoSchedulerUT, merge_axis_load_broadcast) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2444,7 +2448,7 @@ TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
 }
 
 // GenTilingCaseSkipAxisOne
-TEST(AutoSchedulerUT, prune_zero_axis) {
+TEST_F(AutoSchedulerUT, prune_zero_axis) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = ge::sym::kSymbolOne;
@@ -2493,7 +2497,7 @@ TEST(AutoSchedulerUT, prune_zero_axis) {
   EXPECT_EQ(std::string(all_axis[tiling_cases[1].ub_tiling_id_y]->size.Serialize().get()), "s3");
 }
 
-TEST(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
+TEST_F(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = ge::sym::kSymbolOne;
   auto s1 = ge::sym::kSymbolOne;
@@ -2533,7 +2537,7 @@ TEST(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
   EXPECT_EQ(tiling_cases[0].ub_tiling_id_y, 3);
 }
 
-TEST(AutoSchedulerUT, merge_axis_load_reduce) {
+TEST_F(AutoSchedulerUT, merge_axis_load_reduce) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2601,7 +2605,7 @@ TEST(AutoSchedulerUT, merge_axis_load_reduce) {
   EXPECT_EQ(*max.y.strides, golden_strides_max);
 }
 
-TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
+TEST_F(AutoSchedulerUT, reorder_vectorized_axes_ok) {
   ge::AscGraph graph("reorder_vectorized_axes");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2672,7 +2676,7 @@ TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
   EXPECT_EQ(max_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
 }
 
-TEST(AutoSchedulerUT, RemoveDuplicatedAxisFromGroup) {
+TEST_F(AutoSchedulerUT, RemoveDuplicatedAxisFromGroup) {
   ge::AscGraph graph("reorder_vectorized_axes");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2728,7 +2732,7 @@ TEST(AutoSchedulerUT, RemoveDuplicatedAxisFromGroup) {
   EXPECT_EQ(sch3.axes_group_.axes_order, golden_order3);
 }
 
-TEST(AutoSchedulerUT, AutoSchedulerUT_reorder_vectorized_axes_ok) {
+TEST_F(AutoSchedulerUT, AutoSchedulerUT_reorder_vectorized_axes_ok) {
   ge::AscGraph graph("reorder_vectorized_axes");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2818,7 +2822,7 @@ TEST(AutoSchedulerUT, AutoSchedulerUT_reorder_vectorized_axes_ok) {
   EXPECT_EQ(store_node->outputs[0].attr.vectorized_axis[1], z0t_id);
 }
 
-TEST(AutoSchedulerUT, DoTilingOk) {
+TEST_F(AutoSchedulerUT, DoTilingOk) {
   ge::AscGraph graph("apply_tiling_pk");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -2867,7 +2871,7 @@ TEST(AutoSchedulerUT, DoTilingOk) {
   EXPECT_EQ(scheduler.DoScheduler(), 0);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_axesgroup) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_axesgroup) {
   ge::AscGraph graph("SoftmaxFusion");
   Construct_Softmax(graph);
 
@@ -2887,7 +2891,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_axesgroup) {
   EXPECT_EQ(axis_group.r_group.size(), 1);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {
   ge::AscGraph graph("SoftmaxFusion");
   Construct_Softmax(graph);
 
@@ -2911,7 +2915,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {
   EXPECT_EQ(tiling_cases[0].reduce_is_block, false);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion) {
   ge::AscGraph graph("SoftmaxFusion");
   Construct_Softmax(graph);
 
@@ -2928,7 +2932,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion) {
   EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_normal_struct) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_normal_struct) {
   ge::AscGraph graph("NormalStructFussion");
   Construct_Normal_Struct(graph);
 
@@ -2940,7 +2944,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_normal_struct) {
   EXPECT_TRUE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_scalar) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_scalar) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_scalar");
   Construct_ContinuesBroadcastScalarFusion(graph);
 
@@ -2980,7 +2984,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_scala
   EXPECT_EQ(impl_graphs[4].FindNode("brc4"), nullptr);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_one) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_one) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_part_one");
   Construct_ContinuesBroadcastPartBrcFusion(graph);
 
@@ -3044,7 +3048,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_
   EXPECT_EQ(impl_grp_4_exp0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_baba) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_baba) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_interval_baba");
   Construct_ContinuesBroadcastIntervalBrcBABAFusion(graph);
 
@@ -3060,7 +3064,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   EXPECT_EQ(impl_grp_0_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_abab) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_abab) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_interval_abab");
   Construct_ContinuesBroadcastIntervalBrcABABFusion(graph);
 
@@ -3076,7 +3080,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   EXPECT_EQ(impl_grp_0_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_baab) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_interval_baab) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_interval_baab");
   Construct_ContinuesBroadcastIntervalBrcBAABFusion(graph);
 
@@ -3096,7 +3100,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   EXPECT_EQ(impl_grp_0_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_one_in_middle) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_one_in_middle) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_part_one_in_middle");
   Construct_ContinuesBroadcastPartBrcInMiddleFusion(graph);
 
@@ -3166,7 +3170,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_
   EXPECT_EQ(impl_grp_4_exp1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_multi_out) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_multi_out) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_multi_out");
   Construct_ContinuesBroadcastMultiOutFusion(graph);
 
@@ -3188,7 +3192,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_multi
   EXPECT_EQ(impl_graphs[3].FindNode("brc1"), nullptr);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_with_reduce) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_with_reduce) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_continues_broadcast_with_reduce");
   Construct_ContinuesBroadcastWithReduceFusion(graph);
 
@@ -3213,7 +3217,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_with_
   EXPECT_NE(impl_graphs[3].FindNode("brc1"), nullptr);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
   ge::AscGraph graph("RemoveRedundantBroadcast");
   Construct_RedundantBroadcastFusion(graph);
 
@@ -3252,7 +3256,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
   EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_3axis) {
+TEST_F(AutoSchedulerUT, Autoschedule_scheduler_gather_3axis) {
   ge::AscGraph graph("LoadGatherStore");
   Construct_LoadGatherStore(graph);
 
@@ -3268,7 +3272,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_3axis) {
   ASSERT_EQ(results.size(), 1UL);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_param_is_1_axis) {
+TEST_F(AutoSchedulerUT, Autoschedule_scheduler_gather_param_is_1_axis) {
   ge::AscGraph graph("LoadGatherStore");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -3340,7 +3344,7 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_param_is_1_axis) {
   ASSERT_EQ(results.size(), 1UL);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_broadcast");
   auto s0 = graph.CreateSizeVar(2);
   auto s1 = graph.CreateSizeVar(3);
@@ -3511,7 +3515,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(impl_graphs[0])->GetAllNodesSize(), 12);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_reduce) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_reduce) {
   ge::AscGraph graph("Autoschedule_autoschedule_remove_pad_not_support_reduce");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -3578,7 +3582,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_reduce) {
   }
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_dtype) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_dtype) {
   ge::AscGraph graph("Autoschedule_autoschedule_removepad_not_support_dtype");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -3645,7 +3649,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_not_support_dtype) {
   }
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice) {
   ge::AscGraph graph("removepad_support_load_slice");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -3715,7 +3719,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice) {
   EXPECT_EQ(remove_pad->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "abs0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_inductor) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_inductor) {
   ge::AscGraph graph("removepad_support_load_slice_inductor)");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
@@ -3785,7 +3789,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_load_slice_ind
   EXPECT_EQ(remove_pad->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName(), "abs0");
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat) {
   ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_concat");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = ge::Symbol(2);
@@ -3882,7 +3886,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat) {
   EXPECT_EQ(impl_graphs.size(), 1);
 }
 
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat_all_input_cols_aligned) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat_all_input_cols_aligned) {
   ge::AscGraph graph("Autoschedule_autoschedule_removepad_support_concat");
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = ge::Symbol(128);
@@ -3952,7 +3956,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_concat_all_inp
  *       |               |
  *     data0           data1
  */
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_support) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_support) {
   ge::AscGraph graph("Autoschedule_autoschedule_brc_inline_static_support");
   auto s0 = ge::Symbol(20);
   auto s1 = ge::Symbol(32);
@@ -4059,7 +4063,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_support) {
  *       |               |
  *     data0           data1
  */
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_dynamic_support) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_dynamic_support) {
   ge::AscGraph graph("Autoschedule_autoschedule_brc_inline_dynamic_support");
   auto s0 = ge::Symbol("20");
   auto s1 = ge::Symbol("32");
@@ -4164,7 +4168,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_dynamic_support) {
  *       |               |
  *     data0           data1
  */
-TEST(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_not_support) {
+TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_not_support) {
   ge::AscGraph graph("Autoschedule_autoschedule_brc_inline_static_not_support");
   auto s0 = ge::Symbol(20);
   auto s1 = ge::Symbol(32);

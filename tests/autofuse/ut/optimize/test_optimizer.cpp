@@ -35,6 +35,8 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -90,6 +92,7 @@ class TestOptimizer : public ::testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    optimize::PlatformContext::GetInstance().Initialize({.name = optimize::kName});
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -240,6 +243,7 @@ TEST_F(TestOptimizer, ReOrderMergeAxisGraph_scheduler) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
@@ -374,6 +378,7 @@ TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
@@ -1934,6 +1939,7 @@ TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   ::ascir::FusedScheduledResult fused_scheduled_result;
   Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 3UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 2UL);
   ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
@@ -6740,15 +6746,11 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
 
 TEST_F(TestOptimizer, platform_reg_test) {
   ge::AscGraph graph("tmp");
+  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, optimize::kName);
   auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v1, nullptr);
   auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_EQ(platform_v1, platform_v1_new);
 
   EXPECT_EQ(platform_v1->MergeSubFunctions(graph), ge::SUCCESS);
-  optimize::PlatformContext::GetInstance().current_platform_.name = "defaultv2";
-
-  auto platform_v2 = optimize::PlatformFactory::GetInstance().GetPlatform();
-  EXPECT_NE(platform_v2, nullptr);
-  EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
 }

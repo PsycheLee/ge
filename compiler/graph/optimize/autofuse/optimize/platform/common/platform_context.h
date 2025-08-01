@@ -39,6 +39,11 @@ class PlatformContext {
     return current_platform_;
   }
 
+  void Reset() {
+    initialized_ = false;
+    current_platform_ = {""};
+  }
+
  private:
   PlatformContext() = default;
   PlatformInfo current_platform_;

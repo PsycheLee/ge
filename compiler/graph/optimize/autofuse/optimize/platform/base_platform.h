@@ -10,6 +10,8 @@
 #define OPTIMIZE_PLATFORM_BASE_PLATFORM_H
 
 #include "ascendc_ir.h"
+#include "common/base_alignment_strategy.h"
+
 namespace optimize {
 class BasePlatform {
  public:
@@ -17,6 +19,8 @@ class BasePlatform {
 
   // 融合子图划分
   virtual ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) = 0;
+  // 向量化轴对齐策略选择
+  virtual std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() = 0;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_BASE_PLATFORM_H

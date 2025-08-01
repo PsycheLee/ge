@@ -27,6 +27,8 @@
 #include "autoschedule/tiling_group.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
 
 using namespace std;
 using namespace ascir;
@@ -38,12 +40,14 @@ using namespace optimize;
 namespace optimize {
 class BufQueAllocatorUT : public ::testing::Test {
  protected:
-  void SetUp() override {}
+  void SetUp() override {
+    PlatformContext::GetInstance().Initialize({.name = kName});
+  }
   void TearDown() override {}
 };
 }  // namespace optimize
 
-TEST(BufQueAllocatorUT, test_reuse_id_vecacc) {
+TEST_F(BufQueAllocatorUT, test_reuse_id_vecacc) {
   ge::AscGraph graph("LoadAbsStore");
   ge::ascir_op::Data x("x", graph);
   x.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -104,7 +108,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_vecacc) {
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 1);
 }
 
-TEST(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
+TEST_F(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
   ge::AscGraph graph("LoadAbsStore");
   ge::ascir_op::Data x("x", graph);
   x.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -150,7 +154,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
   EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, 1);  // vecout should not reuse vecin
 }
 
-TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
+TEST_F(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   ge::AscGraph graph("LoadAbsStore");
   ge::ascir_op::Data x("x", graph);
   x.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -221,7 +225,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   EXPECT_NE(abs1_result->outputs[0].attr.buf.id, abs3_result->outputs[0].attr.buf.id);  // not reuse after reduce
 }
 
-TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
+TEST_F(BufQueAllocatorUT, test_vecout_db_reuse) {
   ge::AscGraph graph("LoadAbsStore");
   ge::ascir_op::Data x("x", graph);
   x.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -302,7 +306,7 @@ TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 3);
 }
 
-TEST(BufQueAllocatorUT, test_shorten_load_lifetime) {
+TEST_F(BufQueAllocatorUT, test_shorten_load_lifetime) {
   ge::AscGraph graph("shorten_load");
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
@@ -530,7 +534,7 @@ TEST(BufQueAllocatorUT, test_shorten_load_lifetime) {
   EXPECT_EQ(new_vecin_nums, 4UL);
 }
 
-TEST(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
+TEST_F(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
   ge::AscGraph graph("shorten_load");
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
@@ -836,7 +840,7 @@ TEST(BufQueAllocatorUT, test_shorten_vecout_lifetime) {
   ASSERT_TRUE(vecout_ids.size() <= 4UL);
 }
 
-TEST(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
+TEST_F(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
   ge::AscGraph graph("LoadAbsStore");
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
@@ -966,7 +970,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_shared_and_db_reuse) {
   EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 3);
 }
 
-TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
+TEST_F(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   ge::AscGraph graph("LoadAbsStore");
   auto ZERO = Symbol(0);
   auto ONE = Symbol(1);
@@ -1116,7 +1120,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 4);
 }
 
-TEST(BufQueAllocatorUT, test_brc_inline_id_mem_unique) {
+TEST_F(BufQueAllocatorUT, test_brc_inline_id_mem_unique) {
   ge::AscGraph graph("test_brc_inline_id_mem_unique");
   auto ZERO = Symbol(0);
   auto ONE = Symbol(1);
@@ -1259,7 +1263,7 @@ TEST(BufQueAllocatorUT, test_brc_inline_id_mem_unique) {
  *                |
  *              load0
  */
-TEST(BufQueAllocatorUT, test_inplace_resue_multi_input_output) {
+TEST_F(BufQueAllocatorUT, test_inplace_resue_multi_input_output) {
   ge::AscGraph graph("test_inplace_resue_multi_input_output");
   ge::ascir_op::Data x0("x0", graph);
   x0.attr.api.compute_type = ComputeType::kComputeInvalid;

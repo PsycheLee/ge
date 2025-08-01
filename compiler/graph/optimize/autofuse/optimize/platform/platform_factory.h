@@ -38,6 +38,7 @@ class PlatformFactory {
 
   BasePlatform *GetPlatform() {
     const PlatformInfo &info = PlatformContext::GetInstance().GetCurrentPlatform();
+    GELOGD("Current platform info is %s", info.name.c_str());
     auto it = platform_name_to_instances_.find(info.name);
     if (it != platform_name_to_instances_.end()) {
       return it->second.get();

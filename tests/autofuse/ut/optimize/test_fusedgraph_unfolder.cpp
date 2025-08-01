@@ -26,6 +26,8 @@
 #include "ge_op_types.h"
 #include "ascgen_log.h"
 #include "schedule_utils.h"
+#include "platform/common/platform_context.h"
+#include "platform/v1/platformv1.h"
 
 namespace optimize {
 using namespace ge;
@@ -33,6 +35,7 @@ class FusedGraphUnfolderTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    PlatformContext::GetInstance().Initialize({.name = kName});
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);

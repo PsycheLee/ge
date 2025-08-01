@@ -8,11 +8,16 @@
  * ===================================================================================================================*/
 
 #include "platformv1.h"
+#include "alignment_strategy.h"
 namespace optimize {
 ge::Status PlatformV1::MergeSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
 
+std::unique_ptr<BaseAlignmentStrategy> PlatformV1::GetAlignmentStrategy() {
+  return ge::ComGraphMakeUnique<AlignmentStrategy>();
+}
+
 // TTODO 先保证功能拆分,下个pr接入platform_infos
-static PlatformRegistrar<PlatformV1> registrar("default");
+static PlatformRegistrar<PlatformV1> registrar(kName);
 }  // namespace optimize
