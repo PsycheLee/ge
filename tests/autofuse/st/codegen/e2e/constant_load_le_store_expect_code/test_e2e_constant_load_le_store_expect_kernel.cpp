@@ -45,6 +45,7 @@ TEST_P(E2E_ConstantLoadLEStore_Code, CalculateCorrect) {
   tiling_data.block_dim = block_dim;
   tiling_data.s0 = test_shape[0];
   tiling_data.z0t_size = test_shape[0];
+  tiling_data.z0Tb_size = tiling_data.s0 / 128;
   tiling_data.tiling_key = 0;
   GetTiling(tiling_data);
 

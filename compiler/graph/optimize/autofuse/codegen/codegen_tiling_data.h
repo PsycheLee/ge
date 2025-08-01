@@ -51,16 +51,18 @@ class TilingData {
    std::string GenTlingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
    std::string GetCommonTilingField(bool is_group, const ascir::FusedScheduledResult& fused_schedule_result);
 
-   std::string TqueOrTbufDataFieldDefine(int index = -1, bool is_que = false, bool is_buf = false) const;
-   std::string TqueOrTbufDataFieldConstDefine(int index = -1, bool is_que = false, bool is_buf = false);
+   std::string TqueOrTbufDataFieldDefine(int64_t index, const std::string& que_or_buf) const;
+   std::string TqueOrTbufDataFieldConstDefine(int64_t index, const std::string& que_or_buf);
 
    std::string TmpBufDataFieldDefine(const std::string& tmp_tbuf_name) const;
    std::string TmpBufDataFieldConstDefine(const std::string& tmp_tbuf_name);
 
-   void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& qids, std::set<int64_t>& bids) const;
+   std::string DataFieldConstDefine(const std::string& buf_name);
+
+   void GetTqueAndTbufId(const ge::AscGraph& graph, std::set<int64_t>& q_ids, std::set<int64_t>& b_ids) const;
    void GetTmpBufName(const ge::AscGraph& graph, std::set<std::string>& tmp_tbuf_names) const;
 
-   void GenTqueTbufTmpBufFunc(const std::set<int64_t>& qids, const std::set<int64_t>& bids, const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss);
+   void GenTqueTbufTmpBufFunc(const std::set<int64_t>& q_ids, const std::set<int64_t>& b_ids, const std::set<std::string>& tmp_tbuf_names, std::stringstream& ss);
 
    std::vector<std::string> const_tiling_data_field;
    std::stringstream pre_var_ss;
