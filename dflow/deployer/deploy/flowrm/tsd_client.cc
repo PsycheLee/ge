@@ -35,7 +35,6 @@ using TsdProcessOpen = uint32_t(*)(const uint32_t device_id, ProcOpenArgs *args)
 using ProcessCloseSubProcList = uint32_t(*)(const uint32_t device_id, const ProcStatusParam *status,
                                             const uint32_t num);
 using TsdInitFlowGw = uint32_t(*)(const uint32_t device_id, const InitFlowGwInfo * const info);
-using NotifyPmToStartTsdaemon = uint32_t(*)(const uint32_t device_id);
 
 constexpr const char_t *kTsdClientLibName = "libtsdclient.so";
 constexpr const char_t *kFuncNameTsdFileLoad = "TsdFileLoad";
@@ -45,7 +44,6 @@ constexpr const char_t *kFuncNameTsdProcessOpen = "TsdProcessOpen";
 constexpr const char_t *kFuncNameTsdProcessCloseSubProcList = "ProcessCloseSubProcList";
 constexpr const char_t *kFuncNameTsdCapabilityGet = "TsdCapabilityGet";
 constexpr const char_t *kFuncNameTsdInitFlowGw = "TsdInitFlowGw";
-constexpr const char_t *kFuncNameTsdNotifyPmToStartTsdaemon = "NotifyPmToStartTsdaemon";
 std::atomic<uint64_t> g_load_file_count{0UL};
 }  // namespace
 
@@ -125,9 +123,7 @@ Status TsdClient::SetDevice(int32_t device_id) {
     }
   }
   GELOGI("Set device begin, device_id = %d.", device_id);
-  if (!DeployLocation::IsNpu()) {
-    GE_CHK_RT_RET(LoadPackages(device_id));
-  }
+  GE_CHK_RT_RET(LoadPackages(device_id));
   GE_CHK_RT_RET(rtSetDevice(device_id));
   std::unique_lock<std::mutex> map_guard(map_mutex_);
   set_device_list_.emplace(device_id);
@@ -247,14 +243,12 @@ Status TsdClient::ForkSubprocess(int32_t device_id,
                          kTsdClientLibName, kFuncNameTsdProcessOpen, mmDlerror());
 
   SubprocessManager::SubprocessConfig config = subprocess_config; // copy
-  // only host need send back log
-  if (!DeployLocation::IsNpu()) {
-    constexpr int32_t kLogSaveMode = 2;
-    config.envs.emplace("ASCEND_LOG_SAVE_MODE", std::to_string(kLogSaveMode));
-    uint32_t host_pid = 0U;
-    GE_CHK_RT_RET(rtDeviceGetBareTgid(&host_pid));
-    config.envs.emplace("ASCEND_HOSTPID", std::to_string(host_pid));
-  }
+  // need send back log
+  constexpr int32_t kLogSaveMode = 2;
+  config.envs.emplace("ASCEND_LOG_SAVE_MODE", std::to_string(kLogSaveMode));
+  uint32_t host_pid = 0U;
+  GE_CHK_RT_RET(rtDeviceGetBareTgid(&host_pid));
+  config.envs.emplace("ASCEND_HOSTPID", std::to_string(host_pid));
 
   std::vector<ProcEnvParam> env_list;
   std::vector<ProcExtParam> arg_list;
@@ -364,31 +358,6 @@ Status TsdClient::UnloadFile(int32_t device_id, const std::string &file_path) {
                     "Failed to unload file, device_id = %d, file path = %s.",
                     device_id, file_path.c_str());
   GELOGI("Unload file success, path = %s, device_id = %d.", file_path.c_str(), device_id);
-  return SUCCESS;
-}
-
-Status TsdClient::NotifyPmStartTsd() {
-  GE_CHK_STATUS_RET(Initialize(), "Failed to init tsd client");
-  std::unique_lock<std::mutex> guard(GetDeviceMutex(0));
-  auto proc = reinterpret_cast<NotifyPmToStartTsdaemon>(mmDlsym(handle_, kFuncNameTsdNotifyPmToStartTsdaemon));
-  GE_CHK_BOOL_RET_STATUS(proc != nullptr, FAILED,
-                         "[Dlsym][So] failed, so name = %s, func name = %s, error_msg = %s",
-                         kTsdClientLibName, kFuncNameTsdNotifyPmToStartTsdaemon, mmDlerror());
-  GE_CHK_STATUS_RET(proc(0), "Failed to notify pm to start tsd");
-  return SUCCESS;
-}
-
-Status TsdClient::CheckSupportProcStartByPM(int32_t device_id, bool &is_support) {
-  GE_CHK_STATUS_RET_NOLOG(CheckCapabilitySupport(device_id, static_cast<int32_t>(TSD_CAPABILITY_DRIVER_VERSION),
-                                                 is_support, NOTIFY_PM_START_TSD_VERSION));
-  GELOGI("[Check][Support] process start by process-manager, ret:%u", static_cast<uint32_t>(is_support));
-  return SUCCESS;
-}
-
-Status TsdClient::CheckSupportNnStartByTsd(int32_t device_id, bool &is_support) {
-  GE_CHK_STATUS_RET_NOLOG(CheckCapabilitySupport(device_id, static_cast<int32_t>(TSD_CAPABILITY_DRIVER_VERSION),
-                                                 is_support, NOTIFY_PM_START_TSD_VERSION));
-  GELOGI("[Check][Support] npu_executor start by tsdaemon, ret:%u", static_cast<uint32_t>(is_support));
   return SUCCESS;
 }
 

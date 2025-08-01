@@ -48,16 +48,6 @@ class MockRuntime : public RuntimeStub {
   uint8_t data_[128] = {};
 };
 
-uint32_t TsdGetProcStatusFailed(const uint32_t device_id, ProcStatusParam *status, uint32_t num) {
-  return 100U;
-}
-
-uint32_t TsdCapabilityGetSupport(const uint32_t device_id, const int32_t type, const uint64_t ptr) {
-  uint64_t *value = reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(ptr));
-  *value = 1;
-  return 0U;
-}
-
 class MockMmpa : public MmpaStubApiGe {
  public:
   INT32 WaitPid(mmProcess pid, INT32 *status, INT32 options) override {
@@ -76,14 +66,10 @@ class MockMmpa : public MmpaStubApiGe {
       return (void *) &TsdFileLoad;
     } else if (std::string(func_name) == "TsdFileUnLoad") {
       return (void *) &TsdFileUnLoad;
-    } else if (std::string(func_name) == "TsdGetProcListStatus") {
-      return get_proc_status_func_;
     } else if (std::string(func_name) == "TsdProcessOpen") {
       return (void *) &TsdProcessOpen;
     } else if (std::string(func_name) == "ProcessCloseSubProcList") {
       return (void *) &ProcessCloseSubProcList;
-    } else if (std::string(func_name) == "TsdCapabilityGet") {
-      return get_tsd_capability_func_;
     }
     std::cout << "func name:" << func_name << " not stub\n";
     return (void *) 0xFFFFFFFF;
@@ -95,9 +81,6 @@ class MockMmpa : public MmpaStubApiGe {
   int32_t DlClose(void *handle) override {
     return 0L;
   }
-
-  void *get_proc_status_func_ = (void *)&TsdGetProcListStatus;
-  void *get_tsd_capability_func_ = (void *)&TsdCapabilityGet;
 };
 }  // namespace
 class BuiltinExecutorClientTest : public testing::Test {
@@ -111,7 +94,6 @@ class BuiltinExecutorClientTest : public testing::Test {
 };
 
 TEST_F(BuiltinExecutorClientTest, TestInitAndFinalize) {
-  std::string PNE_ID_NPU = "NPU";
   SubprocessManager::GetInstance().executable_paths_[PNE_ID_NPU] = "npu_executor";
   auto mock_runtime = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(mock_runtime);
@@ -123,7 +105,6 @@ TEST_F(BuiltinExecutorClientTest, TestInitAndFinalize) {
 }
 
 TEST_F(BuiltinExecutorClientTest, TestNpuOnHostInitAndFinalize) {
-  std::string PNE_ID_NPU = "NPU";
   SubprocessManager::GetInstance().executable_paths_[PNE_ID_NPU] = "npu_executor";
   auto mock_runtime = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(mock_runtime);
@@ -138,23 +119,6 @@ TEST_F(BuiltinExecutorClientTest, TestNpuOnHostInitAndFinalize) {
   BuiltinExecutorClient client(0);
   EXPECT_EQ(client.Initialize(), SUCCESS);
   EXPECT_EQ(client.Finalize(), SUCCESS);
-}
-
-TEST_F(BuiltinExecutorClientTest, TestInitAndFinalize_StartByTsd) {
-  auto is_npu = DeployLocation::IsNpu();
-  DeployLocation::is_npu_ = true;
-  auto mock_runtime = std::make_shared<MockRuntime>();
-  RuntimeStub::SetInstance(mock_runtime);
-  auto stub = std::make_shared<MockMmpa>();
-  stub->get_tsd_capability_func_ = (void *)TsdCapabilityGetSupport;
-  MmpaStub::GetInstance().SetImpl(stub);
-  BuiltinExecutorClient client(0);
-  client.start_by_tsd_ = true;
-  EXPECT_EQ(client.ForAndInit(0, client.message_client_), SUCCESS);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  EXPECT_EQ(client.Finalize(), SUCCESS);
-  DeployLocation::is_npu_ = is_npu;
-  TsdClient::GetInstance().Finalize();
 }
 
 TEST_F(BuiltinExecutorClientTest, BindHostSuccess) {
@@ -180,7 +144,6 @@ TEST_F(BuiltinExecutorClientTest, TestInitializeFailed) {
 }
 
 TEST_F(BuiltinExecutorClientTest, TestExecutorProcStatusChange) {
-  std::string PNE_ID_NPU = "NPU";
   SubprocessManager::GetInstance().executable_paths_[PNE_ID_NPU] = "npu_executor";
   auto mock_runtime = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(mock_runtime);
@@ -193,17 +156,6 @@ TEST_F(BuiltinExecutorClientTest, TestExecutorProcStatusChange) {
     callback.second(ProcStatus::NORMAL);
   }
   EXPECT_EQ(client.Finalize(), SUCCESS);
-}
-
-TEST_F(BuiltinExecutorClientTest, TestGetProcStatusByTsdClientFailed) {
-  auto stub = std::make_shared<MockMmpa>();
-  stub->get_proc_status_func_ = (void *)TsdGetProcStatusFailed;
-  MmpaStub::GetInstance().SetImpl(stub);
-  BuiltinExecutorClient client(0);
-  client.start_by_tsd_ = true;
-  client.heartbeat_listening_ = true;
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
-  TsdClient::GetInstance().Finalize();
 }
 
 TEST_F(BuiltinExecutorClientTest, TestGenerateKvArgs) {

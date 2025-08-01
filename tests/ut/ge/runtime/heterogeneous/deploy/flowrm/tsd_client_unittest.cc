@@ -134,9 +134,4 @@ TEST_F(UtTsdClient, run_UnloadFile) {
   auto ret = TsdClient::GetInstance().UnloadFile(0, "/a/b/c/s.om");
   EXPECT_EQ(ret, SUCCESS);
 }
-
-TEST_F(UtTsdClient, run_NotifyPmStartTsd) {
-  auto ret = TsdClient::GetInstance().NotifyPmStartTsd();
-  EXPECT_EQ(ret, SUCCESS);
-}
 }

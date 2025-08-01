@@ -44,53 +44,6 @@ Status DaemonService::Process(const std::string &peer_uri,
   return SUCCESS;
 }
 
-Status DaemonService::VerifyToolExecute(const std::string &token) {
-  const auto &device_config = Configurations::GetInstance().GetLocalNode();
-  std::regex e("[A-Za-z\\d+/=]+");
-  std::smatch sm;
-  GE_CHK_BOOL_RET_STATUS(std::regex_match(token, sm, e), FAILED,
-                         "Tocken is invalid, please check for base64 encoding");
-
-  const std::string cmd = "timeout 3s " + device_config.verify_tool + " " + token;
-  auto start = std::chrono::steady_clock::now();
-  auto status = ProcessUtils::System(cmd);
-  auto end = std::chrono::steady_clock::now();
-  auto dur_us = std::chrono::duration<double, std::micro>(end - start).count();
-  if (status != SUCCESS) {
-    GELOGE(FAILED, "Tool verify token failed or timeout, run time = %lf us", dur_us);
-    return FAILED;
-  }
-  GELOGI("Tool verify token success, run time = %lf us.", dur_us);
-  return SUCCESS;
-}
-
-bool DaemonService::CheckNeedVerifyToken() {
-  if (!DeployLocation::IsNpu()) {
-    GELOGI("Deploy on cpu, no need to verify token.");
-    return false;
-  }
-
-  const auto &device_config = Configurations::GetInstance().GetLocalNode();
-  if (device_config.verify_tool.empty()) {
-    GELOGW("Path of verify_tool is not configured");
-    return false;
-  }
-
-  char_t resolved_path[MMPA_MAX_PATH] = {};
-  if (mmRealPath(device_config.verify_tool.c_str(), &(resolved_path[0U]), MMPA_MAX_PATH) == EN_OK) {
-    return true;
-  }
-  GELOGW("Failed to get real path[%s] for verify_tool", device_config.verify_tool.c_str());
-  return false;
-}
-
-Status DaemonService::VerifyToken(const std::string &token) {
-  if (CheckNeedVerifyToken()) {
-    return VerifyToolExecute(token);
-  }
-  return SUCCESS;
-}
-
 Status DaemonService::VerifyIpaddr(const std::string &peer_uri) {
   const auto &remote_configs = Configurations::GetInstance().GetRemoteNodeConfigs();
   if (remote_configs.empty()) {
@@ -135,8 +88,7 @@ Status DaemonService::VerifyInitRequest(const std::string &peer_uri,
   }));
   error_msg = "Failed to verify ipaddr.";
   GE_CHK_STATUS_RET(VerifyIpaddr(peer_uri), "%s", error_msg.c_str());
-  error_msg = "Failed to verify token.";
-  GE_CHK_STATUS_RET(VerifyToken(init_request->token()), "%s", error_msg.c_str());
+
   error_msg = "Failed to verify sign data.";
   GE_CHK_STATUS_RET_NOLOG(VerifySignData(request));
   GE_DISMISS_GUARD(failed_process);
@@ -183,14 +135,6 @@ void DaemonService::ProcessInitRequest(const std::string &peer_uri,
   }
 
   int32_t dev_count = 1;
-  if (DeployLocation::IsNpu() && RtsApiUtils::GetDeviceCount(dev_count) != SUCCESS) {
-    REPORT_CALL_ERROR("E19999", "Get device count failed.");
-    GELOGE(FAILED, "[Get][DeviceCount] failed.");
-    response.set_error_code(FAILED);
-    response.set_error_message("Get device count failed.");
-    return;
-  }
-
   int32_t offset = 0;
   client_manager_->GenDgwPortOffset(dev_count, offset);
   GEEVENT("[Process][Request] init request success, client_id = %ld, "

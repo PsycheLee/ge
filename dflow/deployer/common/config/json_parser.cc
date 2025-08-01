@@ -246,7 +246,6 @@ Status JsonParser::ParseHostInfo(const nlohmann::json &json_host, DeployerConfig
       for (const auto &dev_json : json_dev_list) {
         device_idx++;
         NodeConfig node_config;
-        node_config.with_token = true;
         node_config.lazy_connect = false;
         node_config.node_id = node_id++;
         GE_CHK_STATUS_RET_NOLOG(ParseNodeConfig(dev_json, node_config));

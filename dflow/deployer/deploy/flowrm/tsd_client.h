@@ -59,23 +59,6 @@ class TsdClient {
    */
   Status CheckSupportBuiltinUdfLaunch(int32_t device_id, bool &is_support);
 
-  /**
- * @brief check tsd whether support process manager start tsdaemon and udf.
- * @param device_id tsd device id.
- * @param is_support true: support, false: not support
- * @return SUCCESS: check success, other:check failed.
- */
-  Status CheckSupportProcStartByPM(int32_t device_id, bool &is_support);
-
-  /**
-* @brief check tsd whether support tsd start npu_executor.
-* @param device_id tsd device id.
-* @param is_support true: support, false: not support
-* @return SUCCESS: check success, other:check failed.
-*/
-  Status CheckSupportNnStartByTsd(int32_t device_id, bool &is_support);
-  Status NotifyPmStartTsd();
-
   void Finalize();
   static uint64_t GetLoadFileCount();
 

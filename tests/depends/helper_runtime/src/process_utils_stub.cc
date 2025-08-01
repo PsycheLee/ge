@@ -35,18 +35,6 @@ Status ProcessUtils::System(const std::string &cmd, bool print_err) {
   return SUCCESS;
 }
 
-Status ProcessUtils::AddToCgroup() {
-  return SUCCESS;
-}
-
-Status ProcessUtils::AddToCgroup(int32_t device_id) {
-  return SUCCESS;
-}
-
-Status ProcessUtils::AddToCtrlCpu() {
-  return SUCCESS;
-}
-
 Status ProcessUtils::GetIpaddr(const std::string &name, std::string &ipaddr) {
   return SUCCESS;
 }
@@ -75,10 +63,6 @@ Status ProcessUtils::IsValidPath(const std::string &path) {
   GE_CHK_BOOL_RET_STATUS(std::regex_match(path, sm, e), FAILED,
                          "Path[%s] is invalid, please use a-z, A-Z, 0-9, _, - and /",
                          path.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapProcessUser(const std::string &swap_user_name) {
   return SUCCESS;
 }
 

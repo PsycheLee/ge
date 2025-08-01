@@ -51,11 +51,6 @@ PneExecutorClientCreatorRegistrar<UdfExecutorClient> __attribute__((unused)) udf
 std::atomic<uint64_t> UdfExecutorClient::load_model_message_id_{0U};
 
 Status UdfExecutorClient::Initialize() {
-  if (DeployLocation::IsNpu()) {
-    GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportProcStartByPM(GetDeviceId(), start_by_pm_),
-                      "[Check] support pm start udf failed");
-    GE_CHK_BOOL_RET_STATUS(start_by_pm_, FAILED, "tsd not support start udf by pm, please upgrade driver");
-  }
   return SUCCESS;
 }
 
@@ -115,17 +110,11 @@ Status UdfExecutorClient::DoMemGrpAddProc(const std::string &group_name, const p
 }
 
 void UdfExecutorClient::NotifySubprocessShutdown(pid_t pid) const {
-  if (!start_by_pm_) {
-    SubprocessManager::GetInstance().NotifySubprocessShutdown(pid);
-  }
+  SubprocessManager::GetInstance().NotifySubprocessShutdown(pid);
 }
 
 Status UdfExecutorClient::ShutdownSubprocess(pid_t pid, uint32_t wait_time_in_sec) const {
-  if (start_by_pm_) {
-    return TsdClient::GetInstance().ShutdownSubprocess(GetDeviceId(), pid, PNE_ID_UDF);
-  } else {
-    return SubprocessManager::GetInstance().ShutdownSubprocess(pid, wait_time_in_sec);
-  }
+  return SubprocessManager::GetInstance().ShutdownSubprocess(pid, wait_time_in_sec);
 }
 
 Status UdfExecutorClient::Finalize() {
@@ -198,7 +187,7 @@ Status UdfExecutorClient::StartUdfProcess(
 }
 
 Status UdfExecutorClient::CheckDevPidStatus(const int32_t device_id, const pid_t &pid) {
-  if (start_by_pm_ || is_proxy_) {
+  if (is_proxy_) {
     ProcStatus stat = ProcStatus::NORMAL;
     GE_CHK_STATUS_RET_NOLOG(TsdClient::GetInstance().GetProcStatus(device_id, pid, stat, PNE_ID_UDF));
     return (stat == ProcStatus::EXITED) ? FAILED : SUCCESS;
@@ -539,9 +528,6 @@ Status UdfExecutorClient::UnloadModel(uint32_t model_id) {
 }
 
 ProcStatus UdfExecutorClient::GetSubProcStat() {
-  if (start_by_pm_) {
-    return GetSubProcStatStartByPm();
-  }
   std::unique_lock<std::mutex> guard(stat_mutex_);
   return PostProcSubProcessStatus(sub_proc_stat_flag_);
 }
@@ -800,35 +786,29 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
     config.kv_args.insert(args_option.begin(), args_option.end());
   }
 
-  if (start_by_pm_) {
-    config.process_type = params.is_builtin ? "BUILTIN_UDF" : PNE_ID_UDF;
-    GE_CHK_STATUS_RET(TsdClient::GetInstance().ForkSubprocess(GetDeviceId(), config, om_dir, child_pid),
-                      "Failed to fork udf_executor on device[%d].", GetDeviceId());
-  } else {
-    config.process_type = PNE_ID_UDF;
-    const char_t *ld_library_path_env = nullptr;
-    MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, ld_library_path_env);
-    std::string new_ld_library_path((ld_library_path_env != nullptr) ? ld_library_path_env : "");
-    if (!params.is_builtin) {
-      new_ld_library_path = new_ld_library_path + ":" + om_dir;
-    }
-    // only LD_LIBRARY_PATH need set, other env can be inherited by subprocess
-    config.envs.emplace("LD_LIBRARY_PATH", new_ld_library_path);
-    GELOGD("LD_LIBRARY_PATH is been set to %s", new_ld_library_path.c_str());
-    config.unset_envs = std::move(Configurations::GetHeterogeneousEnvs());
-
-    GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, child_pid), "Failed to fork %s.",
-                      kProcessName.c_str());
-    const auto &instance_name = model_req.model_instance_name();
-    std::function<void(const ProcStatus &)> excpt_handle_callback = [this, child_pid,
-                                                                     instance_name](const ProcStatus &proc_status) {
-      GEEVENT("%s[%d] status is %d, model_instance_name=%s.", kProcessName.c_str(), child_pid,
-              static_cast<int32_t>(proc_status), instance_name.c_str());
-      std::unique_lock<std::mutex> guard(stat_mutex_);
-      sub_proc_stat_flag_[child_pid] = proc_status;
-    };
-    SubprocessManager::GetInstance().RegExcptHandleCallback(child_pid, excpt_handle_callback);
+  config.process_type = PNE_ID_UDF;
+  const char_t *ld_library_path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, ld_library_path_env);
+  std::string new_ld_library_path((ld_library_path_env != nullptr) ? ld_library_path_env : "");
+  if (!params.is_builtin) {
+    new_ld_library_path = new_ld_library_path + ":" + om_dir;
   }
+  // only LD_LIBRARY_PATH need set, other env can be inherited by subprocess
+  config.envs.emplace("LD_LIBRARY_PATH", new_ld_library_path);
+  GELOGD("LD_LIBRARY_PATH is been set to %s", new_ld_library_path.c_str());
+  config.unset_envs = std::move(Configurations::GetHeterogeneousEnvs());
+
+  GE_CHK_STATUS_RET(SubprocessManager::GetInstance().ForkSubprocess(config, child_pid), "Failed to fork %s.",
+                    kProcessName.c_str());
+  const auto &instance_name = model_req.model_instance_name();
+  std::function<void(const ProcStatus &)> excpt_handle_callback = [this, child_pid,
+                                                                   instance_name](const ProcStatus &proc_status) {
+    GEEVENT("%s[%d] status is %d, model_instance_name=%s.", kProcessName.c_str(), child_pid,
+            static_cast<int32_t>(proc_status), instance_name.c_str());
+    std::unique_lock<std::mutex> guard(stat_mutex_);
+    sub_proc_stat_flag_[child_pid] = proc_status;
+  };
+  SubprocessManager::GetInstance().RegExcptHandleCallback(child_pid, excpt_handle_callback);
   return SUCCESS;
 }
 

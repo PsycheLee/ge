@@ -36,7 +36,6 @@ class EngineDaemon {
   Status InitializeGeExecutor();
   Status InitializeMaintenanceFromOption();
   Status FinalizeMaintenance();
-  Status InitLogFromOption() const;
   Status InitDumpFromOption(std::map<std::string, std::string> &options);
   Status InitProfilingFromOption(const std::map<std::string, std::string> &options_all) const;
   Status ParseCmdLineArgs(int32_t argc, char_t *argv[]);

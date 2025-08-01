@@ -13,8 +13,6 @@
 #include <cstdlib>
 #include <csignal>
 #include <regex>
-#include <pwd.h>
-#include <grp.h>
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <sys/ioctl.h>
@@ -55,32 +53,6 @@ Status ProcessUtils::System(const std::string &cmd, bool print_err) {
     GELOGE(FAILED, "Execute cmd result failed, ret = %d.", WEXITSTATUS(status));
   }
   return FAILED;
-}
-
-Status ProcessUtils::AddToCgroup() {
-  std::string cmd = "cd /var/ && sudo ./tsdaemon_add_to_usermemory.sh " + std::to_string(getpid());
-  GE_CHK_STATUS_RET(ProcessUtils::System(cmd), "Execute cmd[%s] to add cgroup failed.", cmd.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::AddToCgroup(int32_t device_id) {
-  const std::string vf_id = "0";
-  std::string cmd = "cd /var/ && sudo ./tsdaemon_add_to_usermemory.sh " + std::to_string(getpid()) + " " +
-                    std::to_string(device_id) + " " + vf_id + " helper";
-  GE_CHK_STATUS_RET(ProcessUtils::System(cmd), "Execute cmd[%s] to add cgroup failed.", cmd.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::AddToCtrlCpu() {
-  const std::string shell_path = "/var/add_process_to_ctrlcpu.sh";
-  const std::string real_path = RealPath(shell_path.c_str());
-  if (real_path.empty()) {
-    GELOGW("Shell[%s] to add ctrlcpu does not exist.", shell_path.c_str());
-    return SUCCESS;
-  }
-  std::string cmd = "cd /var/ && sudo ./add_process_to_ctrlcpu.sh " + std::to_string(getpid());
-  GE_CHK_STATUS_RET(ProcessUtils::System(cmd), "Execute cmd[%s] to add ctrlcpu failed.", cmd.c_str());
-  return SUCCESS;
 }
 
 Status ProcessUtils::GetIpaddr(const std::string &name, std::string &ipaddr) {
@@ -187,111 +159,6 @@ Status ProcessUtils::IsValidPath(const std::string &path) {
   GE_CHK_BOOL_RET_STATUS(std::regex_match(path, sm, e), FAILED,
                          "Path[%s] is invalid, please use a-z, A-Z, 0-9, _, - and /",
                          path.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::GetUserUid(const std::string &user_name, uid_t &uid, gid_t &gid) {
-  if (user_name == "root") {
-    // linux root uid is 0.
-    uid = 0;
-    gid = 0;
-    return SUCCESS;
-  }
-  int64_t buf_size = sysconf(_SC_GETPW_R_SIZE_MAX);
-  // get failed
-  if (buf_size <= 0) {
-    // enough buffer, 16384 is 0x4000, accord by man manual.
-    buf_size = 16384;
-  }
-  std::vector<char> buf(static_cast<size_t>(buf_size));
-  struct passwd pwd {};
-  struct passwd *result = nullptr;
-  int32_t ret = getpwnam_r(user_name.c_str(), &pwd, buf.data(), buf.size(), &result);
-  if (result == nullptr) {
-    // if user not found, ret ret is 0, and result is null.
-    if (ret == 0) {
-      GELOGE(FAILED, "user[%s] is not found, buf size=%zu.", user_name.c_str(), buf.size());
-    } else {
-      GELOGE(FAILED, "getpwnam_r failed, user name=%s, error=%d, error msg=%s.", user_name.c_str(), ret,
-             GetErrorNumStr(ret).c_str());
-    }
-    return FAILED;
-  }
-  uid = result->pw_uid;
-  gid = result->pw_gid;
-  // when success, need clear buf mem, memset fix struct not need check result.
-  (void)memset_s(&pwd, sizeof(pwd), '\0', sizeof(pwd));
-  GE_ASSERT_EOK(memset_s(buf.data(), buf.size(), '\0', buf.size()), "memset buf failed, size=%zu.", buf.size());
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapProcessUser(const std::string &swap_user_name) {
-  GELOGI("swap process user to %s begin.", swap_user_name.c_str());
-  uid_t swap_uid = 0;
-  gid_t swap_gid = 0;
-  const Status ret = GetUserUid(swap_user_name, swap_uid, swap_gid);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "Swap process uid to user[%s] failed, as get user uid failed.", swap_user_name.c_str());
-    return ret;
-  }
-
-  const uid_t uid = getuid();
-  if (swap_uid == uid) {
-    GELOGI("Current process user is same as swap user[%s], no need swap.", swap_user_name.c_str());
-    return SUCCESS;
-  }
-
-  GE_CHK_STATUS_RET(SwapGroupList(swap_user_name, swap_gid), "swap user[%s] group list failed.",
-                    swap_user_name.c_str());
-  GE_CHK_STATUS_RET(ProcessUtils::SwapUidAndGid(swap_uid, swap_gid), "Set process uid to user[%s] failed.",
-                    swap_user_name.c_str());
-  GELOGI("swap process user to %s success.", swap_user_name.c_str());
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapUidAndGid(uid_t swap_uid, gid_t swap_gid) {
-  uid_t uid = getuid();
-  if (uid == swap_uid) {
-    GELOGI("current uid is same as swap uid, no need swap, uid=%u.", uid);
-    return SUCCESS;
-  }
-  errno = 0;
-  int32_t set_ret = setgid(swap_gid);
-  if (set_ret != 0) {
-    const int32_t error_code = errno;
-    GELOGE(FAILED, "setgid failed, gid=%u, ret=%d, error=%d, error msg=%s.", swap_gid, set_ret, error_code,
-           GetErrorNumStr(error_code).c_str());
-    return FAILED;
-  }
-  errno = 0;
-  set_ret = setuid(swap_uid);
-  if (set_ret != 0) {
-    const int32_t error_code = errno;
-    GELOGE(FAILED, "setuid failed, uid=%u, ret=%d, error=%d, error msg=%s.", swap_uid, set_ret, error_code,
-           GetErrorNumStr(error_code).c_str());
-    return FAILED;
-  }
-  return SUCCESS;
-}
-
-Status ProcessUtils::SwapGroupList(const std::string &swap_user_name, gid_t gid) {
-  constexpr int32_t kMaxSupportGroupNum = 32;
-  gid_t group_list[kMaxSupportGroupNum];
-  int32_t group_num = kMaxSupportGroupNum;
-  const int32_t get_ret = getgrouplist(swap_user_name.c_str(), gid, group_list, &group_num);
-  if (get_ret < 0) {
-    GELOGE(FAILED, "getgrouplist failed, user=%s, gid=%u, ret=%d, group buf size=%d, out group_num=%d.",
-           swap_user_name.c_str(), gid, get_ret, kMaxSupportGroupNum, group_num);
-    return FAILED;
-  }
-  GELOGI("user[%s] group list num is %d.", swap_user_name.c_str(), group_num);
-  const int32_t set_ret = setgroups(static_cast<size_t>(group_num), group_list);
-  if (set_ret != 0) {
-    const int32_t error_code = errno;
-    GELOGE(FAILED, "setgroups failed, user=%s, gid=%u, ret=%d, group_num=%d, error=%d, error msg=%s.",
-           swap_user_name.c_str(), gid, set_ret, group_num, error_code, GetErrorNumStr(error_code).c_str());
-    return FAILED;
-  }
   return SUCCESS;
 }
 

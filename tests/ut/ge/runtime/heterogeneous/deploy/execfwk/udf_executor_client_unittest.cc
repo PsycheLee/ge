@@ -30,23 +30,6 @@
 
 namespace ge {
 namespace {
-uint32_t TsdGetProcStatusFailed(const uint32_t device_id, ProcStatusParam *status, uint32_t num) {
-  return 100U;
-}
-
-uint32_t TsdGetProcStatusExited(const uint32_t device_id, ProcStatusParam *status, uint32_t num) {
-  if (num >= 1) {
-    status[num - 1].curStat = SUB_PROCESS_STATUS_EXITED;
-  }
-  return 0U;
-}
-
-uint32_t TsdCapabilityGetSupport(const uint32_t device_id, const int32_t type, const uint64_t ptr) {
-  uint64_t *value = reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(ptr));
-  *value = 1;
-  return 0U;
-}
-
 class MockMmpaUdfClient : public ge::MmpaStubApiGe {
  public:
   int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
@@ -235,56 +218,6 @@ TEST_F(UdfExecutorClientTest, InitAndFinalize) {
   EXPECT_EQ(client.model_id_to_pids_.size(), 0U);
 }
 
-TEST_F(UdfExecutorClientTest, InitAndFinalize_StartByTsd) {
-  DeployLocation::is_npu_ = true;
-  auto stub = std::make_shared<MockMmpaUdfClient>();
-  stub->get_tsd_capability_func_ = (void *)TsdCapabilityGetSupport;
-  MmpaStub::GetInstance().SetImpl(stub);
-  UdfExecutorClient client(0);
-  client.model_id_to_pids_[0].emplace_back(1111111111111);
-  client.model_id_to_pids_[1].emplace_back(2222222222222);
-  EXPECT_EQ(client.Initialize(), SUCCESS);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  EXPECT_EQ(client.Finalize(), SUCCESS);
-  EXPECT_EQ(client.model_id_to_pids_.size(), 0U);
-  TsdClient::GetInstance().Finalize();
-}
-
-TEST_F(UdfExecutorClientTest, TestGetProcStatusByTsdClient) {
-  auto stub = std::make_shared<MockMmpaUdfClient>();
-  stub->get_proc_status_func_ = (void *)TsdGetProcStatusFailed;
-  MmpaStub::GetInstance().SetImpl(stub);
-  UdfExecutorClient client(0);
-  client.start_by_pm_ = true;
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  client.model_id_to_pids_[0].emplace_back(111111111);
-  client.model_id_to_pids_[1].emplace_back(222222222);
-  client.pid_to_model_instances_name_[111111111] = {"model_111111111"};
-  client.pid_to_model_instances_name_[222222222] = {"model_222222222"};
-  client.pid_to_model_id_[111111111] = 0;
-  client.pid_to_model_id_[222222222] = 1;
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
-  // over max times,will clear model_id_to_pids_
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
-  EXPECT_EQ(client.abnormal_model_instances_name_.size(), 2);
-  EXPECT_NE(client.abnormal_model_instances_name_.find(0), client.abnormal_model_instances_name_.cend());
-  EXPECT_NE(client.abnormal_model_instances_name_.find(1), client.abnormal_model_instances_name_.cend());
-  EXPECT_EQ(client.abnormal_model_instances_name_[0], std::vector<std::string>{"model_111111111"});
-  EXPECT_EQ(client.abnormal_model_instances_name_[1], std::vector<std::string>{"model_222222222"});
-  stub->get_proc_status_func_ = (void *)TsdGetProcStatusExited;
-  // over max times will remove all model_id_to_pids_.
-  client.model_id_to_pids_[0].emplace_back(111111111);
-  client.model_id_to_pids_[1].emplace_back(222222222);
-  client.pid_to_model_instances_name_[111111111] = {"model_111111111"};
-  client.pid_to_model_instances_name_[222222222] = {"model_222222222"};
-  client.pid_to_model_id_[111111111] = 0;
-  client.pid_to_model_id_[222222222] = 1;
-  MmpaStub::GetInstance().SetImpl(stub);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::EXITED);
-  TsdClient::GetInstance().Finalize();
-}
-
 TEST_F(UdfExecutorClientTest, SyncVarManager) {
   UdfExecutorClient client(0);
   deployer::ExecutorRequest_SyncVarManageRequest sync_var_manage_desc;
@@ -453,36 +386,6 @@ TEST_F(UdfExecutorClientTest, LoadModel_success_device_npu_sched) {
   SubprocessManager::GetInstance().executable_paths_["UDF"] = "";
   EXPECT_EQ(client.LoadModel(load_model_desc), SUCCESS);
   EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  system("rm -f ./ut_udf_models/test.om");
-}
-
-TEST_F(UdfExecutorClientTest, LoadModel_success_device_start_by_pm) {
-  DeployLocation::is_npu_ = true;
-  MockUdfExecutorClient client(0);
-  client.start_by_pm_ = true;
-  deployer::ExecutorRequest_BatchLoadModelMessage load_model_desc;
-  auto model = load_model_desc.add_models();
-  if (model == nullptr) {
-    return;
-  }
-  udf::UdfModelDef model_def;
-  CreateUdfModel(model_def, "udf");
-  WriteProto(model_def, "./ut_udf_models/test.om");
-  model->set_model_path("./ut_udf_models/test.om");
-  model->set_saved_model_file_path("./ut_udf_models/test.om");
-  auto *input_desc = model->mutable_model_queues_attrs()->add_input_queues_attrs();
-  input_desc->set_queue_id(0);
-  input_desc->set_device_type(NPU);
-  input_desc->set_device_id(0);
-  auto *output_desc = model->mutable_model_queues_attrs()->add_output_queues_attrs();
-  output_desc->set_queue_id(1);
-  output_desc->set_device_type(NPU);
-  output_desc->set_device_id(0);
-  SubprocessManager::GetInstance().executable_paths_["UDF"] = "";
-  EXPECT_EQ(client.LoadModel(load_model_desc), SUCCESS);
-  EXPECT_EQ(client.LoadModel(load_model_desc), SUCCESS);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  TsdClient::GetInstance().Finalize();
   system("rm -f ./ut_udf_models/test.om");
 }
 
@@ -658,15 +561,8 @@ TEST_F(UdfExecutorClientTest, GetAbnormalModelInsName) {
   EXPECT_EQ(abnormal_model_instances_name[2][0], "model2_0");
 }
 
-TEST_F(UdfExecutorClientTest, CheckDevPidStatusStartByPm) {
-  UdfExecutorClient client(0);
-  client.start_by_pm_ = true;
-  EXPECT_EQ(client.CheckDevPidStatus(0, 0), SUCCESS);
-}
-
 TEST_F(UdfExecutorClientTest, CheckDevPidStatusStartByFork) {
   UdfExecutorClient client(0);
-  client.start_by_pm_ = false;
   EXPECT_EQ(client.CheckDevPidStatus(0, 0), SUCCESS);
   client.sub_proc_stat_flag_[100] = ProcStatus::NORMAL;
   EXPECT_EQ(client.CheckDevPidStatus(0, 100), SUCCESS);

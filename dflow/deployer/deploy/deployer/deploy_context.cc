@@ -20,7 +20,6 @@
 #include "common/utils/process_utils.h"
 #include "deploy/execfwk/udf_executor_client.h"
 #include "deploy/deployer/heterogeneous_model_deployer.h"
-#include "deploy/deployer/deployer_model_memory_validator.h"
 #include "deploy/abnormal_status_handler/device_abnormal_status_handler.h"
 #include "deploy/flowrm/flow_route_manager.h"
 #include "common/data_flow/route/rank_table_builder.h"
@@ -116,7 +115,6 @@ void DeployContext::Finalize() {
     (void) HService::GetInstance().DestroyQueue(it.first, it.second);
   }
   transfer_queues_.clear();
-  DeployerModelMemoryValidator::GetInstance().DeleteModelMemSize(deployer_pid_);
   Clear();
   (void) flowgw_client_manager_.Finalize();
   GEEVENT("[%s] DeployContext finalized.", name_.c_str());
@@ -993,7 +991,6 @@ Status DeployContext::UnloadSubmodels(uint32_t root_model_id) {
     GELOGI("flow route undeployed, model_id = %u, route_id = %ld", root_model_id, route_it->second);
     (void) submodel_routes_.erase(route_it);
   }
-  DeployerModelMemoryValidator::GetInstance().DeleteModelMemSize(deployer_pid_, root_model_id);
   return status;
 }
 

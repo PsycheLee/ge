@@ -44,8 +44,6 @@ class ModelDeployerDaemon {
 
   void GrpcWaitForShutdown() const;
 
-  static Status AddToFwkCgroup();
-
   Status ParseCmdLineArgs(int32_t argc, char_t **argv);
 
   void InitDeployContext();

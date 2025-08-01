@@ -298,12 +298,6 @@ Status RemoteDeployer::Initialize() {
 Status RemoteDeployer::InitRequest(deployer::DeployerRequest &request) {
   request.set_type(deployer::kInitRequest);
   auto init_request = request.mutable_init_request();
-  if (node_config_.with_token) {
-    std::string token;
-    GE_MAKE_GUARD(token, [&token]() { token.replace(token.begin(), token.end(), ""); });
-    GE_CHK_STATUS_RET(Configurations::GetInstance().GetToken(node_config_, token), "Failed to get token");
-    init_request->set_token(token);
-  }
 
   if (!node_config_.auth_lib_path.empty()) {
     std::string sign_data;
