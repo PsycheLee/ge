@@ -33,8 +33,6 @@ class RankDeployPlanner {
   static Status UpdateRankInfo(std::vector<DeviceInfo> &device_list, DeployPlan &deploy_plan);
   static Status SetHcomRankTable(DeployPlan &deploy_plan, const std::string &rank_table);
   static Status SetHcomRoleTable(DeployState &deploy_state, const std::string &role_table);
-  static Status UpdateRankInfoForClusterSpec(DeployPlan &deploy_plan);
-  static Status UpdateGroupRanksForClusterSpec(const FlowModel &flow_model, DeployPlan &deploy_plan);
 };
 }  // namespace ge
 #endif  // RUNTIME_DEPLOY_RANK_DEPLOY_PLANNER_H_

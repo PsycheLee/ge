@@ -1295,12 +1295,6 @@ EsbTensor *EsEltwise(EsbTensor **x, int64_t x_num, int64_t N, int64_t mode, cons
 EsbTensor *EsElu(EsbTensor *x, float alpha, float scale, float input_scale);
 EsbTensor *EsEluGrad(EsbTensor *grads, EsbTensor *activations);
 EsbTensor *EsEluGradV2(EsbTensor *grads, EsbTensor *activations, float alpha, float scale, float input_scale, bool is_result);
-EsbTensor *EsEmbeddingApplyAdaGrad(EsbTensor *var_handle, EsbTensor *lr, EsbTensor *grad, EsbTensor *keys, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
-EsbTensor *EsEmbeddingApplyAdam(EsbTensor *var_handle, EsbTensor *beta1_power, EsbTensor *beta2_power, EsbTensor *lr, EsbTensor *beta1, EsbTensor *beta2, EsbTensor *epsilon, EsbTensor *grad, EsbTensor *keys, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
-EsbTensor *EsEmbeddingApplyAdamW(EsbTensor *var_handle, EsbTensor *beta1_power, EsbTensor *beta2_power, EsbTensor *lr, EsbTensor *weight_decay, EsbTensor *beta1, EsbTensor *beta2, EsbTensor *epsilon, EsbTensor *grad, EsbTensor *keys, EsbTensor *max_grad_norm, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *amsgrad, int64_t amsgrad_num, const int64_t *maximize, int64_t maximize_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
-EsbTensor *EsEmbeddingApplyFtrl(EsbTensor *var_handle, EsbTensor *lr, EsbTensor *lr_power, EsbTensor *lambda1, EsbTensor *lambda2, EsbTensor *grad, EsbTensor *keys, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
-EsbTensor *EsEmbeddingApplyRmsprop(EsbTensor *var_handle, EsbTensor *lr, EsbTensor *rho, EsbTensor *momentum, EsbTensor *epsilon, EsbTensor *grad, EsbTensor *keys, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
-EsbTensor *EsEmbeddingApplySgd(EsbTensor *var_handle, EsbTensor *lr, EsbTensor *grad, EsbTensor *keys, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, const int64_t *mask_zero, int64_t mask_zero_num, const int64_t *padding_key, int64_t padding_key_num, const int64_t *padding_key_mask, int64_t padding_key_mask_num, const int64_t *completion_key, int64_t completion_key_num, const int64_t *completion_key_mask, int64_t completion_key_mask_num);
 
 typedef struct {
   EsbTensor *y;
@@ -1311,16 +1305,6 @@ typedef struct {
 EsEmbeddingBagOutput EsEmbeddingBag(EsbTensor *weight, EsbTensor *indices, EsbTensor *offsets, EsbTensor *per_sample_weights, const char *mode, bool scale_grad_by_freq, bool sparse, bool include_last_offset, int64_t padding_idx);
 EsbTensor *EsEmbeddingDenseGrad(EsbTensor *grad, EsbTensor *indices, int64_t num_weights, int64_t padding_idx, bool scale_grad_by_freq);
 EsbTensor *EsEmbeddingDenseGradV2(EsbTensor *grad, EsbTensor *sort_indices, EsbTensor *pos_idx, int64_t num_weights, int64_t padding_idx, bool scale_grad_by_freq);
-EsbTensor *EsEmbeddingFeatureMapping(EsbTensor *feature_id);
-
-// EmbeddingFeatureMappingExport does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsEmbeddingFeatureMappingExport(EsbTensor *file_path, EsbTensor *table_name, EsbTensor *global_step, EsbTensor *values, EsbTensor **feature_id, int64_t feature_id_num, EsbTensor **offset_id, int64_t offset_id_num, const int64_t *embedding_dim, int64_t embedding_dim_num);
-EsbTensor *EsEmbeddingFeatureMappingFileSize(EsbTensor *file_path, EsbTensor *table_name, EsbTensor *global_step, const int64_t *embedding_dim, int64_t embedding_dim_num, bool only_offset_flag);
-
-// EmbeddingFeatureMappingInsert does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsEmbeddingFeatureMappingInsert(EsbTensor *table_name, EsbTensor **feature_id, int64_t feature_id_num, EsbTensor **offset_id, int64_t offset_id_num);
-EsbTensor *EsEmbeddingFeatureMappingTableSize(EsbTensor *table_name);
-EsbTensor *EsEmbeddingFeatureMappingV2(EsbTensor *table_name, EsbTensor *feature_id, const int64_t *table_total_size, int64_t table_total_size_num, const int64_t *table_actual_size, int64_t table_actual_size_num);
 
 // EmbeddingHashmapExport does not produce an output, so the returned EsTensor cannot be used to connect edges.
 EsbTensor *EsEmbeddingHashmapExport(EsbTensor *file_path, EsbTensor *table_ids, EsbTensor *table_names, EsbTensor *global_step, EsbTensor **keys, int64_t keys_num, EsbTensor **counters, int64_t counters_num, EsbTensor **filter_flags, int64_t filter_flags_num, EsbTensor **values, int64_t values_num);
@@ -1335,9 +1319,6 @@ typedef struct {
 EsEmbeddingLocalIndexOutput EsEmbeddingLocalIndex(EsbTensor *addr_table, EsbTensor *index, int64_t row_memory, const char *mode);
 EsbTensor *EsEmbeddingRankId(EsbTensor *addr_table, EsbTensor *index, int64_t row_memory, const char *mode);
 
-// EmbeddingTableEvict does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsEmbeddingTableEvict(EsbTensor *var_handle, EsbTensor *global_step, int64_t steps_to_live);
-EsbTensor *EsEmbeddingTableFind(EsbTensor *table_id, EsbTensor *keys, const int64_t *embedding_dim, int64_t embedding_dim_num, const float *default_value, int64_t default_value_num);
 EsbTensor *EsEmpty(EsbTensor *shape, int64_t dtype, bool init);
 EsbTensor *EsEmptyTensorList(EsbTensor *element_shape, EsbTensor *max_num_elements, ge::DataType element_dtype);
 EsbTensor *EsEmptyTensorMap(EsbGraph *owner_graph);
@@ -1958,11 +1939,7 @@ EsbTensor *EsIndexToAddr(EsbTensor *base_addr, EsbTensor *x, const int64_t *ori_
 EsbTensor *EsInitData(EsbGraph *owner_graph, const char *channel_name);
 
 // InitEmbeddingHashmap does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsInitEmbeddingHashmap(EsbTensor *table_id, int64_t value_total_len, int64_t embedding_dim, int64_t bucket_size, ge::DataType dtype, const char *initializer_mode, float constant_value, float min, float max, float mu, float sigma, int64_t seed, int64_t seed2, const char *filter_mode, const char *optimizer_mode, const float *optimizer_params, int64_t optimizer_params_num);
 EsbTensor *EsInitEmbeddingHashmapV2(EsbTensor *table_id, int64_t bucket_size, int64_t load_factor, int64_t embedding_dim, ge::DataType dtype);
-
-// InitPartitionMap does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsInitPartitionMap(EsbTensor *ps_num, EsbTensor *ps_ids, int64_t partition_num);
 
 // InitializeTable does not produce an output, so the returned EsTensor cannot be used to connect edges.
 EsbTensor *EsInitializeTable(EsbTensor *handle, EsbTensor *keys, EsbTensor *values);

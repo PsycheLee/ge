@@ -1008,49 +1008,6 @@ TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForSingleModel_2PG_UseNode0)
 }
 
 /**
- *  NetOutput
- *      |
- *      |
- *     XXXX
- *     /  \
- *    |    |
- *  data1  data2
- */
-TEST_F(HeterogeneousDeployPlannerTest, TestBuildPlanForPSModel) {
-  auto flow_model = StubModels::BuildFlowModel(StubModels::BuildSinglePartitionedCallGraph());
-  ASSERT_TRUE(flow_model != nullptr);
-  for (auto &model : flow_model->GetSubmodels()) {
-    model.second->SetModelType(PNE_ID_PS);
-  }
-
-  NetworkInfo panel;
-  panel.ipaddr = "172.16.10.124";
-  panel.available_ports = "3000~5000";
-  EsNodeCfg es_node_cfg = {"ps1", 0, panel, panel};
-  EsNodeCfg es_node_cfg2 = {"ps2", 1, panel, panel};
-
-  ClusterSpec::GetInstance().cluster_cfg_.ps_num = 2;
-  ClusterSpec::GetInstance().cluster_cfg_.ps_nodes.emplace_back(es_node_cfg);
-  ClusterSpec::GetInstance().cluster_cfg_.ps_nodes.emplace_back(es_node_cfg2);
-  DeviceInfo ps_device(0, CPU, 0);
-  DeviceInfo ps_device1(1, CPU, 0);
-  ps_device1.SetHostIp("172.16.10.124");
-  ps_device1.SetDgwPort(0);
-  // 原来代码报heap-use-after-free,问题在于devive_list未重新设置为2
-  ResourceManager::GetInstance().device_info_map_[0][0][CPU] = &ps_device;
-  ResourceManager::GetInstance().device_info_map_[1][0][CPU] = &ps_device1;
-
-  std::vector<DeployPlan::DeviceInfo> device_list{DeployPlan::DeviceInfo{1, 0, 0}, DeployPlan::DeviceInfo{1, 1, 0}};
-  HeterogeneousDeployPlanner planner(flow_model, device_list, ps_list);
-  DeployPlan deploy_plan;
-  auto ret = planner.BuildPlan(deploy_plan);
-  ASSERT_EQ(ret, SUCCESS);
-  ASSERT_EQ(planner.model_relation_.submodel_endpoint_infos.size(), 2);
-  ClusterSpec::GetInstance().cluster_cfg_= {};
-  ResourceManager::GetInstance().device_info_map_.clear();
-}
-
-/**
  *      NetOutput
  *         |
  *         |

@@ -55,7 +55,7 @@ void FillCacheSummary(int64_t cache_id, const CacheEntry &cache_entry, CacheSumm
   cache_summary.remote_accessible = cache_entry.remote_accessible;
   cache_summary.cache_mem_type = cache_entry.cache_mem_type;
   for (size_t i = 0U; i < cache_entry.cache_addrs.size(); ++i) {
-    cache_summary.tensor_addresses[i] = ge::PtrToValue(cache_entry.cache_addrs[i].get());
+    cache_summary.tensor_addresses[i] = PtrToValue(cache_entry.cache_addrs[i].get());
   }
 }
 
@@ -70,7 +70,7 @@ CacheEntry ToCacheEntry(const CacheSummary &cache_summary) {
   cache_entry.cache_mem_type = cache_summary.cache_mem_type;
   for (size_t tensor_index = 0U; tensor_index < cache_summary.num_tensors; ++tensor_index) {
     auto tensor_addr = cache_summary.tensor_addresses[tensor_index];
-    cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ge::ValueToPtr(tensor_addr), &NoDelete));
+    cache_entry.cache_addrs.emplace_back(std::shared_ptr<void>(ValueToPtr(tensor_addr), &NoDelete));
   }
   return cache_entry;
 }
@@ -186,14 +186,14 @@ ge::Status CacheAccessTableUpdater::ToBuffer(uint64_t version_num,
                          ge::LLM_PARAM_INVALID,
                          "Serialize cache access table failed, sized needed (%zu) exceeds 1MB", total_size);
   buffer.resize(total_size);
-  auto &header = *ge::PtrToPtr<uint8_t, CacheTableHeader>(buffer.data());
+  auto &header = *PtrToPtr<uint8_t, CacheTableHeader>(buffer.data());
   header.version_num = version_num;
   header.num_caches = cache_id_to_entry.size();
   header.num_cache_indices = cache_key_to_id.size();
   auto buffer_offset = sizeof(CacheTableHeader);  // to first cache summary
   for (const auto &cache_id_and_entry : cache_id_to_entry) {
     auto cache_summary_buffer = buffer.data() + buffer_offset;
-    auto &cache_summary = *ge::PtrToPtr<uint8_t, CacheSummary>(cache_summary_buffer);
+    auto &cache_summary = *PtrToPtr<uint8_t, CacheSummary>(cache_summary_buffer);
     FillCacheSummary(cache_id_and_entry.first, cache_id_and_entry.second, cache_summary);
     buffer_offset += cache_id_to_summary_size[cache_id_and_entry.first];  // move to the next cache summary
     GELOGI("Serialize cache success, cache_id = %lu, num_blocks = %lu, batch_size = %u, "
@@ -201,7 +201,7 @@ ge::Status CacheAccessTableUpdater::ToBuffer(uint64_t version_num,
            cache_summary.cache_id, cache_summary.num_blocks, cache_summary.batch_size,
            cache_summary.tensor_size, cache_summary.stride, cache_summary.placement, cache_summary.num_tensors);
   }
-  auto *cache_index = ge::PtrToPtr<uint8_t, CacheIndex>(buffer.data() + buffer_offset);
+  auto *cache_index = PtrToPtr<uint8_t, CacheIndex>(buffer.data() + buffer_offset);
   for (const auto &cache_key_and_cache_id : cache_key_to_id) {
     *cache_index = CacheIndex{cache_key_and_cache_id.second, cache_key_and_cache_id.first.first,
                               cache_key_and_cache_id.first.second};
@@ -238,7 +238,7 @@ void *CacheAccessTable::GetSharedMemRegisterHandle() {
 }
 
 ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer_size) {
-  auto &header = *ge::PtrToPtr<uint8_t, CacheTableHeader>(buffer);
+  auto &header = *PtrToPtr<uint8_t, CacheTableHeader>(buffer);
   GELOGI("version_num = %lu, num_caches = %lu, num_cache_indices = %lu",
          header.version_num, header.num_caches, header.num_cache_indices);
   auto cache_summary_offset = sizeof(CacheTableHeader);
@@ -249,7 +249,7 @@ ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer
                            "Parse cache[%lu] failed, version_num = %lu, num_caches = %lu",
                            i, header.version_num, header.num_caches);
     auto cache_summary_buffer = buffer + cache_summary_offset;
-    const CacheSummary &cache_summary = *ge::PtrToPtr<uint8_t, CacheSummary>(cache_summary_buffer);
+    const CacheSummary &cache_summary = *PtrToPtr<uint8_t, CacheSummary>(cache_summary_buffer);
     cache_summary_size += cache_summary.num_tensors * sizeof(uint64_t);
     GE_CHK_BOOL_RET_STATUS(cache_summary_offset + cache_summary_size <= buffer_size,
                            ge::LLM_PARAM_INVALID,
@@ -265,7 +265,7 @@ ge::Status CacheAccessTable::LoadFromBuffer(const uint8_t *buffer, size_t buffer
                            ge::LLM_PARAM_INVALID,
                            "duplicate cache_id: %ld", cache_summary.cache_id);
   }
-  auto *cache_indices = ge::PtrToPtr<uint8_t, CacheIndex>(buffer + cache_summary_offset);
+  auto *cache_indices = PtrToPtr<uint8_t, CacheIndex>(buffer + cache_summary_offset);
   for (uint64_t i = 0U; i < header.num_cache_indices; ++i) {
     const auto &cache_index = cache_indices[i];
     GE_CHK_BOOL_RET_STATUS(cache_id_to_entry_.find(cache_index.cache_id) != cache_id_to_entry_.cend(),
@@ -351,7 +351,7 @@ ge::Status CacheAccessTable::CheckRemoteFlag(bool expected_flag) const {
                            buffer.size(),
                            RT_MEMCPY_DEVICE_TO_HOST));
   }
-  auto &header = *ge::PtrToPtr<uint8_t, CacheTableHeader>(buffer.data());
+  auto &header = *PtrToPtr<uint8_t, CacheTableHeader>(buffer.data());
   GELOGI("Get remote version success, version_num = %lu", header.version_num);
   bool remote_flag_enabled = (header.version_num != UINT64_MAX);
   GE_CHK_BOOL_RET_STATUS(expected_flag == remote_flag_enabled,

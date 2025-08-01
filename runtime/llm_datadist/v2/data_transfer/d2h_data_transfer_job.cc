@@ -9,7 +9,7 @@
 
 #include "data_transfer/d2h_data_transfer_job.h"
 #include <numeric>
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 
 namespace llm {
 namespace {
@@ -35,20 +35,20 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   buffered_sender_.Initialize(comm_entity);
   const auto &req = comm_entity.GetRequest();
   auto resp_len = sizeof(ResponseInfo) + req.dst_addr_count * sizeof(uint64_t);
-  auto *local_recv_flag_addr_base = ge::PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().local_resp_ptr) + resp_len;
+  auto *local_recv_flag_addr_base = PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().local_resp_ptr) + resp_len;
   auto *remote_recv_flag_addr_base =
-      ge::PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().remote_req_ptr) + req.req_size;
+      PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().remote_req_ptr) + req.req_size;
   std::vector<uint64_t> sync_flag_addresses;
   for (uint32_t i = 0U; i < req.dst_addr_count; ++i) {
-    dst_buffers_.emplace_back(ge::PtrToPtr<void, uint8_t>(req.transfer_infos[i].dst_addr));
+    dst_buffers_.emplace_back(PtrToPtr<void, uint8_t>(req.transfer_infos[i].dst_addr));
     auto remote_recv_flag_addr = remote_recv_flag_addr_base + sizeof(int32_t) * i;
     dst_receive_flag_addresses_.emplace_back(remote_recv_flag_addr);
-    auto recv_flag_addr = ge::PtrToPtr<uint8_t, int32_t>(local_recv_flag_addr_base + sizeof(int32_t) * i);
+    auto recv_flag_addr = PtrToPtr<uint8_t, int32_t>(local_recv_flag_addr_base + sizeof(int32_t) * i);
     *recv_flag_addr = 1;  // 第一次不需要等待
     receive_flags_.emplace_back(recv_flag_addr);
-    sync_flag_addresses.emplace_back(ge::PtrToValue(recv_flag_addr));
+    sync_flag_addresses.emplace_back(PtrToValue(recv_flag_addr));
   }
-  send_sync_flag_ = ge::PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().send_dev_buffer_resp_ptr) + resp_len;
+  send_sync_flag_ = PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().send_dev_buffer_resp_ptr) + resp_len;
   auto send_sync_host_flag_ = static_cast<uint8_t>(1U);
   GE_CHK_RT_RET(
       rtMemcpy(send_sync_flag_, sizeof(uint8_t), &send_sync_host_flag_, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
@@ -62,7 +62,7 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
     end_index = start_index + static_cast<size_t>(req.src_tensor_indices_size);
   }
   for (; start_index < end_index; ++start_index) {
-    data_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(cache_entry.cache_addrs[start_index].get()) + offset);
+    data_addresses_.emplace_back(PtrToPtr<void, uint8_t>(cache_entry.cache_addrs[start_index].get()) + offset);
   }
 
   GE_CHK_STATUS_RET(ResolveBlockSize(req, cache_entry));
@@ -416,7 +416,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
                          "number of prompt blocks (%zu) out of bound, at most %zu is supported",
                          pull_cache_param.prompt_blocks.size(), kMaxBlockNum);
   buffer_size_ = kDefaultBufferSize;
-  auto recv_flag_base = ge::PtrToPtr<void, uint8_t>(comm_entity_->GetEntityInfo().local_req_ptr) +
+  auto recv_flag_base = PtrToPtr<void, uint8_t>(comm_entity_->GetEntityInfo().local_req_ptr) +
                         sizeof(TransferCacheReq) +
                         sizeof(TransferInfo) * (num_buffers_ + pull_cache_param.prompt_blocks.size());
   for (uint32_t i = 0U; i < num_buffers_; ++i) {
@@ -426,8 +426,8 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
     // 需要新的错误码
     GE_CHK_BOOL_RET_STATUS(buffer_data != nullptr, ge::LLM_OUT_OF_MEMORY,
                            "Failed to allocate transfer buffer, size = %zu", buffer_size);
-    buffers_.emplace_back(ge::PtrToPtr<void, uint8_t>(buffer_data));
-    auto recv_flag_ptr = ge::PtrToPtr<uint8_t, int32_t>(recv_flag_base + i * sizeof(int32_t));
+    buffers_.emplace_back(PtrToPtr<void, uint8_t>(buffer_data));
+    auto recv_flag_ptr = PtrToPtr<uint8_t, int32_t>(recv_flag_base + i * sizeof(int32_t));
     *recv_flag_ptr = 0;
     recv_flags_.emplace_back(recv_flag_ptr);
   }
@@ -435,7 +435,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
       comm_entity_->GetCacheManager()->GetNpuMemPool()->Alloc(sizeof(int32_t), static_cast<int32_t>(timeout_in_ms_));
   GE_CHK_BOOL_RET_STATUS(send_flag != nullptr, ge::LLM_OUT_OF_MEMORY,
                          "Failed to allocate memory for sending flag.");
-  send_dev_flag_ = ge::PtrToPtr<void, uint8_t>(send_flag);
+  send_dev_flag_ = PtrToPtr<void, uint8_t>(send_flag);
   auto host_flag = static_cast<uint8_t>(1U);
   GE_CHK_RT_RET(rtMemcpy(send_dev_flag_, sizeof(uint8_t), &host_flag, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
 
@@ -448,7 +448,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
   GE_CHK_STATUS_RET(response.ret_code, "Failed to pull cache, server returned: %u", response.ret_code);
   GELOGI("response received, block_size = %u", response.block_size);
   for (uint32_t i = 0U; i < num_buffers_; ++i) {
-    auto remote_flag_addr = ge::ValueToPtr(response.sync_flag_addresses[i]);
+    auto remote_flag_addr = ValueToPtr(response.sync_flag_addresses[i]);
     remote_receive_flag_addresses_.emplace_back(static_cast<uint8_t *>(remote_flag_addr));
   }
   GE_CHK_STATUS_RET(GenerateTasks(cache_entry, pull_cache_param, response), "Failed to generate tasks");
@@ -478,7 +478,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
     tasks_ = task_generator.GenerateTasks(tensor_size, response.block_size);
     for (const auto &cache_addr : cache_addrs) {
       tensor_addresses_.emplace_back(
-          ge::PtrToPtr<void, uint8_t>(cache_addr.get()) + cache_entry.stride * pull_cache_param.batch_index);
+          PtrToPtr<void, uint8_t>(cache_addr.get()) + cache_entry.stride * pull_cache_param.batch_index);
     }
   } else {
     // to blocks
@@ -495,7 +495,7 @@ ge::Status D2HDataTransferClient::GenerateTasks(const CacheEntry &cache_entry,
                                             pull_cache_param.prompt_blocks.data());
     }
     for (const auto &cache_addr: cache_addrs) {
-      tensor_addresses_.emplace_back(ge::PtrToPtr<void, uint8_t>(cache_addr.get()));
+      tensor_addresses_.emplace_back(PtrToPtr<void, uint8_t>(cache_addr.get()));
     }
   }
   return ge::SUCCESS;
@@ -564,7 +564,7 @@ void D2HDataTransferClient::FillRequest(const CacheEntry &cache_entry,
 }
 
 ge::Status D2HDataTransferClient::RunTasks() {
-  ge::ThreadPool thread_pool("ge_llm_copy", kCopyThreadNum, false);
+  LLMThreadPool thread_pool("ge_llm_copy", kCopyThreadNum);
   std::vector<std::future<ge::Status>> futures;
   std::chrono::steady_clock::time_point copy_start;
   for (const auto &task: tasks_) {

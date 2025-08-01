@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "msg_handler_plugin.h"
+#include "common/llm_utils.h"
 #include "common/checker.h"
 
 namespace llm {
@@ -155,7 +156,7 @@ ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
   auto rc = read(conn_fd, &byte, sizeof(byte));
   GE_CHK_BOOL_RET_STATUS(rc == 0U,
                          ge::FAILED, "Failed to wait client close, byte = %d, rc = %zu",
-                         static_cast<int32_t>(byte), rc);
+                         static_cast<int32_t>(byte), static_cast<size_t>(rc));
   return ge::SUCCESS;
 }
 
@@ -210,7 +211,7 @@ ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
   GE_CHK_BOOL_RET_STATUS(socket_ret == 0, ge::FAILED, "Failed to listen, socket_ret:%d, error msg:%s, errno:%d",
                          socket_ret, strerror(errno), errno);
   constexpr uint32_t kThreadPoolSize = 16U;
-  thread_pool_ = ge::MakeUnique<ge::ThreadPool>("ge_llm_mhp", kThreadPoolSize);
+  thread_pool_ = MakeUnique<LLMThreadPool>("ge_llm_mhp", kThreadPoolSize);
   GE_CHECK_NOTNULL(thread_pool_);
   listener_running_ = true;
   listener_ = std::thread([this]() {

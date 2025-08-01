@@ -16,7 +16,7 @@
 #include "common/blocking_queue.h"
 #include "comm_entity.h"
 #include "cache_mgr/comm_mem_manager.h"
-#include "graph/aligned_ptr.h"
+#include "common/aligned_ptr.h"
 
 namespace llm {
 using EntityPtr = std::shared_ptr<CommEntity>;
@@ -42,7 +42,7 @@ class CommEntityManager {
   bool need_handle_request_ = false;
   std::thread cache_engine_thread_;
   std::unique_ptr<LlmMemPool> host_mem_pool_{};
-  std::shared_ptr<ge::AlignedPtr> host_buffer_;
+  std::shared_ptr<AlignedPtr> host_buffer_;
   std::mutex mutex_;
   rtContext_t rt_context_{};
   std::atomic_uint64_t entity_id_gen_{1LU};

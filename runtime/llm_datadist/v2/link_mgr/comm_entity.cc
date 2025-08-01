@@ -8,13 +8,12 @@
  * ===================================================================================================================*/
 
 #include "comm_entity.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 #include "common/ge_common/debug/log.h"
 #include "fsm/state_manager.h"
 #include "data_transfer/data_transfer_job.h"
 #include "cache_mgr/cache_manager.h"
 #include "utils/sync_flag.h"
-#include "common/plugin/ge_util.h"
 
 namespace llm {
 namespace {
@@ -103,11 +102,11 @@ ge::Status CommEntity::ChangeState(FsmState next_state) {
 }
 
 int8_t *CommEntity::GetCacheInfoFlag() const {
-  return ge::PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
+  return PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
 }
 
 void CommEntity::ClearReqFlag() const {
-  int8_t *ptr = ge::PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
+  int8_t *ptr = PtrToPtr<void, int8_t>(info_.local_req_flag_ptr);
   *ptr = 0;
 }
 
@@ -176,9 +175,9 @@ ge::Status CommEntity::SetRemoteAddresses() {
   // only need remote receive area
   // no need check index here.
   info_.remote_flag_ptr = remote_mems_[kIndexRemoteReq].addr;
-  info_.remote_req_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_flag_ptr) + kFlagSize);
+  info_.remote_req_ptr = ValueToPtr(PtrToValue(info_.remote_flag_ptr) + kFlagSize);
   info_.remote_resp_flag_ptr = remote_mems_[kIndexRemoteResp].addr;
-  info_.remote_resp_ptr = ge::ValueToPtr(ge::PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
+  info_.remote_resp_ptr = ValueToPtr(PtrToValue(info_.remote_resp_flag_ptr) + kFlagSize);
   return ge::SUCCESS;
 }
 
@@ -352,9 +351,9 @@ void CommEntity::Dump() const {
 
 ge::Status CommEntity::SendRequest(const FillRequestFunc &fill_request_func, rtStream_t stream) {
   uint64_t req_size = 0U;
-  auto &req_info = *ge::PtrToPtr<void, TransferCacheReq>(info_.send_buffer_req_ptr);
+  auto &req_info = *PtrToPtr<void, TransferCacheReq>(info_.send_buffer_req_ptr);
   fill_request_func(req_info, req_size);
-  auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
+  auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_req_flag_ptr);
   *local_sync_flag_ptr = 1;
   GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_req_flag_ptr,
                               kDefaultMetaMemSize,
@@ -382,9 +381,9 @@ ge::Status CommEntity::SendResponse(ge::Status status) {
 
 ge::Status CommEntity::SendResponse(const FillResponseFunc &fill_response_func) {
   uint64_t resp_size = 0U;
-  auto &resp_info = *ge::PtrToPtr<void, ResponseInfo>(info_.send_buffer_resp_ptr);
+  auto &resp_info = *PtrToPtr<void, ResponseInfo>(info_.send_buffer_resp_ptr);
   fill_response_func(resp_info, resp_size);
-  auto *local_sync_flag_ptr = ge::PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
+  auto *local_sync_flag_ptr = PtrToPtr<void, int8_t>(info_.send_buffer_resp_flag_ptr);
   *local_sync_flag_ptr = 1;
   GE_CHK_RT_RET(rtMemcpyAsync(info_.send_dev_buffer_resp_flag_ptr,
                               kDefaultMetaMemSize,
@@ -409,12 +408,12 @@ ge::Status CommEntity::GetResponse(const ResponseInfo *&response_info,
   GE_CHK_BOOL_RET_STATUS(SyncFlag(info_.local_resp_flag_ptr).Wait(end_time_point) != 0, ge::LLM_TIMEOUT,
                          "wait resp flag timeout");
   GELOGI("response received");
-  response_info = ge::PtrToPtr<void, ResponseInfo>(info_.local_resp_ptr);
+  response_info = PtrToPtr<void, ResponseInfo>(info_.local_resp_ptr);
   return ge::SUCCESS;
 }
 
 const TransferCacheReq &CommEntity::GetRequest() const {
-  return *ge::PtrToPtr<void, TransferCacheReq>(info_.local_req_ptr);
+  return *PtrToPtr<void, TransferCacheReq>(info_.local_req_ptr);
 }
 
 const std::unique_ptr<DataTransferJob> &CommEntity::GetDataTransferJob() const {
@@ -434,7 +433,7 @@ const std::chrono::steady_clock::time_point &CommEntity::GetTimeoutPoint() const
 }
 
 void CommEntity::ClearResponseFlags() {
-  *ge::PtrToPtr<void, int32_t>(info_.local_resp_flag_ptr) = 0;
+  *PtrToPtr<void, int32_t>(info_.local_resp_flag_ptr) = 0;
 }
 
 const pair<uint64_t, uint64_t> &CommEntity::GetCacheKeyToRemove() const {

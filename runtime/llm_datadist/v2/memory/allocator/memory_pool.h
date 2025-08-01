@@ -7,20 +7,27 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_RUNTIME_HETEROGENEOUS_DEPLOY_EXECFWK_PS_EXECUTOR_CLIENT_H_
-#define AIR_RUNTIME_HETEROGENEOUS_DEPLOY_EXECFWK_PS_EXECUTOR_CLIENT_H_
+#ifndef AIR_CXX_MEMORY_POOL_H
+#define AIR_CXX_MEMORY_POOL_H
 
-#include <map>
-#include <string>
-#include "builtin_executor_client.h"
+#include "ge/ge_allocator.h"
+#include "ge_common/ge_api_types.h"
+#include "memory/type/mem_size.h"
 
-namespace ge {
-class PsExecutorClient : public HostCpuExecutorClient {
+namespace llm {
+class MemoryPool {
  public:
-  explicit PsExecutorClient(int32_t device_id);
-  ~PsExecutorClient() override = default;
- protected:
-  Status GenerateKvArgs(std::map<std::string, std::string> &kv_args) override;
+  MemoryPool() = default;
+  virtual ~MemoryPool() = default;
+  virtual ge::MemBlock *Alloc(ge::Allocator &allocator, const MemSize size) = 0;
+  virtual void Free(ge::MemBlock *block) = 0;
+
+  virtual ge::Status Finalize() = 0;
+
+  virtual const std::string &GetId() const = 0;
+
+  virtual void PrintDetails(const int32_t level) = 0;
 };
-} // namespace ge
-#endif // AIR_RUNTIME_HETEROGENEOUS_DEPLOY_EXECFWK_PS_EXECUTOR_CLIENT_H_
+}  // namespace llm
+
+#endif  // AIR_CXX_MEMORY_POOL_H

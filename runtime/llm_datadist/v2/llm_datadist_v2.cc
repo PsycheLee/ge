@@ -11,7 +11,6 @@
 #include "common/llm_utils.h"
 #include "llm_datadist_timer.h"
 #include "statistic_manager.h"
-#include "common/plugin/ge_util.h"
 
 namespace llm {
 ge::Status LLMDataDistV2::DoInitialize(const std::map<ge::AscendString, ge::AscendString> &options) {
@@ -24,19 +23,19 @@ ge::Status LLMDataDistV2::DoInitialize(const std::map<ge::AscendString, ge::Asce
                                         options,
                                         remote_cache_accessible),
                     "Failed to parse option %s", kLlmOptionEnableRemoteCacheAccessible);
-  cache_manager_ = ge::MakeUnique<CacheManager>();
+  cache_manager_ = MakeUnique<CacheManager>();
   GE_CHECK_NOTNULL(cache_manager_);
-  comm_mem_manager_ = ge::MakeUnique<CommMemManager>();
+  comm_mem_manager_ = MakeUnique<CommMemManager>();
   GE_CHECK_NOTNULL(comm_mem_manager_);
-  comm_entity_manager_ = ge::MakeUnique<CommEntityManager>();
+  comm_entity_manager_ = MakeUnique<CommEntityManager>();
   GE_CHECK_NOTNULL(comm_entity_manager_);
   comm_entity_manager_->SetCommMemManager(comm_mem_manager_.get());
-  comm_link_mgr_ = ge::MakeUnique<CommLinkManager>(cluster_id_, remote_cache_accessible);
+  comm_link_mgr_ = MakeUnique<CommLinkManager>(cluster_id_, remote_cache_accessible);
   GE_CHECK_NOTNULL(comm_link_mgr_);
   comm_link_mgr_->SetCommEntityManager(comm_entity_manager_.get());
   comm_link_mgr_->SetCommMemManager(comm_mem_manager_.get());
   comm_link_mgr_->SetCacheManager(cache_manager_.get());
-  data_cache_engine_ = ge::MakeUnique<DataCacheEngine>();
+  data_cache_engine_ = MakeUnique<DataCacheEngine>();
   GE_CHECK_NOTNULL(data_cache_engine_);
   data_cache_engine_->SetCommEntityManager(comm_entity_manager_.get());
   data_cache_engine_->SetCommMemManager(comm_mem_manager_.get());

@@ -31,8 +31,8 @@ ge::Status LayerWiseTransferJob::GenerateCacheToCacheTask(const CacheEntry &cach
   const uint64_t offset = batch_index * cache_entry.stride;
   for (size_t i = 0UL; i < src_layer_addrs.size(); ++i) {
     HcclOneSideOpDesc layer_desc;
-    layer_desc.localAddr = ge::ValueToPtr(ge::PtrToValue(src_layer_addrs[i].get()) + offset);
-    layer_desc.remoteAddr = ge::ValueToPtr(transfer_cache_config.dst_addrs[i]);
+    layer_desc.localAddr = ValueToPtr(PtrToValue(src_layer_addrs[i].get()) + offset);
+    layer_desc.remoteAddr = ValueToPtr(transfer_cache_config.dst_addrs[i]);
     layer_desc.count = cache_entry.stride;
     layer_desc.dataType = HCCL_DATA_TYPE_INT8;
     layer_transfer_tasks_.push_back(layer_desc);
@@ -67,9 +67,9 @@ ge::Status LayerWiseTransferJob::GenerateCacheToBlocksTask(const CacheEntry &cac
     for (size_t j = 0UL; j < dst_blocks_num; ++j) {
       HcclOneSideOpDesc layer_desc;
       layer_desc.localAddr =
-          ge::ValueToPtr(ge::PtrToValue(src_layer_addr.get()) + offset + j * transfer_block_config.block_mem_size);
+          ValueToPtr(PtrToValue(src_layer_addr.get()) + offset + j * transfer_block_config.block_mem_size);
       layer_desc.remoteAddr =
-          ge::ValueToPtr(transfer_cache_config.dst_addrs[i] +
+          ValueToPtr(transfer_cache_config.dst_addrs[i] +
                          transfer_block_config.dst_blocks[j] * transfer_block_config.block_mem_size);
       layer_desc.count =
           ((j == dst_blocks_num - 1) && (remainder > 0U)) ? remainder : transfer_block_config.block_mem_size;
@@ -104,8 +104,8 @@ ge::Status LayerWiseTransferJob::GenerateBlocksToBlocksTask(const CacheEntry &ca
                              blocks_pair.front().first, blocks_pair.back().first, cache_entry.num_blocks);
       HcclOneSideOpDesc layer_desc;
       layer_desc.localAddr =
-          ge::ValueToPtr(ge::PtrToValue(src_layer_addr.get()) + blocks_pair.front().first * cache_entry.stride);
-      layer_desc.remoteAddr = ge::ValueToPtr(dst_layer_addr + blocks_pair.front().second * cache_entry.stride);
+          ValueToPtr(PtrToValue(src_layer_addr.get()) + blocks_pair.front().first * cache_entry.stride);
+      layer_desc.remoteAddr = ValueToPtr(dst_layer_addr + blocks_pair.front().second * cache_entry.stride);
       layer_desc.count = cache_entry.stride * blocks_pair.size();
       GELOGI("transfer from src block index[%lu] to dst block index[%lu], block size:%lu", blocks_pair.front().first,
              blocks_pair.front().second, layer_desc.count);

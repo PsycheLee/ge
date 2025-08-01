@@ -8,7 +8,7 @@
  * ===================================================================================================================*/
 
 #include "comm_mem_manager.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 
 namespace llm {
 void CommMemManager::Finalize() {
@@ -37,7 +37,7 @@ ge::Status CommMemManager::RegisterCacheMem(int64_t cache_id,
 
   for (const auto &addr : addrs) {
     GE_CHK_BOOL_RET_STATUS(addr != 0U, ge::LLM_PARAM_INVALID, "The addr of cache can not be zero.");
-    void *mem_ptr = ge::ValueToPtr(addr);
+    void *mem_ptr = ValueToPtr(addr);
     HcclMemType mem_type = (cache_desc.placement == static_cast<uint32_t>(CachePlacement::DEVICE))
                             ? HcclMemType::HCCL_MEM_TYPE_DEVICE : HcclMemType::HCCL_MEM_TYPE_HOST;
     GE_CHK_STATUS_RET(RegisterCommMemAddr(mem_ptr, tensor_size, mem_type));

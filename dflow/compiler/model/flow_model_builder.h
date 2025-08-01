@@ -137,8 +137,6 @@ class FlowModelBuilder {
   Status GetModelEschedPriority(const PneModelPtr &pne_model, std::map<std::string, int32_t> &esched_priority) const;
   Status BuildModelEschedPriority(const FlowModelPtr &flow_model) const;
 
-  Status BuildEmbeddingGraph(const FlowModelPtr &flow_model, ComputeGraphPtr &compute_graph) const;
-
   Status BuildDataFlowGraph(ComputeGraphPtr &root_graph, const std::map<std::string, std::string> &options,
                             const FlowModelPtr &flow_model, const CacheParam &cache_param,
                             const DataFlowGraphParam &scope_to_deploy);

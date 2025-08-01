@@ -48,6 +48,7 @@ target_include_directories(llm_engine_base PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/base
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/dflow/deployer
         ${AIR_CODE_DIR}/runtime/v2
@@ -87,6 +88,12 @@ file(GLOB LLM_V2_SRC_LIST
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/fsm/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/utils/*.cc"
         "${AIR_CODE_DIR}/runtime/llm_datadist/v2/data_transfer/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/allocator/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/config/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/span/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/type/*.cc"
+        "${AIR_CODE_DIR}/runtime/llm_datadist/v2/memory/util/*.cc"
 )
 message("LLM_V2_SRC_LIST = ${LLM_V2_SRC_LIST}")
 

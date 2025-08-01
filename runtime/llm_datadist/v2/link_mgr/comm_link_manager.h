@@ -15,7 +15,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "common/llm_inner_types.h"
 #include "common/blocking_queue.h"
-#include "common/thread_pool.h"
+#include "common/llm_thread_pool.h"
 #include "comm_entity_manager.h"
 #include "cache_mgr/cache_manager.h"
 
@@ -73,7 +73,7 @@ class CommLinkManager {
   ge::Status DestroyRes(HcclComm comm, std::vector<EntityPtr> &comm_entities) const;
 
   std::atomic_bool running_{true};
-  ge::ThreadPool thread_pool_{kLinkThreadNamePrefix, kLinkThreadNum};
+  LLMThreadPool thread_pool_{kLinkThreadNamePrefix, kLinkThreadNum};
   std::atomic_uint64_t comm_id_gen_{1UL};
   uint64_t cluster_id_;
   CommEntityManager *comm_entity_manager_{};

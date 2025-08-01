@@ -53,10 +53,6 @@ class HeterogeneousDeployPlanner : public DeployPlannerBase {
                        const std::vector<DeployPlan::DeviceInfo> &device_list,
                        std::map<std::string, std::vector<std::pair<DeployPlan::DeviceInfo,
                                                                    bool>>> &target_devices);
-  Status AssignDeviceForPsModel(const std::string &model_name,
-                                const std::vector<DeployPlan::DeviceInfo> &device_list,
-                                std::map<std::string, std::vector<std::pair<DeployPlan::DeviceInfo,
-                                                                            bool>>> &target_devices) const;
   static void NormalizeLogicalDeviceId(std::vector<std::string> &logical_device_ids);
   static Status GetLogicalDeviceId(const PneModel &pne_model,
                                    const std::string &engine_type,

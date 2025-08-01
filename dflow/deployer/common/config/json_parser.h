@@ -16,7 +16,6 @@
 #include "nlohmann/json.hpp"
 #include "ge/ge_api_error_codes.h"
 #include "common/config/configurations.h"
-#include "common/config/cluster_spec.h"
 
 namespace ge {
 
@@ -73,27 +72,6 @@ class JsonParser {
 
   static Status ReadConfigFile(const std::string &file_path, nlohmann::json &js);
 
-  /*
-   *  @ingroup ge
-   *  @brief   parse cluster_spec_path
-   *  @param   [in]   const std::string &
-   *  @param   [out]  EsClusterCfg &
-   *  @param   [out]  std::string &
-   *  @return  SUCCESS or FAILED
-   */
-  static Status ParseClusterSpec(const std::string &cluster_spec_path,
-                                 EsClusterCfg &cluster_cfg,
-                                 std::string &cluster_spec);
-
-  /*
-   * @ingroup ge
-   * @brief   parse worker number from cluster_spec
-   * @param   [in]   std::string &
-   * @param   [in]   int32_t &
-   * @return  SUCCESS or FAILED
-   */
-  static Status ParseWorkerNumFromClusterSpec(const std::string &cluster_spec, int32_t &worker_num);
-
  private:
   static bool CheckFilePath(const std::string &file_path);
   static Status ParseDeployResource(const nlohmann::json &js,
@@ -113,8 +91,6 @@ class JsonParser {
 
   template<typename T>
   static Status GetIntValue(const nlohmann::json &js, T &value);
-
-  static Status ParseNodeInClusterSpec(const nlohmann::json &js_node, const EsNodeType node_type, EsNodeCfg &node_cfg);
 };
 }  // namespace ge
 #endif  // RUNTIME_COMMON_JSON_PARSER_H_

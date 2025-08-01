@@ -10,6 +10,8 @@
 #include "send_state.h"
 
 #include "common/ge_common/debug/log.h"
+#include "common/llm_utils.h"
+#include "common/mem_utils.h"
 #include "data_transfer/d2h_data_transfer_job.h"
 #include "data_transfer/h2d_data_transfer_job.h"
 #include "data_transfer/d2d_data_transfer_job.h"
@@ -48,11 +50,11 @@ ge::Status SendState::Prepare(CommEntity &entity) {
   GE_CHK_BOOL_RET_STATUS(transfer_type >= 0, ge::UNSUPPORTED, "dst_placement = %d, src_placement = %d is not supported",
                          entity.GetRequest().dst_placement, static_cast<int32_t>(cache_entry.placement));
   if (transfer_type == kTransferTypeD2H) {
-    entity.SetDataTransferJob(ge::MakeUnique<D2HDataTransferJob>());
+    entity.SetDataTransferJob(MakeUnique<D2HDataTransferJob>());
   } else if (transfer_type == kTransferTypeH2D) {
-    entity.SetDataTransferJob(ge::MakeUnique<H2DDataTransferJob>());
+    entity.SetDataTransferJob(MakeUnique<H2DDataTransferJob>());
   } else {  // D2D
-    entity.SetDataTransferJob(ge::MakeUnique<D2DDataTransferJob>());
+    entity.SetDataTransferJob(MakeUnique<D2DDataTransferJob>());
   }
   const auto &transfer_job = entity.GetDataTransferJob();
   GE_CHECK_NOTNULL(transfer_job);

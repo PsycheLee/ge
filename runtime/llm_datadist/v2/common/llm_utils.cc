@@ -15,8 +15,7 @@
 #include "common/llm_inner_types.h"
 #include "common/checker.h"
 #include "common/ge_common/string_util.h"
-#include "framework/common/debug/ge_log.h"
-#include "framework/common/util.h"
+#include "common/ge_common/debug/log.h"
 #include "llm_datadist/llm_datadist.h"
 
 namespace llm {
@@ -172,7 +171,7 @@ ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
   std::regex ip_pattern(kIpPatternStr);
   GE_CHK_BOOL_RET_STATUS(std::regex_match(ip, ip_pattern), ge::LLM_PARAM_INVALID,
                          "%s is not a valid ip address", ip.c_str());
-  const auto items = ge::StringUtils::Split(ip, '.');
+  const auto items = LLMUtils::Split(ip, '.');
   ip_int = 0;
   uint32_t shift = 0;
   for (const auto &item : items) {
@@ -205,7 +204,7 @@ ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendSt
     return ge::SUCCESS;
   }
   GE_CHK_BOOL_RET_STATUS(it->second.GetLength() > 0UL, ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
-  const auto items = ge::StringUtils::Split(it->second.GetString(), ';');
+  const auto items = LLMUtils::Split(it->second.GetString(), ';');
   GE_CHK_BOOL_RET_STATUS(!items.empty(), ge::LLM_PARAM_INVALID, "option %s can not be empty.", option);
   for (const auto &item : items) {
     int32_t device_id = -1;
@@ -233,7 +232,7 @@ ge::Status LLMUtils::ParseListenIpInfo(const map<ge::AscendString, ge::AscendStr
 
 ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, uint32_t &ip_int, uint32_t &port) {
   constexpr size_t kValidItemNum = 2U;
-  const auto ip_and_port = ge::StringUtils::Split(option, ':');
+  const auto ip_and_port = LLMUtils::Split(option, ':');
   GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum, ge::LLM_PARAM_INVALID,
                          "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}", option.c_str());
   GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
@@ -245,6 +244,123 @@ ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, uint32_t &ip_i
                          "port is invalid: %s, option_val = %s", ip_and_port[1].c_str(), option.c_str());
   port = static_cast<uint32_t>(port_val);
   return ge::SUCCESS;
+}
+
+bool LLMUtils::CheckMultiplyOverflowInt64(int64_t a, int64_t b) {
+  if (a > 0) {
+    if (b > 0) {
+      if (a > (std::numeric_limits<int64_t>::max() / b)) {
+        return true;
+      }
+    } else {
+      if (b < (std::numeric_limits<int64_t>::min() / a)) {
+        return true;
+      }
+    }
+  } else {
+    if (b > 0) {
+      if (a < (std::numeric_limits<int64_t>::min() / b)) {
+        return true;
+      }
+    } else {
+      if ((a != 0) && (b < (std::numeric_limits<int64_t>::max() / a))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+int32_t LLMUtils::CeilDiv(int32_t a, int32_t b) {
+  int32_t res = a / b;
+  return (res * b == a) ? res : (res + 1);
+}
+
+ge::Status LLMUtils::CalcElementCntByDims(const std::vector<int64_t> &dims, int64_t &element_cnt) {
+  element_cnt = 1;
+  for (const int64_t dim : dims) {
+    GE_CHK_BOOL_RET_STATUS(dim > 0, ge::LLM_PARAM_INVALID,
+                           "[Check][Dim] CalcElementCntByDims failed, dim value:%ld must > 0", dim);
+    GE_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_cnt, dim), ge::LLM_PARAM_INVALID,
+                           "[Check][Overflow] CalcElementCntByDims failed, "
+                           "when multiplying %" PRId64 " and %" PRId64 ".",
+                           element_cnt, dim);
+    element_cnt *= dim;
+  }
+  return ge::SUCCESS;
+}
+
+bool LLMUtils::GetDataTypeLength(const ge::DataType data_type, uint32_t &length) {
+  static const std::map<ge::DataType, uint32_t> kDataTypeToLength = {
+      {ge::DT_STRING_REF, sizeof(uint64_t) * 2U},
+      {ge::DT_STRING, sizeof(uint64_t) * 2U},
+  };
+  const auto it = kDataTypeToLength.find(data_type);
+  if (it != kDataTypeToLength.end()) {
+    length = it->second;
+    return true;
+  }
+
+  const int32_t size = GetSizeByDataType(data_type);
+  if (size > 0) {
+    length = static_cast<uint32_t>(size);
+    return true;
+  }
+  GELOGE(ge::LLM_PARAM_INVALID, "[Check][Param] data_type not support [%d]",
+         static_cast<int32_t>(data_type));
+  return false;
+}
+
+ge::Status LLMUtils::GetSizeInBytes(int64_t element_count, ge::DataType data_type, int64_t &mem_size) {
+  GE_CHK_BOOL_RET_STATUS(element_count >= 0, ge::LLM_PARAM_INVALID,
+                         "GetSizeInBytes failed, element_count:%" PRId64 " less than 0.", element_count);
+  uint32_t type_size = 0U;
+  GE_CHK_BOOL_RET_STATUS(GetDataTypeLength(data_type, type_size), ge::LLM_PARAM_INVALID,
+                         "Failed to get type length, data_type:%d not support.", data_type);
+  if (type_size > ge::kDataTypeSizeBitOffset) {
+    const auto bit_size = type_size - ge::kDataTypeSizeBitOffset;
+    GE_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(bit_size)),
+                           ge::LLM_PARAM_INVALID,
+                           "Multiply overflow, when multiplying %" PRId64 " and %d.",
+                           element_count, bit_size);
+    mem_size = CeilDiv(element_count * bit_size, ge::kBitNumOfOneByte);
+  } else {
+    GE_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(type_size)),
+                           ge::LLM_PARAM_INVALID,
+                           "Multiply overflow, when multiplying %" PRId64 " and %d.",
+                           element_count, type_size);
+    mem_size = element_count * type_size;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status LLMUtils::CalcTensorMemSize(const std::vector<int64_t> &dims,
+                                       const ge::DataType data_type,
+                                       int64_t &mem_size) {
+  int64_t element_cnt = 0;
+  GE_CHK_STATUS_RET(CalcElementCntByDims(dims, element_cnt), "Failed to calc element cnt.");
+  GE_CHK_STATUS_RET(GetSizeInBytes(element_cnt, data_type, mem_size), "Failed to get size in byte.");
+  return ge::SUCCESS;
+}
+
+std::vector<std::string, std::allocator<std::string>> LLMUtils::Split(const std::string &str, const char_t delim) {
+  std::vector<std::string, std::allocator<std::string>> elems;
+  if (str.empty()) {
+    (void) elems.emplace_back("");
+    return elems;
+  }
+
+  std::stringstream ss(str);
+  std::string item;
+  while (getline(ss, item, delim)) {
+    (void) elems.push_back(item);
+  }
+
+  const auto str_size = str.size();
+  if ((str_size > 0U) && (str[str_size - 1U] == delim)) {
+    (void) elems.emplace_back("");
+  }
+  return elems;
 }
 
 TemporaryRtContext::TemporaryRtContext(rtContext_t context) {

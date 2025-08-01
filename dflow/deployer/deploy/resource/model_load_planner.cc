@@ -34,11 +34,7 @@ Status ModelLoadPlanner::BuildLoadPlan(DeployState &deploy_state, DeployPlan &de
     GELOGD("Deploy with single model.");
     auto &model_info = deploy_plan.MutableSubmodels().begin()->second;
     deploy_state.SetInputModelName(model_info.model->GetModelName());
-    if (model_info.model->GetModelType() == PNE_ID_PS) {
-      model_info.load_info.process_mode = DeployPlan::ProcessMode::kProcess;
-      model_info.load_info.load_mode = DeployPlan::LoadMode::kLoadWithEvent;
-      return SUCCESS;
-    } else if (model_info.model->GetModelType() == PNE_ID_CPU) {
+    if (model_info.model->GetModelType() == PNE_ID_CPU) {
       model_info.load_info.process_mode = DeployPlan::ProcessMode::kProcess;
       model_info.load_info.load_mode = DeployPlan::LoadMode::kLoadWithSyncEvent;
       return SUCCESS;
@@ -61,14 +57,7 @@ Status ModelLoadPlanner::BuildLoadPlan(DeployState &deploy_state, DeployPlan &de
 Status ModelLoadPlanner::ParseLoadInfo(DeployPlan::SubmodelInfo &submodel_info, DeployState &deploy_state) {
   const PneModelPtr &pne_model = submodel_info.model;
   DeployPlan::LoadInfo &load_info = submodel_info.load_info;
-  if (pne_model->GetModelType() == PNE_ID_PS && submodel_info.event_infos.empty()) {
-    load_info.process_mode = DeployPlan::ProcessMode::kProcess;
-    load_info.load_mode = DeployPlan::LoadMode::kLoadWithEvent;
-    GELOGD("Parse model load info success, model name = %s, process mode = %d, load mode = %d",
-           pne_model->GetModelName().c_str(),
-           static_cast<int32_t>(load_info.process_mode),
-           static_cast<int32_t>(load_info.load_mode));
-  } else if (pne_model->GetModelType() == PNE_ID_CPU) {
+  if (pne_model->GetModelType() == PNE_ID_CPU) {
     load_info.process_mode = DeployPlan::ProcessMode::kProcess;
     load_info.load_mode = DeployPlan::LoadMode::kLoadWithSyncEvent;
   } else {

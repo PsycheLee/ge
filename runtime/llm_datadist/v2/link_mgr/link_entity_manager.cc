@@ -8,10 +8,9 @@
  * ===================================================================================================================*/
 
 #include "link_entity_manager.h"
-#include "graph/def_types.h"
+#include "common/def_types.h"
 #include "llm_datadist/llm_error_codes.h"
-#include "common/util/mem_utils.h"
-#include "common/plugin/ge_util.h"
+#include "common/mem_utils.h"
 
 namespace llm {
 ge::Status LinkEntityManager::CreateEntity(const LinkEntityInfo &entity_info, LinkEntityPtr &entity_ptr) {
@@ -21,7 +20,7 @@ ge::Status LinkEntityManager::CreateEntity(const LinkEntityInfo &entity_info, Li
     GE_CHK_BOOL_RET_STATUS(it == entity_map_.cend(), ge::LLM_ALREADY_LINK,
                            "Link already exists, peer cluster id:%lu", entity_info.peer_cluster_id);
   }
-  LinkEntityPtr entity = ge::MakeShared<LinkEntity>(entity_info);
+  LinkEntityPtr entity = MakeShared<LinkEntity>(entity_info);
   GE_CHECK_NOTNULL(entity);
   GE_CHK_STATUS_RET(entity->Initialize());
   std::lock_guard<std::mutex> lock(mutex_);
@@ -55,7 +54,7 @@ ge::Status LinkEntityManager::RemapRegisteredMemory(const std::vector<LLMMemInfo
   for (const auto &mem_info : mem_infos) {
     HcclMem hccl_mem = {};
     hccl_mem.type = static_cast<HcclMemType>(mem_info.mem_type);
-    hccl_mem.addr = ge::ValueToPtr(mem_info.addr);
+    hccl_mem.addr = ValueToPtr(mem_info.addr);
     hccl_mem.size = mem_info.size;
     hccl_mems.emplace_back(hccl_mem);
   }

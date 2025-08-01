@@ -398,23 +398,6 @@ Status ExecutorContext::DestroyRankTable() {
   return SUCCESS;
 }
 
-Status ExecutorContext::DeployClusterSpec(const std::string &cluster_spec) {
-  if (!cluster_spec_.empty()) {
-    GELOGD("Already deployed");
-    return SUCCESS;
-  }
-  int32_t worker_num = -1;
-  GE_CHK_STATUS_RET(ge::JsonParser::ParseWorkerNumFromClusterSpec(cluster_spec, worker_num));
-  GELOGD("[Handle][ClusterSpec] begin. cluster spec=%s, worker_num=%d.", cluster_spec.c_str(), worker_num);
-  std::map<std::string, std::string> graph_options = GetThreadLocalContext().GetAllGraphOptions();
-  graph_options[OPTION_EXEC_CLUSTER_SPEC] = cluster_spec;
-  graph_options[OPTION_EXEC_WORKER_NUM] = std::to_string(worker_num);
-  GetThreadLocalContext().SetGraphOption(graph_options);
-  GELOGD("[Handle][ClusterSpec] success. cluster spec=%s, worker_num=%d.", cluster_spec.c_str(), worker_num);
-  cluster_spec_ = cluster_spec;
-  return SUCCESS;
-}
-
 Status ExecutorContext::LoadFileConstant(const deployer::FileConstantDesc &file_constant_desc) {
   GeTensorDesc tensor_desc;
   GeTensorSerializeUtils::AssembleGeTensorDescFromProto(&file_constant_desc.tensor_desc(), tensor_desc);
@@ -767,10 +750,6 @@ Status ExecutorContext::ModelHandle::DoLoadModel(const std::shared_ptr<GeRootMod
       ret = DoLoadModelWithQ(root_model, params);
       break;
     }
-    case DeployPlan::LoadMode::kLoadWithEvent: {
-      ret = DoLoadModelWithEvent(root_model, params);
-      break;
-    }
     default: {
       ret = DoLoadModelWithData(root_model, params);
       break;
@@ -805,20 +784,6 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithData(const std::shared_ptr<G
   GE_TIMESTAMP_START(LoadModel);
   GE_CHK_STATUS_RET_NOLOG(server_model_executor_->LoadModel(root_model, params.load_mode, inner_model_id_));
   GE_TIMESTAMP_EVENT_END(LoadModel, "LoadModelWithData");
-  return SUCCESS;
-}
-
-Status ExecutorContext::ModelHandle::DoLoadModelWithEvent(const std::shared_ptr<GeRootModel> &root_model,
-                                                          const LoadParam &params) {
-  GELOGD("Load ps model.");
-  dynamic_model_executor_ = CreatePsModelExecutor(static_cast<int32_t>(params.replica_idx));
-  GE_CHECK_NOTNULL(dynamic_model_executor_);
-  GE_TIMESTAMP_START(LoadModel);
-  dynamic_model_executor_->SetModelExecuteTimes(execute_times_);
-  GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->Initialize());
-  ModelQueueParam model_queue_param;
-  GE_CHK_STATUS_RET_NOLOG(dynamic_model_executor_->LoadModel(root_model, model_queue_param));
-  GE_TIMESTAMP_EVENT_END(LoadModel, "LoadPsModel");
   return SUCCESS;
 }
 
@@ -943,10 +908,6 @@ std::unique_ptr<ProxyDynamicModelExecutor> ExecutorContext::ModelHandle::CreateP
 
 std::unique_ptr<ServerModelExecutor> ExecutorContext::ModelHandle::CreateServerModelExecutor() {
   return MakeUnique<ServerModelExecutor>();
-}
-
-std::unique_ptr<PsModelExecutor> ExecutorContext::ModelHandle::CreatePsModelExecutor(int32_t ps_id) {
-  return MakeUnique<PsModelExecutor>(ps_id);
 }
 
 void ExecutorContext::ModelHandle::SetExecuteTimes(int32_t execute_times) {

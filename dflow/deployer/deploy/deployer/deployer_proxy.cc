@@ -66,8 +66,6 @@ void DeployerProxy::Finalize() {
   }
   deployers_.clear();
   node_ip_2_node_ids_.clear();
-  ps_node_ids_.clear();
-  worker_node_ids_.clear();
   GELOGI("Deployer proxy finalized");
 }
 
@@ -148,98 +146,6 @@ Status DeployerProxy::GetDeviceAbnormalCode() const {
       return error_code;
     }
   }
-  return SUCCESS;
-}
-
-Status DeployerProxy::AddPsDeployers(const std::vector<EsNodeCfg> &es_node_config_list) {
-  std::lock_guard<std::mutex> lk(mu_);
-  ps_node_ids_.clear();
-  for (size_t i = 0UL; i < es_node_config_list.size(); ++i) {
-    const auto &es_node_config = es_node_config_list[i];
-    int32_t node_id = -1;
-    NodeConfig node_config;
-    GE_CHK_STATUS_RET_NOLOG(CreateNodeConfig(es_node_config, EsNodeType::PS, node_config));
-    auto node_key = es_node_config.ctrl_panel.ipaddr + ":" + std::to_string(node_config.port);
-    auto iter = node_ip_2_node_ids_.find(node_key);
-    if (iter != node_ip_2_node_ids_.end()) {
-      node_id = iter->second;
-      GELOGI("Deployer already initialized, node_id = %zu, node key = %s", node_id, node_key.c_str());
-    } else {
-      // create new deployer with node_config
-      auto deployer = CreateDeployer(node_config);
-
-      GE_CHECK_NOTNULL(deployer);
-      GE_CHK_STATUS_RET(deployer->Initialize(), "Failed to initialize deployer, id = %zu", i);
-      GELOGI("Deployer initialized successfully");
-      deployers_.emplace_back(std::move(deployer));
-
-      // generate and save node_id
-      node_id = static_cast<int32_t>(deployers_.size()) - 1;
-      (void) node_ip_2_node_ids_.emplace(std::make_pair(node_key, node_id));
-      GELOGI("PS deployer initialized successfully, node_id = %zu, node key = %s", node_id, node_key.c_str());
-    }
-    // insert node_id to ps_node_ids
-    if (std::find(ps_node_ids_.begin(), ps_node_ids_.end(), node_id) == ps_node_ids_.end()) {
-      ps_node_ids_.push_back(node_id);
-    }
-  }
-  return SUCCESS;
-}
-
-Status DeployerProxy::AddWorkerDeployers(const std::vector<EsNodeCfg> &node_config_list) {
-  const auto &device_ip_2_devices = ResourceManager::GetInstance().GetDeviceIp2DevicesMap();
-  std::lock_guard<std::mutex> lk(mu_);
-  worker_node_ids_.clear();
-  for (size_t i = 0UL; i < node_config_list.size(); ++i) {
-    const auto &node_config = node_config_list[i];
-    const std::string &device_ip = node_config.ctrl_panel.ipaddr;
-    const auto &device_iter = device_ip_2_devices.find(device_ip);
-    GE_CHK_BOOL_RET_STATUS(device_iter != device_ip_2_devices.cend(),
-                           PARAM_INVALID,
-                           "Work ip[%s] does not exist in resource configuration.",
-                           device_ip.c_str());
-    auto node_key = device_iter->second[0].GetHostIp()+ ":" + std::to_string(device_iter->second[0].GetNodePort());
-    const auto &node_iter = node_ip_2_node_ids_.find(node_key);
-    GE_CHK_BOOL_RET_STATUS(node_iter != node_ip_2_node_ids_.cend(),
-                           PARAM_INVALID,
-                           "Node[%s] does not exist in resource configuration.",
-                           node_key.c_str());
-    auto node_id = node_iter->second;
-    GELOGI("Get worker deployer successfully, node_id = %zu, node key = %s", node_id, node_key.c_str());
-    // insert node_id to worker_node_ids_
-    if (std::find(worker_node_ids_.begin(), worker_node_ids_.end(), node_id) == worker_node_ids_.end()) {
-      worker_node_ids_.push_back(node_id);
-    }
-  }
-  return SUCCESS;
-}
-
-const std::vector<int32_t> &DeployerProxy::GetPsNodeIds() const {
-  return ps_node_ids_;
-}
-
-const std::vector<int32_t> &DeployerProxy::GetWorkerNodeIds() const {
-  return worker_node_ids_;
-}
-
-Status DeployerProxy::CreateNodeConfig(const EsNodeCfg &node, const EsNodeType node_type,
-                                       NodeConfig &node_config) const {
-  std::string ipaddr = node.ctrl_panel.ipaddr;
-  if (ipaddr == Configurations::GetInstance().GetLocalNode().ipaddr) {
-    node_config.is_local = true;
-    node_config.port = Configurations::GetInstance().GetLocalNode().port;
-  } else {
-    DeviceConfig device_config = {};
-    // default device type of ps server is CPU
-    device_config.device_type = (node_type == EsNodeType::PS) ? CPU : NPU;
-    device_config.device_id = 0;
-    node_config.device_list.emplace_back(device_config);
-    node_config.ipaddr = ipaddr;
-    GE_CHK_STATUS_RET_NOLOG(
-        ClusterSpec::GetAvailPortForCtrlPanel(node.ctrl_panel.available_ports, node_config.port));
-    node_config.is_local = false;
-  }
-  node_config.available_ports = kDefaultAvailPorts;
   return SUCCESS;
 }
 }  // namespace ge

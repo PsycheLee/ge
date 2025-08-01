@@ -75,7 +75,6 @@ std::vector<std::pair<int64_t, int64_t>> PyDictToVector(const py::dict &py_dict)
   }
   return result;
 }
-}  // namespace
 
 void BuildDataDistV2Funcs(py::module &m) {
   (void)m.def("dict_to_vector", &PyDictToVector, py::call_guard<py::gil_scoped_release>());
@@ -101,6 +100,7 @@ void BuildDataDistV2Funcs(py::module &m) {
   (void) m.def("unlink_clusters_v2", &LLMDataDistV2Wrapper::UnlinkClusters, py::call_guard<py::gil_scoped_release>());
   (void) m.def("switch_role_v2", &LLMDataDistV2Wrapper::SwitchRole, py::call_guard<py::gil_scoped_release>());
 }
+}  // namespace
 
 PYBIND11_MODULE(llm_datadist_wrapper, m) {
   BindStatusCodes(m);

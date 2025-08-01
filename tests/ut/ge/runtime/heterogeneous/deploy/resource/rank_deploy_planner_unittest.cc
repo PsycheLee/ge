@@ -41,7 +41,6 @@ class RankDeployPlannerTest : public testing::Test {
 };
 
 TEST_F(RankDeployPlannerTest, TestBuildPlan) {
-  ClusterSpec::GetInstance().cluster_spec_.clear();
   DeployPlan deploy_plan;
   auto model1 = MakeShared<FlowModel>();
   model1->SetModelName("m1");
@@ -172,55 +171,6 @@ TEST_F(RankDeployPlannerTest, SetHcomClusterInfo) {
   EXPECT_EQ(deploy_plan.GetCommGroups("hcom_desc_1").size(), 0);
   EXPECT_FALSE(deploy_plan.MutableSubmodels()["submodel"].rank_info.deploy_with_rank);
   EXPECT_TRUE(deploy_plan.MutableSubmodels()["submodel_1"].rank_info.deploy_with_rank);
-}
-
-TEST_F(RankDeployPlannerTest, EmbeddingBuildPlan_Success) {
-  ClusterSpec::GetInstance().Finalize();
-  std::string real_path =
-      PathUtils::Join({EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/host/cluster_spec.json"});
-  setenv("ESCLUSTER_CONFIG_PATH", real_path.c_str(), 1);
-  ClusterSpec::GetInstance().init_flag_ = false;
-  ClusterSpec::GetInstance().InitClusterSpec();
-
-  DeployPlan deploy_plan;
-  auto model1 = MakeShared<FlowModel>();
-  model1->SetModelName("m1");
-  DeployPlan::DeviceInfo device1_info(0, 0, 0);
-  AddSubmodelInfo("m1", device1_info, model1, deploy_plan);
-  auto submodels = deploy_plan.GetSubmodels();
-  ASSERT_EQ(submodels.size(), 1);
-
-  auto flow_model = MakeShared<FlowModel>();
-  std::map<std::string, std::vector<uint32_t>> group_name_to_rank_ids;
-  group_name_to_rank_ids["test"] = std::vector<uint32_t>();
-  flow_model->SetGroupNameToRankIds(group_name_to_rank_ids);
-  DeployState deploy_state(flow_model);
-
-  DeviceInfo device_info(0, NPU, 0);
-  device_info.SetHostIp("172.16.10.24");
-  device_info.SetDeviceIp("192.168.10.254");
-  ResourceManager::GetInstance().device_info_map_.clear();
-  ResourceManager::GetInstance().device_info_map_[0][0][NPU] = &device_info;
-  DeployerProxy::GetInstance().worker_node_ids_ = {0};
-  ResourceManager::GetInstance().AddWorkerResources();
-  std::map<std::string, std::string> options;
-  std::string config_file = PathUtils::Join(
-      {EnvPath().GetAirBasePath(), "tests/ut/ge/runtime/data/valid/server/rank_table_file_1_1_version.json"});
-  options[OPTION_EXEC_RANK_TABLE_FILE] = config_file;
-  ge::GetThreadLocalContext().SetGlobalOption(options);
-  ASSERT_EQ(RankDeployPlanner::BuildPlan(deploy_state, deploy_plan), SUCCESS);
-
-  auto hcom_desc_name = deploy_plan.MutableSubmodels().begin()->second.rank_info.hcom_cluster_name;
-  auto rank_table = deploy_plan.GetHcomRankTable(hcom_desc_name);
-  ASSERT_TRUE(!rank_table.empty());
-  ClusterSpec::GetInstance().Finalize();
-  ResourceManager::GetInstance().Finalize();
-  DeployerProxy::GetInstance().node_ip_2_node_ids_.clear();
-  DeployerProxy::GetInstance().ps_node_ids_.clear();
-  DeployerProxy::GetInstance().worker_node_ids_.clear();
-  std::map<std::string, std::string> options1;
-  ge::GetThreadLocalContext().SetGlobalOption(options1);
-  unsetenv("ESCLUSTER_CONFIG_PATH");
 }
 
 TEST_F(RankDeployPlannerTest, TestAddRankToDevices) {

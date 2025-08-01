@@ -9,12 +9,11 @@
 
 #include "llm_datadist_timer.h"
 #include <chrono>
-#include "graph/def_types.h"
+#include "common/def_types.h"
 #include "common/checker.h"
-#include "common/util/mem_utils.h"
+#include "common/mem_utils.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/ge_common/debug/log.h"
-#include "base/common/compile_profiling/ge_call_wrapper.h"
 
 namespace llm {
 namespace {
@@ -56,7 +55,7 @@ void *LlmDatadistTimer::CreateTimer(const TimerCallback &callback) {
   if (timer_cnt == UINT32_MAX) {
     GELOGE(ge::LLM_PARAM_INVALID, "create timer reaches num limit[%u]", UINT32_MAX);
   }
-  std::shared_ptr<TimerInfo> timer = ge::MakeShared<TimerInfo>();
+  std::shared_ptr<TimerInfo> timer = MakeShared<TimerInfo>();
   GE_ASSERT_NOTNULL(timer, "failed to create timer");
   timer->timer_id = timer_cnt;
   timer->timer_callback = callback;
@@ -65,11 +64,11 @@ void *LlmDatadistTimer::CreateTimer(const TimerCallback &callback) {
   ++timer_cnt;
 
   GELOGI("CreateTimer success, timer_id:%u", timer->timer_id);
-  return ge::PtrToPtr<TimerInfo, void>(timer.get());
+  return PtrToPtr<TimerInfo, void>(timer.get());
 }
 
 ge::Status LlmDatadistTimer::DeleteTimer(const void *handle) {
-  auto timer = ge::PtrToPtr<void, TimerInfo>(handle);
+  auto timer = PtrToPtr<void, TimerInfo>(handle);
   GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
@@ -82,7 +81,7 @@ ge::Status LlmDatadistTimer::DeleteTimer(const void *handle) {
 
 ge::Status LlmDatadistTimer::StartTimer(void *handle, uint32_t period, bool one_shot) {
   GELOGI("Start timer, period:%u, one shot:%u", period, one_shot);
-  auto timer = ge::PtrToPtr<void, TimerInfo>(handle);
+  auto timer = PtrToPtr<void, TimerInfo>(handle);
   GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
@@ -96,7 +95,7 @@ ge::Status LlmDatadistTimer::StartTimer(void *handle, uint32_t period, bool one_
 }
 
 ge::Status LlmDatadistTimer::StopTimer(void *handle) {
-  auto timer = ge::PtrToPtr<void, TimerInfo>(handle);
+  auto timer = PtrToPtr<void, TimerInfo>(handle);
   GE_ASSERT_NOTNULL(timer, "timer handle is nullptr");
   std::unique_lock<std::mutex> lk(mutex_);
   const auto &iter = timer_infos_.find(timer->timer_id);
@@ -130,7 +129,7 @@ void LlmDatadistTimer::ProcessTimerInContext() {
 }
 
 void LlmDatadistTimer::TimerThreadLoop() {
-  SET_THREAD_NAME(pthread_self(), "ge_llm_stats");
+  (void) pthread_setname_np(pthread_self(), "ge_llm_stats");
   while (running_) {
     std::this_thread::sleep_for(std::chrono::milliseconds(kTimerWaitInterval));
     ProcessTimerInContext();

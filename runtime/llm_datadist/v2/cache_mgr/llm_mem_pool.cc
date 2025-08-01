@@ -9,51 +9,25 @@
 
 #include "llm_mem_pool.h"
 #include "nlohmann/json.hpp"
-#include "ge_common/debug/log.h"
+#include "common/ge_common/debug/log.h"
 #include "runtime/rt.h"
-#include "common/plugin/ge_util.h"
 
 namespace llm {
 ge::MemBlock *LlmMemPool::LlmMemAllocator::Malloc(size_t size) {
   GELOGI("Malloc size:%zu.", size);
-  auto addr = scalable_allocator_->Alloc(*this, size);
-  if (addr != nullptr) {
-    return addr;
-  }
-
-  GELOGW("Failed to apply for memory. We will try to free memory from memory pool, the above warning log can be "
-         "ignored. Try to free cached memory...");
-  scalable_allocator_->PrintDetails(DLOG_INFO);
-  scalable_allocator_->Recycle();
-  addr = scalable_allocator_->Alloc(*this, size);
-  return addr;
+  return scalable_allocator_->Alloc(*this, size);
 }
 
 void LlmMemPool::LlmMemAllocator::Free(ge::MemBlock *block) {
   scalable_allocator_->Free(block);
 }
 
-void LlmMemPool::LlmMemAllocator::SetScalableAllocator(gert::ScalableAllocator *scalable_allocator) {
+void LlmMemPool::LlmMemAllocator::SetScalableAllocator(ScalableAllocator *scalable_allocator) {
   scalable_allocator_ = scalable_allocator;
 }
 
-gert::BlockAddr LlmMemPool::DisabledDeviceMemAllocator::Alloc(const gert::MemSize size) {
-  (void) size;
-  return nullptr;
-}
-
-bool LlmMemPool::DisabledDeviceMemAllocator::Free(ge::MemBlock *const addr) {
-  (void) addr;
-  return false;
-}
-
-gert::DeviceId LlmMemPool::DisabledDeviceMemAllocator::GetDeviceId() const {
-  // will not invoke
-  return 0U;
-}
-
-LlmMemPool::LlmMemPool(const gert::ScalableConfig &config)
-    : scalable_allocator_(span_allocator_, device_mem_allocator_, config) {
+LlmMemPool::LlmMemPool(const ScalableConfig &config)
+    : scalable_allocator_(span_allocator_, config) {
 }
 
 LlmMemPool::~LlmMemPool() {

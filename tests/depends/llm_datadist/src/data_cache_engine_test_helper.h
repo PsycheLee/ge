@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <numeric>
 #include "cache_mgr/data_cache_engine.h"
+#include "common/llm_utils.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "depends/runtime/src/runtime_stub.h"
 
@@ -243,11 +244,13 @@ class DataCacheEngineTestRunner {
     }
 
     if (src_or_dst) {
+      int64_t ele_cnt = 1;
+      LLMUtils::CalcElementCntByDims(cache_desc.shape, ele_cnt);
       auto start = reinterpret_cast<int32_t *>(cache.per_device_tensor_addrs[0][0]);
-      auto end = start + ge::GeShape(cache_desc.shape).GetShapeSize();
+      auto end = start + ele_cnt;
       std::iota(start, end, 1);
       start = reinterpret_cast<int32_t *>(cache.per_device_tensor_addrs[0][cache_desc.num_tensors - 1]);
-      end = start + ge::GeShape(cache_desc.shape).GetShapeSize();
+      end = start + ele_cnt;
       std::iota(start, end, 1);
     }
   }

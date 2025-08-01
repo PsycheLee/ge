@@ -25,7 +25,6 @@
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
 #include "common/utils/process_utils.h"
 #include "deploy/resource/resource_manager.h"
-#include "common/config/cluster_spec.h"
 #include "deploy/flowrm/flow_route_manager.h"
 #include "deploy/resource/heterogeneous_deploy_planner.h"
 #include "executor/executor_context.h"
@@ -841,7 +840,6 @@ Status FlowModelSender::BuildUpdateDeployPlanRequest(
   update_deploy_plan_request->set_root_model_id(deploy_state.GetRootModelId());
   update_deploy_plan_request->set_deploy_with_flow(deploy_state.DeployWithFlow());
   update_deploy_plan_request->set_hcom_role_table(CommDomainManager::GetInstance().GetRoleTable());
-  update_deploy_plan_request->set_cluster_spec(ClusterSpec::GetInstance().GetClusterSpec());
   auto device_info = ResourceManager::GetInstance().GetDeviceInfo(target_device.GetNodeId(),
                                                                   target_device.GetDeviceId(), target_device.GetType());
   if (device_info != nullptr) {
