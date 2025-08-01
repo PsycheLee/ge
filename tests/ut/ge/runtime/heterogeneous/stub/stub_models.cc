@@ -21,6 +21,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "generator/ge_generator.h"
 #include "dflow/compiler/model/pne_model_builder.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {
 namespace {
@@ -109,7 +110,7 @@ void SetSubGraph(const NodePtr &node, const string &name) {
 }
 
 Status BuildForPipelinePartitionedGraph(ge::GraphBuilder &graph_builder, uint64_t session_id,
-                                        const ComputeGraphPtr &root_graph, const GeRootModelPtr &root_model) {
+                                        const ComputeGraphPtr &root_graph, const PneModelPtr &root_model) {
   std::unique_ptr<ModelRelation> model_relation;
   GE_CHK_STATUS_RET(ModelRelationBuilder().BuildFromRootGraph(*root_graph, model_relation),
                     "Failed to build ModelRelation from root graph: %s",
@@ -136,7 +137,7 @@ Status BuildForPipelinePartitionedGraph(ge::GraphBuilder &graph_builder, uint64_
                       "Failed to build subgraph %s", subgraph->GetName().c_str());
     GELOGD("Done building subgraph successfully, name = %s ", subgraph->GetName().c_str());
     submodel->SetModelName(subgraph->GetName());
-    GE_CHK_STATUS_RET_NOLOG(root_model->AddSubModel(submodel));
+    GE_CHK_STATUS_RET_NOLOG(root_model->AddSubModel(FlowModelHelper::ToPneModel(submodel)));
   }
   return SUCCESS;
 }
@@ -362,7 +363,24 @@ FlowModelPtr StubModels::BuildFlowModel(ComputeGraphPtr root_graph, bool pipelin
   return flow_model;
 }
 
-GeRootModelPtr StubModels::BuildRootModel(ComputeGraphPtr root_graph, bool pipeline_partitioned) {
+GeRootModelPtr StubModels::BuildGeRootModel(ComputeGraphPtr root_graph) {
+  InitGeLib();
+  SetLocalOmgContext(default_context);
+  for (const auto &node : root_graph->GetAllNodes()) {
+    node->GetOpDesc()->SetOpKernelLibName(kKernelLibName);
+    node->GetOpDesc()->SetOpEngineName(kKernelLibName);
+  }
+
+  AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
+  GeRootModelPtr ge_root_model;
+  ge::GraphBuilder graph_builder;
+  auto ret = graph_builder.Build(root_graph, ge_root_model);
+  EXPECT_EQ(ret, SUCCESS);
+  FinalizeGeLib();
+  return ge_root_model;
+}
+
+PneModelPtr StubModels::BuildRootModel(ComputeGraphPtr root_graph, bool pipeline_partitioned) {
   InitGeLib();
   SetLocalOmgContext(default_context);
   for (const auto &node : root_graph->GetAllNodes()) {
@@ -373,18 +391,19 @@ GeRootModelPtr StubModels::BuildRootModel(ComputeGraphPtr root_graph, bool pipel
   AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, kSessionId);
 
   ge::GraphBuilder graph_builder;
-  GeRootModelPtr root_model;
+  PneModelPtr root_model;
   if (pipeline_partitioned) {
-    root_model = MakeShared<ge::GeRootModel>();
+    root_model = MakeShared<ge::FlowModel>(root_graph);
     EXPECT_NE(root_model, nullptr);
     root_model->SetModelName(root_graph->GetName());
     auto ret = BuildForPipelinePartitionedGraph(graph_builder, kSessionIdInt, root_graph, root_model);
     EXPECT_EQ(ret, SUCCESS);
-    GE_ASSERT_SUCCESS(root_model->Initialize(root_graph));
     EXPECT_NE(root_model->GetModelRelation(), nullptr);
   } else {
-    auto ret = graph_builder.Build(root_graph, root_model);
+    GeRootModelPtr ge_root_model;
+    auto ret = graph_builder.Build(root_graph, ge_root_model);
     EXPECT_EQ(ret, SUCCESS);
+    root_model = FlowModelHelper::ToPneModel(ge_root_model);
   }
   FinalizeGeLib();
   return root_model;
@@ -445,27 +464,29 @@ DeployPlan StubModels::BuildSimpleDeployPlan(int32_t remote_node_id) {
   submodel_1.input_queue_indices.emplace_back(1);
   submodel_1.output_queue_indices.emplace_back(2);
   submodel_1.device_info = DeployPlan::DeviceInfo(0, remote_node_id, 0);
-  submodel_1.model = make_shared<GeRootModel>();
-  submodel_1.model->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
+  auto ge_submodel_1 = make_shared<GeRootModel>();
+  ge_submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
   auto model = make_shared<GeModel>();
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   model_task_def->add_task();
   model->SetModelTaskDef(model_task_def);
-  model->SetGraph(submodel_1.model->GetRootGraph());
+  model->SetGraph(ge_submodel_1->GetRootGraph());
   model->SetWeight(Buffer(512));
-  std::dynamic_pointer_cast<GeRootModel>(submodel_1.model)->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  ge_submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  submodel_1.model = FlowModelHelper::ToPneModel(ge_submodel_1);
 
   auto &submodel_2 = deploy_plan.submodels_["subgraph-2"];
   submodel_2.input_queue_indices.emplace_back(2);
   submodel_2.output_queue_indices.emplace_back(3);
   submodel_2.device_info = DeployPlan::DeviceInfo(0, remote_node_id, 0);
-  submodel_2.model = make_shared<GeRootModel>();
-  submodel_2.model->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-2"));
+  auto ge_submodel_2 = make_shared<GeRootModel>();
+  ge_submodel_2->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-2"));
   model = make_shared<GeModel>();
   model->SetModelTaskDef(model_task_def);
   model->SetWeight(Buffer(512));
-  model->SetGraph(submodel_2.model->GetRootGraph());
-  std::dynamic_pointer_cast<GeRootModel>(submodel_2.model)->SetSubgraphInstanceNameToModel("subgraph-2", model);
+  model->SetGraph(ge_submodel_2->GetRootGraph());
+  ge_submodel_2->SetSubgraphInstanceNameToModel("subgraph-2", model);
+  submodel_2.model = FlowModelHelper::ToPneModel(ge_submodel_2);
 
   deploy_plan.queue_bindings_.emplace_back(0, 5);
   deploy_plan.queue_bindings_.emplace_back(6, 1);
@@ -516,15 +537,17 @@ DeployPlan StubModels::BuildSingleModelDeployPlan(int32_t remote_node_id) {
   submodel_1.input_queue_indices.emplace_back(2);
   submodel_1.output_queue_indices.emplace_back(1);
   submodel_1.device_info = DeployPlan::DeviceInfo(NPU, remote_node_id, 0);
-  submodel_1.model = make_shared<GeRootModel>();
-  submodel_1.model->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
+  auto ge_submodel_1 = make_shared<GeRootModel>();
+  ge_submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
   auto model = make_shared<GeModel>();
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   model_task_def->add_task();
   model->SetModelTaskDef(model_task_def);
-  model->SetGraph(submodel_1.model->GetRootGraph());
+  model->SetGraph(ge_submodel_1->GetRootGraph());
   model->SetWeight(Buffer(512));
-  std::dynamic_pointer_cast<GeRootModel>(submodel_1.model)->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  ge_submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  submodel_1.model = FlowModelHelper::ToPneModel(ge_submodel_1);
+
 
   deploy_plan.queue_bindings_.emplace_back(0, 4);
   deploy_plan.queue_bindings_.emplace_back(5, 2);
@@ -578,15 +601,16 @@ DeployPlan StubModels::BuildSingleModelDeployPlanWithDummyQ(int32_t remote_node_
   submodel_1.input_queue_indices.emplace_back(2);
   submodel_1.output_queue_indices.emplace_back(1);
   submodel_1.device_info = DeployPlan::DeviceInfo(NPU, remote_node_id, 0);
-  submodel_1.model = make_shared<GeRootModel>();
-  submodel_1.model->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
+  auto ge_submodel_1 = make_shared<GeRootModel>();
+  ge_submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
   auto model = make_shared<GeModel>();
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   model_task_def->add_task();
   model->SetModelTaskDef(model_task_def);
-  model->SetGraph(submodel_1.model->GetRootGraph());
+  model->SetGraph(ge_submodel_1->GetRootGraph());
   model->SetWeight(Buffer(512));
-  std::dynamic_pointer_cast<GeRootModel>(submodel_1.model)->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  ge_submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  submodel_1.model = FlowModelHelper::ToPneModel(ge_submodel_1);
 
   deploy_plan.queue_bindings_.emplace_back(0, 4);
   deploy_plan.queue_bindings_.emplace_back(5, 2);
@@ -637,21 +661,22 @@ DeployPlan StubModels::BuildSingleModelWithFileConstDeployPlan(const std::string
   submodel_1.input_queue_indices.emplace_back(2);
   submodel_1.output_queue_indices.emplace_back(1);
   submodel_1.device_info = DeployPlan::DeviceInfo(NPU, remote_node_id, 0);
-  submodel_1.model = make_shared<GeRootModel>();
+  auto ge_submodel_1 = make_shared<GeRootModel>();
 
   auto graph = std::make_shared<ComputeGraph>("subgraph-1");
   GeRootModelPtr ge_root_model = make_shared<GeRootModel>();
   EXPECT_EQ(ge_root_model->Initialize(graph), SUCCESS);
   auto const_1 = CreateFileConstantNode(graph, "file_const_1", location);
 
-  submodel_1.model->SetRootGraph(graph);
+  ge_submodel_1->SetRootGraph(graph);
   auto model = make_shared<GeModel>();
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   model_task_def->add_task();
   model->SetModelTaskDef(model_task_def);
-  model->SetGraph(submodel_1.model->GetRootGraph());
+  model->SetGraph(ge_submodel_1->GetRootGraph());
   model->SetWeight(Buffer(512));
-  std::dynamic_pointer_cast<GeRootModel>(submodel_1.model)->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  ge_submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  submodel_1.model = FlowModelHelper::ToPneModel(ge_submodel_1);
 
   deploy_plan.queue_bindings_.emplace_back(0, 4);
   deploy_plan.queue_bindings_.emplace_back(5, 2);
@@ -702,15 +727,16 @@ DeployPlan StubModels::BuildSingleModelDeployPlanWithProxy(int32_t remote_node_i
   submodel_1.input_queue_indices.emplace_back(2);
   submodel_1.output_queue_indices.emplace_back(1);
   submodel_1.device_info = DeployPlan::DeviceInfo(NPU, remote_node_id, 0);
-  submodel_1.model = make_shared<GeRootModel>();
-  submodel_1.model->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
+  auto ge_submodel_1 = make_shared<GeRootModel>();
+  ge_submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("subgraph-1"));
   auto model = make_shared<GeModel>();
   auto model_task_def = make_shared<domi::ModelTaskDef>();
   model_task_def->add_task();
   model->SetModelTaskDef(model_task_def);
-  model->SetGraph(submodel_1.model->GetRootGraph());
+  model->SetGraph(ge_submodel_1->GetRootGraph());
   model->SetWeight(Buffer(512));
-  std::dynamic_pointer_cast<GeRootModel>(submodel_1.model)->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  ge_submodel_1->SetSubgraphInstanceNameToModel("subgraph-1", model);
+  submodel_1.model = FlowModelHelper::ToPneModel(ge_submodel_1);
 
   deploy_plan.queue_bindings_.emplace_back(0, 4);
   deploy_plan.queue_bindings_.emplace_back(5, 2);

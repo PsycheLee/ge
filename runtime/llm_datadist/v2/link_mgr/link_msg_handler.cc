@@ -359,8 +359,9 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   GELOGI("Start to link cluster, local cluster_id:%lu, remote info %s:%u, timeout:%d ms.",
          cluster_id_, remote_ip_str.c_str(), remote_port, timeout);
   auto ret = MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout);
-  GE_CHK_STATUS_RET(ret, "Failed to connect remote addr %s:%u, timeout=%d ms.",
-                    remote_ip_str.c_str(), remote_port, timeout);
+  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::LLM_LINK_FAILED,
+                         "Failed to connect remote addr %s:%u, timeout=%d ms.",
+                         remote_ip_str.c_str(), remote_port, timeout);
   GELOGI("connect to remote addr %s:%u success", remote_ip_str.c_str(), remote_port);
 
   GE_MAKE_GUARD(close_fd, ([conn_fd]() { MsgHandlerPlugin::Disconnect(conn_fd); }));
@@ -406,8 +407,9 @@ ge::Status LinkMsgHandler::UnlinkCluster(const ClusterInfo &cluster, int32_t tim
     GE_CHK_STATUS_RET(LLMUtils::IntToIp(cluster.remote_ip_infos[0].ip, remote_ip_str), "Failed to covert remote ip.");
     uint32_t remote_port = static_cast<uint32_t>(cluster.remote_ip_infos[0].port);
     auto ret = MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout);
-    GE_CHK_STATUS_RET(ret, "Failed to connect remote addr %s:%u, timeout=%d ms.",
-                      remote_ip_str.c_str(), remote_port, timeout);
+    GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::LLM_UNLINK_FAILED,
+                           "Failed to connect remote addr %s:%u, timeout=%d ms.",
+                           remote_ip_str.c_str(), remote_port, timeout);
     GELOGI("connect to remote addr %s:%u success", remote_ip_str.c_str(), remote_port);
 
     LLMDisconnectInfo disconnect_info = {};

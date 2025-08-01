@@ -37,6 +37,7 @@
 #include "common/share_graph.h"
 #include "base/common/model/external_allocator_manager.h"
 #include "runtime/v1/graph/manager/mem_manager.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 using namespace testing;
@@ -867,13 +868,13 @@ TEST_F(UtestModelManagerModelManager, test_execute_model1_davincimodel) {
 
 TEST_F(UtestModelManagerModelManager, TestLoadHeterogeneousModel) {
   ExecutionRuntime::SetExecutionRuntime(make_shared<MockExecutionRuntime>());
+  auto graph = std::make_shared<ComputeGraph>("root-graph");
   auto root_model = std::make_shared<GeRootModel>();
-  root_model->model_relation_.reset(new ModelRelation());
-  root_model->submodels_.emplace("subgraph-1", make_shared<GeRootModel>());
+  root_model->Initialize(graph);
   auto flow_root_model = ge::MakeShared<ge::FlowModel>();
   EXPECT_NE(flow_root_model, nullptr);
   flow_root_model->root_graph_ = std::make_shared<ComputeGraph>("root-graph");
-  flow_root_model->SetModelRelation(root_model->model_relation_);
+  flow_root_model->model_relation_.reset(new ModelRelation());
   (void)flow_root_model->AddSubModel(root_model);
 
   ModelManager model_manager;

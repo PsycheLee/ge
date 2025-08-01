@@ -110,7 +110,7 @@ ge::Status CommEntityManager::Initialize(bool start_service) {
     GELOGI("No need to start FSM thread");
     return ge::SUCCESS;
   }
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
+  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context_));
   cache_engine_thread_ = std::thread(&CommEntityManager::HandleCacheRequest, this);
   ScalableConfig config{};
   config.page_mem_size_total_threshold = kHostBufferSize;

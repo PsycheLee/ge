@@ -103,6 +103,7 @@ set(SRC_BASE_LIST
     "${AIR_CODE_DIR}/dflow/base/model/pne_model.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_loader.cc"
     "${AIR_CODE_DIR}/dflow/base/model/flow_model_om_saver.cc"
+    "${AIR_CODE_DIR}/dflow/base/model/graph_model.cc"
     "${AIR_CODE_DIR}/dflow/base/manager/process_node_engine_manager.cc"
     "${AIR_CODE_DIR}/dflow/base/manager/heterogeneous_var_manager.cc"
     "common/model/model_relation.cc"

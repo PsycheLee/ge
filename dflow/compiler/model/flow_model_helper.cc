@@ -17,6 +17,7 @@
 #include "graph/build/memory/var_mem_assign_util.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 Status FlowModelHelper::LoadToFlowModel(const std::string &model_path, FlowModelPtr &flow_model,
@@ -60,7 +61,9 @@ Status FlowModelHelper::LoadGeRootModelToFlowModel(const ModelData &model, FlowM
   }
   flow_model = MakeShared<FlowModel>(ge_root_model->GetRootGraph());
   GE_CHECK_NOTNULL(flow_model);
-  Status ret = flow_model->AddSubModel(ge_root_model, ge_root_model->GetModelType());
+  auto graph_model = MakeShared<ge::GraphModel>(ge_root_model);
+  GE_CHECK_NOTNULL(graph_model);
+  Status ret = flow_model->AddSubModel(graph_model, PNE_ID_NPU);
   GE_CHK_STATUS_RET(ret, "AddSubModel failed, model_name=%s.", ge_root_model->GetModelName().c_str());
   return ret;
 }
@@ -68,7 +71,11 @@ Status FlowModelHelper::LoadGeRootModelToFlowModel(const ModelData &model, FlowM
 Status FlowModelHelper::UpdateGeModelSessionId(const FlowModelPtr &flow_model, const uint64_t session_id) {
   for (const auto &submodel_pair : flow_model->GetSubmodels()) {
     const auto &submodel = submodel_pair.second;
-    const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(submodel);
+    const auto graph_model = std::dynamic_pointer_cast<GraphModel>(submodel);
+    if (graph_model == nullptr) {
+      continue;
+    }
+    const auto &ge_root_model = graph_model->GetGeRootModel();
     if (ge_root_model == nullptr) {
       continue;
     }
@@ -120,8 +127,11 @@ Status FlowModelHelper::UpdateSessionGraphId(const FlowModelPtr &flow_model,
     GE_CHK_STATUS_RET(UpdateSessionGraphId(submodel->GetRootGraph(), session_graph_id, refreshed),
                       "update submodel[%s] session graph id failed", submodel->GetModelName().c_str());
     if ((submodel->GetModelType() == PNE_ID_NPU) || (submodel->GetModelType() == PNE_ID_CPU)) {
-      const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(submodel);
-      GE_CHECK_NOTNULL(ge_root_model, ", submodel is not GeRootModel, model name=%s, model type=%s.",
+      const auto graph_model = std::dynamic_pointer_cast<GraphModel>(submodel);
+      GE_CHECK_NOTNULL(graph_model, ", submodel is not GraphModel, model name=%s, model type=%s.",
+                       submodel->GetModelName().c_str(), submodel->GetModelType().c_str());
+      const auto &ge_root_model = graph_model->GetGeRootModel();
+      GE_CHECK_NOTNULL(ge_root_model, ", submodel GetGeRootModel is null, model name=%s, model type=%s.",
                        submodel->GetModelName().c_str(), submodel->GetModelType().c_str());
       const auto &ge_models = ge_root_model->GetSubgraphInstanceNameToModel();
       for (const auto &pair : ge_models) {
@@ -271,5 +281,13 @@ Status FlowModelHelper::MergeFlowModels(const std::vector<ge::FlowModelPtr> &flo
   }
   root_flow_model->SetModelRelation(model_relation);
   return ge::SUCCESS;
+}
+
+PneModelPtr FlowModelHelper::ToPneModel(const GeRootModelPtr &root_model, const std::string &model_type) {
+  GE_ASSERT_NOTNULL(root_model);
+  auto graph_model = MakeShared<ge::GraphModel>(root_model);
+  GE_ASSERT_NOTNULL(graph_model);
+  graph_model->SetModelType(model_type);
+  return graph_model;
 }
 }  // namespace ge

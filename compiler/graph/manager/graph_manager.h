@@ -219,7 +219,7 @@ class GraphManager {
 
   Status OptimizeGraph(const std::vector<GeTensor> &inputs, ComputeGraphPtr &compute_graph);
 
-  Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model);
+  Status BuildGraph(ComputeGraphPtr &compute_graph, GeRootModelPtr &ge_root_model);
 
   Status GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> &graphs_mem_info) const;
 

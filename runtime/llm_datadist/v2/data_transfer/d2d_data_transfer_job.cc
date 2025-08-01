@@ -70,10 +70,6 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
                          "send task size:%zu, not match total num:%zu", send_tasks.size(), total_num);
   return ge::SUCCESS;
 }
-
-ge::Status ConvertRtError(rtError_t ret) {
-  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : RT_ERROR_TO_GE_STATUS(ret);
-}
 }  // namespace
 
 ge::Status D2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEntity &comm_entity, uint64_t offset) {
@@ -151,7 +147,7 @@ ge::Status D2DDataTransferJob::PullCache() {
   GE_CHK_STATUS_RET(buffered_sender.Flush());
   const auto ret = rtStreamSynchronizeWithTimeout(stream, comm_entity_->GetRequest().timeout_in_ms);
   GE_CHK_BOOL_RET_STATUS(ret == RT_ERROR_NONE,
-                         ConvertRtError(ret),
+                         llm::ConvertAclError2Ge(ret),
                          "Failed to sync stream, rt_ret = %d", ret);
   const auto end = std::chrono::steady_clock::now();
   const auto cost = static_cast<uint64_t>(

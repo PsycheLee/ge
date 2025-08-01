@@ -52,7 +52,7 @@ ge::Status DataTransferUtils::SendCache(const rtStream_t stream, CommEntity &com
     GELOGI("transfer tasks[%zu] is empty or task num[%zu] reach 1024, create event and record", transfer_tasks.size(),
            desces.size());
     const auto start = std::chrono::steady_clock::now();
-    GE_CHK_RT_RET(rtEventCreate(&event));
+    LLM_CHK_ACL_RET(rtEventCreate(&event));
     GE_ASSERT_RT_OK(rtEventRecord(event, stream));
     const auto end = std::chrono::steady_clock::now();
     send_statistic_info.event_record_times++;

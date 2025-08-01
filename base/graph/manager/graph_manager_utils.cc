@@ -13,6 +13,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
 #include "ge/ge_api_types.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 namespace {
@@ -134,7 +135,10 @@ std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
   graph_node->is_specific_stream_ = this->is_specific_stream_;
   // todo GeModelPtr ge_model_;
   // todo FlowModelPtr flow_model_的fork, not support helper
-  const auto origin_ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model_->GetSubmodels().begin()->second);
+  const auto origin_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model_->GetSubmodels().begin()->second);
+  GE_ASSERT_NOTNULL(origin_graph_model);
+  const auto origin_ge_root_model = origin_graph_model->GetGeRootModel();
+  GE_ASSERT_NOTNULL(origin_ge_root_model);
   auto forked_root_model = origin_ge_root_model->Fork();
   GE_ASSERT_NOTNULL(forked_root_model);
   FlowModelPtr fork_flow_model = MakeShared<FlowModel>(origin_ge_root_model->GetRootGraph());

@@ -49,12 +49,12 @@ class CopyJob {
       uint64_t size_to_copy = remaining <= max_block_size_ ? remaining : max_block_size_;
       auto dst_start = static_cast<uint8_t *>(dst) + offset;
       auto src_start = static_cast<const uint8_t *>(src) + offset;
-      GE_CHK_RT_RET(rtMemcpyAsyncWithoutCheckKind(dst_start,
-                                                  dest_max,
-                                                  src_start,
-                                                  size_to_copy,
-                                                  RT_MEMCPY_DEVICE_TO_DEVICE,
-                                                  stream_));
+      LLM_CHK_ACL_RET(rtMemcpyAsyncWithoutCheckKind(dst_start,
+                                                    dest_max,
+                                                    src_start,
+                                                    size_to_copy,
+                                                    RT_MEMCPY_DEVICE_TO_DEVICE,
+                                                    stream_));
       offset += max_block_size_;
       remaining -= size_to_copy;
     }
@@ -215,7 +215,7 @@ void CacheManager::DestroyCopyStream(size_t device_index) {
 ge::Status CacheManager::EnsureCopyStream(size_t device_index) {
   std::lock_guard<std::mutex> lk(copy_mu_);
   if (copy_streams_[device_index] == nullptr) {
-    GE_CHK_RT_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
+    LLM_CHK_ACL_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
   }
   return ge::SUCCESS;
 }

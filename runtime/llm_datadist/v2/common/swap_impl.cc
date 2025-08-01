@@ -26,7 +26,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
   const auto start = std::chrono::steady_clock::now();
   LLMThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum);
   rtContext_t rt_context = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
+  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context));
   std::vector<std::future<ge::Status>> rets;
   std::atomic<size_t> rt_copy_time{0UL};
   for (size_t i = 0U; i < src_addrs.size(); ++i) {
@@ -34,7 +34,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
     auto dst_addr = dst_addrs[i];
     std::future<ge::Status> f = swap_out_pool.commit([src_addr, dst_addr, &ordered_block_mapping, &block_size,
                                                       &rt_context, &rt_copy_time, &copy_info]() -> ge::Status {
-      GE_CHK_RT_RET(rtCtxSetCurrent(rt_context));
+      LLM_CHK_ACL_RET(rtCtxSetCurrent(rt_context));
       for (const auto &ordered_block : ordered_block_mapping) {
         const int64_t src_index = ordered_block.front().first;
         const int64_t dst_index = ordered_block.front().second;
@@ -45,10 +45,10 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
                dst_index, copy_size, ordered_block.size());
         const auto copy_start = std::chrono::steady_clock::now();
         if (copy_info.copy_type == CopyType::kMemcpyEx) {
-          GE_CHK_RT_RET(rtMemcpyEx(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+          LLM_CHK_ACL_RET(rtMemcpyEx(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
                                    copy_info.copy_kind));
         } else {
-          GE_CHK_RT_RET(rtMemcpy(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+          LLM_CHK_ACL_RET(rtMemcpy(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
                                  copy_info.copy_kind));
         }
         const auto copy_end = std::chrono::steady_clock::now();
@@ -76,7 +76,7 @@ ge::Status SwapImpl::SwapBlocksV2(const Cache &src, const Cache &dst, const uint
   const auto &dst_addrs = dst.per_device_tensor_addrs;
   GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu, swap type:%u", src_addrs.front().size(),
          block_mapping.size(), type);
-  GE_CHK_RT_RET(rtSetDevice(device_id_));
+  LLM_CHK_ACL_RET(rtSetDevice(device_id_));
   GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
   rtMemcpyKind_t kind = (type == kSwapOut) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_HOST_TO_DEVICE;
   GE_CHK_STATUS_RET(

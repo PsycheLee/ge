@@ -9,6 +9,7 @@
 
 #include "npu_process_node_engine_impl.h"
 #include "graph/utils/graph_utils.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 namespace ge {
 NpuProcessNodeEngineImpl::NpuProcessNodeEngineImpl(GraphManager *graph_manager) : graph_manager_(graph_manager) {}
@@ -29,6 +30,9 @@ Status NpuProcessNodeEngineImpl::OptimizeGraph(const std::vector<GeTensor> &inpu
 }
 
 Status NpuProcessNodeEngineImpl::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
-  return graph_manager_->BuildGraph(compute_graph, model);
+  GeRootModelPtr ge_root_model = nullptr;
+  GE_CHK_STATUS_RET(graph_manager_->BuildGraph(compute_graph, ge_root_model), "Failed to build graph");
+  model = FlowModelHelper::ToPneModel(ge_root_model);
+  return SUCCESS;
 }
 }  // namespace ge

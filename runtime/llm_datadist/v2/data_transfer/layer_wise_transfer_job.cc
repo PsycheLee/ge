@@ -163,7 +163,7 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCacheWithRecord(const int32_
       event_ = nullptr;
     }
   }
-  GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
+  LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
 
   const auto finished_time_point = std::chrono::steady_clock::now();
   const auto cost =
@@ -179,7 +179,7 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
   const auto start = std::chrono::steady_clock::now();
   GE_CHK_STATUS_RET(DataTransferUtils::SendCache(stream_, *comm_entity_, layer_transfer_tasks_),
                     "comm_entity:%s send cache failed", comm_entity_->GetDesc().c_str());
-  GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
+  LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
   const auto finished_time_point = std::chrono::steady_clock::now();
   const auto cost =
       static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(finished_time_point - start).count());

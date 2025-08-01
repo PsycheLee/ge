@@ -110,8 +110,8 @@ Status FlowModelSender::GetAllRelatedVarManager(
   int32_t local_node_id = ResourceManager::GetInstance().GetLocalNodeId();
   const auto &node_config = Configurations::GetInstance().GetLocalNode();
   for (const auto &submodel : submodels) {
-    GeRootModelPtr root_model = std::dynamic_pointer_cast<GeRootModel>(submodel->model);
-    if (root_model == nullptr) {
+    auto model = submodel->model;
+    if (model == nullptr) {
       continue;
     }
     // session id is same for every submodel
@@ -119,7 +119,7 @@ Status FlowModelSender::GetAllRelatedVarManager(
     (void) sessions[node_id].emplace(session);
     device_ids[node_id].emplace(device_info.GetDeviceId());
     // static graph in non soc device no need to transfer fileconst, load on host thread
-    auto root_graph = root_model->GetRootGraph();
+    auto root_graph = model->GetRootGraph();
     GE_CHECK_NOTNULL(root_graph);
     if ((node_id != local_node_id) || (node_config.is_device_soc)) {
       for (const auto &node : root_graph->GetAllNodes()) {

@@ -29,6 +29,7 @@
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "proto/deployer.pb.h"
 #include "graph/utils/op_desc_utils.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 
@@ -704,7 +705,8 @@ TEST_F(EventHandlerTest, DoLoadModelWithQ_Success_LoadWithQueueAndEvent) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, graph_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -779,7 +781,8 @@ TEST_F(EventHandlerTest, DoLoadModelWithQ_Success_LoadWithEvent) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, graph_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -859,7 +862,8 @@ TEST_F(EventHandlerTest, DoLoadModelWithQ_Success_LoadWithEventOfRefOutput) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto pne_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, pne_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -935,7 +939,8 @@ TEST_F(EventHandlerTest, DoLoadModelWithData_Success_LoadWithEvent) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto pne_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, pne_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   EXPECT_NE(handler.BatchLoadModels(request), SUCCESS);
   std::string rank_map_json_str;
@@ -1045,7 +1050,8 @@ TEST_F(EventHandlerTest, DoLoadModelWithData_Success_LoadWithEvent_DynamicSched)
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto pne_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, pne_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   EXPECT_NE(handler.BatchLoadModels(request), SUCCESS);
   std::string rank_map_json_str;
@@ -1089,7 +1095,8 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Failed) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto pne_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, pne_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   g_runtime_stub_mock = "rtCpuKernelLaunchWithFlag";
   auto ret = handler.BatchLoadModels(request);
@@ -1131,7 +1138,8 @@ TEST_F(EventHandlerTest, LoadDynamicModelWithQ_Success) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  auto pne_model = FlowModelHelper::ToPneModel(root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, pne_model);
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -1206,7 +1214,7 @@ TEST_F(EventHandlerTest, TestExceptionNotify) {
   auto runtime_stub = std::make_shared<RuntimeMock>();
   RuntimeStub::SetInstance(runtime_stub);
   auto mock_get_clear_model_handle3 =
-      [&model_handle](std::vector<uint32_t> &davinci_model_runtime_ids,
+      [](std::vector<uint32_t> &davinci_model_runtime_ids,
                      std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles) -> Status {
         davinci_model_runtime_ids.emplace_back(0U);
         return SUCCESS;

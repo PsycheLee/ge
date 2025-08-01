@@ -17,6 +17,7 @@
 #include "graph/passes/graph_builder_utils.h"
 #include "graph/build/graph_builder.h"
 #include "stub_models.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 
@@ -626,8 +627,9 @@ TEST_F(DeployPlannerTest, TestGetInvalidFusionInputs) {
   auto graph_1 = ge::MakeShared<ComputeGraph>("graph-1");
   AttrUtils::SetStr(graph_1, "_invoked_model_fusion_inputs", graph_inputs_fusion);
   submodel_1->SetRootGraph(graph_1);
+  auto graph_model = FlowModelHelper::ToPneModel(submodel_1);
   std::map<std::string, std::string> fusion_inputs;
-  auto ret = DeployPlannerBase::GetInvokedModelFusionInputs(submodel_1, fusion_inputs);
+  auto ret = DeployPlannerBase::GetInvokedModelFusionInputs(graph_model, fusion_inputs);
   ASSERT_NE(ret, SUCCESS);
 }
 }  // namespace ge

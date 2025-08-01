@@ -70,7 +70,7 @@ class ExecutorContext {
     void SetEnableExceptionCatch(bool enable_exception_catch);
     bool IsEnableExceptionCatch() const;
     Status GetModel(GeRootModelPtr &root_model);
-    void SetModel(const PneModelPtr &pne_model);
+    void SetModel(const GeRootModelPtr &root_model);
     virtual Status GetModelRuntimeIdOrHandle(std::vector<uint32_t> &davinci_model_runtime_ids,
                                              std::vector<ExecutorContext::ModelHandle *> &dynamic_model_handles);
     virtual Status ClearModel(const int32_t clear_type);

@@ -84,7 +84,7 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
                             const uint64_t block_size, const std::vector<std::pair<int64_t, int64_t>> &block_mapping,
                             ge::BlockingQueue<void *> &hbm_buffers) {
   rtContext_t rt_context = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
+  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context));
   std::pair<std::atomic_int32_t, size_t> status_info{RT_ERROR_NONE, 0UL};
   std::atomic_bool d2d_thread_run_flag(true);
   ge::BlockingQueue<D2dArgs> d2d_args_queue(kDefaultMaxQueueSize);
@@ -115,7 +115,7 @@ ge::Status AllCachesH2dCopy(const std::vector<uintptr_t> &src_addrs, const std::
       const uintptr_t src = src_addr + block_index.first * block_size;
       GELOGI("Begin rtMemcpy, src_index:%ld, dst_index:%ld", block_index.first, block_index.second);
       const auto copy_start = std::chrono::steady_clock::now();
-      GE_CHK_RT_RET(
+      LLM_CHK_ACL_RET(
           rtMemcpy(hbm_addr, block_size, reinterpret_cast<void *>(src), block_size, RT_MEMCPY_HOST_TO_DEVICE));
       const auto copy_end = std::chrono::steady_clock::now();
       const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(copy_end - copy_start).count();;
@@ -143,7 +143,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
   const auto start = std::chrono::steady_clock::now();
   ge::ThreadPool swap_out_pool("ge_llm_swap", kHbmBufferNum, false);
   rtContext_t rt_context = nullptr;
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context));
+  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context));
   std::vector<std::future<ge::Status>> rets;
   std::atomic<size_t> rt_copy_time{0UL};
   for (size_t i = 0U; i < src_addrs.size(); ++i) {
@@ -151,7 +151,7 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
     auto dst_addr = dst_addrs[i];
     std::future<ge::Status> f = swap_out_pool.commit([src_addr, dst_addr, &ordered_block_mapping, &block_size,
                                                       &rt_context, &rt_copy_time, &copy_info]() -> ge::Status {
-      GE_CHK_RT_RET(rtCtxSetCurrent(rt_context));
+      LLM_CHK_ACL_RET(rtCtxSetCurrent(rt_context));
       for (const auto &ordered_block : ordered_block_mapping) {
         const int64_t src_index = ordered_block.front().first;
         const int64_t dst_index = ordered_block.front().second;
@@ -162,10 +162,10 @@ ge::Status SwapImpl::SwapBlocks(const std::vector<uintptr_t> &src_addrs, const s
                dst_index, copy_size, ordered_block.size());
         const auto copy_start = std::chrono::steady_clock::now();
         if (copy_info.copy_type == CopyType::kMemcpyEx) {
-          GE_CHK_RT_RET(rtMemcpyEx(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+          LLM_CHK_ACL_RET(rtMemcpyEx(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
                                    copy_info.copy_kind));
         } else {
-          GE_CHK_RT_RET(rtMemcpy(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
+          LLM_CHK_ACL_RET(rtMemcpy(reinterpret_cast<void *>(dst), copy_size, reinterpret_cast<void *>(src), copy_size,
                                  copy_info.copy_kind));
         }
         const auto copy_end = std::chrono::steady_clock::now();
@@ -237,7 +237,7 @@ ge::Status SwapImpl::SwapBlocks(const Cache &src, const Cache &dst, const uint64
                          "src adrrs size:%zu not equal dst addrs size:%zu", src_addrs[device_index].size(),
                          dst_addrs[device_index].size());
   GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu", src_addrs.front().size(), block_mapping.size());
-  GE_CHK_RT_RET(rtSetDevice(device_id_));
+  LLM_CHK_ACL_RET(rtSetDevice(device_id_));
   GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
   if (type == kSwapOut) {
     GE_CHK_STATUS_RET(SwapOutBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping),
@@ -245,23 +245,6 @@ ge::Status SwapImpl::SwapBlocks(const Cache &src, const Cache &dst, const uint64
   } else {
     GE_CHK_STATUS_RET(SwapInBlocks(src_addrs[device_index], dst_addrs[device_index], block_size, block_mapping));
   }
-  return ge::SUCCESS;
-}
-
-ge::Status SwapImpl::SwapBlocksV2(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
-                                  const std::vector<std::pair<int64_t, int64_t>> &block_mapping) const {
-  GE_CHK_STATUS_RET(CheckParam(src, dst), "check param failed");
-  const auto &src_addrs = src.per_device_tensor_addrs;
-  const auto &dst_addrs = dst.per_device_tensor_addrs;
-  GELOGI("Begin swap blocks, cache num:%zu, swap block num:%zu, swap type:%u", src_addrs.front().size(),
-         block_mapping.size(), type);
-  GE_CHK_RT_RET(rtSetDevice(device_id_));
-  GE_MAKE_GUARD(reset_device, [this]() { GE_CHK_RT(rtDeviceReset(device_id_)); });
-  rtMemcpyKind_t kind = (type == kSwapOut) ? RT_MEMCPY_DEVICE_TO_HOST : RT_MEMCPY_HOST_TO_DEVICE;
-  GE_CHK_STATUS_RET(
-      SwapBlocks(src_addrs.front(), dst_addrs.front(), block_size, block_mapping, CopyInfo{CopyType::kMemcpy, kind}),
-      "swap blocks failed, kind:%d", kind);
-  GELOGI("swap blocks success, kind:%d", kind);
   return ge::SUCCESS;
 }
 

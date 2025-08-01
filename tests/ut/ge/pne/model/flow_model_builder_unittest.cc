@@ -41,6 +41,7 @@
 #include "common/helper/offline_model_config_parser.h"
 #include "dflow/compiler/model/flow_model_cache.h"
 #include "common/env_path.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace testing;
 
@@ -114,9 +115,10 @@ class MockNpuEngineImpl : public NpuProcessNodeEngineImpl {
 
   Status BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) override {
     auto ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
     ge_root_model->SetModelName(compute_graph->GetName());
-    model = ge_root_model;
+    auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+    model = graph_model;
     return SUCCESS;
   }
 };
@@ -1128,9 +1130,10 @@ TEST_F(FlowModelBuilderTest, AllocateRandId) {
   submodel->SetSubgraphInstanceNameToModel("sub-graph", ge_model);
   auto sub_graph = std::make_shared<ComputeGraph>("sub_graph");
   submodel->SetRootGraph(sub_graph);
-  submodel->SetModelType(PNE_ID_NPU);
-  submodels["model_0"] = submodel;
-  submodel->SetLogicDeviceId("0:0:1");
+  auto graph_submodel = FlowModelHelper::ToPneModel(submodel, PNE_ID_NPU);
+  graph_submodel->SetModelType(PNE_ID_NPU);
+  graph_submodel->SetLogicDeviceId("0:0:1");
+  submodels["model_0"] = graph_submodel;
   std::map<std::string, std::vector<uint32_t>> device_index_to_rank_ids;
 
   ASSERT_EQ(FlowModelBuilder::AllocateRankId(graph, device_index_to_rank_ids, device_mapping, *flow_model), SUCCESS);
@@ -1862,16 +1865,16 @@ TEST_F(FlowModelBuilderTest, UpdateDeployInfo_SUCCESS) {
   GeRootModelPtr ge_model = MakeShared<GeRootModel>();
   ASSERT_EQ(ge_model->Initialize(graph), SUCCESS);
   ASSERT_NE(ge_model, nullptr);
-  ASSERT_EQ(ge_model->SetLogicDeviceId(logic_device_id0), SUCCESS);
-  ASSERT_EQ(ge_model->GetLogicDeviceId(), logic_device_id0);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_model, PNE_ID_NPU);
+  ASSERT_EQ(graph_model->SetLogicDeviceId(logic_device_id0), SUCCESS);
+  ASSERT_EQ(graph_model->GetLogicDeviceId(), logic_device_id0);
   FlowModelPtr flow_model = MakeShared<FlowModel>(graph);
-  ASSERT_NE(ge_model, nullptr);
-  flow_model->AddSubModel(ge_model, PNE_ID_NPU);
+  flow_model->AddSubModel(graph_model, PNE_ID_NPU);
   std::string logic_device_id1 = "0:0:1";
   ASSERT_EQ(AttrUtils::SetStr(graph, ATTR_NAME_LOGIC_DEV_ID, logic_device_id1), true);
   FlowModelBuilder builder;
   ASSERT_EQ(builder.UpdateDeployInfo(graph, flow_model), SUCCESS);
-  ASSERT_EQ(ge_model->GetLogicDeviceId(), logic_device_id1);
+  ASSERT_EQ(graph_model->GetLogicDeviceId(), logic_device_id1);
 }
 
 TEST_F(FlowModelBuilderTest, MakeInputTensors_by_inputshape_range_success) {
@@ -2185,7 +2188,7 @@ ComputeGraphPtr FakeComputeGraph(const string &graph_name) {
   return root_graph;
 }
 
-GeRootModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
+PneModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
   auto ge_root_model = MakeShared<ge::GeRootModel>();
   ge_root_model->Initialize(graph);
   auto ge_model = MakeShared<ge::GeModel>();
@@ -2196,8 +2199,9 @@ GeRootModelPtr BuildGeRootModel(const string &name, ComputeGraphPtr graph) {
   ge_model->SetGraph(graph);
   ge_root_model->SetModelName(name);
   ge_root_model->SetSubgraphInstanceNameToModel(name, ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:1");
-  return ge_root_model;
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model, PNE_ID_NPU);
+  graph_model->SetLogicDeviceId("0:0:1");
+  return graph_model;
 }
 }
 

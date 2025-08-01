@@ -68,6 +68,7 @@
 #include "common/compliant_share_graph.h"
 #include "faker/space_registry_faker.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 using namespace std;
 using namespace testing;
@@ -2493,8 +2494,8 @@ TEST_F(UtestGraphManagerTest, test_BuildGraph_with_fileconst) {
   compute_graph->SetGraphID(graph_id);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
-  PneModelPtr pne_model = nullptr;
-  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, pne_model), SUCCESS);
+  GeRootModelPtr ge_root_model = nullptr;
+  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, ge_root_model), SUCCESS);
 
   graph_options["ge.externalWeight"] = "0";
   GetThreadLocalContext().SetGraphOption(graph_options);
@@ -3865,7 +3866,9 @@ TEST_F(UtestGraphManagerTest, UpdateFeatureMemoryBase_invalid) {
   EXPECT_EQ(graph_manager.UpdateFeatureMemoryBase(graph_id, &mem, 0), PARAM_INVALID);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
   EXPECT_EQ(graph_manager.UpdateFeatureMemoryBase(graph_id, nullptr, 0), GE_GRAPH_UNSUPPORTED);
 
@@ -3936,7 +3939,9 @@ TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBase_invalid) {
 
   graph_manager.AddGraphNode(graph_id, graph_node);
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
 
   EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, nullptr, 0), GE_GRAPH_NOT_BUILT);
   uint64_t mem = 0UL;
@@ -3968,7 +3973,9 @@ TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBaseWithMemoryTypeDefault_Fai
 
   graph_manager.AddGraphNode(graph_id, graph_node);
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   uint64_t mem = 0UL;
   graph_node->SetBuildFlag(true);
   graph_node->SetCompiledFlag(true);
@@ -3988,7 +3995,9 @@ TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBaseWithMemoryTypeP2p_Success
 
   graph_manager.AddGraphNode(graph_id, graph_node);
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   graph_node->SetBuildFlag(true);
   graph_node->SetCompiledFlag(true);
   std::vector<uint8_t> mem2(1024, 0);
@@ -4013,7 +4022,9 @@ TEST_F(UtestGraphManagerTest, IsNeedMallocFixedFeatureMem_Reture_True) {
   ASSERT_NE(summary, nullptr);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_TRUE(ge_root_model->IsNeedMallocFixedFeatureMem());
 }
 
@@ -4068,7 +4079,9 @@ TEST_F(UtestGraphManagerTest, SetFixedFeatureMemoryBase_success) {
   uint64_t mem = 0UL;
   EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, &mem, sizeof(mem)), SUCCESS);
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   auto queryed = ge_root_model->GetFixedFeatureMemory();
   const auto hbm_iter = queryed.find(RT_MEMORY_HBM);
   ASSERT_NE(hbm_iter, queryed.end());
@@ -4094,7 +4107,9 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_invalid) {
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, nullptr, 0), PARAM_INVALID);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &mem, sizeof(mem), true, false, false, 0U, nullptr}});
   EXPECT_EQ(graph_manager.UpdateRefreshableFeatureMemoryBase(graph_id, &mem, 0), PARAM_INVALID);
 
@@ -4115,7 +4130,9 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_success) {
   graph_node->SetCompiledFlag(true);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   uint64_t fixmem = 0;
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, false, 0U, nullptr}});
 
@@ -4149,7 +4166,10 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_unrefreshable) 
   graph_node->SetCompiledFlag(true);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   uint64_t fixmem = 0;
   ge_root_model->MutableFixedFeatureMemory().insert({RT_MEMORY_HBM, {RT_MEMORY_HBM, &fixmem, sizeof(fixmem), true, false, false, 0U, nullptr}});
   std::vector<uint8_t> mem(1024, 0);
@@ -4176,7 +4196,9 @@ TEST_F(UtestGraphManagerTest, UpdateRefreshableFeatureMemoryBase_Failed_WhenSetF
   graph_node->SetCompiledFlag(true);
 
   const auto &flow_model = graph_node->GetFlowModel();
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_EQ(graph_manager.SetFixedFeatureMemoryBase(graph_id, MemoryType::MEMORY_TYPE_DEFAULT, nullptr, 0U), SUCCESS);
 
   std::vector<uint8_t> mem(1024, 0);
@@ -5276,8 +5298,8 @@ TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {
   compute_graph->SetGraphID(graph_id);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
-  PneModelPtr pne_model = nullptr;
-  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, pne_model), ge::SUCCESS);
+  GeRootModelPtr ge_root_model = nullptr;
+  EXPECT_EQ(graph_manager.BuildGraph(compute_graph, ge_root_model), ge::SUCCESS);
 }
 
 TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_inputs_empty) {

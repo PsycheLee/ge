@@ -41,6 +41,7 @@
 #include "utils/synchronizer.h"
 #include "common/global_variables/diagnose_switch.h"
 #include "external/hcom/hcom_topo_info.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {
@@ -430,7 +431,9 @@ Status SetModelVarSize(Session &session, uint32_t graph_id) {
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);
@@ -1190,7 +1193,9 @@ TEST_F(FmMemoryRefreshTest, fixed_feature_memory_base_test) {
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto &ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto &ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);
@@ -6479,7 +6484,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserNotSetFixedFeatureMemory_GeMallocHbm
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);
@@ -6596,7 +6603,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserOnlySetHbmFixedFeatureMemory_GeMallo
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);
@@ -6716,7 +6725,9 @@ TEST_F(FmMemoryRefreshTest, UnknownGraphUserSetHbmFixedFeatureMemoryNullptr_GeMa
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);
@@ -8165,7 +8176,9 @@ TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_dynamic_0001) {
   EXPECT_NE(graph_node, nullptr);
   const auto &flow_model = graph_node->GetFlowModel();
   EXPECT_NE(flow_model, nullptr);
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  EXPECT_NE(ge_graph_model, nullptr);
+  const auto ge_root_model = ge_graph_model->GetGeRootModel();
   EXPECT_NE(ge_root_model, nullptr);
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;
   EXPECT_NE(ge_model, nullptr);

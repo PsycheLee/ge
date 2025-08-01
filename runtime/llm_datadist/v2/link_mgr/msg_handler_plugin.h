@@ -15,8 +15,8 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include "runtime/rt.h"
-#include "common/llm_thread_pool.h"
 #include "llm_datadist/llm_error_codes.h"
+#include "common/llm_thread_pool.h"
 #include "common/llm_inner_types.h"
 
 namespace llm {

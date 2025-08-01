@@ -50,7 +50,7 @@ ge::Status D2HDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
   }
   send_sync_flag_ = PtrToPtr<void, uint8_t>(comm_entity.GetEntityInfo().send_dev_buffer_resp_ptr) + resp_len;
   auto send_sync_host_flag_ = static_cast<uint8_t>(1U);
-  GE_CHK_RT_RET(
+  LLM_CHK_ACL_RET(
       rtMemcpy(send_sync_flag_, sizeof(uint8_t), &send_sync_host_flag_, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
 
   size_t start_index = 0U;
@@ -120,11 +120,11 @@ ge::Status D2HDataTransferJob::Process(bool &is_done) {
 
   // 全部task下发完成, 记录event
   if (event_ == nullptr) {
-    GE_CHK_RT_RET(rtEventCreate(&event_));
-    GE_CHK_RT_RET(rtEventRecord(event_, stream_));
+    LLM_CHK_ACL_RET(rtEventCreate(&event_));
+    LLM_CHK_ACL_RET(rtEventRecord(event_, stream_));
   }
   rtEventStatus event_status{};
-  GE_CHK_RT_RET(rtEventQueryStatus(event_, &event_status));
+  LLM_CHK_ACL_RET(rtEventQueryStatus(event_, &event_status));
   if (event_status != RT_EVENT_RECORDED) {
     // 没有wait到，等待下一次
     GELOGI("event not recorded");
@@ -437,7 +437,7 @@ ge::Status D2HDataTransferClient::Prepare(const CacheEntry &cache_entry,
                          "Failed to allocate memory for sending flag.");
   send_dev_flag_ = PtrToPtr<void, uint8_t>(send_flag);
   auto host_flag = static_cast<uint8_t>(1U);
-  GE_CHK_RT_RET(rtMemcpy(send_dev_flag_, sizeof(uint8_t), &host_flag, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
+  LLM_CHK_ACL_RET(rtMemcpy(send_dev_flag_, sizeof(uint8_t), &host_flag, sizeof(uint8_t), RT_MEMCPY_HOST_TO_DEVICE));
 
   GE_CHK_STATUS_RET(SendRequest(cache_entry, cache_key, pull_cache_param), "Failed to send request");
   // PUT req & flag
@@ -597,7 +597,7 @@ ge::Status D2HDataTransferClient::RunTasks() {
   return ge::SUCCESS;
 }
 ge::Status D2HDataTransferClient::CopyAsync(const TransferBlocksTask &task) {
-  GE_CHK_RT_RET(rtCtxSetCurrent(comm_entity_->GetCurrentContext()));
+  LLM_CHK_ACL_RET(rtCtxSetCurrent(comm_entity_->GetCurrentContext()));
   auto src_addr = buffers_[task.buffer_index] + task.block_span.buffer_block_start * block_size_;
   auto dst_addr = tensor_addresses_[task.block_span.tensor_index] + task.block_span.tensor_offset;
   const auto size = task.block_span.size;
@@ -607,7 +607,7 @@ ge::Status D2HDataTransferClient::CopyAsync(const TransferBlocksTask &task) {
          task.block_span.buffer_block_start * block_size_,
          task.block_span.tensor_offset,
          size);
-  GE_CHK_RT_RET(rtMemcpy(dst_addr, size, src_addr, size, RT_MEMCPY_DEVICE_TO_HOST));
+  LLM_CHK_ACL_RET(rtMemcpy(dst_addr, size, src_addr, size, RT_MEMCPY_DEVICE_TO_HOST));
   return ge::SUCCESS;
 }
 }  // namespace llm

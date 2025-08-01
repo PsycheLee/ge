@@ -175,7 +175,7 @@ ge::Status DataTransferClient::SendCacheInfoToRemote() const {
 }
 
 ge::Status DataTransferClient::SynchronizeStreamTask(const TimePoint &start_time) const {
-  GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(req_stream_, timeout_in_ms_));
+  LLM_CHK_ACL_RET(rtStreamSynchronizeWithTimeout(req_stream_, timeout_in_ms_));
   void *local_sync_flag_addr = comm_entity_->GetEntityInfo().local_resp_flag_ptr;
   volatile int8_t *volatile local_sync_flag = PtrToPtr<void, int8_t>(local_sync_flag_addr);
 

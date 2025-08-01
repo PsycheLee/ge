@@ -44,7 +44,9 @@ class PneModel {
       GELOGE(INTERNAL_ERROR, "submodel is nullptr, type = %s", type.c_str());
       return INTERNAL_ERROR;
     }
-    submodel->SetModelType(type);
+    if (!type.empty()) {
+      submodel->SetModelType(type);
+    }
     if (!submodels_.emplace(submodel->GetModelName(), submodel).second) {
       GELOGE(INTERNAL_ERROR, "submodel already exist, name = %s, type = %s", submodel->GetModelName().c_str(),
              type.c_str());
