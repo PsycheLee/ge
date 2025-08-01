@@ -233,8 +233,6 @@ class HeterogeneousModelExecutor {
 
   bool CheckIsExecSubmodel(std::string &deploy_logic_device_id, const std::string &device_id_list_str) const;
 
-  bool GetModelExecuteFlag(const PneModelPtr &root_model) const;
-
   Status ExecuteModelWithoutInputAndOutput(const uint32_t graph_id, const RunAsyncCallback &callback);
 
   Status BuildFusionInputTensorMapping();

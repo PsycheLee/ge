@@ -1243,43 +1243,6 @@ TEST_F(UtestModelExecutorTest, test_run_thread_2) {
     EXPECT_NE(run_status, SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-
-  {
-    AttrUtils::SetBool(flow_root_model->GetRootGraph(), ATTR_NAME_PARALLEL_SHARDED, false);
-    ModelExecutor model_executor;
-    EXPECT_EQ(model_executor.Initialize({}, session_id), SUCCESS);
-    EXPECT_EQ(HeterogeneousVarManager::Initialize(session_id), SUCCESS);
-    auto het_var_manager = HeterogeneousVarManager::GetInstance(session_id);
-    ASSERT_NE(het_var_manager, nullptr);
-    het_var_manager->RemoveInitGraphNode(graph_id);
-    DeployResult deploy_result;
-    deploy_result.model_id = flow_root_model->GetModelId();
-    deploy_result.deploy_with_flow = false;
-    ModelManager::GetInstance().heterogeneous_model_map_[flow_root_model->GetModelId()] =
-      make_shared<HeterogeneousModelExecutor>(std::make_shared<FlowModel>(), deploy_result);
-    // Callback for execute.
-    std::mutex run_mutex;
-    std::condition_variable model_run_cv;
-    Status run_status = FAILED;
-    const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
-      std::unique_lock<std::mutex> lock(run_mutex);
-      run_status = status;
-      model_run_cv.notify_one();
-    };
-    run_args->callback = callback;
-    graph_node->SetLoadFlag(false);
-    graph_node->SetLoadCount(0);
-    graph_node->SetLoadRecord(0);
-    graph_node->Lock();
-    EXPECT_EQ(model_executor.PushRunArgs(run_args), SUCCESS);
-    model_executor.StartRunThread();
-    std::unique_lock<std::mutex> lock(run_mutex);
-    EXPECT_EQ(model_run_cv.wait_for(lock, std::chrono::seconds(10)), std::cv_status::no_timeout);
-    EXPECT_EQ(run_status, SUCCESS);
-    EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-    ModelManager::GetInstance().heterogeneous_model_map_.erase(flow_root_model->GetModelId());
-    HeterogeneousVarManager::Finalize(session_id);
-  }
   ModelManager::GetInstance().DeleteModel(ge_root_model->GetModelId());
 }
 

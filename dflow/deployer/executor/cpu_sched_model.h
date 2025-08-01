@@ -23,9 +23,7 @@ class CpuSchedModel {
 
  private:
   friend class CpuSchedModelBuilder;
-  friend class PsModelBuilder;
   friend class DynamicModelExecutor;
-  friend class PsModelExecutor;
   ::ModelInfo model_info_{};
   ::ModelCfgInfo model_cfg_{};
   // key: stream_id, value: tasks on stream
