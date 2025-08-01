@@ -17,7 +17,7 @@ const uint32_t kDimIndex = 2;
 Status Block2DataCtxParam(const Block &block, int64_t dtype_size, int64_t burst_len,
                           std::vector<DataContextParam> &data_ctx) {
   if (burst_len <= 0) {
-    REPORT_FFTS_ERROR("Burst len %ld is less than zero.", burst_len);
+    REPORT_FFTS_ERROR("Burst length %ld is less than zero.", burst_len);
     return FAILED;
   }
   FFTS_INT64_MULCHECK(block.dim[0U], dtype_size);
@@ -57,7 +57,7 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
                       const std::vector<DimRange> &slice, Block &block) {
   size_t dim_count = shape.size();
   if (dim_count != slice.size()) {
-    FFTS_LOGW("[GenTsk][DataTsk][DimMerge] the dim count %zu is not same as slice size %zu.",
+    FFTS_LOGW("[GenTsk][DataTsk][DimMerge] The dimension count %zu is not the same as the slice size %zu.",
               dim_count, slice.size());
     return FAILED;
   }
@@ -73,11 +73,11 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
     int64_t slice_low = slice[i_reverse].lower;
     int64_t slice_high = slice[i_reverse].higher;
     if (slice_low < 0 || slice_high <= slice_low) {
-      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge]slice_low %ld is < 0 or > slice_high %ld.", slice_low, slice_high);
+      REPORT_FFTS_ERROR("[GenTsk][DataTsk][DimMerge]slice_low %ld is less than 0 or greater than slice_high %ld.", slice_low, slice_high);
       return FAILED;
     }
 
-    FFTS_LOGD("before block is: dim {%ld, %ld, %ld}, dim_stride {%ld, %ld, %ld}."
+    FFTS_LOGD("before block dimensions are: {%ld, %ld, %ld}, stride dimensions {%ld, %ld, %ld}."
               "slice low = %ld, "
               "ori dim = %ld, "
               "blk.offset = %ld, "
@@ -105,7 +105,7 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
       stride *= dim;
       accumulation *= dim;
     }
-    FFTS_LOGD("after block is: dim {%ld, %ld, %ld}, dim_stride {%ld, %ld, %ld}."
+    FFTS_LOGD("after block dimensions are: {%ld, %ld, %ld}, stride dimensions {%ld, %ld, %ld}."
               "slice low = %ld, "
               "ori dim = %ld, "
               "blk.offset = %ld, "
@@ -136,7 +136,7 @@ Status DimensionMerge(const std::vector<int64_t> &shape,
   blk.count = accumulation;
 
   block = blk;
-  FFTS_LOGD("block is: dim {%ld, %ld, %ld}, dim_stride {%ld, %ld, %ld}.",
+  FFTS_LOGD("block dimensions are: {%ld, %ld, %ld}, stride dimensions {%ld, %ld, %ld}.",
             block.dim[0U], block.dim[1U], block.dim[2U],
             block.dim_stride[0U], block.dim_stride[1U], block.dim_stride[2U]);
   FFTS_LOGD("offset: %ld, count %ld, stride %ld.", block.offset, block.count, block.stride);
@@ -207,7 +207,7 @@ Status MemorySlice::GenerateDataCtxParam(const std::vector<int64_t> &shape,
   } else {
     auto iter = DATATYPE_SIZE_MAP.find(dtype);
     if (iter == DATATYPE_SIZE_MAP.end()) {
-      FFTS_LOGD("Data type %u is not found in DATATYPE_SIZE_MAP.", dtype);
+      FFTS_LOGD("Data type %u is not found in the DATATYPE_SIZE_MAP.", dtype);
       return FAILED;
     }
     int64_t dtype_size = iter->second;
@@ -227,7 +227,7 @@ Status MemorySlice::GenerateManualDataCtxParam(const ge::NodePtr &node, int32_t 
     return FAILED;
   }
   if (slice_list.size() != 1) {
-    FFTS_LOGW("[GenTsk][DataTsk][GenManualDataCtxParam] Index[%d] of node[%s] slice list size is %zu.",
+    FFTS_LOGW("[GenTsk][DataTsk][GenManualDataCtxParam] Slice list size for index [%d] of node [%s] is %zu.",
               index, node->GetName().c_str(), slice_list.size());
     return FAILED;
   }
@@ -237,7 +237,7 @@ Status MemorySlice::GenerateManualDataCtxParam(const ge::NodePtr &node, int32_t 
   std::vector<int64_t> shape_dims = shape.GetDims();
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), kFftsFirstSliceFlag, is_first_slice);
   if (is_first_slice && !is_input) {
-    FFTS_LOGD("is_first_slice node:%s, change the shape and slice info.", node->GetName().c_str());
+    FFTS_LOGD("is_first_slice node: %s, changing the shape and slice info.", node->GetName().c_str());
     std::vector<std::vector<int64_t>> ori_output_tensor_shape;
     (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "ori_output_tensor_shape", ori_output_tensor_shape);
     if (!ori_output_tensor_shape.empty() && static_cast<size_t>(index) < ori_output_tensor_shape.size() &&
@@ -266,12 +266,12 @@ Status MemorySlice::GenerateAutoDataCtxParam(const ge::NodePtr &node, int32_t in
   ge::GeTensorDescPtr tensor_desc = nullptr;
   vector<std::vector<DimRange>> slice_list;
   if (GetSliceList(node, index, is_input, tensor_desc, slice_list) != SUCCESS) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][GenAutoDataCtxParam] Index[%d] of node[%s] Get slice list failed.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][GenAutoDataCtxParam] Failed to get slice list for index [%d] of node [%s].",
                       index, node->GetName().c_str());
     return FAILED;
   }
   if (slice_list.size() <= 1) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][GenAutoDataCtxParam] Index[%d] of node[%s] slice list size is %zu.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][GenAutoDataCtxParam] Index[%d] of node[%s] slice list size is %zu",
                       index, node->GetName().c_str(), slice_list.size());
     return FAILED;
   }
@@ -293,7 +293,7 @@ Status MemorySlice::GenerateAutoDataCtxParam(const ge::NodePtr &node, int32_t in
      std::vector<DataContextParam> data_ctx_param;
      GenerateDataCtxParam(shape.GetDims(), slice, tensor_desc->GetDataType(), burst_len, data_ctx_param);
      if (data_ctx_param.size() != 1) {
-       FFTS_LOGW("[GenTsk][DataTsk][GenAutoDataCtxParam] Index[%d] of node[%s] data_ctx_param size:[%zu] != 1.", index,
+       FFTS_LOGW("[GenTsk][DataTsk][GenAutoDataCtxParam] Index[%d] of node[%s] has data_ctx_param size:[%zu], which is not equal to 1.", index,
                  node->GetName().c_str(), data_ctx_param.size());
        return FAILED;
      }

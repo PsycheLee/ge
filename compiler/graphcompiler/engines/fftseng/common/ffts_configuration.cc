@@ -66,13 +66,13 @@ Status Configuration::Initialize() {
 
   Status status = InitLibPath();
   if (status != SUCCESS) {
-    FFTS_LOGW("[FFTSConfig][Init] Fail to initialize the real path of libffts.");
+    FFTS_LOGW("[FFTSConfig][Init] Failed to initialize the real path of libffts.");
     return FAILED;
   }
 
   status = LoadConfigFile();
   if (status != SUCCESS) {
-    FFTS_LOGI("[FFTSConfig][Init] Load the data from configuration file unsuccess.");
+    FFTS_LOGI("[FFTSConfig][Init] Load the data from configuration file unsuccessful.");
     return status;
   }
 
@@ -117,7 +117,7 @@ Status Configuration::InitLibPath() {
     lib_path_ = fe::GetRealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      FFTS_LOGW("[GraphOpt][Init][InitLibPath] The path of current so file does not contain /.");
+      FFTS_LOGW("[GraphOpt][Init][InitLibPath] The current .so file path does not contain /.");
       return FAILED;
     }
 
@@ -167,7 +167,7 @@ Status Configuration::LoadConfigFile() {
     }
   }
   ifs.close();
-  FFTS_LOGD("End to loadConfigFile.");
+  FFTS_LOGD("End of loadConfigFile.");
   return SUCCESS;
 }
 
@@ -194,7 +194,7 @@ uint32_t Configuration::GetFftsMergeLimitHBMRatio() {
         } catch (...) {
           hbm_ratio_ = kDefaultHbmRatio;
           std::string hbm_ratio_str = string(hbm_ratio);
-          FFTS_LOGW("The value[%s] of env[HBM_RATIO] is invalid.", hbm_ratio_str.c_str());
+          FFTS_LOGW("The value [%s] for the environment variable [HBM_RATIO] is invalid.", hbm_ratio_str.c_str());
         }
       }
       FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm ratio:%u.", hbm_ratio_);
@@ -213,7 +213,7 @@ std::string Configuration::GetFftsOptimizeEnable() {
     const char_t *enable_ascend_enhance = nullptr;
     MM_SYS_GET_ENV(MM_ENV_ASCEND_ENHANCE_ENABLE, enable_ascend_enhance);
     if (enable_ascend_enhance != nullptr) {
-      FFTS_LOGI("enable_ascend_enhance is %c.", enable_ascend_enhance[0]);
+      FFTS_LOGI("enable_ascend_enhance is set to %c.", enable_ascend_enhance[0]);
       if (enable_ascend_enhance[0] == '1') {
         runmode_ = kFftsFlagAllSubgraph;
       } else if (enable_ascend_enhance[0] == '2') {
@@ -251,7 +251,7 @@ Status Configuration::InitSingleConfig(const string &key, size_t &value) const {
   } catch (...) {
     FFTS_LOGW("Convert %s to int value failed.", value_str.c_str());
   }
-  FFTS_LOGD("Get %s : %zu.", key.c_str(), value);
+  FFTS_LOGD("Get %s: %zu.", key.c_str(), value);
   return SUCCESS;
 }
 

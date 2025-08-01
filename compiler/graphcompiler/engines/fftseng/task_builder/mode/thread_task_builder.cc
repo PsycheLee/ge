@@ -65,7 +65,7 @@ Status TheadTaskBuilder::GetNodeContextTypeByNode(const ge::NodePtr &node, TaskB
         TaskBuilderType::EN_TASK_TYPE_RUNTIME_CONTROL_AUTO;
     return SUCCESS;
   }
-  FFTS_LOGE("Node[%s] type[%s] can not get context type.", node->GetName().c_str(), node->GetType().c_str());
+  FFTS_LOGE("Node [%s] of type [%s] cannot obtain context type.", node->GetName().c_str(), node->GetType().c_str());
   return FAILED;
 }
 
@@ -104,7 +104,7 @@ FFTSPlusTaskBuilderPtr TheadTaskBuilder::GetTaskBuilder(TaskBuilderType task_bui
 
 Status TheadTaskBuilder::GenerateDataTaskDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def,
                                              const ModeType &mode_type) const {
-  FFTS_LOGD("Current ffts plus mode type is %d.", static_cast<int>(mode_type));
+  FFTS_LOGD("Current FFT mode type is %d.", static_cast<int>(mode_type));
   if (mode_type == ModeType::MANUAL_MODE_TYPE) {
     PrefetchTaskBuilder prefetch;
     OutTaskBuilder invalid(CACHE_OPERATION::INVALIDATE);
@@ -176,7 +176,7 @@ Status TheadTaskBuilder::GenFftsPlusContextIdWithMemSet(std::vector<ge::NodePtr>
       continue;
     }
     if (memset_node->GetType() == fe::MEMSET_OP_TYPE) {
-      FFTS_LOGD("Get MemSet Node:%s,type:%s from Node:%s.", memset_node->GetName().c_str(),
+      FFTS_LOGD("Get MemSet Node: %s, type: %s from Node: %s.", memset_node->GetName().c_str(),
                 memset_node->GetType().c_str(), node->GetName().c_str());
       (void)ge::AttrUtils::SetBool(memset_node->GetOpDesc(), kOnlyAddContext, true);
       // duplicate MemSet node removal

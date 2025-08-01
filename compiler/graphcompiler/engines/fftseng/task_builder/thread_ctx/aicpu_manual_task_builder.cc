@@ -61,7 +61,7 @@ Status AicpuTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   addr_size = (args_size % sizeof(uintptr_t) == 0) ? addr_size : addr_size + 1;
   uint32_t cur_size = ffts_plus_task_def->addr_size();
   ffts_plus_task_def->set_addr_size(cur_size + addr_size);
-  FFTS_LOGD("AICpu add addr size[%u] with[%u].", addr_size, cur_size);
+  FFTS_LOGD("AICpu add addr size[%u] with value[%u].", addr_size, cur_size);
   (void)ge::AttrUtils::SetListInt(op_desc, kSuccList, sub_ffts_plus_context[0].succ_list);
   return SUCCESS;
 }

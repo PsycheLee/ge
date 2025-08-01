@@ -36,19 +36,19 @@ Status AicpuAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
     vector<uint32_t> context_id_list;
     if (ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, context_id_list)) {
       if (context_id_list.size() != sub_ffts_plus_context.size()) {
-        REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] Gen context def failed, context_id_list's size is "
-                          "not equal to sub_ffts_plus_context size");
+        REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] Generating context definition failed: "
+                          "the size of context_id_list is not equal to the size of sub_ffts_plus_context.");
         return FAILED;
       }
       ffts_plus_ctx_def->set_context_id(context_id_list[i]);
     }
-    FFTS_LOGD("GenContextDef nodetype:%s, name:%s, context_type:%u, op_index:%u",
+    FFTS_LOGD("GenContextDef nodetype: %s, name: %s, context_type: %u, op_index: %u",
               node->GetType().c_str(), node->GetName().c_str(),
               ffts_plus_ctx_def->context_type(), ffts_plus_ctx_def->op_index());
     domi::FftsPlusAicpuCtxDef *aicpu_ctx_def = ffts_plus_ctx_def->mutable_aicpu_ctx();
     FFTS_CHECK_NOTNULL(aicpu_ctx_def);
     if (FillContextData(aicpu_ctx_def_ptr, aicpu_ctx_def) != SUCCESS) {
-      REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] FillContextData failed. Op[%s, optype[%s]]",
+      REPORT_FFTS_ERROR("[FftsPlusGenTask][GenCtxDef][AicpuAuto] FillContextData failed for Op[%s], Optype[%s]",
                         op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }

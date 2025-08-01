@@ -40,7 +40,7 @@ Status AICAIVDynamicTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::Ff
   vector<uint32_t> auto_ctx_id_list;
   (void)ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, auto_ctx_id_list);
   if (auto_ctx_id_list.size() != sub_ffts_plus_context.size()) {
-    FFTS_LOGE("AICAIV Context Id size:%zu not equal context num:%zu.", auto_ctx_id_list.size(),
+    FFTS_LOGE("AICAIV Context Id size: %zu does not match context num: %zu.", auto_ctx_id_list.size(),
               sub_ffts_plus_context.size());
     return FAILED;
   }

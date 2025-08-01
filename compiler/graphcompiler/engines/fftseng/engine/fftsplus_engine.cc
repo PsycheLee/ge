@@ -29,12 +29,12 @@ ffts::Status Initialize(const map<string, string> &options) {
     std::map<std::string, std::string> error_key_map;
     error_key_map[ffts::EM_PARAM] = ffts::STR_SOC_VERSION;
     ffts::LogErrorMessage(ffts::EM_INPUT_PARAM_EMPTY, error_key_map);
-    FFTS_LOGE("The parameter ge.soc_version is not found in options or the value of ge.soc_version is empty.");
+    FFTS_LOGE("The parameter 'ge.soc_version' is either missing from the options or its value is empty.");
     return ffts::FAILED;
   }
 
   for (auto &engine_name : g_engine_name_list) {
-    FFTS_LOGD("Start to initialize in engine [%s].", engine_name.c_str());
+    FFTS_LOGD("Start initializing in engine [%s].", engine_name.c_str());
     ffts::EngineManager &em = ffts::EngineManager::Instance(engine_name);
     ffts::Status ret = em.Initialize(options, engine_name, soc_version);
     if (ret != ffts::SUCCESS) {
