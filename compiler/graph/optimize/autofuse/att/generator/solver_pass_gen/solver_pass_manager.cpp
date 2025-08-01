@@ -449,32 +449,9 @@ void SolverPassManager::AddConcatInnerDims(const Expr &arg, std::vector<Expr> &c
   }
 }
 
-AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
-  ExprUintMap arg_align_map, arg_prompt_align_map, const_vars_map, is_concat_outer_map;
-  std::vector<Expr> concat_inner_dims;
-  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
-  for (const auto &arg : args_manager_.GetSearchableVars()) {
-    from_axes_map[arg] = args_manager_.GetParentVars(arg);
-    arg_align_map[arg] = args_manager_.GetVarAlignValue(arg);
-    arg_prompt_align_map[arg] = args_manager_.GetVarPromptAlignValue(arg);
-    is_concat_outer_map[arg] = args_manager_.IsConcatOuterDim(arg);
-    AddConcatInnerDims(arg, concat_inner_dims);
-  }
-  for (const auto &pair : args_manager_.GetConstVars()) {
-    const_vars_map[pair.first] = pair.second;
-    arg_prompt_align_map[pair.first] = args_manager_.GetVarPromptAlignValue(pair.first);;
-    AddConcatInnerDims(pair.first, concat_inner_dims);
-  }
-  for (const auto &input_var : args_manager_.GetInputVars()) {
-    arg_prompt_align_map[input_var] = args_manager_.GetVarPromptAlignValue(input_var);
-    AddConcatInnerDims(input_var, concat_inner_dims);
-  }
-  AxesReorderSolverGen solver_gen("case" + sub_case_tag_ + std::to_string(case_id_), tiling_data_type_);
-  solver_gen.SetArgAlignMap(arg_align_map);
-  solver_gen.SetArgPromptAlignMap(arg_prompt_align_map);
+void SolverPassManager::InitSolverGen(AxesReorderSolverGen &solver_gen) {
   solver_gen.SetTotalCutCons(args_manager_.GetTotalCutCons());
   solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons(do_variable_replace_));
-  solver_gen.SetConstArgs(const_vars_map);
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
   solver_gen.SetSearchArgs(args_manager_.GetSearchableVars());
   solver_gen.SetContainerExpr(args_manager_.GetContainerMap());
@@ -482,11 +459,8 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetReplaceVars(args_manager_.GetTenaryOpReplaceVars());
   solver_gen.SetExeTimeMap(args_manager_.GetTenaryOpRelatedVars());
   solver_gen.SetInputAlign(GetInputsAlign(false));
-  solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
   solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
-  solver_gen.SetIsConcatOuterMap(is_concat_outer_map);
-  solver_gen.SetConcatInnerDims(concat_inner_dims);
   solver_gen.SetUBThreshold(ub_threshold_);
   solver_gen.SetCoreNumThreshold(corenum_threshold_);
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
@@ -497,6 +471,44 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetInputOutputCall(input_output_call_);
   solver_gen.SetTilingDataSubGroupItemName(tiling_data_sub_group_item_name_);
   solver_gen.SetIsUniGroup(is_uniq_group_);
+}
+
+AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
+  ExprUintMap arg_align_map;
+  ExprUintMap arg_prompt_align_map;
+  ExprUintMap const_vars_map;
+  ExprUintMap is_concat_outer_map;
+  ExprUintMap arg_data_type_size_map;
+  std::vector<Expr> concat_inner_dims;
+  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
+  for (const auto &arg : args_manager_.GetSearchableVars()) {
+    from_axes_map[arg] = args_manager_.GetParentVars(arg);
+    arg_align_map[arg] = args_manager_.GetVarAlignValue(arg);
+    arg_prompt_align_map[arg] = args_manager_.GetVarPromptAlignValue(arg);
+    is_concat_outer_map[arg] = args_manager_.IsConcatOuterDim(arg);
+    AddConcatInnerDims(arg, concat_inner_dims);
+    arg_data_type_size_map[arg] = args_manager_.GetDataTypeSizeVar(arg);
+  }
+  for (const auto &pair : args_manager_.GetConstVars()) {
+    const_vars_map[pair.first] = pair.second;
+    arg_prompt_align_map[pair.first] = args_manager_.GetVarPromptAlignValue(pair.first);;
+    AddConcatInnerDims(pair.first, concat_inner_dims);
+    arg_data_type_size_map[pair.first] = args_manager_.GetDataTypeSizeVar(pair.first);
+  }
+  for (const auto &input_var : args_manager_.GetInputVars()) {
+    arg_prompt_align_map[input_var] = args_manager_.GetVarPromptAlignValue(input_var);
+    AddConcatInnerDims(input_var, concat_inner_dims);
+    arg_data_type_size_map[input_var] = args_manager_.GetDataTypeSizeVar(input_var);
+  }
+  AxesReorderSolverGen solver_gen("case" + sub_case_tag_ + std::to_string(case_id_), tiling_data_type_);
+  InitSolverGen(solver_gen);
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetArgPromptAlignMap(arg_prompt_align_map);
+  solver_gen.SetArgDataTypeSizeMap(arg_data_type_size_map);
+  solver_gen.SetConstArgs(const_vars_map);
+  solver_gen.SetFromAxesMap(from_axes_map);
+  solver_gen.SetIsConcatOuterMap(is_concat_outer_map);
+  solver_gen.SetConcatInnerDims(concat_inner_dims);
   return solver_gen;
 }
 

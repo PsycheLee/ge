@@ -1234,11 +1234,22 @@ ge::Status TilingCodeGenImpl::GenCacheHashMapDef() {
  }
  
  ge::Status TilingCodeGenImpl::GenCommonStruct() {
-   tiling_func_.AddLine("struct TilingOption {");
-   tiling_func_.AddLine("  int32_t tiling_case_id{-1};");
-   tiling_func_.AddLine("  int32_t algorithm_index{0};");
-   tiling_func_.AddLine("};");
-   tiling_func_.AddLine("static TilingOption tiling_option_default{};");
+   const std::string kPipeType = R"(
+enum class PipeType : uint8_t {
+  AIV_VEC,
+  AIV_MTE2,
+  AIV_MTE3,
+};
+)";
+   const std::string kTilingOption = R"(
+struct TilingOption {
+  int32_t tiling_case_id{-1};
+  int32_t algorithm_index{0};
+};
+static TilingOption tiling_option_default{};
+)";
+   tiling_func_.AddLine(kPipeType);
+   tiling_func_.AddLine(kTilingOption);
    return ge::SUCCESS;
  }
  

@@ -524,7 +524,9 @@ std::string AxesReorderSolverGen::InitiateArgs() {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const {
+std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons,
+                                              const std::vector<Expr> &rel_tiling_vars,
+                                              const std::vector<Expr> &rel_cons_vars) const {
   std::string strs = "";
   strs += "    auto cons" + std::to_string(cons_idx) + "Eval = [](TilingVariable **rel_tiling_vars, "
         "Variable **rel_in_shapes, int32_t rel_hw_spec) {\n";
@@ -730,7 +732,24 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons) {
+void AxesReorderSolverGen::InitConcatPromptAlign(const Expr &local_var, const uint32_t prompt_align,
+                                                 std::string &strs) {
+  const Expr concat_innner_dim = concat_inner_dims_[0];
+  int32_t const_val = 0;
+  if (concat_innner_dim.GetConstValue(const_val)) {
+    if ((const_val != 0) && (const_val % arg_prompt_align_map_[concat_innner_dim] != 0)) {
+      strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
+    }
+  } else {
+    strs += "    if (" + Str(concat_innner_dim) + ".value % " +
+            std::to_string(arg_prompt_align_map_[concat_innner_dim]) + " != 0) {\n";
+    strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
+    strs += "    }\n;";
+  }
+}
+
+std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons,
+                                               std::vector<Expr> &mc_mixed_cons) {
   std::string strs;
   uint32_t cons_idx = 0u;
   for (const auto &pair : hardware_use_map_) {
@@ -757,18 +776,16 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
   for (const auto &local_var : local_buffer_tiling_vars_) {
     const auto align = arg_align_map_[local_var];
     const auto prompt_align = arg_prompt_align_map_[local_var];
+    const auto data_type_size = data_type_size_map_[local_var];
     strs += "    " + Str(local_var) + ".align = " + std::to_string(std::max(1u, align)) + ";\n";
-    if ((is_concat_outer_map_[local_var] == 1) && (concat_inner_dims_.size() >= 1)) {
-      const Expr concat_innner_dim = concat_inner_dims_[0];
-      int32_t const_val = 0;
-      if (concat_innner_dim.GetConstValue(const_val)) {
-        if ((const_val != 0) && (const_val % arg_prompt_align_map_[concat_innner_dim] != 0)) {
-          strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-        }
-      } else {
-        strs += "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(arg_prompt_align_map_[concat_innner_dim]) + " != 0) {\n";
-        strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
-        strs += "    }\n;";
+    if (data_type_size > 0U) {
+      strs += "    " + Str(local_var) + ".data_type_size = " + std::to_string(data_type_size) + ";\n";
+    }
+    if ((is_concat_outer_map_[local_var] == 1) && (!concat_inner_dims_.empty())) {
+      InitConcatPromptAlign(local_var, prompt_align, strs);
+    } else {
+      if (prompt_align > 1U) {
+        strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(std::max(1u, prompt_align)) + ";\n";
       }
     }
     NeedUBMultiCoreBalance();

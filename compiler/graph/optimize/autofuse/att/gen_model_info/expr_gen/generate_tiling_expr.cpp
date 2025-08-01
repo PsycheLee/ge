@@ -21,9 +21,22 @@
 #include "common/util/mem_utils.h"
 
 namespace att {
+namespace {
 const uint32_t kUBAlignValue = 32u;
 const uint32_t kConcatOuterDimAlign = 16u;
 const std::vector<std::string> white_list_heavy_op = {"Where"}; // 耗时容易bound的api
+template <typename T>
+ge::Status UpdateLastTileAxisPromptAlign(const SubAxis *sub_axis, const AttAxis &arg_info, T &size) {
+  GELOGD("UpdateLastTileAxisPromptAlign sub_axis=[%s]", sub_axis->ToString().c_str());
+  if (arg_info.is_node_innerest_dim && (!arg_info.bind_multicore) && (arg_info.axis_pos == AxisPosition::INNER)) {
+    auto block_len = std::gcd(sub_axis->data_type_size, kUBAlignValue);
+    GE_ASSERT_TRUE(block_len != 0, "block_len is 0");
+    size.prompt_align = kUBAlignValue / block_len;
+    GELOGD("Update axis[%s] to (%u / %u)", arg_info.name.c_str(), kUBAlignValue, block_len);
+  }
+  return ge::SUCCESS;
+}
+}
 ge::Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                                             std::map<std::string, Expr> &container_exprs) {
   std::unordered_map<HardwareDef, Expr> buffer_occupy;
@@ -80,8 +93,8 @@ ge::Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &ha
 }
 
 ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
-                                   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
-                                   AttAxisPtr &arg_info) const {
+                                       std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
+                                       AttAxisPtr &arg_info) const {
   arg_info->name = sub_axis->name;
   arg_info->axis_pos = sub_axis->axis_type;
   arg_info->is_node_innerest_dim = sub_axis->is_node_innerest_dim;
@@ -100,8 +113,11 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     GE_ASSERT_GRAPH_SUCCESS(ret, "Get const expr value failed, ret [%d].", ret);
     size->const_value = static_cast<uint32_t>(const_value);
     size->value_range = sub_axis->value_range;
+    size->data_type_size = sub_axis->data_type_size;
+    GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
+    // 最内轴是Tile切分内轴, 后续kUBAlignValue要统一为GetInnerDimPromptAlignSize获取
+    GE_ASSERT_GRAPH_SUCCESS(UpdateLastTileAxisPromptAlign(sub_axis, *arg_info, *size));
     if (arg_info->is_concat_inner_dim) {
-      GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
     }
     arg_info->size = size;
@@ -111,12 +127,14 @@ ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     GE_ASSERT_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
     size->value_range = sub_axis->value_range;
+    size->data_type_size = sub_axis->data_type_size;
+    GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
     if (arg_info->is_concat_inner_dim) {
-      GE_ASSERT_TRUE(sub_axis->data_type_size != 0, "sub_axis->data_type_size is 0");
       size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
     } else if (arg_info->is_concat_outer_dim) {
       size->prompt_align = kConcatOuterDimAlign;
     }
+    UpdateLastTileAxisPromptAlign(sub_axis, *arg_info, *size);
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
       for (auto &scope : related_scopes[sub_axis]) {
         size->related_scope.emplace_back(scope);

@@ -91,6 +91,7 @@ namespace att
 
     L0TileSolverGen GenL0TileSolverGen();
     L2TileSolverGen GenL2TileSolverGen();
+    void InitSolverGen(AxesReorderSolverGen &solver_gen);
     AxesReorderSolverGen GenAxesReorderGen();
     template <typename SolverGenType>
     SolverGenType GenerateSolverGen(bool open_dt = false, bool training = false);
@@ -105,8 +106,6 @@ namespace att
     std::pair<std::string, std::string> SolverPassFuncGen(SolverType type, bool force_search);
     std::pair<std::string, std::string> L0SolverPassFuncGen();
     std::pair<std::string, std::string> L2SolverPassFuncGen();
-    std::pair<std::string, std::string> GeneralSolverPassFuncGen();
-    std::pair<std::string, std::string> GoldenSolverPassFuncGen();
     
     std::pair<std::string, std::string> SolverDtFuncGen(SolverType type);
     std::pair<std::string, std::string> L0SolverDtFuncGen();

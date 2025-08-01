@@ -3057,7 +3057,10 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
 
 TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
 {
-  setenv("AUTOFUSE_DFX_FLAGS", "--att_enable_multicore_ub_tradeoff=true;--autofuse_att_algorithm=AxesReorder;--att_enable_small_shape_strategy=true;--att_accuracy_level=1", 1);
+  setenv("AUTOFUSE_DFX_FLAGS",
+         "--att_enable_multicore_ub_tradeoff=true;--autofuse_att_algorithm=AxesReorder;--att_enable_small_shape_"
+         "strategy=true;--att_accuracy_level=1",
+         1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -3110,4 +3113,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
 
   ret = std::system("./tiling_func_main_add_layer_norm");
   unsetenv("AUTOFUSE_DFX_FLAGS");
+  ge::AutoFuseConfig::MutableAttStrategyConfig().enable_multicore_ub_tradeoff = false;
+  ge::AutoFuseConfig::MutableAttStrategyConfig().enable_small_shape_strategy = false;
+  ge::AutoFuseConfig::MutableAttStrategyConfig().solution_accuracy_level = 0;
 }

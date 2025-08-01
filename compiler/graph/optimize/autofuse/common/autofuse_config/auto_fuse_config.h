@@ -95,14 +95,6 @@ class AttStrategyConfig : AutoFuseConfigBase {
  public:
   AttStrategyConfig() = default;
   ~AttStrategyConfig() override = default;
-  Status SetTilingAlgorithm(AutoFuseConfigValue<std::string> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetSolutionAccuracyLevel(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetMaxIterNum(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetUbRatio(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetUbThreshold(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetCorenumThreshold(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetEnableSmallShapeStrategy(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
-  Status SetEnableMulticoreUBTradeoff(AutoFuseConfigValue<int64_t> &config_val, std::unordered_map<std::string, std::string> &merged_configs);
   Status SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs);
   Status Init(const std::string &path) override;
   std::string tiling_algorithm{};  // ATT tiling选择算法(范围：AxesReorder|HighPerf|Golden)
@@ -116,14 +108,12 @@ class AttStrategyConfig : AutoFuseConfigBase {
   std::string att_profiling = "false"; // 是否开启att profiling(false:不开启，true:开启)
   // 环境变量是否设置，设置了为true，否则为false
   bool set_env_tiling_algorithm{false};
-  bool set_env_max_iter_num{true};
   bool set_env_solution_accuracy_level{false};
   bool set_env_ub_threshold{false};
   bool set_env_corenum_threshold{false};
   bool set_env_enable_small_shape_strategy{false};
   bool set_env_enable_multicore_ub_tradeoff{false};
   bool set_env_att_profiling{false};
-  bool set_env_enable_score_func{true};
 };
 
 class AutoFuseConfig {

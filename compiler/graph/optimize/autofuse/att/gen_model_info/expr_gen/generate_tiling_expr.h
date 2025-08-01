@@ -50,7 +50,7 @@ private:
 
   // 创建一个model info的轴
   ge::Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
-                 AttAxisPtr &arg_info) const;
+                     AttAxisPtr &arg_info) const;
 
   // 获取所有轴信息
   ge::Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);

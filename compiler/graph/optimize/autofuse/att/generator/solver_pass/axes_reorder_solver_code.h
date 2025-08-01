@@ -74,6 +74,7 @@ inline std::string GenTilingVariable() {
   codes += "struct TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
   codes += "  int32_t prompt_align = 1;\n";
+  codes += "  int32_t data_type_size = 4;\n";
   codes += "  bool notail = false;\n";
   codes += "  bool mc_related = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
@@ -146,6 +147,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool MulticoreTiling(bool enable_workload_balance=false);\n";
   codes += "  bool NaiveLocalBufTiling();\n";
   codes += "  bool BinaryLocalBufTiling();\n";
+  codes += "  void ApplyPromptAlign(TilingVariable *var);\n";
   codes += "  bool LocalBufTiling(const bool is_tuning);\n";
   codes +=
       "  void PgoSolverGenerateAllTilingDataInner(const uint32_t index, std::vector<uint32_t> &ans_item, "
@@ -328,6 +330,41 @@ inline std::string GenWorkLoadBalance() {
   return codes;
 }
 
+inline std::string GenApplyPromptAlign() {
+  std::string codes = R"(
+  void AxesReorderSolver::ApplyPromptAlign(TilingVariable *var) {
+    auto aligned_val = var->value;
+    while ((aligned_val >= var->prompt_align) && ((aligned_val) % var->prompt_align != 0)) {
+      aligned_val -= var->align;
+    }
+    bool is_applied = (aligned_val != var->value) && (aligned_val > 0);
+    if (is_applied) {
+      if (var->upper_bound == nullptr) {
+        OP_LOGI(OP_NAME, "Var upper bound func is not set.");
+        return;
+      }
+      const auto upper_bound_val = var->upper_bound(var->upper_bound_vars);
+      const auto loop_size = upper_bound_val / var->value;
+      const auto tail_size = upper_bound_val % var->value;
+      const auto tile_data_size = var->value * var->data_type_size;
+      // if tile data size is less than 512B, no need to update prompt align
+      if ((loop_size == 1) && (tail_size == 0) && (tile_data_size <= 512)) {
+        OP_LOGI(OP_NAME, "No need to update promt align, as loop size is 1 and tail size is 0, tile data size is %u",
+                tile_data_size);
+        return;
+      }
+      // 当block_len > 64B 对性能影响较大
+      if ((var->value * var->data_type_size) <= 64) {
+        OP_LOGI(OP_NAME, "No need to update promt align, as block len is less than 64B");
+        return;
+      }
+      OP_LOGI(OP_NAME, "Update prompt align from %u to %u", var->value, aligned_val);
+      var->value = aligned_val;
+    }
+  }
+)";
+  return codes;
+}
 
 inline std::string GenMulticoreTiling() {
   std::string codes = "";
@@ -405,51 +442,50 @@ inline std::string GenNaiveLocalBufTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::NaiveLocalBufTiling() {\n";
   codes += GenInitLocalMCVars();
-  codes += "  uint32_t num_vars = input_.local_buffer_vars_size;\n";
-  codes += "  auto *vars = input_.local_buffer_vars;\n";
-  codes += "  for (uint32_t i = 0u; i < num_vars; ++i) {\n";
-  codes += "    auto &var = vars[i];\n";
-  codes += "    auto upper_bound = var->upper_bound(var->upper_bound_vars);\n";
-  codes += "    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;\n";
-  codes += "    for (int32_t val=boundary; val >= var->align; val -= var->align) {\n";
-  codes += "      var->SetValue(val);\n";
-  codes += "      if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {\n";
-  codes += "        if (var->mc_related && SatisfyThresholdUBSize()) {\n";
-  codes += "          if (!MulticoreTiling(true)) {\n";
-  codes += "            OP_LOGW(OP_NAME, \"Tune multicore tiling failed\");\n";
-  codes += "            return false;\n";
-  codes += "          }\n";
-  codes += "          int32_t max_corenum = 0;\n";
-  codes += "          double threshold = input_.corenum_threshold;\n";
-  codes += "          CalRealUsedCoreNum(max_corenum);\n";
-  codes += "          if (max_corenum >= static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {\n";
-  codes += "            break;\n";
-  codes += "          }\n";
-  codes += "        } else {\n";
-  codes += "          break;\n";
-  codes += "        }\n";
-  codes += "      }\n    }\n";
-  codes += "    if (!TuneNotailVar(var)) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
-  codes += "    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value!= var->align) {\n";
-  codes += "      var->value -= var->align;\n";
-  codes += "      if (!TuneNotailVar(var)) {\n";
-  codes += "        OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
-  codes += "        return false;\n";
-  codes += "      }\n";
-  codes += "    }\n";
-  codes += "    while ((var->value >= var->prompt_align) && (var->value % var->prompt_align!= 0)) {\n";
-  codes += "      var->value -= var->align;\n";
-  codes += "    }\n";
-  codes += "  }\n";
-  codes += "  if (!SatisfyCons(ConstraintType::LB_MIXED)) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"Local Tiling Calculation failed in the final check.\");\n";
-  codes += "    return false;\n";
-  codes += "  }\n";
-  codes += "  return true;\n";
-  codes += "}\n";
+  codes += R"(  uint32_t num_vars = input_.local_buffer_vars_size;
+  auto *vars = input_.local_buffer_vars;
+  for (uint32_t i = 0u; i < num_vars; ++i) {
+    auto &var = vars[i];
+    auto upper_bound = var->upper_bound(var->upper_bound_vars);
+    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    for (int32_t val = boundary; val >= var->align; val -= var->align) {
+      var->SetValue(val);
+      if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
+        if (var->mc_related && SatisfyThresholdUBSize()) {
+          if (!MulticoreTiling(true)) {
+            OP_LOGW(OP_NAME, "Tune multicore tiling failed");
+            return false;
+          }
+          int32_t max_corenum = 0;
+          double threshold = input_.corenum_threshold;
+          CalRealUsedCoreNum(max_corenum);
+          if (max_corenum >= static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {
+            break;
+          }
+        } else {
+          break;
+        }
+      }
+    }
+    if (!TuneNotailVar(var)) {
+      OP_LOGW(OP_NAME, "Tune notail var failed");
+      return false;
+    }
+    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value!= var->align) {
+      var->value -= var->align;
+      if (!TuneNotailVar(var)) {
+        OP_LOGW(OP_NAME, "Tune notail var failed");
+        return false;
+      }
+    }
+    ApplyPromptAlign(var);
+  }
+  if (!SatisfyCons(ConstraintType::LB_MIXED)) {
+    OP_LOGW(OP_NAME, "Native local Tiling Calculation failed in the final check.");
+    return false;
+  }
+  return true;
+})";
   return codes;
 }
 
@@ -457,47 +493,47 @@ inline std::string GenBinaryLocalBufTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::BinaryLocalBufTiling() {\n";
   codes += GenInitLocalMCVars();
-  codes += "  uint32_t num_vars = input_.local_buffer_vars_size;\n";
-  codes += "  auto *vars = input_.local_buffer_vars;\n";
-  codes += "  for (uint32_t i = 0u; i < num_vars; ++i) {\n";
-  codes += "    auto &var = vars[i];\n";
-  codes += "    auto upper_bound = var->upper_bound(var->upper_bound_vars);\n";
-  codes += "    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;\n";
-  codes += "    int32_t init_val = var->value;\n";
-  codes += "    var->SetValue(boundary);\n";
-  codes += "    if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {\n";
-  codes += "      var->SetValue(init_val);\n";
-  codes += "      int32_t last_boundary = -1;\n";
-  codes += "      int32_t last_val = -1;\n";
-  codes += "      while (!(last_boundary == boundary && last_val == var->value)) {\n";
-  codes += "        last_boundary = boundary;\n";
-  codes += "        last_val = var->value;\n";
-  codes += "        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
-  codes += "        if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {\n";
-  codes += "          boundary = var->value;\n";
-  codes += "          var->value = last_val; \n";
-  codes += "        }\n";
-  codes += "      }\n";
-  codes += "    }\n";
-  codes += "    if (!TuneNotailVar(var)) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
-  codes += "    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {\n";
-  codes += "      var->value -= var->align;\n";
-  codes += "      if (!TuneNotailVar(var)) {\n";
-  codes += "        OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
-  codes += "        return false;\n";
-  codes += "      }\n";
-  codes += "    }\n";
-  codes += "    while ((var->value >= var->prompt_align) && (var->value % var->prompt_align != 0)) {\n";
-  codes += "      var->value -= var->align;\n";
-  codes += "    }\n";
-  codes += "  }\n";
-  codes += "  if (!SatisfyCons(ConstraintType::LB_MIXED)) {\n";
-  codes += "    OP_LOGW(OP_NAME, \"Local Tiling Calculation failed in the final check.\");\n";
-  codes += "    return false;\n  }\n";
-  codes += "  return true;\n}\n";
+  codes += R"(  uint32_t num_vars = input_.local_buffer_vars_size;
+  auto *vars = input_.local_buffer_vars;
+  for (uint32_t i = 0u; i < num_vars; ++i) {
+    auto &var = vars[i];
+    auto upper_bound = var->upper_bound(var->upper_bound_vars);
+    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;
+    int32_t init_val = var->value;
+    var->SetValue(boundary);
+    if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
+      var->SetValue(init_val);
+      int32_t last_boundary = -1;
+      int32_t last_val = -1;
+      while (!(last_boundary == boundary && last_val == var->value)) {
+        last_boundary = boundary;
+        last_val = var->value;
+        var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;
+        if (!SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {
+          boundary = var->value;
+          var->value = last_val;
+        }
+      }
+    }
+    if (!TuneNotailVar(var)) {
+      OP_LOGW(OP_NAME, "Tune notail var failed");
+      return false;
+    }
+    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {
+      var->value -= var->align;
+      if (!TuneNotailVar(var)) {
+        OP_LOGW(OP_NAME, "Tune notail var failed");
+        return false;
+      }
+    }
+    ApplyPromptAlign(var);
+  }
+  if (!SatisfyCons(ConstraintType::LB_MIXED)) {
+    OP_LOGW(OP_NAME, "Binary local Tiling Calculation failed in the final check.");
+    return false;
+  }
+  return true;
+})";
   return codes;
 }
 
@@ -689,6 +725,7 @@ inline std::string GetAxesSolverSolver() {
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();
   general_solver += GenMulticoreTiling();
+  general_solver += GenApplyPromptAlign();
   general_solver += GenNaiveLocalBufTiling();
   general_solver += GenBinaryLocalBufTiling();
   general_solver += GenLocalBufTiling();

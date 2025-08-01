@@ -146,6 +146,11 @@ public:
    * @brief 获取var的建议对齐值。
    */
   uint32_t GetVarPromptAlignValue(const Expr &var) const;
+
+  /**
+   * @brief 获取类型占用大小
+   */
+  uint32_t GetDataTypeSizeVar(const Expr &var) const;
   /**
    * @brief 获取是否是concat外轴
    */

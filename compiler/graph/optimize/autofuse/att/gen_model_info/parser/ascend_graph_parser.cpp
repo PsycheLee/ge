@@ -519,8 +519,9 @@ ge::Status AscendGraphParser::SetAxisPriority(const ge::AscGraph &graph) {
     }
     if (dims.size() > 0U) {
       // 最后一个向量轴
-      auto innerest_dim = dims.back();
+      auto &innerest_dim = dims.back();
       innerest_dim->is_node_innerest_dim = true;
+      GELOGD("Update innerest_dim[%s] is_node_innerest_dim is true", innerest_dim->name.c_str());
     }
   }
 

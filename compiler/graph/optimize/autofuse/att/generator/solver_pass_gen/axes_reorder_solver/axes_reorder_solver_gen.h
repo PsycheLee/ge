@@ -75,6 +75,9 @@ namespace att {
     void SetArgPromptAlignMap(const ExprUintMap &arg_prompt_align_map) {
       arg_prompt_align_map_ = arg_prompt_align_map;
     }
+    void SetArgDataTypeSizeMap(const ExprUintMap &data_type_size_map) {
+      data_type_size_map_ = data_type_size_map;
+    }
     void SetInputAlign(const ExprUintMap &input_align);
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
@@ -141,11 +144,6 @@ namespace att {
     bool NeedUBMultiCoreBalance();
     std::string GenObjFunc();
     std::string GenUBThresholdFunc();
-    std::string GenPgoSolverGenerateAllTilingDataInner();
-    std::string GenPgoSolverGenerateAllTilingData();
-    std::string GenPgoSolverGenerateAllTilingDataHead();
-    std::string GenPgoSolverGenerateAllTilingDataBody();
-    std::string GenPgoSolverGenerateAllTilingDataTail();
     std::string GenPgoSolverClassImpl(const std::string& className);
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
@@ -153,14 +151,17 @@ namespace att {
     std::string InitiateArgs();
     std::string InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons);
     std::string InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed);
-    std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
+    std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons,
+                            const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
     std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::string GenUpperBoundFunc(const Expr &var);
     std::string GenUpperBoundInfo(const Expr &var);
     std::string SetInputVars(InputType input_type);
     std::string SetInputCons(std::vector<Expr> cons) const;
     std::string SetTilingVars(VarsType var_type);
-    std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
+    void InitConcatPromptAlign(const Expr &local_var, const uint32_t prompt_align, std::string &strs);
+    std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons,
+                             std::vector<Expr> &mc_mixed_cons);
     std::string GenInput(std::vector<Expr> &all_cons);
     std::string GenSetTiling();
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
@@ -177,6 +178,7 @@ namespace att {
     ExprUintMap const_vars_map_;
     ExprUintMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
+    ExprUintMap data_type_size_map_;
     ExprExprMap container_expr_;
     std::vector<std::pair<Expr, Expr>> replace_vars_;
     std::map<Expr, std::vector<Expr>, ExprCmp> exe_time_map_;

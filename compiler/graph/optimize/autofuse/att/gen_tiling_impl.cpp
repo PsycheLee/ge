@@ -74,9 +74,6 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_multicore_ub_tradeoff) {
       generator_config.enable_multicore_ub_tradeoff = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == "true");
     }
-    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_score_func) {
-      generator_config.enable_score_func = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L);
-    }
   }
 }
 

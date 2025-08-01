@@ -44,8 +44,6 @@ AutoFuseConfig &AutoFuseConfig::MutableConfig() {
 }
 
 Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs) {
-  constexpr int64_t kMaxIterNum = 2000;
-  constexpr int64_t kMaxUbRatio = 100;
   constexpr int64_t kMaxUbThreshold = 100;
   constexpr int64_t kMaxCorenumThreshold = 100;
   AutoFuseConfigValue<std::string> tiling_algorithm_config_val(std::string("HighPerf"),
@@ -100,10 +98,13 @@ Status AttStrategyConfig::Init(const std::string &path) {
   }
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
 
-  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d], [%s=%s], [%s=%s], [%s=%s]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
-  kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold,
-  corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy.c_str(), kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
-   enable_multicore_ub_tradeoff.c_str(), kExperimentalAutofusionAttProfiling, att_profiling.c_str());
+  GELOGI("\nInit config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s]",
+         kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
+         kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level,
+         kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold,
+         corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy.c_str(),
+         kExperimentalAutofusionAttEnableMulticoreUBTradeoff, enable_multicore_ub_tradeoff.c_str(),
+         kExperimentalAutofusionAttProfiling, att_profiling.c_str());
   return SUCCESS;
 }
 }  // namespace ge

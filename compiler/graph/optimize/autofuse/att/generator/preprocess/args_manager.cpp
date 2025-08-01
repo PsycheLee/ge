@@ -78,6 +78,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
 VarInfo &ArgsManager::SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis *arg_axis) {
   info.align = var_info->align;
   info.prompt_align = var_info->prompt_align;
+  info.data_type_size = var_info->data_type_size;
   info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
   info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
   info.scopes = var_info->related_scope;
@@ -567,6 +568,12 @@ uint32_t ArgsManager::GetVarPromptAlignValue(const Expr &var) const {
     return 0u;
   }
   return vars_infos_.at(var).prompt_align;
+}
+
+uint32_t ArgsManager::GetDataTypeSizeVar(const Expr &var) const {
+  const auto iter = vars_infos_.find(var);
+  GE_ASSERT_TRUE(iter != vars_infos_.end(), "CreateExpr : [%s] is not defined", var.Str().get());
+  return iter->second.data_type_size;
 }
 
 bool ArgsManager::IsConcatOuterDim(const Expr &var) const {

@@ -39,6 +39,7 @@ struct SymInfo {
   virtual ~SymInfo() = default;
   Expr symbol_expr;
   uint32_t prompt_align{1u};
+  uint32_t data_type_size{4U};
   std::pair<int64_t, int64_t> value_range = {-1, -1};
 };
 using SymInfoPtr = std::shared_ptr<SymInfo>;
