@@ -894,8 +894,8 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
-      GELOGI("Fallback lowering for node %s, type %s, as: This node should not lowering,"
-             "or not register lowering func, or failed to imply lowering",
+      GELOGI("Fallback lowering for node %s, type %s, as: This node should not lowering, "
+             "or not register lowering func, or unable to imply lowering",
              node->GetName().c_str(), node->GetType().c_str());
       (void)FallbackLowering(node);
       continue;
@@ -920,7 +920,7 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
              node->GetName().c_str(), node->GetType().c_str());
       if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
         GELOGI("Fallback lowering for node %s, type %s,"
-               "as: Kernel box is oversize, we failed to lowering after realize its inputs",
+               "as: Kernel box is oversize, unable to lowering after realize its inputs",
                node->GetName().c_str(), node->GetType().c_str());
         (void)FallbackLowering(node);
         continue;
