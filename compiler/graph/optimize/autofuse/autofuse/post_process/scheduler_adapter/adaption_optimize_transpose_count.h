@@ -27,32 +27,12 @@ inline Status DelAllBackSteppingViewNodes(AscGraph &asc_graph) {
   return SUCCESS;
 }
 
-inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_axis) {
+inline Status GetGraphAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_axis) {
   TensorAttrInfo graph_attr;
   GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, graph_attr));
   graph_axis = graph_attr.axis;
   GELOGI("graph axis: %s in graph %s.", AutofuseUtils::VectorToStr(graph_axis).c_str(),
          asc_graph.GetName().c_str());
-  for (const auto &node : asc_graph.GetAllNodes()) {
-    if (CheckNodeType(node, kOutputType) || CheckNodeType(node, kScalarType) || CheckNodeType(node, kDataType)) {
-      continue;
-    }
-    const auto &node_opdesc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(node_opdesc);
-    const auto &output_tensor_desc = node_opdesc->MutableOutputDesc(0);
-    GE_ASSERT_NOTNULL(output_tensor_desc);
-    auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    GE_ASSERT_NOTNULL(output_attr);
-    if (output_attr->axis.empty()) {
-      // 空轴信息节点放到补轴处理
-      continue;
-    }
-    // 非空轴信息节点需要预补轴之后再做transpose优化
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, graph_attr.axis, graph_attr.repeats, output_attr));
-    auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();
-    GE_ASSERT_NOTNULL(node_attr);
-    node_attr->sched.axis = graph_attr.axis;
-  }
   return SUCCESS;
 }
 
@@ -192,8 +172,8 @@ inline Status FindOptimalTransposeCount(const std::vector<std::pair<int64_t, int
 
 inline Status SelectOptimalLoopAxisByTransposeCount(
     const std::vector<std::vector<int64_t>> &unique_loop_axes,
-    const std::vector<std::pair<int64_t, int64_t>> &load_store_transpose_cnt, std::vector<int64_t> &optimal_loop_axes) {
-  size_t optimal_loop_axis_index = 0U;
+    const std::vector<std::pair<int64_t, int64_t>> &load_store_transpose_cnt, std::vector<int64_t> &optimal_loop_axes,
+    size_t &optimal_loop_axis_index) {
   GE_ASSERT_SUCCESS(FindOptimalTransposeCount(load_store_transpose_cnt, optimal_loop_axis_index));
   optimal_loop_axes = unique_loop_axes[optimal_loop_axis_index];
   GELOGI("slect optimal loop axes : %s.", AutofuseUtils::VectorToStr(optimal_loop_axes).c_str());
@@ -243,8 +223,9 @@ inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, std::vector
         std::vector<std::pair<int64_t, int64_t>> output_attr_transpose_info;
         GE_ASSERT_SUCCESS(BackendUtils::MinSwapCount(output_attr->axis, optimal_loop_axes, output_attr_swap_count,
                                                      output_attr_transpose_info));
+        auto sched_axis = node_attr->sched.axis; // ApplySwaps接口会更新sched axis，此处不希望更新
         GE_ASSERT_SUCCESS(BackendUtils::ApplySwaps(output_attr->axis, output_attr->repeats, output_attr->strides,
-                                                   node_attr->sched.axis, output_attr_transpose_info));
+                                                   sched_axis, output_attr_transpose_info));
         GELOGI("applied transpose info, node %s %s sched_axis:%s, out tensor axis:%s repeats:%s stride:%s.",
                node->GetName().c_str(), node->GetType().c_str(),
                AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
@@ -261,12 +242,10 @@ inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, std::vector
 inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   // 1、删除原本的transpose节点,便于对比轴id获取最优循环轴;删除原本的broadcast节点，在反推后重新插入，可以不用因为transpose删除而刷broadcast的轴信息
   GE_ASSERT_SUCCESS(DelAllBackSteppingViewNodes(asc_graph));
-  return SUCCESS; // 后端只支持一个ascgraph里一个transpose节点，做transpose数量优化后可能出现无法化简为一个transpose的情况，在后端支持多transpose前直接返回
-  // 2、对有轴信息且轴size小于graph轴size的节点预补轴
   std::vector<int64_t> graph_axis;
-  GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph, graph_axis)); // 每一次融合结束都会补轴，这个预补轴可以删除了
+  GE_ASSERT_SUCCESS(GetGraphAxis(asc_graph, graph_axis));
 
-  // 3、找出所有load和store可能循环轴，去重
+  // 2、找出所有load和store可能循环轴，去重
   std::vector<std::vector<int64_t>> unique_loop_axes;
   GE_ASSERT_SUCCESS(FindUniqueLoopAxesForLoadStore(asc_graph, unique_loop_axes));
   if (unique_loop_axes.size() <= 1U) {
@@ -275,17 +254,23 @@ inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] co
     return SUCCESS;
   }
 
-  // 4、根据某个循环轴为基准，应用到loat和store，统计load和store预期反推出的transpose个数
+  // 3、根据某个循环轴为基准，应用到loat和store，统计load和store预期反推出的transpose个数
   // 初始化load和store的transpose计数器，pair的first是load的transpose计数器，second是store的transpose计数器
   std::vector<std::pair<int64_t, int64_t>> load_store_transpose_cnt(unique_loop_axes.size(), {0, 0});
   GE_ASSERT_SUCCESS(CountExpectedTransposesForLoopAxis(asc_graph, unique_loop_axes, load_store_transpose_cnt));
 
-  // 5、找出transpose总个数最少的循环轴，如果总个数相等，找出load预期反推出的transpose个数少的循环轴，应用到loat和store
+  // 4、找出transpose总个数最少的循环轴，如果总个数相等，找出load预期反推出的transpose个数少的循环轴，应用到loat和store
   std::vector<int64_t> optimal_loop_axes;
-  GE_ASSERT_SUCCESS(
-      SelectOptimalLoopAxisByTransposeCount(unique_loop_axes, load_store_transpose_cnt, optimal_loop_axes));
-
-  // 6、根据应用后的循环轴，刷新ascgraph图
+  size_t optimal_loop_axis_index = 0U;
+  GE_ASSERT_SUCCESS(SelectOptimalLoopAxisByTransposeCount(unique_loop_axes, load_store_transpose_cnt, optimal_loop_axes,
+                                                          optimal_loop_axis_index));
+  // 因为后端只支持一个transpose，如果选择了最优轴后，还有多个load后者store需要插入transpose，则直接返回不处理，否则会出现transpose全在非重计算结点的store
+  if (load_store_transpose_cnt[optimal_loop_axis_index].first +
+      load_store_transpose_cnt[optimal_loop_axis_index].second > 1) {
+    GELOGI("graph %s, can't find optimize transpose count = 1.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+  // 5、根据应用后的循环轴，刷新ascgraph图
   GE_ASSERT_SUCCESS(UpdateAscGraphWithAppliedLoopAxis(asc_graph, graph_axis, optimal_loop_axes));
   return SUCCESS;
 }
