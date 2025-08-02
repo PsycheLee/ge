@@ -190,6 +190,7 @@ target_link_libraries(aihac_codegen PUBLIC
     error_manager
     c_sec
     slog
+    runtime
     atrace_share
     mmpa
     json
