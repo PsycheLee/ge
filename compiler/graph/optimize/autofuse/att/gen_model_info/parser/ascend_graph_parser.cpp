@@ -197,11 +197,7 @@ ge::Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     topo_idx++;
     SaveTmpBufferInfos(node->GetName(), max_tmp_buffers_map, node->attr.tmp_buffers);
   }
-  Expr tmp_buffer_size = CreateExpr(0.0f);
-  for (const auto &pair : max_tmp_buffers_map) {
-    tmp_buffer_size = tmp_buffer_size + pair.second;
-  }
-  tuning_space_->tmp_buffer = tmp_buffer_size;
+  tuning_space_->tmp_buffer = max_tmp_buffers_map;
   tuning_space_->builtin_tmp_buffer = ascgen_utils::CalcExtraTmpBufForAscGraph(graph);
   return ge::SUCCESS;
 }
@@ -292,7 +288,7 @@ void AscendGraphParser::MakeSubAxisRelation(void) {
 ge::Status AscendGraphParser::ConstructQueueContainer(const ge::AscTensorAttr &ascir_tensor_info) {
   if (queue_containers_.find(ascir_tensor_info.que.id) == queue_containers_.end()) {
     const std::string user_set_name = ascir_tensor_info.que.name;
-    std::string name = user_set_name.empty() ? "Q" + std::to_string(ascir_tensor_info.que.id) : user_set_name;
+    std::string name = user_set_name.empty() ? "q" + std::to_string(ascir_tensor_info.que.id) + "_size" : user_set_name;
     auto queue_ptr = ge::MakeShared<Queue>(name);
     GE_ASSERT_NOTNULL(queue_ptr, "Create queue failed.");
     queue_ptr->container_id = ascir_tensor_info.que.id;
@@ -312,7 +308,7 @@ ge::Status AscendGraphParser::ConstructQueueContainer(const ge::AscTensorAttr &a
 ge::Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &ascir_tensor_info) {
   if (buf_containers_.find(ascir_tensor_info.buf.id) == buf_containers_.end()) {
     const std::string user_set_name = ascir_tensor_info.buf.name;
-    std::string name = user_set_name.empty() ? "BUF" + std::to_string(ascir_tensor_info.buf.id) : user_set_name;
+    std::string name = user_set_name.empty() ? "b" + std::to_string(ascir_tensor_info.buf.id) + "_size" : user_set_name;
     auto buf_ptr = ge::MakeShared<Buf>(name);
     GE_ASSERT_NOTNULL(buf_ptr, "Create buffer failed.");
     buf_ptr->container_id = ascir_tensor_info.buf.id;

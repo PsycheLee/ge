@@ -23,8 +23,13 @@
 #include "base/base_types.h"
 
 namespace att {
-constexpr char kArgsNameTmpBuffer[] = "tmpBuffer";
+constexpr char kArgsNameTmpBuffer[] = "tmp_tbuf_size";
 constexpr char kArgsNameBuiltInTmpBuffer[] = "BuiltinTmpBuffer";
+
+inline std::string GetTmpBufferName(int32_t index) {
+  return std::string("tmp_tbuf_") + std::to_string(index) + "_size";
+}
+
 class ArgListManager {
 public:
   static ArgListManager& GetInstance()

@@ -509,8 +509,6 @@ ge::Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::
     // 轴对应的TilingData相关参数
     type_name_to_definition["CoreParams"] +=
         WriteCoreParamData(model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_data_vars);
-    type_name_to_definition["MemoryParams"] +=
-        WriteCoreParamData(model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_data_vars);
     type_name_to_definition["AttrParams"] +=
         WriteCoreParamData(model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_data_vars);
     if (config_.do_api_tiling) {
@@ -525,7 +523,6 @@ ge::Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std
   GE_ASSERT_NOTNULL(model_info);
   // 轴对应的TilingData相关参数
   WriteCoreParamData(*model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_vars);
-  WriteCoreParamData(*model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_vars);
   WriteCoreParamData(*model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_vars);
   if (config_.do_api_tiling) {
     GenApiTilingParam(model_info->tiling_case_id, tiling_vars);
@@ -536,9 +533,7 @@ ge::Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std
 ge::Status ExtraInfoGenerator::GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code) {
   const auto model_info = GetModelInfo(args_manager.GetTilingCaseId());
   GE_ASSERT_NOTNULL(model_info);
-  if (config_.do_buf_use_calc) {
-    GE_ASSERT_SUCCESS(WriteAssignAttAndOutputSize(*model_info, impl_code), "Gen assign attr failed.");
-  }
+  GE_ASSERT_SUCCESS(WriteAssignAttAndOutputSize(*model_info, impl_code), "Gen assign attr failed.");
   return ge::SUCCESS;
 }
 

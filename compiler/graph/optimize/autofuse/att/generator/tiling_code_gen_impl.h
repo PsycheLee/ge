@@ -191,8 +191,8 @@ class TilingCodeGenImpl {
   virtual ge::Status GenExtraSummaryInfo(const ArgsManager &args_manager);
   // 生成不同pipe的obj
   virtual ge::Status GenPipeTypeObj(const ModelInfo &model_info);
-  //该函数用于生成extra tiling的相关参数
-  virtual ge::Status GenOptionParamCode(const ModelInfo &model_info);
+  //该函数用于生成memory tiling的相关参数
+  virtual ge::Status GenMemoryParamCode(const ModelInfo &model_info);
   virtual ge::Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
   virtual ge::Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
 

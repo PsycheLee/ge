@@ -29,7 +29,13 @@ ge::Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
                       sub_axis->name.c_str());
   }
   // 添加临时空间表达式
-  SetArgExpr(kArgsNameTmpBuffer, tuning_space->tmp_buffer);
+  for (const auto &pair : tuning_space->tmp_buffer) {
+    string arg_name = kArgsNameTmpBuffer;
+    if (pair.first != -1) {
+      arg_name = GetTmpBufferName(pair.first);
+    }
+    SetArgExpr(arg_name, pair.second);
+  }
   SetArgExpr(kArgsNameBuiltInTmpBuffer, tuning_space->builtin_tmp_buffer);
   // 添加queue、buf buffer num表达式
   for (const auto &container : tuning_space->containers) {

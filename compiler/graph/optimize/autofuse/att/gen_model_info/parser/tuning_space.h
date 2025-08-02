@@ -271,7 +271,7 @@ struct TuningSpace {
   std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息
-  Expr tmp_buffer; // 临时空间
+  std::map<int64_t, Expr> tmp_buffer; // 临时空间
   Expr builtin_tmp_buffer; // kernel内部申请的tmp buffer（这部分会在计算UB Size的时候使用，但不需要申请TilingData）
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;

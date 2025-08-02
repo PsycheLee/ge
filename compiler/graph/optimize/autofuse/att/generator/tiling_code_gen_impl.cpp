@@ -416,7 +416,6 @@
    extra_info_config_.tiling_data_type_name = config_.tiling_data_type_name;
    if (config_.gen_extra_infos) {
      extra_info_config_.do_axes_calc = true;
-     extra_info_config_.do_buf_use_calc = true;
      extra_info_config_.do_input_args_proc = true;
      extra_info_config_.do_api_tiling = true;
    }
@@ -483,6 +482,7 @@
    std::set<std::string> searchable_vars_set;
    std::set<std::string> const_vars_set;
    std::set<std::string> hardware_vars_set;
+   std::set<std::string> mem_vars_set;
    std::set<std::string> general_post_var_set;
    for (const auto &model_info : tiling_model_info_) {
      ArgsManager args_manager(model_info);
@@ -506,6 +506,9 @@
      for (const auto &data_pair : post_datas) {
        general_post_var_set.insert(data_pair.first);
      }
+     for (const auto &mem_pair : tiling_data_manager_.GetTilingDataWithAnnotation(TilingDataGenType::MEMORY_TILING_DATA_GEN)) {
+       mem_vars_set.insert(mem_pair.first);
+     }
    }
    for (auto &const_var : const_vars_set) {
      if (hardware_vars_set.count(const_var) == 0u) {
@@ -516,6 +519,7 @@
    SetTilingDefinition(hardware_vars_set, "HardWareParams", tiling_data_vars, type_name_to_definition);
    SetTilingDefinition(searchable_vars_set, "BaseParams", tiling_data_vars, type_name_to_definition);
    SetTilingDefinition(general_post_var_set, "GeneralParams", tiling_data_vars, type_name_to_definition);
+   SetTilingDefinition(mem_vars_set, "MemoryParams", tiling_data_vars, type_name_to_definition);
    return ge::SUCCESS;
  }
  
@@ -634,6 +638,9 @@
      const auto &post_datas = tiling_data_manager_.GetTilingDataWithAnnotation(
          model_info.tiling_case_id, TilingDataGenType::GENERAL_TILING_DATA_GEN);
      for (const auto &data_pair : post_datas) {
+       tiling_data_vars.insert(data_pair.first);
+     }
+     for (const auto &data_pair : tiling_data_manager_.GetTilingDataWithAnnotation(TilingDataGenType::MEMORY_TILING_DATA_GEN)) {
        tiling_data_vars.insert(data_pair.first);
      }
      if (config_.gen_extra_infos) {
@@ -1432,6 +1439,7 @@ static TilingOption tiling_option_default{};
    GE_ASSERT_SUCCESS(GenDoApiTiling(model_info), "Generate do api tiling failed.");
    GE_ASSERT_SUCCESS(GenGeneralTiling(model_info), "Generate get block num failed.");
    GE_ASSERT_SUCCESS(GenEvalFunc(model_info), "Generate eval funcs failed.");
+   GE_ASSERT_SUCCESS(GenMemoryParamCode(model_info), "Gen Mem param code failed.");
    if (config_.gen_extra_infos) {
      GE_ASSERT_SUCCESS(GenExtraTilingData(model_info), "Generate extra tiling data failed.");
      GE_ASSERT_SUCCESS(GenGetWorkspaceSize(model_info), "Generate Getworkspace failed.");
@@ -1898,7 +1906,7 @@ static TilingOption tiling_option_default{};
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
+ ge::Status TilingCodeGenImpl::GenMemoryParamCode(const ModelInfo &model_info) {
    std::string func_call_code;
    std::string func_define_code;
    std::set<std::string> var_names;
@@ -1906,7 +1914,7 @@ static TilingOption tiling_option_default{};
         tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN)) {
      tiling_func_.AddLine(line);
    }
-   tiling_func_.AddLine("  void ComputeOptionParam(" + config_.tiling_data_type_name + " &tiling_data) {");
+   tiling_func_.AddLine("  void ComputeMemoryParam(" + config_.tiling_data_type_name + " &tiling_data) {");
    tiling_func_.AddLine(
        tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN));
    tiling_func_.AddLine("  }");
@@ -1914,7 +1922,6 @@ static TilingOption tiling_option_default{};
  }
  
  ge::Status TilingCodeGenImpl::GenExtraTilingFuncInvoke(const ModelInfo &model_info) {
-   tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
    if (config_.with_tiling_ctx) {
      for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
        tiling_func_.AddLine("\t" + api_func.first + ";");
@@ -1947,6 +1954,7 @@ static TilingOption tiling_option_default{};
      GELOGW("Did not apply block split.");
      tiling_func_.AddLine("    tiling_data.set_block_dim(1);");
    }
+   tiling_func_.AddLine("    ComputeMemoryParam(tiling_data);");
    tiling_func_.AddLine("  }");
    tiling_func_.AddLine("");
    return ge::SUCCESS;
@@ -1955,7 +1963,6 @@ static TilingOption tiling_option_default{};
  ge::Status TilingCodeGenImpl::GenExtraTilingData(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
    GE_ASSERT_SUCCESS(GenExtraTilingFuncImpl(model_info), "Gen extra tiling func failed.");
-   GE_ASSERT_SUCCESS(GenOptionParamCode(model_info), "Gen optional param code failed.");
    std::string buf_occupy;
    extra_info_generator_.GenExtraTilingData(args_manager, buf_occupy);
    tiling_func_.AddLine(buf_occupy);

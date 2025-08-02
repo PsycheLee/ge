@@ -63,17 +63,17 @@ TILING_DATA_FIELD_DEF(uint32_t, output0_total_size)
 // 含义：Tbuf或者Queue使用的内存大小
 // 约束：定义了Tbuf或者Queue则会生成该参数
 // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存
-TILING_DATA_FIELD_DEF(uint32_t, Q3)
+TILING_DATA_FIELD_DEF(uint32_t, q3_size)
 // 含义：Tbuf或者Queue使用的内存大小
 // 约束：定义了Tbuf或者Queue则会生成该参数
 // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存
-TILING_DATA_FIELD_DEF(uint32_t, Q1)
+TILING_DATA_FIELD_DEF(uint32_t, q1_size)
 // 含义：GM的总大小
 TILING_DATA_FIELD_DEF(uint32_t, gm_size)
 // 含义：Tbuf或者Queue使用的内存大小
 // 约束：定义了Tbuf或者Queue则会生成该参数
 // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存
-TILING_DATA_FIELD_DEF(uint32_t, Q0)
+TILING_DATA_FIELD_DEF(uint32_t, q0_size)
 // 含义：Tbuf或者Queue使用的内存大小
 // 约束：定义了Tbuf或者Queue则会生成该参数
 // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存
@@ -81,7 +81,7 @@ TILING_DATA_FIELD_DEF(uint32_t, KERNEL_INIT_BUFFER)
 // 含义：Tbuf或者Queue使用的内存大小
 // 约束：定义了Tbuf或者Queue则会生成该参数
 // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存
-TILING_DATA_FIELD_DEF(uint32_t, BUF2)
+TILING_DATA_FIELD_DEF(uint32_t, b2_size)
 
 // definitions of TilingKeyParms
 TILING_DATA_FIELD_DEF(uint32_t, tiling_key)

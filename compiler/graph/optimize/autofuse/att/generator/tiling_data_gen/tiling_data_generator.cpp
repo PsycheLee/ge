@@ -20,6 +20,8 @@
 #include <set>
 #include "common/util/mem_utils.h"
 #include "common/checker.h"
+#include "code_printer.h"
+#include "generator_utils/tilingdata_gen_utils.h"
 
 namespace att {
 namespace {
@@ -100,7 +102,7 @@ const std::unordered_map<TilingDataGenType, IsGenEnableFunc> kIsGenEnableFuncMap
        return true;
      }},
     {TilingDataGenType::MEMORY_TILING_DATA_GEN,
-     [](const ExtraInfoConfig &config) -> bool { return config.do_buf_use_calc; }},
+     [](const ExtraInfoConfig &config) -> bool { (void)config; return true; }},
     {TilingDataGenType::ATTR_TILING_DATA_GEN,
      [](const ExtraInfoConfig &config) -> bool { return config.with_tiling_ctx; }}};
 
@@ -491,6 +493,7 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
   std::string func_impl;
   const auto &var_name = var_name_to_expr.first;
   const auto &var_expr = var_name_to_expr.second;
+  GELOGD("var_name = [%s], var_expr = [%s]", var_name.c_str(), var_expr.Str().get());
   func_impl += "  void Set" + var_name + "(" + tiling_type + " &tiling_data) {\n";
   std::vector<std::pair<Expr, Expr>> replace_map;
   for (const auto &pair : container_expr) {
@@ -670,6 +673,24 @@ std::vector<std::pair<std::string, std::string>> TilingDataGenerator::GetTilingD
       const auto &data_with_annotation = tiling_data_gen->GetTilingDataWithAnnotation();
       res.insert(res.end(), data_with_annotation.cbegin(), data_with_annotation.cend());
       break;
+    }
+  }
+  return res;
+}
+
+std::vector<std::pair<std::string, std::string>> TilingDataGenerator::GetTilingDataWithAnnotation(
+    const TilingDataGenType tiling_data_gen_type) const {
+  std::vector<std::pair<std::string, std::string>> res;
+  for (const auto &iter: graphs_tiling_data_gens_) {
+    for (const auto &tiling_data_gen : iter.second) {
+      GELOGI("GetTilingDataWithAnnotation tiling_data_gen_type[%d] gen_type[%d]",
+             static_cast<int32_t>(tiling_data_gen_type), static_cast<int32_t>(tiling_data_gen->GetTilingDataGenType()));
+      if ((tiling_data_gen->GetTilingDataGenType() == tiling_data_gen_type) &&
+          (IsGenEnable(tiling_data_gen_type))) {
+        const auto &data_with_annotation = tiling_data_gen->GetTilingDataWithAnnotation();
+        res.insert(res.end(), data_with_annotation.cbegin(), data_with_annotation.cend());
+        break;
+      }
     }
   }
   return res;

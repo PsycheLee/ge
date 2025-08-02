@@ -35,17 +35,6 @@ void PrintResult(graph_normalTilingData& tilingData) {
     std::cout << "get_nbo_tail_block_nio_loop_num"<< " = " << tilingData.get_nbo_tail_tile_nio_loop_num() << std::endl;
     std::cout << "get_nbo_tail_size"<< " = " << tilingData.get_nbo_tail_size() << std::endl;
     std::cout << "get_nbo_loop_num"<< " = " << tilingData.get_nbo_loop_num() << std::endl;
-
-    std::cout << "get_Q0"<< " = " << tilingData.get_Q0() << std::endl;
-    std::cout << "get_Q1"<< " = " << tilingData.get_Q1() << std::endl;
-    std::cout << "get_Q2"<< " = " << tilingData.get_Q2() << std::endl;
-    std::cout << "get_Q3"<< " = " << tilingData.get_Q3() << std::endl;
-    std::cout << "get_Q4"<< " = " << tilingData.get_Q4() << std::endl;
-    std::cout << "get_Q5"<< " = " << tilingData.get_Q5() << std::endl;
-    std::cout << "get_Q6"<< " = " << tilingData.get_Q6() << std::endl;
-    std::cout << "get_Q7"<< " = " << tilingData.get_Q7() << std::endl;
-    std::cout << "get_Q8"<< " = " << tilingData.get_Q8() << std::endl;
-    std::cout << "get_Q9"<< " = " << tilingData.get_Q9() << std::endl;
   } else if (tiling_key == 1111) {
     std::cout << "get_sbo_size"<< " = " << tilingData.get_sbo_size() << std::endl;
     std::cout << "get_sio_size"<< " = " << tilingData.get_sio_size() << std::endl;
@@ -57,16 +46,6 @@ void PrintResult(graph_normalTilingData& tilingData) {
     std::cout << "get_sbo_loop_num"<< " = " << tilingData.get_sbo_loop_num() << std::endl;
     std::cout << "get_sio_tail_size"<< " = " << tilingData.get_sio_tail_size() << std::endl;
     std::cout << "get_sio_loop_num"<< " = " << tilingData.get_sio_loop_num() << std::endl;
-
-    std::cout << "get_Q0"<< " = " << tilingData.get_Q0() << std::endl;
-    std::cout << "get_Q1"<< " = " << tilingData.get_Q1() << std::endl;
-    std::cout << "get_Q2"<< " = " << tilingData.get_Q2() << std::endl;
-    std::cout << "get_Q3"<< " = " << tilingData.get_Q3() << std::endl;
-    std::cout << "get_Q4"<< " = " << tilingData.get_Q4() << std::endl;
-    std::cout << "get_Q5"<< " = " << tilingData.get_Q5() << std::endl;
-    std::cout << "get_Q6"<< " = " << tilingData.get_Q6() << std::endl;
-    std::cout << "get_Q7"<< " = " << tilingData.get_Q7() << std::endl;
-    std::cout << "get_Q8"<< " = " << tilingData.get_Q8() << std::endl;
   } else if (tiling_key == 1151) {
     std::cout << "get_wbo_size"<< " = " << tilingData.get_wbo_size() << std::endl;
     std::cout << "get_wio_size"<< " = " << tilingData.get_wio_size() << std::endl;
@@ -78,16 +57,6 @@ void PrintResult(graph_normalTilingData& tilingData) {
     std::cout << "get_wbo_loop_num"<< " = " << tilingData.get_wbo_loop_num() << std::endl;
     std::cout << "get_wio_tail_size"<< " = " << tilingData.get_wio_tail_size() << std::endl;
     std::cout << "get_wio_loop_num"<< " = " << tilingData.get_wio_loop_num() << std::endl;
-
-    std::cout << "get_Q0"<< " = " << tilingData.get_Q0() << std::endl;
-    std::cout << "get_Q1"<< " = " << tilingData.get_Q1() << std::endl;
-    std::cout << "get_Q2"<< " = " << tilingData.get_Q2() << std::endl;
-    std::cout << "get_Q3"<< " = " << tilingData.get_Q3() << std::endl;
-    std::cout << "get_Q4"<< " = " << tilingData.get_Q4() << std::endl;
-    std::cout << "get_Q5"<< " = " << tilingData.get_Q5() << std::endl;
-    std::cout << "get_Q6"<< " = " << tilingData.get_Q6() << std::endl;
-    std::cout << "get_Q7"<< " = " << tilingData.get_Q7() << std::endl;
-    std::cout << "get_Q8"<< " = " << tilingData.get_Q8() << std::endl;
   }
 
   std::cout << "====================================================" << std::endl;

@@ -153,6 +153,8 @@ class TilingDataGenerator {
   // gen code
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation(
       const uint32_t tiling_key, const TilingDataGenType tiling_data_gen_type) const;
+  std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation(
+      const TilingDataGenType tiling_data_gen_type) const;
   std::vector<std::string> GetTilingFuncImpl(const uint32_t tiling_key,
                                              const TilingDataGenType tiling_data_gen_type) const;
   std::string GetTilingFuncInvoke(const uint32_t tiling_key, const TilingDataGenType tiling_data_gen_type) const;

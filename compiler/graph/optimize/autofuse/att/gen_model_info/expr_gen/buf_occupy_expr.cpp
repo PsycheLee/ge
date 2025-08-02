@@ -110,12 +110,21 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
       GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
-  // 临时增加，后续CodeGen去掉默认8K Buffer后可以删除
-  auto tmp_buffer_expr = ArgListManager::GetInstance().GetArgExpr(kArgsNameTmpBuffer) + CreateExpr(kKernelInitBufferSize);
-  // kernel内部申请的tmp buffer的大小
-  container_exprs[kKernelInitBuffer] = tmp_buffer_expr + ArgListManager::GetInstance().GetArgExpr(kArgsNameBuiltInTmpBuffer);
-  SummaryBufferOccup(buffer_occup, HardwareDef::UB, tmp_buffer_expr);
-  GELOGD("Add temp buffer[%s] occupy for UB", tmp_buffer_expr.Str().get());
+  for (auto &pair : tuning_space_->tmp_buffer) {
+    if (pair.first != -1) {
+      string arg_name = GetTmpBufferName(pair.first);
+      container_exprs[arg_name] = pair.second;
+      SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[arg_name]);
+      GELOGD("Add temp buffer %s [%s] occupy for UB", arg_name.c_str(), pair.second.Str().get());
+    } else {
+      container_exprs[kArgsNameTmpBuffer] = pair.second + CreateExpr(kKernelInitBufferSize);
+      SummaryBufferOccup(buffer_occup, HardwareDef::UB, container_exprs[kArgsNameTmpBuffer]);
+      GELOGD("Add temp buffer %s [%s] occupy for UB", kArgsNameTmpBuffer, container_exprs[kArgsNameTmpBuffer].Str().get());
+    }
+  }
+  auto builtin_tmp_buffer = ArgListManager::GetInstance().GetArgExpr(kArgsNameBuiltInTmpBuffer);
+  SummaryBufferOccup(buffer_occup, HardwareDef::UB, builtin_tmp_buffer);
+  GELOGD("Add temp buffer %s [%s] occupy for UB", kArgsNameBuiltInTmpBuffer, builtin_tmp_buffer.Str().get());
   return ge::SUCCESS;
 }
 

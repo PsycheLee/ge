@@ -39,17 +39,6 @@ void PrintResult(graph_normalTilingData &tilingData) {
               << std::endl;
     std::cout << "get_nbo_loop_num" << " = " << tilingData.graph0_result0_g0_tiling_data.get_nbo_loop_num()
               << std::endl;
-
-    std::cout << "get_Q0" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q0() << std::endl;
-    std::cout << "get_Q1" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q1() << std::endl;
-    std::cout << "get_Q2" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q2() << std::endl;
-    std::cout << "get_Q3" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q3() << std::endl;
-    std::cout << "get_Q4" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q4() << std::endl;
-    std::cout << "get_Q5" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q5() << std::endl;
-    std::cout << "get_Q6" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q6() << std::endl;
-    std::cout << "get_Q7" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q7() << std::endl;
-    std::cout << "get_Q8" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q8() << std::endl;
-    std::cout << "get_Q9" << " = " << tilingData.graph0_result0_g0_tiling_data.get_Q9() << std::endl;
   } else if (tiling_key == 1111) {
     std::cout << "get_nbo_size" << " = " << tilingData.graph0_result1_g0_tiling_data.get_nbo_slice_size()
               << std::endl;
@@ -59,17 +48,6 @@ void PrintResult(graph_normalTilingData &tilingData) {
     std::cout << "get_ub_size" << " = " << tilingData.graph0_result1_g0_tiling_data.get_ub_size() << std::endl;
     std::cout << "get_A" << " = " << tilingData.graph0_result1_g0_tiling_data.get_A_slice() << std::endl;
     std::cout << "get_R" << " = " << tilingData.graph0_result1_g0_tiling_data.get_R_slice() << std::endl;
-
-    std::cout << "get_Q0" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q0() << std::endl;
-    std::cout << "get_Q1" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q1() << std::endl;
-    std::cout << "get_Q2" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q2() << std::endl;
-    std::cout << "get_Q3" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q3() << std::endl;
-    std::cout << "get_Q4" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q4() << std::endl;
-    std::cout << "get_Q5" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q5() << std::endl;
-    std::cout << "get_Q6" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q6() << std::endl;
-    std::cout << "get_Q7" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q7() << std::endl;
-    std::cout << "get_Q8" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q8() << std::endl;
-    std::cout << "get_Q9" << " = " << tilingData.graph0_result1_g0_tiling_data.get_Q9() << std::endl;
   }
 
   std::cout << "====================================================" << std::endl;
