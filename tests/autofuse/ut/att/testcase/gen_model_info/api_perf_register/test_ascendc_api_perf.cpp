@@ -801,11 +801,10 @@ TEST_F(UTestAscendcApiPerf, TestCompareScalarLE) {
   EXPECT_EQ(Str(res), Str(expected_value));
 }
 
-// 测试 CompareScalarNE API
-TEST_F(UTestAscendcApiPerf, TestCompareScalarNE) {
+TEST_F(UTestAscendcApiPerf, TestCompareScalarLT) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
+
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -823,11 +822,37 @@ TEST_F(UTestAscendcApiPerf, TestCompareScalarNE) {
   output.strides = {CreateExpr(256), CreateExpr(1)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float k = 0.0084f;
-  const float h = 21.9114f;
-  const int dim_product = 128 * 256;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "CompareScalarLT";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "297.189291000366");
+}
+
+// 测试 CompareScalarNE API
+TEST_F(UTestAscendcApiPerf, TestCompareScalarNE) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(128), CreateExpr(256)};
+  input.repeats = {CreateExpr(128), CreateExpr(256)};
+  input.strides = {CreateExpr(256), CreateExpr(1)};
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(128), CreateExpr(256)};
+  output.repeats = {CreateExpr(128), CreateExpr(256)};
+  output.strides = {CreateExpr(256), CreateExpr(1)};
+  output_shapes.push_back(output);
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
@@ -836,7 +861,121 @@ TEST_F(UTestAscendcApiPerf, TestCompareScalarNE) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
+  EXPECT_EQ(Str(res), "297.162590026855");
+}
+
+TEST_F(UTestAscendcApiPerf, TestPowerTensorTensor) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(128), CreateExpr(256)};
+  input.repeats = {CreateExpr(128), CreateExpr(256)};
+  input.strides = {CreateExpr(256), CreateExpr(1)};
+  input_shapes.push_back(input);
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(128), CreateExpr(256)};
+  output.repeats = {CreateExpr(128), CreateExpr(256)};
+  output.strides = {CreateExpr(256), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Power";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "24297.4187011719");
+}
+
+TEST_F(UTestAscendcApiPerf, TestPowerTensorScalar) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(128), CreateExpr(256)};
+  input.repeats = {CreateExpr(128), CreateExpr(256)};
+  input.strides = {CreateExpr(256), CreateExpr(1)};
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(128), CreateExpr(256)};
+  output.repeats = {CreateExpr(128), CreateExpr(256)};
+  output.strides = {CreateExpr(256), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Power";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "23804.9104003906");
+}
+
+// 测试 Ascir Compare API
+TEST_F(UTestAscendcApiPerf, TestCompareAscir) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(256), CreateExpr(512)};
+  input.repeats = {CreateExpr(256), CreateExpr(512)};
+  input.strides = {CreateExpr(512), CreateExpr(1)};
+  input_shapes.push_back(input);
+  input_shapes.push_back(input);
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(256), CreateExpr(512)};
+  output.repeats = {CreateExpr(256), CreateExpr(512)};
+  output.strides = {CreateExpr(512), CreateExpr(1)};
+  output_shapes.push_back(output);
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = kGe;
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kEq;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kNe;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kGt;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kLe;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
+  op_type = kLt;
+  perf = GetPerfFunc(op_type);
+  result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_TRUE(std::string(perf_res.pipe_res[PipeType::AIV_VEC].Serialize().get()).find("compare_node") != std::string::npos);
 }
 
 // 测试边界情况 - 空输入
@@ -1609,28 +1748,31 @@ TEST_F(UTestAscendcApiPerf, TestRsqrt) {
 }
 
 // 测试 Select API
-TEST_F(UTestAscendcApiPerf, TestSelect) {
+TEST_F(UTestAscendcApiPerf, TestSelectCase1) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(32), CreateExpr(64)};
+  input.repeats = {CreateExpr(32), CreateExpr(64)};
+  input.strides = {CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float32";
+  input2.dims = {CreateExpr(32), CreateExpr(64)};
+  input2.repeats = {CreateExpr(32), CreateExpr(64)};
+  input2.strides = {CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input2);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(32), CreateExpr(64)};
+  output.repeats = {CreateExpr(32), CreateExpr(64)};
+  output.strides = {CreateExpr(64), CreateExpr(1)};
   output_shapes.push_back(output);
-
-  // 计算预期结果
-  const float k = 0.0118f;
-  const float h = 45.9656f;
-  const int dim_product = 32 * 64;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
@@ -1639,7 +1781,44 @@ TEST_F(UTestAscendcApiPerf, TestSelect) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
+  EXPECT_EQ(Str(res), "4264.16596564165");
+}
+
+// 测试 Select API
+TEST_F(UTestAscendcApiPerf, TestSelectCase2) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float16";
+  input2.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input2.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  input2.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input2);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  output.repeats = {CreateExpr(32), CreateExpr(32), CreateExpr(64)};
+  output.strides = {CreateExpr(64 * 32), CreateExpr(64), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Select";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "168803.313311422");
 }
 
 // 测试 SetVectorMask API
@@ -2012,7 +2191,6 @@ TEST_F(UTestAscendcApiPerf, TestZerosLike) {
 TEST_F(UTestAscendcApiPerf, TestWhere) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
@@ -2021,6 +2199,12 @@ TEST_F(UTestAscendcApiPerf, TestWhere) {
   input.repeats = {CreateExpr(32), CreateExpr(64)};
   input.strides = {CreateExpr(64), CreateExpr(1)};
   input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float16";
+  input2.dims = {CreateExpr(32), CreateExpr(64)};
+  input2.repeats = {CreateExpr(32), CreateExpr(64)};
+  input2.strides = {CreateExpr(64), CreateExpr(1)};
+  input_shapes.push_back(input2);
 
   // 构造输出形状
   att::TensorShapeInfo output;
@@ -2035,7 +2219,9 @@ TEST_F(UTestAscendcApiPerf, TestWhere) {
   std::string op_type = "Where";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "5275.10354098192");
 }
 
 // 测试 Constant API
@@ -3787,25 +3973,28 @@ TEST_F(UTestAscendcApiPerf, TestTanhFloat32) {
 TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
-  
 
   // 构造输入形状
   att::TensorShapeInfo input;
   input.data_type = "float32";
   input.dims = {CreateExpr(64), CreateExpr(128)};
+  input.repeats = {CreateExpr(64), CreateExpr(128)};
+  input.strides = {CreateExpr(128), CreateExpr(1)};
   input_shapes.push_back(input);
+  att::TensorShapeInfo input2;
+  input2.data_type = "float32";
+  input2.dims = {CreateExpr(64), CreateExpr(128)};
+  input2.repeats = {CreateExpr(64), CreateExpr(128)};
+  input2.strides = {CreateExpr(128), CreateExpr(1)};
+  input_shapes.push_back(input2);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float32";
   output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.repeats = {CreateExpr(64), CreateExpr(128)};
+  output.strides = {CreateExpr(128), CreateExpr(1)};
   output_shapes.push_back(output);
-
-  // 计算预期结果
-  const float k = 0.0229f;
-  const float h = 43.9906f;
-  const int dim_product = 64 * 128;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
@@ -3814,7 +4003,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectFloat32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
   Expr res = perf_res.pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
+  EXPECT_EQ(Str(res), "4669.55351136444");
 }
 
 // 测试 WholeReduceMax API - float32类型
@@ -5172,7 +5361,6 @@ TEST_F(UTestAscendcApiPerf, TestWholeReduceMaxUnsupportedType) {
 TEST_F(UTestAscendcApiPerf, TestSelectEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -5188,7 +5376,6 @@ TEST_F(UTestAscendcApiPerf, TestSelectEmptyInput) {
 TEST_F(UTestAscendcApiPerf, TestSelectEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5205,7 +5392,6 @@ TEST_F(UTestAscendcApiPerf, TestSelectEmptyDims) {
 TEST_F(UTestAscendcApiPerf, TestSelectUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "int8";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -5219,7 +5405,7 @@ TEST_F(UTestAscendcApiPerf, TestSelectUnsupportedType) {
   std::string op_type = "Select";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
-  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_NE(result, ge::SUCCESS);
 }
 
 // 测试 Tanh API 边界条件

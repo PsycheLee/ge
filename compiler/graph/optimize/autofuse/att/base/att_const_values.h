@@ -21,8 +21,6 @@
 #include "base_types.h"
 
 namespace att {
-const uint32_t kNumOne = 1u;
-const uint32_t kNumTwo = 2u;
 const size_t kBinaryOpFirstArgIdx = 0u;
 const size_t kBinaryOpSecondArgIdx = 1u;
 const std::string kNullStr = "";
@@ -42,16 +40,19 @@ const auto kInitB = CreateExpr(1U);
 const auto kTempBufSize = CreateExpr(8192U);
 const auto kBrcbSize = CreateExpr(8U);
 const auto kMaxRepeatTime = CreateExpr(255U);
+const auto kSymOneRepeatByteSize = CreateExpr(256U);
 const auto kSymTwo = CreateExpr(2U);
+const auto kRptSizeHalf = CreateExpr(128);
+const auto kRptSizeFloat = CreateExpr(64);
 const auto kSymEight = CreateExpr(8U);
 const auto kSymFifteen = CreateExpr(15U);
 const auto kSymSixteen = CreateExpr(16U);
 const auto kSymPowerofSeven = CreateExpr(128U);
 const auto kSymPowerofEight = CreateExpr(256U);
-const uint64_t kDimZero = 0U;
-const uint64_t kDimOne = 1U;
-const uint64_t kDimTwo = 2U;
-const uint64_t kDimThree = 3U;
+const uint64_t kNumZero = 0U;
+const uint64_t kNumOne = 1U;
+const uint64_t kNumTwo = 2U;
+const uint64_t kNumThree = 3U;
 const uint64_t kDmaMaxLen = 2U;
 const uint64_t kAxisIndex3 = 3U;
 inline const std::map<std::string, Expr> kBlkEleMap = {
@@ -66,6 +67,32 @@ inline const std::map<std::string, Expr> kBlkEleMap = {
     {"int32", CreateExpr(8)},
     {"uint64", CreateExpr(4)},
     {"int64", CreateExpr(4)},
+};
+
+inline const std::map<std::string, Expr> kRptEleMap = {
+    {"int8", CreateExpr(256)},
+    {"uint8", CreateExpr(256)},
+    {"float16", CreateExpr(128)},
+    {"uint16", CreateExpr(128)},
+    {"int16", CreateExpr(128)},
+    {"float32", CreateExpr(64)},
+    {"uint32", CreateExpr(64)},
+    {"int32", CreateExpr(64)},
+    {"uint64", CreateExpr(32)},
+    {"int64", CreateExpr(32)},
+};
+
+inline const std::map<std::string, Expr> kBrcbRepeatMap = {
+    {"int8", CreateExpr(254U)},
+    {"uint8", CreateExpr(254U)},
+    {"float16", CreateExpr(254U)},
+    {"float32", CreateExpr(255U)},
+    {"uint16", CreateExpr(254U)},
+    {"int16", CreateExpr(254U)},
+    {"uint32", CreateExpr(255U)},
+    {"int32", CreateExpr(255U)},
+    {"uint64", CreateExpr(255U)},
+    {"int64", CreateExpr(255U)},
 };
 
 // options
@@ -128,11 +155,19 @@ inline const std::string kBrcb = "Brcb";
 inline const std::string kBlockReduceMax = "BlockReduceMax";
 inline const std::string kBlockReduceMin = "BlockReduceMin";
 inline const std::string kCopy = "Copy";
+inline const std::string kCompareEQ = "CompareEQ";
 inline const std::string kCompareScalarEQ = "CompareScalarEQ";
+inline const std::string kCompareGE = "CompareGE";
 inline const std::string kCompareScalarGE = "CompareScalarGE";
+inline const std::string kCompareGT = "CompareGT";
 inline const std::string kCompareScalarGT = "CompareScalarGT";
+inline const std::string kCompareLE = "CompareLE";
 inline const std::string kCompareScalarLE = "CompareScalarLE";
+inline const std::string kCompareLT = "CompareLT";
+inline const std::string kCompareScalarLT = "CompareScalarLT";
+inline const std::string kCompareNE = "CompareNE";
 inline const std::string kCompareScalarNE = "CompareScalarNE";
+inline const std::string kPower = "Power";
 inline const std::string kDuplicate = "Duplicate";
 inline const std::string kGatherMask = "GatherMask";
 inline const std::string kMaxs = "Maxs";
@@ -182,13 +217,13 @@ inline const std::string kTanh = "Tanh";
 inline const std::string kWhere = "Where";
 inline const std::string kZerosLike = "ZerosLike";
 inline const std::string kUb2ub = "Ub2ub";
-// 下面为暂未有性能评估的ASCIR
 inline const std::string kGe = "Ge";
 inline const std::string kEq = "Eq";
 inline const std::string kNe = "Ne";
 inline const std::string kGt = "Gt";
 inline const std::string kLe = "Le";
 inline const std::string kLt = "Lt";
+// 下面为暂未有性能评估的ASCIR
 inline const std::string kPow = "Pow";
 inline const std::string kPad = "Pad";
 inline const std::string kLn = "Ln";

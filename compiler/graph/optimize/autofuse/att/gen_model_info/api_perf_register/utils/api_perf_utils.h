@@ -39,19 +39,16 @@ namespace att {
    std::vector<Expr> input_strides;  // tensor的input_strides
  };
 
-class NodeDetail {
- public:
+struct NodeDetail {
   std::string name;
   std::string optype;
-  std::string input_dtype; 
-  std::string output_dtype; 
-  std::vector<Expr> input_dims;
-  std::vector<Expr> output_dims;
-  NodeDetail() = default;
-  NodeDetail(const std::string &node_name, const std::string &op_type, const std::string &input_data_type,
-             const std::string &output_data_type)
-      : name(node_name), optype(op_type), input_dtype(input_data_type), output_dtype(output_data_type) {}
+  std::vector<std::string> input_dtype{};
+  std::vector<std::string> output_dtype{};
+  std::vector<Expr> input_dims{};
+  std::vector<Expr> output_dims{};
 };
+
+using TenaryOpMap = std::map<Expr, TenaryOp, ExprCmp>;
 
 struct NodePerfInfo {
   std::string optype;
@@ -62,7 +59,7 @@ struct NodePerfInfo {
 
  struct PerfOutputInfo {
   std::map<PipeType, Expr> pipe_res;
-  std::map<Expr, TenaryOp, ExprCmp> tenary_ops;
+  TenaryOpMap tenary_ops;
   std::string ToString() {
     std::string res;
     auto replace_vars = ConcursiveReplaceVars(tenary_ops);

@@ -196,6 +196,36 @@ TEST_F(UTestRegPerfManager, TestGetSelectApiPerf) {
   EXPECT_NE(select_ir_att_v1.GetApiPerf(), nullptr);
 }
 
+TEST_F(UTestRegPerfManager, TestGetGeApiPerf) {
+  GeAscIrAttImpl ge_ir_att_v1;
+  EXPECT_NE(ge_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestRegPerfManager, TestGetEqApiPerf) {
+  EqAscIrAttImpl eq_ir_att_v1;
+  EXPECT_NE(eq_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestRegPerfManager, TestGetNeApiPerf) {
+  NeAscIrAttImpl ne_ir_att_v1;
+  EXPECT_NE(ne_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestRegPerfManager, TestGetGtApiPerf) {
+  GtAscIrAttImpl gt_ir_att_v1;
+  EXPECT_NE(gt_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestRegPerfManager, TestGetLeApiPerf) {
+  LeAscIrAttImpl le_ir_att_v1;
+  EXPECT_NE(le_ir_att_v1.GetApiPerf(), nullptr);
+}
+
+TEST_F(UTestRegPerfManager, TestGetLtApiPerf) {
+  LtAscIrAttImpl lt_ir_att_v1;
+  EXPECT_NE(lt_ir_att_v1.GetApiPerf(), nullptr);
+}
+
 TEST_F(UTestRegPerfManager, TestGetSignApiPerf) {
   SignAscIrAttImpl sign_ir_att_v1;
   EXPECT_NE(sign_ir_att_v1.GetApiPerf(), nullptr);

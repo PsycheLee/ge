@@ -132,6 +132,111 @@ inline std::string kParamV1Info = R"(
             "float32tofloat32": {"k": 0.0161, "b": 22.9690}
         }
     },
+    "CompareScalarLT": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0084, "b": 21.9381},
+            "float32tofloat32": {"k": 0.0161, "b": 22.9860}
+        }
+    },
+    "CompareEQAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0155, "b": 21.0340},
+            "float32tofloat32": {"k": 0.0310, "b": 21.0316}
+        }
+    },
+    "CompareEQUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0081, "b": 21.0340},
+            "float32tofloat32": {"k": 0.0157, "b": 21.0316}
+        }
+    },
+    "CompareGEAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0155, "b": 21.0279},
+            "float32tofloat32": {"k": 0.0310, "b": 21.0309}
+        }
+    },
+    "CompareGEUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0079, "b": 21.0279},
+            "float32tofloat32": {"k": 0.0156, "b": 21.0309}
+        }
+    },
+    "CompareGTAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0160, "b": 20.9711},
+            "float32tofloat32": {"k": 0.0310, "b": 21.0319}
+        }
+    },
+    "CompareGTUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0114, "b": 20.9711},
+            "float32tofloat32": {"k": 0.0157, "b": 21.0319}
+        }
+    },
+    "CompareLEAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0155, "b": 21.9556},
+            "float32tofloat32": {"k": 0.0310, "b": 21.0303}
+        }
+    },
+    "CompareLEUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0080, "b": 21.9556},
+            "float32tofloat32": {"k": 0.0158, "b": 21.0303}
+        }
+    },
+    "CompareLTAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0155, "b": 21.0297},
+            "float32tofloat32": {"k": 0.0316, "b": 20.9940}
+        }
+    },
+    "CompareLTUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0079, "b": 21.0297},
+            "float32tofloat32": {"k": 0.0173, "b": 20.9940}
+        }
+    },
+    "CompareNEAligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0164, "b": 20.9123},
+            "float32tofloat32": {"k": 0.0310, "b": 21.0313}
+        }
+    },
+    "CompareNEUnaligned": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0115, "b": 20.9123},
+            "float32tofloat32": {"k": 0.0156, "b": 21.0313}
+        }
+    },
+    "PowerAllTensor": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.6647, "b": 2516.53},
+            "float32tofloat32": {"k": 0.6199, "b": 730.11}
+        }
+    },
+    "PowerWithScalar": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.64965, "b": 2517.18},
+            "float32tofloat32": {"k": 0.69805, "b": 735.05}
+        }
+    },
     "Div": {
         "model_type": "SimpleLinear",
         "model_params": {

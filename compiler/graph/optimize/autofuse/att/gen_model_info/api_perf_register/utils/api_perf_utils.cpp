@@ -125,8 +125,12 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
 ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes,
                         const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
-  node_info.input_dtype = input_shapes[0].data_type;
-  node_info.output_dtype = output_shapes[0].data_type;
+  for (const auto &input_shape : input_shapes) {
+    node_info.input_dtype.emplace_back(input_shape.data_type);
+  }
+  for (const auto &output_shape : output_shapes) {
+    node_info.output_dtype.emplace_back(output_shape.data_type);
+  }
   GE_ASSERT_SUCCESS(SetDims(input_shapes[0].dims, output_shapes[0].dims, node_info));
   return ge::SUCCESS;
 }
@@ -155,8 +159,8 @@ ge::Status SetDims(const std::vector<Expr> &input_dims, const std::vector<Expr> 
 
 NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> dims) {
   NodeDetail ret;
-  ret.input_dtype = input_dtype;
-  ret.output_dtype = output_dtype;
+  ret.input_dtype.emplace_back(input_dtype);
+  ret.output_dtype.emplace_back(output_dtype);
   if (dims.empty()) {
     ret.input_dims.emplace_back(ge::sym::kSymbolOne);
     ret.output_dims.emplace_back(ge::sym::kSymbolOne);
