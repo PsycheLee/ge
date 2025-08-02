@@ -102,6 +102,9 @@ include_directories(${CODE_ROOT_DIR}/ascir/meta)
 include_directories(${CODE_ROOT_DIR}/att)
 include_directories(${CODE_ROOT_DIR}/inc)
 include_directories(${ASCEND_ROOT}/include)
+include_directories(${ASCEND_ROOT}/include/experiment)
+include_directories(${ASCEND_ROOT}/include/experiment/runtime)
+include_directories(${ASCEND_ROOT}/include/experiment/msprof)
 include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 
 
@@ -195,6 +198,13 @@ target_link_libraries(aihac_codegen PUBLIC
     Boost::boost
     -lgcov
 )
+
+if (NOT ENABLE_OPEN_SRC)
+    target_link_libraries(aihac_codegen PUBLIC
+        $<BUILD_INTERFACE:runtime_headers>
+        $<BUILD_INTERFACE:msprof_headers>
+    )
+endif ()
 
 add_subdirectory(autofuse)
 ##########################以下为业务代码生成的so################################

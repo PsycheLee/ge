@@ -1,5 +1,6 @@
 add_subdirectory(depends/slog)
 add_subdirectory(depends/trace)
+add_subdirectory(depends/runtime)
 add_subdirectory(framework)
 add_subdirectory(st)
 add_subdirectory(ut)
