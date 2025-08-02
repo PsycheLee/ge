@@ -129,7 +129,7 @@ ge::graphStatus FftsTaskInfoPreProc(KernelContext *context) {
   GELOGD("Mem base:%lx, align_base:%lx, offset:%zu, new offset:%zu, buf_len[%zu], left len[%zu].",
          dev_buf_base, align_base, buf_offset, new_offset, buf_len, left_len);
   if (memcpy_s(const_cast<void*>(task_info->rt_task_info.descBuf), left_len, pre_data_base, buf_len) != EOK) {
-    KLOGE("Copy desc buf failed.");
+    KLOGE("Failed to copy op_desc buffer.");
     return ge::GRAPH_FAILED;
   }
   task_info->offsets[static_cast<size_t>(InfoStType::kDescBuf)] = new_offset;
@@ -171,7 +171,7 @@ ge::graphStatus NodeMemParaAssign(KernelContext *context) {
          node_para->host_addr, node_para->size, pre_para->offset, guard_vec[cur_idx].guard_val);
   if (pre_data && (pre_para->pre_size > 0)) {
     if (memcpy_s(node_para->host_addr, node_para->size, pre_data, pre_para->pre_size) != EOK) {
-      KLOGE("Copy pre data failed.");
+      KLOGE("Failed to copy pre data.");
       return ge::GRAPH_FAILED;
     }
   }
@@ -189,7 +189,7 @@ REGISTER_KERNEL(NodeMemParaAssign).RunFunc(NodeMemParaAssign).OutputsCreator(Cre
 ge::graphStatus FFTSTaskAndArgsCopy(KernelContext *context) {
   auto need_launch = context->GetInputValue<uint32_t>(static_cast<size_t>(H2DInKey::LAUNCH_FLAG));
   if (need_launch == 0U) {
-    GELOGD("No need to copy args to device.");
+    GELOGD("No need to transfer arguments to the device.");
     return ge::GRAPH_SUCCESS;
   }
   auto stream = context->GetInputValue<aclrtStream>(static_cast<size_t>(H2DInKey::STREAM_ID));
@@ -209,7 +209,7 @@ std::vector<std::string> CheckMemGuard(const KernelContext *context) {
   std::vector<std::string> msgs;
   auto mem_guard = context->GetInputPointer<gert::ContinuousVector>(static_cast<size_t>(H2DInKey::MEM_GUARD));
   if (mem_guard == nullptr) {
-    GELOGW("No mem guard.");
+    GELOGW("No memory guard set up.");
     return msgs;
   }
   auto guard_vec = reinterpret_cast<const MemGuard*>(mem_guard->GetData());
@@ -217,7 +217,7 @@ std::vector<std::string> CheckMemGuard(const KernelContext *context) {
     auto guard = guard_vec[i];
     auto cur_val = *static_cast<int64_t*>(guard.guard_ptr);
     if (cur_val != guard.guard_val) {
-      GELOGW("Mem guard[%zu] val[%ld] not equal with real val[%ld].", i, guard.guard_val, cur_val);
+      GELOGW("Mem guard[%zu] value[%ld] does not match the actual value[%ld].", i, guard.guard_val, cur_val);
       ss << "FFTS memory may has over write with block index: " << i;
       msgs.emplace_back(ss.str());
       return msgs;
@@ -240,7 +240,7 @@ ge::graphStatus CreateSkipCtxHolder(const ge::FastNode *node, KernelContext *con
   auto skip_holder = new (std::nothrow) SkipCtxRecord();
   FE_ASSERT_NOTNULL(skip_holder);
   skip_holder->Init();
-  GELOGD("Create skip ctx holder memory.");
+  GELOGD("Create skip context holder memory.");
   skip_ctx_holder->SetWithDefaultDeleter(skip_holder);
   return ge::GRAPH_SUCCESS;
 }

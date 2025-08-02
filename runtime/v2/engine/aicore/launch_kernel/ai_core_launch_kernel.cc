@@ -340,7 +340,7 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
   }
   static_cast<uint64_t *>(addr)[1UL] = report_size;
   for (size_t i = 0UL; i < static_cast<size_t>(args_size_info.size); ++i) {
-    GELOGD("Report info idx:%zu val:%lx.", i, args_size_info.in_outputs_size[i]);
+    GELOGD("Report info idx: %zu, val: %lx.", i, args_size_info.in_outputs_size[i]);
     static_cast<uint64_t *>(addr)[Adx::ADUMP_ARGS_EXCEPTION_HEAD + i] = args_size_info.in_outputs_size[i];
   }
   (void)rtSetExceptionExtInfo(&rt_args_size);
@@ -360,7 +360,7 @@ static ge::graphStatus UpdateEachArgsInfo(const KernelContext *context, const ge
       uint64_t mode_addr = 0U;
       uint32_t len = 0U;
       GE_CHK_RT_RET(rtGetC2cCtrlAddr(&mode_addr, &len));
-      GELOGD("Mix set sync addr:[%ld].", mode_addr);
+      GELOGD("Mix set sync addr: [%ld].", mode_addr);
       GE_RETURN_IF_ERROR(args.SetIoAddr(io_arg->arg_offset, reinterpret_cast<void*>(mode_addr)));
       continue;
     }
@@ -476,7 +476,7 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = ge::PtrToValue(workspace_addrs_data[i]->GetAddr());
     int64_t addr_size = static_cast<int64_t>(workspace_addrs_data[i]->GetSize());
-    GELOGD("Add workspace, index:%zu, workspace_addr:%lu, addr_size:%ld, work_size:%zu.",
+    GELOGD("Add workspace, index: %zu, workspace_addr: %lu, addr_size: %ld, work_size: %zu.",
            i, static_cast<uint64_t>(workspace_addr), addr_size, work_size);
     wrapper.AddWorkspace(workspace_addr, addr_size);
   }
@@ -495,7 +495,7 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
 
 MixTaskPara CalcMixTaskParaByType(const MixLaunchArgs &launch_args, const MixCoreArgs* mix_args) {
   MixTaskPara para;
-  GELOGD("Before calc mix-type[%u] blk[%ld] ai_core[%ld] all_core[%ld].", mix_args->mix_type,
+  GELOGD("Before calc mix-type[%u], blk[%ld], ai_core[%ld], all_core[%ld].", mix_args->mix_type,
          launch_args.block_dim, mix_args->ai_core_num, mix_args->all_core_num);
   if (launch_args.block_dim <= mix_args->ai_core_num) {
     para.need_sub_task = false;
@@ -515,7 +515,7 @@ MixTaskPara CalcMixTaskParaByType(const MixLaunchArgs &launch_args, const MixCor
   }
   mix_prof_data.main_blk_dim = para.main_blk_dim;
   mix_prof_data.sub_blk_dim = para.sub_blk_dim;
-  GELOGD("After calc sub_offset[%ld] main_blk_dim[%ld] sub_blk_dim[%ld].", para.sub_offset, para.main_blk_dim,
+  GELOGD("After calculating sub_offset[%ld], main_blk_dim[%ld], sub_blk_dim[%ld].", para.sub_offset, para.main_blk_dim,
           para.sub_blk_dim);
   return para;
 }
@@ -589,7 +589,7 @@ ge::graphStatus ProcMixVectorCoreTask(const KernelContext *context, MixLaunchArg
   }
   FE_CHK_RT_RET(aclrtRecordNotify(rt_notify2, sub_stream));
   FE_CHK_RT_RET(aclrtWaitAndResetNotify(rt_notify2, launch_args.stream, UINT32_MAX));
-  GELOGI("Mix vector core launch main/sub block dim [%ld][%ld] success", mix_para.main_blk_dim, mix_para.sub_blk_dim);
+  GELOGI("Mix vector core launched main/sub block dim [%ld][%ld] successfully", mix_para.main_blk_dim, mix_para.sub_blk_dim);
   return ge::GRAPH_SUCCESS;
 }
 

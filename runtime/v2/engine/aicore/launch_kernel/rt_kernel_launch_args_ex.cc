@@ -33,7 +33,7 @@ ge::Status ParseMergedCopyInfoFromArgsInfo(const ArgsInfosDesc &args_info_desc, 
       ++back_fill_secondary_addr_num;
     }
   }
-  GELOGD("Node back fill l2 addr num is %zu.", back_fill_secondary_addr_num);
+  GELOGD("Node back-fill L2 addr count is %zu.", back_fill_secondary_addr_num);
   return ge::SUCCESS;
 }
 std::unique_ptr<uint8_t[]> CreateFlexibleArrayHolderImpl(size_t struct_body_size, size_t flexible_mem_size,
@@ -291,7 +291,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
          relative_offset);
   FE_ASSERT_SUCCESS(UpdateIoArgsInfo(*this, relative_offset));
   FE_ASSERT_SUCCESS(UpdateHostInputInfo(*this, relative_offset));
-  GELOGD("After update, tiling data offset %zu, tiling data size %zu, host input data offset %zu.",
+  GELOGD("After update, tiling data offset: %zu, tiling data size: %zu, host input data offset: %zu.",
          args_desc_.GetOffset(ArgsType::kTilingData), tiling_data_size, args_desc_.GetOffset(ArgsType::kHostInputData));
   return ge::GRAPH_SUCCESS;
 }
@@ -347,7 +347,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateHostInputArgs(HostInputInfo &host_me
  * 2. 对齐时需要保证UpdateMergedCopyInfo跟UpdateHostInputArgs已经执行完成（逻辑已保证）
  * */
 ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
-  GELOGD("Before align host input data size, host input data size is %zu, merged copy size is %zu",
+  GELOGD("Before aligning the host input data size, the host input data size is %zu, and the merged copy size is %zu.",
          host_input_data_size_, merged_copy_size_);
   FE_ASSERT(host_input_data_size_ >= GetMergedCopySize());
   auto copy_flow_size = host_input_data_size_ - GetMergedCopySize();
@@ -356,7 +356,7 @@ ge::graphStatus RtKernelLaunchArgsEx::AlignHostInputSize() {
                                   align_copy_flow_size));
   FE_ASSERT_TRUE(align_copy_flow_size >= copy_flow_size);
   FE_ASSERT_TRUE(!ge::AddOverflow(host_input_data_size_, align_copy_flow_size - copy_flow_size, host_input_data_size_));
-  GELOGD("After align host input data size is %zu, host input data size is %zu.", align_copy_flow_size,
+  GELOGD("After aligning the host input data size is %zu, the original host input data size was %zu.", align_copy_flow_size,
          host_input_data_size_);
   return ge::GRAPH_SUCCESS;
 }
@@ -411,7 +411,7 @@ ge::Status RtKernelLaunchArgsEx::InitIoArgsInfo(const ArgsInfosDesc &args_info_d
                                   args_info->dyn_desc,
                                   args_info->data_size};
       io_args_info_.SetIoArgByIndex(arg_idx, io_arg);
-      GELOGD("Dynamic arg idx[%zu] io idx[%ld] first[%d] group_size[%zu].", arg_idx, args_info->dyn_desc.io_index,
+      GELOGD("Dynamic arg idx[%zu], io idx[%ld], first[%d], group_size[%zu].", arg_idx, args_info->dyn_desc.io_index,
              args_info->folded_first, args_info->dyn_desc.group_size);
       if (args_info->folded_first) {
         ++real_arg_idx;
@@ -509,7 +509,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
   int64_t offset = (args_infos[0].start_index == 0xFFFF) ? 1 : 0;
   size_t args_size = args_infos.size();
   size_t in_num = args_size - node->GetAllOutDataAnchorsSize() - offset;
-  GELOGD("in args size[%zu] with all size[%zu].", in_num, args_size);
+  GELOGD("in args size[%zu] of total size[%zu].", in_num, args_size);
   for (const auto &dyn_v : dyn_in_vv) {
     size_t dyn_num = dyn_v.size();
     GELOGD("Node[%s]'s %s dynamic group size is %zu.", node->GetNamePtr(), is_input ? "Input" : "Output", dyn_num);
@@ -547,7 +547,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
       dyn_desc.ptr_offset = addr_offset;
       dyn_desc.group_size = group_size;
       dyn_desc.group_offset = pre_size;
-      GELOGD("%s io:%ld is dynamic with ptr_offset[%zu] group_size[%zu] group_offset[%zu].",
+      GELOGD("%s io: %ld is dynamic with ptr_offset[%zu], group_size[%zu], and group_offset[%zu].",
              is_input ? "Input" : "Output", index, addr_offset, group_size, pre_size);
     }
     FE_ASSERT_TRUE(!ge::AddOverflow(pre_size, group_size, pre_size));
@@ -556,7 +556,7 @@ ge::graphStatus CalcDynamicArg(const ge::NodePtr &node, std::vector<std::vector<
 }
 
 ge::graphStatus ProcFoldedDescArgs(const ge::NodePtr &compute_node, std::vector<ArgsInfosDesc::ArgsInfo> &args_infos) {
-  GELOGD("Node[%s] proc folded args info.", compute_node->GetNamePtr());
+  GELOGD("Node [%s] process folded args info.", compute_node->GetNamePtr());
   const auto op_desc = compute_node->GetOpDescBarePtr();
   FE_ASSERT_NOTNULL(op_desc);
   std::vector<std::vector<int64_t>> dyn_in_vv;
@@ -596,7 +596,7 @@ void SetDynShape(const Shape &shape, uint8_t *host_addr, const DynDesc &dyn_desc
   static_cast<uint32_t *>(base_addr)[0] = dim_num;  // dim num
   static_cast<uint32_t *>(base_addr)[1] = 1;        // cnt
   for (size_t i = 0; i < dim_num; ++i) {
-    GELOGD("Io:%ld dim[%zu] with val[%ld].", dyn_desc.io_index, i, shape.GetDim(i));
+    GELOGD("Io: %ld dim[%zu] with val[%ld].", dyn_desc.io_index, i, shape.GetDim(i));
     base_in_64[1 + i] = shape.IsScalar() ? 1 : shape.GetDim(i);
   }
   shape_offset += (dim_num + 1);
