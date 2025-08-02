@@ -86,14 +86,6 @@ class StubModels {
    */
   static ComputeGraphPtr BuildGraphWithoutNeedForBindingQueues(const std::string &prefix = "");
 
-  /**
-   *     NetOutput
-   *         |
-   *       PC_1
-   *        |
-   *      data1
-   */
-  static ComputeGraphPtr BuildPsGraphWithoutInputAndOutput();
   static GeRootModelPtr BuildGeRootModel(ComputeGraphPtr root_graph);
   static PneModelPtr BuildRootModel(ComputeGraphPtr root_graph, bool pipeline_partitioned = true);
   static FlowModelPtr BuildFlowModel(ComputeGraphPtr root_graph, bool pipeline_partitioned = true);

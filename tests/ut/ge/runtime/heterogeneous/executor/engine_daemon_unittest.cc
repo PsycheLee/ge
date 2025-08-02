@@ -387,29 +387,6 @@ TEST_F(EngineDaemonTest, TestEngineDaemonRegCallback) {
   engine_daemon.Finalize();
 }
 
-TEST_F(EngineDaemonTest, TestInitLogFromOption) {
-  EngineDaemon engine_daemon;
-  auto ret = engine_daemon.InitLogFromOption();
-  EXPECT_EQ(ret, SUCCESS);
-  ret = engine_daemon.InitLogFromOption();
-  EXPECT_EQ(ret, SUCCESS);
-  setenv("ASCEND_HOSTPID", "12345", true);
-  ret = engine_daemon.InitLogFromOption();
-  EXPECT_EQ(ret, SUCCESS);
-  setenv("ASCEND_LOG_SAVE_MODE", "0", true);
-  ret = engine_daemon.InitLogFromOption();
-  EXPECT_EQ(ret, SUCCESS);
-
-  auto is_npu = DeployLocation::IsNpu();
-  DeployLocation::is_npu_ = false;
-  ret = engine_daemon.InitLogFromOption();
-  EXPECT_EQ(ret, SUCCESS);
-  DeployLocation::is_npu_ = is_npu;
-
-  unsetenv("ASCEND_HOSTPID");
-  unsetenv("ASCEND_LOG_SAVE_MODE");
-}
-
 TEST_F(EngineDaemonTest, TestEngineDaemonHost) {
   auto mock_runtime = std::make_shared<MockRuntime2>();
   RuntimeStub::SetInstance(mock_runtime);

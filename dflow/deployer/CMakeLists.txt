@@ -161,7 +161,6 @@ set(HELPER_DEPLOYER_SRC_LIST
         deploy/deployer/master_model_deployer.cc
         deploy/abnormal_status_handler/abnormal_status_handler.cc
         deploy/abnormal_status_handler/device_abnormal_status_handler.cc
-        deploy/deployer/deployer_model_memory_validator.cc
         )
 
 set(HELPER_DEPLOYER_RPC_SRC_LIST

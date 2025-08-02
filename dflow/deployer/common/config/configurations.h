@@ -41,7 +41,6 @@ struct NodeConfig {
   std::string verify_tool;
   std::string resource_type;
   std::string deploy_res_path;
-  bool with_token = false;
   bool lazy_connect = true;
   std::vector<int32_t> node_mesh_index;
   uint32_t chip_count = 0U;
@@ -100,8 +99,6 @@ class Configurations {
   }
 
   const NodeConfig &GetLocalNode() const;
-
-  Status GetToken(const NodeConfig &config, std::string &token) const;
 
   static bool IsServer();
 

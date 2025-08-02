@@ -19,7 +19,6 @@
 #include "mmpa/mmpa_api.h"
 #include "dflow/inc/data_flow/model/pne_model.h"
 #include "exec_runtime/deploy/deploy_planner.h"
-#include "deploy/flowrm/tsd_client.h"
 #include "deploy/flowrm/flowgw_client.h"
 #include "toolchain/prof_common.h"
 
@@ -48,18 +47,13 @@ BuiltinExecutorClient::BuiltinExecutorClient(int32_t device_id, bool is_host)
 }
 
 Status BuiltinExecutorClient::Initialize() {
-  if (DeployLocation::IsNpu()) {
-    GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportNnStartByTsd(GetDeviceId(), start_by_tsd_),
-                      "[Check] support tsd start nn failed");
-  } else {
-    if (GetContext().device_type != static_cast<int32_t>(CPU)) {
-      // 1971 helper host config set
-      MsprofConfigParam param = {};
-      param.deviceId = static_cast<uint32_t>(GetDeviceId());
-      param.type = MsprofConfigParamType::DEV_CHANNEL_RESOURCE;
-      param.value = 1;
-      (void) MsprofSetConfig(0, reinterpret_cast<const char *>(&param), sizeof(param));
-    }
+  if (GetContext().device_type != static_cast<int32_t>(CPU)) {
+    // 1971 helper host config set
+    MsprofConfigParam param = {};
+    param.deviceId = static_cast<uint32_t>(GetDeviceId());
+    param.type = MsprofConfigParamType::DEV_CHANNEL_RESOURCE;
+    param.value = 1;
+    (void) MsprofSetConfig(0, reinterpret_cast<const char *>(&param), sizeof(param));
   }
   GE_CHK_STATUS_RET(ForAndInit(GetDeviceId(), message_client_), "Failed to fork and init");
   heartbeat_listening_ = true;
@@ -67,11 +61,7 @@ Status BuiltinExecutorClient::Initialize() {
 }
 
 void BuiltinExecutorClient::Shutdown() {
-  if (start_by_tsd_) {
-    (void)TsdClient::GetInstance().ShutdownSubprocess(GetDeviceId(), pid_, PNE_ID_NPU);
-  } else {
-    (void)SubprocessManager::GetInstance().ShutdownSubprocess(pid_, kMaxExecutorShutdownWaitTimeInSec);
-  }
+  (void)SubprocessManager::GetInstance().ShutdownSubprocess(pid_, kMaxExecutorShutdownWaitTimeInSec);
 }
 
 Status BuiltinExecutorClient::Finalize() {
@@ -88,7 +78,7 @@ Status BuiltinExecutorClient::Finalize() {
 
 Status BuiltinExecutorClient::ForAndInit(int32_t device_id, std::unique_ptr<ExecutorMessageClient> &message_client) {
   // 1. create message queue
-  int32_t msg_queue_device_id = DeployLocation::IsNpu() ? device_id : 0;
+  int32_t msg_queue_device_id = 0;
   message_client = CreateExecutorMessageClient(msg_queue_device_id);
   GE_CHECK_NOTNULL(message_client);
   const std::string name_suffix = "executor_" + std::to_string(device_id);
@@ -106,11 +96,6 @@ Status BuiltinExecutorClient::ForAndInit(int32_t device_id, std::unique_ptr<Exec
 
   // 3. initialize message client
   const auto &get_stat_func = [this, device_id]() -> Status {
-    if (start_by_tsd_) {
-      ProcStatus stat = ProcStatus::NORMAL;
-      GE_CHK_STATUS_RET_NOLOG(TsdClient::GetInstance().GetProcStatus(device_id, pid_, stat, PNE_ID_NPU));
-      return (stat == ProcStatus::EXITED) ? FAILED : SUCCESS;
-    }
     return (sub_proc_stat_.load() == ProcStatus::EXITED) ? FAILED : SUCCESS;
   };
   GE_CHK_STATUS_RET(message_client->Initialize(pid_, get_stat_func), "Failed to initialize executor process");
@@ -140,19 +125,14 @@ Status BuiltinExecutorClient::DoForkChildProcess(int32_t device_id,
                  std::to_string(rsp_msg_queue_id),
                  std::to_string(device_id)};
   (void) GenerateKvArgs(config.kv_args);
-  if (start_by_tsd_) {
-    PrepareNpuExecutorEnvs(config.envs);
-    GE_CHK_STATUS_RET_NOLOG(TsdClient::GetInstance().ForkSubprocess(device_id, config, pid_));
-  } else {
-    GE_CHK_STATUS_RET_NOLOG(SubprocessManager::GetInstance().ForkSubprocess(config, pid_));
-    // watch subprocess
-    GELOGI("Start to watch subprocess, pid[%d].", static_cast<int32_t>(pid_));
-    std::function<void(const ProcStatus &)> excpt_handle_callback = [this](const ProcStatus &proc_status) {
-      GEEVENT("Executor process status is %d.", static_cast<int32_t>(proc_status));
-      sub_proc_stat_ = proc_status;
-    };
-    SubprocessManager::GetInstance().RegExcptHandleCallback(pid_, excpt_handle_callback);
-  }
+  GE_CHK_STATUS_RET_NOLOG(SubprocessManager::GetInstance().ForkSubprocess(config, pid_));
+  // watch subprocess
+  GELOGI("Start to watch subprocess, pid[%d].", static_cast<int32_t>(pid_));
+  std::function<void(const ProcStatus &)> excpt_handle_callback = [this](const ProcStatus &proc_status) {
+    GEEVENT("Executor process status is %d.", static_cast<int32_t>(proc_status));
+    sub_proc_stat_ = proc_status;
+  };
+  SubprocessManager::GetInstance().RegExcptHandleCallback(pid_, excpt_handle_callback);
   GELOGI("Fork subprocess successfully, engine_type = %s, pid = %d", process_name.c_str(), pid_);
   return SUCCESS;
 }
@@ -295,21 +275,12 @@ ProcStatus BuiltinExecutorClient::GetSubProcStat() {
     return ProcStatus::NORMAL;
   }
 
-  if (start_by_tsd_) {
-    ProcStatus stat = ProcStatus::NORMAL;
-    if (TsdClient::GetInstance().GetProcStatus(GetDeviceId(), pid_, stat, PNE_ID_NPU) != SUCCESS) {
-      GELOGE(FAILED, "Failed to get subprocess status, device_id = %d.", GetDeviceId());
-      return ProcStatus::EXITED;
-    }
-    is_valid_ = is_valid_ ? (stat == ProcStatus::NORMAL) : is_valid_;
-    return stat;
-  }
   is_valid_ = is_valid_ ? (sub_proc_stat_.load() == ProcStatus::NORMAL) : is_valid_;
   return sub_proc_stat_.load();
 }
 
-Status BuiltinExecutorClient::GetPidOwningIoQueues(bool is_dynamic, int32_t &pid) {
-  if ((is_dynamic && DeployLocation::IsNpu()) || is_host_) {
+Status BuiltinExecutorClient::GetPidOwningIoQueues(int32_t &pid) {
+  if (is_host_) {
     GELOGD("Get cpu schedule pid = %d success", pid_);
     pid = pid_;
     return SUCCESS;
@@ -326,7 +297,7 @@ Status BuiltinExecutorClient::GetPidOwningIoQueues(bool is_dynamic, int32_t &pid
   GELOGD("Get cpu schedule pid = %d success.", pid);
 
   // load model on aicpu, need to add group for aicpu
-  if ((GetContext().device_type != static_cast<int32_t>(CPU)) && (!DeployLocation::IsNpu())) {
+  if (GetContext().device_type != static_cast<int32_t>(CPU)) {
     const auto &group_name = MemoryGroupManager::GetInstance().GetRemoteMemGroupName(GetDeviceId());
     GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().RemoteMemGrpAddProc(GetDeviceId(),
                                                                             group_name,
@@ -372,7 +343,7 @@ Status BuiltinExecutorClient::DoGrantQueues(int32_t pid, const std::vector<Deplo
 Status BuiltinExecutorClient::GrantQueues(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc) {
   for (const auto &model : load_model_desc.models()) {
     int32_t pid = 0;
-    GE_CHK_STATUS_RET(GetPidOwningIoQueues(model.is_dynamic(), pid), "Failed to get pid");
+    GE_CHK_STATUS_RET(GetPidOwningIoQueues(pid), "Failed to get pid");
     GE_CHK_STATUS_RET(GrantQueuesForProcess(pid, GetContext().device_type, model.model_queues_attrs()),
                       "Failed to grant queues, pid = %d", pid);
   }
@@ -383,7 +354,7 @@ Status BuiltinExecutorClient::GrantDynamicSchedQueues(
     const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc) {
   for (const auto &model : load_model_desc.models()) {
     int32_t pid = 0;
-    GE_CHK_STATUS_RET(GetPidOwningIoQueues(model.is_dynamic(), pid), "Failed to get pid");
+    GE_CHK_STATUS_RET(GetPidOwningIoQueues(pid), "Failed to get pid");
     for (auto input_queue : model.status_queues().input_queues_attrs()) {
       GELOGI("DynamicSched Grant queues, status input queue id=%u, pid=%d", input_queue.queue_id(), pid);
     }
@@ -399,7 +370,7 @@ Status BuiltinExecutorClient::GrantDynamicSchedQueues(
 Status BuiltinExecutorClient::GenerateKvArgs(std::map<std::string, std::string> &kv_args) {
   const auto &context = GetContext();
   kv_args[kArgsKeyBaseDir] = context.base_dir;
-  int32_t msg_queue_device_id = DeployLocation::IsNpu() ? GetDeviceId() : 0;
+  int32_t msg_queue_device_id = 0;
   kv_args[kArgsKeyMsgQueueDeviceId] = std::to_string(msg_queue_device_id);
   const auto &mode_it = context.options.find(OPTION_EXEC_PROFILING_MODE);
   if (mode_it != context.options.cend()) {

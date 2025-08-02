@@ -15,8 +15,6 @@
 #include "daemon/daemon_service.h"
 #include "common/config/configurations.h"
 #include "common/data_flow/queue/heterogeneous_exchange_service.h"
-#include "deploy/deployer/deployer_model_memory_validator.h"
-#include "common/utils/deploy_location.h"
 #include "macro_utils/dt_public_unscope.h"
 
 #include "depends/mmpa/src/mmpa_stub.h"
@@ -192,8 +190,6 @@ TEST_F(DaemonServiceUnittest, TestProcessInitRequest) {
   deployer::DeployerRequest request;
   deployer::DeployerResponse response;
   deployer::InitRequest init_request_;
-  std::string token = "xxxxxxx";
-  init_request_.set_token(token);
   *request.mutable_init_request() = init_request_;
   daemon_service.ProcessInitRequest("xxx:127.0.0.1:8080", request, response);
   ASSERT_EQ(response.error_code(), SUCCESS);
@@ -231,8 +227,6 @@ TEST_F(DaemonServiceUnittest, TestHeartbeatRequest) {
   deployer::DeployerRequest request;
   deployer::DeployerResponse response;
   deployer::InitRequest init_request_;
-  std::string token = "xxxxxxx";
-  init_request_.set_token(token);
   request.set_client_id(0);
   *request.mutable_init_request() = init_request_;
   daemon_service.ProcessInitRequest("xxx:127.0.0.1:8080", request, response);
@@ -258,8 +252,6 @@ TEST_F(DaemonServiceUnittest, TestInitAndDisconnectRequest) {
   deployer::DeployerRequest request;
   deployer::DeployerResponse response;
   deployer::InitRequest init_request_;
-  std::string token = "xxxxxxx";
-  init_request_.set_token(token);
   *request.mutable_init_request() = init_request_;
   daemon_service.ProcessInitRequest("xxx:127.0.0.1:8080", request, response);
   request.set_client_id(0);
@@ -291,62 +283,9 @@ TEST_F(DaemonServiceUnittest, TestProcessInitRequestVerifyToolSuccess) {
   deployer::DeployerRequest request;
   deployer::DeployerResponse response;
   deployer::InitRequest init_request_;
-  std::string token = "xxxxxxx";
-  init_request_.set_token(token);
   *request.mutable_init_request() = init_request_;
   daemon_service.ProcessInitRequest("xxx:127.0.0.1:8080", request, response);
   ASSERT_EQ(response.error_code(), SUCCESS);
-}
-
-TEST_F(DaemonServiceUnittest, TestCheckModelMemSize) {
-  SubprocessManager::GetInstance().executable_paths_["deployer_daemon"] = "deployer_daemon";
-  auto is_npu = DeployLocation::IsNpu();
-  DeployLocation::is_npu_ = true;
-  DaemonService daemon_service;
-  EXPECT_EQ(daemon_service.Initialize(), SUCCESS);
-  auto client = std::make_unique<MockDeployerDaemonClient>(1);
-  std::map<std::string, std::string> deployer_envs = {};
-  ASSERT_EQ(client->Initialize(deployer_envs), SUCCESS);
-  daemon_service.client_manager_->clients_[1] = std::move(client);
-  DeployerModelMemoryValidator::GetInstance().model_mem_size_[1].insert({0, std::pair<uint32_t, uint32_t>(0, 0)});
-  deployer::DeployerRequest request;
-  request.set_client_id(1);
-  request.set_type(deployer::kUpdateDeployPlan);
-
-  auto pre_deploy_req = request.mutable_update_deploy_plan_request();
-  pre_deploy_req->set_root_model_id(0);
-  auto submodel_desc = pre_deploy_req->add_submodel_descs();
-  submodel_desc->set_model_size(128);
-  submodel_desc->set_model_name("any-model");
-  submodel_desc->add_input_queue_indices(1);
-  submodel_desc->add_output_queue_indices(2);
-  submodel_desc->set_engine_name(PNE_ID_NPU);
-  pre_deploy_req->mutable_model_mem_size()->set_shared_mem_size(0);
-  pre_deploy_req->mutable_model_mem_size()->set_std_mem_size(0);
-  deployer::DeployerResponse response;
-  daemon_service.Process("xxx:127.0.0.1:8080", request, response);
-  ASSERT_EQ(response.error_code(), SUCCESS);
-
-  pre_deploy_req->mutable_model_mem_size()->set_shared_mem_size(1);
-  response.Clear();
-  daemon_service.Process("xxx:127.0.0.1:8080", request, response);
-  ASSERT_NE(response.error_code(), SUCCESS);
-
-  DeployerModelMemoryValidator::GetInstance().model_mem_size_.clear();
-  DeployerModelMemoryValidator::GetInstance().model_mem_size_[1].insert({0, std::pair<uint32_t, uint32_t>(100, 0)});
-  pre_deploy_req->mutable_model_mem_size()->set_std_mem_size(9000);
-  response.Clear();
-  daemon_service.Process("xxx:127.0.0.1:8080", request, response);
-  ASSERT_NE(response.error_code(), SUCCESS);
-
-  daemon_service.Finalize();
-  DeployerModelMemoryValidator::GetInstance().model_mem_size_.clear();
-  DeployLocation::is_npu_ = is_npu;
-}
-
-TEST_F(DaemonServiceUnittest, VerifyToolExecute_test) {
-  ge::DaemonService daemon_service;
-  ASSERT_EQ(daemon_service.VerifyToolExecute("abcd"), SUCCESS);
 }
 } // namespace ge
 
