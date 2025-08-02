@@ -21,6 +21,7 @@
 #include "stub/gert_runtime_stub.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "session/session_manager.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 extern ge::SessionManager *GetSessionManager();
 
@@ -280,7 +281,9 @@ private:
       return FAILED;
     }
     FlowModelPtr flow_model = graph_node->GetFlowModel();
-    const auto ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+    const auto ge_graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+    GE_CHECK_NOTNULL(ge_graph_model);
+    const auto ge_root_model = ge_graph_model->GetGeRootModel();
     GE_CHECK_NOTNULL(ge_root_model);
 
     const auto &root_graph = ge_root_model->GetRootGraph();

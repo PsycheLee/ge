@@ -4079,6 +4079,100 @@ TEST_F(UtestKernelTaskInfo, mix_ifa_with_args_format_graph_load_and_success) {
   free((void*)args[0].dev_addr);
 }
 
+TEST_F(UtestKernelTaskInfo, init_mc2_cust_aicpu_with_tilefwk_hiddeninput_success) {
+  auto tilefwk_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
+    addrs.push_back(reinterpret_cast<void *>(0xf1));
+    addrs.push_back(reinterpret_cast<void *>(0xf2));
+    return ge::GRAPH_SUCCESS;
+  };
+
+  REG_HIDDEN_INPUTS_FUNC(HiddenInputsType::TILEFWK, tilefwk_hidden_funcs);
+
+  DavinciModel model(0, nullptr);
+  model.runtime_param_.mem_size = 10000UL;
+  std::vector<uint8_t> memory_holder(model.runtime_param_.mem_size);
+  model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(memory_holder.data());
+  MemAllocation fm_mem_allocation = {0, static_cast<uint64_t>(model.runtime_param_.mem_base),
+                                     model.runtime_param_.mem_size, ge::MemAllocation::Type::FEATURE_MAP, 0U};
+  model.logical_mem_allocations_.emplace_back(fm_mem_allocation);
+
+  const auto op_desc = CreateOpDesc("mc2", "MatmulAllGather", 3, 2);
+  EXPECT_NE(op_desc, nullptr);
+  model.op_list_[op_desc->GetId()] = op_desc;
+  const auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(op_desc));
+  model.operator_list_[op_desc->GetId()] = operator_info;
+  // ir_def
+  op_desc->MutableAllInputName() = {{"x1", 0}, {"bias", 1}};
+  op_desc->MutableAllOutputName() = {{"y", 0}, {"gather_out", 1}};
+  op_desc->AppendIrInput("x1", IrInputType::kIrInputRequired);
+  op_desc->AppendIrInput("x2", IrInputType::kIrInputOptional);
+  op_desc->AppendIrInput("bias", IrInputType::kIrInputRequired);
+  op_desc->AppendIrOutput("y", IrOutputType::kIrOutputRequired);
+  op_desc->AppendIrOutput("gather_out", IrOutputType::kIrOutputRequired);
+
+  op_desc->MutableInputDesc(1) = nullptr;
+  AttrUtils::SetInt(op_desc, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+  AttrUtils::SetInt(op_desc, RECV_ATTR_NOTIFY_ID, 0);
+
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  // add aicpu task
+  op_desc->SetInputOffset({1000, 3000});
+  op_desc->SetOutputOffset({5000, 6000});
+  op_desc->SetWorkspace({7000});
+  op_desc->SetWorkspaceBytes({512});
+  // tiling_data
+  auto run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0);
+  run_info->AddTilingData("hahahaha");
+  op_desc->SetExtAttr(ATTR_NAME_OP_RUN_INFO, run_info);
+
+  auto &aicpu_task = *model_task_def->add_task();
+  aicpu_task.set_type(RT_MODEL_TASK_KERNEL);
+  auto aicpu_kernel = aicpu_task.mutable_kernel();
+  domi::KernelContext &aicpu_context = *aicpu_kernel->mutable_context();
+  aicpu_context.set_kernel_type(static_cast<int32_t>(ccKernelType::AI_CPU_KFC));
+  aicpu_context.set_op_id(op_desc->GetId());
+  aicpu_context.set_op_index(op_desc->GetId());
+  aicpu_context.set_args_format("{#123}{i0}{i1}{}{o0}{o1}{hi.tilefwk0*}{hi.tilefwk1*}{ws*}{overflow_addr}{ws0}{t}");
+  aicpu_context.set_args_count(12);
+  aicpu_kernel->set_so_name("libmc2_aicpu.so");
+  aicpu_kernel->set_kernel_name("mc2_aicpu");
+  size_t aicpu_args_size = 128UL;
+  const std::vector<uint8_t> args_info(aicpu_args_size, 0);
+  aicpu_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
+  aicpu_kernel->set_args_size(aicpu_args_size);
+
+  // aicpu kernel
+  std::vector<char> kernel_bin(128, '0');
+  const auto aicpu_bin = MakeShared<OpKernelBin>(op_desc->GetName(), std::move(kernel_bin));
+  model.ge_model_ = MakeShared<GeModel>();
+  model.ge_model_->cust_aicpu_kernal_store_.AddKernel(aicpu_bin);
+
+  rtStream_t stream1 = nullptr;
+  model.reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream1, 0, 0, 0);
+  rtStream_t stream2 = nullptr;
+  model.reusable_stream_allocator_->GetOrCreateRtStream(stream2, 0, 0, 0);
+  model.stream_list_ = {stream1, stream2};
+
+  rtNotify_t rt_notify = nullptr;
+  rtNotifyCreate(0, &rt_notify);
+  model.notify_list_ = {rt_notify};
+
+  KernelTaskInfo kernel_task_info;
+  TaskRunParam task_run_param = {};
+  EXPECT_EQ(kernel_task_info.ParseTaskRunParam(aicpu_task, &model, task_run_param), SUCCESS);
+  PisToArgs args;
+  uint8_t device_args[1024];
+  args[0].dev_addr = reinterpret_cast<uint64_t>(device_args);
+  uint8_t host_data[2048] = {0};
+  args[0].len = 2048;
+  args[0].host_addr = host_data;
+  const PisToPersistentWorkspace persistant_workspace = {};
+  IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
+                        std::move(task_run_param.parsed_workspace_addrs)};
+  EXPECT_EQ(kernel_task_info.Init(aicpu_task, &model, args, persistant_workspace, iow_addrs), SUCCESS);
+}
+
 TEST_F(UtestKernelTaskInfo, tiling_sink_success) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();

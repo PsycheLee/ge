@@ -130,6 +130,7 @@
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 namespace {
@@ -4031,15 +4032,13 @@ Status GraphManager::CreateGraphNode(const uint32_t graph_id,
   return SUCCESS;
 }
 
-Status GraphManager::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &model) {
+Status GraphManager::BuildGraph(ComputeGraphPtr &compute_graph, GeRootModelPtr &ge_root_model) {
   GE_CHECK_NOTNULL(compute_graph);
   GraphNodePtr graph_node = nullptr;
   Status ret = GetGraphNode(compute_graph->GetGraphID(), graph_node);
   if (ret != SUCCESS) {
     return ret;
   }
-
-  GeRootModelPtr ge_root_model = nullptr;
 
   /// 1. BUILD_MODE_TUNING with BUILD_STEP_BEFORE_UB_MATCH no need PreRunAfterOptimizeSubGraph;
   /// 2. BUILD_MODE_TUNING with BUILD_STEP_AFTER_BUILDER no need PreRunAfterOptimizeSubGraph.
@@ -4053,7 +4052,6 @@ Status GraphManager::BuildGraph(ComputeGraphPtr &compute_graph, PneModelPtr &mod
          compute_graph->GetGraphID(), GetBuildMode(graph_node).c_str(), build_step.c_str());
   if (run_after_optimize_subgraph) {
     ret = PreRunAfterOptimizeSubGraph(graph_node, compute_graph, ge_root_model, compute_graph->GetSessionID());
-    model = ge_root_model;
   }
   return ret;
 }
@@ -4128,7 +4126,9 @@ Status GraphManager::GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> 
       if (pne_model_pair.second->GetModelType() != PNE_ID_NPU) {
         continue;
       }
-      const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(pne_model_pair.second);
+      const auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model_pair.second);
+      GE_CHECK_NOTNULL(graph_model);
+      const auto ge_root_model = graph_model->GetGeRootModel();
       GE_CHECK_NOTNULL(ge_root_model);
       for (const auto &name_to_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
         const auto &ge_model = name_to_model.second;
@@ -4313,7 +4313,9 @@ Status GraphManager::CheckFixFeatureMemoryBaseHasBeenSet(const GraphNodePtr grap
   const auto &flow_model = graph_node->GetFlowModel();
   GE_ASSERT_NOTNULL(flow_model);
   GE_ASSERT(!flow_model->GetSubmodels().empty());
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(graph_model);
+  const auto &ge_root_model = graph_model->GetGeRootModel();
   GE_ASSERT_NOTNULL(ge_root_model);
 
   const auto fixed_feature_mem = ge_root_model->GetFixedFeatureMemory();
@@ -4433,7 +4435,9 @@ Status GraphManager::SetFixedFeatureMemoryBase(uint32_t graph_id, MemoryType typ
   const auto &flow_model = graph_node->GetFlowModel();
   GE_ASSERT_NOTNULL(flow_model);
   GE_ASSERT(!flow_model->GetSubmodels().empty());
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+  const auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(graph_model);
+  const auto &ge_root_model = graph_model->GetGeRootModel();
   GE_ASSERT_NOTNULL(ge_root_model);
 
   FixedFeatureMemory fixed_feature_mem{rt_mem_type, const_cast<void *>(memory), size, true, false, false, 0U, nullptr};
@@ -4724,8 +4728,10 @@ Status GraphManager::GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSum
   const auto &flow_model = graph_node->GetFlowModel();
   GE_ASSERT_NOTNULL(flow_model);
   GE_ASSERT(!flow_model->GetSubmodels().empty());
-   
-  const auto &ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model->GetSubmodels().begin()->second);
+
+  const auto graph_model = std::dynamic_pointer_cast<GraphModel>(flow_model->GetSubmodels().begin()->second);
+  GE_CHECK_NOTNULL(graph_model);
+  const auto &ge_root_model = graph_model->GetGeRootModel();
   GE_ASSERT_NOTNULL(ge_root_model);
   GE_ASSERT(!ge_root_model->GetSubgraphInstanceNameToModel().empty());
   const auto &ge_model = ge_root_model->GetSubgraphInstanceNameToModel().begin()->second;

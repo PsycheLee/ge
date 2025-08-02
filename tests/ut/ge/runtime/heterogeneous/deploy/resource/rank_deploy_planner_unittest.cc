@@ -17,6 +17,7 @@
 
 #include "graph/ge_local_context.h"
 #include "common/env_path.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
 
 using namespace std;
 
@@ -162,10 +163,8 @@ TEST_F(RankDeployPlannerTest, SetHcomClusterInfo) {
   flow_model->AddSubModel(submodel_1);
 
   DeployPlan deploy_plan;
-  deploy_plan.MutableSubmodels()["submodel"].model = MakeShared<GeRootModel>();
-  deploy_plan.MutableSubmodels()["submodel"].model->SetModelName("submodel");
-  deploy_plan.MutableSubmodels()["submodel_1"].model = MakeShared<GeRootModel>();
-  deploy_plan.MutableSubmodels()["submodel_1"].model->SetModelName("submodel_1");
+  deploy_plan.MutableSubmodels()["submodel"].model = FlowModelHelper::ToPneModel(submodel);
+  deploy_plan.MutableSubmodels()["submodel_1"].model = FlowModelHelper::ToPneModel(submodel_1);
   RankDeployPlanner().SetHcomClusterInfo(*flow_model, deploy_plan);
   EXPECT_EQ(deploy_plan.GetCommGroups("hcom_desc_0").size(), 3);
   EXPECT_EQ(deploy_plan.GetCommGroups("hcom_desc_1").size(), 0);

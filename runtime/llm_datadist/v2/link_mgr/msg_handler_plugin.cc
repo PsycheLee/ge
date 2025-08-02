@@ -41,7 +41,7 @@ ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32
     }
   }
   if (ret != ge::SUCCESS) {
-    GELOGE(ge::LLM_LINK_FAILED, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
+    GELOGE(ge::FAILED, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
            ip.c_str(), port, strerror(err_no), err_no);
   }
   return ret;
@@ -53,12 +53,12 @@ ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd
          addr->ai_family, addr->ai_socktype, addr->ai_protocol);
   GE_DISMISSABLE_GUARD(record_err, ([&err_no]() { err_no = errno; }));
   conn_fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, ge::LLM_LINK_FAILED,
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, ge::FAILED,
                                  "Failed to create socket, error msg:%s, errno:%d", strerror(errno), errno);
 
   GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
   auto socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::LLM_LINK_FAILED,
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
                                  "Failed to setsockopt(SO_REUSEADDR), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   constexpr int32_t kTimeInSec = 1000;
@@ -66,11 +66,11 @@ ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd
   socket_timeout.tv_sec = timeout / kTimeInSec;
   socket_timeout.tv_usec = (timeout % kTimeInSec) * kTimeInSec;
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO,  &socket_timeout, sizeof(socket_timeout));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::LLM_LINK_FAILED,
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
                                  "Failed to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   socket_ret = connect(conn_fd, addr->ai_addr, addr->ai_addrlen);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::LLM_LINK_FAILED,
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
                                  "Failed to socket connect, socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   GE_DISMISS_GUARD(close_fd);

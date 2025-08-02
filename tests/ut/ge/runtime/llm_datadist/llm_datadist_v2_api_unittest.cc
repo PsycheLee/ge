@@ -259,6 +259,46 @@ TEST_F(LlmDataDistUTest, TestLocalCommResA3) {
   llm_datadist_d.Finalize();
 }
 
+TEST_F(LlmDataDistUTest, TestLocalCommResA3LinkFailed) {
+  LlmDataDist llm_datadist_d(2U, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "super_device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "super_pod_list": [
+      {
+          "super_pod_id": "0",
+          "server_list": [
+          {"server_id": "127.0.0.1"}]
+      }],
+      "status": "completed",
+      "version": "1.2"
+    }
+    )";
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  // link
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  // p is not listen
+  EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::LLM_LINK_FAILED);
+  llm_datadist_d.Finalize();
+}
+
 TEST_F(LlmDataDistUTest, TestLocalCommResInvalidJson) {
   LlmDataDist llm_datadist_p(1U, LlmRole::kPrompt);
   std::map<AscendString, AscendString> options_p;
@@ -557,5 +597,17 @@ TEST_F(LlmDataDistUTest, CopyCacheNotSupported) {
   EXPECT_EQ(llm_datadist.CopyKvCache(src_cache, dst_cache, 0, 1), ge::UNSUPPORTED);
   EXPECT_EQ(llm_datadist.CopyKvBlocks(src_cache, dst_cache, {0}, {{0}}), ge::UNSUPPORTED);
   llm_datadist.Finalize();
+}
+
+ge::Status LlmDataDistUTestV2TestChkAclRt(int32_t ret) {
+  LLM_CHK_ACL_RET(ret);
+  return ge::SUCCESS;
+}
+
+TEST_F(LlmDataDistUTest, TestChkAclRt) {
+  int32_t test_ret = static_cast<int32_t>(ACL_ERROR_RT_STREAM_SYNC_TIMEOUT);
+  EXPECT_EQ(LlmDataDistUTestV2TestChkAclRt(test_ret), ge::LLM_TIMEOUT);
+  test_ret = 0;
+  EXPECT_EQ(LlmDataDistUTestV2TestChkAclRt(test_ret), ge::SUCCESS);
 }
 }  // namespace llm_datadist

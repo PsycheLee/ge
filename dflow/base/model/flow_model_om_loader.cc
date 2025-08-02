@@ -26,6 +26,7 @@
 #include "proto/flow_model.pb.h"
 #include "debug/ge_attr_define.h"
 #include "graph/utils/file_utils.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 namespace {
@@ -89,21 +90,21 @@ Status ParseGeRootModel(const flow_model::proto::SubmodelDef &flow_submodel_def,
   GE_CHK_STATUS_RET(ret, "load ge root model failed, model_name=%s, model_type=%s.",
                     flow_submodel_def.model_name().c_str(), flow_submodel_def.model_type().c_str());
   const auto ge_root_model = model_helper.GetGeRootModel();
+  pne_model = MakeShared<ge::GraphModel>(ge_root_model);
   if (flow_submodel_def.has_deploy_info()) {
     const auto &deploy_info = flow_submodel_def.deploy_info();
-    GE_CHK_STATUS_RET(ge_root_model->SetLogicDeviceId(deploy_info.logic_device_id()),
+    GE_CHK_STATUS_RET(pne_model->SetLogicDeviceId(deploy_info.logic_device_id()),
                       "set ge root model logic device id failed, model name=%s, logic_device_id=%s",
                       flow_submodel_def.model_name().c_str(), deploy_info.logic_device_id().c_str());
   }
   if (flow_submodel_def.has_redundant_deploy_info()) {
     const auto &redundant_deploy_info = flow_submodel_def.redundant_deploy_info();
-    GE_CHK_STATUS_RET(ge_root_model->SetRedundantLogicDeviceId(redundant_deploy_info.redundant_logic_device_id()),
+    GE_CHK_STATUS_RET(pne_model->SetRedundantLogicDeviceId(redundant_deploy_info.redundant_logic_device_id()),
                       "set ge root model redundant logic device id failed, model name=%s, " \
                       "redundant_logic_device_id=%s", flow_submodel_def.model_name().c_str(),
                       redundant_deploy_info.redundant_logic_device_id().c_str());
   }
 
-  pne_model = ge_root_model;
   GELOGD("load ge root model success, model name=%s.", flow_submodel_def.model_name().c_str());
   return SUCCESS;
 }
@@ -654,8 +655,11 @@ Status FlowModelOmLoader::AssignConstantVarMem(const FlowModelPtr &flow_model, c
 Status FlowModelOmLoader::UpdateModelTaskAddr(const PneModelPtr &pne_model, const uint64_t session_id,
                                               const std::map<int64_t, int64_t> &logical_addr_mapping,
                                               std::set<ComputeGraph *> &refreshed_graphs) {
-  auto *const ge_root_model = dynamic_cast<GeRootModel *>(pne_model.get());
-  GE_ASSERT_NOTNULL(ge_root_model, "submodel [%s] is not a GeRootModel, graph name = %s",
+  auto *graph_model = dynamic_cast<GraphModel *>(pne_model.get());
+  GE_ASSERT_NOTNULL(graph_model, "submodel [%s] is not a GraphModel, graph name = %s",
+                    pne_model->GetModelName().c_str(), pne_model->GetRootGraph()->GetName().c_str());
+  auto ge_root_model = graph_model->GetGeRootModel();
+  GE_ASSERT_NOTNULL(ge_root_model, "submodel [%s] ge root model is null, graph name = %s",
                     pne_model->GetModelName().c_str(), pne_model->GetRootGraph()->GetName().c_str());
   for (auto &name_and_model : ge_root_model->GetSubgraphInstanceNameToModel()) {
     const auto &ge_model = name_and_model.second;

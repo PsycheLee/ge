@@ -143,28 +143,6 @@ TEST_F(UtestGeRootModel, CheckSoInSuccsessRetFalse) {
   EXPECT_EQ(root_model->CheckAndSetNeedSoInOM(), false);
 }
 
-TEST_F(UtestGeRootModel, SetLogicDeviceId_has_root_graph_model) {
-  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
-  auto root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
-  auto ge_model = std::make_shared<GeModel>();
-  root_model->SetSubgraphInstanceNameToModel(root_graph->GetName(), ge_model);
-  auto ret = root_model->SetLogicDeviceId("0:0:1");
-  EXPECT_EQ(ret, SUCCESS);
-  auto logic_device_id = root_model->GetLogicDeviceId();
-  EXPECT_EQ(logic_device_id, "0:0:1");
-}
-
-TEST_F(UtestGeRootModel, SetLogicDeviceId_without_root_graph_model) {
-  auto root_graph = std::make_shared<ComputeGraph>("root-graph");
-  auto root_model = std::make_shared<GeRootModel>();
-  EXPECT_EQ(root_model->Initialize(root_graph), SUCCESS);
-  auto ret = root_model->SetLogicDeviceId("0:1:1");
-  EXPECT_EQ(ret, SUCCESS);
-  auto logic_device_id = root_model->GetLogicDeviceId();
-  EXPECT_EQ(logic_device_id, "0:1:1");
-}
-
 TEST_F(UtestGeRootModel, IsNeedMallocFixedFeatureMemByType_ReturnTrue_IfNotSetFixedMem) {
   GeRootModel ge_root_model;
   EXPECT_TRUE(ge_root_model.IsNeedMallocFixedFeatureMemByType(RT_MEMORY_HBM));

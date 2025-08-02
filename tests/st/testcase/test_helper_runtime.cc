@@ -104,6 +104,8 @@
 #include "common/env_path.h"
 #include "inc/common/util/sanitizer_options.h"
 #include "dflow/flow_graph/data_flow_attr_define.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 using namespace std;
 using namespace ::testing;
@@ -5354,8 +5356,9 @@ TEST_F(STEST_helper_runtime, TestDeployWithData) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -5423,8 +5426,9 @@ TEST_F(STEST_helper_runtime, TestDeployWithRefData) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -5491,8 +5495,9 @@ TEST_F(STEST_helper_runtime, TestDeployWithRefData_Device) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -5556,11 +5561,10 @@ TEST_F(STEST_helper_runtime, TestDeployWithRefData_Device) {
   unsetenv("GE_PROFILING_TO_STD_OUT");
 }
 
-class MockGeRootModel : public GeRootModel {
+class MockGraphModel : public GraphModel {
  public:
-  explicit MockGeRootModel(const ComputeGraphPtr &root_graph) : GeRootModel() {
-            Initialize(root_graph);
-        };
+  explicit MockGraphModel(const GeRootModelPtr &root_model) : GraphModel(root_model){};
+
  protected:
   Status SerializeModel(ModelBufferData &model_buff) override {
     model_buff.length = 0;
@@ -5626,10 +5630,12 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServerWithSharedContent) {
   EXPECT_EQ(VarManager::Instance(0)->AssignVarMem("test_file_const", nullptr, tensor_desc, RT_MEMORY_HBM), SUCCESS);
 
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
-  ge_root_model->SetLogicDeviceId("0:0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -5685,13 +5691,15 @@ TEST_F(STEST_helper_runtime, TestDeployWithFlowOnServer) {
   AttrUtils::SetInt(graph, "_inputs_align_timeout", 30 * 1000);
   AttrUtils::SetBool(graph, "_inputs_align_dropout", true);
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -5799,8 +5807,7 @@ TEST_F(STEST_helper_runtime, TestParallelSubmodelsDeployWithData) {
   std::unique_ptr<ModelRelation> model_relation;
   graph->TopologicalSorting();
   ModelRelationBuilder().BuildFromRootGraph(*graph, model_relation);
-  ge_root_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
-  flow_model->SetModelRelation(ge_root_model->GetModelRelation());
+  flow_model->SetModelRelation(std::shared_ptr<ModelRelation>(model_relation.release()));
 
   DeployResult deploy_result;
   ASSERT_EQ(MasterModelDeployer().DeployModel(flow_model, {}, {}, deploy_result), SUCCESS);
@@ -5992,7 +5999,8 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   }
 
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -6008,9 +6016,11 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   auto ge_sub_model2 = MakeShared<GeModel>();
   ge_sub_model2->SetGraph(graph2);
 
-  auto submodel_1 = make_shared<MockGeRootModel>(graph2);
+  const auto submodel_1 = MakeShared<GeRootModel>();
+  submodel_1->Initialize(graph2);
   submodel_1->SetModelName("subgraph-1");
   submodel_1->SetSubgraphInstanceNameToModel(graph2->GetName(), ge_sub_model2);
+  auto graph_submodel_1 = MakeShared<MockGraphModel>(submodel_1);
 
   DEF_GRAPH(g3, "subgraph-2") {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add1", add1)->EDGE(0, 0)->NODE("add2", add2));
@@ -6021,13 +6031,15 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   auto graph3 = ToComputeGraph(g3);
   auto ge_sub_model3 = MakeShared<GeModel>();
   ge_sub_model3->SetGraph(graph3);
-  auto submodel_2 = make_shared<MockGeRootModel>(graph3);
+  const auto submodel_2 = MakeShared<GeRootModel>();
+  submodel_2->Initialize(graph3);
   submodel_2->SetModelName("subgraph-2");
   submodel_2->SetSubgraphInstanceNameToModel(graph2->GetName(), ge_sub_model3);
+  auto graph_submodel_2 = MakeShared<MockGraphModel>(submodel_2);
   flow_model->GetRootGraph()->AddSubGraph(graph2);
   flow_model->GetRootGraph()->AddSubGraph(graph3);
-  flow_model->AddSubModel(submodel_1);
-  flow_model->AddSubModel(submodel_2);
+  flow_model->AddSubModel(graph_submodel_1);
+  flow_model->AddSubModel(graph_submodel_2);
 
   EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
   std::unique_ptr<ModelRelation> model_relation;
@@ -6104,8 +6116,9 @@ TEST_F(STEST_helper_runtime, DeployFlowModelWithHcomClusterDesc) {
         .BuildGeRootModel();
     submodel_1->SetModelName(submodel_name);
     submodel_1->SetRootGraph(std::make_shared<ComputeGraph>(submodel_name));
-    submodel_1->SetLogicDeviceId("0:0:0:0");
-    flow_model->AddSubModel(submodel_1, PNE_ID_NPU);
+    auto graph_model_1 = FlowModelHelper::ToPneModel(submodel_1);
+    graph_model_1->SetLogicDeviceId("0:0:0:0");
+    flow_model->AddSubModel(graph_model_1, PNE_ID_NPU);
     flow_model->SetRootGraph(MakeShared<ComputeGraph>("test"));
     std::map<std::string, HcomClusterDesc> hcom_cluster_descs;
     hcom_cluster_descs[hcom_cluster_desc.name] = hcom_cluster_desc;
@@ -6217,7 +6230,7 @@ TEST_F(STEST_helper_runtime, DoLoadModelWithQ_Success_LoadWithEventOnHost) {
     EventHandler handler;
     EXPECT_EQ(handler.Initialize(), SUCCESS);
     handler.context_ = MakeUnique<MockExecutorContext>(kLoadSyncEventModel);
-    handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+    handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
     ASSERT_FALSE(handler.context_.get() == nullptr);
     auto ret = handler.BatchLoadModels(request);
     EXPECT_EQ(ret, SUCCESS);
@@ -6352,7 +6365,8 @@ TEST_F(STEST_helper_runtime, TestWithExternalFlow) {
       .BuildGeRootModel();
   submodel_1->SetModelName("submodel-1");
   submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("graph_1"));
-  submodel_1->SetLogicDeviceId("0:0:0:0");
+  auto graph_submodel_1 = FlowModelHelper::ToPneModel(submodel_1);
+  graph_submodel_1->SetLogicDeviceId("0:0:0:0");
 
   auto model_relation_ptr = std::make_shared<ModelRelation>();
   ASSERT_TRUE(model_relation_ptr != nullptr);
@@ -6376,7 +6390,7 @@ TEST_F(STEST_helper_runtime, TestWithExternalFlow) {
 
   auto flow_model = std::make_shared<FlowModel>();
   ASSERT_TRUE(flow_model != nullptr);
-  flow_model->AddSubModel(submodel_1, PNE_ID_NPU);
+  flow_model->AddSubModel(graph_submodel_1, PNE_ID_NPU);
   flow_model->SetModelRelation(model_relation_ptr);
   flow_model->SetRootGraph(MakeShared<ComputeGraph>("test"));
 
@@ -6480,7 +6494,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Success) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -6585,7 +6599,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_Execute_Without_Max_attr_Succ
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -6689,7 +6703,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_with_retcode) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -6795,7 +6809,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_null_data_flag) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -6917,7 +6931,7 @@ TEST_F(STEST_helper_runtime, TestDynamicModel_WithInputAlign_Execute_Success) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -6993,7 +7007,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModel_WithInputAlign_Execute_Succes
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -7099,7 +7113,7 @@ TEST_F(STEST_helper_runtime, TestProxyDynamicModelWithDummy_Execute_Success) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   auto ret = handler.BatchLoadModels(request);
   EXPECT_EQ(ret, SUCCESS);
@@ -7431,7 +7445,8 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedWithExternalFlow) {
       .BuildGeRootModel();
   submodel_1->SetModelName("submodel-1");
   submodel_1->SetRootGraph(std::make_shared<ComputeGraph>("graph_1"));
-  submodel_1->SetLogicDeviceId("0:0:0:0");
+  auto graph_submodel_1 = FlowModelHelper::ToPneModel(submodel_1);
+  graph_submodel_1->SetLogicDeviceId("0:0:0:0");
 
   auto model_relation_ptr = std::make_shared<ModelRelation>();
   ASSERT_TRUE(model_relation_ptr != nullptr);
@@ -7455,7 +7470,7 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedWithExternalFlow) {
 
   auto flow_model = std::make_shared<FlowModel>();
   ASSERT_TRUE(flow_model != nullptr);
-  flow_model->AddSubModel(submodel_1, PNE_ID_NPU);
+  flow_model->AddSubModel(graph_submodel_1, PNE_ID_NPU);
   flow_model->SetModelRelation(model_relation_ptr);
   flow_model->SetRootGraph(MakeShared<ComputeGraph>("test"));
   (void)AttrUtils::SetBool(flow_model->GetRootGraph(), "dynamic_schedule_enable", true);
@@ -7512,13 +7527,15 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedDeployWithFlowOnServer) {
 
   auto graph = ToComputeGraph(g1);
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -7588,13 +7605,15 @@ TEST_F(STEST_helper_runtime, TestRedeployWithMulModelInstanceOnServer) {
 
   auto graph = ToComputeGraph(g1);
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -7680,13 +7699,15 @@ TEST_F(STEST_helper_runtime, TestRedeployWithProcessAbnormal) {
 
   auto graph = ToComputeGraph(g1);
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -7778,13 +7799,15 @@ TEST_F(STEST_helper_runtime, TestRedeployWithOneModelInstanceOnServer) {
 
   auto graph = ToComputeGraph(g1);
   auto flow_model = MakeShared<FlowModel>(graph);
-  const auto ge_root_model = MakeShared<MockGeRootModel>(graph);
+  const auto ge_root_model = MakeShared<GeRootModel>();
+  ge_root_model->Initialize(graph);
   ge_root_model->SetModelName("g1");
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:1");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = MakeShared<MockGraphModel>(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:1");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -7938,8 +7961,9 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -8067,8 +8091,9 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexByCache) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -8202,7 +8227,7 @@ TEST_F(STEST_helper_runtime, TestHostCpuEngineModel_Execute_Success) {
   EventHandler handler;
   EXPECT_EQ(handler.Initialize(), SUCCESS);
   handler.context_ = MakeUnique<MockExecutorContext>();
-  handler.context_->LocalContext().AddLocalModel(0, 0, root_model);
+  handler.context_->LocalContext().AddLocalModel(0, 0, FlowModelHelper::ToPneModel(root_model));
   ASSERT_FALSE(handler.context_.get() == nullptr);
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   auto ret = handler.BatchLoadModels(request);
@@ -8310,8 +8335,9 @@ TEST_F(STEST_helper_runtime, UpdateAbnormalInstanceInTrimmingModel) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -8360,8 +8386,9 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_one_device) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;
@@ -8437,8 +8464,9 @@ TEST_F(STEST_helper_runtime, ClearModelExceptionData_mul_device) {
   auto ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
   ge_root_model->SetSubgraphInstanceNameToModel(graph->GetName(), ge_model);
-  ge_root_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
-  flow_model->AddSubModel(ge_root_model);
+  auto graph_model = FlowModelHelper::ToPneModel(ge_root_model);
+  graph_model->SetLogicDeviceId("0:0:0:0,0:0:1:0");
+  flow_model->AddSubModel(graph_model);
 
   std::map<std::string, uint32_t> model_name_to_rank_id;
   model_name_to_rank_id["g1"] = 0U;

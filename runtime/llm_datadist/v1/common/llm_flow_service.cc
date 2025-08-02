@@ -124,7 +124,7 @@ ge::Status LlmWorker::FeedInputData(const FlowFuncDef &flow_func_def, const std:
  data_flow_info.SetTransactionId(transaction_id);
   const auto ret =
       ge_api_->FeedDataFlowGraph(graph_id_, flow_func_def.input_indices, inputs, data_flow_info, timeout_);
-  GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
+  GE_CHK_BOOL_RET_STATUS(ret != llm::ConvertAclError2Ge(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                          "Feed timeout.");
   GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to feed inputs", device_index_, flow_func_def.func_name.c_str());
   GELOGD("[%zu] [%s] Feed success", device_index_, flow_func_def.func_name.c_str());
@@ -162,7 +162,7 @@ ge::Status LlmWorker::RunFlowFunc(FlowFuncType flow_func_type, size_t flow_func_
     const auto ret =
         ge_api_->FetchDataFlowGraph(graph_id_, flow_func_def.output_indices, outputs, data_flow_info, fetch_timeout);
     if (flow_func_type != FlowFuncType::kInitialize) {
-      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
+      GE_CHK_BOOL_RET_STATUS(ret != llm::ConvertAclError2Ge(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
                              ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
     }
     GE_CHK_STATUS_RET(ret, "[%zu] [%s] Failed to fetch outputs", device_index_, flow_func_def.func_name.c_str());
@@ -964,7 +964,7 @@ ge::Status SpmdLinkManager::FeedInputs(const uint32_t graph_id,
     GELOGI("Feed transaction id:%lu.", trans_id);
     data_flow_info.SetTransactionId(trans_id);
     const auto ret = all_ge_apis_[i]->FeedDataFlowGraph(graph_id, indices, inputs, data_flow_info, timeout);
-    GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
+    GE_CHK_BOOL_RET_STATUS(ret != llm::ConvertAclError2Ge(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT), ge::LLM_WAIT_PROC_TIMEOUT,
                            "Feed timeout.");
     GE_CHK_STATUS_RET(ret, "Failed to feed input, device_index = %zu", i);
   }
@@ -988,7 +988,7 @@ ge::Status SpmdLinkManager::FetchOutputs(const uint32_t graph_id,
       auto timeout_in_millis = static_cast<int32_t>(fetch_timeout / kMillsToMicros);
       GE_CHK_BOOL_RET_STATUS(timeout_in_millis >= 1, ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
       auto ret = all_ge_apis_[i]->FetchDataFlowGraph(graph_id, indices, one_outputs, flow_info, timeout_in_millis);
-      GE_CHK_BOOL_RET_STATUS(ret != RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
+      GE_CHK_BOOL_RET_STATUS(ret != llm::ConvertAclError2Ge(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT),
                              ge::LLM_WAIT_PROC_TIMEOUT, "Fetch timeout.");
       GE_CHK_STATUS_RET(ret, "Failed to fetch input, device_index = %zu", i);
       GE_CHK_BOOL_RET_STATUS(!one_outputs.empty(), ge::FAILED, "Fetch output is empty.");

@@ -59,6 +59,14 @@ Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const Davi
   return hiddens_func(op_desc, hidden_addrs);
 }
 
+Status ArgsFormatUtils::GetTileFwkHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
+                                               std::vector<void *> &hidden_addrs, const HiddenInputsType hi_type) {
+  (void)davinci_model;
+  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(hi_type);
+  GE_ASSERT_NOTNULL(hiddens_func, "Hidden func for type TILEFWK is not found, op:[%s].", op_desc->GetNamePtr());
+  return hiddens_func(op_desc, hidden_addrs);
+}
+
 //  |--tiling_data--|--workspace--|--tiling_context--|
 Status ArgsFormatUtils::SinkTilingContext(const NodePtr &node, DavinciModel &davinci_model,
                                           std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor,

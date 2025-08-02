@@ -43,10 +43,10 @@ struct FixedFeatureMemory {
   MemBlock *block; // 外置allocator调用malloc返回MemBlock指针，释放内存时使用
 };
 
- class GeRootModel : public std::enable_shared_from_this<GeRootModel>, public PneModel {
+ class GeRootModel : public std::enable_shared_from_this<GeRootModel> {
  public:
   GeRootModel() = default;
-  ~GeRootModel() override = default;
+  ~GeRootModel() = default;
 
   Status Initialize(const ComputeGraphPtr &root_graph);
   // host_resource_manager基于root_graph实现资源共享，而反序列化的时候，每个model单独反序列化出了graph对象，
@@ -58,12 +58,14 @@ struct FixedFeatureMemory {
     return subgraph_instance_name_to_model_;
   };
 
-  void SetModelId(uint32_t model_id) override {
+  void SetModelId(uint32_t model_id) {
+    model_id_ = model_id;
     const std::lock_guard<std::mutex> lock(model_ids_mutex_);
-    PneModel::SetModelId(model_id);
     // cached for removement
     model_ids_.emplace_back(model_id);
   }
+
+  uint32_t GetModelId() const { return model_id_; }
 
   void SetIsSpecificStream(const bool is_specific_stream) { is_specific_stream_ = is_specific_stream; }
 
@@ -74,10 +76,6 @@ struct FixedFeatureMemory {
   void ClearAllModelId() { model_ids_.clear(); }
 
   Status CheckIsUnknownShape(bool &is_dynamic_shape) const;
-
-  Status SerializeModel(ModelBufferData &model_buff) override;
-
-  Status UnSerializeModel(const ModelBufferData &model_buff) override;
 
   void SetWeightSize(const int64_t weight_size) { total_weight_size_ = weight_size; }
   int64_t GetWeightSize() const { return total_weight_size_; }
@@ -152,10 +150,26 @@ struct FixedFeatureMemory {
   }
   std::shared_ptr<GeRootModel> Fork();
 
+  inline void SetRootGraph(const ComputeGraphPtr &graph) {
+    root_graph_ = graph;
+  }
+  inline const ComputeGraphPtr &GetRootGraph() const {
+    return root_graph_;
+  }
+
+  inline void SetModelName(const std::string &model_name) {
+    model_name_ = model_name;
+  }
+
+  inline const std::string &GetModelName() const {
+    return model_name_;
+  }
+
  private:
   Status CheckAndSetSpaceRegistry();
   Status CheckAndSetOpMasterDevice();
 
+  ComputeGraphPtr root_graph_ = nullptr;
   std::map<std::string, GeModelPtr> subgraph_instance_name_to_model_;
   // In multithread online secenario, same graph can owns different davinci_model for for concurrency
   std::vector<uint32_t> model_ids_;
@@ -174,6 +188,8 @@ struct FixedFeatureMemory {
   uint16_t so_in_om_ = 0U;
   SoInOmInfo so_info_ = {};
   std::string file_constant_weight_dir_;
+  std::string model_name_;
+  uint32_t model_id_ = INVALID_MODEL_ID;
   uint32_t cur_model_id_ = 0U;
 
   bool all_feature_memory_init_flag_ = false;

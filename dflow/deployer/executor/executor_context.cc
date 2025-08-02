@@ -30,6 +30,7 @@
 #include "common/thread_pool.h"
 #include "common/utils/deploy_location.h"
 #include "toolchain/prof_api.h"
+#include "dflow/inc/data_flow/model/graph_model.h"
 
 namespace ge {
 namespace {
@@ -170,7 +171,9 @@ Status ExecutorContext::ParseModel(uint32_t root_model_id, uint32_t model_id, co
   GE_CHECK_NOTNULL(handle);
   auto model = LocalContext().GetLocalModel(root_model_id, model_id);
   if (model != nullptr) {
-    handle->SetModel(model);
+    auto graph_model = std::dynamic_pointer_cast<GraphModel>(model);
+    GE_CHECK_NOTNULL(graph_model, "cast to graph model failed, model name=%s", model->GetModelName().c_str());
+    handle->SetModel(graph_model->GetGeRootModel());
     GELOGI("Parse model from cache success");
     return SUCCESS;
   }
@@ -691,8 +694,8 @@ Status ExecutorContext::ModelHandle::GetModel(GeRootModelPtr &root_model) {
   return SUCCESS;
 }
 
-void ExecutorContext::ModelHandle::SetModel(const PneModelPtr &pne_model) {
-  root_model_ = std::dynamic_pointer_cast<GeRootModel>(pne_model);
+void ExecutorContext::ModelHandle::SetModel(const GeRootModelPtr &root_model) {
+  root_model_ = root_model;
 }
 
 Status ExecutorContext::ModelHandle::GetModelRuntimeIdOrHandle(std::vector<uint32_t> &davinci_model_runtime_ids,

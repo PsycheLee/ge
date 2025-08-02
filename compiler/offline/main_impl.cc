@@ -2121,8 +2121,8 @@ int32_t main_impl(int32_t argc, char* argv[]) {
     return 0;
   }
   if ((flag != flgs::GF_SUCCESS) || (init() != 0)) {
-    std::cout << "ATC run failed, Please check the detail log, Try \'atc --help\' for more information" << std::endl;
-    return -1;
+    ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
+    return static_cast<int32_t>(CheckRet(-1));
   }
   do {
     if (!FLAGS_auto_tune_mode.empty()) {

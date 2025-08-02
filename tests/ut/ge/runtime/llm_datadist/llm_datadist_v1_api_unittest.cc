@@ -69,7 +69,7 @@ class GeApiLinkTimeoutStub : public llm::CacheEngineGeApi {
         transaction_id_++;
       }
       info.SetTransactionId(transaction_id_);
-      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
+      return llm::ConvertAclError2Ge(ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT);
     } else {
       CacheEngineGeApi::FetchDataFlowGraph(graph_id, indexes, outputs, info, timeout);
     }
@@ -763,5 +763,17 @@ TEST_F(LlmDataDistUTest, TestPush) {
   EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
   llm_datadist.Finalize();
+}
+
+ge::Status LlmDataDistUTestV1TestChkAclRt(int32_t ret) {
+  LLM_CHK_ACL_RET(ret);
+  return ge::SUCCESS;
+}
+
+TEST_F(LlmDataDistUTest, TestChkAclRt) {
+  int32_t test_ret = static_cast<int32_t>(ACL_ERROR_RT_STREAM_SYNC_TIMEOUT);
+  EXPECT_EQ(LlmDataDistUTestV1TestChkAclRt(test_ret), static_cast<int32_t>(ACL_ERROR_RT_STREAM_SYNC_TIMEOUT));
+  test_ret = 0;
+  EXPECT_EQ(LlmDataDistUTestV1TestChkAclRt(test_ret), ge::SUCCESS);
 }
 }  // namespace llm_datadist

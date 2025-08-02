@@ -1457,6 +1457,14 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
           GE_ASSERT_TRUE(ir_idx < context_addrs.size());
           AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
         }
+        if (*reinterpret_cast<const HiddenInputsType *>(arg_format.reserved) == HiddenInputsType::TILEFWK) {
+          if (context_addrs.empty()) {
+            GE_ASSERT_SUCCESS(ArgsFormatUtils::GetTileFwkHiddenInputs(op_desc_, *davinci_model_, context_addrs));
+          }
+          const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
+          GE_ASSERT_TRUE(ir_idx < context_addrs.size());
+          AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
+        }
         break;
       }
       case AddrType::TILING: {

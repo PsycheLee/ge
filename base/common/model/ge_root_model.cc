@@ -10,7 +10,6 @@
 #include "common/model/ge_root_model.h"
 #include "common/op_so_store/op_so_store_utils.h"
 #include "graph/debug/ge_attr_define.h"
-#include "framework/common/helper/model_helper.h"
 #include "common/op_tiling/op_tiling_rt2.h"
 #include "common/checker.h"
 #include "inc/graph/ge_context.h"
@@ -39,17 +38,20 @@ Status GetP2pFixedFeatureMemorySize(const GeRootModel *ge_root_model, size_t &p2
 }
 }
 Status GeRootModel::Initialize(const ComputeGraphPtr &root_graph) {
+  GE_ASSERT_NOTNULL(root_graph);
   SetRootGraph(root_graph);
+  if (model_name_.empty()) {
+    model_name_ = root_graph_->GetName();
+  }
   GE_ASSERT_NOTNULL(host_resource_center_);
   GE_ASSERT_SUCCESS(host_resource_center_->TakeOverHostResources(root_graph));
   return SUCCESS;
 }
 
 Status GeRootModel::ModifyOwnerGraphForSubModels() {
-  const auto &root_graph = GetRootGraph();
-  GE_ASSERT_NOTNULL(root_graph);
+  GE_ASSERT_NOTNULL(root_graph_);
   for (auto &iter : subgraph_instance_name_to_model_) {
-    auto sub_graph = root_graph->GetSubgraph(iter.first);
+    auto sub_graph = root_graph_->GetSubgraph(iter.first);
     if (sub_graph != nullptr) {
       iter.second->SetGraph(sub_graph);
     }
@@ -66,29 +68,12 @@ void GeRootModel::RemoveInstanceSubgraphModel(const std::string &instance_name) 
 }
 
 Status GeRootModel::CheckIsUnknownShape(bool &is_dynamic_shape) const {
-  const ComputeGraphPtr &comp_graph = GetRootGraph();
-  if (comp_graph == nullptr) {
+  if (root_graph_ == nullptr) {
     return FAILED;
   }
   is_dynamic_shape = false;
-  (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
-  is_dynamic_shape = (is_dynamic_shape || (comp_graph->GetGraphUnknownFlag()));
-  return SUCCESS;
-}
-
-Status GeRootModel::SerializeModel(ModelBufferData &model_buff) {
-  bool is_unknown_shape = false;
-  (void) CheckIsUnknownShape(is_unknown_shape);
-  ModelHelper model_helper;
-  model_helper.SetSaveMode(false);
-  GE_CHK_STATUS_RET(model_helper.SaveToOmRootModel(shared_from_this(), "no-output.om", model_buff, is_unknown_shape),
-                    "[Serialize][Submodel] failed, model_name = [%s]", GetModelName().c_str());
-  GELOGD("[Serialize][Submodel] succeeded, model_name = [%s], size = %lu", GetModelName().c_str(), model_buff.length);
-  return SUCCESS;
-}
-
-Status GeRootModel::UnSerializeModel(const ModelBufferData &model_buff) {
-  (void) model_buff;
+  (void)AttrUtils::GetBool(root_graph_, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
+  is_dynamic_shape = (is_dynamic_shape || (root_graph_->GetGraphUnknownFlag()));
   return SUCCESS;
 }
 
@@ -153,7 +138,7 @@ Status GeRootModel::CheckAndSetOpMasterDevice() {
 }
 
 Status GeRootModel::CheckAndSetSpaceRegistry() {
-  const ComputeGraphPtr &comp_graph = GetRootGraph();
+  const ComputeGraphPtr &comp_graph = root_graph_;
   GE_ASSERT_NOTNULL(comp_graph);
   bool is_dynamic_shape = false;
   (void)AttrUtils::GetBool(comp_graph, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic_shape);
@@ -300,10 +285,8 @@ HostResourceCenterPtr GeRootModel::GetHostResourceCenterPtr() const {
 std::shared_ptr<GeRootModel> GeRootModel::Fork() {
   std::shared_ptr<GeRootModel> ge_root_model = MakeShared<ge::GeRootModel>();
   GE_ASSERT_NOTNULL(ge_root_model);
-  auto pne_model = std::dynamic_pointer_cast<PneModel>(ge_root_model);
-  GE_ASSERT_NOTNULL(pne_model);
-  pne_model->SetRootGraph(this->GetRootGraph());
-  pne_model->SetSubmodels(this->GetSubmodels());
+  ge_root_model->root_graph_ = root_graph_;
+  ge_root_model->model_name_ = model_name_;
   ge_root_model->flatten_graph_ = this->flatten_graph_;
   ge_root_model->subgraph_instance_name_to_model_ = this->subgraph_instance_name_to_model_;
   ge_root_model->is_specific_stream_ = this->is_specific_stream_;

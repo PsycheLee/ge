@@ -94,8 +94,8 @@ class StubModels {
    *      data1
    */
   static ComputeGraphPtr BuildPsGraphWithoutInputAndOutput();
-
-  static GeRootModelPtr BuildRootModel(ComputeGraphPtr root_graph, bool pipeline_partitioned = true);
+  static GeRootModelPtr BuildGeRootModel(ComputeGraphPtr root_graph);
+  static PneModelPtr BuildRootModel(ComputeGraphPtr root_graph, bool pipeline_partitioned = true);
   static FlowModelPtr BuildFlowModel(ComputeGraphPtr root_graph, bool pipeline_partitioned = true);
 
   static void BuildModel(Graph &graph, ModelBufferData &model_buffer_data);

@@ -49,12 +49,12 @@ class CopyJob {
       uint64_t size_to_copy = remaining <= max_block_size_ ? remaining : max_block_size_;
       auto dst_start = static_cast<uint8_t *>(dst) + offset;
       auto src_start = static_cast<const uint8_t *>(src) + offset;
-      GE_CHK_RT_RET(rtMemcpyAsyncWithoutCheckKind(dst_start,
-                                                  dest_max,
-                                                  src_start,
-                                                  size_to_copy,
-                                                  RT_MEMCPY_DEVICE_TO_DEVICE,
-                                                  stream_));
+      LLM_CHK_ACL_RET(rtMemcpyAsyncWithoutCheckKind(dst_start,
+                                                    dest_max,
+                                                    src_start,
+                                                    size_to_copy,
+                                                    RT_MEMCPY_DEVICE_TO_DEVICE,
+                                                    stream_));
       offset += max_block_size_;
       remaining -= size_to_copy;
     }
@@ -543,7 +543,7 @@ void CacheManager::Finalize() {
 ge::Status CacheManager::EnsureCopyStream(size_t device_index) {
   std::lock_guard<std::mutex> lk(copy_mu_);
   if (copy_streams_[device_index] == nullptr) {
-    GE_CHK_RT_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
+    LLM_CHK_ACL_RET(rtStreamCreate(&copy_streams_[device_index], RT_STREAM_PRIORITY_DEFAULT));
   }
   return ge::SUCCESS;
 }
@@ -556,7 +556,7 @@ ge::Status CacheManager::InitCopyStreams(size_t device_num) {
 ge::Status CacheManager::Initialize(bool access_remote_cache) {
   enable_remote_cache_accessible_ = access_remote_cache;
   GE_CHK_STATUS_RET(cache_access_table_updater_.Initialize(access_remote_cache));
-  GE_CHK_RT_RET(rtCtxGetCurrent(&rt_context_));
+  LLM_CHK_ACL_RET(rtCtxGetCurrent(&rt_context_));
   copy_streams_.resize(1U);
   return ge::SUCCESS;
 }
@@ -570,7 +570,7 @@ ge::Status CacheManager::UpdateCacheTable() {
     return ge::SUCCESS;
   }
   TemporaryRtContext with_context(rt_context_);
-  GE_CHK_RT_RET(cache_access_table_updater_.UpdateTableBuffer(cache_id_to_entry_, cache_key_to_id_));
+  LLM_CHK_ACL_RET(cache_access_table_updater_.UpdateTableBuffer(cache_id_to_entry_, cache_key_to_id_));
   return ge::SUCCESS;
 }
 

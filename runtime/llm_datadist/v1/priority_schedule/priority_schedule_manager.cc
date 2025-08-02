@@ -781,7 +781,7 @@ ge::Status PriorityScheduleManager::InitDistributedRefDataTensors(
     GE_ASSERT_TRUE(iter.second.size() == kv_shapes_.size(), "kv_shape size:%zu, refdata size:%zu", kv_shapes_.size(),
                    iter.second.size());
     const auto device_id = iter.first;
-    GE_CHK_RT_RET(rtSetDevice(device_id));
+    LLM_CHK_ACL_RET(rtSetDevice(device_id));
     GE_MAKE_GUARD(reset_device, [device_id]() { GE_CHK_RT(rtDeviceReset(device_id)); });
 
     for (size_t i = 0UL; i < iter.second.size(); ++i) {
@@ -800,7 +800,7 @@ ge::Status PriorityScheduleManager::FrontShardInitRefDataTensor() {
   }
   for (const auto iter : input_node_deployment_) {
     const auto device_id = iter;
-    GE_CHK_RT_RET(rtSetDevice(device_id));
+    LLM_CHK_ACL_RET(rtSetDevice(device_id));
     GE_MAKE_GUARD(reset_device, [device_id]() {
       GE_CHK_RT(rtDeviceReset(device_id));
     });
@@ -1070,7 +1070,7 @@ ge::Status PriorityScheduleManager::Finalize() {
   for (const auto &iter : device_id_to_refdata_tensors_) {
     const auto device_id = iter.first;
     if (device_id != -1) {
-      GE_CHK_RT_RET(rtSetDevice(static_cast<int32_t>(device_id)));
+      LLM_CHK_ACL_RET(rtSetDevice(static_cast<int32_t>(device_id)));
       GE_MAKE_GUARD(reset_device, [device_id]() {
         GE_CHK_RT(rtDeviceReset(static_cast<int32_t>(device_id)));
       });

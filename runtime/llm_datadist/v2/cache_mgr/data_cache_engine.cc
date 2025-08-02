@@ -267,7 +267,7 @@ ge::Status DataCacheEngine::InitializeHostMemoryPool(const std::map<ge::AscendSt
   config.page_mem_size_total_threshold = host_pool_size;
   host_mem_pool_ = MakeUnique<LlmMemPool>(config);
   GE_CHECK_NOTNULL(host_mem_pool_);
-  GE_CHK_RT_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
+  LLM_CHK_ACL_RET(rtMallocHost(&host_pool_memory_, host_pool_size, GE_MODULE_NAME_U16));
   GE_CHK_STATUS_RET(host_mem_pool_->Initialize(host_pool_memory_, host_pool_size),
                     "Failed to initialize host memory pool, config = %s", json_str.c_str());
   GE_CHK_STATUS_RET(
@@ -315,7 +315,7 @@ ge::Status DataCacheEngine::RemoveCacheKey(const CacheKey &cache_key) const {
 }
 
 ge::Status DataCacheEngine::CopyCache(const CopyCacheParam &copy_cache_param) const {
-  GE_CHK_RT_RET(rtCtxSetCurrent(rt_context_));
+  LLM_CHK_ACL_RET(rtCtxSetCurrent(rt_context_));
   return cache_manager_->CopyCache(copy_cache_param);
 }
 
