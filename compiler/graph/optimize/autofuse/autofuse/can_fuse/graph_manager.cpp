@@ -17,13 +17,14 @@
 #include "utils/autofuse_utils.h"
 
 namespace ge {
-Status GraphManager::AddMergeGraphMap(const std::string &new_node, const std::string &node1, const std::string &node2) {
+Status FusionGraphManager::AddMergeGraphMap(const std::string &new_node, const std::string &node1,
+                                            const std::string &node2) {
   merge_graph_to_subgraphs_[new_node] = std::make_pair(node1, node2);
   GELOGD("add merged graph map: new_node: %s, node1: %s, node2: %s", new_node.c_str(), node1.c_str(), node2.c_str());
   return SUCCESS;
 }
 
-Status GraphManager::CacheGraph(const std::string &graph_name, const ComputeGraphPtr &graph) {
+Status FusionGraphManager::CacheGraph(const std::string &graph_name, const ComputeGraphPtr &graph) {
   GELOGD("cache graph: %s.", graph_name.c_str());
   ComputeGraphPtr cache_graph = ComGraphMakeShared<ComputeGraph>(graph_name.c_str());
   GE_ASSERT_NOTNULL(cache_graph);
@@ -33,15 +34,15 @@ Status GraphManager::CacheGraph(const std::string &graph_name, const ComputeGrap
   return SUCCESS;
 }
 
-void GraphManager::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2) {
+void FusionGraphManager::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2) {
   GELOGI("cache current graph name: graph_name1:%s, graph_name2:%s.", graph_name1.c_str(), graph_name2.c_str());
   current_merging_graphs_.clear();
   current_merging_graphs_.push_back(graph_name1);
   current_merging_graphs_.push_back(graph_name2);
 }
 
-void GraphManager::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2,
-                                         const std::string &origin_graph_name) {
+void FusionGraphManager::CacheCurrentGraphName(const std::string &graph_name1, const std::string &graph_name2,
+                                               const std::string &origin_graph_name) {
   GELOGI("cache current graph name: graph_name1:%s, graph_name2:%s, origin_graph_name:%s.", graph_name1.c_str(),
          graph_name2.c_str(), origin_graph_name.c_str());
   current_merging_graphs_.clear();
@@ -50,7 +51,7 @@ void GraphManager::CacheCurrentGraphName(const std::string &graph_name1, const s
   current_merging_graphs_.push_back(origin_graph_name);
 }
 
-ComputeGraphPtr GraphManager::GetCachedGraph(const std::string &graph_name) const {
+ComputeGraphPtr FusionGraphManager::GetCachedGraph(const std::string &graph_name) const {
   auto it = name_to_graph_.find(graph_name);
   if (it != name_to_graph_.end()) {
     return it->second;
@@ -58,8 +59,8 @@ ComputeGraphPtr GraphManager::GetCachedGraph(const std::string &graph_name) cons
   return nullptr;
 }
 
-Status GraphManager::DumpGraph(const std::string &graph_name, const std::string &path,
-                               const std::string &suffix) const {
+Status FusionGraphManager::DumpGraph(const std::string &graph_name, const std::string &path,
+                                     const std::string &suffix) const {
   auto graph = GetCachedGraph(graph_name);
   if (graph != nullptr) {
     AutofuseUtils::DumpGraphToOnnx(*graph, path, graph_name + suffix);
@@ -69,8 +70,8 @@ Status GraphManager::DumpGraph(const std::string &graph_name, const std::string 
   return SUCCESS;
 }
 
-Status GraphManager::DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs,
-                                           const std::string &path) const {
+Status FusionGraphManager::DumpGraphAndSubgraphs(const std::vector<std::string> &target_graphs,
+                                                 const std::string &path) const {
   std::vector<std::pair<std::string, std::string>> dump_order;
   std::unordered_set<std::string> visited;
 
@@ -116,7 +117,7 @@ Status GraphManager::DumpGraphAndSubgraphs(const std::vector<std::string> &targe
   return SUCCESS;
 }
 
-Status GraphManager::DumpCurrentGraphAndSubgraphs(const std::string &path) {
+Status FusionGraphManager::DumpCurrentGraphAndSubgraphs(const std::string &path) {
   if (current_merging_graphs_.size() == kCurrentSubGraphNum) {  // 需要dump merged graph场景(FusedAscBackend场景)
     std::vector<std::string> origin_graphs;
     origin_graphs.push_back(current_merging_graphs_.back());

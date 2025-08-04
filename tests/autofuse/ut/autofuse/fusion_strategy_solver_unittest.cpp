@@ -1214,7 +1214,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_failed_dump_cache_graph) {
   FusionStrategySolver  fusion_strategy_solver;
   ASSERT_NE(fusion_strategy_solver.Fuse(graph), SUCCESS);
 
-  auto &manager = GraphManager::GetInstance();
+  auto &manager = FusionGraphManager::GetInstance();
   // FusedAscBackend子图融合时缓存正在融合图的名字
   manager.CacheCurrentGraphName("graph_name1", "graph_name2", "origin_graph_name");
   // dump CacheCurrentGraphName缓存的对应图

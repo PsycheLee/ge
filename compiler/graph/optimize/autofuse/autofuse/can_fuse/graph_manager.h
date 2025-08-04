@@ -20,17 +20,17 @@
 
 namespace ge {
 const uint32_t kCurrentSubGraphNum = 3U; // FusedAscBackend子图融合场景除了dump node1和node2的子图还有FusedAscBackend的子图
-class GraphManager {
+class FusionGraphManager {
  public:
   // 获取单例实例
-  static GraphManager &GetInstance() {
-    static GraphManager instance;
+  static FusionGraphManager &GetInstance() {
+    static FusionGraphManager instance;
     return instance;
   }
 
   // 删除拷贝构造函数和赋值操作符
-  GraphManager(const GraphManager &) = delete;
-  GraphManager &operator=(const GraphManager &) = delete;
+  FusionGraphManager(const FusionGraphManager &) = delete;
+  FusionGraphManager &operator=(const FusionGraphManager &) = delete;
 
   // 添加融合图和其子图的映射关系
   Status AddMergeGraphMap(const std::string &new_node, const std::string &node1, const std::string &node2);
@@ -59,7 +59,7 @@ class GraphManager {
   std::unordered_map<std::string, ComputeGraphPtr> name_to_graph_;
   // 缓存当前正在处理的子图对
   std::vector<std::string> current_merging_graphs_;
-  GraphManager() = default;  // 私有构造函数
+  FusionGraphManager() = default;  // 私有构造函数
 };
 }  // namespace ge
 
