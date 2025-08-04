@@ -29,7 +29,8 @@ inline Status TrySetVal(const std::unordered_map<std::string, std::string> &conf
   }
   return SUCCESS;
 }
-}
+}  // namespace
+
 AutoFuseConfig &AutoFuseConfig::Instance() {
   static AutoFuseConfig config;
   return config;
@@ -46,14 +47,21 @@ AutoFuseConfig &AutoFuseConfig::MutableConfig() {
 Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs) {
   constexpr int64_t kMaxUbThreshold = 100;
   constexpr int64_t kMaxCorenumThreshold = 100;
+  constexpr int64_t kMaxScheduleResultNum = 100;
   AutoFuseConfigValue<std::string> tiling_algorithm_config_val(std::string("HighPerf"),
     std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf")}));
+  AutoFuseConfigValue<std::string> force_tiling_case_val("", std::vector<std::string>());
+  AutoFuseConfigValue<int64_t> force_schedule_result_val(-1L, std::vector<int64_t>({0, kMaxScheduleResultNum}));
+  AutoFuseConfigValue<std::string> force_template_op_name_val("", std::vector<std::string>());
   AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(0L, std::vector<int64_t>({0, 1}));
-  AutoFuseConfigValue<std::string> enable_small_shape_strategy_config_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
-  AutoFuseConfigValue<std::string> enable_multicore_ub_tradeoff_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+  AutoFuseConfigValue<std::string> enable_small_shape_strategy_config_val(
+      std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+  AutoFuseConfigValue<std::string> enable_multicore_ub_tradeoff_val(
+      std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
   AutoFuseConfigValue<int64_t> ub_threshold_config_val(20L, std::vector<int64_t>({0, kMaxUbThreshold}));
   AutoFuseConfigValue<int64_t> corenum_threshold_config_val(80L, std::vector<int64_t>({0, kMaxCorenumThreshold}));
-  AutoFuseConfigValue<std::string> att_profiling_val(std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
+  AutoFuseConfigValue<std::string> att_profiling_val(
+      std::string("false"), std::vector<std::string>({std::string("true"), std::string("false")}));
 
   // 解析具体的配置
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm_config_val, tiling_algorithm, set_env_tiling_algorithm));
@@ -67,15 +75,18 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
       corenum_threshold_config_val, corenum_threshold, set_env_corenum_threshold));
   GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
       enable_multicore_ub_tradeoff_val, enable_multicore_ub_tradeoff, set_env_enable_multicore_ub_tradeoff));
-  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttProfiling,
-                              att_profiling_val, att_profiling, set_env_att_profiling));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttProfiling, att_profiling_val, att_profiling,
+                              set_env_att_profiling));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttScheduleResult, force_schedule_result_val,
+                              force_schedule_result, set_force_schedule_result));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttTilingCase, force_tiling_case_val,
+                              force_tiling_case, set_force_tiling_case));
+  GE_ASSERT_SUCCESS(TrySetVal(merged_configs, kExperimentalAutofusionAttForceOpName, force_template_op_name_val,
+                              force_template_op_name, set_force_template_op_name));
   return SUCCESS;
 }
 
-Status AttStrategyConfig::Init(const std::string &path) {
-  // TTODO 由于当前前端未配置Option，当前不支持ini类型的解析
-  AutoFuseIniConfigParser init_config_parser(path);
-  auto ini_configs = init_config_parser.Parse();
+Status AttStrategyConfig::Init() {
   AutoFuseEnvConfigParser env_config_parser({},
                                             {kExperimentalAutofusionAttTilingAlgorithm,
                                              kExperimentalAutofusionAttUbThreshold,
@@ -83,28 +94,32 @@ Status AttStrategyConfig::Init(const std::string &path) {
                                              kExperimentalAutofusionAttEnableSmallShapeStrategy,
                                              kExperimentalAutofusionAttEnableMulticoreUBTradeoff,
                                              kExperimentalAutofusionAttSolutionAccuracyLevel,
-                                             kExperimentalAutofusionAttProfiling});
+                                             kExperimentalAutofusionAttProfiling,
+                                             kExperimentalAutofusionAttScheduleResult, // 用于强制模板选择，不对外开放
+                                             kExperimentalAutofusionAttTilingCase,     // 用于强制模板选择，不对外开放
+                                             kExperimentalAutofusionAttForceOpName});  // 用于强制模板选择，不对外开放
   auto env_configs = env_config_parser.Parse();
-  if (ini_configs.empty() && env_configs.empty()) {
+  if (env_configs.empty()) {
     GELOGI("No configs found, use default configs");
     return ge::NOT_CHANGED;
   }
   // 环境变量的配置属于进程级别，ini的配置属于全局级别，所以环境变量的配置优先级较高
-  std::unordered_map<std::string, std::string> merged_configs(ini_configs);
+  std::unordered_map<std::string, std::string> merged_configs;
   for (auto &env_config : env_configs) {
     GELOGI("Update config of env, config name=%s, config value=%s\n", env_config.first.c_str(),
            env_config.second.c_str());
     merged_configs[env_config.first] = env_config.second;
   }
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
-
-  GELOGI("\nInit config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s]",
+  GELOGI("Init config [%s=%s], [%s=%ld], [%s=%ld], [%s=%ld], [%s=%s], [%s=%s], [%s=%s], [%s=%ld], [%s=%s], [%s=%s]",
          kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
          kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level,
          kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold,
          corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy.c_str(),
          kExperimentalAutofusionAttEnableMulticoreUBTradeoff, enable_multicore_ub_tradeoff.c_str(),
-         kExperimentalAutofusionAttProfiling, att_profiling.c_str());
+         kExperimentalAutofusionAttProfiling, att_profiling.c_str(), kExperimentalAutofusionAttScheduleResult,
+         force_schedule_result, kExperimentalAutofusionAttTilingCase, force_tiling_case.c_str(),
+         kExperimentalAutofusionAttForceOpName, force_template_op_name.c_str());
   return SUCCESS;
 }
 }  // namespace ge

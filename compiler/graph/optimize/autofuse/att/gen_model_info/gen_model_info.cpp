@@ -45,6 +45,7 @@ const std::string kModelInfoFilePath = "./";
 
 ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
                              const uint32_t tiling_case_id) {
+  GELOGI("Begin to generate model info for graph %s of tiling case id %u", graph.GetName().c_str(), tiling_case_id);
   DURATION_GUARD(DurationType::DURATION_GEN_MODEL_INFO);
   model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
@@ -340,18 +341,22 @@ ge::Status GetModelInfoMap(const ascir::FusedScheduledResult &schedule_results,
       }
       auto &schedule_groups = asc_graph_list[impl_graph_id];
       auto &out_schedule_groups = out_asc_graph_model_infos[impl_graph_id];
-      if (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L) {
-        const auto &schedule_result = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id];
-        GELOGD("Set score func to %s of schedule result %zu.", schedule_result.score_func.GetString());
-        out_schedule_groups.score_func = schedule_result.score_func.GetString();
-        out_schedule_groups.enable_group_parallel = schedule_result.enable_group_parallel;
-      }
+      const auto &schedule_result = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id];
+      GELOGD("Set score func to %s of schedule result %zu.", schedule_result.score_func.GetString());
+      out_schedule_groups.score_func = schedule_result.score_func.GetString();
+      out_schedule_groups.enable_group_parallel = schedule_result.enable_group_parallel;
       out_schedule_groups.asc_graph_id = asc_graph_id;
       out_schedule_groups.impl_graph_id = impl_graph_id;
       out_schedule_groups.var_relations = schedule_results.node_idx_to_scheduled_results[asc_graph_id][impl_graph_id].var_relations;
       // 第三层表示schedule_group_id
       for (size_t schedule_group_id = 0UL; schedule_group_id < schedule_groups.size(); schedule_group_id++) {
         auto &model_info_list = out_schedule_groups.groups_tiling_model_info[schedule_group_id];
+        GELOGI(
+            "Begin to gen model info for asc graph %zu, schedule result %zu, schedule group %zu, tiling_case size %zu, "
+            "graph name %s.",
+            asc_graph_id, impl_graph_id, schedule_group_id, model_info_list.size(),
+            !schedule_groups[schedule_group_id].empty() ? schedule_groups[schedule_group_id][0].GetName().c_str()
+                                                        : "null");
         GE_ASSERT_SUCCESS(GenerateModelInfo(schedule_groups[schedule_group_id], model_info_list, options,
                                             out_schedule_groups.enable_group_parallel),
                           "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id,

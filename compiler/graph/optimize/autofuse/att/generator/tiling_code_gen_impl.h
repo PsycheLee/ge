@@ -41,7 +41,7 @@ class TilingCodeGenImpl {
   
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
   ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res,
-                           std::unordered_map<std::string, std::string> cache_reuse_info = {},
+                           const std::unordered_map<std::string, std::string>& cache_reuse_info = {},
                            VarRelations var_relations = {},
                            const EnableGroupParallels &enable_group_parallels = {});
   ge::Status GenTiling(std::map<std::string, std::string> &tiling_res,

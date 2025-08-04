@@ -35,7 +35,6 @@ file(GLOB SOURCES
     testcase/check_input/*.cpp
     testcase/matmul/*.cpp
     testcase/concat/*.cpp
-    #testcase/decision_tree/*.cpp
     )
 
 add_executable(att_ut

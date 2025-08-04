@@ -524,7 +524,6 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3EmptyTilingDataName) {
   ASSERT_EQ(schedule_results.node_idx_to_scheduled_results.size(), 1UL);
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   std::string tiling_func;
-  options.emplace("enable_score_func", "1");
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
@@ -543,13 +542,15 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFunc) {
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
-  options.emplace("enable_score_func", "1");
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
 
 TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
-  setenv("AUTOFUSE_DFX_FLAGS", "--autofuse_att_algorithm=HighPerf;--att_accuracy_level=0;--att_ub_threshold=20;", 1);
+  setenv("AUTOFUSE_DFX_FLAGS",
+         "--autofuse_att_algorithm=HighPerf;--att_accuracy_level=0;--att_ub_threshold=20;--force_template_op_name="
+         "Concat;--force_tiling_case=0;--force_schedule_result=0",
+         1);
   ge::AscGraph graph("graph");
   FusedParsedScheduleResult all_model_infos;
   std::map<std::string, std::string> options;
@@ -562,7 +563,6 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV3WithScoreFuncByEnv) {
   EXPECT_EQ(schedule_results.node_idx_to_scheduled_results[0].size(), 2UL);
   schedule_results.node_idx_to_scheduled_results[0][0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
   std::string tiling_func;
-  options.emplace("enable_score_func", "1");
   EXPECT_TRUE(GenTilingImplAutoFuseV3("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
   unsetenv("AUTOFUSE_DFX_FLAGS");

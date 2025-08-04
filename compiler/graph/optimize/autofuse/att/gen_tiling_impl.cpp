@@ -20,13 +20,13 @@
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
 #include "autofuse_config/auto_fuse_config.h"
+#include "autofuse_config/auto_fuse_config_utils.h"
 #include "util/option_register.h"
 #include "reuse_group_utils/reuse_group_utils.h"
 #include "common/scope_tracing_recorder.h"
 
 namespace att {
 namespace {
-constexpr ge::char_t kDefaultConfigFilePath[] = "./att_config.ini";
 constexpr uint32_t kPercentageDivisor = 100;
 TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
   static const std::map<std::string, TilingImplType> kAttTilingAlgorithmMap = {
@@ -52,9 +52,9 @@ SocVersion GetSocVersion(const std::string &sov_version) {
   return SocVersion::ASCEND910B2;
 }
 
-void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
+ge::Status InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
   // ATT的配置初始化，当前前端不支持传入配置文件的目录，所以这里直接使用默认的配置文件路径
-  const auto res = ge::AutoFuseConfig::MutableAttStrategyConfig().Init(kDefaultConfigFilePath);
+  const auto res = ge::AutoFuseConfig::MutableAttStrategyConfig().Init();
   if (res == ge::SUCCESS) {
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_tiling_algorithm) {
       generator_config.type = GetTilingAlgorithm(ge::AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
@@ -74,7 +74,18 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
     if (ge::AutoFuseConfig::GetAttStrategyConfig().set_env_enable_multicore_ub_tradeoff) {
       generator_config.enable_multicore_ub_tradeoff = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff == "true");
     }
+    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_tiling_case) {
+      GE_ASSERT_SUCCESS(ge::AttStrategyConfigUtils::ParseForceTilingCase(
+          ge::AutoFuseConfig::GetAttStrategyConfig().force_tiling_case, generator_config.force_tiling_case));
+    }
+    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_schedule_result) {
+      generator_config.force_schedule_result = ge::AutoFuseConfig::GetAttStrategyConfig().force_schedule_result;
+    }
+    if (ge::AutoFuseConfig::GetAttStrategyConfig().set_force_template_op_name) {
+      generator_config.force_template_op_name = ge::AutoFuseConfig::GetAttStrategyConfig().force_template_op_name;
+    }
   }
+  return ge::SUCCESS;
 }
 
 uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
@@ -145,7 +156,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
                       "Init reuse schedule group failed");
     TilingCodeGenConfig generator_config;
     InitializeConfig(generator_config, inner_options);
-    InitializeConfigByEnvOrIni(generator_config);
+    GE_ASSERT_SUCCESS(InitializeConfigByEnvOrIni(generator_config));
     TilingCodeGenerator generator;
     GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, model_info_list, generator_config), "Get tiling func failed.");
     return true;

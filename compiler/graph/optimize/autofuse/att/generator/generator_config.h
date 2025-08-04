@@ -18,6 +18,7 @@
 #define ATT_GENERATOR_CONFIG_H_
 #include <string>
 #include <sstream>
+#include "autofuse_config/auto_fuse_config_utils.h"
 #include "base/base_types.h"
 namespace att {
 enum class TilingImplType {
@@ -51,6 +52,9 @@ struct TilingCodeGenConfig {
     // 临时配置，用于控制变量替换是否开关
     double ub_threshold{0.2};
     double corenum_threshold{0.4};
+    ge::ForceTilingCaseResult force_tiling_case;
+    int64_t force_schedule_result{-1L};
+    std::string force_template_op_name;
     TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;
@@ -60,6 +64,15 @@ struct TilingCodeGenConfig {
          << ", gen_extra_infos(" << gen_extra_infos << ")"
          << ", gen_tiling_data(" << gen_tiling_data << ")"
          << ", with_tiling_ctx(" << with_tiling_ctx << ")"
+         << ", open_dt(" << open_dt << ")"
+         << ", training_phase(" << training_phase << ")"
+         << ", debug_mode(" << debug_mode << ")"
+         << ", high_precision(" << high_precision << ")"
+         << ", ub_ratio(" << ub_ratio << ")"
+         << ", enable_small_shape_strategy(" << enable_small_shape_strategy << ")"
+         << ", enable_multicore_ub_tradeoff(" << enable_multicore_ub_tradeoff << ")"
+         << ", enable_score_func(" << enable_score_func << ")"
+         << ", force_tiling_case(" << force_tiling_case.Debug() << ")"
          << "]";
       return ss.str();
     }

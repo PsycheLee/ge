@@ -27,6 +27,11 @@ constexpr char_t kExperimentalAutofusionAttEnableMulticoreUBTradeoff[] = "att_en
 // AUTOFUSE_DFX_FLAGS
 constexpr char_t kExperimentalAutofusionAttProfiling[] = "att_profiling";//bool
 constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] = "att_accuracy_level";
+// 用于强制模板选择，不对外开放
+constexpr char_t kExperimentalAutofusionAttScheduleResult[] = "force_schedule_result";
+constexpr char_t kExperimentalAutofusionAttTilingCase[] = "force_tiling_case";
+constexpr char_t kExperimentalAutofusionAttForceOpName[] = "force_template_op_name";
+
 template <typename T>
 class AutoFuseConfigValue {
  public:
@@ -53,6 +58,10 @@ class AutoFuseConfigValue {
       int max_val = std::max(valid_range_[0], valid_range_[1]);
       is_valid = (input >= min_val) && (input <= max_val);
     } else if constexpr (std::is_same_v<T, std::string>) {
+      if (valid_range_.empty()) { // 未设置范围表示无范围约束
+        is_valid = true;
+        return SUCCESS;
+      }
       is_valid = std::find(valid_range_.begin(), valid_range_.end(), input) != valid_range_.end();
     }
     return SUCCESS;
@@ -67,8 +76,7 @@ class AutoFuseConfigBase {
  public:
   AutoFuseConfigBase() = default;
   virtual ~AutoFuseConfigBase() = default;
-  virtual Status Init(const std::string &path) {
-    (void)path;
+  virtual Status Init() {
     return GRAPH_SUCCESS;
   };
 };
@@ -96,16 +104,18 @@ class AttStrategyConfig : AutoFuseConfigBase {
   AttStrategyConfig() = default;
   ~AttStrategyConfig() override = default;
   Status SetEnvVal(std::unordered_map<std::string, std::string> &merged_configs);
-  Status Init(const std::string &path) override;
+  Status Init() override;
   std::string tiling_algorithm{};  // ATT tiling选择算法(范围：AxesReorder|HighPerf|Golden)
   int64_t max_iter_num{1000};       // tiling求解最大迭代次数(过低可能会导致求不出解，过高可能求解时间过长，范围：1-2000)
   int64_t solution_accuracy_level{0};  // 求解的精度，级别越高表示求解精度越高(Kernel性能越好)，当前范围仅有0-1
-  std::string enable_small_shape_strategy = "false";  // 是否开启小shape快速求解策略(false:不开启，true:开启)
+  std::string force_tiling_case; // 强制选择的tiling case
+  int64_t force_schedule_result{-1L}; // 强制选择的schedule result
+  std::string force_template_op_name; // 指定强制模板选择的op名
+  std::string enable_small_shape_strategy{"false"};  // 是否开启小shape快速求解策略(false:不开启，true:开启)
   int64_t ub_threshold{20};  // ub利用率阈值，百分比，范围0-100，如果超过阈值，考虑多核和ub平衡
   int64_t corenum_threshold{80};  // 核数利用率阈值，百分比，范围0-100，如果超过少于阈值，ub停止增加，平衡多核占用
-  std::string enable_multicore_ub_tradeoff = "false"; // 是否开启多核ub权衡(false:不开启，true:开启)
-  int64_t enable_score_func{1};  // 是否开启score_func(0:不开启，1:开启)
-  std::string att_profiling = "false"; // 是否开启att profiling(false:不开启，true:开启)
+  std::string enable_multicore_ub_tradeoff{"false"}; // 是否开启多核ub权衡(false:不开启，true:开启)
+  std::string att_profiling{"false"}; // 是否开启att profiling(false:不开启，true:开启)
   // 环境变量是否设置，设置了为true，否则为false
   bool set_env_tiling_algorithm{false};
   bool set_env_solution_accuracy_level{false};
@@ -114,6 +124,10 @@ class AttStrategyConfig : AutoFuseConfigBase {
   bool set_env_enable_small_shape_strategy{false};
   bool set_env_enable_multicore_ub_tradeoff{false};
   bool set_env_att_profiling{false};
+  // 用于强制模板选择，不对外开放
+  bool set_force_tiling_case{false};
+  bool set_force_schedule_result{false};
+  bool set_force_template_op_name{false};
 };
 
 class AutoFuseConfig {

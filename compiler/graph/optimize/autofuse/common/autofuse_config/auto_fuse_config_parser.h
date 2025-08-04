@@ -33,17 +33,6 @@ class AutoFuseConfigParser {
   std::vector<std::unique_ptr<AutoFuseConfigBase>> configs_;
 };
 
-class AutoFuseIniConfigParser : public AutoFuseConfigParser {
- public:
-  explicit AutoFuseIniConfigParser(std::string init_file_path)
-      : AutoFuseConfigParser(AutoFuseConfigType::INI_CONFIG_FILE), init_file_path_(std::move(init_file_path)) {};
-  ~AutoFuseIniConfigParser() override = default;
-  std::unordered_map<std::string, std::string> Parse() override;
-
- private:
-  std::string init_file_path_;
-};
-
 class AutoFuseEnvConfigParser : public AutoFuseConfigParser {
  public:
   explicit AutoFuseEnvConfigParser(const std::vector<std::string> &flags_keys,

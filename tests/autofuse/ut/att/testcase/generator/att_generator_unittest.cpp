@@ -18,10 +18,10 @@
 #include <iostream>
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
-#include "tiling_code_generator.h"
-#include "high_perf_tiling_code_gen_impl.h"
 #define private public
 #define protected public
+#include "tiling_code_generator.h"
+#include "high_perf_tiling_code_gen_impl.h"
 #include "tiling_code_gen_impl.h"
 #undef private
 #undef protected
@@ -41,22 +41,22 @@ const std::string op_name = "OpTest";
 
 namespace att {
 class MockHighPerfTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
-  public:
+ public:
   MockHighPerfTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config,
-                                 const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,
-                                 const bool is_uniq_group)
-       : HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos, score_funcs, is_uniq_group) {}
+                                const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,
+                                const bool is_uniq_group)
+      : HighPerfTilingCodeGenImpl(mock_op_name, config, model_infos, score_funcs, is_uniq_group) {}
 };
 
 class MockTilingCodeGenerator : public TilingCodeGenerator {
-  protected:
+ protected:
   TilingCodeGenImplPtr CreateTilingCodeGenImpl(const std::string &mock_op_name, const TilingCodeGenConfig &config,
-                                                const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,
-                                                const bool is_uniq_group) override {
-     std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
-         std::make_shared<MockHighPerfTilingCodeGenImpl>(mock_op_name, config, model_infos, score_funcs, is_uniq_group);
-     return impl;
-   }
+                                               const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,
+                                               const bool is_uniq_group) override {
+    std::shared_ptr<MockHighPerfTilingCodeGenImpl> impl =
+        std::make_shared<MockHighPerfTilingCodeGenImpl>(mock_op_name, config, model_infos, score_funcs, is_uniq_group);
+    return impl;
+  }
 };
 
 class GeneratorUT : public testing::Test {};
@@ -204,7 +204,6 @@ TEST(GeneratorUT, GenWithTilingCTXSuccess2) {
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
-
 TEST(GeneratorUT, InvalidConfig) {
   TilingModelInfo model_infos;
   ModelInfo modelInfo;
@@ -262,7 +261,7 @@ TEST(GeneratorUT, TestSchedGroup) {
   FusedParsedScheduleResult fused_schedule_result;
   auto &all_model_infos = fused_schedule_result[0];
   std::map<size_t, std::vector<ModelInfo>> model_infos1;
-  
+
   model_infos1[0] = {modelInfo, modelInfo};
   model_infos1[0][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[0][0].schedule_group_ident.group_id = 0;
@@ -366,4 +365,16 @@ TEST(GeneratorUT, GeneratorApiTilingCodeSuccess) {
   EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup({0UL, 0UL, 0UL}, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
+
+TEST(GeneratorUT, TilingCodeGenImplConstruct) {
+  TilingCodeGenConfig config;
+  TilingModelInfo tiling_model_info;
+  ScoreFuncs score_funcs;
+  config.force_template_op_name = "test";
+  config.force_schedule_result = 0L;
+  MockHighPerfTilingCodeGenImpl impl("test", config, tiling_model_info, score_funcs, true);
+  EXPECT_EQ(config.force_template_op_name, "test");
+  impl.GenGetAllSchedulesResults({});
+  EXPECT_EQ(impl.tiling_func_.GetOutputStr().empty(), false);
+;}
 }

@@ -18,6 +18,7 @@
  #include <fstream>
  #include <set>
  #include <queue>
+#include <utility>
  #include "args_manager.h"
  #include "common/checker.h"
  #include "util/duration.h"
@@ -184,9 +185,10 @@
        .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim)>;");
  }
 
- inline const std::string GenPGOScheduleResultFuncTypeDefine(const std::string &tiling_data_name, const std::string input_output_def) {
-  std::string schedule_result_func_define =
-      "using ScheduleResultFunctionPGO = std::function<bool(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id, ";
+ inline const std::string GenPGOScheduleResultFuncTypeDefine(const std::string &tiling_data_name,
+                                                             const std::string &input_output_def) {
+   std::string schedule_result_func_define =
+       "using ScheduleResultFunctionPGO = std::function<bool(std::vector<AutofuseTilingDataPerf>& tiling_data_list, const uint32_t ori_block_dim, const int32_t tiling_case_id, ";
   return schedule_result_func_define.append(tiling_data_name)
       .append(" &tiling_data, double &cur_perf, double &best_perf, uint32_t &cur_block_dim, " + input_output_def +
               "void* stream, uint32_t workspaceSize, std::vector<uint32_t*> block_dim_vec)>;");
@@ -212,7 +214,7 @@
  }
  
  inline std::string GenScheduleGroupDoTiling(const std::string &check_cond, const std::string &hardware_param,
-                                             const std::string schedule_result_prefix, const bool with_tiling_ctx,
+                                             const std::string &schedule_result_prefix, const bool with_tiling_ctx,
                                              std::unordered_map<std::string, std::string> &cache_reuse_info) {
    std::string tiling_hyphens = "&&";
    if (check_cond.empty()) {
@@ -425,6 +427,10 @@
        hardware_has_ub_ = true;
        break;
      }
+   }
+   if (!config_.force_template_op_name.empty() && (config_.force_template_op_name != op_name_)) {
+     config_.force_tiling_case.Clear();
+     config_.force_schedule_result = -1L;
    }
    GELOGI("Get tiling code gen config(%s)", config.Debug().c_str());
  }
@@ -2140,6 +2146,7 @@ static TilingOption tiling_option_default{};
    }
    tiling_func_.AddLine(std::string("    ret = tilingCaseImplPtr->GetTiling(tiling_data") +
                          (config_.with_tiling_ctx ? ", context" : "") + (hardware_has_ub_ ? ", ub_ratio" : "") + ");");
+   tiling_func_.AddLine("    tiling_data.set_tiling_key(tilingCaseId);");
    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
    if (is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
@@ -2516,11 +2523,8 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    std::string params = config_.tiling_data_type_name + " &tiling_data" +
                         (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") +
                         ", int32_t tilingCaseId = -1";
-   if (with_reuse_info_){
-     tiling_func_.AddLine("bool GetTilingKey(" + params + ", CacheMap* cache = nullptr) {");
-   } else {
-     tiling_func_.AddLine("bool GetTilingKey(" + params + ") {");
-   }
+   const ge::char_t *cache_str = (with_reuse_info_) ? ", CacheMap* cache = nullptr" : "";
+   tiling_func_.AddLine("bool GetTilingKey(" + params + cache_str + ") {");
    tiling_func_.AddLine("  bool ret = false;");
    tiling_func_.AddLine("  double obj = -1;");
    tiling_func_.AddLine("  double ub_ratio = -1;");
@@ -2756,7 +2760,8 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    tiling_func_.AddLine(func_define);
    GenCacheInit();
    for (const auto &group_info : graph_info) {
-    auto [input_vars_set_code, need_update_second_group_input_vars] = ProcessVarRelations(graph_info, var_relation, group_info.first);
+    auto [input_vars_set_code, need_update_second_group_input_vars] =
+         ProcessVarRelations(graph_info, var_relation, group_info.first);
     std::string cur_block;
     tiling_func_.AddLine("  auto &" + group_info.second.second + "_tiling_data = tiling_data." +
                          group_info.second.second + "_tiling_data;");
@@ -2891,8 +2896,22 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  }
 
  void TilingCodeGenImpl::GenGetAllSchedulesResults(const AscGraphNamepspaceMap &namespace_map) {
+   std::string chosen_index = (config_.force_schedule_result < 0) ? "max_index" : std::to_string(config_.force_schedule_result);
    if (NeedGenScoreFunc(score_funcs_)) {
-     GenScheduleResultGetTilingCalling("max_index");
+     GenScheduleResultGetTilingCalling(chosen_index);
+   }
+   if (config_.force_schedule_result >= 0) {
+     GELOGI("Force schedule result %ld for op %s", config_.force_schedule_result,
+            config_.tiling_data_type_name.c_str());
+     tiling_func_.AddLine("  auto got_result = kScheduleResultFunctions[" + chosen_index +
+                          "](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, "
+                          "best_perf, cur_block_dim);");
+     tiling_func_.AddLine("  if (!got_result) {");
+     tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Schedule result" + std::to_string(config_.force_schedule_result) +
+                          " can not found for op\");");
+     tiling_func_.AddLine("    return false;");
+     tiling_func_.AddLine("  }");
+     return;
    }
    tiling_func_.AddLine("  for (int32_t index = 0; index < " + std::to_string(namespace_map.size()) + "; index++) {");
    if (NeedGenScoreFunc(score_funcs_)) {
@@ -3171,27 +3190,25 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  }
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithCaseId(bool no_cache) {
-   if (!no_cache && with_reuse_info_){
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId, CacheMap* cache = nullptr) {");
-     tiling_func_.AddLine("  tiling_option_default.tiling_case_id = tilingCaseId;");
-     tiling_func_.AddLine("  return GetTiling(tiling_data, &tiling_option_default, cache);");
-   } else {
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId) {");
-     tiling_func_.AddLine("  tiling_option_default.tiling_case_id = tilingCaseId;");
-     tiling_func_.AddLine("  return GetTiling(tiling_data, &tiling_option_default);");
-   }
+   bool use_cache = (!no_cache && with_reuse_info_);
+   std::string tiling_case = (config_.force_tiling_case.is_single_mode && config_.force_tiling_case.single_case < 0)
+                                 ? "tilingCaseId"
+                                 : std::to_string(config_.force_tiling_case.single_case);
+   const ge::char_t *cache_define = use_cache ? (", CacheMap* cache = nullptr") : "";
+   const ge::char_t *cache_used = use_cache ? (", cache") : "";
+   GE_ASSERT_TRUE(!tiling_model_info_.empty());
+   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId" +
+                        cache_define + ") {");
+   tiling_func_.AddLine("  tiling_option_default.tiling_case_id = " + tiling_case + ";");
+   tiling_func_.AddLine("  return GetTiling(tiling_data, &tiling_option_default" + std::string(cache_used) + ");");
    tiling_func_.AddLine("}");
    return ge::SUCCESS;
  }
  
  ge::Status TilingCodeGenImpl::GenGetTilingWithOption() {
-   if (with_reuse_info_) {
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                          " &tiling_data, TilingOption *tiling_option, CacheMap* cache = nullptr) {");
-   } else {
-     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
-                          " &tiling_data, TilingOption *tiling_option) {");
-   }
+   const ge::char_t *cache_define = with_reuse_info_ ? (", CacheMap* cache = nullptr") : "";
+   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                        " &tiling_data, TilingOption *tiling_option" + cache_define + ") {");
    if (is_uniq_group_) {
      GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
                        "Generate duration begin code failed.");
@@ -3200,11 +3217,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
    GE_ASSERT_SUCCESS(GenOpLog(
        "  ", "[PROF]Start GetTiling.",
        "[PROF]Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
-   if (with_reuse_info_){
-     tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, tiling_option_used->tiling_case_id, cache)) {");
-   } else {
-     tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, tiling_option_used->tiling_case_id)) {");
-   }
+   const ge::char_t *cache_used = with_reuse_info_ ? (", cache") : "";
+   int32_t force_case_id = config_.force_tiling_case.GetCase(tiling_model_info_[0].schedule_group_ident.group_id);
+   std::string tiling_case = (force_case_id < 0) ? "tiling_option_used->tiling_case_id" : std::to_string(force_case_id);
+   tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, " + tiling_case + cache_used + ")) {");
    GE_ASSERT_SUCCESS(GenOpLog("    ", "GetTiling Failed."));
    tiling_func_.AddLine("    return false;");
    tiling_func_.AddLine("  }");
@@ -3235,10 +3251,10 @@ ge::Status TilingCodeGenImpl::GenInitAndQueryCacheCode() {
  }
  
  ge::Status TilingCodeGenImpl::GenTilingTail(std::map<std::string, std::string> &tiling_res,
-                                             std::unordered_map<std::string, std::string> cache_reuse_info,
+                                             const std::unordered_map<std::string, std::string> &cache_reuse_info,
                                              VarRelations var_relations,
                                              const EnableGroupParallels &enable_group_parallels) {
-   var_relations_ = var_relations;
+   var_relations_ = std::move(var_relations);
    enable_group_parallels_ = enable_group_parallels;
    if (!(cache_reuse_info.empty())) {
      cache_reuse_info_ = cache_reuse_info;
