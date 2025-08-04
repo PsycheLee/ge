@@ -34,6 +34,7 @@ target_link_libraries(test_main PRIVATE
     test_codegen
     test_py_module
     test_e2e
+    runtime
     GTest::gtest
 )
 add_dependencies(test_main ascir_ops_headers)

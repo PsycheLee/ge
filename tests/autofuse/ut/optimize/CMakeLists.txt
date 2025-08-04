@@ -44,6 +44,7 @@ target_link_libraries(optimize_ut ${ASCGEN_COMMON_LINK_OPTION}
         aihac_ir_register
         ascgen_common
         asc_slog_stub
+        runtime_stub
         error_manager
         graph
         e2e

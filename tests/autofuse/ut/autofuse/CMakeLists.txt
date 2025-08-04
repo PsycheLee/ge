@@ -61,6 +61,7 @@ target_link_libraries(autofusion_ut PRIVATE ${ASCGEN_COMMON_LINK_OPTION}
         metadef_headers
         atrace_headers
         asc_slog_stub
+        runtime_stub
         GTest::gtest
         json
         )

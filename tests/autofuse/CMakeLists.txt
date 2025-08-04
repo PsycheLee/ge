@@ -18,6 +18,7 @@ if (ENABLE_OPEN_SRC)
     find_package(protoc MODULE REQUIRED)
     find_package(slog MODULE REQUIRED)
     find_package(mmpa MODULE REQUIRED)
+    find_package(runtime MODULE REQUIRED)
     find_package(atrace MODULE REQUIRED)
     find_package(ascend_protobuf_shared MODULE REQUIRED)
     find_package(ascend_protobuf_static MODULE REQUIRED)
@@ -43,6 +44,7 @@ if (ENABLE_OPEN_SRC)
             mmpa
             c_sec
             slog
+            runtime_stub
             atrace
             ascend_protobuf
             aihac_ir_register
@@ -53,6 +55,7 @@ else ()
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:msprof_headers>
             $<BUILD_INTERFACE:slog_headers>
+            $<BUILD_INTERFACE:runtime_headers>
             $<BUILD_INTERFACE:atrace_headers>
             mmpa
             c_sec
@@ -182,6 +185,7 @@ if (DEFINED ENABLE_OPEN_SRC)
     target_link_libraries(att PUBLIC
             $<BUILD_INTERFACE:mmpa_headers>
             $<BUILD_INTERFACE:slog_headers>
+            $<BUILD_INTERFACE:runtime_headers>
             mmpa
             slog
             atrace
@@ -245,6 +249,7 @@ else ()
         $<BUILD_INTERFACE:mmpa_headers>
         $<BUILD_INTERFACE:msprof_headers>
         $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:runtime_headers>
         $<BUILD_INTERFACE:atrace_headers>
         mmpa
         c_sec
@@ -281,6 +286,7 @@ if (ENABLE_OPEN_SRC)
             graph
             ascir
             slog
+            runtime_stub
             atrace
             graph_base
             ascir_builtin_ops
@@ -336,6 +342,7 @@ if (ENABLE_OPEN_SRC)
         ascgen_common
         codegen
         optimize
+        runtime_stub
     )
 else ()
     target_link_libraries(autofuse PUBLIC
@@ -354,6 +361,7 @@ else ()
         json
         aihac_symbolizer
         aihac_codegen
+        runtime_headers
     )
 endif ()
 
@@ -381,6 +389,7 @@ if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
             -Wl,--no-as-needed
             $<BUILD_INTERFACE:ascir_ops_headers>
+            $<BUILD_INTERFACE:runtime_headers>
             atrace
             ascgen_common
             att
@@ -391,6 +400,7 @@ if (ENABLE_OPEN_SRC)
             json
             graph
             graph_base
+            runtime_stub
     )
 else ()
     target_link_libraries(pyautofuse PRIVATE

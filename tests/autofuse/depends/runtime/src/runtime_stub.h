@@ -38,8 +38,6 @@ private:
  static std::mutex mutex_;
  static std::shared_ptr<RuntimeStub> instance_;
  static thread_local RuntimeStub *fake_instance_;
- std::vector<rtStream_t> model_bind_streams_;
- std::vector<rtStream_t> model_unbind_streams_;
 };
 }  // namespace ge
 #endif // __INC_LLT_RUNTIME_STUB_H

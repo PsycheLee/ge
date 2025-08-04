@@ -46,10 +46,7 @@ rtError_t RuntimeStub::rtGetSocVersion(char *version, const uint32_t maxLen) {
 extern "C" {
 #endif
 
-void rtStubTearDown() {
-}
-
-inline rtError_t rtGetSocVersion(char *version, const uint32_t maxLen)
+rtError_t rtGetSocVersion(char *version, const uint32_t maxLen)
 {
  return ge::RuntimeStub::GetInstance()->rtGetSocVersion(version, maxLen);
 }

@@ -96,6 +96,7 @@ target_link_libraries(att_st
         atrace
         att
         asc_slog_stub
+        runtime_stub
         slog
         aihac_ir
         aihac_symbolizer
