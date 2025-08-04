@@ -346,13 +346,13 @@ REG_ASC_IR(Select)
     .Impl(v2_soc_versions,
           {ge::ascir::AscIrImplCreator<AscIrAttStubV2>(),
            ge::ascir::AscIrImplCreator<ge::ascir::SelectAscIrCodegenImplV2>(),
-           {{"T1", TensorType{DT_INT8}}, {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64}}}});
+           {{"T1", TensorType{DT_UINT8}}, {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64}}}});
 
 REG_ASC_IR(Where)
     .Impl(v2_soc_versions,
           {ge::ascir::AscIrImplCreator<AscIrAttStubV2>(),
            ge::ascir::AscIrImplCreator<ge::ascir::WhereAscIrCodegenImplV2>(),
-           {{"T1", TensorType{DT_INT8}}, {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64}}}});
+           {{"T1", TensorType{DT_UINT8}}, {"T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64}}}});
 
 // Ub2ub是在sched阶段添加的，不需要在py构图中对外体现
 // todo:Ub2ub DT_INT64 后面根据需要放开
