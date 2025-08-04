@@ -94,13 +94,13 @@ bool IsNoNeedDump() {
   return false;
 }
 
-bool IsDumpGeGraphLevel1() {
-  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
-  const int32_t res = mmGetEnv(kDumpGEGraph, &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+bool IsDumpGraphLevel1() {
+  char dump_graph_level[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv(kDumpGraphLevel, &(dump_graph_level[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
   if (res != EN_OK) {
     return false;
   }
-  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
+  auto dump_level = (dump_graph_level[0U] != '\0') ? std::strtol(&(dump_graph_level[0U]), nullptr, kBaseOfIntegerValue)
                                                 : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
   if (dump_level == static_cast<int64_t>(ge::DumpLevel::DUMP_ALL)) {
     return true;
@@ -169,7 +169,7 @@ void AutofuseUtils::DumpGEGraphLevel1(const ge::ComputeGraphPtr &graph, const st
   if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
     return;
   }
-  if (!IsDumpGeGraphLevel1()) {
+  if (!IsDumpGraphLevel1()) {
     return;
   }
 
@@ -183,7 +183,7 @@ void AutofuseUtils::DumpGraphToOnnxLevel1(const ge::ComputeGraph &compute_graph,
     return;
   }
 
-  if (!IsDumpGeGraphLevel1()) {
+  if (!IsDumpGraphLevel1()) {
     return;
   }
 

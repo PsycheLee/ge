@@ -535,6 +535,7 @@ TEST_F(AutofuseUtilsTest, NoNeedDumpGraphBySuffix_ok) {
   // 2.设置DUMP_GRAPH_LEVEL为数字1
   setenv(kDumpGraphLevel, "1", 1);
   AutofuseUtils::DumpGraphToOnnx(*graph, "test", "");
+  AutofuseUtils::DumpGraphToOnnxLevel1(*graph, "test", "");
   system(("rm -rf " + std::string("./test")).c_str());
   unsetenv(kDumpGraphLevel);
   // 3.设置DUMP_GRAPH_LEVEL为数字2

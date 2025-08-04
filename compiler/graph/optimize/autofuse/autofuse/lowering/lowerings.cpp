@@ -497,11 +497,11 @@ bool IsNodeShouldLowering(const NodePtr &node) {
   });
   // 空 -> 非空 不lowering
   if (is_indata_empty && !is_outdata_empty) {
-    GELOGD("Skip lowering node %s, because it is in empty tensor to nonempty tensor", node->GetName().c_str());
+    GELOGI("Skip lowering node %s, because it is in empty tensor to nonempty tensor", node->GetName().c_str());
     return false;
   }
-  if (!CheckIrSpec(node->GetOpDesc())) {
-    GELOGW("Skip lowering node %s, because failed to check IR compatibility.", node->GetName().c_str());
+  if ((node->GetType() != NETOUTPUT) && !CheckIrSpec(node->GetOpDesc())) {
+    GELOGI("Skip lowering node %s, because failed to check IR compatibility.", node->GetName().c_str());
     return false;
   }
   return true;
@@ -881,7 +881,7 @@ graphStatus LoweringManager::LowerImpl(const NodePtr &node) {
   auto op_type = node->GetType();
   auto iter = lowerings_.find(op_type);
   if (iter == lowerings_.end()) {
-    GELOGD("Skip lowering node %s, because No lowering registered for op %s", node->GetName().c_str(), op_type.c_str());
+    GELOGI("Skip lowering node %s, because No lowering registered for op %s", node->GetName().c_str(), op_type.c_str());
     return FallbackLowering(node);
   }
   return iter->second(node);
