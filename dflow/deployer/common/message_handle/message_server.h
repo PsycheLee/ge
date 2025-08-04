@@ -22,6 +22,8 @@ class MessageServer {
 
   Status Initialize() const;
 
+  void Finalize() const;
+
   template <class Request>
   Status WaitRequest(Request &request, bool &is_finalize) const;
 
