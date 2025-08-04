@@ -337,14 +337,6 @@ ComputeGraphPtr StubModels::BuildGraphWithoutNeedForBindingQueues(const std::str
   return builder.GetGraph();
 }
 
-ComputeGraphPtr StubModels::BuildPsGraphWithoutInputAndOutput() {
-  auto builder = ut::GraphBuilder("g1");
-  auto partitioned_call_1 = AddNode(builder, "PartitionedCall1", PARTITIONEDCALL, 0, 0);
-  AttrUtils::SetStr(partitioned_call_1->GetOpDesc(), ATTR_NAME_PROCESS_NODE_ENGINE_ID, "PS");
-  SetSubGraph(partitioned_call_1, "subgraph-1");
-  return builder.GetGraph();
-}
-
 FlowModelPtr StubModels::BuildFlowModel(ComputeGraphPtr root_graph, bool pipeline_partitioned) {
   auto flow_model = make_shared<FlowModel>(root_graph);
   flow_model->SetModelType(PNE_ID_NPU);

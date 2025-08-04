@@ -24,12 +24,6 @@ using namespace std;
 
 namespace ge {
 namespace {
-uint32_t TsdCapabilityGetSupport(const uint32_t device_id, const int32_t type, const uint64_t ptr) {
-  uint64_t *value = reinterpret_cast<uint64_t *>(static_cast<uintptr_t>(ptr));
-  *value = 1;
-  return 0U;
-}
-
 class MockRuntime : public RuntimeStub {
  public:
   struct MbufStub {
@@ -152,30 +146,6 @@ class ModelDeployerDaemonTest : public testing::Test {
 
 TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalizeOnNpu) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaDeployer>());
-  auto is_npu = DeployLocation::IsNpu();
-  DeployLocation::is_npu_ = true;
-  EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);
-  ge::ModelDeployerDaemon daemon;
-  Status ret = FAILED;
-  const std::string process_name = "deployer_daemon";
-  const char_t *argv[] = {
-      process_name.c_str(),
-  };
-  std::thread start = std::thread([&]() { ret = daemon.Start(1, (char **)argv); });
-  sleep(1); // wait grpc server init
-  daemon.SignalHandler(9);
-  if (start.joinable()) {
-    start.join();
-  }
-  EXPECT_EQ(ret, SUCCESS);
-  TsdClient::GetInstance().Finalize();
-  DeployLocation::is_npu_ = is_npu;
-}
-
-TEST_F(ModelDeployerDaemonTest, TestInitializeAndFinalize_TsdStartByPm) {
-  auto mock_mmpa = std::make_shared<MockMmpaDeployer>();
-  mock_mmpa->get_tsd_capability_func_ = (void *)TsdCapabilityGetSupport;
-  MmpaStub::GetInstance().SetImpl(mock_mmpa);
   auto is_npu = DeployLocation::IsNpu();
   DeployLocation::is_npu_ = true;
   EXPECT_EQ(Configurations::GetInstance().InitDeviceInformation(), SUCCESS);

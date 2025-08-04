@@ -731,12 +731,6 @@ Status HeterogeneousModelExecutor::ExecuteAsync(uint32_t graph_id,
                                                 const std::vector<Tensor> &inputs,
                                                 const RunAsyncCallback &callback) {
   if (!deploy_with_flow_) {
-    if (GetModelExecuteFlag(flow_model_)) {
-      std::vector<ge::Tensor> outputs;
-      callback(SUCCESS, outputs);
-      GELOGD("No need to execute model, graph_id = %u, model_id = %u", graph_id, model_id_);
-      return SUCCESS;
-    }
     const size_t input_size = model_relation_->root_model_endpoint_info.input_endpoint_names.size();
     const size_t output_size = model_relation_->root_model_endpoint_info.output_endpoint_names.size();
     if ((input_size == 0UL) && (output_size == 0UL)) {
@@ -841,18 +835,6 @@ Status HeterogeneousModelExecutor::ExecuteModelWithoutInputAndOutput(const uint3
   }
   GELOGI("Finish to execute model, graph_id = %u, model_id = %u, ret = %d.", graph_id, model_id_, ret);
   return ret;
-}
-
-bool HeterogeneousModelExecutor::GetModelExecuteFlag(const PneModelPtr &root_model) const {
-  auto &submodels = root_model->GetSubmodels();
-  for (auto iter = submodels.begin(); iter != submodels.end(); ++iter) {
-    if (iter->second->GetModelType() != PNE_ID_PS) {
-      GELOGD("Check sub model, model_name = %s, model_type = %s.",
-             iter->first.c_str(), iter->second->GetModelType().c_str());
-      return false;
-    }
-  }
-  return true;
 }
 
 Status HeterogeneousModelExecutor::ExecuteAsync(const std::vector<Tensor> &inputs, const RunAsyncCallback &callback) {
@@ -1024,10 +1006,6 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
                                            std::vector<GeTensor> &outputs) {
   GELOGD("Start to execute model, graph_id = %u, model id = %u", graph_id, model_id_);
   if (!deploy_with_flow_) {
-    if (GetModelExecuteFlag(flow_model_)) {
-      GELOGD("No need to execute model, graph_id = %u, model_id = %u", graph_id, model_id_);
-      return SUCCESS;
-    }
     GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
     outputs.resize(model_relation_->root_model_endpoint_info.output_endpoint_names.size());
     ThreadPool thread_pool("ge_dpl_ioem", static_cast<uint32_t>(model_indices_.size()), false);
@@ -1077,10 +1055,7 @@ Status HeterogeneousModelExecutor::Execute(uint32_t graph_id,
     GELOGE(FAILED, "Not support");
     return FAILED;
   }
-  if (GetModelExecuteFlag(flow_model_)) {
-    GELOGD("No need to execute model, graph_id = %u, model_id = %u", graph_id, model_id_);
-    return SUCCESS;
-  }
+
   GE_CHK_STATUS_RET_NOLOG(CheckModelIndicesSupported());
   // 当前通过通信只有一个子模型有输出，用-1表示
   auto &outputs = device_to_outputs[-1];

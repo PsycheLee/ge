@@ -29,12 +29,6 @@ class DaemonService {
   virtual Status InitClientManager();
 
  private:
-  static Status VerifyToken(const std::string &token);
-
-  static bool CheckNeedVerifyToken();
-
-  static Status VerifyToolExecute(const std::string &token);
-
   void ProcessInitRequest(const std::string &peer_uri,
                           const deployer::DeployerRequest &request,
                           deployer::DeployerResponse &response);

@@ -50,15 +50,7 @@ ModelDeployerDaemon::~ModelDeployerDaemon() {
 Status ModelDeployerDaemon::Start(int32_t argc, char_t **argv) {
   g_is_shutdown.store(false);
   (void)std::signal(SIGTERM, static_cast<sighandler_t>(&ModelDeployerDaemon::SignalHandler));
-  if (DeployLocation::IsNpu()) {
-    if (is_sub_deployer_) {
-      GE_CHK_STATUS_RET_NOLOG(ProcessUtils::AddToCgroup());
-    } else {
-      GE_CHK_STATUS_RET_NOLOG(AddToFwkCgroup());
-    }
-    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::AddToCtrlCpu());
-    GE_CHK_STATUS_RET_NOLOG(BindCpuUtils::BindCore(0));
-  }
+
   rtMemQueueSetInputPara para = {};
   (void)rtMemQueueSet(0, RT_MQ_QUEUE_ENABLE_LOCAL_QUEUE, &para);
   GE_CHK_STATUS_RET_NOLOG(SubprocessManager::GetInstance().Initialize());
@@ -75,18 +67,7 @@ Status ModelDeployerDaemon::StartDeployerDaemon() {
   GE_CHK_STATUS_RET(MemoryGroupManager::GetInstance().Initialize(Configurations::GetInstance().GetLocalNode()),
                     "[Initialize][MemoryGroup] failed");
   GE_CHK_STATUS_RET(RtsApiUtils::MbufInit(), "[Initialize][MBuf] failed");
-  if (DeployLocation::IsNpu()) {
-    bool support_tsd_start_by_pm = false;
-    GE_CHK_STATUS_RET(TsdClient::GetInstance().CheckSupportProcStartByPM(0, support_tsd_start_by_pm),
-                      "[Check] support pm start tsd failed");
-    GE_CHK_BOOL_RET_STATUS(support_tsd_start_by_pm, FAILED, "tsd not support start tsd by pm, please upgrade driver");
-    // HwHiAiUser group need r + x permision(0027)
-    (void)mmUmask(0027);
-    // ensure udf execute by HwHiAiUser
-    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::SwapProcessUser("HwHiAiUser"));
-    GE_CHK_STATUS_RET(TsdClient::GetInstance().NotifyPmStartTsd(), "Failed to notify pm to start tsd.");
-    GELOGI("[Start][TSD] by process manager success");
-  }
+
   shutdown_thread_ = std::thread(&ModelDeployerDaemon::GrpcWaitForShutdown, this);
   GE_CHK_STATUS_RET(RunGrpcService());
   return SUCCESS;
@@ -102,29 +83,17 @@ Status ModelDeployerDaemon::StartSubDeployer(int32_t argc, char_t **argv) {
   deployer_message_server_ = MakeShared<MessageServer>(0, req_msg_queue_id_, rsp_msg_queue_id_);
   GE_CHECK_NOTNULL(deployer_message_server_);
   GE_CHK_STATUS_RET_NOLOG(deployer_message_server_->Initialize());
-  if (!DeployLocation::IsNpu()) {
-    std::map<std::string, std::string> args_option;
-    args_option.emplace(OPTION_EXEC_IS_USEHCOM, "1");
-    args_option.emplace(OPTION_GRAPH_RUN_MODE, "0");
-    GE_CHK_STATUS_RET(ge_executor_.Initialize(args_option), "Fail to init ge executor.");
-  }
+
+  std::map<std::string, std::string> args_option;
+  args_option.emplace(OPTION_EXEC_IS_USEHCOM, "1");
+  args_option.emplace(OPTION_GRAPH_RUN_MODE, "0");
+  GE_CHK_STATUS_RET(ge_executor_.Initialize(args_option), "Fail to init ge executor.");
+
   GE_CHK_STATUS_RET_NOLOG(NotifyInitialized());
   DeviceAbnormalStatusHandler::Instance().Initialize();
   MemoryStatisticManager::Instance().Initialize(parent_group_name_);
   GE_CHK_STATUS_RET_NOLOG(WaitDeployRequest());
   GE_CHK_STATUS_RET_NOLOG(Finalize());
-  return SUCCESS;
-}
-
-Status ModelDeployerDaemon::AddToFwkCgroup() {
-  const std::string shell_path = "/var/tsdaemon_add_to_fwkmemory.sh";
-  char_t real_path[MMPA_MAX_PATH] = {};
-  if (mmRealPath(shell_path.c_str(), &(real_path[0U]), MMPA_MAX_PATH) != EN_OK) {
-    GELOGW("Shell[%s] to add framework cgroup does not exist, add to user cgroup.", shell_path.c_str());
-    return ProcessUtils::AddToCgroup();
-  }
-  std::string cmd = "cd /var/ && sudo ./tsdaemon_add_to_fwkmemory.sh " + std::to_string(getpid());
-  GE_CHK_STATUS_RET(ProcessUtils::System(cmd), "Execute cmd[%s] to add fwk cgroup failed.", cmd.c_str());
   return SUCCESS;
 }
 
@@ -216,9 +185,7 @@ Status ModelDeployerDaemon::Finalize() {
   MemoryStatisticManager::Instance().Finalize();
   DeviceAbnormalStatusHandler::Instance().Finalize();
   pool_.Destroy();
-  if (!DeployLocation::IsNpu()) {
-    GE_CHK_STATUS_RET(ge_executor_.Finalize(), "Failed to finalize ge_executor");
-  }
+  GE_CHK_STATUS_RET(ge_executor_.Finalize(), "Failed to finalize ge_executor");
   context_.Finalize();
   TsdClient::GetInstance().Finalize();
   deployer_message_server_.reset();

@@ -25,7 +25,6 @@ namespace ge {
 const std::string PNE_ID_NPU = "NPU";
 const std::string PNE_ID_CPU = "HOST_CPU";
 const std::string PNE_ID_UDF = "UDF";
-const std::string PNE_ID_PS = "PS";
 
 struct ModelRelation;
 struct ModelDeployResource;

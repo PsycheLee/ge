@@ -194,19 +194,6 @@ class HeterogeneousModelExecutorTest : public testing::Test {
     return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
   }
 
-  unique_ptr<HeterogeneousModelExecutor> DefaultPsExecutor() {
-    DeployResult deploy_result;
-    deploy_result.model_id = 777;
-    deploy_result.input_queue_attrs = {};
-    deploy_result.output_queue_attrs = {};
-    deploy_result.input_model_name = default_root_model_->GetModelName();
-    deploy_result.deploy_with_flow = false;
-    auto flow_model = std::make_shared<FlowModel>();
-    flow_model->AddSubModel(default_root_model_);
-    flow_model->submodels_[default_root_model_->GetModelName()]->SetModelType("PS");
-    return unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model, deploy_result));
-  }
-
   PneModelPtr default_root_model_;
   unique_ptr<HeterogeneousModelExecutor> default_executor_;
 };
@@ -495,53 +482,6 @@ TEST_F(HeterogeneousModelExecutorTest, TestRunAsyncWithData) {
   std::vector<ge::GeTensor> output_ge_tensors;
   ret = executor->Execute(0, input_ge_tensors, output_ge_tensors);
   ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithPSModel_Success_Embedding) {
-  default_root_model_ = StubModels::BuildRootModel(StubModels::BuildPsGraphWithoutInputAndOutput());
-  default_executor_ = DefaultPsExecutor();
-  default_executor_->SetModelId(666);
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(default_executor_->input_queue_attrs_.size());
-
-  auto ret = default_executor_->ExecuteAsync(0, input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-  });
-  ASSERT_EQ(ret, SUCCESS);
-}
-
-TEST_F(HeterogeneousModelExecutorTest, ExecuteAsyncWithoutInputAndOutput_Success_PSGraph) {
-  auto flow_model = StubModels::BuildFlowModel(StubModels::BuildPsGraphWithoutInputAndOutput());
-  flow_model->GetSubmodels().begin()->second->SetModelId(666);
-  DeployResult deploy_result;
-  deploy_result.model_id = 777;
-  deploy_result.input_queue_attrs = {};
-  deploy_result.output_queue_attrs = {};
-  deploy_result.input_model_name = default_root_model_->GetModelName();
-  deploy_result.deploy_with_flow = false;
-  default_executor_ = unique_ptr<HeterogeneousModelExecutor>(new HeterogeneousModelExecutor(flow_model,
-                                                                                            deploy_result));
-  default_executor_->SetModelId(666);
-  ASSERT_EQ(default_executor_->Initialize(), SUCCESS);
-  std::vector<ge::Tensor> input_tensors;
-  input_tensors.resize(default_executor_->input_queue_attrs_.size());
-
-  shared_ptr<RunAsyncListener> listerner_ptr = MakeShared<RunAsyncListener>();
-  shared_ptr<DavinciModel> davinci_model1 = MakeShared<DavinciModel>(666, listerner_ptr);
-  davinci_model1->SetId(666);
-  davinci_model1->is_async_mode_ = true;
-  ModelManager::GetInstance().InsertModel(666U, davinci_model1);
-  RunAsyncCallback call_back = [&](Status status, std::vector<ge::Tensor> &outputs) {
-    (void) status;
-    (void) outputs;
-  };
-  auto ret = default_executor_->ExecuteAsync(0, input_tensors, call_back);
-  ASSERT_EQ(ret, SUCCESS);
-  std::vector<ge::Tensor> outputs;
-  ASSERT_NE(listerner_ptr->sem_.Size(), 0);
-  RunAsyncCallback callback;
-  ASSERT_EQ(listerner_ptr->OnComputeDone(666, 0, SUCCESS, outputs), SUCCESS);
-  ModelManager::GetInstance().DeleteModel(666U);
 }
 
 TEST_F(HeterogeneousModelExecutorTest, TestExecuteModelWithEOS) {

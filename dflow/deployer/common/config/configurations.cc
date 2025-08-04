@@ -188,17 +188,6 @@ Status Configurations::InitDeviceInformation() {
   return SUCCESS;
 }
 
-Status Configurations::GetToken(const NodeConfig &config, std::string &token) const {
-  const char_t *res_config = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, res_config);
-  if (res_config == nullptr) {
-    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromConfigFile(config_file_, config, token));
-  } else {
-    GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromResConfig(res_config, config, token));
-  }
-  return SUCCESS;
-}
-
 std::vector<NodeConfig> Configurations::GetAllNodeConfigs() const {
   std::vector<NodeConfig> configs {information_.node_config};
   configs.insert(configs.cend(),

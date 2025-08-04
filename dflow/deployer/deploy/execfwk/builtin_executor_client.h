@@ -43,7 +43,7 @@ class BuiltinExecutorClient : public PneExecutorClient {
                                     uint32_t rsp_msg_queue_id,
                                     const std::string &group_name);
   virtual Status GenerateKvArgs(std::map<std::string, std::string> &kv_args);
-  virtual Status GetPidOwningIoQueues(bool is_dynamic, int32_t &pid);
+  virtual Status GetPidOwningIoQueues(int32_t &pid);
   virtual Status PreLoadProcess(const deployer::ExecutorRequest_BatchLoadModelMessage &load_model_desc) {
     (void) load_model_desc;
     return SUCCESS;
@@ -69,7 +69,6 @@ class BuiltinExecutorClient : public PneExecutorClient {
   bool is_host_ = false;
   std::atomic<ProcStatus> sub_proc_stat_;
   bool load_with_sync_event_ = false;
-  bool start_by_tsd_ = false;
   int32_t aicpu_pid_ = -1;
   // guard grant_queues_map_
   std::mutex mutex_;

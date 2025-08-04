@@ -39,7 +39,6 @@ set(HELPER_RUNTIME_SRC
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deploy_state.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_authentication.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer.cc
-    ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_model_memory_validator.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_proxy.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_service_impl.cc
     ${AIR_CODE_DIR}/dflow/deployer/deploy/deployer/deployer_var_manager.cc

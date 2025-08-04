@@ -5241,38 +5241,6 @@ TEST_F(STEST_helper_runtime, TestInitProfilingFromOption) {
   DeployLocation::is_npu_ = is_npu;
 }
 
-TEST_F(STEST_helper_runtime, TestEnginDaemonInitlog) {
-  mock_handle = (void *) 0xffffffff;
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  auto mock_runtime = std::make_shared<MockRuntime2>();
-  RuntimeStub::SetInstance(mock_runtime);
-  EngineDaemon engine_daemon;
-  auto device_id = std::to_string(0);
-  auto queue_id = std::to_string(0);
-  auto event_group_id = std::to_string(1);
-  const std::string process_name = "npu_executor";
-  const std::string without_model_executor = std::to_string(false);
-  const char_t *argv[] = {
-      process_name.c_str(),
-      "BufferGroupName",
-      queue_id.c_str(),
-      device_id.c_str(),
-      event_group_id.c_str(),
-      without_model_executor.c_str(),
-  };
-  auto is_npu = DeployLocation::IsNpu();
-  DeployLocation::is_npu_ = true;
-  setenv("ASCEND_HOSTPID","123", 0);
-  setenv("ASCEND_LOG_SAVE_MODE","2", 0);
-  EXPECT_EQ(engine_daemon.InitializeWithArgs(6, (char **)argv), SUCCESS);
-  engine_daemon.rt_context_ = (rtContext_t)1;
-  engine_daemon.Finalize();
-  MmpaStub::GetInstance().Reset();
-  DeployLocation::is_npu_ = is_npu;
-  unsetenv("ASCEND_HOSTPID");
-  unsetenv("ASCEND_LOG_SAVE_MODE");
-}
-
 TEST_F(STEST_helper_runtime, TestEnqueueAndDequeueFail) {
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
   enqueue_dequeue_error_flag = true;
@@ -6252,7 +6220,6 @@ TEST_F(STEST_helper_runtime, DoLoadModelWithQ_Success_LoadWithEventOnHost) {
 TEST_F(STEST_helper_runtime, TestBuiltinExecutorClient_host) {
   auto back = DeployLocation::is_npu_;
   DeployLocation::is_npu_ = false;
-  std::string PNE_ID_NPU = "NPU";
   SubprocessManager::GetInstance().executable_paths_[PNE_ID_NPU] = "npu_executor";
   RuntimeStub::SetInstance(std::make_shared<MockRuntimeForClient>());
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaUdfClient>());
@@ -6262,25 +6229,6 @@ TEST_F(STEST_helper_runtime, TestBuiltinExecutorClient_host) {
   EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
   EXPECT_EQ(client.Finalize(), SUCCESS);
   DeployLocation::is_npu_ = back;
-}
-
-TEST_F(STEST_helper_runtime, TestBuiltinExecutorClient_npu) {
-  auto back = DeployLocation::is_npu_;
-  DeployLocation::is_npu_ = true;
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaUdfClient>());
-  RuntimeStub::SetInstance(std::make_shared<MockRuntimeForClient>());
-  BuiltinExecutorClient client(0);
-  client.start_by_tsd_ = true;
-  std::map<std::string, std::string> kv_args;
-  PneExecutorClient::ClientContext context = {};
-  context.options[OPTION_EXEC_PROFILING_MODE] = "1";
-  context.options[OPTION_EXEC_PROFILING_OPTIONS] = "some_val";
-  client.SetContext(context);
-  EXPECT_EQ(client.ForAndInit(0, client.message_client_), SUCCESS);
-  EXPECT_EQ(client.GetSubProcStat(), ProcStatus::NORMAL);
-  EXPECT_EQ(client.Finalize(), SUCCESS);
-  DeployLocation::is_npu_ = back;
-  TsdClient::GetInstance().Finalize();
 }
 
 TEST_F(STEST_helper_runtime, TestThreadClient) {
@@ -6324,16 +6272,8 @@ TEST_F(STEST_helper_runtime, TestUDFClient_npu) {
   DeployLocation::is_npu_ = back;
 }
 
-
-TEST_F(STEST_helper_runtime, CheckDevPidStatusStartByPm) {
-  UdfExecutorClient client(0);
-  client.start_by_pm_ = true;
-  EXPECT_EQ(client.CheckDevPidStatus(0, 0), FAILED);
-}
-
 TEST_F(STEST_helper_runtime, CheckDevPidStatusStartByFork) {
   UdfExecutorClient client(0);
-  client.start_by_pm_ = false;
   EXPECT_EQ(client.CheckDevPidStatus(0, 0), SUCCESS);
   client.sub_proc_stat_flag_[100] = ProcStatus::NORMAL;
   EXPECT_EQ(client.CheckDevPidStatus(0, 100), SUCCESS);
@@ -8660,17 +8600,6 @@ TEST_F(STEST_helper_runtime, TestUdfSendExceptionNotify) {
   RuntimeStub::Reset();
 }
 
-TEST_F(STEST_helper_runtime, udf_executor_client_proc_status) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
-  MockUdfExecutorClient udf_executor_client(0);
-  udf_executor_client.start_by_pm_ = true;
-  udf_executor_client.model_id_to_pids_[0].emplace_back(1111111111111);
-  udf_executor_client.model_id_to_pids_[1].emplace_back(2222222222222);
-  ProcStatus status = udf_executor_client.GetSubProcStat();
-  EXPECT_EQ(status, ProcStatus::NORMAL);
-  TsdClient::GetInstance().Finalize();
-}
-
 TEST_F(STEST_helper_runtime, GrantAndGetUdfAicpuPid) {
   MockUdfExecutorClient udf_executor_client(0);
   pid_t aicpu_pid = 0;
@@ -8692,19 +8621,6 @@ TEST_F(STEST_helper_runtime, proxy_udf_proc_status) {
   udf_proxy_client.LoadModel(load_model_desc);
   ProcStatus status = udf_proxy_client.GetSubProcStat();
   EXPECT_EQ(status, ProcStatus::NORMAL);
-  TsdClient::GetInstance().Finalize();
-}
-
-TEST_F(STEST_helper_runtime, udf_executor_client_proc_status_exit) {
-  auto mock_mmpa = std::make_shared<MockMmpaForHeterogeneousRuntime>();
-  mock_mmpa->tsd_get_proc_status_func_ = (void *)TsdGetProcStatusExited;
-  MmpaStub::GetInstance().SetImpl(mock_mmpa);
-  MockUdfExecutorClient udf_executor_client(0);
-  udf_executor_client.start_by_pm_ = true;
-  udf_executor_client.model_id_to_pids_[0].emplace_back(1111111111111);
-  udf_executor_client.model_id_to_pids_[1].emplace_back(2222222222222);
-  ProcStatus status = udf_executor_client.GetSubProcStat();
-  EXPECT_EQ(status, ProcStatus::EXITED);
   TsdClient::GetInstance().Finalize();
 }
 

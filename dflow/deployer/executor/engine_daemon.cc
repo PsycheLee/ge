@@ -66,11 +66,6 @@ Status EngineDaemon::InitializeWithArgs(int32_t argc, char_t **argv) {
   (void)std::signal(SIGTERM, static_cast<sighandler_t>(&EngineDaemon::SignalHandler));
   PrintLogLevel();
   GE_CHK_STATUS_RET_NOLOG(ParseCmdLineArgs(argc, argv));
-  if (DeployLocation::IsNpu()) {
-    GE_CHK_STATUS_RET_NOLOG(ProcessUtils::AddToCgroup(device_id_));
-    // each device has 8 cpu core
-    GE_CHK_STATUS_RET_NOLOG(BindCpuUtils::BindCore(device_id_ * kCpuNumsInDevice));
-  }
   GE_CHK_STATUS_RET_NOLOG(InitializeMaintenanceFromOption());
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::MemGrpAttach(mem_group_name_, kDefaultTimeout));
   GE_CHK_STATUS_RET_NOLOG(RtsApiUtils::MbufInit());
@@ -90,7 +85,7 @@ Status EngineDaemon::InitializeWithArgs(int32_t argc, char_t **argv) {
 
 Status EngineDaemon::InitializeExecutor() {
   // executor run on host no need dispatcher
-  if (is_host_cpu_ || DeployLocation::IsNpu()) {
+  if (is_host_cpu_) {
     GE_CHK_STATUS_RET(CpuSchedEventDispatcher::GetInstance().Initialize(device_id_, is_host_cpu_),
                       "Failed to init event dispatcher");
   }
@@ -147,7 +142,7 @@ void EngineDaemon::FinalizeThread() {
 
 Status EngineDaemon::InitProfilingFromOption(const std::map<std::string, std::string> &options_all) const {
   auto options = options_all;
-  if ((!is_host_cpu_) && (!DeployLocation::IsNpu())) {
+  if (!is_host_cpu_) {
     GE_CHK_STATUS_RET(ge::ProfilingInit::Instance().Init(options), "Failed to init profiling");
     return SUCCESS;
   }
@@ -217,39 +212,7 @@ Status EngineDaemon::InitDumpFromOption(std::map<std::string, std::string> &opti
   return ret;
 }
 
-Status EngineDaemon::InitLogFromOption() const {
-  if (!DeployLocation::IsNpu()) {
-    return SUCCESS;
-  }
-  char_t *env_value = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOSTPID, env_value);
-  if ((env_value == nullptr) || std::string(env_value).empty()) {
-    GEEVENT("ASCEND_HOSTPID is not set or incorrect.");
-    return SUCCESS;
-  }
-  GELOGI("ASCEND_HOSTPID = [%s].", env_value);
-  env_value = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_ASCEND_LOG_SAVE_MODE, env_value);
-  if ((env_value == nullptr) || std::string(env_value).empty()) {
-    GEEVENT("ASCEND_LOG_SAVE_MODE is not set or incorrect.");
-    return SUCCESS;
-  }
-  GELOGI("ASCEND_LOG_SAVE_MODE = [%s]", env_value);
-
-  // pid 0, log module will get the hostpid from env ASCEND_HOSTPID
-  LogAttr logAttr = {};
-  logAttr.type = ProcessType::APPLICATION;
-  logAttr.pid = 0U;
-  logAttr.deviceId = static_cast<uint32_t>(device_id_);
-  logAttr.mode = LOG_SAVE_MODE_DEF;
-  const int32_t log_ret = DlogSetAttr(logAttr);
-  GE_CHK_BOOL_RET_STATUS(log_ret == 0, FAILED, "Set dlog attr failed, ret is [%d]", log_ret);
-  GELOGI("Set log attr end.");
-  return SUCCESS;
-}
-
 Status EngineDaemon::InitializeMaintenanceFromOption() {
-  GE_CHK_STATUS_RET(InitLogFromOption(), "InitLogFromOption failed.");
   GE_CHK_STATUS_RET(InitProfilingFromOption(args_option_), "InitProfilingFromOption failed.");
   GE_CHK_STATUS_RET(InitDumpFromOption(args_option_), "InitDumpFromOption failed.");
   return SUCCESS;

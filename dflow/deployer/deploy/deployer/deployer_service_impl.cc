@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 #include "deploy/deployer/heterogeneous_model_deployer.h"
-#include "deploy/deployer/deployer_model_memory_validator.h"
 #include "ge/ge_api_error_codes.h"
 #include "framework/common/debug/ge_log.h"
 #include "proto/deployer.pb.h"
@@ -211,14 +210,6 @@ void DeployerServiceImpl::UpdateDeployPlanProcess(DeployContext &context,
     GELOGE(FAILED, "Failed to update deploy plan.");
     response.set_error_code(FAILED);
     response.set_error_message("Failed to update deploy plan.");
-    return;
-  }
-  if (DeployerModelMemoryValidator::GetInstance().CheckAndAddModelMemSize(context.GetDeployerPid(), request_body) !=
-      SUCCESS) {
-    GELOGE(FAILED, "[Load][Model] Failed to check load model memory size ,root model id = %u",
-           request_body.root_model_id());
-    response.set_error_code(FAILED);
-    response.set_error_message("Failed to check load model memory size");
     return;
   }
   GEEVENT("UpdateDeployPlan success, device_id = %d, model_id = %u", request_body.device_id(),
