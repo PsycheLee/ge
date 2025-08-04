@@ -36,10 +36,6 @@ class HcclNodeTask : public NodeTask {
                                HcomOperation &hcom_op_info);
   static Status GetInputsOutPuts(const TaskContext &context, std::vector<void *> &inputs,
                                  std::vector<void *> &outputs);
-  Status ExecHcomRemoteOp(const TaskContext &context, const OpDescPtr op_desc,
-                          const std::vector<void *> &inputs,
-                          const std::vector<void *> &outputs,
-                          const std::function<void()> &done_callback) const;
   std::shared_ptr<DavinciModel> davinci_model_ = nullptr;
   std::mutex hccl_mutex_;
   std::condition_variable cond_;

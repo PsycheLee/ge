@@ -3859,12 +3859,6 @@ typedef struct {
 } EsUniformCandidateSamplerOutput;
 EsUniformCandidateSamplerOutput EsUniformCandidateSampler(EsbTensor *true_classes, int64_t num_true, int64_t num_sampled, bool unique, int64_t range_max, int64_t seed, int64_t seed2);
 
-// UninitEmbeddingHashmap does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsUninitEmbeddingHashmap(EsbTensor *table_id);
-
-// UninitPartitionMap does not produce an output, so the returned EsTensor cannot be used to connect edges.
-EsbTensor *EsUninitPartitionMap(EsbGraph *owner_graph);
-
 typedef struct {
   EsbTensor *y;
   EsbTensor *idx;
