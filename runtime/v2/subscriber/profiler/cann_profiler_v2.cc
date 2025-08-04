@@ -640,9 +640,6 @@ ge::Status CannProfilerV2::InitInputShapeInfo(const ge::NodePtr &node, const uin
 
 ge::Status CannProfilerV2::InitShapeInfo(const ge::NodePtr &node,
                                          std::unordered_map<std::string, ge::FastNode *> &kernel_names_2_exe_nodes) {
-  if (!GetGlobalProf()->IsEnabled(ProfilingType::kDevice)) {
-    return ge::SUCCESS;
-  }
   const uint64_t name_hash = MsprofGetHashId(node->GetNamePtr(), node->GetName().length());
   auto &output_shapes = name_hashes_to_output_shapes_[name_hash];
   auto &input_shapes = name_hashes_to_input_shapes_[name_hash];
@@ -661,10 +658,8 @@ ge::Status CannProfilerV2::InitShapeInfo(const ge::NodePtr &node,
 
 ge::Status CannProfilerV2::InitShapeAndContextInfo(const ge::ComputeGraphPtr &graph) {
   std::unordered_map<std::string, ge::FastNode *> kernel_names_2_exe_nodes{};
-  if (GetGlobalProf()->IsEnabled(ProfilingType::kDevice)) {
-    for (const auto exe_node : extend_info_->exe_graph->GetAllNodes()) {
-      kernel_names_2_exe_nodes[exe_node->GetName()] = exe_node;
-    }
+  for (const auto exe_node : extend_info_->exe_graph->GetAllNodes()) {
+    kernel_names_2_exe_nodes[exe_node->GetName()] = exe_node;
   }
   for (auto &node : graph->GetAllNodes()) {
     if (IsNoNeedProfNodes(node)) {
