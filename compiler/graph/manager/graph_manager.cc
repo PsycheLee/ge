@@ -3711,14 +3711,6 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
   const int32_t deterministic = (deterministic_str == "1") ? 1 : 0;
   GE_ASSERT_TRUE(AttrUtils::SetInt(compute_graph, ge::DETERMINISTIC, deterministic));
 
-  // build
-  if ((!flow_model_builder_.IsFlowGraph()) && (compute_graph != nullptr)) {
-    std::string graph_name = compute_graph->GetName();
-    graph_name.append("_");
-    graph_name.append(std::to_string(graph_node->GetGraphId()));
-    compute_graph->SetName(graph_name);
-  }
-
   // After recover, the node and the IR definition will not be changed
   GE_TRACE_START(RecoverIrDefinitionAndModifyAippData);
   GE_CHK_GRAPH_STATUS_RET(ge::RecoverIrDefinitions(compute_graph, std::vector<std::string>{kUbOriginGraphAttrKey}),

@@ -5019,11 +5019,12 @@ void BlockMemAssigner::SetOffsetSize(const NodeTypeIndex &node_type, const Memor
   GELOGI(
       "[IMAS]Set %s name[%s] optype[%s] %s[%u] offset to [%ld] streamid[%s] memtype[%lu] size[%zu] realsize[%zu] "
       "noalignsize[%zu] life time begin[%s] life time end[%s] child[%d:%d:%d:%d:%d] isref[%d] batch[%s] scope[%d] %s",
-      graph_name.c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node_type.node_->GetTypePtr(),
-      node_type.GetMemType().c_str(), node_type.index_, offset, GetStreamIdDesc(op_desc).c_str(), block.memory_type_,
-      block.Size(), real_size, no_align_size, node_type.GetLifeBeginDesc().c_str(), node_type.GetLifeEndDesc().c_str(),
-      child_block_level, block.reuse_mem_, block.GetContinuousFlag(), block.is_zero_copy_, block.same_stream_,
-      node_type.ref_input_, block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str());
+      MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+      node_type.node_->GetTypePtr(), node_type.GetMemType().c_str(), node_type.index_, offset,
+      GetStreamIdDesc(op_desc).c_str(), block.memory_type_, block.Size(), real_size, no_align_size,
+      node_type.GetLifeBeginDesc().c_str(), node_type.GetLifeEndDesc().c_str(), child_block_level, block.reuse_mem_,
+      block.GetContinuousFlag(), block.is_zero_copy_, block.same_stream_, node_type.ref_input_,
+      block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str());
 
   if ((!node_type.ref_input_) && (real_size != 0U)) {
     size_t life_end = node_type.GetLifeEnd().back();
@@ -5137,7 +5138,8 @@ void BlockMemAssigner::SetOffsetForContinuousMem() const {
         const auto align_size = continuous_mem.GetAlignedSizes().at(i);
         GELOGI("[ContinuousMem][IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] "
             "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d]",
-            compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+            MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(),
+            op_desc->GetName().substr(0, kMaxLogLen).c_str(),
             op_desc->GetType().c_str(), node_index.index_, offset,
             op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false);
         offset += align_size;

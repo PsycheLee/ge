@@ -92,7 +92,7 @@ Graph BuildCmoGraph() {
 Status BuildHCCLGraphStreamPass(const ConstGraphPtr &graph, StreamPassContext &context) {
   AscendString graph_name;
   graph->GetName(graph_name);
-  if (graph_name != "BuildHCCLGraphStreamPass_0") {
+  if (graph_name != "BuildHCCLGraphStreamPass") {
     return SUCCESS;
   }
   std::cout << "before current max stream id is " << context.GetCurrMaxStreamId() << std::endl;

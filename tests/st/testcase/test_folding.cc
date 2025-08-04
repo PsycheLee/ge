@@ -183,7 +183,6 @@ TEST_F(ConstantFoldingTest, test_gathershapes_folding) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     auto gathershapes_node = graph->FindNode("gathershapes");
     EXPECT_EQ(gathershapes_node, nullptr);
   };
@@ -299,7 +298,6 @@ TEST_F(ConstantFoldingTest, test_flattenv2_folding) {
   auto ret = session.BuildGraph(2, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_2");
     const auto flattenv2_node = graph->FindNode("flattenv2");
     EXPECT_EQ(flattenv2_node, nullptr);
   };
@@ -358,7 +356,6 @@ TEST_F(ConstantFoldingTest, test_squeezev3_folding) {
   auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "graph_squeezev3_1");
     const auto squeezev3_node = graph->FindNode("squeezev3");
     EXPECT_EQ(squeezev3_node, nullptr);
   };
@@ -417,7 +414,6 @@ TEST_F(ConstantFoldingTest, test_unsqueezev3_folding) {
   auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "graph_unsqueezev3_1");
     const auto unsqueezev3_node = graph->FindNode("unsqueezev3");
     EXPECT_EQ(unsqueezev3_node, nullptr);
   };
@@ -555,7 +551,6 @@ TEST_F(ConstantFoldingTest, test_cast_float32toint32) {
   auto ret = session.BuildGraph(2, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_2");
     const auto cast_node = graph->FindNode("cast");
     EXPECT_EQ(cast_node, nullptr);
   };
@@ -606,7 +601,6 @@ TEST_F(ConstantFoldingTest, test_cast_float32tofloat16_inf) {
   auto ret = session.BuildGraph(2, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_2");
     const auto cast_node = graph->FindNode("cast");
     EXPECT_EQ(cast_node, nullptr);
   };
@@ -689,7 +683,6 @@ TEST_F(ConstantFoldingTest, test_do_not_constant_folding) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     auto node = graph->FindNode("gathershapes");
     EXPECT_NE(node, nullptr);
     EXPECT_EQ(node->GetOpDesc()->HasAttr(ATTR_NAME_DO_NOT_CONSTANT_FOLDING), true);
