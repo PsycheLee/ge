@@ -115,7 +115,7 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CastApiCall";
   }
   virtual std::string GetApiName() const {
     return "Cast";
@@ -251,7 +251,7 @@ class IsnanAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryBitWidthChangeApiCall";
   }
   virtual std::string GetApiName() const {
     return "IsnanExtend";
@@ -265,7 +265,7 @@ class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "UnaryBitWidthChangeApiCall";
   }
   virtual std::string GetApiName() const {
     return "IsFiniteExtend";
@@ -391,7 +391,7 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
   virtual std::string GetApiName() const {
     return "GE";
@@ -405,7 +405,7 @@ class EqAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
   virtual std::string GetApiName() const {
     return "EQ";
@@ -419,7 +419,7 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
   virtual std::string GetApiName() const {
     return "NE";
@@ -433,7 +433,7 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
   virtual std::string GetApiName() const {
     return "GT";
@@ -447,7 +447,7 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
 
   virtual std::string GetApiName() const {
@@ -462,7 +462,7 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "CompareApiCall";
   }
   virtual std::string GetApiName() const {
     return "LT";

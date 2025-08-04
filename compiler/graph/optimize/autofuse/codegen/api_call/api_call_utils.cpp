@@ -1,5 +1,7 @@
 #include "api_call_utils.h"
 
+using namespace ge::ops;
+
 namespace {
 constexpr size_t kAxisIndex2 = 2U;
 constexpr size_t kAxisIndex3 = 3U;
@@ -129,6 +131,17 @@ void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, Dma
   }
 }
 
+std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides) {
+  std::stringstream ss;
+  for (size_t i = 0; i < strides.size(); i++) {
+    ss << "outer_for_" << i << " * " << tpipe.tiler.Size(strides[i]);
+    if (i != strides.size() - 1) {
+      ss << " + ";
+    }
+  }
+  return ss.str();
+}
+
 static void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Tensor &output, const string &gm_offset,
                                const DataCopyParams &param, const ascir::SizeExpr &offset, std::stringstream &ss,
                                bool copy_in, bool need_swap) {
@@ -145,8 +158,8 @@ static void CreateDmaCallInner(const TPipe &tpipe, const Tensor &input, const Te
     ub_stride.emplace_back(param.ub_strides[total_len - kAxisIndex3]);
     repeats.emplace_back(param.repeats[total_len - kAxisIndex3]);
   }
-  std::string gm_inner_offset = tpipe.CalcInnerOffset(gm_stride);
-  std::string ub_inner_offset = tpipe.CalcInnerOffset(ub_stride);
+  std::string gm_inner_offset = CalcInnerOffset(tpipe, gm_stride);
+  std::string ub_inner_offset = CalcInnerOffset(tpipe, ub_stride);
   DmaParams dma_param;
   SetDmaParams(tpipe, param, dma_param, copy_in, need_swap);
   std::stringstream ss1;
@@ -178,6 +191,58 @@ void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output
   CreateDmaCallInner(tpipe, input, output, gm_offset, param, offset, ss, copy_in, false);
 }
 
+void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
+                               std::stringstream& ss, size_t cur_idx) {
+  if (cur_idx == outer_repeats.size()) {
+    return;
+  }
+  ss << "for( int outer_for_" << cur_idx << " = 0; outer_for_" << cur_idx << " < "
+     << outer_repeats[cur_idx] << "; outer_for_" << cur_idx << "++) {" << std::endl;
+  CreateComputeNodeOuterFor(outer_repeats, ss1, ss, cur_idx + 1);
+  if (cur_idx == outer_repeats.size() - 1) {
+    ss << ss1.str() << std::endl;
+  }
+  ss << "}" << std::endl;
+}
+
+bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                         VectorizedAixsLoopStatus &axis_info, int64_t index) {
+  for (size_t i = 0; i < inputs.size(); i++) {
+    ascir::SizeExpr cur_axis_stride = axis_info.prev_input_axis_stride[i] * axis_info.prev_repeat;
+    if (cur_axis_stride != inputs[i].vectorized_strides[index]) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    ascir::SizeExpr cur_axis_stride = axis_info.prev_output_axis_stride[i] * axis_info.prev_repeat;
+    if (cur_axis_stride != outputs[i].vectorized_strides[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t vec_cur_idx,
+                           VectorizedAixsLoopStatus &axis_info, VectorizedAixsLoopMergeStatus &merge_info,
+                           const TPipe &tpipe) {
+  std::stringstream ss;
+  auto axis_pos = inputs[0].vectorized_axis_pos[vec_cur_idx];
+  GetOneAxisSize(tpipe, inputs[0], vec_cur_idx, ss);
+  merge_info.merge_repeats_str.emplace_back(ss.str());
+  merge_info.merge_repeats.emplace_back(inputs[0].axis_size[axis_pos]);
+
+  for (size_t i = 0; i < inputs.size(); i++) {
+    merge_info.inputs_strides[i].emplace_back(inputs[i].vectorized_strides[vec_cur_idx]);
+    axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
+  }
+
+  for (size_t i = 0; i < outputs.size(); i++) {
+    merge_info.outputs_strides[i].emplace_back(outputs[i].vectorized_strides[vec_cur_idx]);
+    axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
+  }
+  axis_info.prev_repeat = inputs[0].axis_size[axis_pos];
+}
+
 void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
   auto axis_pos = tensor.vectorized_axis_pos[idx];
   ascir::AxisId axis_id = tensor.axis[axis_pos];
@@ -187,6 +252,117 @@ void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx
     return;
   }
   ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
+}
+
+void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
+  if (merge_info.merge_repeats.size() == 1) {
+    param.cal_count = merge_info.merge_repeats[0];
+  } else if (merge_info.merge_repeats.size() > 1) {
+    int64_t total_len = merge_info.merge_repeats.size();
+    param.cal_count = merge_info.merge_repeats[total_len - 1];
+    param.input_second_to_last_stride = merge_info.inputs_strides[0][total_len - 2];
+    param.output_second_to_last_stride = merge_info.outputs_strides[0][total_len - 2];
+
+    param.outer_repeats.assign(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end() - 1);
+    for (size_t i = 0; i < param.inputs_strides.size(); i++) {
+      param.inputs_strides[i].assign(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end() - 1);
+    }
+
+    for (size_t i = 0; i < param.outputs_strides.size(); i++) {
+      param.outputs_strides[i].assign(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end() - 1);
+    }
+  }
+}
+
+bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
+                           const TPipe &tpipe) {
+  param.inputs_strides.resize(inputs.size());
+  param.outputs_strides.resize(outputs.size());
+  VectorizedAixsLoopStatus axis_info;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    axis_info.prev_input_axis_stride.push_back(ge::ops::One);
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    axis_info.prev_output_axis_stride.push_back(ge::ops::One);
+  }
+  VectorizedAixsLoopMergeStatus merge_info;
+  merge_info.inputs_strides.resize(inputs.size());
+  merge_info.outputs_strides.resize(outputs.size());
+
+  int64_t vec_cur_idx = inputs[0].vectorized_axis.size() - 1;
+  bool has_non_zero_axis = false;
+  while (vec_cur_idx >= 0) {
+    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
+                            inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
+                            inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero;
+    if (inputs[0].vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
+      vec_cur_idx--;
+      continue;
+    }
+    has_non_zero_axis = true;
+    if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
+      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, axis_info, merge_info, tpipe);
+      vec_cur_idx--;
+      continue;
+    }
+
+    if (merge_info.merge_repeats.empty()) {
+      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, axis_info, merge_info, tpipe);
+      vec_cur_idx--;
+      continue;
+    }
+
+    std::string product_str;
+    std::stringstream ss;
+    auto axis_pos = inputs[0].vectorized_axis_pos[vec_cur_idx];
+    GetOneAxisSize(tpipe, inputs[0], vec_cur_idx, ss);
+    product_str = ss.str() + " * " + merge_info.merge_repeats_str.back();
+    merge_info.merge_repeats_str.pop_back();
+    merge_info.merge_repeats_str.push_back(product_str);
+
+    ascir::SizeExpr product = inputs[0].axis_size[axis_pos] * merge_info.merge_repeats.back();
+    axis_info.prev_repeat = product;
+    merge_info.merge_repeats.pop_back();
+    merge_info.merge_repeats.push_back(product);
+
+    for (size_t i = 0; i < inputs.size(); i++) {
+      axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
+    }
+
+    for (size_t i = 0; i < outputs.size(); i++) {
+      axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
+    }
+    axis_info.prev_repeat = inputs[0].axis_size[axis_pos];
+    vec_cur_idx--;
+  }
+  std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
+  std::reverse(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end());
+  for (size_t i = 0; i < merge_info.inputs_strides.size(); i++) {
+    std::reverse(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end());
+  }
+
+  for (size_t i = 0; i < merge_info.outputs_strides.size(); i++) {
+    std::reverse(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end());
+  }
+  SaveApiLoopAxisParams(merge_info, param);
+  return true;
+}
+
+bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_put_data_type,
+                     std::string &dtype_size) {
+  const int32_t input_dtype_size = GetSizeByDataType(input_data_type);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(input_dtype_size > 0, false);
+  const int32_t output_dtype_size = GetSizeByDataType(out_put_data_type);
+  GE_CHK_BOOL_RET_STATUS_NOLOG(output_dtype_size > 0, false);
+  int32_t max_dtype_size;
+  // DT_INT4类型的dtype size会超过kDataTypeSizeBitOffset，当DT_INT4与其他类型之间的转换时，取与它进行转换的dtype size
+  if (input_dtype_size >= ge::kDataTypeSizeBitOffset || output_dtype_size >= ge::kDataTypeSizeBitOffset) {
+    max_dtype_size = input_dtype_size >= ge::kDataTypeSizeBitOffset ? output_dtype_size : input_dtype_size;
+  } else {
+    max_dtype_size = std::max(input_dtype_size, output_dtype_size);
+  }
+  dtype_size = std::to_string(max_dtype_size);
+  return true;
 }
 
 }  // namespace codegen

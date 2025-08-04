@@ -11,6 +11,7 @@
 #include "common_utils.h"
 #include "api_call_factory.h"
 #include "leaky_relu_api_call.h"
+#include "cast_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -90,7 +91,7 @@ TEST(CodegenKernel, CastApiCall_Zero_Stride) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Cast");
+  codegen::CastApiCall call("Cast");
   EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
@@ -168,7 +169,7 @@ TEST(CodegenKernel, CastApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Cast");
+  codegen::CastApiCall call("Cast");
   EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
@@ -250,7 +251,7 @@ TEST(CodegenKernel, CastApiCallTwoDimension) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Cast");
+  codegen::CastApiCall call("Cast");
   EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
@@ -336,7 +337,7 @@ TEST(CodegenKernel, CastApiCallThreeDimension) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Cast");
+  codegen::CastApiCall call("Cast");
   EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
@@ -421,7 +422,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("Cast");
+  codegen::CastApiCall call("Cast");
   EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
@@ -541,7 +542,7 @@ TEST(CodegenKernel, CastApiCall_WithMaskMode) {
 
     codegen::ApiTensor x1;
     x1.id = load->outputs[0].attr.mem.tensor_id;
-    codegen::ApiCall call("Cast");
+    codegen::CastApiCall call("Cast");
     EXPECT_EQ(call.Init(cast), 0);
     call.inputs.push_back(&x1);
 

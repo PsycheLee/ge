@@ -221,6 +221,9 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/rsqrt_api_call.cpp
     ${CODEGEN_DIR}/api_call/logical_not_api_call.cpp
     ${CODEGEN_DIR}/api_call/reduce_api_call.cpp
+    ${CODEGEN_DIR}/api_call/cast_api_call.cpp
+    ${CODEGEN_DIR}/api_call/unary_bitwidth_change_api_call.cpp
+    ${CODEGEN_DIR}/api_call/compare_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")

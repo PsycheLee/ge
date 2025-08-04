@@ -93,8 +93,8 @@ void CreateEnhanceDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor 
   std::vector<ascir::SizeExpr> ub_stride(data_copy_param.ub_strides.begin(),
                                          data_copy_param.ub_strides.end() - kFourAxisNum);
   std::vector<ascir::SizeExpr> repeats(data_copy_param.repeats.begin(), data_copy_param.repeats.end() - kFourAxisNum);
-  std::string gm_inner_offset = tpipe.CalcInnerOffset(gm_stride);
-  std::string ub_inner_offset = tpipe.CalcInnerOffset(ub_stride);
+  std::string gm_inner_offset = CalcInnerOffset(tpipe, gm_stride);
+  std::string ub_inner_offset = CalcInnerOffset(tpipe, ub_stride);
   std::stringstream ss1;
   dma_param.gm_offset = gm_offset + " + " + tpipe.tiler.Size(offset) + " + " + gm_inner_offset;
   dma_param.ub_offset = ub_inner_offset;

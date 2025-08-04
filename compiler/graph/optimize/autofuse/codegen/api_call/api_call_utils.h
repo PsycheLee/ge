@@ -27,6 +27,34 @@ struct AxisInfo {
   ascir::SizeExpr prev_vectorized_axis_stride = ge::ops::One;
 };
 
+struct ApiLoopParams {
+  std::vector<std::string> outer_repeats;
+  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
+  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
+  ascir::SizeExpr cal_count = ge::ops::One;
+  ascir::SizeExpr input_second_to_last_stride = ge::ops::One;
+  ascir::SizeExpr output_second_to_last_stride = ge::ops::One;
+};
+
+struct MergeInfo {
+  std::vector<ascir::SizeExpr> merge_repeats;
+  std::vector<ascir::SizeExpr> merge_gm_strides;
+  std::vector<ascir::SizeExpr> merge_ub_strides;
+};
+
+struct VectorizedAixsLoopStatus {
+  ascir::SizeExpr prev_repeat = ge::ops::One;
+  std::vector<ascir::SizeExpr> prev_input_axis_stride;
+  std::vector<ascir::SizeExpr> prev_output_axis_stride;
+};
+
+struct VectorizedAixsLoopMergeStatus {
+  std::vector<std::string> merge_repeats_str;
+  std::vector<ascir::SizeExpr> merge_repeats;
+  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
+  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
+};
+
 bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param);
 void SetDmaParams(const TPipe &tpipe, const DataCopyParams &data_copy_param, DmaParams &dma_param, bool copy_in,
                   bool need_swap = false);
@@ -35,6 +63,21 @@ void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output
 void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats, const std::stringstream &ss1,
                     std::stringstream &ss, size_t cur_idx);
 void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss);
+std::string CalcInnerOffset(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &strides);
+void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
+                               std::stringstream& ss, size_t cur_idx);
+
+bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, ApiLoopParams &param,
+                           const TPipe &tpipe);
+
+bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
+                         VectorizedAixsLoopStatus &axis_info, int64_t index);
+void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs, int64_t vec_cur_idx,
+                           VectorizedAixsLoopStatus &axis_info, VectorizedAixsLoopMergeStatus &merge_info,
+                           const TPipe &tpipe);
+void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss);
+void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param);
+bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_put_data_type, std::string &dtype_size);
 }  // namespace codegen
 
 #endif

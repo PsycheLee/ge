@@ -10,6 +10,8 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
 #include "api_call_factory.h"
+#include "compare_api_call.h"
+#include "unary_bitwidth_change_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -2169,7 +2171,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingFor) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("GT");
+  codegen::CompareApiCall call("GT");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2287,7 +2289,7 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("GT");
+  codegen::CompareApiCall call("GT");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2403,7 +2405,7 @@ TEST(CodegenKernel, CompareApiCallTwoAxis) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("GT");
+  codegen::CompareApiCall call("GT");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2530,7 +2532,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("GT");
+  codegen::CompareApiCall call("GT");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2655,7 +2657,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("GT");
+  codegen::CompareApiCall call("GT");
   EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
@@ -2740,7 +2742,7 @@ TEST(CodegenKernel, IsnanExtendNotThrowingFor) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("IsnanExtend");
+  codegen::UnaryBitWidthChangeApiCall call("IsnanExtend");
   EXPECT_EQ(call.Init(isnan_node), 0);
   call.inputs.push_back(&x1);
 
@@ -2829,7 +2831,7 @@ TEST(CodegenKernel, IsnanExtendThrowingFor) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call("IsnanExtend");
+  codegen::UnaryBitWidthChangeApiCall call("IsnanExtend");
   EXPECT_EQ(call.Init(isnan_node), 0);
   call.inputs.push_back(&x1);
 

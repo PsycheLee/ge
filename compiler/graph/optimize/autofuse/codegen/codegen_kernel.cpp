@@ -1454,31 +1454,6 @@ void TPipe::ParseQueBindings(const ascir::ImplGraph &graph) {
   }
 }
 
-std::string TPipe::CalcInnerOffset(const std::vector<ascir::SizeExpr> &strides) const {
-  std::stringstream ss;
-  for (size_t i = 0; i < strides.size(); i++) {
-    ss << "outer_for_" << i << " * " << this->tiler.Size(strides[i]);
-    if (i != strides.size() - 1) {
-      ss << " + ";
-    }
-  }
-  return ss.str();
-}
-
-void TPipe::CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1,
-  std::stringstream& ss, size_t cur_idx) const {
-  if (cur_idx == outer_repeats.size()) {
-    return;
-  }
-  ss << "for( int outer_for_" <<cur_idx << " = 0; outer_for_" << cur_idx << " < "
-     << outer_repeats[cur_idx] << "; outer_for_" << cur_idx << "++) {" << std::endl;
-  CreateComputeNodeOuterFor(outer_repeats, ss1, ss, cur_idx + 1);
-  if (cur_idx == outer_repeats.size() - 1) {
-    ss << ss1.str() << std::endl;
-  }
-  ss << "}" << std::endl;
-}
-
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
                         const std::vector<ascir::AxisId> &node_sched_axis, const ascir::AxisId node_loop_axis,
                         int32_t &distance) {
@@ -1567,26 +1542,6 @@ static Status NopApicall(std::string func, const TPipe &tpipe, const std::vector
   return ge::SUCCESS;
 }
 
-static void SaveApiLoopAxisParams(const VectorizedAixsLoopMergeStatus &merge_info, ApiLoopParams &param) {
-  if (merge_info.merge_repeats.size() == 1) {
-    param.cal_count = merge_info.merge_repeats[0];
-  } else if (merge_info.merge_repeats.size() > 1) {
-    int64_t total_len = merge_info.merge_repeats.size();
-    param.cal_count = merge_info.merge_repeats[total_len - 1];
-    param.input_second_to_last_stride = merge_info.inputs_strides[0][total_len - 2];
-    param.output_second_to_last_stride = merge_info.outputs_strides[0][total_len - 2];
-
-    param.outer_repeats.assign(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end() - 1);
-    for (size_t i = 0; i < param.inputs_strides.size(); i++) {
-      param.inputs_strides[i].assign(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end() - 1);
-    }
-
-    for (size_t i = 0; i < param.outputs_strides.size(); i++) {
-      param.outputs_strides[i].assign(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end() - 1);
-    }
-  }
-}
-
 static void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
   auto axis_pos = tensor.vectorized_axis_pos[idx];
   ascir::AxisId axis_id = tensor.axis[axis_pos];
@@ -1596,227 +1551,6 @@ static void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint3
     return;
   }
   ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
-}
-
-static void SaveApiLoopAxisStatus(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
-                                  int64_t vec_cur_idx, VectorizedAixsLoopStatus &axis_info,
-                                  VectorizedAixsLoopMergeStatus &merge_info, const TPipe &tpipe) {
-  stringstream ss;
-  auto axis_pos = inputs[0].vectorized_axis_pos[vec_cur_idx];
-  GetOneAxisSize(tpipe, inputs[0], vec_cur_idx, ss);
-  merge_info.merge_repeats_str.emplace_back(ss.str());
-  merge_info.merge_repeats.emplace_back(inputs[0].axis_size[axis_pos]);
-
-  for (size_t i = 0; i < inputs.size(); i++) {
-    merge_info.inputs_strides[i].emplace_back(inputs[i].vectorized_strides[vec_cur_idx]);
-    axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
-  }
-
-  for (size_t i = 0; i < outputs.size(); i++) {
-    merge_info.outputs_strides[i].emplace_back(outputs[i].vectorized_strides[vec_cur_idx]);
-    axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
-  }
-  axis_info.prev_repeat = inputs[0].axis_size[axis_pos];
-}
-
-static bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
-                                VectorizedAixsLoopStatus &axis_info, int64_t index) {
-  for (size_t i = 0; i < inputs.size(); i++) {
-    ascir::SizeExpr cur_axis_stride = axis_info.prev_input_axis_stride[i] * axis_info.prev_repeat;
-    if (cur_axis_stride != inputs[i].vectorized_strides[index]) {
-      return false;
-    }
-  }
-  for (size_t i = 0; i < outputs.size(); i++) {
-    ascir::SizeExpr cur_axis_stride = axis_info.prev_output_axis_stride[i] * axis_info.prev_repeat;
-    if (cur_axis_stride != outputs[i].vectorized_strides[index]) {
-      return false;
-    }
-  }
-  return true;
-}
-static bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs,
-                                  ApiLoopParams &param, const TPipe &tpipe) {
-  param.inputs_strides.resize(inputs.size());
-  param.outputs_strides.resize(outputs.size());
-  VectorizedAixsLoopStatus axis_info;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    axis_info.prev_input_axis_stride.push_back(ge::ops::One);
-  }
-  for (size_t i = 0; i < outputs.size(); i++) {
-    axis_info.prev_output_axis_stride.push_back(ge::ops::One);
-  }
-  VectorizedAixsLoopMergeStatus merge_info;
-  merge_info.inputs_strides.resize(inputs.size());
-  merge_info.outputs_strides.resize(outputs.size());
-
-  int64_t vec_cur_idx = inputs[0].vectorized_axis.size() - 1;
-  bool has_non_zero_axis = false;
-  while (vec_cur_idx >= 0) {
-    bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-                            inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
-                            inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero;
-    if (inputs[0].vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
-      vec_cur_idx--;
-      continue;
-    }
-    has_non_zero_axis = true;
-    if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
-      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, axis_info, merge_info, tpipe);
-      vec_cur_idx--;
-      continue;
-    }
-
-    if (merge_info.merge_repeats.empty()) {
-      SaveApiLoopAxisStatus(inputs, outputs, vec_cur_idx, axis_info, merge_info, tpipe);
-      vec_cur_idx--;
-      continue;
-    }
-
-    std::string product_str;
-    stringstream ss;
-    auto axis_pos = inputs[0].vectorized_axis_pos[vec_cur_idx];
-    GetOneAxisSize(tpipe, inputs[0], vec_cur_idx, ss);
-    product_str = ss.str() + " * " + merge_info.merge_repeats_str.back();
-    merge_info.merge_repeats_str.pop_back();
-    merge_info.merge_repeats_str.push_back(product_str);
-
-    ascir::SizeExpr product = inputs[0].axis_size[axis_pos] * merge_info.merge_repeats.back();
-    axis_info.prev_repeat = product;
-    merge_info.merge_repeats.pop_back();
-    merge_info.merge_repeats.push_back(product);
-
-    for (size_t i = 0; i < inputs.size(); i++) {
-      axis_info.prev_input_axis_stride[i] = inputs[i].vectorized_strides[vec_cur_idx];
-    }
-
-    for (size_t i = 0; i < outputs.size(); i++) {
-      axis_info.prev_output_axis_stride[i] = outputs[i].vectorized_strides[vec_cur_idx];
-    }
-    axis_info.prev_repeat = inputs[0].axis_size[axis_pos];
-    vec_cur_idx--;
-  }
-  std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
-  std::reverse(merge_info.merge_repeats_str.begin(), merge_info.merge_repeats_str.end());
-  for (size_t i = 0; i < merge_info.inputs_strides.size(); i++) {
-    std::reverse(merge_info.inputs_strides[i].begin(), merge_info.inputs_strides[i].end());
-  }
-
-  for (size_t i = 0; i < merge_info.outputs_strides.size(); i++) {
-    std::reverse(merge_info.outputs_strides[i].begin(), merge_info.outputs_strides[i].end());
-  }
-  SaveApiLoopAxisParams(merge_info, param);
-  return true;
-}
-
-static bool EnableCastMaskModeOptimize(const std::string &input_dtype, const std::string &output_dtype) {
-  std::vector<std::pair<std::string, std::string>> src_cast_dst_lists = {
-      // first is input dtype, second is output dtype
-      {"uint8_t", "half"},    {"int64_t", "float"},    {"int64_t", "int32_t"}, {"half", "float"},
-      {"half", "int32_t"},    {"half", "int16_t"},     {"half", "int8_t"},     {"half", "uint8_t"},
-      {"half", "int4_t"},     {"float", "half"},       {"float", "int64_t"},   {"float", "int32_t"},
-      {"float", "int16_t"},   {"float", "bfloat16"},   {"int4_t", "half"},     {"int16_t", "half"},
-      {"int16_t", "float"},   {"int32_t", "float"},    {"int32_t", "int64_t"}, {"int32_t", "int16_t"},
-      {"int32_t", "half"},    {"bfloat16", "int32_t"},
-      {"uint8_t", "float"},   {"uint8_t", "int32_t"},
-      {"uint8_t", "int16_t"}, {"uint8_t", "int8_t"},   {"uint8_t", "int4_t"},  {"int64_t", "half"},
-      {"half", "int64_t"}};
-  std::pair<std::string, std::string> src_cast_dst = {input_dtype, output_dtype};
-  GELOGD("current cast from %s to %s", input_dtype.c_str(), output_dtype.c_str());
-  return std::find(src_cast_dst_lists.begin(), src_cast_dst_lists.end(), src_cast_dst) != src_cast_dst_lists.end();
-}
-
-static bool GetMaxDtypeSize(const ge::DataType input_data_type, const ge::DataType out_put_data_type,
-                            std::string &dtype_size) {
-  const int32_t input_dtype_size = GetSizeByDataType(input_data_type);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(input_dtype_size > 0, false);
-  const int32_t output_dtype_size = GetSizeByDataType(out_put_data_type);
-  GE_CHK_BOOL_RET_STATUS_NOLOG(output_dtype_size > 0, false);
-  int32_t max_dtype_size;
-  // DT_INT4类型的dtype size会超过kDataTypeSizeBitOffset，当DT_INT4与其他类型之间的转换时，取与它进行转换的dtype size
-  if (input_dtype_size >= ge::kDataTypeSizeBitOffset || output_dtype_size >= ge::kDataTypeSizeBitOffset) {
-    max_dtype_size = input_dtype_size >= ge::kDataTypeSizeBitOffset ? output_dtype_size : input_dtype_size;
-  } else {
-    max_dtype_size = std::max(input_dtype_size, output_dtype_size);
-  }
-  dtype_size = std::to_string(max_dtype_size);
-  return true;
-}
-
-Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                   std::string &result) {
-  (void)unaryname;
-  (void)api_attr;
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  GELOGI("cast x_dtype:%d, y.dtype:%d.", static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype));
-  GE_ASSERT_TRUE((x.dtype != y.dtype), "cast s_dtype:%d, y.dtype:%d", static_cast<int32_t>(x.dtype),
-                 static_cast<int32_t>(y.dtype));
-  // 通过 src_dtype 和 dst_dtype 获取 mode
-  std::string x_dtype;
-  std::string y_dtype;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
-  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, y_dtype), "get name of dtype:%d failed", static_cast<int32_t>(y.dtype));
-  ApiLoopParams param;
-  std::vector<Tensor> ub_inputs;
-  std::vector<Tensor> ub_outputs;
-  ub_inputs.push_back(x);
-  ub_outputs.push_back(y);
-  bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-  stringstream ss;
-  size_t outer_repeats_size = param.outer_repeats.size();
-  if (outer_repeats_size == 0) {
-    GELOGD("outer_repeats_size is 0, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
-    ss << "CastExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << x.actual_size << ", " << tpipe.tmp_buf << ");"
-       << std::endl;
-  } else {
-    if (EnableCastMaskModeOptimize(x_dtype, y_dtype)) {
-      GELOGD("enable cast mask mode optimize, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
-      // 获取输入输出中最大的数据类型max_dtype_size
-      std::string dtype_size;
-      GE_CHK_BOOL_RET_STATUS(GetMaxDtypeSize(x.dtype, y.dtype, dtype_size) == true, ge::FAILED,
-                             "get max data type size failed, x_dtype = %s, y_dtype = %s", x_dtype.c_str(),
-                             y_dtype.c_str());
-      size_t input_strides_size = param.inputs_strides[0].size();
-      std::vector<ascir::SizeExpr> inner_input_strides(param.inputs_strides[0].begin(),
-                                                       param.inputs_strides[0].begin() + input_strides_size - 1);
-      std::string input_inner_offset = input_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_input_strides);
-
-      size_t output_strides_size = param.outputs_strides[0].size();
-      std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
-                                                        param.outputs_strides[0].begin() + output_strides_size - 1);
-      std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
-
-      std::stringstream ss1;
-      ss1 << "CastExtend(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], "
-          << param.outer_repeats[outer_repeats_size - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
-          << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
-          << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << dtype_size << ", " << tpipe.tmp_buf << ");"
-          << std::endl;
-      if (outer_repeats_size == 1) {
-        ss << ss1.str();
-      } else {
-        std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
-                                                     param.outer_repeats.begin() + outer_repeats_size - 1);
-        tpipe.CreateComputeNodeOuterFor(inner_outer_repeats, ss1, ss, 0);
-      }
-    } else {
-      GELOGD("not enable cast mask mode optimize, x_dtype = %s, y_dtype = %s", x_dtype.c_str(), y_dtype.c_str());
-      std::string input_inner_offset = tpipe.CalcInnerOffset(param.inputs_strides[0]);
-      std::string output_inner_offset = tpipe.CalcInnerOffset(param.outputs_strides[0]);
-      std::stringstream ss1;
-      ss1 << "CastExtend(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], "
-          << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
-      tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
-    }
-  }
-
-  result = ss.str();
-  return ge::SUCCESS;
 }
 
 Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -1832,43 +1566,6 @@ Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector
   ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << blk_align << "(" << x.actual_size << "));"
      << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-static Status UnaryApicallNeedTmpbufAndDtypeWidthChanged(
-    std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  (void)unaryname;
-  (void)api_attr;
-
-  auto x = inputs[0].get();
-  auto y = outputs[0].get();
-  GE_ASSERT_TRUE((x.dtype != y.dtype), "cast s_dtype:%d, y.dtype:%d", static_cast<int32_t>(x.dtype),
-                 static_cast<int32_t>(y.dtype));
-
-  ApiLoopParams param;
-  std::vector<Tensor> ub_inputs;
-  std::vector<Tensor> ub_outputs;
-  ub_inputs.push_back(x);
-  ub_outputs.push_back(y);
-  bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-  GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-  stringstream ss;
-  if (param.outer_repeats.size() == 0) {
-    ss << unaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << x.actual_size << " ," << tpipe.tmp_buf << ");"
-       << std::endl;
-  } else {
-    std::string input_inner_offset = tpipe.CalcInnerOffset(param.inputs_strides[0]);
-    std::string output_inner_offset = tpipe.CalcInnerOffset(param.outputs_strides[0]);
-    std::stringstream ss1;
-    ss1 << unaryname << "(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], "
-        << tpipe.tiler.ActualSize(param.cal_count) << " ," << tpipe.tmp_buf << ");" << std::endl;
-    tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
-  }
-
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -1903,117 +1600,6 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
   ss << "Muls(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
      << "(" << dtype_name << ")(-1), " << x.actual_size << ");" << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-static bool EnableCompareMaskModeOptimize(const std::string &input_dtype, const std::string &compare_mode) {
-  std::set<std::string> candidates = {"float", "half", "int32_t"};
-  std::set<std::string> dtype_supports = {"EQ", "NE", "GT", "LE", "GE"};
-  return candidates.count(input_dtype) || (input_dtype == "int64_t" && dtype_supports.count(compare_mode));
-}
-
-Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                      const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                      const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                      std::string &result) {
-  (void)api_attr;
-  auto x1 = inputs[0].get();
-  auto x2 = inputs[1].get();
-  auto y = outputs[0].get();
-  stringstream ss;
-  ApiLoopParams param;
-  std::vector<Tensor> ub_inputs;
-  std::vector<Tensor> ub_outputs;
-
-  // 如果第2个输入是ub_scalar场景, 初始化x2为ub_scalar对应的变量
-  std::string dtype_name;
-  GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
-                    static_cast<int32_t>(x2.dtype));
-  std::string x2_scalar = x2.Str();
-  if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
-    x2_scalar = "(" + dtype_name + ")" + x2.ub_scalar_name;
-  }
-
-  bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  if (is_scalar_scene) {
-    ub_inputs.push_back(x1);
-    ub_outputs.push_back(y);
-    bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-    if (param.outer_repeats.size() == 0) {
-      ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2_scalar << ", "
-         << "CMPMODE::" << compare_mode << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-    } else {
-      std::string input_inner_offset = tpipe.CalcInnerOffset(param.inputs_strides[0]);
-      std::string output_inner_offset = tpipe.CalcInnerOffset(param.outputs_strides[0]);
-      std::stringstream ss1;
-      ss1 << "CompareScalarExtend" << "(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input_inner_offset
-          << "], " << x2_scalar << ", "
-          << "CMPMODE::" << compare_mode << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
-          << ");" << std::endl;
-      tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
-    }
-  } else {
-    ub_inputs.push_back(x1);
-    ub_inputs.push_back(x2);
-    ub_outputs.push_back(y);
-    bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
-    GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-    size_t outer_repeats_size = param.outer_repeats.size();
-    if (outer_repeats_size == 0) {
-      ss << "CompareExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x1
-         << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2 << "["
-         << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-         << "CMPMODE::" << compare_mode << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-    } else {
-      if (EnableCompareMaskModeOptimize(dtype_name, compare_mode)) {
-        // 目前只会对float32和float16相互转换的case做mask模式下的性能优化
-        size_t input0_strides_size = param.inputs_strides[0].size();
-        std::vector<ascir::SizeExpr> inner0_input_strides(param.inputs_strides[0].begin(),
-                                                          param.inputs_strides[0].begin() + input0_strides_size - 1);
-        std::string input0_inner_offset = input0_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner0_input_strides);
-
-        size_t input1_strides_size = param.inputs_strides[1].size();
-        std::vector<ascir::SizeExpr> inner1_input_strides(param.inputs_strides[1].begin(),
-                                                          param.inputs_strides[1].begin() + input1_strides_size - 1);
-        std::string input1_inner_offset = input1_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner1_input_strides);
-
-        size_t output_strides_size = param.outputs_strides[0].size();
-        std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
-                                                          param.outputs_strides[0].begin() + output_strides_size - 1);
-        std::string output_inner_offset = output_strides_size == 1 ? "0" : tpipe.CalcInnerOffset(inner_output_strides);
-
-        std::string dtype_size = "4";
-        std::stringstream ss1;
-        ss1 << "CompareExtend<" << dtype_name << ", CMPMODE::" << compare_mode << ">(" << y << "["
-            << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], " << x2 << "["
-            << input1_inner_offset << "], " << param.outer_repeats[outer_repeats_size - 1] << ", "
-            << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tiler.Size(param.input_second_to_last_stride)
-            << ", " << tpipe.tiler.Size(param.output_second_to_last_stride) << ", " << tpipe.tmp_buf << ");"
-            << std::endl;
-        if (outer_repeats_size == 1) {
-          ss << ss1.str();
-        } else {
-          std::vector<std::string> inner_outer_repeats(param.outer_repeats.begin(),
-                                                       param.outer_repeats.begin() + outer_repeats_size - 1);
-          tpipe.CreateComputeNodeOuterFor(inner_outer_repeats, ss1, ss, 0);
-        }
-      } else {
-        std::string x1_inner_offset = tpipe.CalcInnerOffset(param.inputs_strides[0]);
-        std::string x2_inner_offset = tpipe.CalcInnerOffset(param.inputs_strides[1]);
-        std::string output_inner_offset = tpipe.CalcInnerOffset(param.outputs_strides[0]);
-        std::stringstream ss1;
-        ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], " << x1 << "[" << x1_inner_offset
-            << "], " << x2 << "[" << x2_inner_offset << "], "
-            << "CMPMODE::" << compare_mode << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
-            << ");" << std::endl;
-        tpipe.CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
-      }
-    }
-  }
-
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -2159,7 +1745,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
                                         const ApiAttr &api_attr, std::string &result)>;
   map<std::string, pair<std::string, Funcptr>> type2apicall = {
       {Nop::Type, {"Nop", NopApicall}},
-      {Cast::Type, {"Cast", CastApicall}},
       {Abs::Type, {"Abs", UnaryApicall}},
       {Exp::Type, {"Exp", UnaryApicall}},
       {Ln::Type, {"Ln", UnaryApicall}},
@@ -2168,17 +1753,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Relu::Type, {"Relu", UnaryApicall}},
       {Reciprocal::Type, {"ReciprocalExtend", UnaryApiTmpCall}},
       {Sign::Type, {"SignExtend", UnaryApiTmpCall}},
-      {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
-      {IsFinite::Type, {"IsFiniteExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
-
       {RemovePad::Type, {"RemovePad", RemovePadApiCall}},
-
-      {Ge::Type, {"GE", CompareApicall}},
-      {Eq::Type, {"EQ", CompareApicall}},
-      {Ne::Type, {"NE", CompareApicall}},
-      {Gt::Type, {"GT", CompareApicall}},
-      {Le::Type, {"LE", CompareApicall}},
-      {Lt::Type, {"LT", CompareApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
   };
@@ -4216,7 +3791,6 @@ REGISTER_API_CALL_INFO(IndexExpr, ApiCall, IndexExpr);
 REGISTER_API_CALL_INFO(Output, ApiCall, Output);
 REGISTER_API_CALL_INFO(Workspace, ApiCall, Workspace);
 REGISTER_API_CALL_INFO(Nop, ApiCall, Nop);
-REGISTER_API_CALL_INFO(Cast, ApiCall, Cast);
 REGISTER_API_CALL_INFO(Abs, ApiCall, Abs);
 REGISTER_API_CALL_INFO(Exp, ApiCall, Exp);
 REGISTER_API_CALL_INFO(RemovePad, ApiCall, RemovePad);
@@ -4226,13 +3800,5 @@ REGISTER_API_CALL_INFO(Neg, ApiCall, Neg);
 REGISTER_API_CALL_INFO(Relu, ApiCall, Relu);
 REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);
 REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
-REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
-REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
-REGISTER_API_CALL_INFO(Ge, ApiCall, GE);
-REGISTER_API_CALL_INFO(Eq, ApiCall, EQ);
-REGISTER_API_CALL_INFO(Ne, ApiCall, NE);
-REGISTER_API_CALL_INFO(Gt, ApiCall, GT);
-REGISTER_API_CALL_INFO(Le, ApiCall, LE);
-REGISTER_API_CALL_INFO(Lt, ApiCall, LT);
 REGISTER_API_CALL_INFO(Sigmoid, ApiCall, SigmoidExtend);
 REGISTER_API_CALL_INFO(Ub2ub, ApiCall, DataCopy);

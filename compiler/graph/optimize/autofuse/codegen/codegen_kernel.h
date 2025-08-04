@@ -303,8 +303,6 @@ class TPipe : public Variable {
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
   std::string SyncMte2ToMte3(const Tensor in_tensor) const;
   void ParseQueBindings(const ascir::ImplGraph &graph);
-  std::string CalcInnerOffset(const std::vector<ascir::SizeExpr> &strides) const;
-  void CreateComputeNodeOuterFor(const std::vector<std::string> &outer_repeats, const std::stringstream &ss1, std::stringstream& ss, size_t cur_idx) const;
 };
 
 struct ApiCall;
@@ -427,34 +425,6 @@ struct Loop {
   bool IsFindInUsedCalls(const ApiCall *call) const;
   std::string GetReduceType() const;
   bool IsBodyContainLoop() const;
-};
-
-struct MergeInfo {
-  std::vector<ascir::SizeExpr> merge_repeats;
-  std::vector<ascir::SizeExpr> merge_gm_strides;
-  std::vector<ascir::SizeExpr> merge_ub_strides;
-};
-
-struct ApiLoopParams {
-  std::vector<std::string> outer_repeats;
-  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
-  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
-  ascir::SizeExpr cal_count = ge::ops::One;
-  ascir::SizeExpr input_second_to_last_stride = ge::ops::One;
-  ascir::SizeExpr output_second_to_last_stride = ge::ops::One;
-};
-
-struct VectorizedAixsLoopStatus {
-  ascir::SizeExpr prev_repeat = ge::ops::One;
-  std::vector<ascir::SizeExpr> prev_input_axis_stride;
-  std::vector<ascir::SizeExpr> prev_output_axis_stride;
-};
-
-struct VectorizedAixsLoopMergeStatus {
-  std::vector<std::string> merge_repeats_str;
-  std::vector<ascir::SizeExpr> merge_repeats;
-  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
-  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
 };
 
 struct ReduceOpType {

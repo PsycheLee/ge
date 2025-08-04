@@ -21,8 +21,6 @@ private:
   Status Generate(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
-
-  int64_t axis = 0;
 };
 }
 #endif // __AUTOFUSE_REDUCE_API_CALL_H__
