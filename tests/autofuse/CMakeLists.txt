@@ -201,6 +201,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/reg_api_call/reg_load_api_call.cpp
     ${CODEGEN_DIR}/api_call/leaky_relu_api_call.cpp
     ${CODEGEN_DIR}/api_call/clip_by_value_api_call.cpp
+    ${CODEGEN_DIR}/api_call/broadcast_api_call.cpp
     ${CODEGEN_DIR}/api_call/gather_api_call.cpp
     ${CODEGEN_DIR}/api_call/pow_api_call.cpp
     ${CODEGEN_DIR}/api_call/binary_api_call.cpp

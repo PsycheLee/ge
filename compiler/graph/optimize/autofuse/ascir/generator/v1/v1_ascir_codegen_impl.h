@@ -91,7 +91,7 @@ class BroadcastAscIrCodegenImpl : public AscIrCodegen {
   }
 
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "BroadcastApiCall";
   }
   virtual std::string GetApiName() const {
     return "Broadcast";

@@ -34,6 +34,7 @@ void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output
                    const DataCopyParams &param, const ascir::SizeExpr &offset, std::stringstream &ss, bool copy_in);
 void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &outer_repeats, const std::stringstream &ss1,
                     std::stringstream &ss, size_t cur_idx);
+void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss);
 }  // namespace codegen
 
 #endif

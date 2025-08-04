@@ -178,4 +178,15 @@ void CreateDmaCall(const TPipe &tpipe, const Tensor &input, const Tensor &output
   CreateDmaCallInner(tpipe, input, output, gm_offset, param, offset, ss, copy_in, false);
 }
 
+void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
+  auto axis_pos = tensor.vectorized_axis_pos[idx];
+  ascir::AxisId axis_id = tensor.axis[axis_pos];
+  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner ||
+      tensor.vectorized_axis[0] == axis_id) {
+    ss << tpipe.tiler.ActualSize(tensor.axis_size[axis_pos]);
+    return;
+  }
+  ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
+}
+
 }  // namespace codegen
