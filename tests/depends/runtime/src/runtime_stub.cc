@@ -189,10 +189,24 @@ rtError_t RuntimeStub::rtMemcpyEx(void *dst, uint64_t dest_max, const void *src,
 
 rtError_t RuntimeStub::rtMemcpyAsync(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind,
                                      rtStream_t stream) {
-  if (dst != nullptr && src != nullptr) {
-    dest_max = std::min(dest_max, reserve_mem_size_);
-    memcpy_s(dst, dest_max, src, count);
+  const char *const kEnvRecordPath = "MOCK_MEMCPY_HUGE";
+  char record_path[MMPA_MAX_PATH] = {};
+  int32_t ret = mmGetEnv(kEnvRecordPath, &record_path[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+  if ((ret != EN_OK) || (strlen(record_path) == 0)) {
+    if (dst != nullptr && src != nullptr) {
+      dest_max = std::min(dest_max, reserve_mem_size_);
+      memcpy_s(dst, dest_max, src, count);
+    }
+    return RT_ERROR_NONE;
   }
+  size_t offset = 0U;
+  size_t remain_size = count;
+  do {
+    size_t copy_size = (remain_size > SECUREC_MEM_MAX_LEN) ? SECUREC_MEM_MAX_LEN : remain_size;
+    memcpy_s((dst + offset), copy_size, (src + offset), copy_size);
+    offset += copy_size;
+    remain_size -= copy_size;
+  } while (remain_size > 0U);
   return RT_ERROR_NONE;
 }
 
@@ -252,6 +266,14 @@ rtError_t RuntimeStub::rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type,
 
   if (size == 123) {
     return -1;
+  }
+  const char *const kEnvRecordPath_Huge = "MOCK_MEMCPY_HUGE";
+  char record_path_Huge[MMPA_MAX_PATH] = {};
+  int32_t ret = mmGetEnv(kEnvRecordPath_Huge, &record_path_Huge[0], static_cast<uint32_t>(MMPA_MAX_PATH));
+  if ((ret == EN_OK) && (strlen(record_path_Huge) != 0)) {
+    *dev_ptr = new uint8_t[size];
+    memset_s(*dev_ptr, size, 0, size);
+    return RT_ERROR_NONE;
   }
   if (size > INT32_MAX) {
     *dev_ptr = new uint8_t[1024U];
