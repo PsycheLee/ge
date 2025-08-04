@@ -41,7 +41,7 @@ namespace optimize {
 class BufQueAllocatorUT : public ::testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {}
 };

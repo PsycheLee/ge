@@ -1738,7 +1738,7 @@ namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
 };
 TEST_F(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {

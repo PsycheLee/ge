@@ -33,7 +33,7 @@ using namespace ge;
 class VectorizedAlignmentUT : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
 
   class AlignmentStrategyShadow : public AlignmentStrategy {

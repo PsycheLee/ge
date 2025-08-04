@@ -35,7 +35,7 @@ class FusedGraphUnfolderTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);

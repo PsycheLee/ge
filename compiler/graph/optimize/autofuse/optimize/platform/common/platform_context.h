@@ -11,6 +11,9 @@
 #define OPTIMIZE_PLATFORM_COMMON_PLATFORM_CONTEXT_H
 
 #include <string>
+#include <mutex>
+#include "ge_common/ge_api_error_codes.h"
+
 namespace optimize {
 struct PlatformInfo {
   std::string name;
@@ -23,12 +26,7 @@ class PlatformContext {
     return instance;
   }
 
-  void Initialize(const PlatformInfo &info) {
-    if (!initialized_) {
-      current_platform_ = info;
-      initialized_ = true;
-    }
-  }
+  ge::Status Initialize();
 
   PlatformContext(const PlatformContext &) = delete;
   PlatformContext &operator=(const PlatformContext &) = delete;
@@ -48,6 +46,7 @@ class PlatformContext {
   PlatformContext() = default;
   PlatformInfo current_platform_;
   bool initialized_ = false;
+  static std::mutex mutex_;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_COMMON_PLATFORM_CONTEXT_H

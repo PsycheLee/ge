@@ -13,8 +13,6 @@
 #include "platform/base_platform.h"
 #include "platform/platform_factory.h"
 namespace optimize {
-const std::string kName = "defaultv2";
-
 class PlatformV2 : public BasePlatform {
  public:
   ~PlatformV2() override = default;

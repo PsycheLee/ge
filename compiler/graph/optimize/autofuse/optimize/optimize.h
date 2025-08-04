@@ -58,7 +58,6 @@ class Optimizer {
   };
 
  private:
-  void InitPlatformContext() const;
   /**
    * 对单张图做优化以及schedule
    * @param hint_graph ascgraph

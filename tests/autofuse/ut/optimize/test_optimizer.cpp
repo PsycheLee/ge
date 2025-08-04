@@ -92,7 +92,7 @@ class TestOptimizer : public ::testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    optimize::PlatformContext::GetInstance().Initialize({.name = optimize::kName});
+    optimize::PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -6746,7 +6746,7 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
 
 TEST_F(TestOptimizer, platform_reg_test) {
   ge::AscGraph graph("tmp");
-  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, optimize::kName);
+  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, "Ascend910B1");
   auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v1, nullptr);
   auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();

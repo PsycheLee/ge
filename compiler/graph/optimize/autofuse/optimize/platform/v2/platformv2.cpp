@@ -11,6 +11,7 @@
 #include "un_alignment_strategy.h"
 
 namespace optimize {
+const static std::string kSupportedPlat910D = "Ascend910_95";
 ge::Status PlatformV2::MergeSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
@@ -19,5 +20,5 @@ std::unique_ptr<BaseAlignmentStrategy> PlatformV2::GetAlignmentStrategy() {
   return ge::ComGraphMakeUnique<UnAlignmentStrategy>();
 }
 
-static PlatformRegistrar<PlatformV2> registrar(kName);
+static PlatformRegistrar<PlatformV2> registrar(kSupportedPlat910D);
 }  // namespace optimize

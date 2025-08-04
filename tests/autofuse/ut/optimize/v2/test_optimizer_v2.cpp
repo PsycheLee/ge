@@ -15,6 +15,9 @@
 #include <ascir_utils.h>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "tests/depends/runtime/src/runtime_stub.h"
+#include "runtime_stub.h"
+
 #define private public
 #include "optimize.h"
 #include "platform/common/platform_context.h"
@@ -93,10 +96,13 @@ class TestOptimizerV2 : public ::testing::Test {
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     optimize::PlatformContext::GetInstance().Reset();
-    optimize::PlatformContext::GetInstance().Initialize({.name = optimize::kName});
+    auto stub_v2 = std::make_shared<RuntimeStubV2>();
+    RuntimeStub::SetInstance(stub_v2);
+    optimize::PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    RuntimeStub::Reset();
   }
 
   static std::stringstream &SizeExprListStr(std::stringstream &ss, const ge::AscGraph &graph,
@@ -118,7 +124,7 @@ class TestOptimizerV2 : public ::testing::Test {
 
 TEST_F(TestOptimizerV2, platform_reg_test) {
   ge::AscGraph graph("tmp");
-  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, optimize::kName);
+  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, "Ascend910_95");
   const auto platform_v2 = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v2, nullptr);
   EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);

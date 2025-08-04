@@ -188,7 +188,7 @@ void Construct_Reduce_ARAR(ge::AscGraph &graph) {
 namespace optimize {
 class AutoSchedulerReduceUT : public ::testing::Test {
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
  protected:
   optimize::Optimizer optimizer_;

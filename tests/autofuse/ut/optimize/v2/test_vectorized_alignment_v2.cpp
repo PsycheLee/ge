@@ -41,7 +41,7 @@ using namespace ge;
 class VectorizedAlignmentUTV2 : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
 };
 

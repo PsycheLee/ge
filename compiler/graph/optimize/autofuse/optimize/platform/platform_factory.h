@@ -15,7 +15,7 @@
 #include <memory>
 #include <unordered_map>
 #include "base_platform.h"
-#include "common/platform_context.h"
+#include "optimize/platform/common/platform_context.h"
 
 namespace optimize {
 using PlatformCreator = std::unique_ptr<BasePlatform> (*)();

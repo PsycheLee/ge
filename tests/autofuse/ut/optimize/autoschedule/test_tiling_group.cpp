@@ -43,7 +43,7 @@ using namespace ge;
 class TilingGroupUT : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize({.name = kName});
+    PlatformContext::GetInstance().Initialize();
   }
 };
 TEST_F(TilingGroupUT, get_group_type) {
