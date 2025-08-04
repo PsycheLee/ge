@@ -177,6 +177,7 @@ target_link_libraries(att PRIVATE
         ascend_protobuf
         ge_log_utils
         ascir_builtin_ops
+        runtime_stub
 )
 
 add_subdirectory(depends/ascir)

@@ -19,6 +19,9 @@
 //#include "ascir.h"
 #include "ascir_ops_utils.h"
 #include "common_utils.h"
+#include "ascir_register.h"
+#include "graph/types.h"
+#include "graph/tensor.h"
 
 using namespace ge::ops;
 using namespace ge::ascir_op;
@@ -360,4 +363,57 @@ TEST_F(CommonUtilsTest, CalcExtraTmpBufForAscGraphTest) {
   EXPECT_EQ(buffer_size, ge::Symbol(32));
 }
 
+TEST_F(CommonUtilsTest, GetAscIrCodegenImplTest) {
+  auto codegen_impl = GetAscIrCodegenImpl("Abs");
+  EXPECT_EQ(codegen_impl, nullptr);
+}
+
+TEST_F(CommonUtilsTest, GetAscIrAttImplTest) {
+  auto att_impl = GetAscIrAttImpl("Abs");
+  EXPECT_EQ(att_impl, nullptr);
+}
+
+TEST_F(CommonUtilsTest, GetAscIrCodegenImplNotNullTest) {
+  class StubWorkspaceAscIrCodegenImpl : public ge::ascir::AscIrCodegen {
+   public:
+    virtual std::string GetApiCallName() const {
+      return "ApiCall";
+    }
+    virtual std::string GetApiName() const {
+      return "Workspace";
+    }
+  };
+  class StubWorkspaceAscIrAtt : public ge::ascir::AscIrAtt {
+    virtual void *GetApiPerf() const {
+      return (void*)(0x123456);
+    }
+
+    virtual void *GetMicroApiPerf() const {
+      return nullptr;
+    }
+    virtual void *GetAscendCApiPerfTable() const {
+      return nullptr;
+    }
+  };
+
+  std::vector<std::string> soc_version_stub{"Ascend910B1"};
+  REG_ASC_IR(StubWorkspace)
+      .Input("x", "T")
+      .Output("y", "T")
+      // .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64,
+      //                           DT_FLOAT16, DT_FLOAT})
+      .Impl(soc_version_stub, {ge::ascir::AscIrImplCreator<StubWorkspaceAscIrAtt>(),
+                               ge::ascir::AscIrImplCreator<StubWorkspaceAscIrCodegenImpl>(),
+                               {{"T", ge::TensorType::ALL()}}});
+
+  auto codegen_impl = ascgen_utils::GetAscIrCodegenImpl("StubWorkspace");
+  EXPECT_NE(codegen_impl, nullptr);
+  EXPECT_EQ(codegen_impl->GetApiCallName(), "ApiCall");
+}
+
+TEST_F(CommonUtilsTest, GetAscIrAttImplNotNullTest) {
+  auto att_impl = ascgen_utils::GetAscIrAttImpl("StubWorkspace");
+  EXPECT_NE(att_impl, nullptr);
+  EXPECT_EQ((uint64_t)(uintptr_t)(att_impl->GetApiPerf()), 0x123456);
+}
 } //namespace

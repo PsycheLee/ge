@@ -21,6 +21,7 @@
 #include "graph/symbolizer/symbolic.h"
 #include "external/ge_common/ge_api_types.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "graph/ascendc_ir/ascir_registry.h"
 #include "ascir.h"
 #include "schedule_result.h"
 
@@ -82,6 +83,9 @@ namespace ascgen_utils {
     }
     return a;
   }
+
+  std::unique_ptr<ge::ascir::AscIrAtt> GetAscIrAttImpl(const string &ascir_type);
+  std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir_type);
 }  // ascgen_utils
 
 #endif
