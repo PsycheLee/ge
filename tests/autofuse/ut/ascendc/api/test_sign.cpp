@@ -24,10 +24,10 @@
 
 using namespace AscendC;
 
+#include "utils.h"
 #include "cast.h"
 #include "sign.h"
 #include "test_api_utils.h"
-#include "utils.h"
 
 
 
