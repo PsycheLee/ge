@@ -64,7 +64,7 @@ Perf GetPerfFunc(const std::string &op_type);
 
 namespace ascendcperf {
 ge::Status GetDatasize(const TensorShapeInfo &shape, Expr &dim_product);
-ge::Status GetStoreCase(const NodeDetail &node_info, Expr &case1, Expr &case2, int32_t &use_case);
+ge::Status GetStoreCase(const NodeDetail &node_info, Expr &case1, Expr &case2, Expr &case3, int32_t &use_case);
 ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &use_case);
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf);
 ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf);

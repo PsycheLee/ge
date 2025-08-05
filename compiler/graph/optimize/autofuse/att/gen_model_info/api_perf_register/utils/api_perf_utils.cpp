@@ -14,78 +14,83 @@
 namespace att {
 namespace {
 std::string GetDefaultDataType(const std::string dtype) {
-    static const std::map<std::string, std::string> kTypeToDType = {
-        {"int8", "float16"},
-        {"uint8", "float16"},
-        {"uint16", "float16"},
-        {"int16", "float16"},
-        {"uint32", "float32"},
-        {"int32", "float32"},
-        {"uint64", "float32"},
-        {"int64", "float32"},
-        {"float32", "float32"},
-    };
-    auto it = kTypeToDType.find(dtype);
-    if (it != kTypeToDType.end()) {
-        return it->second;
-    }
-    return "float16";
+  static const std::map<std::string, std::string> kTypeToDType = {
+      {"int8", "float16"},
+      {"uint8", "float16"},
+      {"uint16", "float16"},
+      {"int16", "float16"},
+      {"uint32", "float32"},
+      {"int32", "float32"},
+      {"uint64", "float32"},
+      {"int64", "float32"},
+      {"float32", "float32"},
+  };
+  auto it = kTypeToDType.find(dtype);
+  if (it != kTypeToDType.end()) {
+    return it->second;
+  }
+  return "float16";
 }
 
-ge::Status LinearFunc(const std::map<std::string, float> &param_map, 
+ge::Status LinearFunc(const std::map<std::string, float> &param_map,
                       const std::vector<Expr> &dims, Expr &res) {
-    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
-    GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
-    Expr k = CreateExpr(param_map.at("k"));
-    Expr b = CreateExpr(param_map.at("b"));
-    Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
-    res = k * dim_product + b;
-    return ge::SUCCESS;
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
+  Expr k = CreateExpr(param_map.at("k"));
+  Expr b = CreateExpr(param_map.at("b"));
+  Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  res = k * dim_product + b;
+  return ge::SUCCESS;
 }
 ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
                          const std::vector<Expr> &dims, Expr &res) {
-    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
-    GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
-    Expr h = CreateExpr(param_map.at("h"));
-    Expr a = CreateExpr(param_map.at("a"));
-    Expr b = CreateExpr(param_map.at("b"));
-    Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
-    Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
-    Expr ub_align = CreateExpr(32);
-    Expr blockdim = CreateExpr("block_dim");
-    Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
-    Expr data_size = ge::sym::Mul(dim_product, data_type_size);
-    auto cycles = ge::sym::Div(data_size, t);
-    res = ge::sym::Add(cycles, h);
-    return ge::SUCCESS;
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("hl") != param_map.end(), "Param hl not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+  Expr h = CreateExpr(param_map.at("h"));
+  Expr a = CreateExpr(param_map.at("a"));
+  Expr b = CreateExpr(param_map.at("b"));
+  Expr hl = CreateExpr(param_map.at("hl"));
+  Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
+  Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  Expr ub_align = CreateExpr(32);
+  Expr blockdim = CreateExpr("block_dim");
+  Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
+  Expr data_size = ge::sym::Mul(dim_product, data_type_size);
+  auto cycles = ge::sym::Div(data_size, t);
+  // 32B非对齐的惩罚项，hl=1时需要加该惩罚项
+  // penalty = (512 / 2 - (h + 512 / t)) * hl
+  Expr penalty = hl * (CreateExpr(256) - (h + ge::sym::Div(CreateExpr(512), t)));
+  res = ge::sym::Add(ge::sym::Add(cycles, h), penalty);
+  return ge::SUCCESS;
 }
 ge::Status StoreFunc(const std::map<std::string, float> &param_map,
-                    const std::vector<Expr> &dims, Expr &res) {
-    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
-    GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("ak") != param_map.end(), "Param ak not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("ab") != param_map.end(), "Param ab not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("bk") != param_map.end(), "Param bk not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("bb") != param_map.end(), "Param bb not found in param_map.");
-    GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
-    Expr h = CreateExpr(param_map.at("h"));
-    Expr ak = CreateExpr(param_map.at("ak"));
-    Expr ab = CreateExpr(param_map.at("ab"));
-    Expr bk = CreateExpr(param_map.at("bk"));
-    Expr bb = CreateExpr(param_map.at("bb"));
-    Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
-    Expr blocklen = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size);
-    Expr blockcount = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
-    GELOGD("Special case for store. Blocklen = [%s]Byte, Blockcount = [%s].", Str(blocklen).c_str(), Str(blockcount).c_str());
-    Expr blockdim = CreateExpr("block_dim");
-    Expr a = ak * blockdim + ab;
-    Expr b = bk * blockdim + bb;
-    res = (a * blocklen + b) * blockcount + h;
-    return ge::SUCCESS;
+                     const std::vector<Expr> &dims, Expr &res) {
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("ak") != param_map.end(), "Param ak not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("ab") != param_map.end(), "Param ab not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("bk") != param_map.end(), "Param bk not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("bb") != param_map.end(), "Param bb not found in param_map.");
+  GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+  Expr h = CreateExpr(param_map.at("h"));
+  Expr ak = CreateExpr(param_map.at("ak"));
+  Expr ab = CreateExpr(param_map.at("ab"));
+  Expr bk = CreateExpr(param_map.at("bk"));
+  Expr bb = CreateExpr(param_map.at("bb"));
+  Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
+  Expr blocklen = ge::sym::Mul(dims[dims.size() - 1UL], data_type_size);
+  Expr blockcount = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  GELOGD("Special case for store. Blocklen = [%s]Byte, Blockcount = [%s].", Str(blocklen).c_str(), Str(blockcount).c_str());
+  Expr blockdim = CreateExpr("block_dim");
+  Expr a = ak * blockdim + ab;
+  Expr b = bk * blockdim + bb;
+  res = (a * blocklen + b) * blockcount + h;
+  return ge::SUCCESS;
 }
 const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"SimpleLinear", LinearFunc},
@@ -123,7 +128,7 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
 }
 
 ge::Status SetNodeDetail(const std::vector<TensorShapeInfo> &input_shapes,
-                        const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info) {
+                         const std::vector<TensorShapeInfo> &output_shapes, NodeDetail &node_info) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   for (const auto &input_shape : input_shapes) {
     node_info.input_dtype.emplace_back(input_shape.data_type);
@@ -174,11 +179,11 @@ NodeDetail GenNodeDetail(const std::string &input_dtype, const std::string &outp
 }
 
 Expr GetPipeCost(const PerfOutputInfo &perf_res, const PipeType &pipe_type) {
-    auto iter = perf_res.pipe_res.find(pipe_type);
-    if (iter != perf_res.pipe_res.end()) {
-        return iter->second;
-    } else {
-        return ge::sym::kSymbolZero;
-    }
+  auto iter = perf_res.pipe_res.find(pipe_type);
+  if (iter != perf_res.pipe_res.end()) {
+    return iter->second;
+  } else {
+    return ge::sym::kSymbolZero;
+  }
 }
 }

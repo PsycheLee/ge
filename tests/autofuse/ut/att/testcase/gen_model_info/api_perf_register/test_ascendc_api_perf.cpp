@@ -5967,7 +5967,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiForType) {
   output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
   output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
   output_shapes[0].input_strides = {CreateExpr(7 * 34) * z6t_size, CreateExpr(34) * z6t_size, z6t_size, ge::sym::kSymbolOne};
-  
+
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -5986,14 +5986,14 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiForType) {
   auto ret = iter->second;
   ret.Replace(replace_vars);
   EXPECT_EQ(ret.GetTenaryOpStr(),
-            "TenaryOp(7 < z0z1t_size, (7 * TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * z0z1t_size) + 12.0900001525879), ((272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))), (TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7) + 12.0900001525879), ((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879))) * z0z1t_size))");
+            "TenaryOp(7 < z0z1t_size, (7 * TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * z0z1t_size) + 12.0900001525879), ((136.0 * z0z1t_size * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (272 * z0z1t_size * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)))), (TenaryOp(IsEqual(Mod((2 * z6t_size), 4), 0), ((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879), TenaryOp(((34 * z6t_size) + -512) < 0, TenaryOp(((34 * z6t_size) + -4) < 0, (((((-2.20000004768372 - (0.101000003516674 * block_dim)) * 272 * z6t_size) + (8.89000034332275 * block_dim) + 96.2399978637695) * 7) + 12.0900001525879), ((952.0 * z6t_size) + 1.29999995231628)), (((256 - ((512 / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879)) * 1.0) + (1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879))) * z0z1t_size))");
 }
 
 // 测试 StoreApi API 边界条件
 TEST_F(UTestAscendcApiPerf, TestStoreApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
@@ -6009,11 +6009,10 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiEmptyInput) {
 TEST_F(UTestAscendcApiPerf, TestStoreApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
-  output_shapes[0].data_type = "float16";
 
   PerfOutputInfo perf_res;
   ge::AscNodePtr node_ptr;
@@ -6026,7 +6025,7 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiEmptyDims) {
 TEST_F(UTestAscendcApiPerf, TestStoreApiUnsupportedType) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
+
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
@@ -6047,6 +6046,53 @@ TEST_F(UTestAscendcApiPerf, TestStoreApiUnsupportedType) {
   EXPECT_EQ(result, ge::SUCCESS);
 }
 
+TEST_F(UTestAscendcApiPerf, TestStoreApiMisalignedSizeV1) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+
+
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {CreateExpr(32)};
+  input_shapes[0].repeats = {CreateExpr(6)};
+  input_shapes[0].strides = {CreateExpr(0)};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {CreateExpr(32)};
+  output_shapes[0].repeats = {CreateExpr(6)};
+  output_shapes[0].strides = {CreateExpr(0)};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Store";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+}
+
+TEST_F(UTestAscendcApiPerf, TestStoreApiMisalignedSizeV2) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+
+
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {CreateExpr(32)};
+  input_shapes[0].repeats = {CreateExpr(70)};
+  input_shapes[0].strides = {CreateExpr(0)};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {CreateExpr(32)};
+  output_shapes[0].repeats = {CreateExpr(70)};
+  output_shapes[0].strides = {CreateExpr(0)};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Store";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+}
 // 测试 AbsApi API 边界条件
 TEST_F(UTestAscendcApiPerf, TestAbsApiEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;

@@ -415,41 +415,51 @@ inline std::string kParamV1Info = R"(
     "LoadSmallBlk": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 8},
-            "float16tofloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 2},
-            "float32tofloat32": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 4},
-            "uint8touint8": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "data_type_size": 2}
+            "int64toint64": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 27.01, "a": 7.9052, "b": 7.3100, "hl": 0, "data_type_size": 2}
         }
     },
     "Load": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 8},
-            "float16tofloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 2},
-            "float32tofloat32": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 4},
-            "uint8touint8": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "data_type_size": 2}
+            "int64toint64": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 2}
         }
     },
     "Store": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 8},
-            "float16tofloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 2},
-            "float32tofloat32": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 4},
-            "uint8touint8": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 2}
+            "int64toint64": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 2}
         }
     },
     "StoreLargeBlk": {
         "model_type": "LoadStoreFunc",
         "model_params": {
-            "int64toint64": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 8},
-            "float16tofloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 2},
-            "float32tofloat32": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 4},
-            "uint8touint8": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 1},
-            "bfloat16tobfloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "data_type_size": 2}
+            "int64toint64": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 1, "data_type_size": 8},
+            "float16tofloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 1, "data_type_size": 2},
+            "float32tofloat32": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 1, "data_type_size": 4},
+            "uint8touint8": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 1, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 1, "data_type_size": 2}
+        }
+    },
+    "StoreMiddleBlk": {
+        "model_type": "LoadStoreFunc",
+        "model_params": {
+            "int64toint64": {"h": 1.3, "a": 2, "b": 0, "hl": 0, "data_type_size": 8},
+            "float16tofloat16": {"h": 1.3, "a": 2, "b": 0, "hl": 0, "data_type_size": 2},
+            "float32tofloat32": {"h": 1.3, "a": 2, "b": 0, "hl": 0, "data_type_size": 4},
+            "uint8touint8": {"h": 1.3, "a": 2, "b": 0, "hl": 0, "data_type_size": 1},
+            "bfloat16tobfloat16": {"h": 1.3, "a": 2, "b": 0, "hl": 0, "data_type_size": 2}
         }
     },
     "StoreSmallBlk": {
