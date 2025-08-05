@@ -145,7 +145,7 @@ std::vector<bg::ValueHolderPtr> MixL2UpdateArgs(std::vector<bg::ValueHolderPtr> 
     return {};
   }
   inputs.emplace_back(io_num_holder);
-  GELOGD("MixL2 input num[%zu], output num[%zu].", input_addrs.size(), output_addrs.size());
+  GELOGD("Mixl2 input num[%zu], output num[%zu].", input_addrs.size(), output_addrs.size());
   inputs.insert(inputs.cend(), input_shapes.cbegin(), input_shapes.cend());
   inputs.insert(inputs.cend(), output_shapes.cbegin(), output_shapes.cend());
   inputs.insert(inputs.cend(), input_addrs.cbegin(), input_addrs.cend());
@@ -203,7 +203,7 @@ size_t CalcOpAllInputSize(const ge::NodePtr &node) {
   }
   size_t all_input_size = 0;
   (void)ge::AttrUtils::GetInt(node->GetOpDesc(), kOpKernelAllInputSize, all_input_size);
-  GELOGD("Op kernel input size[%zu], all anchor size[%zu], dynamic add size[%zu].",
+  GELOGD("Op kernel input size [%zu], total anchor size [%zu], dynamic addition size [%zu].",
          all_input_size, node->GetAllInDataAnchorsSize(), dy_add_num);
   all_input_size += dy_add_num;
   (void)ge::AttrUtils::SetInt(node->GetOpDesc(), kOpKernelAllInputSize, all_input_size);
@@ -302,7 +302,7 @@ ge::graphStatus CalcMixL2ArgsMem(const ge::NodePtr &node, const LoweringGlobalDa
       auto aligned_atomic_max_size = ge::RoundUp(static_cast<uint64_t>(tiling_size), sizeof(uintptr_t));
       node_desc.max_atom_tiling_data = aligned_atomic_max_size;
       node_desc.max_atom_tail_tiling_data = 0U;
-      GELOGD("Node[%s] need atomic clean with max tiling size:%zu.", node->GetName().c_str(), aligned_atomic_max_size);
+      GELOGD("Node [%s] needs an atomic clean with a maximum tiling size of %zu.", node->GetName().c_str(), aligned_atomic_max_size);
     }
   }
   GELOGD("node_desc detail %lu|%lu|%lu|%lu|%lu|%lu", node_desc.addr_num, node_desc.max_tiling_data, node_desc.input_num,
@@ -358,7 +358,7 @@ void InsertMissOptAddr(size_t &arg_idx, std::vector<uint32_t> &insert_pos_vec, I
     std::vector<bg::ValueHolderPtr> &placed_input_shapes, std::vector<bg::DevMemValueHolderPtr> &placed_input_addrs) {
   for (auto insert_pos : insert_pos_vec) {
     if (arg_idx == insert_pos) {
-      GELOGD("Insert optional input in pos %u.", insert_pos);
+      GELOGD("Insert optional input at position %u.", insert_pos);
       placed_input_addrs.emplace_back(insertArgs.empty_val);
       placed_input_shapes.emplace_back(insertArgs.empty_shape);
       arg_idx++;
@@ -378,7 +378,7 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
                                lower_input.input_shapes.cend());
     return ge::SUCCESS;
   }
-  GELOGD("Node [%s:%s] need gen input place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GELOGD("Node [%s:%s] needs to generate input placeholder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   size_t all_input_size = 0;
   (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllInputSize, all_input_size);
   FE_ASSERT_TRUE(all_input_size >= node->GetAllInDataAnchorsSize());
@@ -400,7 +400,7 @@ ge::Status InitInputsForMixL2(const ge::NodePtr &node, const LowerInput &lower_i
       anchor_index++;
       continue;
     }
-    GELOGD("Input anchor [%zu] is not optional.", anchor_index);
+    GELOGD("Input anchor at index [%zu] is not optional.", anchor_index);
     placed_input_addrs.emplace_back(lower_input.input_addrs[index]);
     placed_input_shapes.emplace_back(lower_input.input_shapes[index]);
     index++;
@@ -420,7 +420,7 @@ ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::De
     placed_output_shapes.insert(placed_output_shapes.cbegin(), output_shapes.cbegin(), output_shapes.cend());
     return ge::SUCCESS;
   }
-  GELOGD("Node [%s:%s] need gen output place holder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GELOGD("Node [%s:%s] needs to generate output placeholder", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   size_t all_output_size = 0;
   size_t node_anchors_size = node->GetAllOutDataAnchorsSize();
   (void)ge::AttrUtils::GetInt(op_desc, kOpKernelAllOutputSize, all_output_size);
@@ -437,10 +437,10 @@ ge::Status InitOutputsForMixL2(const ge::NodePtr &node, const std::vector<bg::De
     if (calc_type == static_cast<int32_t>(ge::MemorySizeCalcType::ALWAYS_EMPTY)) {
       placed_output_addrs.emplace_back(empty_val);
       placed_output_shapes.emplace_back(empty_shape);
-      GELOGD("Output anchor [%zu] is suspend.", anchor_index);
+      GELOGD("Output anchor [%zu] is suspended.", anchor_index);
       continue;
     }
-    GELOGD("Output anchor [%zu] is not optional.", anchor_index);
+    GELOGD("Output anchor at index [%zu] is not optional.", anchor_index);
     placed_output_addrs.emplace_back(output_addrs[index]);
     placed_output_shapes.emplace_back(output_shapes[index]);
     index++;
@@ -490,11 +490,11 @@ ge::Status AllocMixL2AllMem(const ge::NodePtr &node, const LowerInput &lower_inp
     return ge::FAILED;
   }
 
-  GELOGD("Alloc mix l2 total size:%zu.", all_mem_para.total_size);
+  GELOGD("Allocate mix l2 total size: %zu.", all_mem_para.total_size);
   if (!EnableHostCache()) {
     all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
   } else {
-    GELOGD("Alloc mix l2 mem on main graph.");
+    GELOGD("Allocated L2 memory on the main graph.");
     auto args_size = bg::ValueHolder::CreateConst(&all_mem_para.total_size, sizeof(all_mem_para.total_size));
     all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
                                                node->GetOpDesc()->GetStreamId());
@@ -685,7 +685,7 @@ LowerResult LoweringFFTSPlusMixL2(const ge::NodePtr &node, const LowerInput &low
     std::vector<bg::DevMemValueHolderPtr> output_addrs = LoweringProc(node, lower_input, proc_args, is_unknown);
     FE_RET_ERR_RET_IF(output_addrs.empty(), "Lowering with flag failed");
     if (proc_args.atomic_launch != nullptr) {
-      GELOGD("Node[%s] add atomic launch to order holders.", node->GetName().c_str());
+      GELOGD("Node [%s] adds atomic launch to order holders.", node->GetName().c_str());
       proc_args.ordered_holders.emplace_back(proc_args.atomic_launch);
     }
     return {HyperStatus::Success(), proc_args.ordered_holders, proc_args.output_shapes, output_addrs};

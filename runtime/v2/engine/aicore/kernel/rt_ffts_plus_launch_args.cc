@@ -24,7 +24,7 @@ ge::graphStatus SetDynamicArgsSize(RtFFTSKernelLaunchArgs::ArgsDesc &args_desc, 
                                    size_t all_size) {
   desc_size = desc_size * sizeof(DynDesc);
   desc_size = ge::MemSizeAlign(desc_size, static_cast<uint32_t>(sizeof(uint64_t)));
-  GELOGD("Calc dynamic %s io desc_size:%zu all_size %zu.", is_input ? "input" : "output", desc_size, all_size);
+  GELOGD("Calc dynamic %s io with desc_size: %zu and all_size: %zu.", is_input ? "input" : "output", desc_size, all_size);
   if (is_input) {
     FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsDescData, desc_size));
     FE_ASSERT_TRUE(args_desc.SetSize(RtFFTSKernelLaunchArgs::kDyInputsHostAddr, all_size));
@@ -46,7 +46,7 @@ ge::graphStatus RedirectLaunchArgs(KernelContext *context) {
   FE_ASSERT_NOTNULL(atomic_tiling_data);
   auto atomic_tail_tiling_data = context->GetOutput(static_cast<size_t>(AllocFFTSArgOutputs::kAtomTailTilingDataBase));
   FE_ASSERT_NOTNULL(atomic_tail_tiling_data);
-  GELOGD("Redirect launch args with host addr:%lx.", args_para->host_addr);
+  GELOGD("Redirecting launch arguments with host addr: %lx.", args_para->host_addr);
   auto arg = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   if (arg->RedirectTilingAddr() != ge::GRAPH_SUCCESS) {
     GELOGE(ge::FAILED, "Args redirect tiling addr failed.");
@@ -113,7 +113,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcAtomicArgsSize(const RtFFTSKernelLau
   if (!args_desc.SetSize(kAtomArgsHostAddr, args_size)) {
     return ge::GRAPH_FAILED;
   }
-  GELOGD("Add atomic tiling size:%zu, args size:%zu.", tiling_data_size, args_size);
+  GELOGD("Added atomic tiling size: %zu, args size: %zu.", tiling_data_size, args_size);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -122,7 +122,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcDynamicArgsSize(const ge::NodePtr &n
                                                             std::vector<std::vector<int64_t>> &dyn_io_vv, bool is_input,
                                                             DynDescInfo &dyn_desc_v) {
   auto dyn_num = dyn_io_vv.size();
-  GELOGD("Calc dynamic %s group num:%zu.", is_input ? "input" : "output", dyn_num);
+  GELOGD("Calc dynamic %s group num: %zu.", is_input ? "input" : "output", dyn_num);
   size_t all_size = 0;
   size_t desc_size = 0;
   for (size_t i = 0; i < dyn_num; ++i) {
@@ -146,7 +146,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcDynamicArgsSize(const ge::NodePtr &n
     desc_size += io_num;
     for (size_t j = 0; j < io_num; ++j) {
       auto index = dyn_io_vv[i][j];
-      GELOGD("%s io:%ld is dynamic.", is_input ? "Input" : "Output", index);
+      GELOGD("%s io: %ld is dynamic.", is_input ? "Input" : "Output", index);
       DynDesc dyn_desc;
       dyn_desc.is_group_first = (j == 0);
       dyn_desc.io_index = index;
@@ -206,7 +206,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcTotalSize(const ge::NodePtr &node,
       sub_size += (dyn_v.size() - 1);
     }
   }
-  GELOGD("Dynamic in grp size[%zu] out grp size[%zu] sub size[%zu].", dyn_in_vv.size(), dyn_out_vv.size(), sub_size);
+  GELOGD("Dynamic in group size[%zu] out group size[%zu] sub size[%zu].", dyn_in_vv.size(), dyn_out_vv.size(), sub_size);
   size_t args_size = node_desc.input_num + node_desc.output_num + node_desc.addr_num + node_desc.workspace_cap + 1;
   if (node_desc.dynamic_folded) {
     // sub size will be folded
@@ -244,7 +244,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::CalcTotalSize(const ge::NodePtr &node,
 ge::graphStatus RtFFTSKernelLaunchArgs::Init(const RtFFTSKernelLaunchArgs::ComputeNodeDesc &node_desc,
                                              const RtFFTSKernelLaunchArgs::ArgsDesc &args_desc,
                                              DynDescInfo &dyn_desc_v) {
-  GELOGD("FFTS args init.");
+  GELOGD("Init ffts args.");
   if (memcpy_s(&node_desc_, sizeof(node_desc_), &node_desc, sizeof(node_desc)) != EOK) {
     return ge::GRAPH_FAILED;
   }
@@ -295,7 +295,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::Init(const RtFFTSKernelLaunchArgs::Compu
     dyn_out_desc_v[i] = dyn_desc_v.dyn_out_desc[i];
     GELOGD("Dynamic out io index:%ld.", dyn_out_desc_v[i].io_index);
   }
-  GELOGD("Node dynamic input/output size:[%zu][%zu].", dyn_in_num_, dyn_out_num_);
+  GELOGD("Node dynamic input/output size: [%zu]/[%zu].", dyn_in_num_, dyn_out_num_);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -310,7 +310,7 @@ ge::graphStatus RtFFTSKernelLaunchArgs::RedirectTilingAddr() {
   }
   tiling_data_.Init(node_desc_.max_tiling_data, GetArgsPointer<void>(kTilingData));
   tail_tiling_data_.Init(node_desc_.max_tail_tiling_data, GetArgsPointer<void>(kTailTilingData));
-  GELOGD("Tiling offset:[%zu][%zu], args offset[%zu].", args_desc_.offsets[kTilingData],
+  GELOGD("Tiling offset: [%zu][%zu], args offset: [%zu].", args_desc_.offsets[kTilingData],
          args_desc_.offsets[kTailTilingData], args_desc_.offsets[kArgsHostAddr]);
 
   if (node_desc_.need_atomic) {
@@ -326,7 +326,7 @@ void RtFFTSKernelLaunchArgs::SetDynInAddr(size_t in_index, size_t &arg_index, ui
   size_t i = 0;
   for (; i < dyn_in_num_; ++i) {
     if (dyn_in_desc_v[i].io_index == in_index) {
-      GELOGD("Find dynamic in io index:%ld.", in_index);
+      GELOGD("Found dynamic in io index: %ld.", in_index);
       break;
     }
   }
@@ -337,7 +337,7 @@ void RtFFTSKernelLaunchArgs::SetDynInAddr(size_t in_index, size_t &arg_index, ui
   auto &dyn_desc = dyn_in_desc_v[i];
   size_t dev_pos = GetArgsPointer<uint8_t>(kDyInputsHostAddr) - reinterpret_cast<uint8_t *>(this);
   if (dyn_desc.is_group_first) {
-    GELOGD("Input io index:%ld is group first.", dyn_desc.io_index);
+    GELOGD("Input io index: %ld is the first in its group.", dyn_desc.io_index);
     void *dyn_dev_ptr = static_cast<void *>(&(static_cast<uint8_t *>(args_dev_base)[dev_pos + dyn_desc.group_offset]));
     GetArgsPointer<uintptr_t>(kArgsHostAddr)[arg_index++] = ge::PtrToValue(dyn_dev_ptr);
   }
@@ -355,7 +355,7 @@ void RtFFTSKernelLaunchArgs::SetDynOutAddr(size_t out_index, size_t &arg_index, 
   size_t i = 0;
   for (; i < dyn_out_num_; ++i) {
     if (dyn_out_desc_v[i].io_index == out_index) {
-      GELOGD("Find dynamic out io index:%ld.", out_index);
+      GELOGD("Find dynamic out io index: %ld.", out_index);
       break;
     }
   }
@@ -366,7 +366,7 @@ void RtFFTSKernelLaunchArgs::SetDynOutAddr(size_t out_index, size_t &arg_index, 
   auto &dyn_desc = dyn_out_desc_v[i];
   size_t dev_pos = GetArgsPointer<uint8_t>(kDyOutputsHostAddr) - reinterpret_cast<uint8_t *>(this);
   if (dyn_desc.is_group_first) {
-    GELOGD("Output io index:%ld is group first.", dyn_desc.io_index);
+    GELOGD("Output io index: %ld is the first in the group.", dyn_desc.io_index);
     void *dyn_dev_ptr = static_cast<void *>(&(static_cast<uint8_t *>(args_dev_base)[dev_pos + dyn_desc.group_offset]));
     GetArgsPointer<uintptr_t>(kArgsHostAddr)[arg_index++] = ge::PtrToValue(dyn_dev_ptr);
   }

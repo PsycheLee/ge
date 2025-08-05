@@ -201,7 +201,7 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
       const auto dy_desc = rt_args->GetDyDescByIoIndex(io_index);
       if (dy_desc != nullptr && dy_desc->is_group_first) {
         uint64_t in_val = (static_cast<uint64_t>(L0DumpType::kFoldedWithDesc) << kDumpTypeBitNum) | dy_desc->dyn_num;
-        GELOGD("Dynamic idx:%d with num %u, report val:%lx.", dy_desc->io_index, dy_desc->dyn_num, in_val);
+        GELOGD("Dynamic index: %d with number %u, reported value: %lx.", dy_desc->io_index, dy_desc->dyn_num, in_val);
         in_outputs_size.emplace_back(in_val);
         ++size;
       }
@@ -214,13 +214,13 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
     ++size;
   }
   size_t work_size = workspace->GetSize();
-  GELOGD("need_assert:%u, work_size:%zu.", need_assert, work_size);
+  GELOGD("need_assert value: %u, work_size value: %zu.", need_assert, work_size);
   auto work_addrs = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   FE_ASSERT_NOTNULL(work_addrs);
   for (size_t i = 0; i < work_size; i++) {
     uint64_t w_size = work_addrs[i]->GetSize();
     if (need_assert == 1 && i == 0) {
-      GELOGD("work_0_size:%lu.", w_size);
+      GELOGD("work_0_size: %lu.", w_size);
       w_size = (kAssertWorkFlag << kDumpTypeBitNum) | w_size;
     }
     in_outputs_size.emplace_back(w_size);
@@ -241,7 +241,7 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
                              rt_args->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr);
   static_cast<uint64_t *>(addr)[rep_num++] = args_table_size;
   static_cast<uint64_t *>(addr)[rep_num++] = (kDumpSkipAddrNum << kDumpOffsetBitNum) | static_cast<uint64_t>(size);
-  KLOGD("Report l0 dump with io:%zu,size:%zu,ctx_id:%lu,args_size:%lu.", io_addr_num, size, ctx_id, args_table_size);
+  KLOGD("Report l0 dump with io: %zu, size: %zu, ctx_id: %lu, args_size: %lu.", io_addr_num, size, ctx_id, args_table_size);
   for (size_t i = 0UL; i < static_cast<size_t>(size); ++i) {
     GELOGD("Report info idx:%zu val:%lx.", i, in_outputs_size[i]);
     static_cast<uint64_t *>(addr)[rep_num + i] = in_outputs_size[i];
@@ -275,7 +275,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
   uintptr_t *args_host_data = &args_base_addr[args_pos];
   size_t args_abs_pos = rt_args->GetArgsAbsPos();
   flush_data->args_base = static_cast<void *>(&(static_cast<uint8_t *>(args_para->dev_addr)[args_abs_pos]));
-  GELOGD("Args host pos[%zu], absolute pos[%zu], dev base[%lx], dev args addr[%lx].", args_pos, args_abs_pos,
+  GELOGD("Args: host_pos[%zu], abs_pos[%zu], dev_base[%lx], dev_args_addr[%lx].", args_pos, args_abs_pos,
          args_para->host_addr, flush_data->args_base);
   size_t arg_index = 0;
   if (need_mode_addr == 1U) {
@@ -309,7 +309,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
   }
   size_t tiling_pos = rt_args->GetTilingAbsPos();
   auto tiling_base = static_cast<void *>(&(static_cast<uint8_t *>(args_para->dev_addr)[tiling_pos]));
-  GELOGD("Tiling data base:%lx, pos:%zu", tiling_base, tiling_pos);
+  GELOGD("Tiling database: %lx, position: %zu", tiling_base, tiling_pos);
   InitMixL2Addrs(arg_index, tiling_base, args_host_data);
   return ge::GRAPH_SUCCESS;
 }
@@ -364,7 +364,7 @@ ge::graphStatus MixL2UpdateGeExceptionDumpInfo(const KernelContext *context, ger
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(workspace_addrs_data[i]->GetAddr()));
     int64_t addr_size = static_cast<int64_t>(workspace_addrs_data[i]->GetSize());
-    GELOGD("Add workspace, index:%zu, workspace_addr:%lu, addr_size:%ld, work_size:%zu.", i,
+    GELOGD("Add workspace, index: %zu, workspace_addr: %lu, addr_size: %ld, work_size: %zu.", i,
            static_cast<uint64_t>(workspace_addr), addr_size, work_size);
     wrapper.AddWorkspace(workspace_addr, addr_size);
   }
@@ -377,7 +377,7 @@ ge::graphStatus MixL2UpdateGeExceptionDumpInfo(const KernelContext *context, ger
   uintptr_t args_addr = static_cast<uintptr_t>(
       ge::PtrToValue(rt_args_host->GetArgsPointer<uint8_t>(RtFFTSKernelLaunchArgs::kArgsHostAddr)));
   size_t args_size = rt_args_host->GetArgsCap(RtFFTSKernelLaunchArgs::kArgsHostAddr);
-  GELOGD("Add host args, args_addr:%lu, args_size:%zu.", static_cast<uint64_t>(args_addr), args_size);
+  GELOGD("Add host arguments, args_addr: %lu, args_size: %zu.", static_cast<uint64_t>(args_addr), args_size);
   wrapper.SetHostArgs(args_addr, args_size);
 
   return ge::GRAPH_SUCCESS;
@@ -465,7 +465,7 @@ REGISTER_KERNEL(FFTSUpdateMixL2Args)
 
 ge::graphStatus CopyTilingdata(KernelContext *context) {
   errno_t ret;
-  GELOGD("Copy tilingdata begin");
+  GELOGD("Begin copying tiling data");
   auto args_para = context->GetInputPointer<NodeMemPara>(0);
   auto data_str = context->GetInputStrPointer(1);
   auto data_size = context->GetInputValue<size_t>(2);
@@ -476,7 +476,7 @@ ge::graphStatus CopyTilingdata(KernelContext *context) {
   auto &tilingData = rt_args->GetTilingData();
   auto des_data_ptr = tilingData.GetData();
   FE_ASSERT_NOTNULL(des_data_ptr);
-  GELOGI("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  GELOGI("Des cap: %zu with src size: %zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   FE_ASSERT_EOK(ret, "Copy tilingdata failed.");
   tilingData.SetDataSize(data_size);
@@ -495,7 +495,7 @@ ge::graphStatus CopyAtomicTilingdata(KernelContext *context) {
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   auto &tilingData = rt_args->GetAtomTilingData();
   auto des_data_ptr = tilingData.GetData();
-  GELOGI("Des cap:%zu with src size:%zu.", tilingData.GetCapacity(), data_size);
+  GELOGI("Des cap: %zu with src size: %zu.", tilingData.GetCapacity(), data_size);
   ret = memcpy_s(des_data_ptr, tilingData.GetCapacity(), data_str, data_size);
   FE_ASSERT_EOK(ret, "Copy atomic tilingdata failed.");
   tilingData.SetDataSize(data_size);

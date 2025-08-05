@@ -59,7 +59,7 @@ ge::graphStatus AtomicUpdateContext(KernelContext *context) {
       KLOGE("Atomic context[%d] is nullptr.", ctx_id_vec[idx]);
       return ge::GRAPH_FAILED;
     }
-    GELOGD("Update context id[%d].", ctx_id_vec[idx]);
+    GELOGD("Update context id [%d].", ctx_id_vec[idx]);
     if (flush_data->atom_proc_type != static_cast<uint32_t>(AtomProcType::STATIC_OP)) {
       UpdateDyAicAivCtx(ctx, flush_data, paraBase);
     } else {
@@ -99,7 +99,7 @@ ge::Status FFTSCalcAtomicOutputShapeSize(KernelContext *context) {
     auto tensor_size_ptr = context->GetOutputPointer<uint64_t>(i);
     FE_ASSERT_NOTNULL(tensor_size_ptr);
     CalcAlignedSizeByShape(slice_vec[output_index], tensor->GetDataType(), *tensor_size_ptr);
-    KLOGD("Out index[%ld] size[%lu] with type[%d].", output_index, *tensor_size_ptr, tensor->GetDataType());
+    KLOGD("Out index[%ld] has size[%lu] with type[%d].", output_index, *tensor_size_ptr, tensor->GetDataType());
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -156,7 +156,7 @@ ge::graphStatus FFTSUpdateAtomicArgs(KernelContext *context) {
     // dynamic need tiling addr
     flush_data->param_ptr_offset++;
   }
-  GELOGD("Update atomic args clear out num:%zu, work num:%zu.", clear_out_size, clear_work_size);
+  GELOGD("Update atomic args cleared; out num: %zu, work num: %zu.", clear_out_size, clear_work_size);
   auto rt_args = reinterpret_cast<RtFFTSKernelLaunchArgs *>(args_para->host_addr);
   size_t real_size = flush_data->param_ptr_offset * sizeof(uintptr_t);
   FE_ASSERT_TRUE(real_size <= rt_args->GetArgsCap(RtFFTSKernelLaunchArgs::kAtomArgsHostAddr));
@@ -166,7 +166,7 @@ ge::graphStatus FFTSUpdateAtomicArgs(KernelContext *context) {
   uintptr_t *args_host_data = &args_base_addr[args_pos];
   size_t args_abs_pos = rt_args->GetAtomArgsAbsPos();
   flush_data->args_base = static_cast<void*>(&(static_cast<uint8_t*>(args_para->dev_addr)[args_abs_pos]));
-  GELOGD("Args host pos[%zu], absolute pos[%zu], rtArgs base[%lx], dev args addr[%lx], proc_type:%u.", args_pos,
+  GELOGD("Args: host pos[%zu], absolute pos[%zu], rtArgs: base[%lx], dev args addr[%lx], proc_type: %u.", args_pos,
          args_abs_pos, args_para->host_addr, flush_data->args_base, flush_data->atom_proc_type);
   // only output
   for (size_t i = 0U; i < clear_out_size; ++i) {

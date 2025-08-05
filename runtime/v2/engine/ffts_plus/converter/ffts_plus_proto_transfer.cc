@@ -118,7 +118,7 @@ std::unique_ptr<uint8_t[]> FftsPlusProtoTransfer::Transfer(const ge::OpDescPtr &
   // +1 because descbuf need to be 128byte align
   size_t descBufLen = sizeof(rtFftsPlusComCtx_t) * static_cast<size_t>(ctx_num);
   total_size = sizeof(TransTaskInfo) + sizeof(rtFftsPlusSqe_t) + descBufLen + ADDR_ALIGN_NUM_128;
-  GELOGD("Alloc task info buf len:%zu, total size:%zu.", descBufLen, total_size);
+  GELOGD("Alloc task info buf len: %zu, total size: %zu.", descBufLen, total_size);
   auto holder = ge::MakeUnique<uint8_t[]>(total_size);
   FE_ASSERT_NOTNULL(holder);
   TransTaskInfo *task_info_ptr = reinterpret_cast<TransTaskInfo*>(holder.get());
@@ -156,7 +156,7 @@ void FftsPlusProtoTransfer::InitFftsPlusSqe(const domi::FftsPlusSqeDef &sqe_def,
   sqe->wrrRatio = static_cast<uint16_t>(sqe_def.wrr_ratio() & k4BitsMask);
   sqe->sqeIndex = static_cast<uint16_t>(sqe_def.sqe_index());
   sqe->totalContextNum = static_cast<uint16_t>(sqe_def.total_context_num());
-  GELOGD("Trans total context num:%u", sqe->totalContextNum);
+  GELOGD("Trans total context num: %u", sqe->totalContextNum);
   sqe->readyContextNum = static_cast<uint16_t>(sqe_def.ready_context_num());
   sqe->preloadContextNum = static_cast<uint16_t>(sqe_def.preload_context_num());
 
@@ -183,7 +183,7 @@ void FftsPlusProtoTransfer::FusionOpPreProc(const ge::OpDescPtr op_desc, const d
   }
   uint32_t prof_ctx_type = static_cast<uint32_t>(ctx_type);
   (void)ge::AttrUtils::SetInt(op_desc, kFFTSProfCtxType, prof_ctx_type);
-  GELOGD("Set op[%s] profiling context type %u.", op_desc->GetNamePtr(), prof_ctx_type);
+  GELOGD("Set op [%s] profiling context type %u.", op_desc->GetNamePtr(), prof_ctx_type);
   std::vector<std::string> orig_names;
   if (ge::AttrUtils::GetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, orig_names) &&
       (!orig_names.empty())) {
@@ -200,7 +200,7 @@ void FftsPlusProtoTransfer::FusionOpPreProc(const ge::OpDescPtr op_desc, const d
     if ((it != ctx_additional_data_.cend()) && (it->second.count(ctx_def.context_id()) > 0U)) {
       dump_args_offset += kArgsSkipFirstField;
     }
-    GELOGD("save ctx args, op idx:%u, ctx type:%u, ctx id:%u", ctx_def.op_index(),
+    GELOGD("save ctx args, op idx: %u, ctx type: %u, ctx id: %u", ctx_def.op_index(),
            ctx_def.context_type(), ctx_def.context_id());
     save_ctx_args_handle_(op_desc, dump_args_offset);
   }
@@ -543,7 +543,7 @@ ge::Status FftsPlusProtoTransfer::InitMixAicAivCtx(const domi::FftsPlusCtxDef &t
   }
 
   ctx->schem = static_cast<uint16_t>(ctx_def.schem() & k2BitsMask);
-  GELOGD("Set schedule mode[%u] to context of rts.", static_cast<uint32_t>(ctx->schem));
+  GELOGD("Set schedule mode[%u] for rts context.", static_cast<uint32_t>(ctx->schem));
   ctx->atm = static_cast<uint16_t>(ctx_def.atm() & k1BitMask);
   ctx->prefetchEnableBitmap = static_cast<uint16_t>(ctx_def.prefetch_enable_bitmap() & k4BitsMask);
   ctx->prefetchOnceBitmap = static_cast<uint16_t>(ctx_def.prefetch_once_bitmap() & k4BitsMask);
@@ -973,7 +973,7 @@ ge::Status FftsPlusProtoTransfer::InitAicpuInfo(const ge::OpDescPtr &op_desc, co
 ge::Status FftsPlusProtoTransfer::InitAicpuExtInfo(const ge::OpDescPtr &op_desc,
     const domi::FftsPlusAicpuCtxDef &ctx_def, const void* const& addr) const {
   (void)addr;
-  GELOGI("Begin to init aicpu op ext info, thread dim is %u.", ctx_def.thread_dim());
+  GELOGI("Begin to initialize aicpu op extra info, thread dim is %u.", ctx_def.thread_dim());
   if (ctx_def.thread_dim() == 0U) {   // Zero mark for dynamic.
     return save_aicpu_ctx_handle_(op_desc, ctx_def.kernel());
   }
@@ -1264,7 +1264,7 @@ ge::Status FftsPlusProtoTransfer::InitLabelCtx(const domi::FftsPlusCtxDef &task_
 }
 
 void FftsPlusProtoTransfer::InitAdditionalData(const domi::FftsPlusTaskDef &task_def) {
-  GELOGD("init additional data start, size:%d", task_def.additional_data_size());
+  GELOGD("init additional data start, size: %d bytes", task_def.additional_data_size());
   for (int32_t i = 0; i < task_def.additional_data_size(); ++i) {
     const domi::AdditionalDataDef &additional_data = task_def.additional_data(i);
     auto &additional_context = ctx_additional_data_[additional_data.data_type()];
@@ -1317,7 +1317,7 @@ ge::Status FftsPlusProtoTransfer::GetStreamTypeForNode(const domi::FftsPlusCtxDe
 
 void FftsPlusProtoTransfer::GetStreamTypeForDataCtx(rtFftsPlusDataCtx_t *const ctx, uint32_t &parallel_group_id) const {
   if (!qos_label_tuning_) {
-    GELOGW("[GetStmType][DataCtx] Qos label tuning is %d", qos_label_tuning_);
+    GELOGW("[GetStmType][DataCtx] QoS label tuning is set to %d", qos_label_tuning_);
     return ;
   }
   if (ctx->contextType == RT_CTX_TYPE_FLUSH_DATA) {
@@ -1338,7 +1338,7 @@ ge::Status FftsPlusProtoTransfer::SetQos2Ctx(const domi::FftsPlusCtxDef &task_de
   }
   ctx->qos = static_cast<uint16_t>(qos_cfg.qos & k4BitsMask);
   ctx->partId = static_cast<uint16_t>(qos_cfg.mpamId & k8BitsMask);
-  GELOGD("Set qos[%d] and mpamId[%d] to ctx[%u] for op[%s].", qos_cfg.qos, qos_cfg.mpamId, task_def.context_id(),
+  GELOGD("Set qos[%d] and mpamId[%d] to ctx[%u] for op [%s].", qos_cfg.qos, qos_cfg.mpamId, task_def.context_id(),
          op_type.c_str());
   return ge::SUCCESS;
 }

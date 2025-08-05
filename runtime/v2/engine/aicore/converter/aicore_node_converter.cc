@@ -79,7 +79,7 @@ inline bool NodeSupportRollback(const ge::NodePtr &node) {
     return false;
   }
   if (!node->GetOpDesc()->HasAttr(optiling::COMPILE_INFO_JSON)) {
-    GELOGD("Node[%s][%s] has no compile info, jump rollback aicpu.", node->GetNamePtr(), node->GetTypePtr());
+    GELOGD("Node [%s][%s] lacks compile info, triggering a rollback to aicpu.", node->GetNamePtr(), node->GetTypePtr());
     return false;
   }
   bool partially_supported = false;
@@ -157,7 +157,7 @@ RunCfg CollectRunConfig(const ge::NodePtr &node, const LowerInput &lower_input, 
 bool IsSingleOpScene(const ge::NodePtr &node) {
   const auto owner_graph = node->GetOwnerComputeGraph();
   if (owner_graph == nullptr) {
-    GELOGW("Node[%s] can not get owner graph.", node->GetName().c_str());
+    GELOGW("Node [%s] cannot obtain the owner graph.", node->GetName().c_str());
     return false;
   }
   const auto root_graph = ge::GraphUtils::FindRootGraph(owner_graph);
@@ -197,7 +197,7 @@ bool NeedCheckEmptyOutput(const ge::NodePtr &node) {
     return false;
   }
   if (IsThirdClassOp(node->GetOpDesc())) {
-    GELOGD("Node[%s] is third class op, jump check empty tensor.", node->GetNamePtr());
+    GELOGD("Node [%s] is a third-class operator, jumping check for empty tensor.", node->GetNamePtr());
     return false;
   }
   std::vector<std::pair<int64_t, int64_t>> shape_range;
@@ -217,7 +217,7 @@ bool NeedCheckEmptyOutput(const ge::NodePtr &node) {
     }
     for (const auto &range : shape_range) {
       if (range.first == 0) {
-        GELOGD("Node[%s] has zero start shape range, need check empty.", node->GetNamePtr());
+        GELOGD("Node [%s] has a zero start shape range; further need to check empty", node->GetNamePtr());
         return true;
       }
     }
@@ -357,7 +357,7 @@ static ge::Status LoadAtomicWorkspace(const ge::OpDescPtr &op_desc) {
   if (!op_desc->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, workspace_info)) {
     GELOGE(ge::INTERNAL_ERROR, "[Set][Attr:%s]fail for node:%s.", ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str(),
            op_desc->GetName().c_str());
-    REPORT_FE_ERROR("Set Attr:%s fail for node:%s.", ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str(),
+    REPORT_FE_ERROR("Set attr %s failed for node %s.", ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO.c_str(),
                     op_desc->GetName().c_str());
     return ge::INTERNAL_ERROR;
   }
@@ -367,7 +367,7 @@ static ge::Status LoadAtomicWorkspace(const ge::OpDescPtr &op_desc) {
 static ge::Status GetCleanIndexes(const ge::NodePtr &node, std::vector<int64_t> &clean_workspace_indexes,
                            std::vector<int64_t> &clean_output_indexes) {
   const auto &op_desc = node->GetOpDesc();
-  GELOGI("Begin to do Atomic optiling for op[%s, %s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  GELOGI("Begin to do atomic optiling for op[%s, %s].", op_desc->GetNamePtr(), op_desc->GetTypePtr());
   if (LoadAtomicWorkspace(op_desc) != ge::SUCCESS) {
     GELOGE(ge::FAILED, "Failed to get workspace size list from op[%s, %s].", op_desc->GetName().c_str(),
            op_desc->GetType().c_str());
@@ -535,16 +535,16 @@ static bg::ValueHolderPtr LaunchAtomic(const ge::NodePtr &node, const LowerInput
   auto current_node_guarder = bg::ValueHolder::SetScopedCurrentComputeNode(atomic_node);
   const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAtomicClean);
   if (task_def == nullptr) {
-    GELOGD("No find atomic task def, stop atomic lowering.");
+    GELOGD("Atomic task definition not found, stopping atomic lowering process.");
     return nullptr;
   }
 
   std::vector<bg::ValueHolderPtr> rt_arg;
   if (task_def->type() == RT_MODEL_TASK_ALL_KERNEL) {
-    GELOGD("node %s AllocRtArg with all kernel.", node->GetName().c_str());
+    GELOGD("Node %s executed AllocRtArg with all kernels.", node->GetName().c_str());
     rt_arg = bg::AllocRtArg(node, task_def->kernel_with_handle(), bg::kMaxAtomicCleanTilingSize);
   } else {
-    GELOGD("node %s AllocRtArg with single kernel.", node->GetNamePtr());
+    GELOGD("Node %s: AllocRtArg with single kernel.", node->GetNamePtr());
     rt_arg = bg::AllocRtArg(node, task_def->kernel(), bg::kMaxAtomicCleanTilingSize);
   }
   CHECK_HOLDERS_ALL_OK_RET(rt_arg, static_cast<size_t>(AllocLaunchArgOutputs::kNum), return nullptr);
@@ -630,7 +630,7 @@ static bg::ValueHolderPtr LaunchStaticAtomic(const ge::NodePtr &node, const Lowe
   auto current_node_guarder = bg::ValueHolder::SetScopedCurrentComputeNode(atomic_node);
   const domi::TaskDef *task_def = GetTaskDef(node, compile_result, TaskDefType::kAtomicClean);
   if (task_def == nullptr) {
-    GELOGD("No find static atomic task def, stop atomic lowering.");
+    GELOGD("No static atomic task definition found, stopping atomic lowering.");
     return nullptr;
   }
   auto rt_arg = bg::AllocRtArg(node, task_def->kernel(), bg::kMaxAtomicCleanTilingSize);
@@ -693,7 +693,7 @@ bg::ValueHolderPtr LaunchAtomicByType(const ge::NodePtr &node, const LowerInput 
     GELOGD("Node %s has no ATOMIC_COMPILE_INFO_JSON.", node->GetName().c_str());
     atomic_launch_holder = LaunchStaticAtomic(node, lower_input, compile_result, atomic_lowering_arg);
   } else {
-    GELOGD("Node %s has ATOMIC_COMPILE_INFO_JSON.", node->GetNamePtr());
+    GELOGD("Node %s has an ATOMIC_COMPILE_INFO_JSON.", node->GetNamePtr());
     atomic_launch_holder = LaunchAtomic(node, lower_input, compile_result, atomic_lowering_arg);
   }
   return atomic_launch_holder;
@@ -714,10 +714,10 @@ static std::vector<bg::DevMemValueHolderPtr> RollbackAiCpuProc(const ge::NodePtr
   std::string kernel_lib_name;
   ge::AttrUtils::GetStr(op_desc, ge::kAICpuKernelLibName, kernel_lib_name);
   op_desc->SetOpKernelLibName(kernel_lib_name);
-  GELOGD("Lowering node[%s] roll back to AiCpu, kernel lib is %s.", node->GetNamePtr(), kernel_lib_name.c_str());
+  GELOGD("Lowering node [%s] rollback to AiCpu, kernel lib is %s.", node->GetNamePtr(), kernel_lib_name.c_str());
   auto data = NodeConverterRegistry::GetInstance().FindRegisterData(ge::kEngineNameAiCpuTf);
   if (data == nullptr || data->converter == nullptr) {
-    GELOGW("AiCpu lowering func is null.");
+    GELOGW("AiCpu lowering function is null.");
     (void)ReportErrInRunning(lower_input);
     return output_addrs;
   }
@@ -826,7 +826,7 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithHandleProc(const ge::No
     CHECK_HOLDERS_ALL_OK_RET(proc_arg.tiling_ret, static_cast<size_t>(kernel::TilingExOutputIndex::kNum), return {});
     output_addrs = AicoreProcWithHandle(node, lower_input, output_shapes, proc_arg);
   } else {
-    GELOGD("Lowering with rollback aicpu.");
+    GELOGD("Lowering with rollback of aicpu.");
     proc_arg.tiling_ret = bg::FallibleTiling(node, lower_input.input_shapes, output_shapes,
                                              {platform_info, *(lower_input.global_data),
                                               proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
@@ -888,7 +888,7 @@ static LowerResult LoweringAiCoreNodeWithHandle(const ge::NodePtr &node, const L
       return {HyperStatus::ErrorStatus(static_cast<const char*>("Lowering with flag failed")), {}, {}, {}};
     }
     if (proc_arg.atomic_launch != nullptr) {
-      GELOGD("Node[%s] add atomic launch to order holders.", node->GetName().c_str());
+      GELOGD("Node [%s] has added an atomic launch to the order holders.", node->GetName().c_str());
       proc_arg.ordered_holders.emplace_back(proc_arg.atomic_launch);
     }
     return {HyperStatus::Success(), proc_arg.ordered_holders, output_shapes, output_addrs};
@@ -1019,7 +1019,7 @@ static std::vector<bg::DevMemValueHolderPtr> LoweringWithFlagProc(const ge::Node
     proc_arg.tiling_ret = WithFlagTilingProc(node, lower_input, output_shapes, platform_info, proc_arg);
     output_addrs = AicoreProcWithFlag(node, lower_input, output_shapes, proc_arg);
   } else {
-    GELOGD("Lowering with rollback aicpu.");
+    GELOGD("Lowering with rollback of aicpu.");
     proc_arg.tiling_ret = bg::FallibleTiling(node, lower_input.input_shapes, output_shapes,
                                              {platform_info, *(lower_input.global_data),
                                               proc_arg.launch_arg[static_cast<size_t>(AllocLaunchArgOutputs::kRtArg)]});
@@ -1084,7 +1084,7 @@ static LowerResult LoweringAiCoreNodeWithFlag(const ge::NodePtr &node, const Low
       return {HyperStatus::ErrorStatus(static_cast<const char*>("Lowering with flag failed")), {}, {}, {}};
     }
     if (proc_arg.atomic_launch != nullptr) {
-      GELOGD("Node[%s] add atomic launch to order holders.", node->GetName().c_str());
+      GELOGD("Node [%s] has added an atomic launch to the order holders.", node->GetName().c_str());
       proc_arg.ordered_holders.emplace_back(proc_arg.atomic_launch);
     }
     return {HyperStatus::Success(), proc_arg.ordered_holders, output_shapes, output_addrs};
@@ -1183,7 +1183,7 @@ LowerResult LoweringAiCoreNode(const ge::NodePtr &node, const LowerInput &lower_
     return {ret, {}, {}, {}};
   }
   if (IsVirtualOp(node->GetOpDesc())) {
-    GELOGD("Node[%s] is virtual op, no need to lowering.", node->GetName().c_str());
+    GELOGD("Node [%s] is a virtual op; no need for lowering.", node->GetName().c_str());
     return {HyperStatus::Success(), {}, lower_input.input_shapes, lower_input.input_addrs};
   }
   auto compile_result = lower_input.global_data->FindCompiledResult(node);
