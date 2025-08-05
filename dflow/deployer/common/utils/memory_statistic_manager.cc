@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "memory_statistic_manager.h"
-#include <string>
 #include <fstream>
 #include <unistd.h>
 #include <securec.h>
