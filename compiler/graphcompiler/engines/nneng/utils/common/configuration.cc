@@ -271,13 +271,13 @@ Status Configuration::Initialize(const std::map<string, string> &options) {
   // initialize parameters based on the options from ge
   Status status = InitConfigParamFromOptions(options);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to initialize parameters which is based on options from ge.");
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to initialize parameters based on options from ge.");
     return FAILED;
   }
 
   status = InitLibPath();
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to initialize the real path of libfe.");
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to initialize the real path of libfe.");
     return FAILED;
   }
 
@@ -320,7 +320,7 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
   FE_CHECK_NOTNULL(op_debug_config_parse_);
   Status op_debug_config_status = op_debug_config_parse_->InitializeFromOptions(options);
   if (op_debug_config_status != SUCCESS) {
-    FE_LOGD("[OpdebugConfig][Init] Init unsuccess.");
+    FE_LOGD("[OpdebugConfig][Init] Init unsuccessful.");
     return op_debug_config_status;
   }
   OpDebugConfigParserPtr op_debug_config_parser = std::dynamic_pointer_cast<OpDebugConfigParser>
@@ -337,7 +337,7 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
   FE_CHECK_NOTNULL(impl_mode_parser_);
   Status op_precision_mode_status = impl_mode_parser_->InitializeFromOptions(options);
   if (op_precision_mode_status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to init op precision mode.");
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to init op precision mode.");
     return op_precision_mode_status;
   }
 
@@ -345,7 +345,7 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
   FE_CHECK_NOTNULL(cust_dtypes_parser_);
   Status cust_dtypes_status = cust_dtypes_parser_->InitializeFromOptions(options);
   if (cust_dtypes_status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to init cust dtypes.");
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to init cust dtypes.");
     return cust_dtypes_status;
   }
   std::string combined_params_key = CombinedParamsKeyFromOptions(CONFIG_PARSER_PARAM::CustDtypes, options);
@@ -356,7 +356,7 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
   FE_CHECK_NOTNULL(mix_list_parser_);
   Status mix_list_status = mix_list_parser_->InitializeFromOptions(options);
   if (mix_list_status != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to init mix list.");
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to init mix list.");
     return mix_list_status;
   }
   combined_params_key = CombinedParamsKeyFromOptions(CONFIG_PARSER_PARAM::ModifyMixlist, options);
@@ -396,7 +396,7 @@ void Configuration::InitParamFromEnv() {
     StringUtils::ToLowerString(dynamic_impl_first_str);
     is_dynamic_impl_first_ = dynamic_impl_first_str != kStrFalse;
   }
-  FE_LOGD("Is dynamic impl first is [%d].", is_dynamic_impl_first_);
+  FE_LOGD("Is dynamic implementation first: [%d].", is_dynamic_impl_first_);
 
   // parse MinCompileResourceUsageCtrl
   std::string &op_compile_func_ctrl =
@@ -418,7 +418,7 @@ void Configuration::InitParamFromEnv() {
     StringUtils::ToLowerString(enable_aclnn_str);
     enable_aclnn_ = (enable_aclnn_str == kStrTrue);
   }
-  FE_LOGD("The flag of enable_aclnn is [%d].", enable_aclnn_);
+  FE_LOGD("The value of the enable_aclnn flag is [%d].", enable_aclnn_);
 
   std::string rt2_str = env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::EnableRt2)];
   enable_rt2_ = rt2_str == "0" ? false : true;
@@ -442,7 +442,7 @@ Status Configuration::InitConfigParamFromOptions(const std::map<string, string> 
     string param_key = std::get<1>(item.second);
     const auto iter = options.find(param_key);
     if (iter == options.cend() || iter->second.empty()) {
-      FE_LOGD("The value of [%s] is not found or the value is empty.", param_key.c_str());
+      FE_LOGD("The value for [%s] is either not found or it is empty.", param_key.c_str());
       continue;
     }
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
@@ -476,7 +476,7 @@ Status Configuration::InitConfigParamFromContext() {
     string param_value;
     (void)ge::GetContext().GetOption(param_key, param_value);
     if (param_value.empty()) {
-      FE_LOGD("The value of [%s] is not found or the value is empty.", param_key.c_str());
+      FE_LOGD("The value for [%s] is either not found or it is empty.", param_key.c_str());
       continue;
     }
     std::map<string, int64_t> param_str_map = std::get<2>(item.second);
@@ -554,7 +554,7 @@ Status Configuration::ParseVirtualType() {
     std::string reason_str = "current soc not support virtual_type or vir_type_list is not configured in platform ini";
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {"1", ge::VIRTUAL_TYPE, reason_str});
     ReportErrorMessage(err_msg);
-    FE_LOGE("The value[1] of param[%s] is invalid, %s.", ge::VIRTUAL_TYPE.c_str(), reason_str.c_str());
+    FE_LOGE("The value at index [1] of parameter [%s] is invalid: %s.", ge::VIRTUAL_TYPE.c_str(), reason_str.c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -601,7 +601,7 @@ Status Configuration::InitLibPath() {
     lib_path_ = GetRealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FE_ERROR("[GraphOpt][Init][InitLibPath] The path of current so file does not contain /.");
+      REPORT_FE_ERROR("[GraphOpt][Init][InitLibPath] The current .so file path does not contain /.");
       return FAILED;
     }
 
@@ -708,7 +708,7 @@ bool Configuration::AddCustomOpStoreContent(const std::string &full_or_sub_path,
   std::stringstream ss;
   if (is_full_path) {
     if (!CheckIsValidAbstractPath(full_or_sub_path)) {
-      REPORT_FE_WARN("[Init][LoadAscendCustomOppPath] ASCEND_CUSTOM_OPP_PATH[%s] is not exist or not abstract path.",
+      REPORT_FE_WARN("[Init][LoadAscendCustomOppPath] ASCEND_CUSTOM_OPP_PATH[%s] does not exist or is not an abstract path.",
                      full_or_sub_path.c_str());
       return false;
     }
@@ -746,7 +746,7 @@ bool Configuration::AddCustomOpStoreContent(const std::string &full_or_sub_path,
   }
   custom_op_store_value = StringUtils::Trim(custom_op_store_value);
   if (content_map_.count(custom_op_store_key) != 0) {
-    FE_LOGD("Op custom store[%s] is already existed.", custom_op_store_key.c_str());
+    FE_LOGD("Op custom store [%s] already exists.", custom_op_store_key.c_str());
     return false;
   }
   content_map_.emplace(custom_op_store_key, custom_op_store_value);
@@ -808,7 +808,7 @@ Status Configuration::LoadOppConfigFile() {
       op_store_priority_count_++;
     }
   }
-  FE_LOGD("End to load opp custom config.");
+  FE_LOGD("End loading opp custom config.");
   return SUCCESS;
 }
 
@@ -817,12 +817,12 @@ Status Configuration::GetCustomOppPathFromOppConfigFile(std::vector<string> &cus
   FE_LOGD("Begin to load opp config file[%s].", opp_config_file.c_str());
   std::string real_opp_config_file_path = GetRealPath(opp_config_file);
   if (real_opp_config_file_path.empty()) {
-    FE_LOGI("The opp config file path[%s] is not existed.", opp_config_file.c_str());
+    FE_LOGI("The opp config file path [%s] does not exist.", opp_config_file.c_str());
     return SUCCESS;
   }
   std::ifstream ifs(real_opp_config_file_path);
   if (!ifs.is_open()) {
-    FE_LOGD("Custom config.ini is not exist.");
+    FE_LOGD("Custom config.ini does not exist.");
     return SUCCESS;
   }
   string line;
@@ -845,7 +845,7 @@ Status Configuration::GetCustomOppPathFromOppConfigFile(std::vector<string> &cus
     }
     string value = line.substr(pos_of_equal + 1);
     StringUtils::SplitWithTrim(value, ',', custom_opp_path_vec);
-    FE_LOGD("Get number %zu custom path.", custom_opp_path_vec.size());
+    FE_LOGD("Get number %zu custom paths.", custom_opp_path_vec.size());
     break;
   }
   ifs.close();
@@ -877,7 +877,7 @@ void Configuration::InitBinaryConfigFilePath() {
 }
 
 const std::string& Configuration::GetBinaryConfigFilePath() const {
-  FE_LOGD("Binary config file path is %s.", bin_cfg_file_.c_str());
+  FE_LOGD("The binary configuration file path is %s.", bin_cfg_file_.c_str());
   return bin_cfg_file_;
 }
 
@@ -887,7 +887,7 @@ Status Configuration::LoadConfigFile() {
   FE_LOGI("The real path of fe.ini is %s.", config_file_real_path.c_str());
 
   if (config_file_real_path.empty()) {
-    REPORT_FE_ERROR("[GraphOpt][InitOpsPath] Fe configuration file path is invalid.");
+    REPORT_FE_ERROR("[GraphOpt][InitOpsPath] The FE configuration file path is invalid.");
     return INVALID_FILE_PATH;
   }
 
@@ -923,7 +923,7 @@ Status Configuration::LoadConfigFile() {
     }
   }
   ifs.close();
-  FE_LOGD("End to loadConfigFile.");
+  FE_LOGD("End of loadConfigFile.");
   return SUCCESS;
 }
 
@@ -955,11 +955,11 @@ Status Configuration::AssembleOpsStoreInfoVector() {
     // Format : op.storeinfo.name=priority|op_impl_type|cfg_file_path|op_impl_file_path
     string op_store_name = iter->first.substr(std::strlen(OP_STOREINFO_PREFIX));
     if (op_store_name.empty()) {
-      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] The name of op store info config item is empty.");
+      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] The name of the op store info config item is empty.");
       return OPSTORE_NAME_EMPTY;
     }
     if (iter->second.empty()) {
-      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] The value of [%s] in fe.ini file is empty.",
+      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] The value of [%s] in the fe.ini file is empty.",
                       op_store_name.c_str());
       return OPSTORE_VALUE_EMPTY;
     }
@@ -967,7 +967,7 @@ Status Configuration::AssembleOpsStoreInfoVector() {
     std::vector<string> op_store_vector = StringUtils::Split(iter->second, '|');
     Status verify_status = VerifyOpStoreVector(op_store_vector, op_store_name);
     if (verify_status != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] Fail to verify op store [%s].", op_store_name.c_str());
+      REPORT_FE_ERROR("[GraphOpt][Init][AssmOpsStoreInfoVec] Failed to verify op store [%s].", op_store_name.c_str());
       return verify_status;
     }
 
@@ -978,7 +978,7 @@ Status Configuration::AssembleOpsStoreInfoVector() {
     }
     if (!IsIgnoreOpStore(ops_store_info)) {
       ops_store_info_vector_.push_back(ops_store_info);
-      FE_LOGI("OP store [%s] has been added to ops_store_info_vector_ of %s.", ops_store_info.fe_ops_store_name.c_str(),
+      FE_LOGI("OP store [%s] has been added to the ops_store_info_vector_ of %s.", ops_store_info.fe_ops_store_name.c_str(),
               engine_name_.c_str());
     }
   }
@@ -997,7 +997,7 @@ Status Configuration::AssembleOpsStoreInfoVector() {
 Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vector<string> &op_store_vector,
                                                FEOpsStoreInfo &ops_store_info) {
   if (op_store_vector.size() > IDX_BOTTOM) {
-    REPORT_FE_ERROR("[GraphOpt][Init] The opp store size:%zu overflow.", op_store_vector.size());
+    REPORT_FE_ERROR("[GraphOpt][Init] The opp store size: %zu has overflowed.", op_store_vector.size());
     return OPSTORE_CONFIG_NOT_INTEGRAL;
   }
   ops_store_info.fe_ops_store_name = op_store_name;
@@ -1009,7 +1009,7 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
   std::istringstream(op_store_vector.at(IDX_PRIORITY)) >> ops_store_info.priority;
   string str_op_impl_type = op_store_vector.at(IDX_OPIMPL_TYPE);
   if (!StringUtils::IsInteger(str_op_impl_type)) {
-    REPORT_FE_ERROR("[GraphOpt][Init][AssemEachOpsStoreInfo] The opimpltype of opstore[%s] should be positive integer.",
+    REPORT_FE_ERROR("[GraphOpt][Init][AssemEachOpsStoreInfo] The opimpltype of opstore[%s] should be a positive integer.",
                     op_store_name.c_str());
     return OPSTORE_OPIMPLTYPE_INVALID;
   }
@@ -1028,7 +1028,7 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
 
   if (ops_store_info.op_impl_type != EN_IMPL_PLUGIN_TBE &&
       (op_store_vector.at(IDX_CFG_FILEPATH).empty() || op_store_vector.at(IDX_OPIMPL_FILEPATH).empty())) {
-    REPORT_FE_ERROR("[GraphOpt][Init][AssemEachOpsStoreInfo] At least one of columns in [%s] value in fe.ini is empty.",
+    REPORT_FE_ERROR("[GraphOpt][Init][AssemEachOpsStoreInfo] At least one columns value in [%s] of fe.ini is empty.",
                     op_store_name.c_str());
     return OPSTORE_VALUE_ITEM_EMPTY;
   }
@@ -1053,11 +1053,11 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
     const std::map<string, string> error_key_map = {
         {EM_VALUE, ascend_ops_path_}, {EM_ENV, ASCEND_OPP_PATH}, {EM_SITUATION, "load builtin op store."}};
     (void)ErrorManager::GetInstance().ReportErrMessage(EM_ENVIRONMENT_VARIABLE_FAILED, error_key_map);
-    FE_LOGE("Builtin op store[%s] path[%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
+    FE_LOGE("Builtin op store[%s] with path [%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     ErrorMessageDetail err_msg(EM_ENVIRONMENT_VARIABLE_FAILED,
         {ascend_ops_path_, ASCEND_OPP_PATH, "load builtin op store."});
     ReportErrorMessage(err_msg);
-    FE_LOGE("Builtin op store[%s] path[%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
+    FE_LOGE("Builtin op store[%s] with path [%s] is invalid.", op_store_name.c_str(), str_cfg_file_path.c_str());
     return OPSTORE_EMPTY;
   }
 
@@ -1076,7 +1076,7 @@ Status Configuration::AssembleEachOpsStoreInfo(string &op_store_name, std::vecto
 Status Configuration::VerifyOpStoreVector(std::vector<std::string> &op_store_vector,
                                           const std::string &op_store_name) const {
   if (op_store_vector.size() != OP_STORE_FORMAT_MAX_SIZE && op_store_vector.size() != OP_STORE_FORMAT_MAX_SIZE - 1) {
-    REPORT_FE_ERROR("[GraphOpt][Init][VerifyOpStoreVec] The columns size of %s is %zu, which should be %d or %d.",
+    REPORT_FE_ERROR("[GraphOpt][Init][VerifyOpStoreVec] The size of the columns in %s is %zu, which should be either %d or %d.",
                     op_store_name.c_str(), op_store_vector.size(), OP_STORE_FORMAT_MAX_SIZE,
                     OP_STORE_FORMAT_MAX_SIZE - 1);
     return OPSTORE_VALUE_ITEM_SIZE_INCORRECT;
@@ -1084,7 +1084,7 @@ Status Configuration::VerifyOpStoreVector(std::vector<std::string> &op_store_vec
 
   if (op_store_vector.at(IDX_PRIORITY).empty() || op_store_vector.at(IDX_OPIMPL_TYPE).empty() ||
       op_store_vector.at(IDX_NEED_PRECOMPILE).empty() || op_store_vector.at(IDX_NEED_COMPILE).empty()) {
-    REPORT_FE_ERROR("[GraphOpt][Init][VerifyOpStoreVec] At least one of columns in [%s] value in fe.ini is empty.",
+    REPORT_FE_ERROR("[GraphOpt][Init][VerifyOpStoreVec] At least one of the columns in the [%s] value in fe.ini is empty.",
                     op_store_name.c_str());
     return OPSTORE_VALUE_ITEM_EMPTY;
   }
@@ -1138,7 +1138,7 @@ Status Configuration::CheckOpStoreInfo(const FEOpsStoreInfo &op_store_info) cons
 
   for (const FEOpsStoreInfo &op_store : ops_store_info_vector_) {
     if (op_store.priority == op_store_info.priority) {
-      REPORT_FE_ERROR("[GraphOpt][Init][ChkOpStoreInfo] The priority [%d] already exists in %s.",
+      REPORT_FE_ERROR("[GraphOpt][Init][ChkOpStoreInfo] Priority [%d] already exists in %s.",
                       op_store_info.priority, op_store.fe_ops_store_name.c_str());
       return OPSTORE_PRIORITY_INVALID;
     }
@@ -1158,7 +1158,7 @@ bool Configuration::ContainKey(const string &key) const {
 Status Configuration::GetStringValue(const string &key, string &return_value) const {
   auto iter = content_map_.find(key);
   if (iter == content_map_.end()) {
-    FE_LOGW("Can not find the value of key %s.", key.c_str());
+    FE_LOGW("Cannot find the value for key [%s].", key.c_str());
     return FAILED;
   }
 
@@ -1229,7 +1229,7 @@ bool Configuration::GetCustomizeDtypeByOpName(const string &op_name, OpCustomize
 PrecisionPolicy Configuration::GetPrecisionPolicy(const std::string &op_type,
                                                   const PrecisionPolicy &op_kernel_policy) {
   std::string mix_list_path = CombinedParamsKeyFromContext(CONFIG_PARSER_PARAM::ModifyMixlist);
-  FE_LOGD("The mix_list_path is %s.", mix_list_path.empty() ? "null" : mix_list_path.c_str());
+  FE_LOGD("The mix_list_path is set to %s.", mix_list_path.empty() ? "null" : mix_list_path.c_str());
   BaseConfigParserPtr mix_list_parser =
       GetConfigParserFromContext(CONFIG_PARSER_PARAM::ModifyMixlist, mix_list_path);
   if (mix_list_parser == nullptr) {
@@ -1278,7 +1278,7 @@ Status Configuration::GetGraphFilePath(string &graph_file_path) {
   }
   if (ret == SUCCESS) {
     if (graph_file_path.empty()) {
-      FE_LOGW("The path of input built-in graph fusion rule json file is empty.");
+      FE_LOGW("The path for the input built-in graph fusion rule JSON file is empty.");
       return SUCCESS;
     }
 
@@ -1299,7 +1299,7 @@ Status Configuration::GetCustomFilePath(string &custom_file_path) {
   }
   if (ret == SUCCESS) {
     if (custom_file_path.empty()) {
-      FE_LOGW("The path of input custom graph fusion rule json file is empty.");
+      FE_LOGW("The path for the input custom graph fusion rule JSON file is empty.");
       return SUCCESS;
     }
     custom_file_path = ascend_ops_path_ + custom_file_path;
@@ -1336,7 +1336,7 @@ Status Configuration::GetCompatibleBuiltInPath(string &builtin_pass_file_path) c
   }
 
   if (GetRealPath(ascend_ops_path_ + builtin_pass_file_path).empty()) {
-    FE_LOGI("File path[%s] is not valid, use old path fusion_pass/built_in.", builtin_pass_file_path.c_str());
+    FE_LOGI("File path [%s] is invalid; using old path fusion_pass/built_in.", builtin_pass_file_path.c_str());
     builtin_pass_file_path = kOldBuiltInPassPath;
     return SUCCESS;
   }
@@ -1511,31 +1511,31 @@ bool Configuration::IsDynamicImplFirst() const {
 Status Configuration::RefreshParameters() {
   Status ret = InitConfigParamFromContext();
   if (ret != SUCCESS) {
-    FE_LOGE("Fail to refresh config parameters from context.");
+    FE_LOGE("Failed to refresh config parameters from context.");
     return ret;
   }
 
   ret = InitDebugConfigParam();
   if (ret != SUCCESS) {
-    FE_LOGE("Fail to refresh option parameters from context.");
+    FE_LOGE("Failed to refresh option parameters from context.");
     return ret;
   }
 
   ret = RefreshImplMode();
   if (ret != SUCCESS) {
-    FE_LOGE("Fail to refresh impl mode from context.");
+    FE_LOGE("Failed to refresh implementation mode from context.");
     return ret;
   }
 
   ret = RefreshCustDtypes();
   if (ret != SUCCESS) {
-    FE_LOGE("Fail to refresh cust dtypes from context.");
+    FE_LOGE("Failed to refresh customer data types from context.");
     return ret;
   }
 
   ret = RefreshMixList();
   if (ret != SUCCESS) {
-    FE_LOGE("Fail to refresh mixlist from context.");
+    FE_LOGE("Failed to refresh mixlist from context.");
     return ret;
   }
   RefreshSmallChannel();
@@ -1558,7 +1558,7 @@ void Configuration::RefreshSmallChannel() {
   std::string opt_val;
   (void)ge::GetThreadLocalContext().GetOo().GetValue(kComLevelO1Opt, opt_val);
   if (opt_val == kStrFalse) {
-    FE_LOGI("Force close small channel in current compile level.");
+    FE_LOGI("Force-close small channel at current compile level.");
     SetEnableSmallChannel(false);
   }
   return;
@@ -1568,7 +1568,7 @@ Status Configuration::RefreshCustDtypes() {
   Status ret;
   std::string combined_params_key = CombinedParamsKeyFromContext(CONFIG_PARSER_PARAM::CustDtypes);
   if (combined_params_key.empty()) {
-    FE_LOGD("The combined_params_key of cust_dtypes is empty from context.");
+    FE_LOGD("The combined_params_key for cust_dtypes is empty in the context.");
     return SUCCESS;
   }
   FE_LOGD("The combined_params_key of cust_dtypes is %s.", combined_params_key.c_str());
@@ -1580,7 +1580,7 @@ Status Configuration::RefreshCustDtypes() {
     FE_CHECK_NOTNULL(new_cust_dtypes_parser);
     ret = new_cust_dtypes_parser->InitializeFromContext(combined_params_key);
     if (ret != SUCCESS) {
-      FE_LOGE("Fail to initialize new_cust_dtypes_parser from context.");
+      FE_LOGE("Failed to initialize new_cust_dtypes_parser from context.");
       return ret;
     }
     std::lock_guard<std::mutex>
@@ -1609,7 +1609,7 @@ Status Configuration::RefreshMixList() {
     FE_CHECK_NOTNULL(new_mix_list_parser);
     ret = new_mix_list_parser->InitializeFromContext(combined_params_key);
     if (ret != SUCCESS) {
-      FE_LOGE("Fail to initialize new_mix_list_parser from context.");
+      FE_LOGE("Failed to initialize new_mix_list_parser from context.");
       return ret;
     }
     std::lock_guard<std::mutex>
@@ -1630,7 +1630,7 @@ int32_t Configuration::ParseDataVisitDistThreshold() const {
   try {
     return stoi(threshold);
   } catch (...) {
-    FE_LOGE("Convert %s to int value failed.", threshold.c_str());
+    FE_LOGE("Failed to convert %s to an integer value.", threshold.c_str());
     return DATA_VISIT_DIST_THRESHOLD;
   }
 }
@@ -1644,7 +1644,7 @@ void Configuration::InitMemReuseDistThreshold() {
   try {
     mem_reuse_dist_threshold_ = stoi(threshold);
   } catch (...) {
-    FE_LOGW("Convert %s to int value failed.", threshold.c_str());
+    FE_LOGW("Failed to convert %s to an integer value.", threshold.c_str());
   }
   FE_LOGD("get mem reuse distance:%d.", mem_reuse_dist_threshold_);
   return;
@@ -1674,7 +1674,7 @@ void Configuration::InitCompressRatio() {
     try {
       core_num = std::stoi(core_ratio[0]);
     } catch (...) {
-      FE_LOGW("Convert %s to int value failed.", core_ratio[0].c_str());
+      FE_LOGW("Failed to convert %s to an integer value.", core_ratio[0].c_str());
       continue;
     }
     float ratio;
@@ -1689,7 +1689,7 @@ void Configuration::InitCompressRatio() {
       ai_core_compress_ratio_ = ratio;
     }
   }
-  FE_LOGD("The ai_core compress ratio threshold is %f.", ai_core_compress_ratio_);
+  FE_LOGD("The ai_core compression ratio threshold is %f.", ai_core_compress_ratio_);
 }
 
 std::vector<string> Configuration::ParseConfig(const string &key, char pattern) const {
@@ -1712,7 +1712,7 @@ void Configuration::GetCompilerFusionConfigFilePath(std::string &fusion_config_f
     return;
   }
   fusion_config_file_path = lib_path_ + fusion_config_file_path;
-  FE_LOGD("The real path of compiler fusion config file is %s.", fusion_config_file_path.c_str());
+  FE_LOGD("The actual path to the compiler fusion configuration file is %s.", fusion_config_file_path.c_str());
   return;
 }
 
@@ -1730,7 +1730,7 @@ string Configuration::GetBuiltInFusionConfigFilePath() const {
     fusion_config_file_path = iter->second;
   }
   string real_file_path = ascend_ops_path_ + fusion_config_file_path;
-  FE_LOGD("The real path of built-in fusion switch file is %s.", real_file_path.c_str());
+  FE_LOGD("The real path of the built-in fusion switch file is %s.", real_file_path.c_str());
   return real_file_path;
 }
 
@@ -1741,7 +1741,7 @@ string Configuration::GetSupportFusionPassFilePath() const {
     support_fusion_pass_file_path = iter->second;
   }
   support_fusion_pass_file_path = lib_path_ + support_fusion_pass_file_path;
-  FE_LOGD("The real path of support fusion pass file path is %s.", support_fusion_pass_file_path.c_str());
+  FE_LOGD("The actual file path for the support fusion pass is %s.", support_fusion_pass_file_path.c_str());
   return support_fusion_pass_file_path;
 }
 
@@ -1802,12 +1802,12 @@ bool Configuration::GetConfigValueByKey(const std::map<string, string> &options,
   }
   file_path = iter->second;
   string real_path = GetRealPath(file_path);
-  FE_LOGI("The real path of config is %s.", real_path.c_str());
+  FE_LOGI("The real path for the config is %s.", real_path.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.is_open()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {file_path, file_key, "File or path is not existed"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("[Configuration][GetConfigValueByKey]Config file:%s is not exist.", file_path.c_str());
+    FE_LOGE("[Configuration][GetConfigValueByKey] Config file: [%s] did not exist.", file_path.c_str());
     return false;
   }
   string line;
@@ -1820,7 +1820,7 @@ bool Configuration::GetConfigValueByKey(const std::map<string, string> &options,
       continue;
     }
     value = line;
-    FE_LOGD("Get config line value:%s.", value.c_str());
+    FE_LOGD("Getting config line value: %s.", value.c_str());
     break;
   }
   ifs.close();
@@ -1895,7 +1895,7 @@ std::string Configuration::GetConfigStrParamValueFromContext(CONFIG_STR_PARAM co
     if (!param_value.empty()) {
       return param_value;
     } else {
-      FE_LOGD("The value of [%s] is not found or the value is empty from context.", iter->second.c_str());
+      FE_LOGD("The value for [%s] is either not found or it is empty in the context.", iter->second.c_str());
       return config_str_param_vec_[static_cast<size_t>(config_str_param_enum_type)];
     }
   }
@@ -1915,11 +1915,11 @@ int64_t Configuration::GetConfigParamValueFromContext(CONFIG_PARAM config_param_
         FE_LOGD("The value of param[%s] after conversion is %ld from context", param_key.c_str(), iter_value->second);
         return iter_value->second;
       } else {
-        FE_LOGW("The value[%s] of param[%s] is invalid from context.", param_value.c_str(), param_key.c_str());
+        FE_LOGW("The value [%s] for parameter [%s] is invalid in this context.", param_value.c_str(), param_key.c_str());
         return config_param_vec_[static_cast<size_t>(config_param_enum_type)];
       }
     } else {
-      FE_LOGD("The value of [%s] is not found or the value is empty from context.", param_key.c_str());
+      FE_LOGD("The value for [%s] is either not found or it is empty. from context.", param_key.c_str());
       return config_param_vec_[static_cast<size_t>(config_param_enum_type)];
     }
   }

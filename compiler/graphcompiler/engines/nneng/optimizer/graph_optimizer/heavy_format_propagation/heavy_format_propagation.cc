@@ -74,11 +74,11 @@ bool IsWeightOrData(const ge::OpDescPtr &op_desc_ptr) {
 Status CheckScalarOrResult(ge::ConstGeTensorDescPtr current_tensor, const TensorInfoPtr &tensor_info_ptr) {
   auto &shape = current_tensor->GetShape();
   if (shape.IsScalar() && tensor_info_ptr->format_selection_type == FormatSelectionType::FORMAT_PENETRATION) {
-    FE_LOGW("Stop traversing from this scalar weight %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
+    FE_LOGW("Stopped traversing from this scalar weight %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
     return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_WEIGHT;
   }
   if (IsScalarInputOrOutput(shape, current_tensor->GetFormat())) {
-    FE_LOGW("Stop traversing from this Scalar tensor %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
+    FE_LOGW("Stop traversing this Scalar tensor %s!", tensor_info_ptr->op_desc_ptr->GetName().c_str());
     return GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_TENSOR;
   }
   return SUCCESS;
@@ -90,7 +90,7 @@ Status GetCurrentTensor(const ge::NodePtr &current_node, const TensorInfoPtr &te
   FE_CHECK_NOTNULL(tensor_info_ptr);
   if (tensor_info_ptr->is_input) {
     if (static_cast<size_t>(tensor_info_ptr->anchor_index) >= current_node->GetOpDesc()->GetAllInputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
+      FE_LOGW("AnchorIndex %u is greater than %zu in op desc %s | %s", tensor_info_ptr->anchor_index,
               current_node->GetOpDesc()->GetAllInputsDescPtr().size(), current_node->GetName().c_str(),
               current_node->GetType().c_str());
       return FAILED;
@@ -99,7 +99,7 @@ Status GetCurrentTensor(const ge::NodePtr &current_node, const TensorInfoPtr &te
   } else {
     if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
         current_node->GetOpDesc()->GetAllOutputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s | %s", tensor_info_ptr->anchor_index,
+      FE_LOGW("AnchorIndex %u is greater than %zu in op desc %s | %s", tensor_info_ptr->anchor_index,
               current_node->GetOpDesc()->GetAllOutputsDescPtr().size(), current_node->GetName().c_str(),
               current_node->GetType().c_str());
       return FAILED;
@@ -135,7 +135,7 @@ Status GetCurrentTensor(const TensorInfoPtr &tensor_info_ptr, ge::GeTensorDescPt
   if (tensor_info_ptr->is_input) {
     if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
         tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
+      FE_LOGW("AnchorIndex %u is larger than %zu of op description %s.", tensor_info_ptr->anchor_index,
               tensor_info_ptr->op_desc_ptr->GetAllInputsDescPtr().size(),
               tensor_info_ptr->op_desc_ptr->GetName().c_str());
       return FAILED;
@@ -144,7 +144,7 @@ Status GetCurrentTensor(const TensorInfoPtr &tensor_info_ptr, ge::GeTensorDescPt
   } else {
     if (static_cast<size_t>(tensor_info_ptr->anchor_index) >=
         tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size()) {
-      FE_LOGW("AnchorIndex %u is larger than %zu of op desc %s", tensor_info_ptr->anchor_index,
+      FE_LOGW("AnchorIndex %u is larger than %zu of op description %s.", tensor_info_ptr->anchor_index,
               tensor_info_ptr->op_desc_ptr->GetAllOutputsDescPtr().size(),
               tensor_info_ptr->op_desc_ptr->GetName().c_str());
       return FAILED;
@@ -164,7 +164,7 @@ bool IsNextNodeVisitedOrNull(const ge::NodePtr &last_node, const ge::NodePtr &ne
       (next_node->GetOpDesc()->GetId() == last_node->GetOpDesc()->GetId())) {
     /* This means we are travering from this last_node, and we won't
      * traverse forwards to this last_node again. */
-    FE_LOGD("This node %s has been visited, last node is %s.", next_node->GetName().c_str(),
+    FE_LOGD("This node %s has been visited; the last node was %s.", next_node->GetName().c_str(),
             last_node->GetName().c_str());
     return true;
   }
@@ -195,8 +195,7 @@ void CorrectFmtAgnosticType(const ge::OpDescPtr &op_desc_ptr) {
         op_desc_ptr->GetInputDescPtr(0)->GetDataType() == ge::DT_INT64) ||
        (op_desc_ptr->GetOutputDescPtr(0) != nullptr &&
         op_desc_ptr->GetOutputDescPtr(0)->GetDataType() == ge::DT_INT64))) {
-    FE_LOGI("Cast %s contains int64 input or output, we do not allow it "
-            "as format agnostic op.", op_desc_ptr->GetName().c_str());
+    FE_LOGI("Cast operation with %s contains int64 input or output is not allowed as a format-agnostic operator.", op_desc_ptr->GetName().c_str());
     (void)ge::AttrUtils::SetInt(op_desc_ptr, FORMAT_AGNOSTIC, static_cast<int64_t>(
       FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO));
   }
@@ -252,18 +251,18 @@ bool HeavyFormatPropagation::IsConstNodeInSubGraph(const ge::NodePtr &node_ptr) 
   if (node_ptr == nullptr) {
     return false;
   }
-  FE_LOGD("IsConstNodeInSubGraph begin[%s, %s].", node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
+  FE_LOGD("IsConstNodeInSubGraph begin: [%s, %s].", node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
   if (node_ptr->GetType() != DATA) {
     return false;
   }
 
   ge::NodePtr parent_node_ptr = ge::NodeUtils::GetParentInput(node_ptr);
   if (parent_node_ptr == nullptr) {
-    FE_LOGD("parent node is nullptr.");
+    FE_LOGD("Parent node is nullptr.");
     return false;
   }
 
-  FE_LOGD("IsConstNodeInSubGraph parent node[%s, %s].", parent_node_ptr->GetName().c_str(),
+  FE_LOGD("IsConstNodeInSubGraph: Parent node is [%s, %s].", parent_node_ptr->GetName().c_str(),
           parent_node_ptr->GetType().c_str());
   return parent_node_ptr->GetType() == CONSTANTOP || parent_node_ptr->GetType() == CONSTANT;
 }
@@ -280,7 +279,7 @@ Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_p
   /* If the output tensor has been visited, we will still return success.
    * Because one output could give to multiple input. */
   if (ge::AttrUtils::GetInt(current_tensor, INFER_FORMAT, infer_format)) {
-    FE_LOGD("%s %d of Op %s has been propagated! Its infer format is %ld.",
+    FE_LOGD("%s %d of Op %s has been propagated! Its inference format is %ld.",
             IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index,
             tensor_info_ptr->op_desc_ptr->GetName().c_str(), infer_format);
     FE_LOGD("Current heavy_format is %s, sub_format is %d.", FormatToStr(tensor_info_ptr->heavy_format).c_str(),
@@ -295,12 +294,12 @@ Status HeavyFormatPropagation::SetInferFormat(const TensorInfoPtr &tensor_info_p
   }
 
   if (!IsHeavyFormat(tensor_info_ptr->heavy_format)) {
-    FE_LOGD("Format %s is not heavy format, stop from %s[%d] of node[%s].",
+    FE_LOGD("Format %s is not considered a heavy format; stopping at %s[%d] on node[%s].",
             FormatToStr(tensor_info_ptr->heavy_format).c_str(), IS_INPUT_TO_STRING(tensor_info_ptr->is_input),
             tensor_info_ptr->anchor_index, tensor_info_ptr->op_desc_ptr->GetName().c_str());
     return GRAPH_OPTIMIZER_NOT_HEAVY_FORMAT;
   }
-  FE_LOGD("format %s is heavy format, sub_format is %d, we set infer format for %s %d of node: %s.",
+  FE_LOGD("format %s is a heavy format, with sub_format %d. We set the infer format for %s %d of the node: %s.",
           FormatToStr(tensor_info_ptr->heavy_format).c_str(), tensor_info_ptr->sub_format,
           IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index,
           tensor_info_ptr->op_desc_ptr->GetName().c_str());
@@ -329,11 +328,11 @@ Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &
   vector<ge::Format> format_vec;
   if (format_dtype_querier_ptr_->GetSupportFormats(op_kernel_info_ptr, input_or_output_info,
                                                    current_node, format_vec) != SUCCESS) {
-    FE_LOGW("Fail to get the support formats, node:[%s].", current_node->GetName().c_str());
+    FE_LOGW("Failed to retrieve supported formats, node: [%s].", current_node->GetName().c_str());
     return FAILED;
   }
   if (static_cast<size_t>(tensor_info_ptr->format_index) >= format_vec.size()) {
-    FE_LOGW("formatIndex %d is larger than %zu of format kernel %s | %s", tensor_info_ptr->anchor_index,
+    FE_LOGW("formatIndex %d exceeds the size %zu for format kernel %s | %s", tensor_info_ptr->anchor_index,
             current_node->GetOpDesc()->GetAllOutputsDescPtr().size(), current_node->GetName().c_str(),
             current_node->GetType().c_str());
     return FAILED;
@@ -345,18 +344,18 @@ Status HeavyFormatPropagation::GetFormatAndDtypeFromOpKernel(const ge::NodePtr &
   vector<ge::DataType> data_type_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(op_kernel_info_ptr, input_or_output_info,
                                                      current_node, data_type_vec) != SUCCESS) {
-    FE_LOGW("Fail to get the support data_types, return FAILED.");
+    FE_LOGW("Failed to retrieve supported data types, returning FAILED.");
     return FAILED;
   }
   if (static_cast<size_t>(tensor_info_ptr->format_index) >= data_type_vec.size()) {
-    FE_LOGW("FormatIndex %d is larger than data type size %zu %s | %s", tensor_info_ptr->format_index,
+    FE_LOGW("FormatIndex %d exceeds data type size %zu: %s | %s", tensor_info_ptr->format_index,
             data_type_vec.size(), current_node->GetName().c_str(),
             current_node->GetType().c_str());
     return FAILED;
   }
   tensor_info_ptr->data_type = data_type_vec.at(tensor_info_ptr->format_index);
   tensor_info_ptr->op_kernel_tensor_info = input_or_output_info;
-  FE_LOGD("Heavy format of %s[%d] of node[%s] is %s. sub_format is %d, data_type is %s.",
+  FE_LOGD("Heavy format of %s[%d] on node[%s] is %s. The sub_format is %d and the data_type is %s.",
           IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index, current_node->GetName().c_str(),
           ge::TypeUtils::FormatToSerialString(tensor_info_ptr->heavy_format).c_str(), tensor_info_ptr->sub_format,
           ge::TypeUtils::DataTypeToSerialString(tensor_info_ptr->data_type).c_str());
@@ -370,13 +369,13 @@ Status HeavyFormatPropagation::CheckSpecificSubGraphDataOrNetoutput(
                   tensor_info_ptr->is_input ? ge::NODE_IN : ge::NODE_OUT, tensor_info_ptr->anchor_index);
   is_sub_graph_data_or_net_output = FeGraphUtils::IsSubGraphDataOrNetOutput(tensor_info_ptr->op_desc_ptr);
   if (is_sub_graph_data_or_net_output) {
-    FE_LOGD("Begin to get relations, node:%s, is input:%d, anchor_idx:%d.",
+    FE_LOGD("Begin to get relations, node: %s, is_input: %d, anchor_index: %d.",
             tensor_info_ptr->node_ptr->GetName().c_str(),
             tensor_info_ptr->is_input, tensor_info_ptr->anchor_index);
 
     auto status = reflection_builder_ptr_->LookUpRefRelations(key, reflections);
     if (status != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("%s Node[%s]: fail to look up relations of input %d edge", kStageChkSpfSubgphData.c_str(),
+      REPORT_FE_ERROR("%s Node[%s]: failed to look up relations of input %d edge", kStageChkSpfSubgphData.c_str(),
                       tensor_info_ptr->node_ptr->GetName().c_str(), key.in_out_idx);
       return FAILED;
     }
@@ -403,7 +402,7 @@ void HeavyFormatPropagation::FindSameNameVariableNodes(const ge::NodePtr &node_p
   ge::RefCell key(node_ptr->GetName(), node_ptr, ge::NODE_OUT, 0);
   std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
   if (reflection_builder_ptr_->LookUpRefRelations(key, reflections) != ge::GRAPH_SUCCESS || reflections.empty()) {
-    FE_LOGD("[GraphOptJdgInst][FmtPropagate][FindSameNmVarNd] look up the relation of the same name node[%s] unsuccess.",
+    FE_LOGD("[GraphOptJdgInst][FmtPropagate][FindSameNmVarNd] failed to look up the relationship of the same name node [%s].",
            node_ptr->GetName().c_str());
     return;
   }
@@ -424,7 +423,7 @@ Status HeavyFormatPropagation::SetNewShape(const TensorInfoPtr &tensor_info_ptr,
   auto op_type = op_desc->GetType();
   int64_t group = GROUPS_DEFAULT_VALUE;
   ge::Format new_heavy_format = GetNewHeavyFormat(tensor_info_ptr, group);
-  FE_LOGD("Op[%s, %s]: new_heavy_format is %s, the group is %ld for the %s [%d].",
+  FE_LOGD("Op[%s, %s]: new_heavy_format is %s, the group is %ld for the %s with ID [%d].",
           op_name.c_str(), op_type.c_str(), FormatToStr(new_heavy_format).c_str(), group,
           IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index);
   int32_t c0_bit_val = GetC0BitByDataType(current_tensor->GetDataType());
@@ -432,7 +431,7 @@ Status HeavyFormatPropagation::SetNewShape(const TensorInfoPtr &tensor_info_ptr,
   if (original_shape.GetDimNum() == 0) {
     new_shape = original_shape;
     current_tensor->SetFormat(new_heavy_format);
-    FE_LOGD("Op[%s, %s]: -2 dims, only set new_heavy_format is %s for the %s [%d].",
+    FE_LOGD("Op[%s, %s]: -2 dims, only set new_heavy_format to %s for the %s [%d].",
             op_name.c_str(), op_type.c_str(), FormatToStr(new_heavy_format).c_str(),
             IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index);
     return SUCCESS;
@@ -467,12 +466,12 @@ Status HeavyFormatPropagation::SetNewShape(const TensorInfoPtr &tensor_info_ptr,
 
   /* update shape range for unknown op */
   if (CalcShapeRange(op_desc, tensor_info_ptr->heavy_format, original_shape, *current_tensor) != SUCCESS) {
-    FE_LOGI("Set shape range of op[name:%s,type:%s] not success.", op_name.c_str(),
+    FE_LOGI("Set shape range of op[name:%s,type:%s] not successfully.", op_name.c_str(),
             op_type.c_str());
     return FAILED;
   }
   GetReshapeAxisValueByName(current_tensor->GetOriginFormat(), origin_shape_before_reshape, 'C', *current_tensor);
-  FE_LOGW("Set format %s datatype %u and ori_shape %s new_shape %s to the %u %s of node %s.",
+  FE_LOGW("Set format %s with datatype %u and original shape %s to new shape %s for the %u %s of node %s.",
           FormatToStr(new_heavy_format).c_str(),
           tensor_info_ptr->data_type,
           StringUtils::IntegerVecToString(origin_shape_before_reshape.GetDims()).c_str(),
@@ -486,7 +485,7 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
                                                          Status set_format_result) {
   /* We will update the shape and format and datatype according
    * to the AnchorIndex */
-  FE_LOGD("Begin to set format and dtype, node:%s, anchor idx:%d.",
+  FE_LOGD("Begin to set format and dtype for node: %s, anchor index: %d.",
           tensor_info_ptr->node_ptr->GetName().c_str(), tensor_info_ptr->anchor_index);
   ge::GeTensorDescPtr current_tensor;
   if (GetCurrentTensor(tensor_info_ptr, current_tensor) != SUCCESS) {
@@ -500,7 +499,7 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
   }
 
   ge::Format old_format = static_cast<ge::Format>(ge::GetPrimaryFormat(current_tensor->GetFormat()));
-  FE_LOGD("Old format of %s %u of node %s is %u, heavy_format=%s, sub_format=%d.",
+  FE_LOGD("Old format of %s %u for node %s is %u, heavy_format=%s, sub_format=%d.",
           IS_INPUT_TO_STRING(tensor_info_ptr->is_input), tensor_info_ptr->anchor_index,
           tensor_info_ptr->op_desc_ptr->GetName().c_str(), old_format,
           FormatToStr(tensor_info_ptr->heavy_format).c_str(), tensor_info_ptr->sub_format);
@@ -517,7 +516,7 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
       // just update even relative op case, eg. while, optimize later if needed
       // set relative GeTensorDesc, including Function op
       if (is_sub_graph_data_or_net_output) {
-        FE_LOGD("Begin to update format, node:%s, is input:%d, anchor_idx:%d.",
+        FE_LOGD("Begin updating format: node %s, is input %d, anchor index %d.",
                 tensor_info_ptr->node_ptr->GetName().c_str(), tensor_info_ptr->is_input, tensor_info_ptr->anchor_index);
 
         RelationUpdateInfo relation_update_info = {tensor_info_ptr->heavy_format, tensor_info_ptr->sub_format,
@@ -526,7 +525,7 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
         (void)FeGraphUtils::UpdateFormatOfRelatedEdges(reflections, relation_update_info);
       }
     } else {
-      FE_LOGW("Dim of to %s the %u of node %s is 0, stop propagating.", IS_INPUT_TO_STRING(tensor_info_ptr->is_input),
+      FE_LOGW("Dimension of %s %u for node %s is 0, stopping propagation.", IS_INPUT_TO_STRING(tensor_info_ptr->is_input),
               tensor_info_ptr->anchor_index, tensor_info_ptr->op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -538,7 +537,7 @@ Status HeavyFormatPropagation::SetFormatAndDTypeToOpdesc(const TensorInfoPtr &te
     } else {
       tensor_info_ptr->propagation_info.reshape_type = reshape_type;
     }
-    FE_LOGD("Node[%s] reshape type has been set as %s.", tensor_info_ptr->op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Node [%s] reshaping type has been set to %s.", tensor_info_ptr->op_desc_ptr->GetName().c_str(),
             tensor_info_ptr->propagation_info.reshape_type.c_str());
   }
   ge::AttrUtils::SetInt(tensor_info_ptr->op_desc_ptr, "judge_match_idx", tensor_info_ptr->format_index);
@@ -595,7 +594,7 @@ Status HeavyFormatPropagation::SetOpKernelAndTensorMap(const NodeInfoPtr &node_i
       node_info->current_node->GetOpDesc());
   if (node_info->current_node_op_kernel_ptr == nullptr) {
     FE_LOGD("Can not find op kernel for current node %s.", node_info->current_node->GetName().c_str());
-    FE_LOGD("Heavy format is %s for %s[%d] of node[%s], sub format is %d, reshape type is %s.",
+    FE_LOGD("Heavy format is %s for %s[%d] of node %s, sub format is %d, reshape type is %s.",
             ge::TypeUtils::FormatToSerialString(node_info->propagation_info.heavy_format).c_str(),
             IS_INPUT_TO_STRING(node_info->is_input_of_curr_node), node_info->anchor_index_of_curr_node,
             node_info->current_node->GetName().c_str(), node_info->propagation_info.sub_format,
@@ -680,7 +679,7 @@ Status HeavyFormatPropagation::GetNodeReshapeType(const NodeInfoPtr &node_info, 
     FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Anchor index[%d] < 0, skip get reshape type.", anchor_index);
     return NEED_IGNORE;
   }
-  FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s] tensor index [%d] is input %d.",
+  FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s] tensor index [%d] is input index %d.",
           node->GetName().c_str(), anchor_index, node_info->is_input_of_curr_node);
   if (node_info->is_input_of_curr_node) {
     tensor_desc = node->GetOpDesc()->MutableInputDesc(anchor_index);
@@ -704,13 +703,13 @@ Status HeavyFormatPropagation::GetNodeReshapeType(const NodeInfoPtr &node_info, 
     }
     if (node_info->current_node_op_kernel_ptr->GetTensorInfoByName(node_info->is_input_of_curr_node, iter->second,
         input_or_output_info_ptr) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s]: input %d is not found in the op store.",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s]: Input value %d was not found in the operation store.",
                       node->GetName().c_str(), anchor_index);
       return FAILED;
     }
     if (!input_or_output_info_ptr->GetReshapeType().empty()) {
       reshape_type = input_or_output_info_ptr->GetReshapeType();
-      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s] reshape_type from opStore is %s.",
+      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s] has reshape_type %s from opStore.",
               node->GetName().c_str(), reshape_type.c_str());
       return SUCCESS;
     }
@@ -720,7 +719,7 @@ Status HeavyFormatPropagation::GetNodeReshapeType(const NodeInfoPtr &node_info, 
             node->GetName().c_str());
     return FAILED;
   }
-  FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node[%s] default reshape_type is %s.", node->GetName().c_str(),
+  FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetRespTyp] Node [%s] has the default reshape_type of %s.", node->GetName().c_str(),
           reshape_type.c_str());
   return SUCCESS;
 }
@@ -845,7 +844,7 @@ void HeavyFormatPropagation::PropagateFarther(const NodeInfoPtr &curr_node_info,
                              next_node_queue);
   } else {
     auto next_node = next_node_info->current_node;
-    FE_LOGD("Propagate farther to node: %s by heavy format: %s, sub format: %d.", next_node->GetName().c_str(),
+    FE_LOGD("Propagating further to node: %s using heavy format: %s and sub format: %d.", next_node->GetName().c_str(),
             FormatToStr(next_node_info->propagation_info.heavy_format).c_str(),
             next_node_info->propagation_info.sub_format);
     if (IsNextNodeVisitedOrNull(curr_node_info->last_node, next_node)) {
@@ -863,7 +862,7 @@ Status HeavyFormatPropagation::PropagateBackwards(const NodeInfoPtr &node_info, 
   ge::OpDescPtr op_desc_ptr = node_info->current_node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
   if (IsWeightOrData(op_desc_ptr) && !HasHeavyOpAttr(op_desc_ptr)) {
-    FE_LOGD("Weight %s Does not need to traverse backwards.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Weight %s does not need to traverse backwards.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   FE_LOGD("Propagate backwards from %s by format index %d.", node_info->current_node->GetName().c_str(), format_index);
@@ -894,7 +893,7 @@ Status HeavyFormatPropagation::RunPropagation(const NodeInfoPtr &node_info, std:
   auto op_desc_ptr = node_info->current_node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
   auto curr_node_name = node_info->current_node->GetName();
-  FE_LOGD("Run propagation from op %s to %s[%d] of op %s by heavy format %s, sub format %d, reshape type %s.",
+  FE_LOGD("Propagation run from op %s to %s[%d] of op %s using heavy format %s, sub format %d and reshape type %s.",
           node_info->last_node->GetName().c_str(), IS_INPUT_TO_STRING(node_info->is_input_of_curr_node),
           node_info->anchor_index_of_curr_node, curr_node_name.c_str(),
           FormatToStr(node_info->propagation_info.heavy_format).c_str(), node_info->propagation_info.sub_format,
@@ -916,7 +915,7 @@ Status HeavyFormatPropagation::RunPropagation(const NodeInfoPtr &node_info, std:
     /* Stop propagating at the next heavy op. */
     if (IsOpKernelHeavyOp(node_info->current_node, node_info->current_node_op_kernel_ptr) ||
         IsHeavyFormatMatmul(node_info->current_node)) {
-      FE_LOGD("Stop propagating from heavy op[%s].", curr_node_name.c_str());
+      FE_LOGD("Stop propagating from heavy operation [%s].", curr_node_name.c_str());
       return FAILED;
     }
 
@@ -953,14 +952,14 @@ Status HeavyFormatPropagation::UpdateOutputFormatAndShape(const ge::NodePtr &cur
     int32_t out_anchor_index = out_data_anchor->GetIdx();
     if (std::find(output_non_format_agnostic_index.begin(), output_non_format_agnostic_index.end(), out_anchor_index) !=
         output_non_format_agnostic_index.end()) {
-      FE_LOGD("When update output anchor, this anchor %d of %s is not format agnostic!", out_anchor_index,
+      FE_LOGD("When updating the output anchor, this anchor %d of %s is not format-agnostic!", out_anchor_index,
               current_node->GetName().c_str());
       continue;
     }
     if (peer_in_format_and_shape.peer_primary_format == ge::FORMAT_RESERVED) {
       continue;
     }
-    FE_LOGD("node %s output index %d format %s.", op_desc_ptr->GetName().c_str(), out_anchor_index,
+    FE_LOGD("Node %s output index %d has format %s.", op_desc_ptr->GetName().c_str(), out_anchor_index,
             ge::TypeUtils::FormatToSerialString(peer_in_format_and_shape.peer_primary_format).c_str());
     auto output_desc_ptr = op_desc_ptr->MutableOutputDesc(out_anchor_index);
     if (output_desc_ptr == nullptr) {
@@ -991,7 +990,7 @@ Status HeavyFormatPropagation::UpdateOutputFormatAndShape(const ge::NodePtr &cur
     int32_t in_anchor_index = in_data_anchor->GetIdx();
     if (std::find(input_non_format_agnostic_index.begin(), input_non_format_agnostic_index.end(), in_anchor_index) !=
         input_non_format_agnostic_index.end()) {
-      FE_LOGD("When update input anchor, this anchor %d of %s is not format agnostic!", in_anchor_index,
+      FE_LOGD("When updating the input anchor, this anchor %d of %s is not format-agnostic!", in_anchor_index,
               current_node->GetName().c_str());
       continue;
     }
@@ -1002,7 +1001,7 @@ Status HeavyFormatPropagation::UpdateOutputFormatAndShape(const ge::NodePtr &cur
         input_primary_format == peer_in_format_and_shape.peer_primary_format) {
       continue;
     }
-    FE_LOGD("node %s input index %d format %s.", op_desc_ptr->GetName().c_str(), in_anchor_index,
+    FE_LOGD("Node %s input index %d with format %s.", op_desc_ptr->GetName().c_str(), in_anchor_index,
             ge::TypeUtils::FormatToSerialString(peer_in_format_and_shape.peer_primary_format).c_str());
     ge::GeShape new_shape;
     int64_t hidden_size = 1;
@@ -1058,7 +1057,7 @@ Status HeavyFormatPropagation::UpdateInputFormatAndShape(ge::NodePtr &current_no
     int32_t in_anchor_index = in_data_anchor->GetIdx();
     if (std::find(input_non_format_agnostic_index.begin(), input_non_format_agnostic_index.end(), in_anchor_index) !=
         input_non_format_agnostic_index.end()) {
-      FE_LOGD("When update input anchor, this anchor %d of %s is not format agnostic!", in_anchor_index,
+      FE_LOGD("When updating the input anchor, this anchor %d of %s is not format-agnostic!", in_anchor_index,
               current_node->GetName().c_str());
       continue;
     }
@@ -1095,7 +1094,7 @@ Status HeavyFormatPropagation::UpdateInputFormatAndShape(ge::NodePtr &current_no
     int32_t out_anchor_index = out_data_anchor->GetIdx();
     if (std::find(output_non_format_agnostic_index.begin(), output_non_format_agnostic_index.end(), out_anchor_index) !=
         output_non_format_agnostic_index.end()) {
-      FE_LOGD("When update output anchor, this anchor %d of %s is not format agnostic!", out_anchor_index,
+      FE_LOGD("When updating the output anchor, this anchor %d of %s is not format-agnostic!", out_anchor_index,
               current_node->GetName().c_str());
       continue;
     }
@@ -1105,7 +1104,7 @@ Status HeavyFormatPropagation::UpdateInputFormatAndShape(ge::NodePtr &current_no
         output_primary_format == peer_out_format_and_shape.peer_primary_format) {
       continue;
     }
-    FE_LOGD("node %s output index %d format %s.", op_desc_ptr->GetName().c_str(), out_anchor_index,
+    FE_LOGD("Node %s output index %d has format %s.", op_desc_ptr->GetName().c_str(), out_anchor_index,
             ge::TypeUtils::FormatToSerialString(peer_out_format_and_shape.peer_primary_format).c_str());
     ge::GeShape new_shape;
     int64_t hidden_size = 1;
@@ -1149,7 +1148,7 @@ Status HeavyFormatPropagation::UpdateInputFormatAndShape(ge::NodePtr &current_no
 bool HeavyFormatPropagation::CheckFormatCompatible(const ge::Format &primary_format,
                                                    const ge::Format &origin_format) const {
   if (primary_format == ge::FORMAT_NC1HWC0 && origin_format == ge::FORMAT_ND) {
-    FE_LOGD("Primary format[%s] and origin format[%s] is not compatible.",
+    FE_LOGD("Primary format [%s] and origin format [%s] are not compatible.",
             FormatToStr(primary_format).c_str(), FormatToStr(origin_format).c_str());
     return false;
   }
@@ -1164,7 +1163,7 @@ Status HeavyFormatPropagation::GetPeerInFormat(const vector<int64_t> &output_non
     int64_t output_index = static_cast<int64_t>(out_data_anchor->GetIdx());
     if (std::find(output_non_format_agnostic_index.begin(), output_non_format_agnostic_index.end(), output_index)
         != output_non_format_agnostic_index.end()) {
-      FE_LOGD("Output anchor %ld of %s is not format agnostic!", output_index, node_name.c_str());
+      FE_LOGD("Output anchor %ld of %s is not format-agnostic!", output_index, node_name.c_str());
       continue;
     }
     uint32_t out_anchor_index = static_cast<uint32_t>(output_index);
@@ -1175,7 +1174,7 @@ Status HeavyFormatPropagation::GetPeerInFormat(const vector<int64_t> &output_non
     int64_t tensor_format_continuous = 0;
     if (!ge::AttrUtils::GetInt(output_desc_ptr, FORMAT_CONTINUOUS, tensor_format_continuous) ||
         (tensor_format_continuous == 0)) {
-      FE_LOGD("Output tensor %u of %s don't have _format_continuous or value equal 0!", out_anchor_index,
+      FE_LOGD("Output tensor %u of %s does not have _format_continuous or has a value of 0!", out_anchor_index,
               node_name.c_str());
       continue;
     }
@@ -1183,7 +1182,7 @@ Status HeavyFormatPropagation::GetPeerInFormat(const vector<int64_t> &output_non
       int32_t in_anchor_index = peer_in_data_anchor->GetIdx();
       auto input_desc = peer_in_data_anchor->GetOwnerNode()->GetOpDesc()->MutableInputDesc(in_anchor_index);
       if (input_desc == nullptr) {
-        FE_LOGD("Input_desc is null.");
+        FE_LOGD("The input_desc is null.");
         continue;
       }
       ge::Format curr_peer_in_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(input_desc->GetFormat()));
@@ -1203,9 +1202,10 @@ Status HeavyFormatPropagation::GetPeerInFormat(const vector<int64_t> &output_non
       }
     }
     if (!CheckFormatCompatible(peer_in_format_and_shape.peer_primary_format, output_desc_ptr->GetOriginFormat())) {
-      FE_LOGD("Origin format[%s] of output[%u] node[%s, %s] is not compatible with peer in format[%s].",
-              FormatToStr(output_desc_ptr->GetOriginFormat()).c_str(), out_anchor_index, op_desc_ptr->GetName().c_str(),
-              op_desc_ptr->GetType().c_str(), FormatToStr(peer_in_format_and_shape.peer_primary_format).c_str());
+      FE_LOGD("Output[%u] of node[%s, %s] has an origin format[%s] that is not compatible with peer in format[%s]",
+              out_anchor_index, op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str(), 
+              FormatToStr(output_desc_ptr->GetOriginFormat()).c_str(), 
+              FormatToStr(peer_in_format_and_shape.peer_primary_format).c_str());
       return NOT_CHANGED;
     }
   }
@@ -1220,7 +1220,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
     int64_t input_index = static_cast<int64_t>(in_data_anchor->GetIdx());
     if (std::find(input_non_format_agnostic_index.begin(), input_non_format_agnostic_index.end(), input_index)
         != input_non_format_agnostic_index.end()) {
-      FE_LOGD("Input anchor %ld of %s is not format agnostic!", input_index, node_name.c_str());
+      FE_LOGD("Input anchor %ld of %s is not format-agnostic!", input_index, node_name.c_str());
       continue;
     }
     uint32_t in_anchor_index = static_cast<uint32_t>(input_index);
@@ -1231,13 +1231,13 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
     int64_t tensor_format_continuous = 0;
     if (!ge::AttrUtils::GetInt(input_desc_ptr, FORMAT_CONTINUOUS, tensor_format_continuous) ||
         (tensor_format_continuous == 0)) {
-      FE_LOGD("Input tensor %u of %s don't have _format_continuous or value equal 0!", in_anchor_index,
+      FE_LOGD("Input tensor %u of %s does not have _format_continuous or value equal to 0!", in_anchor_index,
               node_name.c_str());
       continue;
     }
 
     if (in_data_anchor->GetPeerOutAnchor() == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's out anchor is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's output anchor is nullptr!",
                       in_anchor_index, node_name.c_str());
       return FAILED;
     }
@@ -1248,7 +1248,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
      * will never be inferred as heavy format(5HD or Fz). */
     auto owner_node = peer_out_anchor->GetOwnerNode();
     if (owner_node == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's owner_node is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdAllTypeIn] Input anchor %u of %s's owner_node is nullptr.",
                       in_anchor_index, node_name.c_str());
       return FAILED;
     }
@@ -1270,7 +1270,7 @@ Status HeavyFormatPropagation::GetPeerOutFormat(const vector<int64_t> &input_non
     ge::Format curr_peer_out_sub_format = static_cast<ge::Format>(ge::GetSubFormat(ouput_desc->GetFormat()));
     int32_t curr_peer_out_c0_format = static_cast<int32_t>(ge::GetC0Value(ouput_desc->GetFormat()));
     if (!CheckFormatCompatible(curr_peer_out_primary_format, input_desc_ptr->GetOriginFormat())) {
-      FE_LOGD("Origin format[%s] of input[%u] node[%s, %s] is not compatible with peer out format[%s].",
+      FE_LOGD("The original format [%s] of input[%u] node[%s, %s] is not compatible with the peer output format [%s].",
               FormatToStr(input_desc_ptr->GetOriginFormat()).c_str(), in_anchor_index, op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str(), FormatToStr(curr_peer_out_primary_format).c_str());
       return NOT_CHANGED;
@@ -1301,7 +1301,7 @@ Status HeavyFormatPropagation::UpdateInputForPairType(const ge::NodePtr &current
     int64_t input_index = static_cast<int64_t>(in_data_anchor->GetIdx());
     if (std::find(input_non_format_agnostic_index.begin(), input_non_format_agnostic_index.end(), input_index)
         != input_non_format_agnostic_index.end()) {
-      FE_LOGD("Input anchor %ld of %s is not format agnostic!", input_index, node_name.c_str());
+      FE_LOGD("Input anchor %ld of %s is not format-agnostic!", input_index, node_name.c_str());
       continue;
     }
     uint32_t in_anchor_index = static_cast<uint32_t>(input_index);
@@ -1312,12 +1312,12 @@ Status HeavyFormatPropagation::UpdateInputForPairType(const ge::NodePtr &current
     int64_t tensor_format_continuous = 0;
     if (!ge::AttrUtils::GetInt(input_desc_ptr, FORMAT_CONTINUOUS, tensor_format_continuous) ||
         (tensor_format_continuous == 0)) {
-      FE_LOGD("Input tensor %u of %s don't have _format_continuous or value equal 0!", in_anchor_index,
+      FE_LOGD("Input tensor %u of %s does not have _format_continuous or value equal to 0!", in_anchor_index,
               node_name.c_str());
       continue;
     }
     if (in_data_anchor->GetPeerOutAnchor() == nullptr) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdPairTypeIn] Input anchor %u of %s 's out anchor is nullptr!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][UpdPairTypeIn] Input anchor %u of %s's output anchor is nullptr!",
                       in_anchor_index, node_name.c_str());
       return FAILED;
     }
@@ -1337,7 +1337,7 @@ Status HeavyFormatPropagation::UpdateInputForPairType(const ge::NodePtr &current
     ge::Format curr_peer_out_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(curr_peer_out_format));
     ge::Format curr_peer_out_sub_format = static_cast<ge::Format>(ge::GetSubFormat(curr_peer_out_format));
     if (!CheckFormatCompatible(curr_peer_out_primary_format, input_desc_ptr->GetOriginFormat())) {
-      FE_LOGD("Origin format[%s] of input[%u] node[%s, %s] is not compatible with peer out format[%s].",
+      FE_LOGD("The original format [%s] of input[%u] node[%s, %s] is not compatible with the peer output format [%s].",
               FormatToStr(input_desc_ptr->GetOriginFormat()).c_str(), in_anchor_index, op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str(), FormatToStr(curr_peer_out_primary_format).c_str());
       continue;
@@ -1348,7 +1348,7 @@ Status HeavyFormatPropagation::UpdateInputForPairType(const ge::NodePtr &current
     if (std::find(output_non_format_agnostic_index.begin(), output_non_format_agnostic_index.end(), in_anchor_index) ==
             output_non_format_agnostic_index.end() &&
         output_format != curr_peer_out_primary_format) {
-      FE_LOGD("Output anchor %u of %s is format agnostic, so update this format %s.", in_anchor_index,
+      FE_LOGD("Output anchor %u of %s is format-agnostic, so updating this format to %s.", in_anchor_index,
               node_name.c_str(), ge::TypeUtils::FormatToSerialString(curr_peer_out_format).c_str());
       ge::GeShape new_shape;
       int64_t hidden_size = 1;
@@ -1384,7 +1384,7 @@ Status HeavyFormatPropagation::UpdateOutputForPairType(const ge::NodePtr &curren
     int64_t output_index = static_cast<int64_t>(out_data_anchor->GetIdx());
     if (std::find(output_non_format_agnostic_index.begin(), output_non_format_agnostic_index.end(), output_index)
         != output_non_format_agnostic_index.end()) {
-      FE_LOGD("Output anchor %ld of %s is not format agnostic!", output_index, node_name.c_str());
+      FE_LOGD("Output anchor %ld of %s is not format-agnostic!", output_index, node_name.c_str());
       continue;
     }
     uint32_t out_anchor_index = static_cast<uint32_t>(output_index);
@@ -1395,7 +1395,7 @@ Status HeavyFormatPropagation::UpdateOutputForPairType(const ge::NodePtr &curren
     int64_t tensor_format_continuous = 0;
     if (!ge::AttrUtils::GetInt(output_desc_ptr, FORMAT_CONTINUOUS, tensor_format_continuous) ||
         (tensor_format_continuous == 0)) {
-      FE_LOGD("Output tensor %u of %s don't have _format_continuous or value equal 0!", out_anchor_index,
+      FE_LOGD("Output tensor %u of %s does not have _format_continuous or has a value of 0!", out_anchor_index,
               node_name.c_str());
       continue;
     }
@@ -1406,7 +1406,7 @@ Status HeavyFormatPropagation::UpdateOutputForPairType(const ge::NodePtr &curren
       int32_t in_anchor_index = peer_in_data_anchor->GetIdx();
       auto peer_in_input_desc = peer_in_data_anchor->GetOwnerNode()->GetOpDesc()->GetInputDescPtr(in_anchor_index);
       if (peer_in_input_desc == nullptr) {
-        FE_LOGD("Peer_in_input_desc is null.");
+        FE_LOGD("The value of peer_in_input_desc is null.");
         continue;
       }
       ge::Format curr_peer_in_primary_format =
@@ -1426,7 +1426,7 @@ Status HeavyFormatPropagation::UpdateOutputForPairType(const ge::NodePtr &curren
       }
     }
     if (!CheckFormatCompatible(peer_in_primary_format, output_desc_ptr->GetOriginFormat())) {
-      FE_LOGD("Origin format[%s] of output[%u] node[%s, %s] is not compatible with peer in format[%s].",
+      FE_LOGD("Origin format [%s] of output[%u] node [%s, %s] is not compatible with the peers format [%s].",
               FormatToStr(output_desc_ptr->GetOriginFormat()).c_str(), out_anchor_index, op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str(), FormatToStr(peer_in_primary_format).c_str());
       continue;
@@ -1443,7 +1443,7 @@ Status HeavyFormatPropagation::UpdateOutputForPairType(const ge::NodePtr &curren
     if (std::find(input_non_format_agnostic_index.begin(), input_non_format_agnostic_index.end(), out_anchor_index) ==
             input_non_format_agnostic_index.end() &&
         input_primary_format != peer_in_primary_format) {
-      FE_LOGD("Input anchor %u of %s is format agnostic, so update this format %s.", out_anchor_index,
+      FE_LOGD("Input anchor %u of %s is format-agnostic, so we should update its format to %s.", out_anchor_index,
               node_name.c_str(), ge::TypeUtils::FormatToSerialString(new_format).c_str());
       ge::GeShape new_shape;
       int64_t hidden_size = 1;
@@ -1580,7 +1580,7 @@ Status HeavyFormatPropagation::PropagateHeavyFormat(const ge::ComputeGraph &grap
     if (IsPropagateFromNode(current_node, node_info->current_node_op_kernel_ptr)) {
       RefreshHeavyOpC0Val(current_node->GetOpDesc());
       std::deque<NodeInfoPtr> next_node_queue;
-      FE_LOGD("PropagateForwards from heavy node[%s, %s].", current_node->GetName().c_str(),
+      FE_LOGD("PropagateForwards from heavy node [%s, %s].", current_node->GetName().c_str(),
               current_node->GetType().c_str());
 
       next_node_queue.push_back(node_info);
@@ -1594,7 +1594,7 @@ Status HeavyFormatPropagation::PropagateHeavyFormat(const ge::ComputeGraph &grap
   }
   if (UpdateInputAndOutputForFormatContinuous() != SUCCESS) {
     format_agnostic_nodes_info_.clear();
-    REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate] Fail to update input and output for format continuous.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate] Failed to update input and output for format continuous.");
     return FAILED;
   }
   format_agnostic_nodes_info_.clear();
@@ -1682,14 +1682,14 @@ Status HeavyFormatPropagation::GetNextNodesInfoForwards(std::deque<NodeInfoPtr> 
 
     std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
     if (reflection_builder_ptr_->LookUpRefRelations(key, reflections) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("%s Node[%s]: fail to look up relations of input %d edge", kStageGetNextNdInfoFwd.c_str(),
+      REPORT_FE_ERROR("%s Node[%s]: failed to look up relations of input %d edge", kStageGetNextNdInfoFwd.c_str(),
                       next_node->GetName().c_str(), key.in_out_idx);
       return FAILED;
     }
     std::vector<ge::OutDataAnchorPtr> vec_out_data_anchors;
     (void)FeGraphUtils::GetNextSubDatasOutAnchors(reflections, vec_out_data_anchors);
 
-    FE_LOGD("Propagate forward to Function op, next_node:%s, inanchorIdx:%d, data out anchors:%zu.",
+    FE_LOGD("Propagate forward to Function op, next_node: %s, inanchorIdx: %d, data out anchors: %zu.",
             next_node->GetName().c_str(), peer_in_data_anchor->GetIdx(), vec_out_data_anchors.size());
     for (auto &peer_out_anchor : vec_out_data_anchors) {
       ge::NodePtr data_next_node = peer_out_anchor->GetOwnerNode();
@@ -1743,14 +1743,14 @@ Status HeavyFormatPropagation::GetTensorKernelInfo(const ge::NodePtr &current_no
   std::map<uint32_t, std::string>::const_iterator iter = tensor_info_ptr->tensor_map.find(
       tensor_info_ptr->anchor_index);
   if (iter == tensor_info_ptr->tensor_map.end()) {
-    FE_LOGW("anchor index %u is not in output index map which size is %zu", tensor_info_ptr->anchor_index,
+    FE_LOGW("Anchor index %u is not found in the output index map of size %zu.", tensor_info_ptr->anchor_index,
             tensor_info_ptr->tensor_map.size());
     return FAILED;
   }
 
   if (tensor_info_ptr->is_input) {
     if (op_kernel_info_ptr->GetInputInfoByName(iter->second, input_or_output_info) != SUCCESS) {
-      FE_LOGW("Tensor %u named %s isn't in in kernel %s,%s, which size is %zu", tensor_info_ptr->anchor_index,
+      FE_LOGW("Tensor %u named %s is not in kernel %s, %s, which has a size of %zu.", tensor_info_ptr->anchor_index,
               iter->second.c_str(), current_node->GetName().c_str(), current_node->GetType().c_str(),
               op_kernel_info_ptr->GetAllInputInfo().size());
       return FAILED;
@@ -1775,7 +1775,7 @@ bool HeavyFormatPropagation::CheckForwardPropagtionNecessary(const NodeInfoPtr &
   }
   int32_t out_anchor_index = out_data_anchor->GetIdx();
   if (!IsAnchorFormatAgnostic(tensor_info_ptr, false, out_anchor_index)) {
-    FE_LOGD("Out anchor %d of %s is not format agnostic!", out_anchor_index, op_desc_ptr->GetName().c_str());
+    FE_LOGD("Out anchor %d of %s is not format-agnostic!", out_anchor_index, op_desc_ptr->GetName().c_str());
     return false;
   }
 
@@ -1834,7 +1834,7 @@ Status HeavyFormatPropagation::PropagateNormalNodeForwards(const NodeInfoPtr &cu
     if (SetReshapeType(op_desc_ptr, curr_node_info->current_node_op_kernel_ptr, ori_format, tensor_info_ptr) !=
             SUCCESS &&
         tensor_info_ptr->heavy_format != ge::FORMAT_FRACTAL_NZ) {
-      FE_LOGD("Get reshape type of op[name:%s,type:%s] unsuccess.", node_name.c_str(), op_desc_ptr->GetType().c_str());
+      FE_LOGD("Failed to get reshape type of op [name: %s, type: %s].", node_name.c_str(), op_desc_ptr->GetType().c_str());
       return SUCCESS;
     }
 
@@ -1846,7 +1846,7 @@ Status HeavyFormatPropagation::PropagateNormalNodeForwards(const NodeInfoPtr &cu
       bool ret_invalid_flag = (ret == GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_WEIGHT ||
                                ret == GRAPH_OPTIMIZER_STOP_TRAVERSING_OTHER_ANCHORS);
       if (ret_invalid_flag) {
-        FE_LOGD("We stop traversing from output %d of %s %s because of %u.", tensor_info_ptr->anchor_index,
+        FE_LOGD("We stopped traversing from output %d of %s %s due to %u.", tensor_info_ptr->anchor_index,
                 op_desc_ptr->GetType().c_str(), node_name.c_str(), ret);
         return SUCCESS;
       }
@@ -1872,7 +1872,7 @@ Status HeavyFormatPropagation::SetHeavyFormat(const ge::InDataAnchorPtr &in_data
   tensor_info_ptr->anchor_index = in_anchor_index;
   auto input_desc_ptr = op_desc_ptr->GetInputDescPtr(in_anchor_index);
   if (input_desc_ptr == nullptr) {
-    FE_LOGD("Input_desc_ptr is null.");
+    FE_LOGD("The input_desc_ptr is null.");
     return FAILED;
   }
   if (tensor_info_ptr->format_selection_type != FormatSelectionType::FORMAT_DEPENDS_ON_OP_KERNEL_INFO) {
@@ -1887,7 +1887,7 @@ Status HeavyFormatPropagation::SetHeavyFormat(const ge::InDataAnchorPtr &in_data
     tensor_info_ptr->sub_format = static_cast<ge::Format>(ge::GetSubFormat(input_format));
     tensor_info_ptr->c0_format = static_cast<int32_t>(ge::GetC0Value(input_format));
   } else {
-    FE_LOGD("Invalid para, node:%s, format_index:%d", op_desc_ptr->GetName().c_str(), format_index);
+    FE_LOGD("Invalid parameter, node: %s, format_index: %d", op_desc_ptr->GetName().c_str(), format_index);
     return FAILED;
   }
   return SUCCESS;
@@ -1899,13 +1899,13 @@ Status HeavyFormatPropagation::PropagateSubNetoutputForwards(const NodeInfoPtr &
   auto current_node = curr_node_info->current_node;
   auto node_name = current_node->GetName();
 
-  FE_LOGD("Propagate forward from function netoutput:%s.", node_name.c_str());
+  FE_LOGD("Propagate forward from function net_output: %s.", node_name.c_str());
 
   // set netoutput in_data_anchor
   ge::OpDescPtr op_desc_ptr = current_node->GetOpDesc();
   for (auto &in_data_anchor : current_node->GetAllInDataAnchors()) {
     if (in_data_anchor != nullptr && in_data_anchor->GetIdx() == curr_node_info->anchor_index_of_curr_node) {
-      FE_LOGD("sub netoutput peer inanchor, node:%s, anchor_idx:%d.", node_name.c_str(), in_data_anchor->GetIdx());
+      FE_LOGD("subnet output peer inanchor, node: %s, anchor_idx: %d.", node_name.c_str(), in_data_anchor->GetIdx());
       if (SetHeavyFormat(in_data_anchor, curr_node_info, op_desc_ptr, format_index, tensor_info_ptr) != SUCCESS) {
         continue;
       }
@@ -1914,7 +1914,7 @@ Status HeavyFormatPropagation::PropagateSubNetoutputForwards(const NodeInfoPtr &
       if (SetReshapeType(op_desc_ptr, curr_node_info->current_node_op_kernel_ptr, ori_format, tensor_info_ptr) !=
               SUCCESS &&
           tensor_info_ptr->heavy_format != ge::FORMAT_FRACTAL_NZ) {
-        FE_LOGD("Get reshape type of op[name:%s,type:%s] not successful", op_desc_ptr->GetName().c_str(),
+        FE_LOGD("Failed to get reshape type for op[name:%s, type:%s]", op_desc_ptr->GetName().c_str(),
                 op_desc_ptr->GetType().c_str());
         return SUCCESS;
       }
@@ -1926,7 +1926,7 @@ Status HeavyFormatPropagation::PropagateSubNetoutputForwards(const NodeInfoPtr &
         bool ret_invalid_flag = (ret == GRAPH_OPTIMIZER_STOP_TRAVERSING_SCALAR_WEIGHT ||
                                  ret == GRAPH_OPTIMIZER_STOP_TRAVERSING_OTHER_ANCHORS);
         if (ret_invalid_flag) {
-          FE_LOGD("We stop traversing from output %d of %s %s because of %u.", in_data_anchor->GetIdx(),
+          FE_LOGD("We stopped traversing from output %d of %s %s due to %u.", in_data_anchor->GetIdx(),
                   op_desc_ptr->GetType().c_str(), node_name.c_str(), ret);
           return SUCCESS;
         }
@@ -1937,12 +1937,12 @@ Status HeavyFormatPropagation::PropagateSubNetoutputForwards(const NodeInfoPtr &
       std::vector<ge::InDataAnchorPtr> vec_in_data_anchors;
       if (FeGraphUtils::GetNextInAnchorsOfSubNetOutput(current_node, tensor_info_ptr->anchor_index,
                                                        vec_in_data_anchors) != SUCCESS) {
-        FE_LOGW("Failed to get sub netoutput peer inanchor, node:%s, anchorIdx:%d", node_name.c_str(),
+        FE_LOGW("Failed to get subnet output peer inanchor, node: %s, anchorIdx: %d", node_name.c_str(),
                 tensor_info_ptr->anchor_index);
         return FAILED;
       }
 
-      FE_LOGD("Get netoutput peer inanchor, node:%s, anchor_idx:%d, inanchor size:%zu.", node_name.c_str(),
+      FE_LOGD("Get netoutput peer inanchor, node: %s, anchor index: %d, inanchor size: %zu.", node_name.c_str(),
               tensor_info_ptr->anchor_index, vec_in_data_anchors.size());
 
       for (const auto &peer_in_data_anchor : vec_in_data_anchors) {
@@ -1981,14 +1981,14 @@ void HeavyFormatPropagation::GetNextNodesInfoBackWards(std::deque<NodeInfoPtr> &
     std::unordered_set<ge::RefCell, ge::RefCellHash> reflections;
 
     if (reflection_builder_ptr_->LookUpRefRelations(key, reflections) != ge::GRAPH_SUCCESS || reflections.empty()) {
-      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetNextNdInfoBkwd] Node[%s]: look up relation of input edge %d unsuccess.",
+      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetNextNdInfoBkwd] Node[%s]: failed to look up relation of input edge %d.",
               next_node_name.c_str(), key.in_out_idx);
       return;
     }
 
     std::vector<ge::InDataAnchorPtr> vec_netoutput_in_anchor;
     if (FeGraphUtils::GetPreSubNetoutputInAnchor(reflections, vec_netoutput_in_anchor) != SUCCESS) {
-      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetNextNdInfoBkwd] node %s's in data anchor is empty",
+      FE_LOGD("[GraphOptJdgInst][FmtPropagate][GetNextNdInfoBkwd] Node %s's input data anchor is empty",
               next_node_name.c_str());
       return;
     }
@@ -2025,7 +2025,7 @@ bool HeavyFormatPropagation::CheckBackwardPropagtionNecessary(const NodeInfoPtr 
   }
   int32_t in_anchor_index = in_data_anchor->GetIdx();
   if (!IsAnchorFormatAgnostic(tensor_info_ptr, true, in_anchor_index)) {
-    FE_LOGD("Out anchor %d of %s is not format agnostic!", in_anchor_index, node_name.c_str());
+    FE_LOGD("Out anchor %d of %s is not format-agnostic!", in_anchor_index, node_name.c_str());
     return false;
   }
 
@@ -2081,7 +2081,7 @@ Status HeavyFormatPropagation::PropagateNormalNodeBackwards(const NodeInfoPtr &c
     if (SetReshapeType(op_desc_ptr, curr_node_info->current_node_op_kernel_ptr, ori_format, tensor_info_ptr) !=
             SUCCESS &&
         tensor_info_ptr->heavy_format != ge::FORMAT_FRACTAL_NZ) {
-      FE_LOGD("Get reshape type of op[name:%s,type:%s] not successful", op_desc_ptr->GetName().c_str(),
+      FE_LOGD("Failed to get reshape type for op[name:%s, type:%s]", op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str());
       return SUCCESS;
     }
@@ -2106,7 +2106,7 @@ Status HeavyFormatPropagation::PropagateSubDataBackwards(const NodeInfoPtr &curr
                                                          std::deque<NodeInfoPtr> &next_node_queue) {
   auto current_node = curr_node_info->current_node;
   auto node_name = current_node->GetName();
-  FE_LOGD("Propagate backward from Function data:%s.", node_name.c_str());
+  FE_LOGD("Backward propagation from function data: %s.", node_name.c_str());
 
   /* 1. Check whether this sub data has been back-propagated */
   int64_t infer_format = -1;
@@ -2123,7 +2123,7 @@ Status HeavyFormatPropagation::PropagateSubDataBackwards(const NodeInfoPtr &curr
   FE_CHECK_NOTNULL(current_tensor);
   if (!HeavyFormatSelector::IsHeavyFormatConsistentWithOriFormat(current_tensor, tensor_info_ptr->heavy_format,
       current_tensor->GetDataType(), current_node->GetOpDesc())) {
-    FE_LOGD("Original format %u is not consistent with heavy format %u.", current_tensor->GetOriginFormat(),
+    FE_LOGD("Original format %u is inconsistent with heavy format %u.", current_tensor->GetOriginFormat(),
             tensor_info_ptr->heavy_format);
     return FAILED;
   }
@@ -2194,7 +2194,7 @@ Status HeavyFormatPropagation::SetReshapeType(const ge::OpDescPtr &op_desc_ptr,
     tensor_desc_ptr = op_desc_ptr->MutableOutputDesc(tensor_info_ptr->anchor_index);
   }
   if (op_kernel_info_ptr == nullptr || tensor_info_ptr->op_kernel_tensor_info == nullptr) {
-    FE_LOGD("The op_kernel_info_ptr of op[name:%s,type:%s] is null!", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("The op_kernel_info_ptr for op[name:%s, type:%s] is null!", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str());
     if (HasHeavyOpAttr(op_desc_ptr)) {
       std::string reshape_infer_type;
@@ -2211,7 +2211,7 @@ Status HeavyFormatPropagation::SetReshapeType(const ge::OpDescPtr &op_desc_ptr,
     (void)ge::AttrUtils::GetListInt(op_desc_ptr, AXES_ATTR_NAME, axis_values);
     std::string reshape_type = AxisNameUtil::GetReshapeType(ori_format, axis_values);
     tensor_info_ptr->propagation_info.reshape_type = reshape_type;
-    FE_LOGD("Op[name:%s,type:%s] new reshape type is %s, original format is %d.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Operator [name: %s, type: %s] has a new reshape type of %s, with the original format being %d.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), reshape_type.c_str(), ori_format);
   } else {
     bool kernel_reshape_empty = tensor_info_ptr->op_kernel_tensor_info->GetReshapeType().empty();
@@ -2244,7 +2244,7 @@ Status HeavyFormatPropagation::SetReshapeType(const ge::OpDescPtr &op_desc_ptr,
     }
 
     if (!prop_reshape_empty) {
-      FE_LOGD("Op[name:%s,type:%s] has reshape type is %s. op pattern is %d.", op_desc_ptr->GetName().c_str(),
+      FE_LOGD("Op[name:%s, type:%s] has reshape type %s. Op pattern is %d.", op_desc_ptr->GetName().c_str(),
               op_desc_ptr->GetType().c_str(), tensor_info_ptr->propagation_info.reshape_type.c_str(),
               op_kernel_info_ptr->GetOpPattern());
       return SUCCESS;
@@ -2298,7 +2298,7 @@ bool HeavyFormatPropagation::IsFormatAgnosticAnchor(const ge::NodePtr &current_n
     }
     return true;
   } else {
-    FE_LOGD("Stop propagation by heavy format %d from weight %s because its user %s cannot support this format.",
+    FE_LOGD("Stop propagation of heavy format %d from weight %s because its user %s does not support this format.",
             heavy_format, current_node->GetName().c_str(), next_op_desc->GetName().c_str());
     return false;
   }
@@ -2308,7 +2308,7 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
                                                     const NodeInfoPtr &next_node_info) const {
   auto next_op_desc = next_node_info->current_node->GetOpDesc();
   if (next_node_info->tensor_map.empty()) {
-    FE_LOGW("Tensor map of node %s is empty.", next_op_desc->GetName().c_str());
+    FE_LOGW("Tensor map for node %s is empty.", next_op_desc->GetName().c_str());
     return false;
   }
 
@@ -2316,13 +2316,13 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
   auto index = next_node_info->anchor_index_of_curr_node;
   std::map<uint32_t, std::string>::const_iterator iter = next_node_info->tensor_map[INPUT_INDEX].find(index);
   if (iter == next_node_info->tensor_map[INPUT_INDEX].end()) {
-    FE_LOGW("Can not find input %u of node %s in tensor map!", index, next_op_desc->GetName().c_str());
+    FE_LOGW("Cannot find input %u of node %s in tensor map!", index, next_op_desc->GetName().c_str());
     return false;
   }
 
   Status ret = next_node_info->current_node_op_kernel_ptr->GetInputInfoByName(iter->second, input_info);
   if (ret != SUCCESS) {
-    FE_LOGW("Can not get input %u's info of node %s in ops kernel store.", index, next_op_desc->GetName().c_str());
+    FE_LOGW("Cannot obtain information for input %u of node %s in the ops kernel store.", index, next_op_desc->GetName().c_str());
     return false;
   }
 
@@ -2336,13 +2336,13 @@ bool HeavyFormatPropagation::IsHeavyFormatSupported(const ge::NodePtr &current_n
   if (format_dtype_querier_ptr_->GetSupportFormatSubFormat(next_node_info->current_node_op_kernel_ptr, input_info,
                                                            next_node_info->current_node, input_formats,
                                                            input_sub_formats, sub_format) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][IsHeavyFmtSupted] Failed to get format and sub_format for [%s].",
+    REPORT_FE_ERROR("[GraphOptJdgInst][FmtPropagate][IsHeavyFmtSupted] Failed to obtain format and sub_format for [%s].",
                     next_op_desc->GetName().c_str());
     return false;
   }
 
   if (IsSuppoertedFormat(heavy_format, sub_format, input_formats, input_sub_formats)) {
-    FE_LOGD("Propagation continue, heavy format %s, sub_format %u, weight %s.", FormatToStr(heavy_format).c_str(),
+    FE_LOGD("Propagation continues, heavy format %s, sub-format %u, weight %s.", FormatToStr(heavy_format).c_str(),
             sub_format, current_node->GetName().c_str());
     return true;
   }
@@ -2360,7 +2360,7 @@ bool HeavyFormatPropagation::IsNextNodeQualified(const ge::NodePtr &current_node
       return true;
     }
   } else {
-    FE_LOGD("Check format in op kernel for node %s.", next_node->current_node->GetName().c_str());
+    FE_LOGD("Checking format in op kernel for node %s.", next_node->current_node->GetName().c_str());
     if (IsHeavyFormatSupported(current_node, next_node)) {
       return true;
     }
@@ -2447,9 +2447,9 @@ bool HeavyFormatPropagation::JudgePropagationWorthy(const ge::NodePtr &node,
    * will always do the propagation. */
   bool is_sub_graph_weight = IsConstNodeInSubGraph(node);
   if (IsWeight(node->GetOpDesc()) || is_sub_graph_weight) {
-    FE_LOGD("Judge whether propagation is worthy for weight node %s.", node->GetName().c_str());
+    FE_LOGD("Evaluate if propagation is warranted for weight node %s.", node->GetName().c_str());
     for (auto &next_node : pending_next_nodes) {
-      FE_CHECK(next_node == nullptr, FE_LOGW("next_node is null."), return false);
+      FE_CHECK(next_node == nullptr, FE_LOGW("The next_node is null."), return false);
       auto op_desc = next_node->current_node->GetOpDesc();
       FE_CHECK(op_desc == nullptr, FE_LOGW("op_desc is null."), return false);
       if (op_desc->GetType() == SWITCH) {
@@ -2462,7 +2462,7 @@ bool HeavyFormatPropagation::JudgePropagationWorthy(const ge::NodePtr &node,
       RollBackFormatAndShape(node, is_sub_graph_weight);
       return false;
     }
-    FE_LOGD("Propagation through this weight is worthy.");
+    FE_LOGD("Propagating through this weight is worthwhile.");
   }
 
   if (!CheckSwitchQualified(switch_list)) {

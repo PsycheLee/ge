@@ -136,7 +136,7 @@ ge::Status FFTSSubGraphTransfer(const ge::NodePtr &node, const ge::ComputeGraphP
   const domi::FftsPlusTaskDef &ffts_plus_task_def = task_def.ffts_plus_task();
   auto trans_task_info = ffts_proto_transfer.Transfer(node->GetOpDesc(), ffts_plus_task_def, total_size);
   if (trans_task_info == nullptr) {
-    GELOGD("[%s] Proto transfer did not succeed.", node->GetName().c_str());
+    GELOGD("[%s] Protocol transfer did not succeed.", node->GetName().c_str());
     return ge::FAILED;
   }
   pre_data_ptr = std::move(trans_task_info);
@@ -167,7 +167,7 @@ ge::Status Class2OpInputProc(const ge::NodePtr &part_node, const ge::ComputeGrap
         GELOGE(ge::FAILED, "Get node[%s] parent node index failed.", node->GetNamePtr());
         return ge::FAILED;
       }
-      GELOGD("Node[%s] is class 2, with depend index:%u.", next_node->GetNamePtr(), index);
+      GELOGD("Node [%s] is of class 2, with a dependency index of %u.", next_node->GetNamePtr(), index);
       depend_index.emplace_back(index);
       break;
     }
@@ -180,7 +180,7 @@ ge::Status Class2OpInputProc(const ge::NodePtr &part_node, const ge::ComputeGrap
     // peer node is FFTS partitioncall's pre node
     const auto peer_in_node = peer_out_anchor->GetOwnerNode();
     FE_ASSERT_NOTNULL(peer_in_node);
-    GELOGD("Class 2 peer node[%s] index[%ld].", peer_in_node->GetNamePtr(), peer_out_anchor->GetIdx());
+    GELOGD("Class 2 peer node [%s] with index [%ld].", peer_in_node->GetNamePtr(), peer_out_anchor->GetIdx());
     const auto *const_lower_result = peer_in_node->GetOpDesc()->GetExtAttr<PlacedLoweringResult>(kLoweringResult);
     FE_ASSERT_NOTNULL(const_lower_result);
     auto *lower_result = const_cast<PlacedLoweringResult *>(const_lower_result);
@@ -319,7 +319,7 @@ LowerResult LoweringFFTSPlusGraphInput(const ge::NodePtr &node, const FFTSLowerI
 FFTS_REGISTER_NODE_CONVERTER(kLowerFFTSPlusGraphInput, LoweringFFTSPlusGraphInput);
 
 LowerResult LoweringFFTSPlusGraphOutput(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
-  GELOGD("Start lowering FFTSPlus output %s.", node->GetName().c_str());
+  GELOGD("Starting to lower fftsplus output by %s.", node->GetName().c_str());
   LowerResult ret;
   ret.out_addrs.insert(ret.out_addrs.cbegin(), lower_input.input_addrs.cbegin(), lower_input.input_addrs.cend());
   ret.out_shapes.insert(ret.out_shapes.cbegin(), lower_input.input_shapes.cbegin(), lower_input.input_shapes.cend());
@@ -330,11 +330,11 @@ FFTS_REGISTER_NODE_CONVERTER(kLowerFFTSPlusGraphOutput, LoweringFFTSPlusGraphOut
 ge::Status SetNodeOutputsAllocateMemoryType(const ge::NodePtr &node, const int32_t &out_index) {
   auto *sub_graph_outputs_index = node->GetOpDesc()->GetExtAttr<std::set<int32_t>>(kFtfsSubGraphOutputsIndex);
   if (sub_graph_outputs_index == nullptr) {
-    GELOGD("Node [%s] output index [%d] is ref.", node->GetName().c_str(), out_index);
+    GELOGD("Node [%s] output index [%d] is referenced.", node->GetName().c_str(), out_index);
     node->GetOpDesc()->SetExtAttr(kFtfsSubGraphOutputsIndex, std::set<int32_t>{out_index});
     return ge::SUCCESS;
   }
-  GELOGD("Node [%s] add another output index [%d] is ref.", node->GetName().c_str(), out_index);
+  GELOGD("Node [%s] adds another output index [%d].", node->GetName().c_str(), out_index);
   sub_graph_outputs_index->insert(out_index);
   node->GetOpDesc()->SetExtAttr(kFtfsSubGraphOutputsIndex, *sub_graph_outputs_index);
   return ge::SUCCESS;
@@ -346,7 +346,7 @@ ge::Status FindOutputRefMemory(const ge::NodePtr &node, int32_t out_index) {
       return ge::FAILED;
     }
     if (node->GetType() == ge::DATA) {
-      GELOGD("Node [%s] type data has not ref.", node->GetName().c_str());
+      GELOGD("Node [%s] data type has not been referenced.", node->GetName().c_str());
       return ge::SUCCESS;
     }
     // if not DATA node, set the output as graph output
@@ -450,11 +450,11 @@ ge::Status AllocGraphAllMem(const ge::NodePtr &node, const ge::ComputeGraphPtr &
     }
     FFTSAddNodeMemPara(all_mem_para, size, pre_size, std::move(pre_args_data), sub_node->GetName());
   }
-  GELOGD("Alloc graph total size:%zu.", all_mem_para.total_size);
+  GELOGD("Alloc graph total size: %zu.", all_mem_para.total_size);
   if (!EnableHostCache()) {
     all_mem_para.host_addr_base = bg::AllocMemOnInit(kOnHost, all_mem_para.total_size, *lower_input.global_data);
   } else {
-    GELOGD("Alloc ffts mem on main graph.");
+    GELOGD("Allocate ffts memory on main graph.");
     auto args_size = bg::ValueHolder::CreateConst(&all_mem_para.total_size, sizeof(all_mem_para.total_size));
     all_mem_para.host_addr_base = bg::AllocMem(kOnHost, {args_size}, *lower_input.global_data,
                                                node->GetOpDesc()->GetStreamId());

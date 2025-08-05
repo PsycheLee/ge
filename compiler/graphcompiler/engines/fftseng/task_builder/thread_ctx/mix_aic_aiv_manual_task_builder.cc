@@ -64,7 +64,7 @@ Status MixAICAIVTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
   uint32_t thread_id = 0;
   if (ge::AttrUtils::GetInt(op_desc, kThreadId, thread_id)) {
     mix_aic_aiv_ctx_def->set_thread_id(thread_id);
-    FFTS_LOGD("GenContextDef threadid nodetype:%s, name:%s, context_id:%u, thread_id:%u.", node->GetType().c_str(),
+    FFTS_LOGD("GenContextDef threadid nodetype: %s, name: %s, context_id: %u, thread_id: %u.", node->GetType().c_str(),
               node->GetName().c_str(), context_id, thread_id);
   } else {
     FFTS_LOGD("GenContextDef threadid nodetype:%s, name:%s, context_id:%u, get no thread id.", node->GetType().c_str(),
@@ -72,7 +72,7 @@ Status MixAICAIVTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
   }
 
   mix_aic_aiv_ctx_def->set_thread_window_size(kDefaultManualWindowSize); // not used yet
-  FFTS_LOGD("GenContextDef threadid nodetype:%s, name:%s, defaultManualWindowSize:%u.", node->GetType().c_str(),
+  FFTS_LOGD("GenContextDef threadid nodetype: %s, name: %s, defaultManualWindowSize: %u.", node->GetType().c_str(),
             node->GetName().c_str(), kDefaultManualWindowSize);
 
   (void)ge::AttrUtils::SetListInt(op_desc, kSuccList, sub_ffts_plus_context[0].succ_list);
@@ -82,7 +82,7 @@ Status MixAICAIVTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPl
   FFTS_LOGD("GenContextDef nodetype:%s, name:%s, total_addr_size:%u", node->GetType().c_str(),
             node->GetName().c_str(), ffts_plus_task_def->addr_size());
   if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
-    REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] [AddAdditionalArgs] Add node[%s] additional args failed.",
+    REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] [AddAdditionalArgs] Failed to add additional arguments for node [%s].",
                       op_desc->GetName().c_str());
     return FAILED;
   }

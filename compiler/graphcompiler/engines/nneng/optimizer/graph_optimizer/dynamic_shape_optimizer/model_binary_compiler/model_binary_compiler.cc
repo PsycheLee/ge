@@ -117,12 +117,12 @@ void ModelBinaryCompiler::UpdateVariableAttrFromOriNodeToCurNode(const ge::NodeP
       }
 
       if (cur_op_desc->SetAttr(variable_attr_name, variable_attr_value) != ge::GRAPH_SUCCESS) {
-        FE_LOGW("Set attr[%s] to node[%s] failed.", variable_attr_name.c_str(), cur_node->GetName().c_str());
+        FE_LOGW("Setting attr[%s] to node[%s] failed.", variable_attr_name.c_str(), cur_node->GetName().c_str());
         continue;
       }
     }
   } else {
-    FE_LOGW("Get attr[variable_attr] from node[%s] failed.", cur_node->GetName().c_str());
+    FE_LOGW("Get attr[variable_attr] from node [%s] failed.", cur_node->GetName().c_str());
   }
 }
 
@@ -162,20 +162,20 @@ Status ModelBinaryCompiler::GetSubGraphsByCurNode(const ge::NodePtr &node,
 
   auto owner_graph = node->GetOwnerComputeGraph();
   if (owner_graph == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] owner_graph of node[%s] is null.", node->GetName().c_str());
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] The owner_graph of node [%s] is null.", node->GetName().c_str());
     return FAILED;
   }
 
   for (const auto &name : sub_graph_names) {
     if (name.empty()) {
-      FE_LOGW("[SubGraphOpt][ModelBinary][GetSubGraph] node[%s] contains empty subgraph instance name.",
+      FE_LOGW("[SubGraphOpt][ModelBinary][GetSubGraph] Node [%s] contains an empty subgraph instance name.",
               node->GetName().c_str());
       continue;
     }
 
     auto sub_graph = owner_graph->GetSubgraph(name);
     if (sub_graph == nullptr) {
-      FE_LOGW("[SubGraphOpt][ModelBinary][GetSubGraph] the sub graph[%s] for node[%s] is null.",
+      FE_LOGW("[SubGraphOpt][ModelBinary][GetSubGraph] The subgraph [%s] for node [%s] is null.",
               name.c_str(), node->GetName().c_str());
       continue;
     }
@@ -188,7 +188,7 @@ Status ModelBinaryCompiler::UpdateConstValueByAttrBuffer(const ge::NodePtr &ori_
   bool binary_attr_required = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), "_binary_attr_required", binary_attr_required);
   if (!binary_attr_required) {
-    FE_LOGD("_binary_attr_required of node[%s] is false.", node->GetName().c_str());
+    FE_LOGD("The _binary_attr_required for node [%s] is false.", node->GetName().c_str());
     return SUCCESS;
   }
 
@@ -200,7 +200,7 @@ Status ModelBinaryCompiler::UpdateConstValueByAttrBuffer(const ge::NodePtr &ori_
   }
 
   if (weights[0] == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateConstValue][Op %s,type %s]: Const tensor ptr is null.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateConstValue][Op %s, type %s]: Const tensor pointer is null.",
                     node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }
@@ -210,7 +210,7 @@ Status ModelBinaryCompiler::UpdateConstValueByAttrBuffer(const ge::NodePtr &ori_
   FE_CHECK_NOTNULL(attr_buf);
   weights[0]->SetData(reinterpret_cast<const uint8_t *>(attr_buf.get()), attr_size * sizeof(uint8_t));
   weights[0]->MutableTensorDesc().SetDataType(ge::DT_UINT8);
-  FE_LOGD("[Op %s,type %s]: Const tensor set data successfully.", node->GetName().c_str(), node->GetType().c_str());
+  FE_LOGD("[Op %s, type %s]: Successfully set data for const tensor.", node->GetName().c_str(), node->GetType().c_str());
 
   return SUCCESS;
 }
@@ -218,7 +218,7 @@ Status ModelBinaryCompiler::UpdateConstValueByAttrBuffer(const ge::NodePtr &ori_
 bool ModelBinaryCompiler::NeedCopyTensorSliceInfo(const ge::NodePtr &ori_node,
     ffts::ThreadSliceMapPtr &slice_info_ptr) const {
   if (UnknownShapeUtils::IsUnknownShapeOp(*ori_node->GetOpDesc())) {
-    FE_LOGD("ori node[%s] is unknown shape op.", ori_node->GetName().c_str());
+    FE_LOGD("Original node [%s] is an unknown shape op.", ori_node->GetName().c_str());
     return false;
   }
 
@@ -248,12 +248,12 @@ Status ModelBinaryCompiler::GetOutputTensorSliceNodesInfo(const ge::NodePtr &out
 
     int32_t parent_node_index = -1;
     if (!ge::AttrUtils::GetInt(in_tensor_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
-      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] attr[%s] is missing for node[%s] input[%zu].",
+      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] attribute [%s] is missing for node [%s], input [%zu].",
                       ge::ATTR_NAME_PARENT_NODE_INDEX.c_str(), output_node->GetName().c_str(), i);
       return FAILED;
     }
     if (parent_node_index < 0) {
-      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] parent_node_index of node[%s] input[%zu] is invalid.",
+      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] The parent_node_index of node [%s] input [%zu] is invalid.",
                       output_node->GetName().c_str(), i);
       return FAILED;
     }
@@ -262,7 +262,7 @@ Status ModelBinaryCompiler::GetOutputTensorSliceNodesInfo(const ge::NodePtr &out
   }
 
   if (parent_index.size() != output_node->GetAllInDataAnchors().size()) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] parent_index size[%zu] not equal in anchors size[%zu].",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][LastNodesInfo] parent_index size[%zu] does not match anchor size[%zu].",
                     parent_index.size(), output_node->GetAllInDataAnchors().size());
     return FAILED;
   }
@@ -296,7 +296,7 @@ Status ModelBinaryCompiler::GetSubGraphTensorSliceNodesInfo(const ge::ComputeGra
   for (const auto &node : om_sub_graph.GetDirectNode()) {
     if (node->GetType() == NETOUTPUT) {
       if (GetOutputTensorSliceNodesInfo(node, last_nodes_info) != SUCCESS) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] Node[%s] get output tensor slice node info failed.",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] Failed to get output tensor slice node info for node [%s].",
                         node->GetName().c_str());
         return FAILED;
       }
@@ -307,19 +307,19 @@ Status ModelBinaryCompiler::GetSubGraphTensorSliceNodesInfo(const ge::ComputeGra
     for (const auto &in_node : node->GetInDataNodes()) {
       // if in_node has no input nodes, means it is input node and node is first node of sub graph
       if (!in_node->GetInAllNodes().empty() || in_node->GetType() != DATA) {
-        FE_LOGD("in_node[%s] of node[%s] is not input node.", in_node->GetName().c_str(), node->GetName().c_str());
+        FE_LOGD("The in_node [%s] of node [%s] is not an input node.", in_node->GetName().c_str(), node->GetName().c_str());
         continue;
       }
       const auto data_op_desc = in_node->GetOpDesc();
       FE_CHECK_NOTNULL(data_op_desc);
       int32_t parent_node_index = -1;
       if (!ge::AttrUtils::GetInt(data_op_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_node_index)) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] attr[%s] is missing for node[%s].",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] Attribute [%s] is missing for node [%s].",
                         ge::ATTR_NAME_PARENT_NODE_INDEX.c_str(), data_op_desc->GetName().c_str());
         return FAILED;
       }
       if (parent_node_index < 0) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] parent_node_index of node[%s] is invalid.",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][NodesInfo] The parent_node_index of node [%s] is invalid.",
                         data_op_desc->GetName().c_str());
         return FAILED;
       }
@@ -343,7 +343,7 @@ Status ModelBinaryCompiler::UpdateSingleTensorSliceInfo(const std::set<uint32_t>
     std::vector<T> new_slice_info;
     for (std::set<uint32_t>::iterator index_id = index.begin(); index_id != index.end(); ++index_id) {
       if (static_cast<uint32_t>((*slice_info).size()) < *index_id) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] index id[%u] is bigger then slice_info size[%zu].",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] index id[%u] is bigger than slice_info size[%zu].",
                         *index_id, (*slice_info).size());
         return FAILED;
       }
@@ -411,7 +411,7 @@ Status ModelBinaryCompiler::SetTensorSliceInfo(const ge::NodePtr &node, const st
   FE_LOGD("********************************new tensor slice info*********************************************");
   PrintTensorSliceInfo(new_slice_info_ptr);
   if (!node->GetOpDesc()->SetExtAttr(ffts::kAttrSgtStructInfo, new_slice_info_ptr)) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][SetSliceInfo][Name:%s, type:%s] failed to set slice info.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][SetSliceInfo][Name:%s, Type:%s] Failed to set slice info.",
                     node->GetName().c_str(), node->GetType().c_str());
     return FAILED;
   }
@@ -421,7 +421,7 @@ Status ModelBinaryCompiler::SetTensorSliceInfo(const ge::NodePtr &node, const st
 
 Status ModelBinaryCompiler::UpdateTensorSliceInfoToNode(bool is_input, const ffts::ThreadSliceMapPtr &slice_info_ptr,
     const std::unordered_map<ge::NodePtr, std::set<uint32_t>> &nodes_info) const {
-  FE_LOGD("Update %s tensor sliceInfo.", is_input ? "is_input" : "is_output");
+  FE_LOGD("Update %s tensor slice info.", is_input ? "is_input" : "is_output");
   for (const auto &node_info : nodes_info) {
     if (SetTensorSliceInfo(node_info.first, node_info.second, is_input, slice_info_ptr) != SUCCESS) {
       return FAILED;
@@ -434,7 +434,7 @@ Status ModelBinaryCompiler::UpdateTensorSliceInfo(const ge::NodePtr &ori_node,
     const ge::ComputeGraph &om_sub_graph) const {
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   if (!NeedCopyTensorSliceInfo(ori_node, slice_info_ptr)) {
-    FE_LOGD("Node[%s] do not has tensor slice info.", ori_node->GetName().c_str());
+    FE_LOGD("Node [%s] does not have tensor slice info.", ori_node->GetName().c_str());
     return SUCCESS;
   }
 
@@ -449,13 +449,13 @@ Status ModelBinaryCompiler::UpdateTensorSliceInfo(const ge::NodePtr &ori_node,
   FE_LOGD("Node[%s] first nodes size %zu, last nodes size %zu.",
           ori_node->GetName().c_str(), first_nodes_info.size(), last_nodes_info.size());
   if (UpdateTensorSliceInfoToNode(true, slice_info_ptr, first_nodes_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Update first nodes for sub graph[%s] node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Failed to update first nodes for sub graph [%s] node [%s].",
                     om_sub_graph.GetName().c_str(), ori_node->GetName().c_str());
     return FAILED;
   }
 
   if (UpdateTensorSliceInfoToNode(false, slice_info_ptr, last_nodes_info) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Update last nodes for sub graph[%s] node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Failed to update last nodes for sub graph [%s] node [%s].",
                     om_sub_graph.GetName().c_str(), ori_node->GetName().c_str());
     return FAILED;
   }
@@ -463,14 +463,14 @@ Status ModelBinaryCompiler::UpdateTensorSliceInfo(const ge::NodePtr &ori_node,
   for (const auto &node : om_sub_graph.GetDirectNode()) {
     std::vector<ge::ComputeGraphPtr> sub_graphs;
     if (GetSubGraphsByCurNode(node, sub_graphs) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Get sub graphs of node[%s] failed.",
+      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Failed to get sub graphs of node [%s].",
                       node->GetName().c_str());
       return FAILED;
     }
 
     for (const auto &sub_graph : sub_graphs) {
       if (UpdateTensorSliceInfo(node, *(sub_graph.get())) != SUCCESS) {
-        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Update tensor slice info by node[%s] failed.",
+        REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][UpdateSliceInfo] Failed to update tensor slice info by node [%s].",
                         node->GetName().c_str());
         return FAILED;
       }
@@ -497,7 +497,7 @@ Status ModelBinaryCompiler::RecoverAttrsWithKernelPrefix(const ge::OpDescPtr &op
           op_desc->GetName().c_str(), kernel_prefix.c_str(), kernel_name.c_str());
   const ge::OpKernelBinPtr tbe_kernel_ptr = lookup(kernel_name);
   if (tbe_kernel_ptr == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][RecoverAttr] tbeKernelPtr of kernelName[%s] of node[%s] is nullptr.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary][RecoverAttr] tbeKernelPtr of kernelName [%s] for node [%s] is nullptr.",
                     kernel_name.c_str(), op_desc->GetName().c_str());
     return FAILED;
   }
@@ -573,21 +573,21 @@ Status ModelBinaryCompiler::UpdateNodeInfoInOmSubGraph(ge::ComputeGraph &om_sub_
     const KernelLookup &lookup) const {
   const ge::NodePtr parent_node = om_sub_graph.GetParentNode();
   if (parent_node == nullptr) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] parent node of sub graph[%s] is null.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] The parent node of sub graph [%s] is null.",
                     om_sub_graph.GetName().c_str());
     return FAILED;
   }
 
   for (const auto &node : om_sub_graph.GetAllNodes()) {
     if (UpdateSubGraphNodeInfoByOriginNode(parent_node, lookup, node) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] Update sub graph node[%s] info by ori node[%s] failed.",
+      REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] Failed to update sub-graph node [%s] info by original node [%s].",
                       node->GetName().c_str(), parent_node->GetName().c_str());
       return FAILED;
     }
   }
 
   if (UpdateTensorSliceInfo(parent_node, om_sub_graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] Update om_sub_graph[%s] tensor slice info by ori node[%s] failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][ModelBinary] Failed to update om_sub_graph[%s] tensor slice info by ori node[%s].",
                     om_sub_graph.GetName().c_str(), parent_node->GetName().c_str());
     return FAILED;
   }

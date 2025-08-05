@@ -56,7 +56,7 @@ Status TraceHandleManager::Initialize() {
 
   finalize_event_handle_ = AtraceEventCreate(kFinalizeEventName);
   if (finalize_event_handle_ < 0) {
-    FE_LOGW("Fail to create event handle of [%s].", kFinalizeEventName);
+    FE_LOGW("Failed to create event handle for [%s].", kFinalizeEventName);
   }
 
   // bind event with handle

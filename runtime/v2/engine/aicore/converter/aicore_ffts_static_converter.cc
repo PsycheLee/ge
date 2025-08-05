@@ -289,7 +289,7 @@ bg::ValueHolderPtr UpdateStaticAutoExceptionDumpInfo(const ge::NodePtr &node, co
 }
 
 LowerResult LoweringFFTSManualAiCoreNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
-  GELOGD("Lowering FFTS Plus static manual node[%s].", node->GetName().c_str());
+  GELOGD("Lowered ffts plus static manual node [%s].", node->GetName().c_str());
   // . alloc workspace && output memory
   auto all_workspace = ConvertWorkspaceSize(node);
   FE_RET_ERR_RET_IF((all_workspace == nullptr), "Create workspace holder failed.");
@@ -338,7 +338,7 @@ LowerResult LoweringFFTSManualAiCoreNode(const ge::NodePtr &node, const FFTSLowe
 }
 
 LowerResult LoweringFFTSAutoAiCoreNode(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
-  GELOGD("Lowering FFTS Plus static auto node[%s].", node->GetName().c_str());
+  GELOGD("Lowered ffts plus static auto node [%s].", node->GetName().c_str());
   // . alloc workspace && output memory
   auto workspace_sizes = ConvertWorkspaceSize(node);
   FE_RET_ERR_RET_IF((workspace_sizes == nullptr), "Create workspace holder failed.");

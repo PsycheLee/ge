@@ -27,7 +27,7 @@ ge::Status SgtPluginManager::GetSgtFunctions() {
   GE_CHK_STATUS_RET(plugin_mgr_.GetAllFunctions("FFTSNodeThreadV2", n_funcs), "Get ThreadV2 failed");
 
   if (g_funcs.empty() || n_funcs.empty()) {
-    REPORT_FE_ERROR("Get Graph tune function failed, graph:%zu, node:%zu", g_funcs.size(), n_funcs.size());
+    REPORT_FE_ERROR("Get Graph tune function failed, graph: %zu, node: %zu", g_funcs.size(), n_funcs.size());
     GELOGE(ge::INTERNAL_ERROR, "Get Graph tune function failed, graph:%zu, node:%zu", g_funcs.size(), n_funcs.size());
     return ge::INTERNAL_ERROR;
   }

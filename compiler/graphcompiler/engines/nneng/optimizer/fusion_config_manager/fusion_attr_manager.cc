@@ -18,7 +18,7 @@ Status FusionAttrManager::InitAlwaysGeneralizeOps(const FusionPassOrRule &pass_o
   auto pattern_fusion_base_pass_ptr = std::unique_ptr<PatternFusionBasePass>(
       dynamic_cast<PatternFusionBasePass *>(pass_or_rule.pass_desc.create_fn()));
   if (pattern_fusion_base_pass_ptr == nullptr) {
-    REPORT_FE_ERROR("[FusionAttrManager][Initialize] PassType[%d] PassName[%s] nullptr.",
+    REPORT_FE_ERROR("[FusionAttrManager][Initialize] PassType[%d] PassName[%s] is nullptr.",
                     pass_or_rule.type, pass_or_rule.name.c_str());
     return FAILED;
   }

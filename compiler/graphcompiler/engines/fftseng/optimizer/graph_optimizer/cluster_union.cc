@@ -26,18 +26,18 @@ bool ClusterUnion::IsCycle(const size_t parent_cluster, const size_t child_clust
 }
 
 void ClusterUnion::InsertEdge(const size_t parent_cluster, const size_t child_cluster) {
-  FFTS_CHECK(parent_cluster == child_cluster, FFTS_LOGW("Parent cluster is equal to child cluster: %zu!",
+  FFTS_CHECK(parent_cluster == child_cluster, FFTS_LOGW("Parent cluster is identical to child cluster: %zu!",
                                                         parent_cluster), return);
   FFTS_CHECK(!clusters_[parent_cluster]->out_cluster.insert(child_cluster).second,
-             FFTS_LOGW("Child cluster %zu has already in out cluster of parent cluster %zu!",
+             FFTS_LOGW("Child cluster %zu is already in the outer cluster of parent cluster %zu!",
                        child_cluster, parent_cluster), return);
   FFTS_CHECK(!clusters_[child_cluster]->in_cluster.insert(parent_cluster).second,
-             FFTS_LOGW("Child cluster %zu has already in out cluster of parent cluster %zu!",
+             FFTS_LOGW("Child cluster %zu is already in the outer cluster of parent cluster %zu!",
                        parent_cluster, child_cluster), return);
 }
 
 void ClusterUnion::RemoveEdge(const size_t parent_cluster, const size_t child_cluster) {
-  FFTS_CHECK(parent_cluster == child_cluster, FFTS_LOGW("Parent cluster is equal to child cluster: %zu!",
+  FFTS_CHECK(parent_cluster == child_cluster, FFTS_LOGW("Parent cluster is identical to child cluster: %zu!",
                                                       parent_cluster), return);
   FFTS_CHECK(clusters_[parent_cluster]->out_cluster.find(child_cluster) ==
                  clusters_[parent_cluster]->out_cluster.cend(),
@@ -45,7 +45,7 @@ void ClusterUnion::RemoveEdge(const size_t parent_cluster, const size_t child_cl
                        child_cluster, parent_cluster), return);
   FFTS_CHECK(clusters_[child_cluster]->out_cluster.find(parent_cluster) ==
                  clusters_[parent_cluster]->in_cluster.cend(),
-             FFTS_LOGW("Can not find %zu in in cluster of child cluster %zu!",
+             FFTS_LOGW("Cannot find %zu in the child cluster %zu!",
                        parent_cluster, child_cluster), return);
 
   (void)clusters_[parent_cluster]->out_cluster.erase(child_cluster);
@@ -56,7 +56,7 @@ void ClusterUnion::MergeClusters(size_t parent_cluster, size_t child_cluster) {
   size_t child_cluster_ori = child_cluster;
   size_t big_cluster = std::max(parent_cluster, child_cluster);
   size_t small_cluster = std::min(parent_cluster, child_cluster);
-	FFTS_LOGD("MergeClusters parent_cluster:%zu, child_cluster:%zu, small_cluster:%zu, big_cluster:%zu!",
+	FFTS_LOGD("MergeClusters parent_cluster:%zu, child_cluster:%zu, small_cluster:%zu, big_cluster:%zu.",
             parent_cluster, child_cluster, small_cluster, big_cluster);
 
   // merge nodes
@@ -77,7 +77,7 @@ void ClusterUnion::MergeClusters(size_t parent_cluster, size_t child_cluster) {
   }
 
   for (const size_t out_clu : clusters_[big_cluster]->out_cluster) {
-    FFTS_LOGD("MergeClusters out_clu:%zu, big_cluster:%zu, small_cluster:%zu.",
+    FFTS_LOGD("MergeClusters out_clu: %zu, big_cluster: %zu, small_cluster: %zu.",
               out_clu, big_cluster, small_cluster);
     (void)clusters_[out_clu]->in_cluster.insert(small_cluster);
     (void)clusters_[out_clu]->in_cluster.erase(big_cluster);
@@ -103,7 +103,7 @@ bool ClusterUnion::HasSecondPath(const size_t parent_cluster, const size_t child
     if (!visited.insert(cluster).second) {
       continue;
     }
-    FFTS_CHECK(cur_cluster == nullptr, FFTS_LOGW("Cur cluster is nullptr!"), return false);
+    FFTS_CHECK(cur_cluster == nullptr, FFTS_LOGW("Current cluster is nullptr!"), return false);
 
     for (const auto out : cur_cluster->out_cluster) {
       if (clusters_[out]->nodes.empty()) {
@@ -151,7 +151,7 @@ Status ClusterUnion::UnionClusters() {
 Status ClusterUnion::TransformResult(std::vector<std::vector<ge::NodePtr>> &node_groups) const {
   node_groups.clear();
   for (const auto &cluster : clusters_) {
-    FFTS_CHECK(cluster == nullptr, FFTS_LOGW("Cluster is nullptr!"), return FAILED);
+    FFTS_CHECK(cluster == nullptr, FFTS_LOGW("Cluster pointer is nullptr!"), return FAILED);
     if (cluster->nodes.empty()) {
       continue;
     }

@@ -510,7 +510,7 @@ void TbeInfoAssembler::GetOpInputL1Attr(const ge::OpDescPtr &op_desc, std::vecto
                                         std::vector<int64_t> &op_input_l1_addr,
                                         std::vector<int64_t> &op_input_l1_valid_size) const {
   if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_FLAG, op_input_l1_flag)) {
-    FE_LOGD("Get attribute op_input_l1_flag of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
+    FE_LOGD("Get attribute op_input_l1_flag of op[%s, %s] unsuccessful.", op_desc->GetName().c_str(),
             op_desc->GetType().c_str());
     return;
   }
@@ -521,12 +521,12 @@ void TbeInfoAssembler::GetOpInputL1Attr(const ge::OpDescPtr &op_desc, std::vecto
   }
   if (is_l1_flag) {
     if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_ADDR, op_input_l1_addr)) {
-      FE_LOGD("Get attribute op_input_l1_addr of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
+      FE_LOGD("Get attribute op_input_l1_addr of op[%s, %s] unsuccessful.", op_desc->GetName().c_str(),
               op_desc->GetType().c_str());
       return;
     }
     if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_VALID_SIZE, op_input_l1_valid_size)) {
-      FE_LOGD("Get attr op_input_l1_valid_size of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
+      FE_LOGD("Get attr op_input_l1_valid_size of op[%s, %s] unsuccessful.", op_desc->GetName().c_str(),
               op_desc->GetType().c_str());
       return;
     }
@@ -598,7 +598,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
     if (GetSpecificIndex(*op_desc.get(), input_idx_name_map, input_name_in_op_kernel, true,
                          specific_input_index_vec_in_op_desc) != SUCCESS) {
       REPORT_FE_ERROR(
-          "[SubGraphOpt][PreCompileOp][FeedInputs] Node[%s, %s]: fail to get input name %s.",
+          "[SubGraphOpt][PreCompileOp][FeedInputs] Node [%s, %s]: failed to obtain input name %s.",
           op_desc->GetName().c_str(), op_desc->GetType().c_str(), input_name_in_op_kernel.c_str());
       return FAILED;
     }
@@ -656,7 +656,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
                 op_desc->GetName().c_str(), op_desc->GetType().c_str(), index_in_opdesc,
                 static_cast<int32_t>(input_tensor.GetDdrBaseProp()));
         if (SetTensorConstValue(node, index_in_opdesc, input_info_ptr, input_tensor) != SUCCESS) {
-          REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedInputs][Op %s, type %s]: Fail to set value for input[%u].",
+          REPORT_FE_ERROR("[SubGraphOpt][PreCompileOp][FeedInputs][Op %s, type %s]: Failed to set value for input[%u].",
                           op_desc->GetName().c_str(), op_desc->GetType().c_str(), index_in_opdesc);
           return FAILED;
         }
@@ -664,7 +664,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
         if (FeedParameterInfoForInput(node, input_info_ptr, static_cast<int>(index_in_opdesc),
                                       (count == size_of_this_input - 1), input_tensor, input, op_info) != SUCCESS) {
           REPORT_FE_ERROR(
-              "[SubGraphOpt][PreCompileOp][FeedInputs] Node[%s, %s]: fail to FeedParameterInfoForInput.",
+              "[SubGraphOpt][PreCompileOp][FeedInputs] Node [%s, %s]: failed to FeedParameterInfoForInput.",
               op_desc->GetName().c_str(), op_desc->GetType().c_str());
           return FAILED;
         }
@@ -673,7 +673,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
     } else {
       if (FeedParameterInfoForNotFound(input_info_ptr, STR_INPUT_LOWERCASE, input, op_info) != SUCCESS) {
         REPORT_FE_ERROR(
-            "[SubGraphOpt][PreCompileOp][FeedInputs] Node[%s, %s]: fail to FeedParameterInfoForNotFound.",
+            "[SubGraphOpt][PreCompileOp][FeedInputs] Node[%s, %s]: failed to FeedParameterInfoForNotFound.",
             op_desc->GetName().c_str(), op_desc->GetType().c_str());
         return FAILED;
       }
@@ -730,7 +730,7 @@ Status TbeInfoAssembler::FindAndCheckEndNodeForConstValue(const ge::Node *node, 
   bool required_check_invalid = (tensor_info_ptr->GetConstValueDepend() == CONST_REQUIRED && !is_const_node);
   if (required_check_invalid) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][PreCompileOp][SetTensorConstVal] Node[%s, %s]: fail to get const value input[%u].",
+        "[SubGraphOpt][PreCompileOp][SetTensorConstVal] Node [%s, %s]: failed to obtain constant value for input [%u].",
         node->GetName().c_str(), node->GetType().c_str(), tensor_index);
     return FAILED;
   }
@@ -930,7 +930,7 @@ Status TbeInfoAssembler::AssembleConstValue(ge::GeTensorPtr const_tensor_ptr, co
   Status status = (*set_const_value_func)(const_tensor_ptr, tensor_name, op_tensor);
   if (status != SUCCESS) {
     REPORT_FE_ERROR(
-        "[SubGraphOpt][PreCompileOp][AssembleConstVal] Node[%s, %s]: fail to set const value with data type %s.",
+        "[SubGraphOpt][PreCompileOp][AssembleConstVal] Failed to set constant value for node [%s, %s] with data type %s.",
         op_desc->GetName().c_str(), op_desc->GetType().c_str(), DTypeToStr(data_type).c_str());
     return FAILED;
   }
@@ -1046,7 +1046,7 @@ Status TbeInfoAssembler::ConvertInputsToTbeOpInfo(const ge::NodePtr &node, Index
         if (ConvertParameterInfoForInput(input_info_ptr, input, input_tensor, op_info,
                                          (count == size_of_this_input - 1)) != SUCCESS) {
           REPORT_FE_ERROR(
-              "[SubGraphOpt][PreCompileOp][AssembleConstVal] Node[%s, %s]: fail to feed normal input %zu.",
+              "[SubGraphOpt][PreCompileOp][AssembleConstVal] Node [%s, %s]: failed to feed normal input %zu.",
               op_desc.GetName().c_str(), op_desc.GetType().c_str(), index_in_op_kernel);
           return FAILED;
         }
@@ -1161,7 +1161,7 @@ Status TbeInfoAssembler::FeedOutputsToTbeOpInfo(const ge::Node *node, IndexNameM
     if (GetSpecificIndex(*op.get(), output_idx_name_map, output_name_in_op_kernel, false,
                          specific_output_index_vec_in_op_desc) != SUCCESS) {
       REPORT_FE_ERROR(
-          "[SubGraphOpt][PreCompileOp][FeedOutputs] Node[%s, %s]: fail to get output name %s.",
+          "[SubGraphOpt][PreCompileOp][FeedOutputs] Node [%s, %s]: failed to get output name %s.",
           op->GetName().c_str(), op->GetType().c_str(), output_name_in_op_kernel.c_str());
       return FAILED;
     }
@@ -1252,7 +1252,7 @@ Status TbeInfoAssembler::ConvertOutputsToTbeOpInfo(const ge::NodePtr &node, Inde
     if (GetSpecificIndex(op_desc, output_idx_name_map, output_name, false, specific_output_index_vec_in_op_desc) !=
         SUCCESS) {
       REPORT_FE_ERROR(
-          "[SubGraphOpt][PreCompileOp][ConvertOutputs] Node[%s, %s]: fail to get output name %s.",
+          "[SubGraphOpt][PreCompileOp][ConvertOutputs] Node[%s, %s]: failed to obtain output name %s.",
           op_desc.GetName().c_str(), op_desc.GetType().c_str(), output_name.c_str());
       return FAILED;
     }
@@ -1576,7 +1576,7 @@ void TbeInfoAssembler::SetOpStorePattern(const OpKernelInfoPtr &op_kernel_info_p
   const std::map<OpPattern, std::string>::const_iterator iter =
       kOpPatternStrMap.find(op_kernel_info_ptr->GetOpPattern());
   if (iter == kOpPatternStrMap.end()) {
-    FE_LOGW("[AssembleTbeInfo] Fail to set op pattern");
+    FE_LOGW("[AssembleTbeInfo] Failed to set op pattern");
   } else {
     const std::string &pattern_str = iter->second;
     FE_LOGD("[AssembleTbeInfo] Succeed to set op pattern[%s].", pattern_str.c_str());

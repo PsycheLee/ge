@@ -22,7 +22,7 @@ namespace fe {
 Status BufferFusion::MatchFusionPatternFromGraph(ge::ComputeGraph &graph) {
   // ub fusion, te fusion && cce aicore fusion
   if (MatchFusionPattern(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MtcFusPtn] Failed to do UB fusion.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][MtcFusPtn] Failed to perform UB fusion.");
     return FAILED;
   }
 
@@ -40,14 +40,14 @@ Status BufferFusion::BuildFusionGraph(ge::ComputeGraph &graph) {
   if (Configuration::Instance(engine_name_).EnableL1Fusion()) {
     FE_CHECK_NOTNULL(l1_fusion_graph_merge_ptr_);
     if (l1_fusion_graph_merge_ptr_->MergeFusionGraph(graph) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusGraph] Failed to merge fusion graph.");
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusGraph] Failed to merge the fusion graph.");
       return FAILED;
     }
   }
 
   FE_CHECK_NOTNULL(ub_fusion_graph_merge_ptr_);
   if (ub_fusion_graph_merge_ptr_->MergeFusionGraph(graph) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusGraph] Failed to merge fusion graph.");
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][BuildFusGraph] Failed to merge the fusion graph.");
     return FAILED;
   }
   return SUCCESS;
@@ -104,7 +104,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
   const std::vector<BufferFusionInfo> &sorted_buffer_fusion_vec =
           fusion_priority_mgr_ptr_->GetSortedBufferFusionList(graph);
   if (sorted_buffer_fusion_vec.empty()) {
-    FE_LOGD("No fusion pass get read, BufferFusionPassType:[%u].", pass_type);
+    FE_LOGD("No fusion pass got read, BufferFusionPassType:[%u].", pass_type);
     return SUCCESS;
   }
 
@@ -112,7 +112,7 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
   FE_MAKE_SHARED(buffer_fusion_optimizer = std::make_shared<BufferFusionOptimizer>(), return FAILED);
   buffer_fusion_optimizer->Initialize(graph);
   for (const auto &sorted_buffer_fusion_info : sorted_buffer_fusion_vec) {
-    FE_LOGD("Start buffer Fusion:%s Priority:%d.", sorted_buffer_fusion_info.name.c_str(),
+    FE_LOGD("Start buffer fusion: %s, Priority: %d.", sorted_buffer_fusion_info.name.c_str(),
             FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority));
     int32_t priority = FusionPriorityManager::GetRealPriority(sorted_buffer_fusion_info.priority);
     FE_LOGD_IF(priority < CUSTOM_PASS_PRIORITY_MIN,
@@ -125,13 +125,13 @@ Status BufferFusion::RunRegisterBufferFusionPass(ge::ComputeGraph &graph, Buffer
     FE_CHECK_NOTNULL(buffer_fusion_pass_runner_ptr);
     Status ret = buffer_fusion_pass_runner_ptr->Run(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][UBMatch] Run buffer fusion pass failed, result[%u], graph[%s], pass[%s], type[%s]",
+      REPORT_FE_ERROR("[SubGraphOpt][UBMatch] Buffer fusion pass execution failed, result: %u, graph: %s, pass: %s, type: %s",
                       ret, graph.GetName().c_str(), sorted_buffer_fusion_info.name.c_str(), pass_type_str.c_str());
       return ret;
     }
     FE_LOGI("Run buffer fusion pass successfully, pass name:%s.", sorted_buffer_fusion_info.name.c_str());
   }
-  FE_LOGD("GraphName[%s] PassType[%s] end to run register buffer fusion pass.", graph.GetName().c_str(),
+  FE_LOGD("GraphName[%s] PassType[%s]: register buffer fusion pass has ended.", graph.GetName().c_str(),
           pass_type_str.c_str());
   return SUCCESS;
 }

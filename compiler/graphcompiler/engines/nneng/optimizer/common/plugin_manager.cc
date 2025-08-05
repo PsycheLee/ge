@@ -25,7 +25,7 @@ namespace fe {
 Status PluginManager::CloseHandle() {
   FE_CHECK(handle == nullptr, FE_LOGW("Handle of %s is nullptr.", so_name.c_str()), return FAILED);
   if (dlclose(handle) != 0) {
-    FE_LOGW("Failed to close handle of %s.", so_name.c_str());
+    FE_LOGW("Failed to close handle of %s", so_name.c_str());
     return FAILED;
   }
 
@@ -50,7 +50,7 @@ Status PluginManager::OpenPlugin(const string& path) {
 
   // return when dlopen is failed
   handle = mmDlopen(real_path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-  FE_CHECK(handle == nullptr, REPORT_FE_ERROR("[FEInit][OpPluginSo] Fail to load so file %s, error message is %s",
+  FE_CHECK(handle == nullptr, REPORT_FE_ERROR("[FEInit][OpPluginSo] Failed to load so file %s, error message is %s",
            real_path.c_str(), mmDlerror()),
            return FAILED);
 

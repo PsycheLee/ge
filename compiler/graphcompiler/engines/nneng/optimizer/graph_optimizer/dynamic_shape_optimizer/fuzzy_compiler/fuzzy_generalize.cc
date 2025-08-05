@@ -44,13 +44,13 @@ Status FuzzyGeneralize::CheckAndUpdateLimitedNodes(const OpStoreAdapterPtr &op_s
   Status ret;
   bool is_supported = true;
   NodeGeneralInfoPtr node_info_ptr;
-  FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Begin to check and update limited nodes, nodes size is %zu.",
+  FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Begin to check and update limited nodes; the number of nodes is %zu.",
           limited_nodes.size());
 
   for (const auto &limited_node : limited_nodes) {
     std::vector<size_t> upper_limited_input_indexs;
     std::vector<size_t> lower_limited_input_indexs;
-    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Current node[%s, %s].",
+    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Current node: [%s, %s].",
             limited_node->GetName().c_str(), limited_node->GetType().c_str());
     Status result = LimitNode(limited_node);
     if (result == FAILED) {
@@ -59,7 +59,7 @@ Status FuzzyGeneralize::CheckAndUpdateLimitedNodes(const OpStoreAdapterPtr &op_s
 
     auto iter = node_info_map_.find(limited_node);
     if (iter == node_info_map_.end()) {
-      FE_LOGW("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Cannot find current node[%s].",
+      FE_LOGW("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Unable to locate the current node [%s].",
               limited_node->GetName().c_str());
       return FAILED;
     }
@@ -79,7 +79,7 @@ Status FuzzyGeneralize::CheckAndUpdateLimitedNodes(const OpStoreAdapterPtr &op_s
       bool is_range_out = false;
       ret = InputNodeDowngrades(limited_node, upper_limited_input_indexs, lower_limited_input_indexs, is_range_out);
       if (ret != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] input node[%s] downgrades failed.",
+        FE_LOGW("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Input node [%s] downgrade failed.",
                 limited_node->GetName().c_str());
         return FAILED;
       }
@@ -97,13 +97,13 @@ Status FuzzyGeneralize::CheckAndUpdateLimitedNodes(const OpStoreAdapterPtr &op_s
 
 Status FuzzyGeneralize::LimitNode(const ge::NodePtr &limited_node) const {
   if (!UnknownShapeUtils::IsUnknownShapeOp(*(limited_node->GetOpDesc()))) {
-    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Current node[%s, %s] is non-unknownShape op.",
+    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] Current node [%s, %s] is not an unknownShape op.",
             limited_node->GetName().c_str(), limited_node->GetType().c_str());
     return FAILED;
   }
 
   if (CheckIsFirstNode(limited_node)) {
-    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] First node[%s, %s] no need to do range check.",
+    FE_LOGD("[GraphOpt][Prepare][CheckAndUpdateLimitedNodes] First node [%s, %s] does not require range checking.",
             limited_node->GetName().c_str(), limited_node->GetType().c_str());
     return FAILED;
   }
@@ -116,7 +116,7 @@ Status FuzzyGeneralize::SingleOpDowngrades(const ge::NodePtr &external_node, con
     std::string op_name = external_node->GetName();
     auto iter_decent = decent_times_count_.find(op_name);
     if (iter_decent == decent_times_count_.end()) {
-      FE_LOGW("[GraphOpt][Prepare][SingleOpDowngrades] cannot find decent info by node[%s], which is unexpected.",
+      FE_LOGW("[GraphOpt][Prepare][SingleOpDowngrades] Unable to find expected info for node[%s].",
               op_name.c_str());
       return FAILED;
     }
@@ -140,7 +140,7 @@ Status FuzzyGeneralize::Downgrades(const ge::NodePtr &cur_node, const bool &is_u
                                    const std::vector<size_t> &limited_input_indexs, bool &is_range_out) {
   std::map<ge::NodePtr, NodeGeneralInfoPtr>::const_iterator iter_node = node_info_map_.find(cur_node);
   if (iter_node == node_info_map_.end()) {
-    FE_LOGW("[GraphOpt][Prepare][Downgrades] Node[%s], cannot find cur_node in node_info_map, generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][Downgrades] Node[%s], could not find cur_node in node_info_map, generalization failed.",
             cur_node->GetName().c_str());
     return FAILED;
   }
@@ -161,7 +161,7 @@ Status FuzzyGeneralize::Downgrades(const ge::NodePtr &cur_node, const bool &is_u
 
       all_input_nodes_static = false;
       if (SingleOpDowngrades(external_node, is_upper_limited, is_range_out) != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][Downgrades] node[%s] downgrades failed.", external_node->GetName().c_str());
+        FE_LOGW("[GraphOpt][Prepare][Downgrades] Node [%s] downgrade failed.", external_node->GetName().c_str());
         return FAILED;
       }
     }
@@ -173,7 +173,7 @@ Status FuzzyGeneralize::Downgrades(const ge::NodePtr &cur_node, const bool &is_u
         cur_node->GetName().c_str());
     return FAILED;
   }
-  FE_LOGD("[GraphOpt][Prepare][Downgrades] Node[%s, %s], down grades by lower_limited_indexs successfully.",
+  FE_LOGD("[GraphOpt][Prepare][Downgrades] Node [%s, %s], downgraded successfully by lower_limited_indexs.",
           cur_node->GetName().c_str(), cur_node->GetType().c_str());
   return SUCCESS;
 }
@@ -214,7 +214,7 @@ void FuzzyGeneralize::UpdateOpAttrs(const ge::GeTensorDescPtr &cur_tensor_desc,
   } else {
     if (ge::AttrUtils::HasAttr(ori_tensor_desc, ge::ATTR_NAME_VALUE)) {
       ori_tensor_desc->DelAttr(ge::ATTR_NAME_VALUE);
-      FE_LOGD("[GraphOpt][Prepare][Generalize] Peer node[%s] output tensor desc has ATTR_NAME_VALUE.",
+      FE_LOGD("[GraphOpt][Prepare][Generalize] Peer node [%s] output tensor description contains ATTR_NAME_VALUE.",
               op_desc_ptr->GetName().c_str());
     }
   }
@@ -241,7 +241,7 @@ Status FuzzyGeneralize::UpdateDynamicShapeToNewInputNode(const std::unordered_se
   for (const ge::NodePtr &input_node : external_input_nodes) {
     auto iter = new_input_nodes.find(input_node->GetName());
     if (iter == new_input_nodes.end()) {
-      FE_LOGW("[GraphOpt][Prepare][Generalize] Node[%s], cannot find this node on ori_graph, generalize failed.",
+      FE_LOGW("[GraphOpt][Prepare][Generalize] Node [%s], unable to locate this node on ori_graph; generalization failed.",
               input_node->GetName().c_str());
       return FAILED;
     }
@@ -293,7 +293,7 @@ Status FuzzyGeneralize::UpdateDynamicShapeToNewBakGraph(const ge::ComputeGraph &
 
   Status ret = UpdateDynamicShapeToNewInputNode(external_input_nodes_, new_inputs_node);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] UpdateDynamicShapeToNewInputNode to new bak graph failed.",
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to UpdateDynamicShapeToNewInputNode for Graph[%s] on new backup graph.",
             graph.GetName().c_str());
     return FAILED;
   }
@@ -305,7 +305,7 @@ Status FuzzyGeneralize::GetReshapeTypeByOpStore(const ge::NodePtr &node, const s
                                                 std::string &reshape_type) const {
   auto iter_node_info = node_info_map_.find(node);
   if (iter_node_info == node_info_map_.end()) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] Can not find node[%s, %s] in node_info_map_.", node->GetName().c_str(),
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Unable to locate node [%s, %s] within node_info_map._.", node->GetName().c_str(),
             node->GetType().c_str());
     return FAILED;
   }
@@ -315,14 +315,14 @@ Status FuzzyGeneralize::GetReshapeTypeByOpStore(const ge::NodePtr &node, const s
 
   auto op_kernel = node_info->op_kernel;
   if (op_kernel == nullptr) {
-    FE_LOGD("[GraphOpt][Prepare][Generalize] op kernel of node[%s] is null.", node->GetName().c_str());
+    FE_LOGD("[GraphOpt][Prepare][Generalize] The op kernel for node [%s] is null.", node->GetName().c_str());
     return SUCCESS;
   }
 
   InputOrOutputInfoPtr input_info;
   (void)op_kernel->GetInputInfoByName(input_name, input_info);
   if (input_info == nullptr) {
-    FE_LOGD("[GraphOpt][Prepare][Generalize] input_info of input name[%s] of node[%s] is null .", input_name.c_str(),
+    FE_LOGD("[GraphOpt][Prepare][Generalize] The input_info for the input name [%s] of node [%s] is null.", input_name.c_str(),
             node->GetName().c_str());
     return FAILED;
   }
@@ -340,7 +340,7 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
   if (origin_format == ge::FORMAT_ND) {
     Status ret = GetReshapeTypeByOpStore(first_node, input_name, reshape_type);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][Generalize] Input op[%s] of node[%s] get reshape type failed.", input_name.c_str(),
+      FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to obtain the reshape type for input op [%s] of node [%s].", input_name.c_str(),
               op_name.c_str());
       return FAILED;
     }
@@ -348,7 +348,7 @@ Status FuzzyGeneralize::GetReshapeType(const ge::Format &origin_format, ge::GeSh
     if (ori_shape.GetDims().size() < DIM_DEFAULT_SIZE) {
       std::string reshape_type_temp;
       if (GetReshapeTypeByOpStore(first_node, input_name, reshape_type_temp) != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][Generalize] input[%s] of node[%s] get reshape type failed.", input_name.c_str(),
+        FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to get reshape type for input[%s] of node[%s].", input_name.c_str(),
                 op_name.c_str());
         return FAILED;
       }
@@ -391,7 +391,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
 
   size_t c_idx = reshape_type.find('C');
   if (c_idx == std::string::npos) {
-    FE_LOGD("[GraphOpt][Prepare][Generalize] reshape_type does not contains char C, input name[%s] node[%s].",
+    FE_LOGD("[GraphOpt][Prepare][Generalize] reshape_type does not contain char C, input name [%s], node [%s].",
             input_name.c_str(), input_node->GetNamePtr());
     return SUCCESS;
   }
@@ -402,7 +402,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
     std::vector<std::pair<int64_t, int64_t>> range;
     (void)tensor_desc->GetOriginShapeRange(range);
     ge::GeShape shape = tensor_desc->GetOriginShape();
-    FE_LOGD("[GraphOpt][Prepare][Generalize] Before correct C axis, c_idx[%zu], ori_shape[%s], shape[%s], range[%s].",
+    FE_LOGD("[GraphOpt][Prepare][Generalize] Before correcting C axis, c_idx[%zu], ori_shape[%s], shape[%s], range[%s].",
             c_idx, ShapeToString(ori_shape.GetDims()).c_str(), ShapeToString(shape.GetDims()).c_str(),
             RangeToString(range).c_str());
     if (c_idx >= range.size()) {
@@ -422,7 +422,7 @@ Status FuzzyGeneralize::CorrectCAxisByOriginalFormat(const ge::Format &origin_fo
     FE_LOGD("[GraphOpt][Prepare][Generalize] After correct C axis, shape is %s, range is %s.",
             ShapeToString(shape.GetDims()).c_str(), RangeToString(range).c_str());
   } else {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] format size of node[%s] is bigger than 4.", input_node->GetNamePtr());
+    FE_LOGW("[GraphOpt][Prepare][Generalize] The formatted size of node [%s] exceeds 4.", input_node->GetNamePtr());
     return FAILED;
   }
 
@@ -445,14 +445,14 @@ Status FuzzyGeneralize::CorrectInputNodeCAxisByFirstNode(const ge::NodePtr &inpu
       FE_CHECK_NOTNULL_WARNLOG(tensor_desc);
 
       if (tensor_desc->GetOriginShape().IsUnknownDimNum()) {
-        FE_LOGD("Shape contains -2, no need to correct c axis.");
+        FE_LOGD("Shape contains -2, no correction needed for c-axis.");
         return SUCCESS;
       }
 
       ret = CorrectCAxisByOriginalFormat(tensor_desc->GetOriginFormat(), input_node, next_node,
                                          next_node_desc->GetInputNameByIndex(in_data_anchor_index));
       if (ret != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][Generalize] Node[%s] CorrectCAxisByOriginalFormat failed.",
+        FE_LOGW("[GraphOpt][Prepare][Generalize] Node[%s] Failed to Correct CAxis By Original Format.",
                 input_node->GetName().c_str());
         return FAILED;
       }
@@ -466,14 +466,14 @@ Status FuzzyGeneralize::CAxisCorrection() const {
   Status ret;
   for (const auto &input_node : external_input_nodes_) {
     if (!UnknownShapeUtils::IsUnknownShapeOp(*(input_node->GetOpDesc()))) {
-      FE_LOGD("[GraphOpt][Prepare][Generalize] Current node[%s] is non-unknownShape op.",
+      FE_LOGD("[GraphOpt][Prepare][Generalize] Current node [%s] is not an unknownShape op.",
               input_node->GetName().c_str());
       continue;
     }
 
     ge::GeTensorDescPtr tensor_desc = input_node->GetOpDesc()->MutableInputDesc(0);
     if (tensor_desc == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][Generalize] Current node[%s] first input tensor is null.",
+      FE_LOGD("[GraphOpt][Prepare][Generalize] The first input tensor of the current node [%s] is null.",
               input_node->GetName().c_str());
       continue;
     }
@@ -481,7 +481,7 @@ Status FuzzyGeneralize::CAxisCorrection() const {
     (void)ge::AttrUtils::GetInt(*tensor_desc, ge::ATTR_NAME_STORAGE_FORMAT, format);
     ge::Format storage_format = static_cast<ge::Format>(format);
     if (storage_format != ge::FORMAT_NC1HWC0) {
-      FE_LOGD("[GraphOpt][Prepare][Generalize] storage_format of node[%s] is not NC1HWC0.",
+      FE_LOGD("[GraphOpt][Prepare][Generalize] The storage_format of node [%s] is not NC1HWC0.",
               input_node->GetName().c_str());
       continue;
     }
@@ -489,7 +489,7 @@ Status FuzzyGeneralize::CAxisCorrection() const {
     ret = CorrectInputNodeCAxisByFirstNode(input_node);
     if (ret != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][Generalize] node[%s] CorrectInputNodeCAxisByFirstNode unsuccess, generalize failed.",
+          "[GraphOpt][Prepare][Generalize] Node [%s] CorrectInputNodeCAxisByFirstNode unsuccessful, generalization failed.",
           input_node->GetName().c_str());
       return FAILED;
     }
@@ -579,7 +579,7 @@ void FuzzyGeneralize::GeneralizeNodeToUnknownDim(const ge::NodePtr &single_node)
 Status FuzzyGeneralize::DoFurtherGeneralize(const std::string &graph_name) const {
   FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Start to do further generalize for graph %s.", graph_name.c_str());
   if (!is_single_op_graph_) {
-    FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Graph[%s]: no need to do further generalize for single op scene.",
+    FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Graph[%s]: no need to perform further generalization for the single op scenario.",
             graph_name.c_str());
     return SUCCESS;
   }
@@ -596,26 +596,26 @@ Status FuzzyGeneralize::DoFurtherGeneralize(const std::string &graph_name) const
   BinaryKernelInfo &bin_kernel_info = BinaryKernelInfo::Instance();
   FE_CHECK_NOTNULL(single_node);
   if (!bin_kernel_info.IsBinSupportDynamicRank(single_node->GetType())) {
-    FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Cur op[%s] not support dynamic rank in binary info store.",
+    FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Current op [%s] does not support dynamic rank in the binary information storage.",
             single_node->GetName().c_str());
     return SUCCESS;
   }
 
   for (auto &input_desc : single_node->GetOpDesc()->GetAllInputsDescPtr()) {
     if (!IsAllUnKnownShapeAndRange(input_desc)) {
-      FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Single Node %s input shape or range is not all unknown dims.",
+      FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Input shape or range for single node [%s] is not entirely unknown dimensions.",
               single_node->GetName().c_str());
       return SUCCESS;
     }
   }
-  FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Node[%s]: begin to do further generalize.",
+  FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Node[%s]: beginning further generalization.",
           single_node->GetName().c_str());
   GeneralizeNodeToUnknownDim(single_node);
 
   for (auto &input_node : external_input_nodes_) {
     GeneralizeNodeToUnknownDim(input_node);
   }
-  FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Node[%s]: end to do further generalize.",
+  FE_LOGD("[GraphOpt][Prepare][DoFurtherGeneralize] Node[%s]: finished doing further generalization.",
           single_node->GetName().c_str());
   return SUCCESS;
 }
@@ -624,20 +624,20 @@ Status FuzzyGeneralize::UpdateDynamicShapeToOriginalGraph(const ge::ComputeGraph
   std::string graph_name = graph.GetName();
   Status ret = CAxisCorrection();
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] CAxisCorrection unsuccess, generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] CAxisCorrection failed, generalization unsuccessful.",
             graph_name.c_str());
     return FAILED;
   }
 
   if (DoFurtherGeneralize(graph.GetName()) != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] DoFurtherGeneralize unsuccess, generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] DoFurtherGeneralize unsuccessful, generalization failed.",
             graph_name.c_str());
     return FAILED;
   }
 
   ret = UpdateDynamicShapeToNewInputNode(external_input_nodes_, original_input_nodes_);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] UpdateDynamicShape to ori graph unsuccess, generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] failed to update DynamicShape to original graph, generalization not successfully.",
             graph.GetName().c_str());
     return FAILED;
   }
@@ -645,7 +645,7 @@ Status FuzzyGeneralize::UpdateDynamicShapeToOriginalGraph(const ge::ComputeGraph
   for (auto &original_input_node : original_input_nodes_) {
     ret = UpdateDynamicShapeToFirstNode(original_input_node.second);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][Generalize] Graph[%s] UpdateDynamicShape to first node failed.",
+      FE_LOGW("[GraphOpt][Prepare][Generalize] Failed to update dynamic shape for the first node in Graph [%s].",
               graph.GetName().c_str());
       return FAILED;
     }
@@ -661,7 +661,7 @@ Status FuzzyGeneralize::GraphDynamicShapeInfer(const OpStoreAdapterPtr &op_store
   bool is_first_bak_graph = true;
   uint32_t graph_bak_index = 0;
   std::string graph_name = graph_bak->GetName();
-  FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] Current graph_name %s.", graph_name.c_str());
+  FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] Current graph name: %s.", graph_name.c_str());
   FE_TIMECOST_START(GraphDynamicShapeInfer);
 
   /* 1.generalize_flag = true means need to continue to generalize, if passed the limited node check,
@@ -672,17 +672,17 @@ Status FuzzyGeneralize::GraphDynamicShapeInfer(const OpStoreAdapterPtr &op_store
     // not first time to infer shape dynamic shape graph, need to copy new graph from original graph
     if (!is_first_bak_graph) {
       graph_name = ori_graph->GetName() + "_bak_" + std::to_string(graph_bak_index);
-      FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] graph_bak name %s.", graph_name.c_str());
+      FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] graph_bak name: %s.", graph_name.c_str());
       ge::ComputeGraphPtr new_graph_bak = nullptr;
       FE_MAKE_SHARED(new_graph_bak = std::make_shared<ge::ComputeGraph>(graph_name), return FAILED);
 
       if (ge::GraphUtils::CopyComputeGraph(ori_graph, new_graph_bak) != ge::GRAPH_SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s] copy by ge failed.", graph_name.c_str());
+        FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Failed to copy graph [%s] by GE.", graph_name.c_str());
         return FAILED;
       }
 
       if (UpdateDynamicShapeToNewBakGraph(*new_graph_bak) != SUCCESS) {
-        FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s] update dynamic shape to original failed.",
+        FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Failed to update dynamic shape to original for graph [%s].",
                 graph_name.c_str());
         return FAILED;
       }
@@ -694,7 +694,7 @@ Status FuzzyGeneralize::GraphDynamicShapeInfer(const OpStoreAdapterPtr &op_store
     }
     ret = optimize_utility_->InferShape(graph_bak);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] graph[%s] dynamic shape infer by ge failed.",
+      FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Dynamic shape inference for graph [%s] failed by GE.",
               graph_name.c_str());
       return FAILED;
     }
@@ -712,17 +712,17 @@ Status FuzzyGeneralize::GraphDynamicShapeInfer(const OpStoreAdapterPtr &op_store
     // fater infer shape, call tbe generalize func to check the validity of shape and range for limited nodes
     ret = CheckAndUpdateLimitedNodes(op_store_adapter, limited_range_nodes_, generalize_flag);
     if (ret != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] graph[%s] limited nodes check failed.", graph_name.c_str());
+      FE_LOGW("[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph [%s] limited nodes check failed.", graph_name.c_str());
       return FAILED;
     }
   }
 
   // if dynamic shape graph generalize success, update shape and range of input_nodes from bak graph to original graph
-  FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] generalize_flag %d.", generalize_flag);
+  FE_LOGD("[GraphOpt][Prepare][GraphDynamicShapeInfer] generalize_flag: %d.", generalize_flag);
   if (!generalize_flag) {
     if (UpdateDynamicShapeToOriginalGraph(*ori_graph) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][UpdateDynamicShapeToOriginalGraph] Graph[%s]: fail to update dynamic shape to origin.",
+          "[GraphOpt][Prepare][UpdateDynamicShapeToOriginalGraph] Graph[%s]: unable to update dynamic shape to original.",
           graph_name.c_str());
       return FAILED;
     }
@@ -734,7 +734,7 @@ Status FuzzyGeneralize::GraphDynamicShapeInfer(const OpStoreAdapterPtr &op_store
 
 Status FuzzyGeneralize::InitOriginalGraphInfos(const ge::ComputeGraph &graph) {
   if (external_input_nodes_.empty()) {
-    FE_LOGW("[GraphOpt][Prepare][InitOriginalGraphInfos] external_input_nodes_ is null, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][InitOriginalGraphInfos] external_input_nodes_ is null, generalization for graph [%s] failed.",
             graph.GetName().c_str());
     return FAILED;
   }
@@ -746,7 +746,7 @@ Status FuzzyGeneralize::InitOriginalGraphInfos(const ge::ComputeGraph &graph) {
   }
 
   for (const auto &cur_node : graph.GetDirectNode()) {
-    FE_LOGD("[GraphOpt][Prepare][InitOriginalGraphInfos] Graph[%s] Initializing original graph infos, node[%s, %s].",
+    FE_LOGD("[GraphOpt][Prepare][InitOriginalGraphInfos] Graph[%s] Initializing original graph info, node[%s, %s].",
             graph.GetName().c_str(), cur_node->GetName().c_str(), cur_node->GetType().c_str());
     bool node_can_be_generalized = (CheckIsExternalNode(cur_node) &&
                                     !CheckOpConstOrVariableInOriGraph(cur_node->GetOpDesc()));
@@ -772,28 +772,28 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
           graph_name.c_str(), is_single_op_graph_);
 
   if (ge::GraphUtils::CopyComputeGraph(tmp_graph_ptr, new_graph_bak) != ge::GRAPH_SUCCESS) {
-    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] Copy graph by ge failed, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] Failed to copy graph by ge, generalizing graph [%s] failed.",
             graph_name.c_str());
     return FAILED;
   }
 
   // static shape integral graph infer shape for first node generalize
   if (optimize_utility_ == nullptr) {
-    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Generalize][GeneralizeGraph] optimize_utility_ is null; graph [%s] generalization failed.",
             graph_name.c_str());
     return FAILED;
   }
   Status ret = optimize_utility_->InferShape(new_graph_bak);
   if (ret != SUCCESS) {
     FE_LOGW(
-        "[GraphOpt][Generalize][GeneralizeGraph] Graph[%s]: fail to infer static shape by ge failed.",
+        "[GraphOpt][Generalize][GeneralizeGraph] Failed to infer static shape for Graph[%s] by GE.",
         graph_name.c_str());
     return FAILED;
   }
   const std::string &engine_name = ops_kernel_info_store_ptr_->GetFEOpsKernelInfoStoreName();
   OpStoreAdapterPtr op_store_adapter = nullptr;
   if (OpStoreAdapterManager::Instance(engine_name).GetOpStoreAdapter(EN_IMPL_HW_TBE, op_store_adapter) != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GetOpStoreAdapter] Get op_store_adapter failed, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][GetOpStoreAdapter] Failed to get op_store_adapter, causing graph [%s] generalization failure.",
             graph_name.c_str());
     return FAILED;
   }
@@ -802,7 +802,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
   // traversing graph, limit type notarize, get input_nodes/limited_nodes/input_nodes of every node
   ret = GraphPreprocessing(*new_graph_bak, op_store_adapter);
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GraphPreprocessing] preprocessing fail, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][GraphPreprocessing] Preprocessing failed: graph [%s] generalization failed.",
             graph_name.c_str());
     return FAILED;
   }
@@ -833,18 +833,18 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
                                             op_store_adapter, fusion_attr_mgr);
   ret = input_node_generalize.GeneralizeAllInputNodesInGraph();
   if (ret != SUCCESS) {
-    FE_LOGW("[GraphOpt][Prepare][GeneralizeGraph] Generalize input nodes unsuccess, graph[%s] generalize failed.",
+    FE_LOGW("[GraphOpt][Prepare][GeneralizeGraph] Failed to generalize input nodes, graph [%s] generalization failed.",
             graph_name.c_str());
     return FAILED;
   }
-  FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Generalize all inputs nodes in graph[%s] successfully.",
+  FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Successfully generalized all input nodes in graph [%s].",
           graph_bak_name.c_str());
 
   if (!is_range_limited_graph_) {
-    FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Graph[%s]: all nodes is range_unlimited.", graph_bak_name.c_str());
+    FE_LOGD("[GraphOpt][Prepare][GeneralizeGraph] Graph[%s]: all nodes are range_unlimited.", graph_bak_name.c_str());
     if (UpdateDynamicShapeToOriginalGraph(graph) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Graph[%s]: fail to update dynamic shape to original shape.",
+          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Failed to update dynamic shape to original shape for Graph[%s].",
           graph_name.c_str());
       return FAILED;
     }
@@ -853,7 +853,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
     ret = GraphDynamicShapeInfer(op_store_adapter, new_graph_bak, tmp_graph_ptr);
     if (ret != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphDynamicShapeInfer] fail to do dynamic shape infer, graph[%s] generalize failed.",
+          "[GraphOpt][Prepare][GraphDynamicShapeInfer] Failed to perform dynamic shape inference, graph [%s] generalization failed.",
           graph_name.c_str());
       return FAILED;
     }
@@ -868,7 +868,7 @@ Status FuzzyGeneralize::GeneralizeGraph(ge::ComputeGraph &graph) {
 Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const ge::OpDescPtr &opdesc) {
   auto output_desc = external_node->GetOpDesc()->MutableOutputDesc(0);
   const std::string op_name = external_node->GetName();
-  FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] FeedDecentSteps %s.", op_name.c_str());
+  FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] FeedDecentSteps: %s.", op_name.c_str());
 
   std::vector<std::pair<int64_t, int64_t>> shape_range;
   FE_CHECK_NOTNULL(output_desc);
@@ -879,14 +879,14 @@ Status FuzzyGeneralize::CalDecentSteps(const ge::NodePtr &external_node, const g
     ge::GeTensorDescPtr ori_output_desc = opdesc->MutableOutputDesc(0);
     FE_CHECK_NOTNULL_WARNLOG(ori_output_desc);
     int64_t shape_dim = ori_output_desc->GetShape().GetDim(idx);
-    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] Tensor_idx %lu, shape_dim %ld, ori_shape_dim %ld.", idx, shape_dim,
+    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] Tensor_idx: %lu, shape_dim: %ld, ori_shape_dim: %ld.", idx, shape_dim,
             output_desc->GetShape().GetDim(0));
     if (shape_range[idx].second == MAX_RANGE_UPPER) {
       step_temp = static_cast<double>(shape_dim) / static_cast<double>(TOTAL_DECENT_TIMES - 1);
     } else {
       step_temp = static_cast<double>(shape_range[idx].second - shape_dim) / static_cast<double>(TOTAL_DECENT_TIMES);
     }
-    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] idx %zu, step_temp %lf.", idx, step_temp);
+    FE_LOGD("[GraphOpt][Prepare][CalDecentSteps] index: %zu, step_temp: %lf.", idx, step_temp);
     decent_steps_[op_name].emplace_back(step_temp);
   }
 
@@ -901,14 +901,14 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
 
   std::map<std::string, ge::NodePtr>::const_iterator iter_input = original_input_nodes_.find(op_name);
   if (iter_input == original_input_nodes_.end()) {
-    FE_LOGW("Cannot find the node[%s] in original_input_nodes_, generalize failed.", op_name.c_str());
+    FE_LOGW("Cannot find the node [%s] in original_input_nodes_; generalization failed.", op_name.c_str());
     return FAILED;
   }
   const ge::OpDescPtr ori_op_desc = iter_input->second->GetOpDesc();
 
   if (decent_times == 1) {  // The first time to decend shape-range, we need calculate decent-steps.
     if (CalDecentSteps(external_node, ori_op_desc) != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][RangeDecent]Node[%s] CalDecentSteps failed.", op_name.c_str());
+      FE_LOGW("[GraphOpt][Prepare][RangeDecent] Node [%s] failed in CalDecentSteps.", op_name.c_str());
       return FAILED;
     }
   }
@@ -917,7 +917,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
   ge::GeTensorDescPtr output_tensor_desc = op_desc->MutableOutputDesc(0);
   FE_CHECK_NOTNULL(input_tensor_desc);
   input_tensor_desc->GetOriginShapeRange(range);
-  FE_LOGD("[GraphOpt][Prepare][RangeDecent] ori range is %s.", RangeToString(range).c_str());
+  FE_LOGD("[GraphOpt][Prepare][RangeDecent] Original range is %s.", RangeToString(range).c_str());
   for (size_t idx = 0; idx < range.size(); ++idx) {
     int64_t range_high = range[idx].second;
     FE_CHECK_NOTNULL(ori_op_desc->MutableInputDesc(0));
@@ -928,7 +928,7 @@ Status FuzzyGeneralize::RangeDecent(const ge::NodePtr &external_node, uint32_t &
     }
     double step = decent_steps_[op_name][idx];
     range_high = static_cast<int64_t>(ceil(range[idx].second - step));
-    FE_LOGW("[GraphOpt][Prepare][RangeDecent] get idx %zu, step:%lf, %ld.", idx, step, range_high);
+    FE_LOGW("[GraphOpt][Prepare][RangeDecent] Get index %zu, step: %lf, %ld.", idx, step, range_high);
     if (range_high <= dim_num) {
       range_high = dim_num + 1;
     }
@@ -963,32 +963,32 @@ bool FuzzyGeneralize::CheckIsExternalNode(const ge::NodePtr &node) const {
 Status FuzzyGeneralize::FeedInputsRootSet(const ge::NodePtr &node_ptr, const NodeGeneralInfoPtr &node_info_ptr) const {
   for (const ge::InDataAnchorPtr &input_data_anchor : node_ptr->GetAllInDataAnchors()) {
     if (input_data_anchor == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] input_data_anchor of node[%s] is nullptr.",
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] The input_data_anchor of node[%s] is nullptr.",
               node_ptr->GetName().c_str());
       continue;
     }
     ge::OutDataAnchorPtr peer_node_out_anchor = input_data_anchor->GetPeerOutAnchor();
     if (peer_node_out_anchor == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] peer_node_out_anchor of node[%s] is nullptr.",
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] The peer_node_out_anchor of node [%s] is nullptr.",
               node_ptr->GetName().c_str());
       continue;
     }
 
     ge::NodePtr peer_node = peer_node_out_anchor->GetOwnerNode();
     if (peer_node == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] peer out node of node[%s] is nullptr.",
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Peer output node of node[%s] is nullptr.",
               node_ptr->GetName().c_str());
       continue;
     }
     auto iter = node_info_map_.find(peer_node);
     if (iter == node_info_map_.end()) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Have not find node[%s] in node_info_map.",
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Could not find node [%s] in node_info_map.",
               peer_node->GetName().c_str());
       continue;
     }
     NodeGeneralInfoPtr peer_node_info = iter->second;
     if (peer_node_info == nullptr) {
-      FE_LOGW("[GraphOpt][Prepare][FeedInputsRootSet] GeneralInfo of node[%s] is nullptr.",
+      FE_LOGW("[GraphOpt][Prepare][FeedInputsRootSet] The GeneralInfo of node[%s] is a nullptr.",
               peer_node->GetName().c_str());
       return FAILED;
     }
@@ -998,13 +998,13 @@ Status FuzzyGeneralize::FeedInputsRootSet(const ge::NodePtr &node_ptr, const Nod
     }
 
     if (node_ptr->GetOpDesc() == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Opdesc of node[%s] is nullptr.", peer_node->GetName().c_str());
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] The opdesc of node [%s] is a nullptr.", peer_node->GetName().c_str());
       continue;
     }
 
     ge::GeTensorDescPtr cur_input = node_ptr->GetOpDesc()->MutableInputDesc(input_data_anchor->GetIdx());
     if (cur_input == nullptr) {
-      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Null pointer! node[%s].", peer_node->GetName().c_str());
+      FE_LOGD("[GraphOpt][Prepare][FeedInputsRootSet] Null pointer encountered! Node: [%s].", peer_node->GetName().c_str());
       continue;
     }
     node_info_ptr->inputs_root_map.insert(std::make_pair(cur_input, peer_node_info->disjoint_root_set));
@@ -1019,7 +1019,7 @@ Status FuzzyGeneralize::GetCurNodeInfo(const ge::NodePtr &node,
   CheckIsSubGraphNode(node, node_info_ptr);
   Status ret = op_store_adapter->FeedNodeGeneralInfoFromOpStore(node, node_info_ptr);
   if (ret != SUCCESS) {
-    FE_LOGD("[GraphOpt][Prepare][GetCurNodeInfo] Node[%s]: feed general info by opstore unsuccess.",
+    FE_LOGD("[GraphOpt][Prepare][GetCurNodeInfo] Node[%s]: failed to feed general info by opstore.",
             node->GetName().c_str());
     return FAILED;
   }
@@ -1050,7 +1050,7 @@ Status FuzzyGeneralize::GraphPreprocessing(const ge::ComputeGraph &graph,
   node_info_map_.clear();
   external_input_nodes_.clear();
   limited_range_nodes_.clear();
-  FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Begin to pre-processing graph[%s].", graph.GetName().c_str());
+  FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Begin pre-processing graph [%s].", graph.GetName().c_str());
   for (auto &node_ptr : graph.GetAllNodes()) {
     NodeGeneralInfo node_info;
     NodeGeneralInfoPtr node_info_ptr = nullptr;
@@ -1072,21 +1072,21 @@ Status FuzzyGeneralize::GraphPreprocessing(const ge::ComputeGraph &graph,
 
     if (GetCurNodeInfo(node_ptr, op_store_adapter, node_info_ptr) != SUCCESS) {
       FE_LOGW(
-          "[GraphOpt][Prepare][GraphPreprocessing] Graph[%s]: fail to get current node[%s] info.",
-          graph.GetName().c_str(), node_ptr->GetName().c_str());
+          "[GraphOpt][Prepare][GraphPreprocessing] Failed to get current node [%s] info for graph [%s].",
+          node_ptr->GetName().c_str(), graph.GetName().c_str());
       return FAILED;
     }
 
     if (node_info_ptr->is_found_in_opstore && !node_info_ptr->is_support_dynamic_shape) {
       is_need_generalize_graph_ = false;
-      FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Graph[%s] no need to be generalized.", graph.GetName().c_str());
+      FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Graph[%s] does not need to be generalized.", graph.GetName().c_str());
       return SUCCESS;
     }
 
     FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Get current node[%s] info successfully.",
             node_ptr->GetName().c_str());
     if (GetRangeLimitValue(op_store_adapter, node_info_ptr, node_ptr) != SUCCESS) {
-      FE_LOGW("[GraphOpt][Prepare][GraphPreprocessing] Get range_limit value failed, node[%s].",
+      FE_LOGW("[GraphOpt][Prepare][GraphPreprocessing] Failed to get range_limit value, node[%s].",
               node_ptr->GetName().c_str());
       return FAILED;
     }
@@ -1095,7 +1095,7 @@ Status FuzzyGeneralize::GraphPreprocessing(const ge::ComputeGraph &graph,
             node_ptr->GetName().c_str());
     if (!is_range_limited_graph_ && node_info_ptr->is_limited_range) {
       is_range_limited_graph_ = true;
-      FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Graph[%s] is range-limited graph.",
+      FE_LOGD("[GraphOpt][Prepare][GraphPreprocessing] Graph [%s] is a range-limited graph.",
               graph.GetName().c_str());
     }
   }

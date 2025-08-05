@@ -15,7 +15,7 @@ bool NodeOptimizeCheckerBase::IsDimC(const ge::NodePtr &node_ptr, const string &
   // 1. get the dim attribute
   int dim_attr_value = 0;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, dim_attr, dim_attr_value)) {
-    FE_LOGD("Node[%s]: can't get the attribute concat_dim, check unsuccess.", node_name.c_str());
+    FE_LOGD("Node[%s]: Unable to retrieve the concat_dim attribute. Check unsuccessful.", node_name.c_str());
     return false;
   }
   ge::OpDesc::Vistor<ge::GeTensorDesc> all_tensor_desc =
@@ -37,7 +37,7 @@ bool NodeOptimizeCheckerBase::IsDimC(const ge::NodePtr &node_ptr, const string &
       dim_attr_value += dim_num;
     }
     if (pos != dim_attr_value) {
-      FE_LOGD("Node[%s]: the dim_c position of the input [%d] is not equal to concat_dim, check unsuccess.",
+      FE_LOGD("Node[%s]: the dim_c position of the input [%d] does not match concat_dim, check unsuccessful.",
           node_name.c_str(), i);
       return false;
     }
@@ -49,13 +49,13 @@ Status NodeOptimizeCheckerBase::GetDimC(const ge::GeTensorDesc &tensor_desc, int
   int pos = 0;
   Status status = GetPosOfDimC(tensor_desc, pos);
   if (status != SUCCESS) {
-    FE_LOGD("Get the position of dim C not success.");
+    FE_LOGD("Unable to get the position of dim C.");
     return FAILED;
   }
   ge::GeShape shape = tensor_desc.GetOriginShape();
   int dim_num = shape.GetDimNum();
   if (pos + 1 > dim_num) {
-    FE_LOGD("The position + 1 > dim_num, the position [%d], the dim_num [%d].", pos, dim_num);
+    FE_LOGD("The position + 1 exceeds dim_num. The position is [%d] and dim_num is [%d].", pos, dim_num);
     return FAILED;
   }
   dim_c = shape.GetDim(pos);
@@ -92,7 +92,7 @@ bool NodeOptimizeCheckerBase::IsDimCOfInputAligned(const ge::GeTensorDesc &tenso
   } else if (origin_data_type == ge::DT_INT4) {
     return dim_c % 64 == 0;
   }
-  FE_LOGD("Unsupported origin_data_type is [%d].", origin_data_type);
+  FE_LOGD("Unsupported origin_data_type: [%d].", origin_data_type);
   return false;
 }
 

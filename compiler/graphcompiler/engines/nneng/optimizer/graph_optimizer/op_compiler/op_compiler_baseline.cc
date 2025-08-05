@@ -48,7 +48,7 @@ Status OpCompilerBaseline::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_
    * Because their format or data type maybe changed. */
   bool need_re_precompile_graph = false;
   (void)ge::AttrUtils::GetBool(graph, NEED_RE_PRECOMPILE, need_re_precompile_graph);
-  FE_LOGI("Graph %s need to re_precompile flag is %u.", graph.GetName().c_str(), need_re_precompile_graph);
+  FE_LOGI("Graph %s re-precompile flag is %u.", graph.GetName().c_str(), need_re_precompile_graph);
   if (need_re_precompile_graph) {
     Status res = PreCompileOp(graph);
     if (res != SUCCESS) {
@@ -56,7 +56,7 @@ Status OpCompilerBaseline::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_
     }
   }
 
-  FE_LOGD("PreCompileProcess thread op graph %s. Ffts sgt flag is %u.", graph.GetName().c_str(), sgt_flag);
+  FE_LOGD("PreCompileProcess thread op on graph %s. FFTS SGT flag is %u.", graph.GetName().c_str(), sgt_flag);
   Status ret = PreCompileThreadOp(graph, sgt_flag);
   if (ret != SUCCESS) {
     return ret;
@@ -66,7 +66,7 @@ Status OpCompilerBaseline::PreCompileProcess(ge::ComputeGraph& graph, bool &sgt_
 }
 
 Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
-  FE_LOGD("Run compile process graph %s for baseline.", graph.GetName().c_str());
+  FE_LOGD("Running compile process graph %s for baseline.", graph.GetName().c_str());
   bool sgt_flag = false;
   Status ret = PreCompileProcess(graph, sgt_flag);
   if (ret != SUCCESS) {
@@ -85,8 +85,8 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
     return SUCCESS;
   }
 
-  FE_LOGD("Compile op to ensure the whole graph successfully compiled.");
-  FE_LOGD("Graph %s nodes_be_compiled total size is [%zu]", graph.GetName().c_str(), nodes_be_compiled.size());
+  FE_LOGD("Compile op to ensure the entire graph is successfully compiled.");
+  FE_LOGD("Graph %s: nodes_be_compiled total size is [%zu]", graph.GetName().c_str(), nodes_be_compiled.size());
   ret = CompileOpOnly(compile_info);
   if (ret != SUCCESS) {
     return ret;
@@ -107,7 +107,7 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
   // pre compile op which l1fusion or l2fusion changed
   compile_info.compile_strategy = CompileStrategy::COMPILE_STRATEGY_OP_SPEC;
   if (buffer_ret != LxFusionOptimizeResult::NO_FUSION_STRATEGY) {
-    FE_LOGI("Lx-fusion change the graph and we need re-precompile graph.");
+    FE_LOGI("Lx-fusion changed the graph, and we need to re-precompile the graph.");
     ret = ReCompileOpAfterLxFusion(graph, compile_info, buffer_ret);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR("[SubGraphOpt][Compile][RunCmplProc] Failed to re-compile op after lx fusion for graph [%s]",
@@ -120,7 +120,7 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
       return ret;
     }
     /* using the first compiling result only because no new nodes are created. */
-    FE_LOGI("Lx-Fusion does not change the graph. We just use old compile result.");
+    FE_LOGI("Lx-Fusion does not alter the graph; we simply use the old compile result.");
     ret = ParseJsonAndCompressOp(graph, compile_info.compile_ret_map, nodes_be_compiled);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR("[SubGraphOpt][Compile][Baseline] Failed to parse json or compress op for graph[%s].",
@@ -134,7 +134,7 @@ Status OpCompilerBaseline::RunCompileProcess(ge::ComputeGraph &graph) {
                     graph.GetName().c_str());
     return ret;
   }
-  FE_LOGI("Successfully compile op in Baseline mode graph %s.", graph.GetName().c_str());
+  FE_LOGI("Successfully compiled op in Baseline mode for graph %s.", graph.GetName().c_str());
   return SUCCESS;
 }
 }  // namespace fe

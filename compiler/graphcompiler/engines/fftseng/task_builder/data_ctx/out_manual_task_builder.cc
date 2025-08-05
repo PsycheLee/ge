@@ -24,7 +24,7 @@ Status OutTaskBuilder::UptSuccListOfRelatedNode(const ge::NodePtr &node, const s
   /* If original context size is 9 and after generate this out data context,
    * the total size is 10. So the context id of this out data context is 10 - 1 = 9; */
   data_ctx_id = ffts_plus_task_def->ffts_plus_ctx_size() - 1;
-  FFTS_LOGD("Data context id is %d.", data_ctx_id);
+  FFTS_LOGD("Data context ID is %d.", data_ctx_id);
   vector<uint32_t> target_ctx_ids;
   if (operation_ == CACHE_OPERATION::WRITE_BACK) {
     auto op = node->GetOpDesc();
@@ -62,7 +62,7 @@ Status OutTaskBuilder::GetSuccessorContextIdSpecial(uint32_t out_anchor_index, c
     (void)ge::AttrUtils::GetBool(peer_in_node->GetOpDesc(), ge::ATTR_NAME_NOPADDING_CONTINUOUS_INPUT,
                                  no_padding_continuous_input_flag);
     if (no_padding_continuous_input_flag) {
-      FFTS_LOGD("Node %s's output %u is mem continuous op", node->GetName().c_str(), out_anchor_index);
+      FFTS_LOGD("Node %s's output %u is memory-continuous operation", node->GetName().c_str(), out_anchor_index);
       for (auto &py_in_anchor : peer_in_node->GetAllInDataAnchors()) {
         FFTS_CHECK_NOTNULL(py_in_anchor);
         auto src_out_anchor = py_in_anchor->GetPeerOutAnchor();
@@ -85,7 +85,7 @@ Status OutTaskBuilder::GetPeerInputContextId(const ge::NodePtr &node, const ge::
                                              vector<uint32_t> &peer_in_context_id) {
   uint32_t ctx_id_tmp = 0;
   if (IsPhonyOp(peer_in_node->GetOpDesc())) {
-    FFTS_LOGD("Peer input op of %s is PhonyConcat %s.", node->GetName().c_str(), peer_in_node->GetName().c_str());
+    FFTS_LOGD("Peer input operation for %s is PhonyConcat %s.", node->GetName().c_str(), peer_in_node->GetName().c_str());
     // special process for concat(no task)->phonyConnnat->mish->transdata
     //                     concat(no task) - /              \ - transdata
     auto peer_nodes = peer_in_node->GetOutDataNodes();
@@ -102,34 +102,34 @@ Status OutTaskBuilder::GetPeerInputContextId(const ge::NodePtr &node, const ge::
     for (const auto &peer_node_of_pc : peer_nodes) {
       auto peer_op_of_pc = peer_node_of_pc->GetOpDesc();
       if (!ge::AttrUtils::GetInt(peer_op_of_pc, kContextId, ctx_id_tmp)) {
-        FFTS_LOGI("PhonyConcat %s peer op %s needs successor list but it do not have a context id.",
+        FFTS_LOGI("PhonyConcat %s peer op %s requires a successor list but does not have a context ID.",
                   peer_in_node->GetName().c_str(), peer_op_of_pc->GetName().c_str());
         if (has_two_layer_phony_op) {
           for (const auto &peer_peer_node_of_pc : peer_node_of_pc->GetOutDataNodes()) {
             auto peer_peer_op_of_pc = peer_peer_node_of_pc->GetOpDesc();
             if (!ge::AttrUtils::GetInt(peer_peer_op_of_pc, kContextId, ctx_id_tmp)) {
-              FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs successor list but it do not "
+              FFTS_LOGI("The 2nd layer PhonyConcat %s peer op %s needs a successor list but does not "
                         "have a context id.", peer_op_of_pc->GetName().c_str(), peer_peer_op_of_pc->GetName().c_str());
               continue;
             }
-            FFTS_LOGD("Peer input op for the 2nd layer PhonyConcat is %s, context id is %u.",
+            FFTS_LOGD("Peer input op for the 2nd layer PhonyConcat is %s; context ID is %u.",
                       peer_peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
             peer_in_context_id.emplace_back(ctx_id_tmp);
           }
         }
         continue;
       }
-      FFTS_LOGD("Peer input op for PhonyConcat is %s, context id is %u.",
+      FFTS_LOGD("Peer input op for PhonyConcat is '%s', with context ID %u.",
                 peer_op_of_pc->GetName().c_str(), ctx_id_tmp);
       peer_in_context_id.emplace_back(ctx_id_tmp);
     }
   } else {
     if (!ge::AttrUtils::GetInt(peer_in_node->GetOpDesc(), kContextId, ctx_id_tmp)) {
-      FFTS_LOGI("Node %s needs successor list but it has a successor %s which do not have a context id.",
+      FFTS_LOGI("Node %s needs a successor list but its current successor %s does not have a context ID.",
                 node->GetName().c_str(), peer_in_node->GetName().c_str());
       return NOT_CHANGED;
     }
-    FFTS_LOGD("Peer input op of %s is %s, context id is %u.",
+    FFTS_LOGD("Peer input operation for %s is %s, with context ID %u.",
               node->GetName().c_str(), peer_in_node->GetName().c_str(), ctx_id_tmp);
     peer_in_context_id.emplace_back(ctx_id_tmp);
   }
@@ -141,7 +141,7 @@ Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge
   auto anchors = node->GetAllOutDataAnchors();
   auto output_size = anchors.size();
   if (out_anchor_index >= output_size) {
-    REPORT_FFTS_ERROR("[GenTask][DataTskBuilder][GetSuccList]Output anchor index %u >= output size %zu of %s.",
+    REPORT_FFTS_ERROR("[GenTask][DataTskBuilder][GetSuccList] Output anchor index %u is greater than or equal to the output size %zu for %s.",
                       out_anchor_index, output_size, node->GetName().c_str());
     return FAILED;
   }
@@ -162,7 +162,7 @@ Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge
     if (ret == NOT_CHANGED) {
       continue;
     } else if (ret != SUCCESS) {
-      FFTS_LOGW("Fail to get peer input %s context id.", peer_op->GetNamePtr());
+      FFTS_LOGW("Failed to get peer input with context ID: %s.", peer_op->GetNamePtr());
       return FAILED;
     }
 
@@ -179,7 +179,7 @@ Status OutTaskBuilder::GetSuccessorContextId(uint32_t out_anchor_index, const ge
 bool OutTaskBuilder::CheckManualDataAttr(const ge::OpDescPtr &op_desc, vector<int64_t> &output_addrs) {
   uint32_t context_id = 0;
   if (!ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] Cannot get context id for this node.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] Unable to obtain context ID for this node.",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return false;
   }
@@ -224,13 +224,13 @@ Status OutTaskBuilder::FillManualDataCtx(size_t out_anchor_index, const ge::Node
     data_ctx_def->set_cnt(size);
     data_ctx_def->set_orig_consumer_counter(size);
     data_ctx_def->set_run_consumer_counter(size);
-    FFTS_LOGD("Fill invalidate for node %s, consumer count is %u.", node->GetName().c_str(), cons_cnt);
+    FFTS_LOGD("Fill invalidate for node %s, with consumer count of %u.", node->GetName().c_str(), cons_cnt);
   }
   int32_t data_ctx_id = -1;
   UptSuccListOfRelatedNode(node, succ_list, data_ctx_id, ffts_plus_task_def);
 
   if (out_anchor_index >= output_addrs.size()) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s]out anchor %zu is >= the size of output_addrs %zu.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] out anchor %zu is greater than or equal to the size of output_addrs %zu.",
                       node->GetName().c_str(), node->GetType().c_str(), out_anchor_index, output_addrs.size());
     return FAILED;
   }
@@ -241,12 +241,12 @@ Status OutTaskBuilder::FillManualDataCtx(size_t out_anchor_index, const ge::Node
 
   if (operation_ == CACHE_OPERATION::INVALIDATE &&
       GenInvalidSuccListWithMemReuse(node, out_anchor_index, ffts_plus_task_def, data_ctx_id, 0) != SUCCESS) {
-    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] GenInvalidSuccList fail, data_ctx_id: %d.",
+    REPORT_FFTS_ERROR("[GenTsk][DataTsk][FillCtxt][node %s, type %s] GenInvalidSuccList failed, data_ctx_id: %d.",
                       node->GetName().c_str(), node->GetType().c_str(), data_ctx_id);
     return FAILED;
   }
   FillManualThreadingParam(param, data_ctx_def);
-  FFTS_LOGI("Finish generate %d context for node %s.", static_cast<int>(operation_), node->GetName().c_str());
+  FFTS_LOGI("Finished generating %d contexts for node %s.", static_cast<int>(operation_), node->GetName().c_str());
   return SUCCESS;
 }
 
@@ -255,7 +255,7 @@ Status OutTaskBuilder::UpdateInvalidCtxWithMemReuse(const ge::NodePtr &node, int
                                                     domi::FftsPlusTaskDef *ffts_plus_task_def) {
   (void)window_id;
   ge::NodePtr phony_op = nullptr;
-  FFTS_LOGD("[GenTsk][DataTsk][UpdateInvalidCtxWithMemReuse][node %s, type %s] UpdateInvalidCtxWithMemReuse enter.",
+  FFTS_LOGD("[GenTsk][DataTsk][UpdateInvalidCtxWithMemReuse] [node %s, type %s] Entering UpdateInvalidCtxWithMemReuse.",
             node->GetName().c_str(), node->GetType().c_str());
 
   for (auto &out_node : node->GetOutDataNodes()) {

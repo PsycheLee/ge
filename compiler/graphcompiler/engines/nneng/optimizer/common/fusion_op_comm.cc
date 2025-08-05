@@ -73,7 +73,7 @@ inline void SetGroupId(const ge::OpDescPtr &fus_opdef, const uint32_t &parallel_
 
 inline void GetGroupId(const ge::NodePtr &node, uint32_t &parallel_group_id) {
   if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_PARALLEL_GROUP_ID, parallel_group_id)) {
-    FE_LOGD("Node[%s, %s] has _parallel_group_id is %u.", node->GetName().c_str(),
+    FE_LOGD("Node[%s, %s] has _parallel_group_id which is %u.", node->GetName().c_str(),
         node->GetType().c_str(), parallel_group_id);
   } else {
     FE_LOGD("Node[%s, %s] without parallel_group_id attr.", node->GetName().c_str(),
@@ -98,7 +98,7 @@ void DfsFindSingleOpOuterInput(const ge::InDataAnchorPtr &anchor, const std::set
   ge::NodePtr src_node = peer_anchor->GetOwnerNode();
   uint32_t src_idx = peer_anchor->GetIdx();
   if (fus_node_set.count(src_node) == 0) {
-    FE_LOGD("Finded outer input node[%s].", src_node->GetName().c_str());
+    FE_LOGD("Found outer input node [%s].", src_node->GetName().c_str());
     ge::ConstGeTensorDescPtr src_tenor_ptr = node->GetOpDesc()->GetInputDescPtr(anchor->GetIdx());
     inplace_tensor.push_back(src_tenor_ptr);
     output_place.push_back(inplace_tensor);
@@ -133,7 +133,7 @@ void DfsFindOuterInput(const int64_t &indx, const ge::NodePtr &node, const std::
   uint32_t src_idx = peer_out_anchor->GetIdx();
   // First Finded the outer input
   if (fus_node_set.count(src_node) == 0) {
-    FE_LOGD("Find outer input node[%s].", src_node->GetName().c_str());
+    FE_LOGD("Found outer input node [%s].", src_node->GetName().c_str());
     ge::ConstGeTensorDescPtr src_tenor_ptr = node->GetOpDesc()->GetInputDescPtr(indx);
     inplace_tensor.push_back(src_tenor_ptr);
     output_place.push_back(inplace_tensor);
@@ -153,7 +153,7 @@ void DfsFindOuterInput(const int64_t &indx, const ge::NodePtr &node, const std::
       auto inAnchor = src_node->GetInDataAnchor(indx_list[1]);
       // anchor
       if (inAnchor == nullptr) {
-        FE_LOGW("Node[%s] is inAnchor is nullptr, input indx[%lld] is invalid.", src_node->GetNamePtr(), indx_list[1]);
+        FE_LOGW("Node[%s] inAnchor is nullptr, input indx[%lld] is invalid.", src_node->GetNamePtr(), indx_list[1]);
         continue;
       }
       DfsFindSingleOpOuterInput(inAnchor, fus_node_set, src_node, inplace_tensor, output_place);
@@ -260,7 +260,7 @@ inline void SetNewStrVecAttrToFusionOp(const vector<ge::NodePtr> &fus_nodelist, 
     }
   }
   (void)ge::AttrUtils::SetListStr(fus_opdef, attr_name, str_vec_val);
-  FE_LOGD("Set fusion op %s attr %s vector size %zu.", fus_opdef->GetName().c_str(),
+  FE_LOGD("Set fusion op %s attr %s with vector size %zu.", fus_opdef->GetName().c_str(),
           attr_name.c_str(), str_vec_val.size());
 }
 
@@ -627,7 +627,7 @@ Status SetNormalFusionOpAttr(const vector<ge::NodePtr> &fus_nodelist, ge::OpDesc
   SetStrAttrToFusionOp(fus_nodelist, fus_opdef, ATTR_NAME_KERNEL_LIST_FIRST_NAME);
   std::string core_type;
   (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  FE_LOGD("Fused node:%s, core type:%s", fus_opdef->GetName().c_str(), core_type.c_str());
+  FE_LOGD("Fused node: %s, core type: %s", fus_opdef->GetName().c_str(), core_type.c_str());
   if ((core_type == "MIX")) {
     SetInt64AttrToFusionOp(fus_nodelist, fus_opdef, kTaskRadio);
   }
@@ -693,10 +693,10 @@ ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, co
 
   ge::NodePtr first_node = fus_nodelist[0];
   FE_CHECK(first_node == nullptr,
-           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
+           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp returned nullptr pointer."), return nullptr);
   ge::OpDescPtr fus_opdef = std::shared_ptr<OpDesc>(new (std::nothrow) OpDesc());
   FE_CHECK(fus_opdef == nullptr,
-           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp nullptr Pointer."), return nullptr);
+           REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] CreateFusionOp returned nullptr pointer."), return nullptr);
 
   std::string fusion_node_name;
   fusion_node_name.clear();
@@ -725,7 +725,7 @@ ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, co
     bool set_failed = (GraphPassUtil::StoreAndUpdataOriginFusionPassName(fus_opdef, fus_nodelist, pass_name) !=
         SUCCESS) || (!ge::AttrUtils::SetStr(fus_opdef, kPassNameUbAttr, pass_name));
     if (set_failed) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s, optype[%s]]: fail to set the attribute %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s, optype[%s]]: Failed to set the attribute %s.",
                       first_op_desc->GetName().c_str(), first_op_desc->GetType().c_str(), kPassNameUbAttr.c_str());
       return nullptr;
     }
@@ -735,7 +735,7 @@ ge::OpDescPtr FusionOpComm::CreateFusionOp(vector<ge::NodePtr> &fus_nodelist, co
   string session_graph_id;
   if (ge::AttrUtils::GetStr(first_op_desc, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
     if (!ge::AttrUtils::SetStr(fus_opdef, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: fail to set the attribute %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][PostProcess][CrtFusOp] Op[%s]: Failed to set the attribute %s.",
                       fusion_node_name.c_str(), ge::ATTR_NAME_SESSION_GRAPH_ID.c_str());
       return nullptr;
     }
@@ -939,7 +939,7 @@ ge::OpDescPtr FusionOpComm::SetMultiKernelTBEFusionOp(const vector<ge::NodePtr> 
   if (!list_buffer_vec.empty()) {
     fus_opdef->SetExtAttr(ge::OP_EXTATTR_NAME_THREAD_TBE_KERNEL, list_buffer_vec);
   } else {
-    FE_LOGW("list buffer vector of op %s is empty.", fus_opdef->GetName().c_str());
+    FE_LOGW("List buffer vector of op %s is empty.", fus_opdef->GetName().c_str());
   }
 
   (void)ge::AttrUtils::SetListStr(fus_opdef, ge::ATTR_NAME_THREAD_TBE_KERNEL_NAME, kernel_name_vec);
@@ -1021,7 +1021,7 @@ ge::OpDescPtr FusionOpComm::SetTBEFusionOp(const vector<ge::NodePtr> &fus_nodeli
   SetGroupIdToFusionOp(fus_nodelist, fus_opdef, engine_name);
   std::string core_type;
   (void)ge::AttrUtils::GetStr(fus_opdef, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, core_type);
-  FE_LOGD("Fused node:%s, core type:%s.", fus_opdef->GetName().c_str(), core_type.c_str());
+  FE_LOGD("Fused node: %s, core type: %s.", fus_opdef->GetName().c_str(), core_type.c_str());
   if (!fus_opdef->HasAttr(ge::ATTR_NAME_OM_BINARY_PATH)) {
     Status ret = FAILED;
     if ((core_type == "MIX_AIC") || (core_type == "MIX_AIV")) {
@@ -1138,15 +1138,15 @@ void FusionOpComm::SetOriginalNodesOpDescToFusionOp(const vector<ge::NodePtr> &f
       try {
         google::protobuf::TextFormat::PrintToString(op_def_proto, &op_def_str);
       } catch (const std::exception &e) {
-        FE_LOGW("Fail to PrintToString. Message is %s", e.what());
+        FE_LOGW("Failed to PrintToString. Message is %s", e.what());
       }
       original_nodes.push_back(op_def_str);
     } else {
-      FE_LOGW("Serialize node[name:%s] not success.", node->GetName().c_str());
+      FE_LOGW("Serialize node[name:%s] not successfully.", node->GetName().c_str());
     }
   }
   if (!ge::AttrUtils::SetListStr(fus_opdef, ORIGINAL_NODES, original_nodes)) {
-    FE_LOGW("Set original_nodes not success to node [%s].", fus_opdef->GetName().c_str());
+    FE_LOGW("Set original_nodes not successfully to node [%s].", fus_opdef->GetName().c_str());
   }
 }
 
@@ -1182,18 +1182,18 @@ void FusionOpComm::RecordOriginalNames(std::vector<ge::NodePtr> original_nodes, 
   }
 
   if (!ge::AttrUtils::SetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names)) {
-    FE_LOGW("Set ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES fail.");
+    FE_LOGW("Failed to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES.");
     return;
   }
   if (!ge::AttrUtils::SetListStr(op_desc, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, original_types)) {
-    FE_LOGW("Set ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES fail.");
+    FE_LOGW("Failed to set ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES.");
     return;
   }
 }
 
 Status FusionOpComm::AddTvmNode(ge::OpDescPtr op_desc) {
   if (!ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))) {
-    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][AddTvmNode] Op[%s]: failed to set the attribute %s.",
+    REPORT_FE_ERROR("[SubGraphOpt][PostProcess][AddTvmNode] Op[%s]: Failed to set the attribute %s.",
                     op_desc->GetName().c_str(), ge::ATTR_NAME_IMPLY_TYPE.c_str());
     return FAILED;
   }

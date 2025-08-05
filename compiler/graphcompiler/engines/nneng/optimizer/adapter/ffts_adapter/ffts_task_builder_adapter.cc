@@ -67,7 +67,7 @@ Status FftsTaskBuilderAdapter::ThreadInitInput(vector<vector<vector<ffts::DimRan
       continue;
     }
     if (ge::TensorUtils::GetSize(*tensor_desc_ptr, tensor_size) != SUCCESS) {
-        FE_LOGD("Task Builder get size unsuccess.");
+        FE_LOGD("Task Builder get size unsuccessful.");
         return FAILED;
     }
     input_tensor_sizes_.push_back(tensor_size);
@@ -132,7 +132,7 @@ Status FftsTaskBuilderAdapter::ThreadInitOutput(vector<vector<vector<ffts::DimRa
     int64_t tensor_size;
     ge::GeTensorDescPtr tensor_desc_ptr = node_.GetOpDesc()->MutableOutputDesc(anchor->GetIdx());
     if (ge::TensorUtils::GetSize(*tensor_desc_ptr, tensor_size) != SUCCESS) {
-        FE_LOGE("Task Builder get size fail.");
+        FE_LOGE("Task Builder get size failed.");
         return FAILED;
     }
     output_tensor_sizes_.push_back(tensor_size);

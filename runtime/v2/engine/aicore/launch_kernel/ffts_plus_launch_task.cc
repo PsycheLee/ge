@@ -88,7 +88,7 @@ ge::graphStatus LaunchFFTSPlusTaskNoCopy(KernelContext *context) {
   FE_ASSERT_NOTNULL(ori_desc_buf);
   DumpFftsPlusTask(ori_desc_buf, host_task_info->rt_task_info.descBufLen);
   host_task_info->rt_task_info.descBuf = &dev_task_info->args[buf_offset];
-  GELOGD("Desc buff base:%lx offset:%zu, desc_buf_len:%zu.", host_task_info->rt_task_info.descBuf, buf_offset,
+  GELOGD("Desc buff base: %lx offset: %zu, desc_buf_len: %zu.", host_task_info->rt_task_info.descBuf, buf_offset,
          host_task_info->rt_task_info.descBufLen);
   host_task_info->rt_task_info.descAddrType = RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_DEVICE;
   // need set descBufAddrType with 1 to tell rts not h2d desc buf
@@ -96,7 +96,7 @@ ge::graphStatus LaunchFFTSPlusTaskNoCopy(KernelContext *context) {
     RT_KERNEL_DEFAULT : RT_KERNEL_FFTSPLUS_DYNAMIC_SHAPE_DUMPFLAG);
   GE_ASSERT_EQ(ge::rtFftsPlusTaskLaunchWithFlag(&host_task_info->rt_task_info, stream, dump_flag), RT_ERROR_NONE);
   host_task_info->rt_task_info.descBuf = ori_desc_buf;
-  GELOGD("Update descbuf to origin:%lx.", ori_desc_buf);
+  GELOGD("Update descbuf to origin: %lx.", ori_desc_buf);
   return DfxPrintProc(context, stream);
 }
 REGISTER_KERNEL(LaunchFFTSPlusTaskNoCopy).RunFunc(LaunchFFTSPlusTaskNoCopy);

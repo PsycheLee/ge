@@ -338,7 +338,7 @@ void to_json(nlohmann::json& json_value, const OpCalcInfo& op_calc_info) {
 
 Status GetL1InfoFromJson(ge::OpDescPtr op_desc_ptr) {
   if (op_desc_ptr == nullptr) {
-    FE_LOGW("The operator description of node is null.");
+    FE_LOGW("The operators description for the node is null.");
     return FAILED;
   }
   // get l1 info
@@ -361,7 +361,7 @@ Status GetL1InfoFromJson(ge::OpDescPtr op_desc_ptr) {
         (void)op_desc_ptr->SetExtAttr(L1_FUSION_EXTEND_CONTENT, l1_info_ptr);
       }
     } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return FAILED;
     }
   }
@@ -370,7 +370,7 @@ Status GetL1InfoFromJson(ge::OpDescPtr op_desc_ptr) {
 
 Status GetL2InfoFromJson(ge::OpDescPtr op_desc_ptr) {
   if (op_desc_ptr == nullptr) {
-    FE_LOGW("The operator description of node is null.");
+    FE_LOGW("The operators description for the node is null.");
     return FAILED;
   }
   // get l2 info
@@ -393,7 +393,7 @@ Status GetL2InfoFromJson(ge::OpDescPtr op_desc_ptr) {
         (void)op_desc_ptr->SetExtAttr(L2_FUSION_EXTEND_CONTENT, l2_info_ptr);
       }
     } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return FAILED;
     }
   }
@@ -402,7 +402,7 @@ Status GetL2InfoFromJson(ge::OpDescPtr op_desc_ptr) {
 
 Status GetTaskL2FusionInfoFromJson(ge::OpDescPtr op_desc_ptr) {
   if (op_desc_ptr == nullptr) {
-    FE_LOGW("The operator description of node is null.");
+    FE_LOGW("The operators description for the node is null.");
     return FAILED;
   }
   // get l2 fusion task info
@@ -425,7 +425,7 @@ Status GetTaskL2FusionInfoFromJson(ge::OpDescPtr op_desc_ptr) {
         (void)op_desc_ptr->SetExtAttr(TASK_L2_FUSION_INFO_EXTEND_CONTENT, task_l2_fusion_info_ptr);
       }
     } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return FAILED;
     }
   }
@@ -440,7 +440,7 @@ Status ReadGraphInfoFromJson(ge::ComputeGraph& graph) {
     }
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     if (op_desc_ptr == nullptr) {
-      FE_LOGW("The operator description of node is null.");
+      FE_LOGW("The operators description for the node is null.");
       continue;
     }
 
@@ -453,7 +453,7 @@ Status ReadGraphInfoFromJson(ge::ComputeGraph& graph) {
     if (GetL2InfoFromJson(op_desc_ptr) != SUCCESS) {
       FE_LOGW("Failed to get l2 info.");
     } else {
-      FE_LOGD("Get l2 info of op[%s] successfully.", node->GetName().c_str());
+      FE_LOGD("Successfully obtained l2 info for op[%s].", node->GetName().c_str());
     }
 
     if (GetTaskL2FusionInfoFromJson(op_desc_ptr) != SUCCESS) {
@@ -473,7 +473,7 @@ Status WriteGraphInfoToJson(ge::ComputeGraph& graph) {
     }
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     if (op_desc_ptr == nullptr) {
-      FE_LOGW("The operator description of node is null.");
+      FE_LOGW("The operators description for the node is null.");
       continue;
     }
 
@@ -510,7 +510,7 @@ Status WriteGraphInfoToJson(ge::ComputeGraph& graph) {
       (void)ge::AttrUtils::SetStr(op_desc_ptr, TASK_L2_FUSION_INFO, str_task_l2_fusion_info);
       FE_LOGD("Set l2 fusion task info of op[%s] successfully.", node->GetName().c_str());
     } else {
-      FE_LOGW("L2FusionTaskInfoPtr is null.");
+      FE_LOGW("L2FusionTaskInfoPtr is NULL.");
     }
   }
   return SUCCESS;
@@ -524,7 +524,7 @@ Status ReadOpSliceInfoFromJson(ge::ComputeGraph& graph) {
     }
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     if (op_desc_ptr == nullptr) {
-      FE_LOGW("The operator description of node is null.");
+      FE_LOGW("The operators description for the node is null.");
       continue;
     }
     for (auto &slice_mode : SLICE_INFO_MODE) {
@@ -550,7 +550,7 @@ Status ReadOpSliceInfoFromJson(ge::ComputeGraph& graph) {
             FE_LOGD("Get slice info of op[%s] successfully.", node->GetName().c_str());
           }
         } catch (...) {
-          FE_LOGW("Parse json str failed, please check input str.");
+          FE_LOGW("Failed to parse JSON string, please check the input string.");
           return FAILED;
         }
       }
@@ -567,7 +567,7 @@ Status WriteOpSliceInfoToJson(ge::ComputeGraph& graph) {
     }
     ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
     if (op_desc_ptr == nullptr) {
-      FE_LOGW("The operator description of node is null.");
+      FE_LOGW("The operators description for the node is null.");
       continue;
     }
     for (auto &slice_mode : SLICE_INFO_MODE) {
@@ -579,7 +579,7 @@ Status WriteOpSliceInfoToJson(ge::ComputeGraph& graph) {
         (void) ge::AttrUtils::SetStr(op_desc_ptr, slice_mode, str_op_slice_info);
         FE_LOGD("Set slice info of op[%s] successfully.", node->GetName().c_str());
         // save file
-        FE_LOGD("Op calc info is %s.", str_op_slice_info.c_str());
+        FE_LOGD("Operation calculation information is: %s.", str_op_slice_info.c_str());
       } else {
         FE_LOGW("OpCalcInfoPtr is null.");
       }
@@ -592,14 +592,14 @@ void SetOpSliceInfoToJson(fe::OpCalcInfo &op_calc_info,
                           std::string &op_calc_info_str) {
   nlohmann::json l1_info_json = nlohmann::json{{fe::OP_SLICE_INFO, op_calc_info}};
   op_calc_info_str = l1_info_json.dump();
-  FE_LOGD("Setting op_slice_info is %s.", op_calc_info_str.c_str());
+  FE_LOGD("Setting op_slice_info to %s.", op_calc_info_str.c_str());
 }
 
 void SetFusionOpSliceInfoToJson(fe::OpCalcInfo &op_calc_info,
                                 std::string &op_calc_info_str) {
   nlohmann::json l1_info_json = nlohmann::json{{fe::FUSION_OP_SLICE_INFO, op_calc_info}};
   op_calc_info_str = l1_info_json.dump();
-  FE_LOGI("Setting op_slice_info is %s.", op_calc_info_str.c_str());
+  FE_LOGI("Setting op_slice_info to %s.", op_calc_info_str.c_str());
 }
 
 void GetOpSliceInfoFromJson(fe::OpCalcInfo &op_calc_info,
@@ -607,9 +607,9 @@ void GetOpSliceInfoFromJson(fe::OpCalcInfo &op_calc_info,
   try {
     nlohmann::json op_calc_info_json = nlohmann::json::parse(op_calc_info_str);
     op_calc_info_json.at(fe::OP_SLICE_INFO).get_to(op_calc_info);
-    FE_LOGI("get op_slice_info is %s", op_calc_info_str.c_str());
+    FE_LOGI("Get op_slice_info is %s", op_calc_info_str.c_str());
   } catch (...) {
-    FE_LOGW("Parse json str failed, please check input str.");
+    FE_LOGW("Failed to parse JSON string, please check the input string.");
     return;
   }
 }
@@ -619,9 +619,9 @@ void GetFusionOpSliceInfoFromJson(fe::OpCalcInfo &op_calc_info,
   try {
     nlohmann::json op_calc_info_json = nlohmann::json::parse(op_calc_info_str);
     op_calc_info_json.at(fe::FUSION_OP_SLICE_INFO).get_to(op_calc_info);
-    FE_LOGI("get op_slice_info is %s", op_calc_info_str.c_str());
+    FE_LOGI("Get op_slice_info is %s", op_calc_info_str.c_str());
   } catch (...) {
-    FE_LOGW("Parse json str failed, please check input str.");
+    FE_LOGW("Failed to parse JSON string, please check the input string.");
     return;
   }
 }
@@ -633,7 +633,7 @@ void GetL2ToOpStructFromJson(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& l2_info_
   extra_l2_info_ptr = op_desc_ptr->TryGetExtAttr(fe::ATTR_NAME_L2_FUSION_EXTEND_PTR, extra_l2_info_ptr);
   if (extra_l2_info_ptr == nullptr) {
     (void)ge::AttrUtils::GetStr(op_desc_ptr, L2_FUSION_TO_OP_STRUCT, str_l2_info);
-    FE_LOGD("Get l2 info %s of op[%s] successfully.", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
+    FE_LOGD("Successfully retrieved L2 info %s for operation [%s].", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
     if (str_l2_info.empty()) {
       FE_LOGD("L2 info is empty.");
       l2_info_ptr = extra_l2_info_ptr;
@@ -648,7 +648,7 @@ void GetL2ToOpStructFromJson(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& l2_info_
           (void)op_desc_ptr->SetExtAttr(fe::ATTR_NAME_L2_FUSION_EXTEND_PTR, l2_info_ptr);
         }
       } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return;
       }
     }
@@ -680,13 +680,13 @@ void GetL1ToOpStructFromJson(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& l1_info_
           (void)op_desc_ptr->SetExtAttr(ge::ATTR_NAME_L1_FUSION_EXTEND_PTR, l1_info_ptr);
         }
       } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return;
       }
     }
   } else {
     l1_info_ptr = extra_l1_info_ptr;
-    FE_LOGD("L1InfoPtr is not null. Directly read it from json.");
+    FE_LOGD("L1InfoPtr is not null. Reading it directly from JSON.");
   }
 }
 
@@ -713,7 +713,7 @@ void GetStridedToOpStructFromJson(ge::OpDescPtr& op_desc_ptr, ToOpStructPtr& str
           (void)op_desc_ptr->SetExtAttr(pointer_key, strided_info_ptr);
         }
       } catch (...) {
-      FE_LOGW("Parse json str failed, please check input str.");
+      FE_LOGW("Failed to parse JSON string, please check the input string.");
       return;
       }
     }
@@ -730,14 +730,14 @@ L2FusionInfoPtr GetL2FusionInfoFromJson(ge::OpDescPtr& op_desc_ptr) {
   l2_fusion_info_ptr = op_desc_ptr->TryGetExtAttr(fe::ATTR_NAME_TASK_L2_FUSION_INFO_EXTEND_PTR, l2_fusion_info_ptr);
   if (l2_fusion_info_ptr == nullptr) {
     (void)ge::AttrUtils::GetStr(op_desc_ptr, TASK_L2_FUSION_INFO, str_l2_info);
-    FE_LOGD("Get l2 fusion task info %s of op[%s] successfully.", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
+    FE_LOGD("Successfully retrieved L2 fusion task info %s for operation [%s].", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
     if (str_l2_info.empty()) {
       FE_LOGD("L2 fusion task info is empty.");
     } else {
       try {
         nlohmann::json l2_info_json = nlohmann::json::parse(str_l2_info);
         if (l2_info_json.is_null()) {
-          FE_LOGW("Get l2 fusion task info: %s is empty.", str_l2_info.c_str());
+          FE_LOGW("Get L2 fusion task info: %s is empty.", str_l2_info.c_str());
         } else {
           FE_MAKE_SHARED(l2_fusion_info_ptr = std::make_shared<fe::TaskL2FusionInfo_t>(), return nullptr);
           FE_CHECK(l2_fusion_info_ptr == nullptr, FE_LOGW("l2_fusion_info_ptr must not be null."), return nullptr);
@@ -745,7 +745,7 @@ L2FusionInfoPtr GetL2FusionInfoFromJson(ge::OpDescPtr& op_desc_ptr) {
           (void)op_desc_ptr->SetExtAttr(fe::ATTR_NAME_TASK_L2_FUSION_INFO_EXTEND_PTR, l2_fusion_info_ptr);
         }
       } catch (...) {
-        FE_LOGW("Parse json str failed, please check input str.");
+        FE_LOGW("Failed to parse JSON string, please check the input string.");
         return nullptr;
       }
     }
@@ -766,9 +766,9 @@ void SetL2FusionInfoToNode(ge::OpDescPtr& op_desc_ptr, L2FusionInfoPtr& l2_fusio
     nlohmann::json task_l2_fusion_info_json = nlohmann::json{{TASK_L2_FUSION_INFO, *l2_fusion_info_ptr}};
     str_l2_info = task_l2_fusion_info_json.dump();
     (void)ge::AttrUtils::SetStr(op_desc_ptr, TASK_L2_FUSION_INFO, str_l2_info);
-    FE_LOGD("Set l2 fusion task info %s of op[%s] successfully.", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
+    FE_LOGD("Successfully set L2 fusion task info %s for operation [%s].", str_l2_info.c_str(), op_desc_ptr->GetName().c_str());
   } else {
-    FE_LOGW("L2FusionTaskInfoPtr is null.");
+    FE_LOGW("L2FusionTaskInfoPtr is NULL.");
   }
 }
 

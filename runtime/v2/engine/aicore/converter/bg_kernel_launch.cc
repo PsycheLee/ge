@@ -43,7 +43,7 @@ enum class CoreNumType {
 bool GetResource(const ge::OpDescPtr op_desc, const CommonLaunchArg &launch_arg, std::vector<ValueHolderPtr> &inputs) {
   auto sub_stream_id = op_desc->GetAttachedStreamId();
   if (sub_stream_id < 0) {
-    GELOGW("Node[%s] get invalid sub stream id[%ld].", op_desc->GetNamePtr(), sub_stream_id);
+    GELOGW("Node[%s] received an invalid sub-stream ID [%ld].", op_desc->GetNamePtr(), sub_stream_id);
     return false;
   }
   auto sub_stream = launch_arg.global_data->GetStreamById(sub_stream_id);
@@ -56,7 +56,7 @@ bool GetResource(const ge::OpDescPtr op_desc, const CommonLaunchArg &launch_arg,
     GELOGW("Node[%s] get invalid notify size[%zu].", op_desc->GetNamePtr(), notify_id_v.size());
     return false;
   }
-  GELOGD("Get Sub stream id[%ld] notify id[%ld][%ld].", sub_stream_id, notify_id_v[0], notify_id_v[1]);
+  GELOGD("Get sub stream id [%ld], notify id [%ld][%ld].", sub_stream_id, notify_id_v[0], notify_id_v[1]);
   auto notify_holder_1 = launch_arg.global_data->GetNotifyById(notify_id_v[0]);
   FE_ASSERT_NOTNULL(notify_holder_1);
   auto notify_holder_2 = launch_arg.global_data->GetNotifyById(notify_id_v[1]);
@@ -79,7 +79,7 @@ bool BuildLaunchCommonTail(const CommonLaunchArg &launch_arg, std::vector<ValueH
     return false;
   }
   if (ge::AttrUtils::HasAttr(op_desc, kDisableMixVectorCore)) {
-    GELOGI("Node[%s] disable vector core.", op_desc->GetNamePtr());
+    GELOGI("Node [%s] has disabled the vector core.", op_desc->GetNamePtr());
     return false;
   }
   std::vector<uint32_t> core_num_v;
@@ -91,7 +91,7 @@ bool BuildLaunchCommonTail(const CommonLaunchArg &launch_arg, std::vector<ValueH
   mix_args.ai_core_num = core_num_v[static_cast<size_t>(CoreNumType::AI_CORE)];
   mix_args.vec_core_num = core_num_v[static_cast<size_t>(CoreNumType::VECTOR_CORE)];
   if (mix_args.all_core_num == 0 || mix_args.ai_core_num == 0 || mix_args.vec_core_num == 0) {
-    GELOGW("Node[%s] core num[%u][%u][%u] invalid.", op_desc->GetNamePtr(), mix_args.all_core_num, mix_args.ai_core_num,
+    GELOGW("Node [%s] core number [%u][%u][%u] is invalid.", op_desc->GetNamePtr(), mix_args.all_core_num, mix_args.ai_core_num,
            mix_args.vec_core_num);
     return false;
   }

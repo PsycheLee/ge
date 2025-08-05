@@ -49,7 +49,7 @@ Status GetFormatDtypeForAllTensors(const vector<InputOrOutputInfoPtr> &all_tenso
     vector<ge::Format> new_formats;
     vector<ge::DataType> new_data_types;
     if (GenerateUnionFormatDtype(old_formats, old_data_types, new_formats, new_data_types) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GenFmtUnion][Op%s,type=%s] failed to GenerateUnionFormatDtype",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GenFmtUnion][Op%s,type=%s] Failed to GenerateUnionFormatDtype",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }
@@ -98,7 +98,7 @@ Status FormatDtypeOpBuiltinSelector::GetAllSupportFormat(const OpKernelInfoPtr &
     FormatDtypeInfo format_dtype_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
         format_dtype_info) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: fail to GetDynamicFormatAndDtype.",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s, type=%s]: failed to GetDynamicFormatAndDtype.",
                       node->GetNamePtr(), node->GetTypePtr());
       return FAILED;
     }
@@ -126,7 +126,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatDtype(const OpKernelInfoPtr
     HeavyFormatInfo heavy_format_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
         format_dtype_info) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: fail to GetDynamicFormatAndDtype.",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s, type=%s]: failed to GetDynamicFormatAndDtype.",
                       op_name.c_str(), op_type.c_str());
       return FAILED;
     }
@@ -148,7 +148,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatDtype(const OpKernelInfoPtr
   }
 
   if (GetReduceNewFormatDType(op_kernel_info_ptr, op_desc, input_key, output_key, format_dtype_res) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][GetSptedFmt] Op[name=%s,type=%s]: fail to GetReduceNewFormatDType.",
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][GetSptedFmt] Op[name=%s,type=%s]: failed to GetReduceNewFormatDType.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }
@@ -174,7 +174,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormats(const OpKernelInfoPtr &op
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, new_data_types, result, new_sub_formats)
       != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s,type=%s]: Fail to GetReduceNewFormatDTypeVec.",
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s, type=%s]: Failed to get ReduceNewFormatDTypeVec.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
@@ -198,14 +198,14 @@ Status FormatDtypeOpBuiltinSelector::GetSupportFormatSubFormat(const OpKernelInf
   OpPattern op_pattern = op_kernel_info_ptr->GetOpPattern();
   if ((op_pattern == OP_PATTERN_BROADCAST || op_pattern == OP_PATTERN_BROADCAST_ENHANCED) &&
       GetBroadcastNewSubformatVec(op_kernel_info_ptr, node, unique_name, sub_format, sub_format_res) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptSubfmt] Op[name=%s,type=%s]: Fail to GetBroadcastNewSubformatVec.",
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptSubfmt] Op[name=%s,type=%s]: Failed to GetBroadcastNewSubformatVec.",
               op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
 
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, new_data_types, format_res, sub_format_res)
       != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s,type=%s]: Fail to GetReduceNewFormatDTypeVec.",
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptFmt] Op[name=%s, type=%s]: Failed to get ReduceNewFormatDTypeVec.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
@@ -228,7 +228,7 @@ Status FormatDtypeOpBuiltinSelector::GetSupportDataTypes(const OpKernelInfoPtr &
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetReduceNewFormatDTypeVec(op_kernel_info_ptr, node, unique_name, result, new_formats, new_sub_formats)
       != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptType] Op[name=%s,type=%s]: Fail to GetReduceNewFormatDTypeVec.",
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptType] Op[name=%s, type=%s]: Failed to get ReduceNewFormatDTypeVec.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
@@ -248,7 +248,7 @@ Status FormatDtypeOpBuiltinSelector::GetUnionFormatDtype(const InputOrOutputInfo
   // 1. get the formats form op_desc
   vector<ge::Format> old_formats;
   if (GetFormatFromOpDescByKey(op_desc, unique_name, old_formats) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetUnionFmt][Op %s,type=%s]: fail to get formats by key %s.", op_name.c_str(),
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetUnionFmt][Op %s,type=%s]: failed to get formats by key %s.", op_name.c_str(),
                     op_type.c_str(), unique_name.c_str());
     return FAILED;
   }
@@ -256,7 +256,7 @@ Status FormatDtypeOpBuiltinSelector::GetUnionFormatDtype(const InputOrOutputInfo
   // 2. union format and data_type, return formats
   if (GenerateUnionFormatDtype(old_formats, input_or_output_info_ptr->GetDataType(), new_formats, new_data_types) !=
       SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetUnionFmt][Op %s,type=%s]: fail to gen union for %s.", op_name.c_str(),
+    REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetUnionFmt][Op %s,type %s]: Failed to generate union for %s.", op_name.c_str(),
                     op_type.c_str(), unique_name.c_str());
     return FAILED;
   }
@@ -287,7 +287,7 @@ Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr
   FE_MAKE_SHARED(origin_info_ptr = make_shared<OriginInfo>(), return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
   if (InitOriginInfo(op_desc, op_kernel_info_ptr, input_index_map, output_index_map, origin_info_ptr,
       format_dtype_info.format_map, format_dtype_info.sub_format_map) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][GenFmt][Built-In-Selector][Op %s,type=%s]: initialization not success.",
+    REPORT_FE_ERROR("[GraphOpt][GenFmt][Built-In-Selector][Op %s,type=%s]: initialization not successfully.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }
@@ -322,7 +322,7 @@ Status FormatDtypeOpBuiltinSelector::GetDynamicFormatDtype(const OpKernelInfoPtr
               heavy_format_str.c_str());
       if (UpdateFormatMap(op_kernel_info_ptr, result, input_index_map, output_index_map,
           format_dtype_info.format_map, format_dtype_info.sub_format_map) != SUCCESS) {
-        REPORT_FE_ERROR("[GraphOpt][GenFmt][UptFmtMap][Op %s,type=%s]: update input and output formats not success.",
+        REPORT_FE_ERROR("[GraphOpt][GenFmt][UptFmtMap][Op %s,type=%s]: update input and output formats not successfully.",
                         op_name.c_str(), op_type.c_str());
         return FAILED;
       }
@@ -343,7 +343,7 @@ Status FormatDtypeOpBuiltinSelector::GetFallbackFlags(const OpKernelInfoPtr &op_
     FormatDtypeInfo format_dtype_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
         format_dtype_info) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: fail to GetDynamicFormatAndDtype.",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s, type=%s]: failed to GetDynamicFormatAndDtype.",
                       node->GetNamePtr(), node->GetTypePtr());
       return FAILED;
     }
@@ -566,7 +566,7 @@ Status FormatDtypeOpBuiltinSelector::GetReduceNewFormatDTypeVec(const OpKernelIn
     FormatDtypeInfo format_dtype_res;
     bool is_dynamic_check = IsOpDynamicImpl(op_desc);
     if (GetSupportFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, format_dtype_res) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][GenFmt][GetRdcNewFmtDtyVec] Op[name=%s,type=%s]: Fail to GetSupportFormatDtype.",
+      REPORT_FE_ERROR("[GraphOpt][GenFmt][GetRdcNewFmtDtyVec] Op[name=%s,type=%s]: Failed to GetSupportFormatDtype.",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }
@@ -603,7 +603,7 @@ Status FormatDtypeOpBuiltinSelector::GetBroadcastNewSubformatVec(const OpKernelI
   }
   if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
       format_dtype_res, sub_format) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] Op[name=%s,type=%s]: fail to GetDynamicFormatDtype.",
+    REPORT_FE_ERROR("[GraphOpt][GenFmt][GetBrdcstNewSubfmtVec] Op[name=%s,type=%s]: failed to GetDynamicFormatDtype.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
@@ -633,7 +633,7 @@ bool FormatDtypeOpBuiltinSelector::CheckUBSizeEnable(const ge::OpDesc &op_desc, 
   PlatformInfo platform_info;
   OptionalInfo optional_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, optional_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][GenFmt][ChkUbSizeEn] Fail to get platform info.");
+    REPORT_FE_ERROR("[GraphOpt][GenFmt][ChkUbSizeEn] Failed to get platform info.");
     return false;
   }
   uint64_t ub_size = platform_info.ai_core_spec.ub_size;
@@ -650,7 +650,7 @@ bool FormatDtypeOpBuiltinSelector::CheckUBSizeEnable(const ge::OpDesc &op_desc, 
     ShapeAndFormat shape_and_format_info = {origin_shape, new_shape, ori_format, check_format, check_dtype};
     Status ret = GetShapeAccordingToFormat(shape_and_format_info);
     if (ret != SUCCESS) {
-      FE_LOGW("Get new shape not successful, old format is %u, new format is %u", input_desc->GetOriginFormat(),
+      FE_LOGW("Get new shape not successfully, old format is %u, new format is %u", input_desc->GetOriginFormat(),
               check_format);
       return false;
     }

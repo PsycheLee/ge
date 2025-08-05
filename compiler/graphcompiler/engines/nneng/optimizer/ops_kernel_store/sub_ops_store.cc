@@ -246,7 +246,7 @@ bool SubOpsStore::CheckDtypeSupported(const ge::NodePtr &node, const ge::GeTenso
   FE_CHECK(tensor_desc_ptr == nullptr,
            REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor]cTensorDescPtr is nullptr."), return false);
   FE_CHECK(input_or_output_info_ptr == nullptr,
-           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor]inputOrOutputInfoPtr is nullptr."), return false);
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor] InputOrOutputInfoPtr is nullptr."), return false);
   ge::DataType desc_dtype = tensor_desc_ptr->GetDataType();
   /* For those configurated as keep-dtype, we will not allow precision loss. */
   int64_t keep_dtype = 0;
@@ -272,7 +272,7 @@ bool SubOpsStore::CheckDtypeSupported(const ge::NodePtr &node, const ge::GeTenso
     (void)ge::AttrUtils::SetBool(op_desc_ptr, kMustPromoteFlag, true);
     return true;
   }
-  FE_LOGD("Check dtype for op[%s:%s] tensor %s, dtype %s, support data types is %s, precision_mode is %u unsuccess",
+  FE_LOGD("Check dtype for op[%s:%s] tensor %s, dtype %s, support data types is %s, precision_mode is %u unsuccessful",
       op_desc_ptr->GetNamePtr(),
       op_desc_ptr->GetTypePtr(),
       input_or_output_info_ptr->GetUniqueName().c_str(),
@@ -288,7 +288,7 @@ bool SubOpsStore::CheckAccuracyDtypeSupported(ge::ConstGeTensorDescPtr c_tensor_
   FE_CHECK(c_tensor_desc_ptr == nullptr,
            REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurDtypeSup] cTensorDescPtr is nullptr."), return false);
   FE_CHECK(input_or_output_info_ptr == nullptr,
-           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurDtypeSup] inputOrOutputInfoPtr is nullptr."), return false);
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurDTypeSup] InputOrOutputInfoPtr is nullptr."), return false);
   ge::DataType desc_dtype = c_tensor_desc_ptr->GetDataType();
   if (support_data_types.size() < type_index + 1) {
     FE_LOGW("supportDataTypes.size() less than type_index.");
@@ -309,7 +309,7 @@ bool SubOpsStore::CheckFormatSupported(const ge::NodePtr &node, ge::ConstGeTenso
            REPORT_FE_ERROR("[ChkSpt][FEChk][ChkFmtSpt] cTensorDescPtr of %s is nullptr.",
                            node->GetName().c_str()), return false);
   FE_CHECK(input_or_output_info_ptr == nullptr,
-           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkFmtSpt] inputOrOutputInfoPtr of %s is nullptr.",
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkFmtSpt] InputOrOutputInfoPtr of %s is nullptr.",
                            node->GetName().c_str()), return false);
   uint32_t tensor_index = input_or_output_info_ptr->GetIndex();
   // TBE plugin: the op_info_format_vec may be empty
@@ -343,10 +343,10 @@ bool SubOpsStore::CheckSubformatSupported(const ge::NodePtr &node, int64_t group
                                           const string &tensor_name,
                                           SupportedFormatAndDtype &info) const {
   FE_CHECK(input_or_output_info_ptr == nullptr,
-           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] inputOrOutputInfoPtr of %s is nullptr.",
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] InputOrOutputInfoPtr of %s is nullptr.",
                            node->GetName().c_str()), return false);
   if (groups > UINT16_MAX) {
-    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] node[%s]'s groups[%ld] exceeds the maximum supported value.",
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSubfmtSpt] Node[%s]'s groups[%ld] exceeds the maximum supported value.",
                     node->GetName().c_str(), groups);
     return false;
   }
@@ -359,7 +359,7 @@ bool SubOpsStore::CheckSubformatSupported(const ge::NodePtr &node, int64_t group
     }
   }
   if (support_sub_format_vec.empty()) {
-    FE_LOGI("[ChkSpt][FEChk][ChkSubfmtSpt] node[%s] support sub_format is empty, not support groups %ld",
+    FE_LOGI("[ChkSpt][FEChk][ChkSubfmtSpt] Node[%s] support sub_format is empty, not support groups %ld",
             node->GetName().c_str(), groups);
     return false;
   }
@@ -373,7 +373,7 @@ bool SubOpsStore::CheckSubformatSupported(const ge::NodePtr &node, int64_t group
           StringUtils::IntegerVecToString(support_sub_format_vec).c_str());
   if (std::find(support_sub_format_vec.begin(), support_sub_format_vec.end(), static_cast<uint32_t>(groups)) ==
       support_sub_format_vec.end()) {
-    FE_LOGD("[ChkSubfmtSpt] node[%s] subformat[%s] in op info lib does not match with groups[%ld] in tensor.",
+    FE_LOGD("[ChkSubfmtSpt] Node[%s] subformat[%s] in op info lib does not match with groups[%ld] in tensor.",
             node->GetName().c_str(), StringUtils::IntegerVecToString(support_sub_format_vec).c_str(), groups);
     return false;
   }
@@ -388,7 +388,7 @@ bool SubOpsStore::CheckAccuracyFormatSupported(ge::ConstGeTensorDescPtr c_tensor
   FE_CHECK(c_tensor_desc_ptr == nullptr,
            REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurFmtSpt] cTensorDescPtr is nullptr."), return false);
   FE_CHECK(input_or_output_info_ptr == nullptr,
-           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurFmtSpt] inputOrOutputInfoPtr is nullptr."), return false);
+           REPORT_FE_ERROR("[ChkSpt][FEChk][ChkAccurFmtSpt] InputOrOutputInfoPtr is nullptr."), return false);
   ge::Format desc_format = static_cast<ge::Format>(ge::GetPrimaryFormat(c_tensor_desc_ptr->GetFormat()));
   if (support_formats.size() >= type_index + 1 &&
       (support_formats[type_index] == ge::FORMAT_ND || desc_format == support_formats[type_index])) {
@@ -470,7 +470,7 @@ bool FindValueInVector(T &value, const GeAttrValue &op_desc_attr, const vector<G
   for (auto &info_op_attr_value : info_op_attr) {
     T info_value;
     if (info_op_attr_value.GetValue<T>(info_value) != ge::GRAPH_SUCCESS) {
-      FE_LOGD("Get value from OpDescAttr not success");
+      FE_LOGD("Get value from OpDescAttr not successfully");
       return false;
     }
     if (CompareValue(value, info_value)) {
@@ -606,7 +606,7 @@ bool SubOpsStore::CheckAttrSupport(const ge::NodePtr &node, const OpKernelInfo &
     if (!CheckAttrValue(op_desc_attr_value, attr_value_vector, attr_value_type)) {
       reason_oss << ("the matched value of attribute[" + key + "] is not found in op desc");
       reason = reason_oss.str();
-      FE_LOGD("Match attr value of attr name %s type [%u] from OpKernelInfo not success.", key.c_str(),
+      FE_LOGD("Match attr value of attr name %s type [%u] from OpKernelInfo not successfully.", key.c_str(),
               attr_value_type);
       return false;
     }
@@ -700,7 +700,7 @@ bool SubOpsStore::CheckFormatAndDtypeNormalMode(const ge::NodePtr &node, const s
   if (!is_force_dtype_support) {
     auto iter_types_map = info.support_data_types_map.find(tensor_name);
     if (iter_types_map == info.support_data_types_map.end()) {
-      REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor][%s, %s] fail to find the support data_types for the %s [%s].",
+      REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor][%s, %s] Failed to find the support data_types for the %s [%s].",
                       op_desc.GetName().c_str(), op_desc.GetType().c_str(), in_or_out.c_str(), tensor_name.c_str());
       return false;
     }
@@ -719,7 +719,7 @@ bool SubOpsStore::CheckFormatAndDtypeNormalMode(const ge::NodePtr &node, const s
 
   auto iter_formats_map = info.suppport_formats_map.find(tensor_name);
   if (iter_formats_map == info.suppport_formats_map.end()) {
-    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor][Node %s, type %s] fail to find the support formats for the %s [%s].",
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkTensor][Node %s, type %s] Failed to find the support formats for the %s [%s].",
                     op_desc.GetName().c_str(), op_desc.GetType().c_str(), in_or_out.c_str(), tensor_name.c_str());
     return false;
   }
@@ -766,7 +766,7 @@ bool SubOpsStore::CheckInputConstValueDepend(const ge::NodePtr &node,
   if (info.op_kernel_info_ptr->GetTensorInfoByName(info.is_input, input_name, tensor_kernel) != SUCCESS) {
     reason_oss << "the detail info of input[" << input_name << "] of this op is not found in op information library";
     info.reason = reason_oss.str();
-    FE_LOGW("Fail to get the tensor kernel of input[%s].", input_name.c_str());
+    FE_LOGW("Failed to get the tensor kernel of input[%s].", input_name.c_str());
     return false;
   }
 
@@ -909,12 +909,12 @@ bool SubOpsStore::CheckSingleTensorSupportedAccurateMode(const ge::NodePtr &node
 
   string unique_name = tensor_info_ptr->GetUniqueName();
   if (info.support_data_types_map.find(unique_name) == info.support_data_types_map.end()) {
-    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSigTensSptAccrMode] Node[%s, %s]: fail to find supported dtypes of %s[%s].",
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSigTensSptAccrMode] Node[%s, %s]: failed to find supported dtypes of %s[%s].",
                     op_desc.GetName().c_str(), op_desc.GetType().c_str(), input_or_output.c_str(), unique_name.c_str());
     return false;
   }
   if (info.suppport_formats_map.find(unique_name) == info.suppport_formats_map.end()) {
-    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSigTensSptAccrMode] Node[%s, %s]: fail to find supported formats of %s[%s]",
+    REPORT_FE_ERROR("[ChkSpt][FEChk][ChkSigTensSptAccrMode] Node[%s, %s]: failed to find supported formats of %s[%s]",
                     op_desc.GetName().c_str(), op_desc.GetType().c_str(), input_or_output.c_str(), unique_name.c_str());
     return false;
   }
@@ -1218,7 +1218,7 @@ bool SubOpsStore::CheckSubStoreSupported(const ge::NodePtr &node, const CheckSup
   FormatDtypeInfo format_dtype_info;
   if (GetSupportFormatAndDtype(node, check_param.op_kernel_ptr,
                                check_unknown_shape, format_dtype_info) != SUCCESS) {
-    FE_LOGW("[GraphOpt][Setcheck][CheckSubSupt] Fail to get the GetSupportFormatAndDtype, return false.");
+    FE_LOGW("[GraphOpt][Setcheck][CheckSubSupt] Failed to get the GetSupportFormatAndDtype, return false.");
     return false;
   }
   if (!format_dtype_info.format_map.empty() && !format_dtype_info.data_type_map.empty()) {

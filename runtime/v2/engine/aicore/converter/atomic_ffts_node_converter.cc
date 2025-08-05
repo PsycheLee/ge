@@ -135,7 +135,7 @@ bg::ValueHolderPtr CopyAtomicKernelTilingdata(const FFTSLowerInput &lower_input,
 ge::graphStatus AtomicNodeTiling(const ge::NodePtr &node, const FFTSLowerInput &lower_input,
                                  const AtomicFFTSLowerArg &lower_args,
                                  const ge::NodePtr &clean_node, AtomProcArg &pro_arg) {
-  GELOGD("Node[%s] need do atomic clean with tiling size[%zu].", node->GetNamePtr(), lower_args.tiling_ret.size());
+  GELOGD("Node [%s] needs to perform an atomic clean with tiling size [%zu].", node->GetNamePtr(), lower_args.tiling_ret.size());
   auto atomic_op_desc = clean_node->GetOpDesc();
   std::shared_ptr<optiling::utils::OpRunInfo> atomic_tiling_info = nullptr;
   atomic_tiling_info = node->GetOpDesc()->TryGetExtAttr(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO, atomic_tiling_info);

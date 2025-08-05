@@ -28,7 +28,7 @@ bool SplitCToNOptimizer::CheckSplitDim(const ge::OpDescPtr &op_desc) const {
   ge::GeShape input_orinal_shape_shape = input_tensor->GetOriginShape();
 
   if (split_dim < 0) {
-    FE_LOGD("Split_dim[%ld] is negative number, change it to positive.", split_dim);
+    FE_LOGD("Split_dim[%ld] is a negative number; changing it to positive.", split_dim);
     split_dim = static_cast<int64_t>(input_orinal_shape_shape.GetDimNum()) + split_dim;
   }
   FE_LOGD("GetRealSplitDim start node: %s, positive split dim: %ld, input original shape size: %zu.",
@@ -47,11 +47,11 @@ bool SplitCToNOptimizer::MeetAlignmentConditionFromNCHWTo5HD(const ge::OpDescPtr
                 (data_type == ge::DT_INT8 && origin_c % 32 == 0) ||
                 (data_type == ge::DT_INT4 && origin_c % 64 == 0);
     if (!cond) {
-      FE_LOGD("[Op:%s] Not meet condition_nchw_to_nc1hwc0.", op_desc->GetName().c_str());
+      FE_LOGD("[Op:%s] Does not meet the condition_nchw_to_nc1hwc0 requirement.", op_desc->GetName().c_str());
       return false;
     }
   }
-  FE_LOGD("[Op:%s] Meet alignment_condition_nchw_to_nc1hwc0.", op_desc->GetName().c_str());
+  FE_LOGD("[Op:%s] Satisfies the alignment condition for NCHW to NC1HWC0 conversion.", op_desc->GetName().c_str());
   return true;
 }
 
@@ -79,7 +79,7 @@ bool SplitCToNOptimizer::CheckAxis(const ge::OpDescPtr &op_desc) const {
     }
     int64_t origin_n = ori_shape[0];
     if (origin_n != 1) {
-      FE_LOGD("First axis is %ld, not meet optimize condition.", origin_n);
+      FE_LOGD("First axis is %ld, does not meet optimization condition.", origin_n);
       return false;
     }
   }
@@ -95,17 +95,17 @@ bool SplitCToNOptimizer::CheckCommonCondition(const ge::ComputeGraph &graph, con
   }
 
   if (UnknownShapeUtils::IsUnknownShapeOp(*node->GetOpDesc())) {
-    FE_LOGD("split op[%s] is unknown shape op, can not optimize.", node_name.c_str());
+    FE_LOGD("Unknown shape operation for split op[%s] cannot be optimized.", node_name.c_str());
     return false;
   }
 
   if (!checker_helper.InputCheck(node)) {
-    FE_LOGD("Split input check unsuccess, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split input check unsuccessful, %s cannot be optimized.", node_name.c_str());
     return false;
   }
 
   if (!checker_helper.OutputCheck(node)) {
-    FE_LOGD("Split output check unsuccess, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split output check unsuccessful, %s cannot be optimized.", node_name.c_str());
     return false;
   }
 
@@ -115,7 +115,7 @@ bool SplitCToNOptimizer::CheckCommonCondition(const ge::ComputeGraph &graph, con
   }
 
   if (FeGraphCommon::IsNodeOfUnknownGraph(*node)) {
-    FE_LOGD("Graph %s is dynamic graph, %s can not optimize.", graph.GetName().c_str(), node_name.c_str());
+    FE_LOGD("Graph %s is a dynamic graph; %s cannot perform optimization.", graph.GetName().c_str(), node_name.c_str());
     return false;
   }
 
@@ -145,7 +145,7 @@ bool SplitCToNOptimizer::NeedSkip(const ge::ComputeGraph &graph, const ge::NodeP
 }
 
 Status SplitCToNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) const {
-  FE_LOGD("Start to do SplitCToNOptimizer.");
+  FE_LOGD("Starting SplitCTONOptimizer.");
   ge::ComputeGraph::Vistor<ge::NodePtr> nodes = graph.GetDirectNode();
   for (auto &node : nodes) {
     ge::OpDescPtr op_desc = node->GetOpDesc();
@@ -158,7 +158,7 @@ Status SplitCToNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) con
       continue;
     }
     if (NeedSkip(graph, node, op_desc)) {
-      FE_LOGD("Node:[%s] need to skip.", node_name.c_str());
+      FE_LOGD("Node %s needs to be skipped.", node_name.c_str());
       continue;
     }
     FE_LOGD("Node[%s] start to set attribute.", node->GetName().c_str());
@@ -167,7 +167,7 @@ Status SplitCToNOptimizer::SetFusionVirtualOp(const ge::ComputeGraph &graph) con
     (void)ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_OUTPUT_REUSE_INPUT, true);
     (void)ge::AttrUtils::SetInt(op_desc, ge::ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
   }
-  FE_LOGD("End to do SplitCToNOptimizer.");
+  FE_LOGD("Finished executing SplitCToNOptimizer.");
   return fe::SUCCESS;
 }
 }

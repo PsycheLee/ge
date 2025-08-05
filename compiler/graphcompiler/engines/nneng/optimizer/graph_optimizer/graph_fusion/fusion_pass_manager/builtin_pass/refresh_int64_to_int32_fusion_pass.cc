@@ -29,7 +29,7 @@ static const string kPatternFusedNode = "NetOutput";
 vector<FusionPattern *> RefreshInt64ToInt32FusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
   FusionPattern *pattern = new (std::nothrow) FusionPattern(kRefreshInt64ToInt32PassName);
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("New a pattern object failed."), return patterns);
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("Failed to create a pattern object."), return patterns);
   pattern->AddOpDesc(kPatternFusedNode, {kFusedNode}).SetOutput(kPatternFusedNode);
   patterns.push_back(pattern);
   return patterns;
@@ -102,7 +102,7 @@ static bool IsConstNode(const ge::NodePtr &node) {
 Status RefreshInt64ToInt32FusionPass::RefreshInt64ToInt32(const ge::ComputeGraph &graph) const {
   FE_LOGD("Begin to refresh data type from int64 to int32.");
   if (!PlatformUtils::Instance().IsLhisiSoc()) {
-    FE_LOGD("SocVersion is not support, graph not change");
+    FE_LOGD("SocVersion not supported, graph not changed.");
     return NOT_CHANGED;
   }
 

@@ -53,7 +53,7 @@ Status GraphComm::Initialize() {
 bool GraphComm::IsTuningMode() const {
   std::string build_mode;
   (void)ge::GetContext().GetOption("ge.buildMode", build_mode);
-  FE_LOGD("Get cur build mode:%s.", build_mode.c_str());
+  FE_LOGD("Get current build mode: %s.", build_mode.c_str());
   return (build_mode == "tuning");
 }
 
@@ -67,10 +67,10 @@ Status GraphComm::GetFusionNodeEdgeList(vector<ge::NodePtr> &fus_nodelist,
 
   for (ge::NodePtr &node : fus_nodelist) {
     if (node == nullptr) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNodes] one node in the fusion_node_list is nullptr.");
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNodes] A node in the fusion_node_list is nullptr.");
       return FAILED;
     }
-    FE_LOGD("GetFusionNodeEdgeList name = %s", node->GetName().c_str());
+    FE_LOGD("GetFusionNodeEdgeList: name = %s", node->GetName().c_str());
     std::vector<std::pair<ge::AnchorPtr, ge::AnchorPtr>> in_edges;
     if (graph_comm_impl_ptr_->GetAllInEdgeList(node, in_edges, 0, node_set, is_tuning_mode) != SUCCESS) {
       REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNodes] GetAllInEdgeList failed");
@@ -109,7 +109,7 @@ Status GraphComm::GetFusionNodeEdgeList(vector<ge::NodePtr> &fus_nodelist,
       graph_comm_impl_ptr_->PutEdgeToFusionDataFlowVec(out_edge, out_edge.first, out_edge.second, fus_output_edge_list);
     }
   }
-  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu.", fus_input_edge_list.size(), fus_output_edge_list.size());
+  FE_LOGD("Get InputListSize: %zu, OutputListSize: %zu.", fus_input_edge_list.size(), fus_output_edge_list.size());
   return SUCCESS;
 }
 
@@ -123,7 +123,7 @@ Status GraphComm::GetFusionNodeCtrlEdgeList(vector<ge::NodePtr> &fus_nodelist,
   std::unordered_set<ge::NodePtr> peer_node_set;
   for (ge::NodePtr &node : fus_nodelist) {
     FE_CHECK(node == nullptr,
-             REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNdCtrlList] the node in the fusion_node_list is nullptr."),
+             REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNdCtrlList] The node in the fusion_node_list is nullptr."),
              return FAILED);
 
     std::vector<std::pair<ge::AnchorPtr, ge::AnchorPtr>> in_edges;
@@ -152,7 +152,7 @@ Status GraphComm::GetFusionNodeCtrlEdgeList(vector<ge::NodePtr> &fus_nodelist,
                                                        fus_output_ctrl_edge_list);
     }
   }
-  FE_LOGD("Get InputListSize:%zu, OutputListSize:%zu.", fus_input_ctrl_edge_list.size(),
+  FE_LOGD("Get InputListSize: %zu, OutputListSize: %zu.", fus_input_ctrl_edge_list.size(),
           fus_output_ctrl_edge_list.size());
   return SUCCESS;
 }
@@ -256,7 +256,7 @@ Status GraphComm::GetNodeDataFlowMap(
     for (auto &node_data : data_flow_map) {
       ge::NodePtr node = graph_comm_impl_ptr_->FindNodeInFusNodeList(node_data.first, fus_nodelist);
       FE_CHECK(node == nullptr,
-               REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNdDataFlowMap] Find node:%s in fusnodelist failed.",
+               REPORT_FE_ERROR("[SubGraphOpt][Merge][GetNdDataFlowMap] Failed to find node:%s in fusnodelist.",
                node_data.first.c_str()), return FAILED);
       int anchor_idx = std::static_pointer_cast<ge::DataAnchor>(node_data.second)->GetIdx();
 
@@ -273,7 +273,7 @@ Status GraphComm::GetNodeDataFlowMap(
 
       // update old node name and anchor
       (void)flow_map.insert(std::make_pair(node_data.first, anchor_ptr));
-      FE_LOGD("node:%s, idx:%d, type:%d, fusopidx:%zu.", node_data.first.c_str(), anchor_idx, map_type, i);
+      FE_LOGD("node: %s, idx: %d, type: %d, fusopidx: %zu.", node_data.first.c_str(), anchor_idx, map_type, i);
     }
     fus_dataflow_list.push_back(flow_map);
   }
@@ -354,7 +354,7 @@ Status GraphComm::CopyFusionOpNodes(const vector<FusionDataFlow> &fus_input_edge
     if (origin_l2_info != nullptr) {
       (void)new_op_desc->SetExtAttr(ATTR_NAME_TASK_L2_FUSION_INFO_EXTEND_PTR, origin_l2_info);
     } else {
-      FE_LOGD("node %s does not has l2_info.", node->GetName().c_str());
+      FE_LOGD("node %s does not have l2_info.", node->GetName().c_str());
     }
     new_fus_nodelist.push_back(new_node);
   }
@@ -376,7 +376,7 @@ Status GraphComm::CopyOutDataEdges(const ge::NodePtr &src_node,
         // if not find, dst_node is other node in origraph,
         // src_node is output_edge_node, break.
         if (dst_node == nullptr) {
-          FE_LOGD("dstNode not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s.",
+          FE_LOGD("dstNode not found in fusion_graph. name: %s, type: %s, peer_name: %s, peer_type: %s.",
               node->GetName().c_str(), node->GetType().c_str(), peer_in_anchor->GetOwnerNode()->GetName().c_str(),
               peer_in_anchor->GetOwnerNode()->GetType().c_str());
           break;
@@ -407,7 +407,7 @@ Status GraphComm::CopyControlEdges(const ge::NodePtr &src_node,
     if (peer_in_anchor) {
       ge::NodePtr dst_node = fusion_graph->FindNode(peer_in_anchor->GetOwnerNode()->GetName());
       if (dst_node == nullptr) {
-        FE_LOGI("control dst_node not find in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s.",
+        FE_LOGI("control: dst_node not found in fusion_graph. name:%s, type:%s, peer_name:%s, peer_type:%s.",
             node->GetName().c_str(), node->GetType().c_str(), peer_in_anchor->GetOwnerNode()->GetName().c_str(),
             peer_in_anchor->GetOwnerNode()->GetType().c_str());
         break;
@@ -415,7 +415,7 @@ Status GraphComm::CopyControlEdges(const ge::NodePtr &src_node,
 
       Status ret = graph_comm_impl_ptr_->AddEdge(node->GetOutControlAnchor(), dst_node, peer_in_anchor);
       if (ret != SUCCESS) {
-        REPORT_FE_ERROR("[SubGraphOpt][Merge][CpCtrlEg] Add Control Edge failed. name:%s, type:%s",
+        REPORT_FE_ERROR("[SubGraphOpt][Merge][CpCtrlEg] Failed to add control edge. Name: %s, Type: %s",
                         node->GetName().c_str(), node->GetType().c_str());
         return FAILED;
       }
@@ -430,12 +430,12 @@ Status GraphComm::CopyFusionOpEdges(const ge::ComputeGraph &orig_graph, const ge
   for (ge::NodePtr &node : fusion_graph->GetDirectNode()) {
     ge::NodePtr src_node = orig_graph.FindNode(node->GetName());
     FE_CHECK(src_node == nullptr,
-             REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] not find name:%s, type:%s",
+             REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] name:%s, type:%s not found",
              node->GetName().c_str(), node->GetType().c_str()), return FAILED);
 
     Status ret = CopyOutDataEdges(src_node, node, fusion_graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] Failed to copy out data edges for node %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] Failed to copy out data edges for node [%s].",
                       node->GetName().c_str());
       return ret;
     }
@@ -443,7 +443,7 @@ Status GraphComm::CopyFusionOpEdges(const ge::ComputeGraph &orig_graph, const ge
 
     ret = CopyControlEdges(src_node, node, fusion_graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] Failed to copy out control edges for node %s.",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][CpFusOpEg] Failed to copy control edges out for node %s.",
                       node->GetName().c_str());
       return ret;
     }
@@ -494,12 +494,12 @@ Status GraphComm::MergeFusionNodeCtrlEdgeList(const ge::NodePtr &fus_node,
   }
 
   if (graph_comm_impl_ptr_->MergeFusionNodeInputCtrlEdgeList(fus_node, fus_input_ctrl_edge_list) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Merge][MrgFusNdCtrlEgList] Failed to Merge Input Ctrl Edge.");
+    REPORT_FE_ERROR("[SubGraphOpt][Merge][MrgFusNdCtrlEgList] Failed to merge input control edge.");
     return FAILED;
   }
 
   if (graph_comm_impl_ptr_->MergeFusionNodeOutputCtrlEdgeList(fus_node, fus_output_ctrl_edge_list) != SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][Merge][MrgFusNdCtrlEgList] Failed to Merge Output Ctrl Edge.");
+    REPORT_FE_ERROR("[SubGraphOpt][Merge][MrgFusNdCtrlEgList] Failed to merge output control edge.");
     return FAILED;
   }
 
@@ -546,12 +546,12 @@ Status GraphComm::MergeFusionNodeInputEdgeList(const ge::NodePtr &fus_node, cons
     FE_CHECK_NOTNULL(dst_node);
     std::vector<uint32_t> input_tensor_indexes;
     (void)ge::AttrUtils::GetListInt(dst_node->GetOpDesc(), ge::kInputTensorIndexs, input_tensor_indexes);
-    FE_LOGD("Merge input edge src[%s] dst[%s] index size[%zu].", src_node->GetName().c_str(),
+    FE_LOGD("Merge input edge src[%s] dst[%s] with index size[%zu].", src_node->GetName().c_str(),
             dst_node->GetName().c_str(), input_tensor_indexes.size());
     int32_t ori_idx = inedge.second->GetIdx();
     FE_LOGD("Dst anchor ori index:%d.", ori_idx);
     if (std::find(input_tensor_indexes.begin(), input_tensor_indexes.end(), ori_idx) != input_tensor_indexes.end()) {
-      FE_LOGD("Fused emplace index:%d.", fusion_dst_index);
+      FE_LOGD("Fused emplace index: %d.", fusion_dst_index);
       fused_tensor_indexes.emplace_back(fusion_dst_index);
     }
   }
@@ -608,7 +608,7 @@ void GraphComm::UnlinkOldEdges(const vector<FusionDataFlow> &fus_output_edge_lis
       continue;
     }
     if (outedge.first->Unlink(outedge.second) != ge::GRAPH_SUCCESS) {
-      FE_LOGD("Unlink output edge unsuccess.");
+      FE_LOGD("Unlink output edge unsuccessful.");
     }
   }
 }
@@ -678,7 +678,7 @@ Status GraphComm::MergeFusionNodeOutputEdgeList(const ge::NodePtr &fus_node,
       }
       std::vector<uint32_t> output_tensor_indexes;
       (void)ge::AttrUtils::GetListInt(src_node->GetOpDesc(), ge::kOutputTensorIndexs, output_tensor_indexes);
-      FE_LOGD("Merge output edge src[%s] dst[%s] index size[%zu].", src_node->GetName().c_str(),
+      FE_LOGD("Merge output edge src[%s] to dst[%s], index size[%zu].", src_node->GetName().c_str(),
               dst_node->GetName().c_str(), output_tensor_indexes.size());
       int32_t ori_idx = outedge.first->GetIdx();
       FE_LOGD("Dst anchor ori index:%d.", ori_idx);
@@ -751,7 +751,7 @@ Status GraphComm::AddFunctionNodeInputDesc(const ge::OpDescPtr &fus_op,
       int32_t input_desc_size = static_cast<int32_t>(in_edge_dst_op_desc_ptr->GetAllInputsSize());
       int32_t is_input_const_size = static_cast<int32_t>(is_input_const_vector.size());
       int32_t DstIndex = in_edge_dst_data_anchor_ptr->GetIdx();
-      REPORT_FE_ERROR("AddFusionNodeInput input_desc_size %u, is_input_const_size %u, input DstIndex %u.",
+      REPORT_FE_ERROR("AddFusionNodeInput: input_desc_size=%u, is_input_const_size=%u, input DstIndex=%u.",
                       static_cast<uint32_t>(input_desc_size), static_cast<uint32_t>(is_input_const_size),
                       static_cast<uint32_t>(DstIndex));
       return FAILED;
@@ -780,7 +780,7 @@ Status GraphComm::AddFunctionNodeOutputDesc(const ge::OpDescPtr &fus_op,
     FE_CHECK(out_edge_dst_data_anchor_ptr == nullptr, FE_LOGE("outEdgeDstDataAnchorPtr is nullptr."),
     return FAILED);
     if (IsFusionDstExist(dst_op_id, outedge.second)) {
-      FE_LOGD("MergeFusionNodeOutputEdgeList Dstid %u, DstIndex %u.", static_cast<uint32_t>(dst_op_id),
+      FE_LOGD("MergeFusionNodeOutputEdgeList: Dstid %u, DstIndex %u.", static_cast<uint32_t>(dst_op_id),
               static_cast<uint32_t>(out_edge_dst_data_anchor_ptr->GetIdx()));
       continue;
     }
@@ -800,13 +800,13 @@ Status GraphComm::AddFunctionNodeOutputDesc(const ge::OpDescPtr &fus_op,
       if (static_cast<uint32_t>(out_edge_src_data_anchor_ptr->GetIdx()) < out_edge_src_op_desc_ptr->GetOutputsSize()) {
         uint32_t idx = static_cast<uint32_t>(out_edge_src_data_anchor_ptr->GetIdx());
         if (fus_op->AddOutputDesc(*(out_edge_src_op_desc_ptr->GetOutputDescPtr(idx))) != ge::GRAPH_SUCCESS) {
-          FE_LOGD("AddOutputDesc not success");
+          FE_LOGD("AddOutputDesc operation did not succeed");
         }
         AddFusionOutputSrc(src_op_id, outedge.first, fusion_src_index, node_srcindex_pair);
       } else {
         int32_t output_desc_size = static_cast<int32_t>(out_edge_src_op_desc_ptr->GetOutputsSize());
         int32_t SrcIndex = out_edge_src_data_anchor_ptr->GetIdx();
-        REPORT_FE_ERROR("MergeFusionNodeOutputEdgeList output_desc_size %u, SrcIndex %u.",
+        REPORT_FE_ERROR("MergeFusionNodeOutputEdgeList: Output Desc Size %u, Src Index %u.",
                         static_cast<uint32_t>(output_desc_size), static_cast<uint32_t>(SrcIndex));
         return FAILED;
       }
@@ -828,7 +828,7 @@ Status GraphComm::EstablishConnection(const ge::NodePtr &node, const std::unorde
       auto dst_node = in_data_anchor->GetOwnerNode();
       FE_CHECK_NOTNULL(dst_node);
       if (node_name_set.find(dst_node->GetName()) == node_name_set.end()) {
-        FE_LOGD("Node[name:%s] is out op, skip.", dst_node->GetName().c_str());
+        FE_LOGD("Node[name:%s] is out of op, skipping.", dst_node->GetName().c_str());
         continue;
       }
       builder.AddDataLink(src_node_name, src_idx, dst_node->GetName(), static_cast<uint32_t>(in_data_anchor->GetIdx()));
@@ -854,7 +854,7 @@ ge::OpDescPtr GraphComm::CreateFunctionOp(vector<ge::NodePtr> &node_vec) const {
     return nullptr;
   }
   ge::NodePtr first_node = node_vec[0];
-  FE_CHECK(first_node == nullptr, FE_LOGE("CreateFusionOp nullptr Pointer."), return nullptr);
+  FE_CHECK(first_node == nullptr, FE_LOGE("CreateFusionOp encountered nullptr pointer."), return nullptr);
   ge::OpDescPtr function_opdef = nullptr;
   FE_MAKE_SHARED(function_opdef = std::make_shared<ge::OpDesc>(ge::OpDesc()), return nullptr);
   std::string fusion_node_name;
@@ -874,7 +874,7 @@ ge::OpDescPtr GraphComm::CreateFunctionOp(vector<ge::NodePtr> &node_vec) const {
   string session_graph_id;
   if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
     if (!ge::AttrUtils::SetStr(function_opdef, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      REPORT_FE_ERROR("Op[%s]: fail to set the attribute %s.", fusion_node_name.c_str(),
+      REPORT_FE_ERROR("Op[%s]: failed to set the attribute %s.", fusion_node_name.c_str(),
                       ge::ATTR_NAME_SESSION_GRAPH_ID.c_str());
       return nullptr;
     }
@@ -894,7 +894,7 @@ Status GraphComm::ConnectionSubGraphToRootGraph(const ge::ComputeGraphPtr &sub_g
   if (graph_common_lock_ptr != nullptr) {
     const std::lock_guard <std::mutex> lock_guard(*graph_common_lock_ptr);
     if (root_graph->AddSubgraph(sub_graph->GetName(), sub_graph) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("Add sub graph not success. root graph: %s.", root_graph->GetName().c_str());
+      REPORT_FE_ERROR("Failed to add sub graph. Root graph: %s.", root_graph->GetName().c_str());
       return FAILED;
     }
     FE_LOGD("Add sub graph success. root graph: %s, subgraph: %s.",
@@ -911,10 +911,10 @@ Status GraphComm::AddOuterDataEdgeInputs(const vector<fe::FusionDataFlow> &input
   uint32_t index = 0;
   for (auto &input_edge : input_edge_list) {
     if (input_edge.edge.first == nullptr) {
-      FE_LOGD("input_edge.first is null, it means null optional input.");
+      FE_LOGD("input_edge.first is null, which indicates a null optional input.");
       continue;
     }
-    FE_CHECK(input_edge.edge.second == nullptr, FE_LOGE("input_data_edge.second is null"), return FAILED);
+    FE_CHECK(input_edge.edge.second == nullptr, FE_LOGE("input_data_edge.second is null."), return FAILED);
     std::int32_t src_idx = input_edge.edge.first->GetIdx();
     std::int32_t fusion_idx = input_edge.edge.second->GetIdx();
     ge::NodePtr src_node = input_edge.edge.first->GetOwnerNode();
@@ -949,7 +949,7 @@ Status GraphComm::AddOuterCtrlEdgeOutputs(const vector<fe::FusionDataFlow> &outp
 
 Status GraphComm::AddOuterDataEdgeOutputs(const vector<fe::FusionDataFlow> &output_edge_list,
                                           ge::CompleteGraphBuilder &builder) const {
-  FE_LOGD("data edge size is %zu.", output_edge_list.size());
+  FE_LOGD("Data edge size is %zu bytes.", output_edge_list.size());
   std::map<uint32_t, uint32_t> output_mapping;
   std::unordered_set<ge::AnchorPtr> sub_output;
   uint32_t output_index = 0;
@@ -999,7 +999,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
     sub_graph_name += function_graph_suffix;
   }
 
-  FE_LOGD("Function_node: %s, sub graph name is %s.", function_node->GetName().c_str(), sub_graph_name.c_str());
+  FE_LOGD("Function_node: %s, subgraph name is %s.", function_node->GetName().c_str(), sub_graph_name.c_str());
   ge::CompleteGraphBuilder builder(sub_graph_name, false);
 
   for (auto &node : node_vec) {
@@ -1009,7 +1009,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
        connection. */
     builder.AddNode(node->GetOpDesc());
 
-    FE_LOGD("Begin re-establish connection of node[name:%s]. out data size is %u.",
+    FE_LOGD("Starting re-establishment of connection to node [name: %s]. Out data size is %u.",
             node->GetName().c_str(), node->GetAllOutDataAnchorsSize());
     (void)EstablishConnection(node, node_name_set, builder);
   }
@@ -1028,7 +1028,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
   string err_msg;
   auto sub_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("Build graph not success. status is %u, err_msg is %s", status, err_msg.c_str());
+    REPORT_FE_ERROR("Build graph failed. Status is %u, error message is: %s", status, err_msg.c_str());
     return FAILED;
   }
 
@@ -1039,7 +1039,7 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
   (void)function_op_desc->SetSubgraphInstanceName(0, sub_graph->GetName());
 
   FE_CHECK(ConnectionSubGraphToRootGraph(sub_graph, root_graph, graph_common_lock_ptr_) != SUCCESS,
-           FE_LOGW("ConnectionSubGraphToRootGraph FAIL"), return FAILED);
+           FE_LOGW("ConnectionSubGraphToRootGraph failed"), return FAILED);
   for (auto &node : node_vec) {
     std::vector<int> io_map = {0};
     if (node->GetAllOutDataAnchors().size() == 0) {
@@ -1048,11 +1048,11 @@ Status GraphComm::CreateFunctionOpSubGraph(const ge::NodePtr &function_node,
       io_map = {-1};
     }
     if (ge::GraphUtils::IsolateNode(node, io_map) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("Isolate Node %s not success.", node->GetName().c_str());
+      REPORT_FE_ERROR("Isolate Node %s not successfully.", node->GetName().c_str());
       return FAILED;
     }
     if (ge::GraphUtils::RemoveNodeWithoutRelink(graph, node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("Remove node: %s without relink failed", node->GetName().c_str());
+      REPORT_FE_ERROR("Remove node: %s without relinking failed", node->GetName().c_str());
       return FAILED;
     }
   }
@@ -1172,7 +1172,7 @@ Status GraphComm::UnfoldFuncOp(ge::ComputeGraph& graph) {
     };
     for (const auto &sub_graph : sub_graphs) {
       if (sub_graph == nullptr || sub_graph->GetParentNode() == nullptr) {
-        FE_LOGD("[GraphOpt][UnfoldFuncOp] sub_graph is null or sub_graph parentnode is null");
+        FE_LOGD("[GraphOpt][UnfoldFuncOp] Sub-graph is null or sub-graphs parent node is null.");
         continue;
       }
       if (sub_graph->GetParentNode()->GetName() != node->GetName()) {
@@ -1196,12 +1196,12 @@ Status GraphComm::UnfoldFuncOp(ge::ComputeGraph& graph) {
 
 Status GraphComm::ConvertFixpipePartitionCalledOp(ge::ComputeGraph& graph, const AICoreMode &ai_core_mode) {
   if (SetFixpipeToFuncOp(graph, ai_core_mode) != SUCCESS) {
-    FE_LOGE("trans fixpipe to func op failed, graph [%s]", graph.GetName().c_str());
+    FE_LOGE("trans fixpipe to func op failed, graph: [%s]", graph.GetName().c_str());
     return FAILED;
   }
   for (auto &sub_graph : graph.GetAllSubgraphs()) {
     if (SetFixpipeToFuncOp(*sub_graph, ai_core_mode) != SUCCESS) {
-      FE_LOGE("trans fixpipe to func op failed, graph [%s]", sub_graph->GetName().c_str());
+      FE_LOGE("trans fixpipe to func op failed, graph: [%s]", sub_graph->GetName().c_str());
       return FAILED;
     }
   }
@@ -1280,7 +1280,7 @@ void GraphComm::CommonCollectFixpipeRelativeNodes(const ge::NodePtr &node,
 void GraphComm::CollectSwitchInMaxDeepth(const ge::NodePtr &cur_node, std::vector<ge::NodePtr> &to_fold_nodes,
                                          uint8_t cur_deepth, uint8_t &switch_deepth, bool &exist_switch) const {
   if (cur_deepth >= kMaxDeepth) {
-    FE_LOGD("Current deepth %u over max deepth.", cur_deepth);
+    FE_LOGD("Current depth %u exceeds maximum depth.", cur_deepth);
     return;
   }
   if (cur_node->GetType() == kOpSwitch) {

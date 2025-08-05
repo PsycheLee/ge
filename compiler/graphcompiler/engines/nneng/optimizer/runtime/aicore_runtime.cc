@@ -162,7 +162,7 @@ bool AicoreRtManager::InitDyBinData(const ge::OpDescPtr &op_desc, std::vector<in
     FE_LOGE("Node[%s, %s]: failed to copy core reg addr to device.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
-  FE_LOGE("Node[%s, %s]: aic %d, aiv %d, block dim %d, sharedBuffer %lx, coreRegAddr %lx, workspace size %lu.",
+  FE_LOGD("Node[%s, %s]: aic %d, aiv %d, block dim %d, sharedBuffer %lx, coreRegAddr %lx, workspace size %lu.",
           op_desc->GetNamePtr(), op_desc->GetTypePtr(), host_args->devArgs.nrAic, host_args->devArgs.nrAiv,
           host_args->devArgs.nrValidAic, host_args->devArgs.sharedBuffer, host_args->devArgs.coreRegAddr,
           host_args->workspaceSize);

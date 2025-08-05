@@ -41,7 +41,7 @@ void PrintFallbackCfgInfo(const ge::NodePtr &node_ptr, const std::vector<bool> &
     fallback_str << std::boolalpha << fallback_cfg << ", ";
   }
   fallback_str << "]";
-  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] print fallback cfg %s.",
+  FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] prints fallback configuration: %s.",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_str.str().c_str());
 }
 } // namespace
@@ -70,7 +70,7 @@ Status OpSetter::MultiThreadSetOpInfo(ge::ComputeGraph &graph, bool only_set_att
   for (auto &node : nodes) {
     std::future<Status> f = executor.commit(OpSetter::SetOpInfoByNode, node, engine_name_, only_set_attr);
     if (!f.valid()) {
-      FE_LOGE("[Call][Commit] failed, Future is invalid, node name:%s", node->GetName().c_str());
+      FE_LOGE("[Call][Commit] failed, future is invalid for node: %s", node->GetName().c_str());
       return FAILED;
     }
     vector_future.emplace_back(std::move(f));
@@ -80,12 +80,12 @@ Status OpSetter::MultiThreadSetOpInfo(ge::ComputeGraph &graph, bool only_set_att
     try {
       ret_status = vector_future[i].get();
     } catch (const std::exception &exp) {
-      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      FE_LOGE("Exception occurred with error message: %s", exp.what());
       ret_status = FAILED;
     }
     if (ret_status != SUCCESS) {
-      REPORT_FE_ERROR("Thread num %zu, SetOpInfoByNode failed", i);
-      FE_LOGE("[Check][Param] graph %s set op info failed", graph.GetName().c_str());
+      REPORT_FE_ERROR("Thread number %zu, SetOpInfoByNode failed", i);
+      FE_LOGE("[Check][Param] setting operation info for graph %s failed", graph.GetName().c_str());
       return ret_status;
     }
   }
@@ -119,7 +119,7 @@ void OpSetter::GetOpKernelInfoByImplType(const ge::OpDescPtr &op_desc_ptr, const
   const string &op_type = op_desc_ptr->GetType();
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, imply_type)) {
-    FE_LOGD("Op[name=%s,type=%s]: Get the attribute FE_IMPLY_TYPE unsuccess.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s, type=%s]: Failed to get the attribute FE_IMPLY_TYPE.", op_name.c_str(), op_type.c_str());
     return;
   }
 
@@ -152,11 +152,11 @@ Status OpSetter::SetOpSliceInfoByNode(const ge::NodePtr &node_ptr, const std::st
   const string &op_name = node_ptr->GetName();
   const string &op_type = node_ptr->GetType();
   if (slice_util_ptr->SetOpSliceInfo(node_ptr, slice_pattern, true) != SUCCESS) {
-    FE_LOGW("Op[name=%s, type=%s]: set the slice info for node failed.", op_name.c_str(), op_type.c_str());
+    FE_LOGW("Op[name=%s, type=%s]: failed to set slice info for node.", op_name.c_str(), op_type.c_str());
   }
 
   if (SetTbeOpSliceInfo(node_ptr, engine_name, op_kernel_info_ptr) != SUCCESS) {
-    FE_LOGW("Op[name=%s,type=%s]: set tbe slice info for node failed!", op_name.c_str(), op_type.c_str());
+    FE_LOGW("Op[name=%s, type=%s]: Failed to set TBE slice info for node!", op_name.c_str(), op_type.c_str());
   }
   return SUCCESS;
 }
@@ -171,7 +171,7 @@ Status OpSetter::SetOpInfoByNode(const ge::NodePtr &node_ptr, const std::string 
   OpKernelInfoPtr op_kernel_info_ptr = nullptr;
   GetOpKernelInfoByImplType(op_desc_ptr, engine_name, op_kernel_info_ptr);
   if (op_kernel_info_ptr == nullptr) {
-    FE_LOGD("Op kernel info of op[%s, %s] is not found.",
+    FE_LOGD("Op kernel information for op [%s, %s] was not found.",
             op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
     return SUCCESS;
   }
@@ -198,7 +198,7 @@ Status OpSetter::SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, const std::strin
   OpStoreAdapterPtr op_store_adapter = nullptr;
   Status status = OpStoreAdapterManager::Instance(engine_name).GetOpStoreAdapter(EN_IMPL_HW_TBE, op_store_adapter);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[OrigGraphOpt][OpSetter] Failed to get op store adapter by impl_type[%ld].", EN_IMPL_HW_TBE);
+    REPORT_FE_ERROR("[OrigGraphOpt][OpSetter] Failed to get op store adapter by impl_type [%ld].", EN_IMPL_HW_TBE);
     return OP_COMPILER_CHECK_FALSE_FAILED;
   }
   if (op_kernel_info_ptr->GetOpInfo().opFileName == NULL_OP_FILE) {
@@ -208,7 +208,7 @@ Status OpSetter::SetTbeOpSliceInfo(const ge::NodePtr &node_ptr, const std::strin
   // set tbe slice info
   Status ret = op_store_adapter->SetTbeOpSliceInfo(node_ptr, op_kernel_info_ptr);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[OrigGraphOpt][OpSetter] SetTbeOpSliceInfo failed, graph[%s].", op_desc_ptr->GetName().c_str());
+    REPORT_FE_ERROR("[OrigGraphOpt][OpSetter] SetTbeOpSliceInfo failed for graph [%s].", op_desc_ptr->GetName().c_str());
     return ret;
   }
   return SUCCESS;
@@ -233,8 +233,8 @@ Status OpSetter::SetOpDescAttr(const OpKernelInfoPtr &op_kernel_info_ptr, const 
           attr_name.c_str(), value);
 
   if (!ge::AttrUtils::SetBool(op_desc_ptr, ge_attr_name, value)) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetOpDescAttr] Op[name=%s,type=%s]: set the attribute [%s] failed.",
-                    op_name.c_str(), op_type.c_str(), ge_attr_name.c_str());
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetOpInfo][SetOpDescAttr] Failed to set attribute [%s] for Op[name=%s,type=%s].",
+                    ge_attr_name.c_str(), op_name.c_str(), op_type.c_str());
     return FAILED;
   }
   FE_LOGD("Op[name=%s,type=%s]: set the attribute [%s] successfully.", op_name.c_str(), op_type.c_str(),
@@ -263,7 +263,7 @@ void OpSetter::SetOpImplModeByNode(const ge::NodePtr &node_ptr) const {
   std::string op_impl_mode;
   if (!Configuration::Instance(engine_name_)
       .GetOpImplMode(op_desc_ptr->GetName(), op_desc_ptr->GetType(), op_impl_mode)) {
-    FE_LOGD("op[name=%s, type=%s] can not get op_impl_mode from config.", op_desc_ptr->GetNamePtr(),
+    FE_LOGD("Operation [name=%s, type=%s] cannot obtain op_impl_mode from the configuration.", op_desc_ptr->GetNamePtr(),
             op_desc_ptr->GetTypePtr());
     return;
   }
@@ -282,7 +282,7 @@ void OpSetter::SetOpCustomImplModeByNode(const ge::NodePtr &node_ptr) const {
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   std::string op_impl_mode;
   if (!Configuration::Instance(engine_name_).GetOpImplMode(op_desc_ptr->GetName(), "", op_impl_mode)) {
-    FE_LOGD("op[name=%s, type=%s] can not get op_impl_mode from custom config.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Operation [name=%s, type=%s] cannot obtain op_impl_mode from custom configuration.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str());
     return;
   }
@@ -300,7 +300,7 @@ void OpSetter::SetOpDebugAttr(const ge::ComputeGraph& graph) {
     if (fe::Configuration::Instance(fe::AI_CORE_NAME).IsConfigDebugListOp(op_desc)) {
       string op_type = op_desc->GetType().c_str();
       string op_name = op_desc->GetName().c_str();
-      FE_LOGD("graph init op[%s, %s] set op_debug_compile attr",
+      FE_LOGD("graph init op[%s, %s] sets op_debug_compile attr",
                op_type.c_str(), op_name.c_str());
       ge::AttrUtils::SetBool(node->GetOpDesc(), kOpDebugCompile, true);
     }
@@ -366,13 +366,13 @@ void OpSetter::SetFallbackAttr(const ge::ComputeGraph &graph, const fe::Precisio
     OpKernelInfoPtr op_kernel_info_ptr = nullptr;
     GetOpKernelInfoByImplType(node->GetOpDesc(), engine_name_, op_kernel_info_ptr);
     if (op_kernel_info_ptr == nullptr) {
-      FE_LOGD("Op kernel info of op[%s, %s] is not found.",
+      FE_LOGD("Op kernel information for op [%s, %s] was not found.",
               node->GetNamePtr(), node->GetTypePtr());
       continue;
     }
     int64_t matched_index = -1;
     (void)ge::AttrUtils::GetInt(node->GetOpDesc(), "judge_match_idx", matched_index);
-    FE_LOGD("Get judge_match_idx from node [%s, %s] is [%ld].",
+    FE_LOGD("Got judge_match_idx from node [%s, %s]: [%ld].",
             node->GetNamePtr(), node->GetTypePtr(), matched_index);
     if (matched_index != -1 && !SetAclnnAttr(node, matched_index, op_kernel_info_ptr, precision_mode)) {
       FE_LOGD("Node[%s, %s] will not do fallback.",
@@ -389,7 +389,7 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
   if (FallbackConfigured(node_ptr, op_kernel_info_ptr, fallback_info)) {
     PrintFallbackCfgInfo(node_ptr, fallback_info);
     if (fallback_info.size() <= matched_index) {
-      FE_LOGW("[JudgeInsert][SetAclnnAttr] Node[%s, %s] fallback size [%zu] should be no less than match idx [%u].",
+      FE_LOGW("[JudgeInsert][SetAclnnAttr] Node[%s, %s] fallback size [%zu] should not be less than match index [%u].",
               node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), fallback_info.size(), matched_index);
       return false;
     }
@@ -407,7 +407,7 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
 
   AclnnSupportType aclnn_support_type = op_kernel_info_ptr->GetAclnnSupportType();
   if (aclnn_support_type == AclnnSupportType::ACLNN_ONLY) {
-    FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] is aclnn_only op, set fallback attr.",
+    FE_LOGD("[JudgeInsert][SetAclnnAttr] Node [%s, %s] is an aclnn_only operation, setting fallback attribute.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
     (void)ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), ge::ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
     (void)ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), ATTR_NAME_FALLBACK_ACLNN, true);
@@ -416,12 +416,12 @@ bool OpSetter::SetAclnnAttr(const ge::NodePtr &node_ptr, const uint32_t &matched
     return true;
   }
   bool base_cond = Configuration::Instance(AI_CORE_NAME).IsEnableAclnn() || IsDefaultEnableAclnn(node_ptr);
-  FE_LOGI("Node[%s,%s] enable aclnn base cond is [%d], and support type is [%d].",
+  FE_LOGI("Node [%s, %s] has an ACLNN base condition of [%d], and supports type [%d].",
           node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), base_cond, static_cast<int>(aclnn_support_type));
   if (base_cond && aclnn_support_type == AclnnSupportType::SUPPORT_ACLNN &&
       UnknownShapeUtils::IsUnknownShapeOp(*node_ptr->GetOpDesc()) &&
       SupportFallback(node_ptr, matched_index, op_kernel_info_ptr)) {
-    FE_LOGD("[JudgeInsert][SetAclnnAttr] Node[%s, %s] is support_aclnn op, set fallback attr.",
+    FE_LOGD("[JudgeInsert][SetAclnnAttr] Node [%s, %s] supports ACLNN operations; setting fallback attribute.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
     (void)ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), ATTR_NAME_FALLBACK_ACLNN, true);
     (void)ge::AttrUtils::SetStr(node_ptr->GetOpDesc(), ge::kAttrLowingFunc, kAclnnLoweringFunc);
@@ -455,17 +455,17 @@ bool OpSetter::IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const {
   auto graph = node_ptr->GetOwnerComputeGraph();
   bool is_single_op_scene = false;
   if (!ge::AttrUtils::GetBool(graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene)) {
-    FE_LOGI("Node[%s, %s] get single_op_scene[%d] flag from owner graph[%s] unsuccess, try get from root graph.",
+    FE_LOGI("Node [%s, %s] unable to get single_op_scene[%d] flag from owner graph [%s], attempting to get from root graph.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), is_single_op_scene, graph->GetName().c_str());
     ge::ComputeGraphPtr root_graph = nullptr;
     root_graph = ge::GraphUtils::FindRootGraph(graph);
     if (root_graph == nullptr) {
-      FE_LOGI("Node[%s,%s] owner graph[%s] get root graph unsuccess, will not default enable aclnn.",
+      FE_LOGI("Node [%s, %s] owner graph [%s] unable to get root graph, will not default enable aclnn.",
               node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), graph->GetName().c_str());
       return false;
     }
     if (ge::AttrUtils::GetBool(root_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene)) {
-      FE_LOGI("Node[%s,%s] get single_op_scene[%d] flag from owner root graph[%s].",
+      FE_LOGI("Node [%s, %s] received single_op_scene [%d] flag from the owner root graph [%s].",
               node_ptr->GetNamePtr(), node_ptr->GetTypePtr(), is_single_op_scene, root_graph->GetName().c_str());
     }
   }
@@ -474,7 +474,7 @@ bool OpSetter::IsDefaultEnableAclnn(const ge::NodePtr &node_ptr) const {
   OpStoreAdapterPtr op_store_adapter =
         OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(static_cast<OpImplType>(imply_type));
   if (op_store_adapter == nullptr) {
-    FE_LOGI("Node[%s, %s] get tbe adapter unsuccess, will not default enable aclnn.",
+    FE_LOGI("Node[%s, %s] unable to get tbe adapter, ACLNN will not be enabled by default.",
             node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
     return false;
   }

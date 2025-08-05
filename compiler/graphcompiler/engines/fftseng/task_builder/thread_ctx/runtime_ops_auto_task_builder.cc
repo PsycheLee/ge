@@ -22,7 +22,7 @@ Status RuntimeOpsAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::F
   ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
-    FFTS_LOGD("Make node[%s] temp auto thread slice info.", node->GetName().c_str());
+    FFTS_LOGD("Setting temporary auto-thread slicing information for node [%s].", node->GetName().c_str());
     FFTS_MAKE_SHARED(slice_info_ptr = std::make_shared<ThreadSliceMap>(), return FAILED);
     slice_info_ptr->thread_mode = kAutoMode;
     slice_info_ptr->parallel_window_size = kDefaultWindowSize;
@@ -42,11 +42,11 @@ Status RuntimeOpsAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::F
   if (JudgeContextType(node, context_type) != SUCCESS) {
     return FAILED;
   }
-  FFTS_LOGD("Judge node[%s] context type:%lx.", node->GetName().c_str(), context_type);
+  FFTS_LOGD("Judge node [%s] context type: %lx.", node->GetName().c_str(), context_type);
   vector<uint32_t> auto_ctx_id_list;
   ge::AttrUtils::GetListInt(op_desc, kAutoCtxIdList, auto_ctx_id_list);
   if (auto_ctx_id_list.size() != sub_ffts_plus_context.size()) {
-    FFTS_LOGE("Context list size[%zu] not equal with context size[%zu].", auto_ctx_id_list.size(),
+    FFTS_LOGE("Context list size [%zu] is not equal to context size [%zu].", auto_ctx_id_list.size(),
               sub_ffts_plus_context.size());
     return FAILED;
   }
@@ -75,7 +75,7 @@ Status RuntimeOpsAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::F
         break;
     }
     if (status != SUCCESS) {
-      FFTS_LOGE("GenContextTaskDef failed. Op[%s], type[%s].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+      FFTS_LOGE("GenContextTaskDef failed. Operation: [%s], Type: [%s].", op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return status;
     }
   }

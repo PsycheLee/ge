@@ -43,7 +43,7 @@ vector<FusionPattern *> DepthwiseInsertTransDataFusionPass::DefinePatterns() {
 
   FusionPattern *pattern = new (std::nothrow) FusionPattern("DepthwiseInsertTransDataFusionPass");
   FE_CHECK(pattern == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][DepwiseInsTrsDataFus][DefPtn] Fail to create a new pattern object."),
+           REPORT_FE_ERROR("[GraphOpt][DepwiseInsTrsDataFus][DefPtn] Failed to create a new pattern object."),
            return patterns);
   FE_LOGD("Start to do Depthwise Insert TransData node fusion pass.");
   pattern->AddOpDesc(PATTERN_DEPTHWISE, {OP_TYPE_DEPTHWISE}).SetOutput(PATTERN_DEPTHWISE);

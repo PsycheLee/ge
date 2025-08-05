@@ -67,7 +67,7 @@ vector<FusionPattern *> ConcatCOptimizeFusionPass::DefinePatterns() {
    * ===========================================================================
    */
   FusionPattern *pattern = new (std::nothrow) FusionPattern("ConcatCOptimizeFusionPass");
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Fail to new an object."),
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Failed to create a new object."),
            return patterns);
   pattern->AddOpDesc(kPatternConcat, {CONCATD, CONCATV2D})
       .SetOutput(kPatternConcat);
@@ -83,7 +83,7 @@ vector<FusionPattern *> ConcatCOptimizeFusionPass::DefineInnerPatterns() {
    * ===========================================================================
    */
   FusionPattern *pattern1 = new (std::nothrow) FusionPattern("ConcatCOptimizeFusionPass1");
-  FE_CHECK(pattern1 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Fail to new an object."),
+  FE_CHECK(pattern1 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Failed to create a new object."),
            return patterns);
   pattern1->AddOpDesc(kPatternConv, {CONV2D, kConv2DTranspose, kConv2DTransposeD, OP_FIXPIPE})
       .SetOutput(kPatternConv);
@@ -97,7 +97,7 @@ vector<FusionPattern *> ConcatCOptimizeFusionPass::DefineInnerPatterns() {
    * ===========================================================================
    */
   FusionPattern *pattern2 = new (std::nothrow) FusionPattern("ConcatCOptimizeFusionPass2");
-  FE_CHECK(pattern2 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Fail to new an object."),
+  FE_CHECK(pattern2 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Failed to create a new object."),
            return patterns);
   pattern2->AddOpDesc(kPatternConv, {CONV2D, kConv2DTranspose, kConv2DTransposeD, OP_FIXPIPE})
       .AddOpDesc(kPatternReluOrQuant, {RELU, ASCEND_DEQUANT, kAscendRequant})
@@ -115,7 +115,7 @@ vector<FusionPattern *> ConcatCOptimizeFusionPass::DefineInnerPatterns() {
    * ===========================================================================
    */
   FusionPattern *pattern3 = new (std::nothrow) FusionPattern("ConcatCOptimizeFusionPass3");
-  FE_CHECK(pattern3 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Fail to new an object."),
+  FE_CHECK(pattern3 == nullptr, REPORT_FE_ERROR("[GraphOpt][ConCatCOptFus][DfnPtn] Failed to create a new object."),
            return patterns);
   pattern3->AddOpDesc(kPatternConv, {CONV2D, kConv2DTranspose, kConv2DTransposeD, OP_FIXPIPE})
       .AddOpDesc(kPatternQuant, {ASCEND_DEQUANT})
@@ -473,7 +473,7 @@ bool ConcatCOptimizeFusionPass::CheckOutput(const ge::NodePtr &concat_node) cons
       is_virtual_op = no_task || output_reuse_input || no_padding_continuous_input || \
                       is_continous_input || (!output_index.empty());
       if (is_virtual_op) {
-        FE_LOGD("Next node %s is not valid, %s can't optimize.", next_node_name.c_str(),
+        FE_LOGD("Next node %s is invalid, %s cannot optimize.", next_node_name.c_str(),
                 concat_node->GetName().c_str());
         return false;
       }

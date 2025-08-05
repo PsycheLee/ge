@@ -20,7 +20,7 @@ Status PrefetchDynamicTaskBuilder::FillDynamicDataCtx(const size_t &in_anchor_in
                                                       const rtFftsPlusContextType_t &context_type,
                                                       const vector<uint32_t> &context_id_list) {
   (void)in_anchor_index;
-  FFTS_LOGD("node[%s] start to fill unknown shape prefetch data context.", node->GetName().c_str());
+  FFTS_LOGD("Node [%s] starts to fill unknown shape prefetch data context.", node->GetName().c_str());
   std::vector<std::vector<int64_t>> data_prefetch_ctx_id_list;
   (void)ge::AttrUtils::GetListListInt(node->GetOpDesc(), "_data_prefetch_ctx_id_list", data_prefetch_ctx_id_list);
   for (size_t i = 0; i < context_id_list.size(); i++) {

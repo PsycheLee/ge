@@ -45,7 +45,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   if (real_path.empty()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {real_path, kOpDebugConfig, "real_path is not null"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("op_debug_config real_path is null.");
+    FE_LOGE("op_debug_configs real_path is null.");
     return FAILED;
   }
   FE_LOGI("The real path of config is %s.", real_path.c_str());
@@ -53,7 +53,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
   if (!ifs.is_open()) {
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {iter->second, kOpDebugConfig, "File or path is not existed"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("[Configuration][GetConfigValueByKey]Config file:%s is not exist.", iter->second.c_str());
+    FE_LOGE("[Configuration][GetConfigValueByKey] Config file %s does not exist.", iter->second.c_str());
     return FAILED;
   }
 
@@ -69,7 +69,7 @@ Status OpDebugConfigParser::InitializeFromOptions(const std::map<std::string, st
       FE_LOGD("Config line value is %s.", line.c_str());
     } else if (line.find(kOpDebugList) != string::npos) {
       op_debug_list = line;
-      FE_LOGD("Config list is %s.", line.c_str());
+      FE_LOGD("Configuration list is %s.", line.c_str());
     }
   }
   ifs.close();
@@ -155,7 +155,7 @@ void OpDebugConfigParser::AssembleOpDebugListInfo(std::vector<std::string> &valu
 bool OpDebugConfigParser::SetOpDebugList(const std::string &op_debug_list, const std::string &file_path)
 {
   if (op_debug_list.empty()) {
-    FE_LOGD("with out op_debug_list");
+    FE_LOGD("without op_debug_list");
     return true;
   }
   std::vector<std::string> op_debug_list_vec;
@@ -194,7 +194,7 @@ void OpDebugConfigParser::SetOpDebugConfigEnv(const std::string &env)
 {
   if (op_debug_config_.empty() && !env.empty()) {
       op_debug_config_ = "dump_bin,dump_cce,dump_loc,ccec_g";
-      FE_LOGD("The op_debug_config is empty and env[%s] is not empty, set op_debug_config_ value to [%s].",
+      FE_LOGD("The op_debug_config is empty, but env[%s] is not empty; setting op_debug_config_ value to [%s].",
               env.c_str(), op_debug_config_.c_str());
   }
 }
@@ -203,7 +203,7 @@ bool OpDebugConfigParser::IsOpDebugListOp(const ge::OpDescPtr &op_desc_ptr) cons
   string op_type = op_desc_ptr->GetType().c_str();
   string op_name = op_desc_ptr->GetName().c_str();
   if (!op_debug_config_.empty() && op_debug_list_name_.empty() && op_debug_list_type_.empty()) {
-    FE_LOGD("Tbe op_debug_config is null. All op set op_debug_compile");
+    FE_LOGD("Tbe op_debug_config is null. Setting all ops to use op_debug_compile.");
     return true;
   }
   if (op_debug_list_name_.count(op_name) || op_debug_list_type_.count(op_type)) {

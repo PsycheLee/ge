@@ -28,7 +28,7 @@ Status StreamL2Info::GetStreamL2Info(const int64_t &stream_id, const std::string
   std::string stream_l2_map_key = stream_id_str + batch_label;
   auto iter = stream_l2_map_.find(stream_l2_map_key);
   if (iter == stream_l2_map_.end()) {
-    FE_LOGW("Node[name=%s]: Failed to find the key %s from stream_l2_map_.", node_name.c_str(),
+    FE_LOGW("Node[name=%s]: Failed to find the key %s in stream_l2_map_.", node_name.c_str(),
             stream_l2_map_key.c_str());
     return FAILED;
   }
@@ -36,7 +36,7 @@ Status StreamL2Info::GetStreamL2Info(const int64_t &stream_id, const std::string
   auto opiter = l2_info_map.find(node_name);
   FE_LOGD("Node[name=%s]: l2_info_map size is %zu.", node_name.c_str(), l2_info_map.size());
   if (opiter == l2_info_map.end()) {
-    FE_LOGW("Node[name=%s]: Failed to find the node from l2_info_map.", node_name.c_str());
+    FE_LOGW("Node[name=%s]: Unable to find the node from l2_info_map.", node_name.c_str());
     return FAILED;
   }
   l2_data = &(opiter->second);
@@ -50,7 +50,7 @@ Status StreamL2Info::SetStreamL2Info(const int64_t &stream_id, TaskL2InfoMap &l2
   std::string stream_l2_map_key = stream_id_str + batch_label;
   const auto it = stream_l2_map_.find(stream_l2_map_key);
   if (it != stream_l2_map_.end()) {
-    FE_LOGD("SetStreamL2InfoMap steam_map has been set, key is %s.", stream_l2_map_key.c_str());
+    FE_LOGD("SetStreamL2InfoMap: steam_map has been set with key %s.", stream_l2_map_key.c_str());
     it->second = l2_alloc_res;
     return fe::SUCCESS;
   }
@@ -60,7 +60,7 @@ Status StreamL2Info::SetStreamL2Info(const int64_t &stream_id, TaskL2InfoMap &l2
     TaskL2Info *l2task = &(iter->second);
     l2task->isUsed = 0;
   }
-  FE_LOGD("l2_alloc_res size is %zu.", l2_alloc_res.size());
+  FE_LOGD("l2_alloc_res size is %zu bytes.", l2_alloc_res.size());
   stream_l2_map_[stream_l2_map_key] = l2_alloc_res;
   FE_LOGD("SetStreamL2InfoMap key is %s.", stream_l2_map_key.c_str());
   return SUCCESS;

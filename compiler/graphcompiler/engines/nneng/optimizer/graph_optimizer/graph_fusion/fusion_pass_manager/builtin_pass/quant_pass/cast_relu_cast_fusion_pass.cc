@@ -30,7 +30,7 @@ vector<FusionPattern *> CastReluCastFusionPass::DefinePatterns() {
   vector<FusionPattern *> patterns;
 
   FusionPattern *pattern = new(std::nothrow) FusionPattern("CastCastFusionPass");
-  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR(" Fail to create a new pattern object."),
+  FE_CHECK(pattern == nullptr, REPORT_FE_ERROR("Failed to create a new pattern object."),
            return patterns);
   FE_LOGD("Start to do node fusion pass.");
   pattern->AddOpDesc(kPatternCast0, {kOpTypeCast})
@@ -52,7 +52,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   FE_CHECK(cast_Node0 == nullptr, REPORT_FE_ERROR("cast_Node0 is null, fusion failed."),
            return NOT_CHANGED);
   ge::OpDescPtr cast_desc0 = cast_Node0->GetOpDesc();
-  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node0's Desc is null, fusion failed."),
+  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node0's description is null, fusion failed."),
            return NOT_CHANGED);
 
   ge::NodePtr relu_Node = GetNodeFromMapping(kPatternRelu, mapping);
@@ -78,7 +78,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   FE_CHECK(cast_Node1 == nullptr, REPORT_FE_ERROR("cast_Node1 is null, fusion failed."),
            return NOT_CHANGED);
   ge::OpDescPtr cast_desc1 = cast_Node1->GetOpDesc();
-  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_Node1's Desc is null, fusion failed."),
+  FE_CHECK(cast_desc0 == nullptr, REPORT_FE_ERROR("cast_node1's description is null, fusion failed."),
            return NOT_CHANGED);
 
   auto cast0_input = cast_desc0->MutableInputDesc(0);
@@ -106,7 +106,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
   if (relu_out_data_anchor->GetPeerInDataAnchors().size() > 1) {
     for (auto node : relu_Node->GetOutAllNodes()) {
       if (node->GetType() != "Cast") {
-        FE_LOGD("The output anchor of Relu node has not cast node, name is [%s] type is [%s].",
+        FE_LOGD("The output anchor of the ReLU node does not have a cast node. The name is [%s], and the type is [%s].",
                 node->GetName().c_str(), node->GetType().c_str());
         return NOT_CHANGED;
       }
@@ -117,7 +117,7 @@ Status CastReluCastFusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping,
       FE_CHECK_NOTNULL(node_desc->MutableOutputDesc(0));
       auto out_dtype = node_desc->MutableOutputDesc(0)->GetDataType();
       if (in_dtype != DT_FLOAT || out_dtype != DT_FLOAT16) {
-        FE_LOGD("The Cast node [%s]'s indatatype is not equal to DT_FLOAT or outdatatype is not equal to DT_FLOAT16.",
+        FE_LOGD("The Cast node [%s] requires the indatatype to be DT_FLOAT and the outdatatype to be DT_FLOAT16.",
                 node->GetName().c_str());
         return NOT_CHANGED;
       }

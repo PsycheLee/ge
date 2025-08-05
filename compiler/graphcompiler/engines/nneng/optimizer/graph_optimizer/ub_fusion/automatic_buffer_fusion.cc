@@ -34,7 +34,7 @@ size_t GetMaxUsersCountForSingleOutput(const ge::NodePtr &producer) {
       max_users_count = current_output_users_size;
     }
   }
-  FE_LOGD("Max out branch number for %s is %zu.", producer->GetName().c_str(), max_users_count);
+  FE_LOGD("The maximum branch number for %s is %zu.", producer->GetName().c_str(), max_users_count);
   return max_users_count;
 }
 
@@ -71,7 +71,7 @@ bool CheckConsumerFusibleWithProducer(const ge::NodePtr &producer, const ge::Nod
     loop_count++;
   }
 
-  FE_LOGW("Can not find this consumer %s from producer %s's peer out nodes.", consumer->GetName().c_str(),
+  FE_LOGW("Cannot find consumer %s in producer %s's peer output nodes.", consumer->GetName().c_str(),
           producer->GetName().c_str());
   return false;
 }
@@ -87,7 +87,7 @@ AutomaticBufferFusion::AutomaticBufferFusion(std::unique_ptr<ConnectionMatrix> c
 
 void AutomaticBufferFusion::SetScopeIdLowerBound() {
   scope_id_lower_bound_ = ScopeAllocator::Instance().GetCurrentScopeId();
-  FE_LOGD("Lower bound of scope Id is %ld.", scope_id_lower_bound_);
+  FE_LOGD("Lower bound of Scope Id is %ld.", scope_id_lower_bound_);
 }
 
 bool AutomaticBufferFusion::AbleToFuseOnAllPaths(const ge::NodePtr &producer, const ge::NodePtr &consumer,
@@ -98,19 +98,19 @@ bool AutomaticBufferFusion::AbleToFuseOnAllPaths(const ge::NodePtr &producer, co
   }
 
   if (IsOpDynamicImpl(producer->GetOpDesc()) != IsOpDynamicImpl(consumer->GetOpDesc())) {
-    FE_LOGD("%s and %s dynamic imply type are different.", producer->GetOpDesc()->GetName().c_str(),
+    FE_LOGD("%s and %s have different implied types dynamically.", producer->GetOpDesc()->GetName().c_str(),
             consumer->GetOpDesc()->GetName().c_str());
     return false;
   }
   string op_pattern;
   if (!IsFusible(consumer, op_pattern)) {
-    FE_LOGD("consumer %s is not fusible, pattern is %s.", consumer->GetName().c_str(), op_pattern.c_str());
+    FE_LOGD("Consumer %s is not fusable, pattern is %s.", consumer->GetName().c_str(), op_pattern.c_str());
     return false;
   }
 
   auto iter = result.find(std::make_pair(producer, consumer));
   if (iter != result.end()) {
-    FE_LOGD("result of %s and %s is %u.", producer->GetName().c_str(), consumer->GetName().c_str(), iter->second);
+    FE_LOGD("The result of %s and %s is %u.", producer->GetName().c_str(), consumer->GetName().c_str(), iter->second);
     return iter->second;
   }
 
@@ -123,15 +123,15 @@ bool AutomaticBufferFusion::AbleToFuseOnAllPaths(const ge::NodePtr &producer, co
     // If the operand is not on a path to the producer, it doesn't matter
     // whether it's fusible.
     if (!connection_matrix_->IsConnected(producer, consumer_operand)) {
-      FE_LOGD("producer %s and consumer operand %s is not reachable.", producer->GetName().c_str(),
+      FE_LOGD("Producer %s and consumer operand %s are not reachable.", producer->GetName().c_str(),
               consumer_operand->GetName().c_str());
       continue;
     }
 
-    FE_LOGD("producer %s and consumer operand %s is reachable.", producer->GetName().c_str(),
+    FE_LOGD("producer %s and consumer operand %s are reachable.", producer->GetName().c_str(),
             consumer_operand->GetName().c_str());
     if (unable_to_fuse.count(consumer_operand) > 0) {
-      FE_LOGD("consumerOperand %s is not fusible.", consumer_operand->GetName().c_str());
+      FE_LOGD("Consumer operand %s is not fusible.", consumer_operand->GetName().c_str());
       curr_result = false;
       break;
     }
@@ -141,7 +141,7 @@ bool AutomaticBufferFusion::AbleToFuseOnAllPaths(const ge::NodePtr &producer, co
     // Perform the recursive step: make sure producer can be fused into
     // consumer_operand on all paths.
     if (!AbleToFuseOnAllPaths(producer, consumer_operand, unable_to_fuse, result)) {
-      FE_LOGD("producer %s and consumer operand %s can not fuse on all path.", producer->GetName().c_str(),
+      FE_LOGD("Producer %s and consumer operand %s cannot be fused across all paths.", producer->GetName().c_str(),
               consumer_operand->GetName().c_str());
       curr_result = false;
       break;
@@ -222,10 +222,10 @@ AutomaticBufferFusion::NodeSet AutomaticBufferFusion::ComputeAllUnFusibleNodes(g
         }
         bool ret = AbleToFuseOnAllPaths(producer, consumer, unable_to_fuse, result);
         if (!ret) {
-          FE_LOGI("Can not fuse producer %s and consumer %s.", producer_name.c_str(), consumer->GetName().c_str());
+          FE_LOGI("Cannot fuse producer %s and consumer %s.", producer_name.c_str(), consumer->GetName().c_str());
           /* producer and consumer cannot be fused, */
           if (!may_duplicate_ && producer->GetType() != "BNTrainingUpdateV2") {
-            FE_LOGD("Do not allow duplicate, producer %s is unfusible", producer_name.c_str());
+            FE_LOGD("Do not allow duplicates; producer %s is unfusible.", producer_name.c_str());
             unable_to_fuse.insert(producer);
             break;
           }
@@ -244,9 +244,9 @@ AutomaticBufferFusion::NodeSet AutomaticBufferFusion::ComputeAllUnFusibleNodes(g
 
 bool AutomaticBufferFusion::IsScopeIdValid(const ge::NodePtr &node, int64_t &scope_id) const {
   if (ScopeAllocator::GetScopeAttr(node->GetOpDesc(), scope_id)) {
-    FE_LOGD("node %s is a fusion node which scope_id is %ld.", node->GetName().c_str(), scope_id);
+    FE_LOGD("Node %s is a fusion node with a scope_id of %ld.", node->GetName().c_str(), scope_id);
     if (scope_id <= scope_id_lower_bound_) {
-      FE_LOGD("node %s is fused, skip this node. Lower bound is %ld.", node->GetName().c_str(), scope_id_lower_bound_);
+      FE_LOGD("Node %s is fused; skipping this node. The lower bound is %ld.", node->GetName().c_str(), scope_id_lower_bound_);
       return false;
     }
   } else {
@@ -259,7 +259,7 @@ bool AutomaticBufferFusion::CheckPathExists(const ge::NodePtr &node1, int64_t co
                                             const ge::NodePtr &consumer) const {
   auto old_scope_id_iter = scope_id_nodes_map_.find(consumer_scope_id);
   if (old_scope_id_iter == scope_id_nodes_map_.end()) {
-    FE_LOGD("Can not find any nodes in old_scope_id %ld.", consumer_scope_id);
+    FE_LOGD("Could not find any nodes in old_scope_id %ld.", consumer_scope_id);
     return connection_matrix_->IsConnected(node1, consumer);
   }
 
@@ -334,14 +334,14 @@ bool AutomaticBufferFusion::CheckLoopExistAfterFusion(const ge::NodePtr &produce
           continue;
         }
         if (CheckPathExists(scope_node, consumer_scope_id, consumer)) {
-          FE_LOGD("Loop exists if fusing %s and %s", node->GetName().c_str(), consumer->GetName().c_str());
+          FE_LOGD("Loop exists when fusing %s and %s", node->GetName().c_str(), consumer->GetName().c_str());
           return true;
         }
       }
     }
   }
 
-  FE_LOGD("No loop exists if fusing %s and %s.", producer->GetName().c_str(), consumer->GetName().c_str());
+  FE_LOGD("No loop exists when fusing %s and %s.", producer->GetName().c_str(), consumer->GetName().c_str());
   return false;
 }
 
@@ -352,22 +352,22 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
     std::vector<ge::NodePtr> fusion_nodes = {consumer, producer};
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccessful, reason is [%s].", reason_not_support.c_str());
       continue;
     }
 
     string op_pattern;
     if (!IsFusible(producer, op_pattern)) {
-      FE_LOGD("Operand %s of consumer %s is not fusible. pattern is %s.", producer->GetName().c_str(),
+      FE_LOGD("Operand %s of the consumer %s cannot be fused due to pattern %s.", producer->GetName().c_str(),
               node_name.c_str(), op_pattern.c_str());
       continue;
     }
     if (!OpSliceUtil::IsSgtInfoConsistant(consumer, producer)) {
-      FE_LOGD("Consumer %s and producer %s have not same sgt info.",
+      FE_LOGD("Consumer %s and producer %s do not have the same sgt info.",
               consumer->GetName().c_str(), producer->GetName().c_str());
       continue;
     }
-    FE_LOGD("Fuse consumer %s and producer %s.", consumer->GetName().c_str(), producer->GetName().c_str());
+    FE_LOGD("Fusing consumer %s with producer %s.", consumer->GetName().c_str(), producer->GetName().c_str());
 
     int64_t producer_scope_id = -1;
     bool is_producer_scope_id_valid = IsScopeIdValid(producer, producer_scope_id);
@@ -377,7 +377,7 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
     }
 
     if (CountUnableToFuse != 0) {
-      FE_LOGD("producer %s is in the unfusible list. ScopeIdValid: %u", producer->GetName().c_str(),
+      FE_LOGD("Producer %s is on the unfusible list. ScopeIdValid: %u", producer->GetName().c_str(),
               is_producer_scope_id_valid);
       continue;
     }
@@ -389,7 +389,7 @@ void AutomaticBufferFusion::FuseOneProducer(ge::ComputeGraph &graph, const ge::N
     if (!loop_exist_after_fusion && CheckConsumerFusibleWithProducer(producer, consumer)) {
       Status ret = FuseTwoNodes(producer, consumer, producer_scope_id, consumer_scope_id);
       if (ret == FAILED) {
-        FE_LOGD("Fuse producer %s and consumer %s unsuccess.", producer->GetName().c_str(),
+        FE_LOGD("Fuse producer %s and consumer %s unsuccessful.", producer->GetName().c_str(),
                 consumer->GetName().c_str());
 
         break;
@@ -413,7 +413,7 @@ void AutomaticBufferFusion::CalcSliceInfo(const ge::ComputeGraph &graph,
     int64_t scope_id = 0;
     (void)ScopeAllocator::GetScopeAttr(node->GetOpDesc(), scope_id);
     if (scope_id > scope_id_lower_bound_) {
-      FE_LOGD("After auto ub fusion, node %s's scope_id is %ld.", node->GetName().c_str(), scope_id);
+      FE_LOGD("After auto UB fusion, node %s's scope_id is %ld.", node->GetName().c_str(), scope_id);
       if (ge::AttrUtils::SetStr(node->GetOpDesc(), kPassNameUbAttr, "AutomaticUbFusion")) {
         FE_LOGD("Node[%s]: set pass_name[AutomaticUbFusion] successfully.", node->GetName().c_str());
       }
@@ -442,11 +442,11 @@ void AutomaticBufferFusion::CalcSliceInfo(const ge::ComputeGraph &graph,
 }
 
 Status AutomaticBufferFusion::Run(ge::ComputeGraph &graph) {
-  FE_LOGD("Start doing automatic buffer fusion for graph %s.", graph.GetName().c_str());
+  FE_LOGD("Starting automatic buffer fusion for graph %s.", graph.GetName().c_str());
   /* Get the reverse post order traverse result by topo logical sorting. */
   Status ret = graph.TopologicalSorting();
   if (ret != ge::GRAPH_SUCCESS) {
-    REPORT_FE_ERROR("[SubGraphOpt][AutoUb][TopoSort] Topo logical sorting for graph[%s] before auto fusion failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][AutoUb][TopoSort] Topological sorting for graph [%s] before auto fusion failed.",
                     graph.GetName().c_str());
     return FAILED;
   }
@@ -469,7 +469,7 @@ Status AutomaticBufferFusion::Run(ge::ComputeGraph &graph) {
     auto node_name = consumer->GetName();
     string op_pattern;
     if (!IsFusible(consumer, op_pattern)) {
-      FE_LOGD("consumer %s is not fusible, pattern is %s.", node_name.c_str(), op_pattern.c_str());
+      FE_LOGD("Consumer %s is not fusionable, pattern is %s.", node_name.c_str(), op_pattern.c_str());
       continue;
     }
 
@@ -485,7 +485,7 @@ Status AutomaticBufferFusion::Run(ge::ComputeGraph &graph) {
 
 Status AutomaticBufferFusion::FuseTwoNodes(const ge::NodePtr &producer, const ge::NodePtr &consumer,
                                            int64_t producer_scope_id, int64_t &consumer_scope_id) {
-  FE_LOGD("Fuse producer %s and consumer %s with id %ld and %ld.", producer->GetName().c_str(),
+  FE_LOGD("Fusing producer %s and consumer %s with IDs %ld and %ld.", producer->GetName().c_str(),
           consumer->GetName().c_str(), producer_scope_id, consumer_scope_id);
 
   int64_t final_scope_id;
@@ -497,7 +497,7 @@ Status AutomaticBufferFusion::FuseTwoNodes(const ge::NodePtr &producer, const ge
       /* node number in side new scope id will not exceed
        * the limit of MAX_NODE_NUMBER_IN_ONE_SCOPE nodes. */
       if (IsOpDynamicImpl(producer->GetOpDesc()) != IsOpDynamicImpl(consumer->GetOpDesc())) {
-        FE_LOGD("%s and %s dynamic imply type are different.", producer->GetOpDesc()->GetName().c_str(),
+        FE_LOGD("%s and %s have different implied types dynamically.", producer->GetOpDesc()->GetName().c_str(),
                 consumer->GetOpDesc()->GetName().c_str());
         return SUCCESS;
       }
@@ -509,7 +509,7 @@ Status AutomaticBufferFusion::FuseTwoNodes(const ge::NodePtr &producer, const ge
     } else {
       /* Use consumer's scope Id. */
       if (SetAndRecordScopeId(producer, consumer_scope_id) != SUCCESS) {
-        FE_LOGI("Set scope %ld, Id for producer %s not successs.", consumer_scope_id, producer->GetName().c_str());
+        FE_LOGI("Set scope %ld, unable to set Id for producer %s", consumer_scope_id, producer->GetName().c_str());
         return FAILED;
       }
       final_scope_id = consumer_scope_id;
@@ -519,7 +519,7 @@ Status AutomaticBufferFusion::FuseTwoNodes(const ge::NodePtr &producer, const ge
     if (consumer_scope_id == -1) {
       /* Follow the producer's scope id */
       if (SetAndRecordScopeId(consumer, producer_scope_id) != SUCCESS) {
-        FE_LOGI("Set scope %ld, Id for producer %s not success.", producer_scope_id, consumer->GetName().c_str());
+        FE_LOGI("Set scope %ld, unable to set Id for producer %s.", producer_scope_id, consumer->GetName().c_str());
         return FAILED;
       }
       consumer_scope_id = producer_scope_id;
@@ -534,7 +534,7 @@ Status AutomaticBufferFusion::FuseTwoNodes(const ge::NodePtr &producer, const ge
        * scope id. */
       Status ret = ChangeScopeId(consumer_scope_id, producer_scope_id);
       if (ret != SUCCESS && ret != GRAPH_OPTIMIZER_NOT_FUSE_TWO_SCOPE) {
-        FE_LOGI("Change scope for producer %s and consumer %s not success.", producer->GetName().c_str(),
+        FE_LOGI("Change scope for producer %s and consumer %s was not successfully.", producer->GetName().c_str(),
                 consumer->GetName().c_str());
         return FAILED;
       }
@@ -559,7 +559,7 @@ Status AutomaticBufferFusion::SetAndRecordScopeId(const ge::NodePtr &node, int64
     scope_id_nodes_map_.emplace(std::make_pair(scope_id, scope_info));
   } else {
     if (iter->second.is_dynamic_impl != is_dynamic_impl) {
-      FE_LOGD("Can not fuse %s with scope %ld. Dynamic impl type are %d and %d.",
+      FE_LOGD("Cannot fuse %s with scope %ld. Dynamic implementation types are %d and %d.",
               node->GetName().c_str(), scope_id, iter->second.is_dynamic_impl, is_dynamic_impl);
       return SUCCESS;
     }
@@ -582,31 +582,31 @@ Status AutomaticBufferFusion::ChangeScopeId(int64_t old_scope_id, int64_t new_sc
     return SUCCESS;
   }
   if (old_scope_id == new_scope_id) {
-    FE_LOGD("Old scope id is as same as new scope id which is %ld.", new_scope_id);
+    FE_LOGD("The old scope ID is the same as the new scope ID, which is %ld.", new_scope_id);
     return SUCCESS;
   } else {
     auto old_scope_id_iter = scope_id_nodes_map_.find(old_scope_id);
     if (old_scope_id_iter == scope_id_nodes_map_.end()) {
-      FE_LOGW("Can not find any nodes in old_scope_id %ld.", old_scope_id);
+      FE_LOGW("Could not find any nodes in old_scope_id %ld.", old_scope_id);
       return SUCCESS;
     } else {
       auto fused_node_size_of_old_scope_id = old_scope_id_iter->second.nodes.size();
       auto new_scope_id_iter = scope_id_nodes_map_.find(new_scope_id);
       if (new_scope_id_iter == scope_id_nodes_map_.end()) {
-        FE_LOGW("Can not find any nodes in new_scope_id %ld.", new_scope_id);
+        FE_LOGW("Cannot find any nodes in new_scope_id %ld.", new_scope_id);
         return SUCCESS;
       }
       auto fused_node_size_of_new_scope_id = new_scope_id_iter->second.nodes.size();
       if (fused_node_size_of_old_scope_id + fused_node_size_of_new_scope_id > MAX_NODE_NUMBER_IN_ONE_SCOPE) {
-        FE_LOGW("Sub of two scope is larger than 28. Size are %zu and %zu.", fused_node_size_of_old_scope_id,
+        FE_LOGW("The difference between two scopes exceeds 28. Sizes are %zu and %zu.", fused_node_size_of_old_scope_id,
                 fused_node_size_of_new_scope_id);
         return GRAPH_OPTIMIZER_NOT_FUSE_TWO_SCOPE;
       }
       for (auto &node_id_map : old_scope_id_iter->second.nodes) {
-        FE_LOGD("Change the scope_id of %s from %ld to %ld.", node_id_map.second->GetName().c_str(), old_scope_id,
+        FE_LOGD("Changed the scope_id of %s from %ld to %ld.", node_id_map.second->GetName().c_str(), old_scope_id,
                 new_scope_id);
         if (SetAndRecordScopeId(node_id_map.second, new_scope_id) != SUCCESS) {
-          FE_LOGW("Failed to set scope %ld, Id for producer %s", new_scope_id, node_id_map.second->GetName().c_str());
+          FE_LOGW("Failed to set scope %ld for producer %s", new_scope_id, node_id_map.second->GetName().c_str());
           return FAILED;
         }
       }
@@ -617,7 +617,7 @@ Status AutomaticBufferFusion::ChangeScopeId(int64_t old_scope_id, int64_t new_sc
 }
 
 bool AutomaticBufferFusion::IsTbeOp(const ge::NodePtr &node) const {
-  FE_CHECK((node == nullptr), FE_LOGD("null node in judging TVMOp"), return false);
+  FE_CHECK((node == nullptr), FE_LOGD("Null node encountered when judging TVMOp."), return false);
   int64_t type = 0;
   (void)ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_IMPLY_TYPE, type);
   const bool res = (type == static_cast<int64_t>(domi::ImplyType::TVM));
@@ -625,10 +625,10 @@ bool AutomaticBufferFusion::IsTbeOp(const ge::NodePtr &node) const {
 }
 
 bool AutomaticBufferFusion::GetOpAttrPattern(const ge::NodePtr &node, string &op_pattern) const {
-  FE_CHECK((node == nullptr), FE_LOGD("node is nullptr."), return false);
+  FE_CHECK((node == nullptr), FE_LOGD("Node is null."), return false);
   string name = node->GetName();
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_pattern)) {
-    FE_LOGD("node[%s] get pattern unsuccess.", name.c_str());
+    FE_LOGD("Node [%s] unable to get pattern.", name.c_str());
     return false;
   }
 
@@ -656,7 +656,7 @@ bool AutomaticBufferFusion::IsFusible(const ge::NodePtr &node, std::string &op_p
   }
   bool add_n_condition = opdesc->GetType() == "AddN" && node->GetAllInDataAnchorsSize() > MAX_OUT_BRANCH_NUMBER;
   /* Restrict that one AddN can only contain 6 input tensors. */
-  FE_CHECK(add_n_condition, FE_LOGD("AddN %s has more than 6 input, skip it.", node->GetName().c_str()), return false);
+  FE_CHECK(add_n_condition, FE_LOGD("AddN %s has more than 6 inputs, skipping it.", node->GetName().c_str()), return false);
   return result;
 }
 }

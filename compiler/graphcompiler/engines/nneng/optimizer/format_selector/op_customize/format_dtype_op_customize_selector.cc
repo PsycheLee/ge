@@ -20,7 +20,7 @@ uint32_t GetSubFormatFromStr(const std::string &str) {
   try {
     val = std::stol(str);
   } catch (const std::exception &e) {
-    FE_LOGE("[GetSubFormatFromStr]Sub_format:%s transform failed, use default value.", str.c_str());
+    FE_LOGE("[GetSubFormatFromStr] Sub_format: %s transformation failed, using default value.", str.c_str());
     return DEFAULT_SUB_FORMAT;
   }
 
@@ -34,7 +34,7 @@ Status CheckJsonValid(const nlohmann::json &j, const string &input_or_output_key
   }
   if (!j[input_or_output_key].is_object()) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][ChkJsonValid] The input_or_output is not an object, input_or_output_key is %s.",
+        "[GraphOpt][Setcheck][ChkJsonValid] The input_or_output is not an object; the input_or_output_key is %s.",
         input_or_output_key.c_str());
     return FAILED;
   }
@@ -43,7 +43,7 @@ Status CheckJsonValid(const nlohmann::json &j, const string &input_or_output_key
     if (j[input_or_output_key].find(STR_ENABLE) == j[input_or_output_key].end() &&
         j[input_or_output_key].find(STR_UNKNOWN_SHAPE_ENABLE) == j[input_or_output_key].end()) {
       REPORT_FE_ERROR(
-          "[GraphOpt][Setcheck][ChkJsonValid] The enable or unknownshape_enable of fallback can not be found.");
+          "[GraphOpt][Setcheck][ChkJsonValid] The enable or unknownshape_enable of fallback cannot be found.");
       return FAILED;
     }
     return SUCCESS;
@@ -52,17 +52,17 @@ Status CheckJsonValid(const nlohmann::json &j, const string &input_or_output_key
   if (j[input_or_output_key].find(STR_FORMAT) == j[input_or_output_key].end() &&
       j[input_or_output_key].find(STR_UNKNOWN_SHAPE_FORMAT) == j[input_or_output_key].end()) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][ChkJsonValid] The format or unknown_format of input_or_output_key %s can not be found.",
+        "[GraphOpt][Setcheck][ChkJsonValid] Cannot find the format or unknown_format for input_or_output_key %s.",
         input_or_output_key.c_str());
     return FAILED;
   }
   if (j[input_or_output_key].find(STR_DTYPE) == j[input_or_output_key].end()) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The data_type of input_or_output_key %s can not be found.",
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The data_type of input_or_output_key %s cannot be found.",
                     input_or_output_key.c_str());
     return FAILED;
   }
   if (j[input_or_output_key].find(STR_NAME) == j[input_or_output_key].end()) {
-    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The name of input_or_output_key %s can not be found.",
+    REPORT_FE_ERROR("[GraphOpt][Setcheck][ChkJsonValid] The name of the input_or_output_key %s cannot be found.",
                     input_or_output_key.c_str());
     return FAILED;
   }
@@ -85,7 +85,7 @@ Status FormatDtypeOpCustomizeSelector::GetAllSupportFormat(const OpKernelInfoPtr
     FormatDtypeInfo format_dtype_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
         format_dtype_info) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: fail to GetDynamicFormatAndDtype.",
+      REPORT_FE_ERROR("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s, type=%s]: failed to GetDynamicFormatAndDtype.",
                       node->GetNamePtr(), node->GetTypePtr());
       return FAILED;
     }
@@ -104,7 +104,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatDtype(const OpKernelInfoP
   FE_CHECK_NOTNULL(op_desc);
   const string &op_name = op_desc->GetName();
   const string &op_type = op_desc->GetType();
-  FE_LOGD("Start to obtain custom format and data type from op[%s, %s].", op_name.c_str(), op_type.c_str());
+  FE_LOGD("Start to obtain custom format and data type from operation [%s, %s].", op_name.c_str(), op_type.c_str());
 
   // 1. get all  formats and data_types from the op_desc
   Status get_format_status = GetAllFormatsFromOpDesc(op_desc, format_dtype_info.format_map);
@@ -115,7 +115,7 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatDtype(const OpKernelInfoP
     HeavyFormatInfo heavy_format_info;
     if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
                               format_dtype_info) != SUCCESS) {
-      FE_LOGW("[GraphOpt][Setcheck][GetSptFmtDty][op %s,type %s] Fail to get dynamic format and data type.",
+      FE_LOGW("[GraphOpt][Setcheck][GetSptFmtDty][op: %s, type: %s] Failed to retrieve dynamic format and data type.",
               op_name.c_str(), op_type.c_str());
       return FAILED;
     }
@@ -140,12 +140,12 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormats(const OpKernelInfoPtr &
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetFormatFromOpDescByKey(op_desc, unique_name, result) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][GetSptFmt][op %s,type %s]: fail to get supported formats for input or output %s.",
+        "[GraphOpt][Setcheck][GetSptFmt][op %s, type %s]: failed to get supported formats for input or output %s.",
         op_name.c_str(), op_type.c_str(), unique_name.c_str());
     return FAILED;
   }
 
-  FE_LOGD("Op[name=%s,type=%s]: support formats is [%s] for the input_or_output [%s].", op_name.c_str(),
+  FE_LOGD("Op[name=%s, type=%s]: supports formats [ %s ] for the input_or_output [ %s ].", op_name.c_str(),
           op_type.c_str(), GetStrByFormatVec(result).c_str(), unique_name.c_str());
   return SUCCESS;
 }
@@ -171,12 +171,12 @@ Status FormatDtypeOpCustomizeSelector::GetSupportFormatSubFormat(const OpKernelI
   }
   if (GetSubFormatFromOpDescByKey(op_desc, unique_name, sub_format_res) != SUCCESS) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Setcheck][GetSptFmt] Node[%s, %s]: fail to get supported formats for input or output %s.",
+        "[GraphOpt][Setcheck][GetSptFmt] Node[%s, %s]: failed to obtain supported formats for input or output %s.",
         op_name.c_str(), op_type.c_str(), unique_name.c_str());
     return FAILED;
   }
 
-  FE_LOGD("Op[name=%s,type=%s]: support subformats is [%s] for the input_or_output [%s].", op_name.c_str(),
+  FE_LOGD("Op[name=%s, type=%s]: supports subformats [%s] for the input_or_output [%s].", op_name.c_str(),
           op_type.c_str(), GetStrBySubFormatVec(sub_format_res).c_str(), unique_name.c_str());
   return SUCCESS;
 }
@@ -191,13 +191,13 @@ Status FormatDtypeOpCustomizeSelector::GetSupportDataTypes(const OpKernelInfoPtr
   string op_type = op_desc->GetType();
   string unique_name = input_or_output_info_ptr->GetUniqueName();
   if (GetDataTypeFromOpDescByKey(op_desc, unique_name, result) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][GetDtype] Op[%s,type=%s]: fail to GetSupportDataTypesFromOpDesc for [%s].",
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][GetDtype] Op[%s], type=%s: failed to GetSupportDataTypesFromOpDesc for [%s].",
                     op_name.c_str(), op_type.c_str(), unique_name.c_str());
 
     return FAILED;
   }
 
-  FE_LOGD("Op[name=%s,type=%s]: support data_types is [%s] for the [%s].", op_name.c_str(), op_type.c_str(),
+  FE_LOGD("Op[name=%s, type=%s]: the supported data types are [%s] for the [%s].", op_name.c_str(), op_type.c_str(),
           GetStrByDataTypeVec(result).c_str(), unique_name.c_str());
   return SUCCESS;
 }
@@ -228,19 +228,19 @@ Status FormatDtypeOpCustomizeSelector::GetDynamicFormatDtype(
   string op_format_dtype_str;
   if (op_store_adapter->SelectOpFormat(node, op_kernel_info_ptr, is_dynamic_check, heavy_format_info,
                                        op_format_dtype_str) != SUCCESS) {
-    FE_LOGW("[GenFormat][SelectOpFormat][Op name=%s,type=%s]: fail to select formats and data_types.",
+    FE_LOGW("[GenFormat][SelectOpFormat][Op name=%s, type=%s]: Failed to select formats and data_types.",
             op_name.c_str(), op_type.c_str());
     return FAILED;
   }
   if (op_format_dtype_str.empty()) {
-    FE_LOGW("[GraphOpt][Setcheck][GetDymcFmtDty][op %s,type %s] The op_format_dtype_str is empty.",
+    FE_LOGW("[GraphOpt][Setcheck][GetDymcFmtDty][op %s, type %s] The op_format_dtype_str is empty.",
             op_name.c_str(), op_type.c_str());
     return FAILED;
   }
 
   // 3. parse the op_format_dtype_str
   if (ParseJsonStr(node, op_format_dtype_str, is_dynamic_check, format_dtype_info) != SUCCESS) {
-    REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s,type=%s]: fail to parse the op_format_dtype_str %s",
+    REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s, type=%s]: failed to parse the op_format_dtype_str %s",
                     op_name.c_str(), op_type.c_str(), op_format_dtype_str.c_str());
     return FAILED;
   }
@@ -257,7 +257,7 @@ Status FormatDtypeOpCustomizeSelector::GetFallbackFlags(const OpKernelInfoPtr &o
   (void)is_dynamic_check;
   Status status = GetAllFallbackFromOpDesc(node->GetOpDesc(), fallback_res);
   if (status != SUCCESS) {
-    FE_LOGW("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s,type=%s]: cannot get fallback flags from select_format res.",
+    FE_LOGW("[GraphOpt][FmtJdg][GetSptedFmt] Op[name=%s, type=%s]: failed to obtain fallback flags from select_format result.",
             node->GetNamePtr(), node->GetTypePtr());
   }
   return SUCCESS;
@@ -298,7 +298,7 @@ Status FormatDtypeOpCustomizeSelector::ParseFallbackJsonInfo(const ge::NodePtr &
   for (size_t i = 0; i < fallback_size; ++i) {
     bool fallback_flag;
     if (String2Bool(fallback_str_vec[i], fallback_flag) != SUCCESS) {
-      REPORT_FE_ERROR("[SelectFormat][ParseJsonStr] String2Bool %s failed. fallback_flag is illegal!",
+      REPORT_FE_ERROR("[SelectFormat][ParseJsonStr] String2Bool failed: %s. Fallback flag is invalid!",
                       fallback_str_vec[i].c_str());
       return FAILED;
     }
@@ -313,7 +313,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
     auto op_desc = node->GetOpDesc();
     const nlohmann::json &j = nlohmann::json::parse(json_str);
     if (!j.is_object()) {
-      REPORT_FE_ERROR("[GraphOpt][Setcheck][PasJsonStr] The json_str[%s] is not an object.", json_str.c_str());
+      REPORT_FE_ERROR("[GraphOpt][Setcheck][PasJsonStr] The json_str %s is not an object.", json_str.c_str());
       return ILLEGAL_JSON;
     }
     uint32_t format_size_of_first_input_or_output = INVALID_DTYPE_AND_FORMAT_SIZE;
@@ -340,7 +340,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
 
       if (is_dynamic_check) {
         if (j[input_or_output_key].find(STR_UNKNOWN_SHAPE_FORMAT) != j[input_or_output_key].end()) {
-          FE_LOGD("Unknown shape op[name:%s,type:%s] support dynamic shape.", op_desc->GetName().c_str(),
+          FE_LOGD("Unknown shape op[name:%s,type:%s] supports dynamic shape.", op_desc->GetName().c_str(),
                   op_desc->GetType().c_str());
           format_vec_str = static_cast<string>(j[input_or_output_key].at(STR_UNKNOWN_SHAPE_FORMAT));
         }
@@ -352,7 +352,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
       vector<ge::DataType> data_type_vec;
       if (ConvertFormatDtype(format_vec_str, sub_format_vec_str, data_type_vec_str,
           format_size_of_first_input_or_output, format_vec, sub_format_vec, data_type_vec) != SUCCESS) {
-        REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s], tensor_name %s: fail to convert from json [%s].",
+        REPORT_FE_ERROR("[GenFormat][ParseFmtJson][Op %s], tensor_name %s: failed to convert from JSON [%s].",
                         op_desc->GetName().c_str(), name_key.c_str(), json_str.c_str());
         return FAILED;
       }
@@ -362,7 +362,7 @@ Status FormatDtypeOpCustomizeSelector::ParseJsonStr(const ge::NodePtr &node, con
     }
     return SUCCESS;
   } catch (std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][ParseFmtJson][Exception]the json_str is %s and the reason is %s", json_str.c_str(),
+    REPORT_FE_ERROR("[GraphOpt][ParseFmtJson][Exception] The JSON string is %s and the error reason is %s", json_str.c_str(),
                     e.what());
     return FAILED;
   }
@@ -394,7 +394,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
     format_size_of_first_input_or_output = format_size;
   }
   if (format_size != format_size_of_first_input_or_output) {
-    REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: format size %u is invalid, it should be [%u].", format_size,
+    REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: format size %u is invalid; it should be within the range of %u.", format_size,
                     format_size_of_first_input_or_output);
     return FAILED;
   }
@@ -404,7 +404,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
     string &format_str = format_str_vec[i];
     ge::Format format = ge::TypeUtils::SerialStringToFormat(StringUtils::Trim(format_str));
     if (format == ge::FORMAT_RESERVED) {
-      REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: Invalid format: %s can not be converted to ge::Format enum.",
+      REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: Invalid format: %s cannot be converted to ge::Format enum.",
                       format_str.c_str());
       return FAILED;
     }
@@ -412,7 +412,7 @@ Status FormatDtypeOpCustomizeSelector::ConvertFormatDtype(const string &format_v
     ge::DataType dtype;
     string &dtype_str = data_type_str_vec[i];
     if (String2DataType(StringUtils::Trim(dtype_str), dtype) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: Invalid data type: %s can not be converted.", dtype_str.c_str());
+      REPORT_FE_ERROR("[GraphOpt][SetFmt][ConvertFmt]: Invalid data type: %s cannot be converted.", dtype_str.c_str());
       return FAILED;
     }
     format_vec.emplace_back(format);
@@ -434,7 +434,7 @@ Status FormatDtypeOpCustomizeSelector::UpdateDTypeAndFormat(
     std::map<std::string, vector<ge::DataType>> &data_type_map) const {
   // after filter format, if remind_index_set is empty, do nothing.
   if (remain_index_set.empty()) {
-    FE_LOGD("The remain format is empty. The format remains unchanged.");
+    FE_LOGD("The remaining format is empty. The format remains unchanged.");
     return SUCCESS;
   }
 

@@ -45,7 +45,7 @@ Status AICAIVTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusT
   if (ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
     ffts_plus_ctx_def->set_context_id(context_id);
   }
-  FFTS_LOGD("GenContextDef aicaiv manual context_id:%u, nodetype:%s, name:%s, context_type:%u, op_index:%u.",
+  FFTS_LOGD("GenContextDef aicaiv manual context_id: %u, node_type: %s, name: %s, context_type: %u, op_index: %u.",
             context_id, node->GetType().c_str(), node->GetName().c_str(), ffts_plus_ctx_def->context_type(),
             ffts_plus_ctx_def->op_index());
   domi::FftsPlusAicAivCtxDef *aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_aic_aiv_ctx();
@@ -63,7 +63,7 @@ Status AICAIVTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusT
   uint32_t thread_id = 0;
   if (ge::AttrUtils::GetInt(op_desc, kThreadId, thread_id)) {
     aic_aiv_ctx_def->set_thread_id(thread_id);
-    FFTS_LOGD("GenContextDef threadid nodetype:%s, name:%s, context_id:%u, thread_id:%u.", node->GetType().c_str(),
+    FFTS_LOGD("GenContextDef threadid nodetype: %s, name: %s, context_id: %u, thread_id: %u.", node->GetType().c_str(),
               node->GetName().c_str(), context_id, thread_id);
   } else {
     FFTS_LOGD("GenContextDef threadid nodetype:%s, name:%s, context_id:%u, get no thread id.", node->GetType().c_str(),

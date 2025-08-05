@@ -276,7 +276,7 @@ Status SuperkernelTaskBuilder::DoTaskFusion(const ScopeNodeIdMap &fusion_nodes_m
 
     auto task_iter = scope_task_defs_map.find(nodes_pair.first);
     if (task_iter == scope_task_defs_map.end()) {
-      FE_LOGE("Failed to find task def after task fusion for node[%s, %s].",
+      FE_LOGE("Failed to find task definition after task fusion for node[%s, %s].",
               first_node->GetNamePtr(), first_node->GetTypePtr());
       return FAILED;
     }
@@ -321,7 +321,7 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
         OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE);
   FE_CHECK_NOTNULL(op_store_adapter);
   auto sub_nodes = sub_graph->GetAllNodes();
-  FE_LOGI("Start to DoSubKernelCompile, sub node size[%zu]", sub_nodes.size());
+  FE_LOGI("Start DoSubKernelCompile, sub node size[%zu]", sub_nodes.size());
   std::unordered_map<ge::OpDescPtr, std::vector<int64_t>> stored_workspaces;
   for (auto &sub_node : sub_nodes) {
     ge::OpDescPtr sub_op_desc = sub_node->GetOpDesc();
@@ -367,7 +367,7 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
     TbeJsonFileParsePtr parse_ptr = nullptr;
     FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeJsonFileParse>(node), return FAILED);
     if (parse_ptr->PackageTvmJsonInfo(json_iter->second[0]) != SUCCESS) {
-      REPORT_FE_ERROR("[SPK][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: fail to package tvm json info.",
+      REPORT_FE_ERROR("[SPK][Compile][CompOpGetTvmJsInfo] Node[%s, %s]: failed to package tvm json info.",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return FAILED;
     }
@@ -513,7 +513,7 @@ Status SuperkernelTaskBuilder::GenerateSubKernelTask(const ge::ComputeGraphPtr &
     std::vector<ge::Node *> &sub_nodes, std::vector<std::vector<domi::TaskDef>> &sub_tasks) {
   TaskBuilderContext task_context;
   if (TaskBuilder::InitTaskContext(context, task_context) != SUCCESS) {
-    REPORT_FE_ERROR("[GenSubTask] Fail to init context for superkernel.");
+    REPORT_FE_ERROR("[GenSubTask] Failed to init context for superkernel.");
     return FAILED;
   }
   for (auto &sub_node : sub_graph->GetAllNodes()) {
@@ -524,12 +524,12 @@ Status SuperkernelTaskBuilder::GenerateSubKernelTask(const ge::ComputeGraphPtr &
               sub_node->GetNamePtr(), sub_node->GetTypePtr(), imply_type);
       GEEVENT("[FE] Begin to gentask for aicore node[%s, %s].", sub_node->GetNamePtr(), sub_node->GetTypePtr());
       if (TaskBuilder::GenerateKernelTask(*(sub_node.get()), task_context, tmp_tasks) != SUCCESS) {
-        REPORT_FE_ERROR("[GenSubTask] Op[%s, %s] failed to gen task.", sub_node->GetNamePtr(), sub_node->GetTypePtr());
+        REPORT_FE_ERROR("[GenSubTask] Op[%s, %s] failed to generate task.", sub_node->GetNamePtr(), sub_node->GetTypePtr());
         return FAILED;
       }
       GEEVENT("[FE] End to gentask for aicore node[%s, %s].", sub_node->GetNamePtr(), sub_node->GetTypePtr());
     } else if (!IsHcclOp(sub_node)) {
-      FE_LOGD("Node[%s, %s] is not aicore op or hccl op, skip aicore gentask.",
+      FE_LOGD("Node [%s, %s] is neither an aicore op nor an hccl op, skip aicore gentask.",
               sub_node->GetNamePtr(), sub_node->GetTypePtr());
       continue;
     }
@@ -559,7 +559,7 @@ Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
     return FAILED;
   }
   GEEVENT("[FE] Begin to compile and gentask for superkernel node[%s, %s].", node.GetNamePtr(), node.GetTypePtr());
-  FE_LOGI("Node[%s, %s] begin gen superkernel task for parentnode in soc version[%s].",
+  FE_LOGI("Node[%s, %s] begin generate superkernel task for parentnode in soc version[%s].",
           node.GetNamePtr(), node.GetTypePtr(), soc_version.c_str());
   ge::ComputeGraphPtr sub_graph = nullptr;
   if (!GetSubGraphByNode(node, sub_graph)) {
@@ -626,7 +626,7 @@ Status SuperkernelTaskBuilder::GenerateSuperKernelTask(const ge::Node &node,
     return FAILED;
   }
   GEEVENT("[FE] End to gentask for sk node.");
-  FE_LOGI("Node[%s, %s] finish to gen superkernel task for parentnode.", node.GetNamePtr(), node.GetTypePtr());
+  FE_LOGI("Node[%s, %s] finish to generate superkernel task for parentnode.", node.GetNamePtr(), node.GetTypePtr());
   GEEVENT("[FE] Finish to compile and gentask for superkernel node[%s, %s].", node.GetNamePtr(), node.GetTypePtr());
   return SUCCESS;
 }

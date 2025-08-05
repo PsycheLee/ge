@@ -43,7 +43,7 @@ Status RangeTransferAccordingToFormat::GetNCHWRangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -61,7 +61,7 @@ Status RangeTransferAccordingToFormat::GetNHWCRangeByAxisValue(
   (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -79,7 +79,7 @@ Status RangeTransferAccordingToFormat::GetFzWinoRangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
 
@@ -104,7 +104,7 @@ Status RangeTransferAccordingToFormat::GetNC1HWC0RangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -131,7 +131,7 @@ Status RangeTransferAccordingToFormat::GetC1HWC0RangeByAxisValue(
   (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   new_range.emplace_back(range_value[AXIS_C1]);
@@ -147,11 +147,11 @@ Status RangeTransferAccordingToFormat::GetFzRangeByAxisValue(
   (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   if (nd_range_value.empty()) {
-    FE_LOGW("ndRangeValue is empty!");
+    FE_LOGW("ndRangeValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -207,7 +207,7 @@ Status RangeTransferAccordingToFormat::GetFzC04RangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -248,7 +248,7 @@ Status RangeTransferAccordingToFormat::GetHWCNRangeByAxisValue(
   (void)nd_range_value;
   (void)impl_type;
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -266,7 +266,7 @@ Status RangeTransferAccordingToFormat::GetCHWNRangeByAxisValue(
   (void)impl_type;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -284,7 +284,7 @@ Status RangeTransferAccordingToFormat::GetC1HWNCoC0RangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   new_range.emplace_back(range_value[AXIS_C1]);
@@ -301,11 +301,11 @@ Status RangeTransferAccordingToFormat::GetNzRangeByAxisValue(
     const vector<std::pair<int64_t, int64_t>> &range_value, const vector<std::pair<int64_t, int64_t>> &nd_range_value) {
   (void)impl_type;
   if (nd_range_value.empty()) {
-    FE_LOGW("Format ND dim value is empty!");
+    FE_LOGW("ND dim value format is missing!");
     return SUCCESS;
   }
   if (range_value.empty() || range_value.size() <= AXIS_C0) {
-    FE_LOGW("AxisValue is empty or its size %zu <= AXIS_C0[%u].", range_value.size(), AXIS_C0);
+    FE_LOGW("AxisValue is empty or its size %zu is less than or equal to AXIS_C0[%u].", range_value.size(), AXIS_C0);
     return SUCCESS;
   }
   size_t size_of_original_vec = nd_range_value.size();
@@ -342,7 +342,7 @@ Status RangeTransferAccordingToFormat::GetNDC1HWC0RangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* axis_value is initialized as a size 6 vector. */
@@ -362,7 +362,7 @@ Status RangeTransferAccordingToFormat::GetFz3DRangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* range_value is initialized as a size 6 vector. */
@@ -400,7 +400,7 @@ Status RangeTransferAccordingToFormat::GetFz3DTransposeRangeByAxisValue(
   (void)nd_range_value;
   new_range.clear();
   if (range_value.empty()) {
-    FE_LOGW("AxisValue is empty!");
+    FE_LOGW("AxisValue is empty.");
     return SUCCESS;
   }
   /* range_value is initialized as a size 6 vector. */
@@ -438,11 +438,11 @@ Status RangeTransferAccordingToFormat::GetFznRNNRangeByAxisValue(
   (void)impl_type;
   new_range = nd_range_value;
   if (nd_range_value.empty()) {
-    FE_LOGW("Format ND dim value is empty!");
+    FE_LOGW("ND dim value format is missing!");
     return SUCCESS;
   }
   if (range_value.empty() || range_value.size() <= AXIS_C0) {
-    FE_LOGW("AxisValue is empty or its size %zu <= AXIS_C0[%u]", range_value.size(), AXIS_C0);
+    FE_LOGW("AxisValue is empty or its size %zu is less than or equal to AXIS_C0[%u]", range_value.size(), AXIS_C0);
     return SUCCESS;
   }
   size_t size_of_original_vec = new_range.size();
@@ -490,11 +490,11 @@ Status RangeTransferAccordingToFormat::GetNDRNNRangeByAxisValue(
   (void)impl_type;
   new_range = nd_range_value;
   if (nd_range_value.empty()) {
-    FE_LOGW("Format ND dim value is empty!");
+    FE_LOGW("ND dim value format is missing!");
     return SUCCESS;
   }
   if (range_value.empty() || range_value.size() <= AXIS_C0) {
-    FE_LOGW("AxisValue is empty or its size %zu <= AXIS_C0[%u]", range_value.size(), AXIS_C0);
+    FE_LOGW("AxisValue is empty or its size %zu is less than or equal to AXIS_C0[%u]", range_value.size(), AXIS_C0);
     return SUCCESS;
   }
   size_t size_of_original_vec = new_range.size();
@@ -537,7 +537,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
   /* The default new range is old range */
   range_and_format_info.new_range = range_and_format_info.old_range;
   if (range_and_format_info.old_format >= ge::FORMAT_END || range_and_format_info.new_format >= ge::FORMAT_END) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][RangTrans][GetRange] Old format %s or new format %s is invalid!",
+    REPORT_FE_ERROR("[GraphOptJdgInst][RangTrans][GetRange] Invalid format: %s (old) or %s (new)!",
                     ge::TypeUtils::FormatToSerialString(range_and_format_info.old_format).c_str(),
                     ge::TypeUtils::FormatToSerialString(range_and_format_info.new_format).c_str());
     return FAILED;
@@ -545,7 +545,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
 
   if (range_and_format_info.current_data_type == ge::DT_UNDEFINED ||
       range_and_format_info.current_data_type >= ge::DT_MAX) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][RangTrans][GetRange] currentDataType %s is invalid!",
+    REPORT_FE_ERROR("[GraphOptJdgInst][RangTrans][GetRange] Invalid currentDataType: %s!",
                     ge::TypeUtils::DataTypeToSerialString(range_and_format_info.current_data_type).c_str());
     return FAILED;
   }
@@ -555,7 +555,7 @@ Status RangeTransferAccordingToFormat::GetRangeAccordingToFormat(RangeAndFormat 
 
   auto iter_get_new_range_func = get_new_range_func_map.find(range_and_format_info.new_format);
   if (iter_get_new_range_func == get_new_range_func_map.end()) {
-    FE_LOGW("Can not get new shape of new format %u!", range_and_format_info.new_format);
+    FE_LOGW("Cannot get the new shape of the new format %u!", range_and_format_info.new_format);
     return SUCCESS;
   }
   FE_LOGD("Original format %u, new format %u.", range_and_format_info.old_format, range_and_format_info.new_format);

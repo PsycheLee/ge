@@ -161,7 +161,7 @@ Status FusionPriorityManager::SortBufferFusion() {
   // 1.Load ub priority config
   std::map<std::string, int32_t> buffer_fusion_priority_map;
   if (LoadBufferPriorityCfg(buffer_fusion_priority_map) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortBufFus] Fail to load configured buffer fusion priority in engine %s.",
+    REPORT_FE_ERROR("[GraphOpt][FusionConfig][SortBufFus] Failed to load configured buffer fusion priority in engine %s.",
                     engine_name_.c_str());
     return FAILED;
   }

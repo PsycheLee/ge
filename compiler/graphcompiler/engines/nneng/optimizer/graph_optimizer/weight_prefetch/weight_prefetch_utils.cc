@@ -48,7 +48,7 @@ bool WeightPrefetchUtils::HasWeightPrefetchAttr(const ge::OpDescPtr &op_desc) {
     std::vector<int64_t> weight_prefetch_dst_offset;
     (void) ge::AttrUtils::GetListInt(op_desc, kAttrWeightPrefetchDstOffset, weight_prefetch_dst_offset);
     if (weight_prefetch_type.size() != weight_prefetch_dst_offset.size()) {
-      FE_LOGW("Size of weight prefetch type[%zu] and weight prefetch dst offset[%zu] of node[%s, %s] are not same.",
+      FE_LOGW("Size of weight prefetch type [%zu] and weight prefetch dst offset [%zu] for node [%s, %s] are not the same.",
               weight_prefetch_type.size(), weight_prefetch_dst_offset.size(),
               op_desc->GetName().c_str(), op_desc->GetType().c_str());
     }
@@ -77,7 +77,7 @@ Status WeightPrefetchUtils::HandleGraphPrefetch(const ge::ComputeGraph &graph) {
     }
   }
   if (prefetch_op_desc == nullptr) {
-    FE_LOGE("There is no node has weight prefetch attr in graph[%s].", graph.GetName().c_str());
+    FE_LOGE("There is no node with the weight prefetch attribute in graph [%s].", graph.GetName().c_str());
     return FAILED;
   }
 

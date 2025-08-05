@@ -96,7 +96,7 @@ Status DsaTaskBuilder::GenerateTask(const ge::Node &node, const ge::RunContext &
   dsa_task_def->set_sqe_type(dsa_type_);
 
   DSAFlags dsa_flags;
-  FE_CHECK(GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS, FE_LOGD("GetDsaValueOrAddrFlags unsuccess"), return FAILED);
+  FE_CHECK(GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS, FE_LOGD("GetDsaValueOrAddrFlags unsuccessful"), return FAILED);
   dsa_task_def->set_distribution_type(static_cast<uint32_t>(dsa_flags.distribution_type));
   dsa_task_def->set_input_vld(static_cast<uint32_t>(dsa_flags.input_vld));
   dsa_task_def->set_input1_value_or_ptr(static_cast<uint32_t>(dsa_flags.input1_type));
@@ -106,23 +106,23 @@ Status DsaTaskBuilder::GenerateTask(const ge::Node &node, const ge::RunContext &
   dsa_task_def->set_input_value_addr_flag(dsa_flags.CalAddrOrValueFlag());
 
   uint32_t data_type = 0;
-  FE_CHECK(GetDataType(node, data_type) != SUCCESS, FE_LOGD("GetDataType unsuccess"), return FAILED);
+  FE_CHECK(GetDataType(node, data_type) != SUCCESS, FE_LOGD("GetDataType unsuccessful"), return FAILED);
   dsa_task_def->set_data_type(data_type);
   dsa_task_def->set_alg_type(dsa_philox_type_);
 
   DsaWorkspace workspace;
-  FE_CHECK(GetWorkspaceInfo(node, workspace) != SUCCESS, FE_LOGD("GetWorkspaceInfo unsuccess"), return FAILED);
+  FE_CHECK(GetWorkspaceInfo(node, workspace) != SUCCESS, FE_LOGD("GetWorkspaceInfo unsuccessful"), return FAILED);
   auto args_ptr = dsa_task_def->mutable_args();
   FE_CHECK_NOTNULL(args_ptr);
   args_ptr->set_workspace_input_addr(workspace.input_addr);
   args_ptr->set_workspace_philox_count_addr(workspace.philox_count_addr);
 
   uint64_t output_addr = 0;
-  FE_CHECK(GetOutputAddr(node, output_addr) != SUCCESS, FE_LOGD("GetOutputAddr unsuccess"), return FAILED);
+  FE_CHECK(GetOutputAddr(node, output_addr) != SUCCESS, FE_LOGD("GetOutputAddr unsuccessful"), return FAILED);
   args_ptr->set_output_addr(output_addr);
 
   DsaInput input;
-  FE_CHECK(GetInputs(node, dsa_flags, input) != SUCCESS, FE_LOGD("GetInputs unsuccess"), return FAILED);
+  FE_CHECK(GetInputs(node, dsa_flags, input) != SUCCESS, FE_LOGD("GetInputs unsuccessful"), return FAILED);
   args_ptr->set_random_count_value_or_addr(input.random_count);
   args_ptr->set_input1_value_or_addr(input.input1);
   args_ptr->set_input2_value_or_addr(input.input2);
@@ -177,7 +177,7 @@ bool DsaTaskBuilder::GetInputDataType(const ge::Node &node, uint32_t input_idx, 
 
   auto input_desc_ptr = desc_ptr->MutableInputDesc(input_idx);
   if (input_desc_ptr == nullptr) {
-    REPORT_FE_ERROR("[GenTask][GetInputDataType][node_name %s] get input desc failed.", node.GetName().c_str());
+    REPORT_FE_ERROR("[GenTask][GetInputDataType][node_name: %s] Failed to get input desc.", node.GetName().c_str());
     return false;
   }
 
@@ -249,7 +249,7 @@ Status DsaTaskBuilder::GetDsaValueOrAddrFlags(const ge::Node &node, DSAFlags &fl
       FE_LOGD("DsaTaskBuilder::GenerateTask input:%u is value.", flag_index);
     } else {
       value = DsaValueType::DSA_DATA_ADDR;
-      FE_LOGD("DsaTaskBuilder::GenerateTask input:%u is addr.", flag_index);
+      FE_LOGD("DsaTaskBuilder::GenerateTask input: %u is address.", flag_index);
     }
   }
 
@@ -299,7 +299,7 @@ Status DsaTaskBuilder::GetWorkspaceInfo(const ge::Node &node, DsaWorkspace &work
 Status DsaTaskBuilder::GetOutputAddr(const ge::Node &node, uint64_t &addr) const {
   auto desc_ptr = node.GetOpDesc();
   if (desc_ptr == nullptr) {
-    REPORT_FE_ERROR("[GenTask][GetOutputAddr][node_name %s] get desc failed.", node.GetName().c_str());
+    REPORT_FE_ERROR("[GenTask][GetOutputAddr][node_name %s] Failed to get description.", node.GetName().c_str());
     return FAILED;
   }
 
@@ -316,7 +316,7 @@ Status DsaTaskBuilder::GetOutputAddr(const ge::Node &node, uint64_t &addr) const
 Status DsaTaskBuilder::GetInputs(const ge::Node &node, const DSAFlags &flags, DsaInput &inputs) const {
   auto desc_ptr = node.GetOpDesc();
   if (desc_ptr == nullptr) {
-    REPORT_FE_ERROR("[GenTask][GetInputs][node_name %s] get desc failed.", node.GetName().c_str());
+    REPORT_FE_ERROR("[GenTask][GetInputs][node_name: %s] Failed to get description.", node.GetName().c_str());
     return FAILED;
   }
 
@@ -344,20 +344,20 @@ Status DsaTaskBuilder::GetInputs(const ge::Node &node, const DSAFlags &flags, Ds
     if (content.second == DsaValueType::DSA_DATA_VALUE) {
       string input_value;
       if (!GetConstInputValue(node, input_index, input_value)) {
-        REPORT_FE_ERROR("[GenTask][GetInputs][name %s] get const value of %u failed.", node.GetName().c_str(),
+        REPORT_FE_ERROR("[GenTask][GetInputs][name %s] Failed to get const value of %u.", node.GetName().c_str(),
                         input_index);
         return FAILED;
       }
       content.first = input_value;
     } else {
       if (offsets.size() != flag_indexes->second.size()) {
-        REPORT_FE_ERROR("[GenTask][GetInputs][node_name %s] need %zu input, but only %zu given.",
+        REPORT_FE_ERROR("[GenTask][GetInputs][node_name %s] requires %zu inputs, but only %zu were provided.",
                         node.GetName().c_str(), flag_indexes->second.size(), offsets.size());
         return FAILED;
       }
       auto input_addr = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(context_.dataMemBase)) + offsets[input_index];
       content.first.assign(reinterpret_cast<char *>(&input_addr), sizeof(input_addr));
-      FE_LOGD("DsaTaskBuilder::GenerateTask input:%u is addr[%lu].", input_index, input_addr);
+      FE_LOGD("DsaTaskBuilder::GenerateTask input: %u is address.[%lu].", input_index, input_addr);
     }
     input_index++;
   }

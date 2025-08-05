@@ -76,13 +76,13 @@ Status RefreshCubeC0FusionPass::UpdateTensorDesc(ge::NodePtr &node, ge::GeTensor
   }
   auto tensor_iter = index_map.find(index);
   if (tensor_iter == index_map.end() || tensor_iter->second.empty()) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Fail to find tensor.", node->GetName().c_str(), node->GetType().c_str(),
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to find tensor.", node->GetName().c_str(), node->GetType().c_str(),
             IS_INPUT_TO_STRING(is_input), index);
     return FAILED;
   }
   InputOrOutputInfoPtr tensor_info_ptr = nullptr;
   if (op_kernel_info_ptr->GetTensorInfoByName(is_input, tensor_iter->second, tensor_info_ptr) != SUCCESS) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Fail to get tensor info.",
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to get tensor information.",
             node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), index);
     return FAILED;
   }
@@ -101,7 +101,7 @@ Status RefreshCubeC0FusionPass::UpdateTensorDesc(ge::NodePtr &node, ge::GeTensor
   /* update the tensor current format & shape according to the selected format and dtype */
   Status ret = CalcNewShapeAndUpdate(update_info, op_kernel_format, data_type);
   if (ret != SUCCESS) {
-    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Update format and shape failed.",
+    FE_LOGE("Node[name=%s, type=%s, %s %zu]: Failed to update format and shape.",
             node->GetName().c_str(), node->GetType().c_str(), IS_INPUT_TO_STRING(is_input), index);
     return FAILED;
   }
@@ -150,7 +150,7 @@ Status RefreshCubeC0FusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping
     }
     if (UpdateTensorDesc(cube_node, input_desc, input_desc->GetDataType(),
                          static_cast<uint32_t>(index), true) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][BeforeInsTrans][Fusion] UpdateTensorDesc of node[%s %s] failed.",
+      REPORT_FE_ERROR("[GraphOpt][BeforeInsTrans][Fusion] Failed to update TensorDesc for node [%s %s].",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }
@@ -166,7 +166,7 @@ Status RefreshCubeC0FusionPass::Fusion(ge::ComputeGraph &graph, Mapping &mapping
     }
     if (UpdateTensorDesc(cube_node, output_desc, output_desc->GetDataType(),
                          static_cast<uint32_t>(index), false) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][BeforeInsTrans][Fusion] UpdateTensorDesc of node[%s %s] failed.",
+      REPORT_FE_ERROR("[GraphOpt][BeforeInsTrans][Fusion] Failed to update TensorDesc for node [%s %s].",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
       return FAILED;
     }

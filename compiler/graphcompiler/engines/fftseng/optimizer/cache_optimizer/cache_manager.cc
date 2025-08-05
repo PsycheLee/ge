@@ -125,7 +125,7 @@ void CacheManager::CalculatePersistScopeIds(const ge::NodePtr &real_node,
     for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
       FFTS_CHECK(in_anchor == nullptr, FFTS_LOGW("in_anchors is nullptr."), return);
       auto owner_node = in_anchor->GetOwnerNode();
-      FFTS_CHECK(owner_node == nullptr, FFTS_LOGW("owner_node is nullptr."), return);
+      FFTS_CHECK(owner_node == nullptr, FFTS_LOGW("The owner_node is nullptr."), return);
       auto owner_node_op_desc = owner_node->GetOpDesc();
       FFTS_CHECK(owner_node_op_desc == nullptr, FFTS_LOGW("owner_node_op_desc is nullptr."), return);
       if (owner_node_op_desc->GetType() != PARTITIONEDCALL) {
@@ -134,14 +134,14 @@ void CacheManager::CalculatePersistScopeIds(const ge::NodePtr &real_node,
       uint32_t thread_scope_id = 0xFFFFFFFF;
       if (!ge::AttrUtils::GetInt(owner_node_op_desc, kPartitionScopeId, thread_scope_id) ||
           thread_scope_id == 0xFFFFFFFF) {
-        FFTS_LOGW("Unexpected thread_scope_id %u", thread_scope_id);
+        FFTS_LOGW("Unexpected thread_scope_id: %u", thread_scope_id);
         continue;
       }
       const auto &iter = scope_count.find(thread_scope_id);
       if (iter != scope_count.end() && iter->second >= kScopeCount) {
         continue;
       }
-      FFTS_LOGD("Weight node [%s, %s]'s outputnode is [%s, %s] which input idx is [%d]",
+      FFTS_LOGD("Weight node [%s, %s]'s output node is [%s, %s], with input index [%d].",
                 real_node->GetName().c_str(),
                 real_node->GetType().c_str(),
                 owner_node_op_desc->GetName().c_str(),
@@ -163,7 +163,7 @@ void CacheManager::CalculatePersistScopeIds(const ge::NodePtr &real_node,
 
 void CacheManager::SetPersistScopeIds(const ge::NodePtr &node, PartitionToDataNodeMap &part_data_maps) {
   ge::NodePtr real_node = node;
-  FFTS_LOGD("Check whether weight %s need persistent, real_node %s.", node->GetName().c_str(),
+  FFTS_LOGD("Check whether weight %s needs to be persistent on real_node %s.", node->GetName().c_str(),
             real_node->GetName().c_str());
 
   FFTS_CHECK(real_node->GetOutDataNodes().size() == 0, FFTS_LOGD("real_node output size is 0"), return);
@@ -196,11 +196,11 @@ static void SetPersistAttr(const ge::NodePtr &node, int64_t max_cache_size, uint
   int64_t ori_max_cache_size = 0;
   (void)ge::AttrUtils::GetInt(op_desc, kCachePersistSize, ori_max_cache_size);
   if (max_cache_size > ori_max_cache_size) {
-    FFTS_LOGD("Set persist id %u, size %ld for func op %s.", persist_id, max_cache_size, op_desc->GetName().c_str());
+    FFTS_LOGD("Set persistent ID %u with size %ld for function operation %s.", persist_id, max_cache_size, op_desc->GetName().c_str());
     (void)ge::AttrUtils::SetInt(op_desc, kCachePersist, persist_id);
     (void)ge::AttrUtils::SetInt(op_desc, kCachePersistSize, max_cache_size);
   } else {
-    FFTS_LOGD("Keep the original tensor size %ld for func op %s.", ori_max_cache_size, op_desc->GetName().c_str());
+    FFTS_LOGD("Keeping the original tensor size %ld for function operation %s.", ori_max_cache_size, op_desc->GetName().c_str());
   }
 }
 
@@ -232,7 +232,7 @@ void CacheManager::HandleCachePersist(ge::NodePtr &node) {
       continue;
     }
 
-    FFTS_LOGD("Node %s do persist, id %s.", node->GetName().c_str(), fe::StringUtils::IntegerVecToString(ids).c_str());
+    FFTS_LOGD("Node %s persists, ID %s.", node->GetName().c_str(), fe::StringUtils::IntegerVecToString(ids).c_str());
     if (std::find(ids.begin(), ids.end(), thread_scope_id) != ids.end()) {
       auto tensor_desc = node->GetOpDesc()->MutableInputDesc(i);
       FFTS_CHECK(tensor_desc == nullptr, FFTS_LOGW("tensor_desc is nullptr."), return);
@@ -302,7 +302,7 @@ static void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr 
     FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %lu.", i, op->GetName().c_str(),
               peer_node->GetName().c_str(), prefetch_enable_bm);
   } else {
-    FFTS_LOGD("Do not do inner prefetch for node %s. backward flag = %d, first slice = %d.", op->GetName().c_str(),
+    FFTS_LOGD("Do not perform inner prefetch for node %s. Backward flag = %d, first slice = %d.", op->GetName().c_str(),
               backward_this, is_first_slice_op);
   }
 }
@@ -310,7 +310,7 @@ static void SetPrefetchInThreadScope(const ge::OpDescPtr &op, const ge::NodePtr 
 static bool NeedOutterPrefetch(const ge::NodePtr &node, const ge::NodePtr &peer_node, size_t data_size) {
   if (data_size > Configuration::Instance().GetOuterPrefetchDataSizeUpperTh() ||
       data_size < Configuration::Instance().GetOuterPrefetchDataSizeLowerTh()) {
-    FFTS_LOGD("Cannot do prefetch for outer input node %s and peer %s, size %zu.",
+    FFTS_LOGD("Cannot perform prefetch for outer input node '%s' with peer '%s', size %zu.",
               node->GetName().c_str(), peer_node->GetName().c_str(), data_size);
     return false;
   }
@@ -385,7 +385,7 @@ static Status SetPrefetchBitmap(const ge::NodePtr &node) {
         FFTS_LOGD("prefetch bm for input %zu of node %s, peer %s is %lu.",
                   i, node_name.c_str(), peer_node->GetName().c_str(), prefetch_enable_bm);
       } else {
-        FFTS_LOGD("node %s is not the first slice, do not need prefetch.", node_name.c_str());
+        FFTS_LOGD("Node %s is not the first slice; no need for prefetch.", node_name.c_str());
       }
     } else {
       SetPrefetchInThreadScope(op, peer_node, i, data_size, prefetch_enable_bm);
@@ -403,7 +403,7 @@ static bool IsSubGraphBoundary(const ge::NodePtr &phony_concat, uint32_t curr_id
     return false;
   }
 
-  FFTS_LOGD("Check whether no task op %s is a boundary op.", phony_concat->GetName().c_str());
+  FFTS_LOGD("Check whether the task op '%s' is not a boundary op.", phony_concat->GetName().c_str());
   for (const auto &peer_node : phony_concat->GetOutAllNodes()) {
     FFTS_CHECK(peer_node == nullptr, FFTS_LOGW("peer_node is nullptr"), return false);
     ge::OpDescPtr peer_node_desc = peer_node->GetOpDesc();
@@ -446,10 +446,10 @@ static void SetWriteBackInThreadScope(const ge::NodePtr &node, const ge::NodePtr
   if (operation == CACHE_OPERATION::CACHE_OPERATION_BOTTOM &&
       IsForwardWardOp(node->GetOpDesc()) && backward_peer_in) {
     operation = CACHE_OPERATION::INNER_WRITE_BACK;
-    FFTS_LOGD("Data from %s to backward node %s needs to be written back.",
+    FFTS_LOGD("Data from %s needs to be written back to the backward node %s.",
               node->GetName().c_str(), peer_in_node->GetName().c_str());
   } else {
-    FFTS_LOGD("Output %zu of node %s, peer %s does not need inner writeback. Peer backward = %d.",
+    FFTS_LOGD("Output %zu of node %s, peer %s does not require inner writeback. Peer backward = %d.",
               i, node->GetName().c_str(), peer_in_node->GetName().c_str(), backward_peer_in);
   }
 }
@@ -462,7 +462,7 @@ static void CheckInnerWriteBackCount(const ge::NodePtr &node, uint64_t &write_ba
 
   if (inner_write_back_counts <= kInnerWriteBackUpBound) {
     write_back_bm = write_back_bm | inner_write_back_bm;
-    FFTS_LOGD("Do inner write back for node node %s.", node->GetName().c_str());
+    FFTS_LOGD("Perform inner write back for node %s.", node->GetName().c_str());
   }
 
   invalidate_bm = invalidate_bm | inner_write_back_bm;
@@ -499,7 +499,7 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
     std::vector<int32_t> ref_port_index;
     const auto &output_desc = node->GetOpDesc()->MutableOutputDesc(i);
     if (ge::AttrUtils::GetListInt(output_desc, ffts::kAttrRefPortIndex, ref_port_index) && !ref_port_index.empty()) {
-      FFTS_LOGD("Cannot do writeback for output %zu of %s because it has ref attr.", i, node->GetName().c_str());
+      FFTS_LOGD("Cannot perform writeback for output %zu of %s because it has a ref attribute.", i, node->GetName().c_str());
       return NOT_CHANGED;
     }
   }
@@ -520,7 +520,7 @@ static Status GetCmoTypeForPeerIns(const ge::NodePtr &node,
     size_t data_size = GetSizeInBytes(shape_size, node->GetOpDesc()->GetOutputDescPtr(i)->GetDataType());
     if (data_size > Configuration::Instance().GetWriteBackDataSizeHigherTh() ||
         data_size < Configuration::Instance().GetWriteBackDataSizeLowerTh()) {
-      FFTS_LOGD("Cannot do writeback for output %zu of %s and %s because size is %zu.",
+      FFTS_LOGD("Cannot perform writeback for output %zu of %s and %s because the size is %zu.",
                 i, node->GetName().c_str(), peer_in_node->GetName().c_str(), data_size);
       return NOT_CHANGED;
     }
@@ -566,7 +566,7 @@ static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
   ffts::ThreadSliceMapPtr  slice_info_ptr = nullptr;
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   bool input_only_one_data = IsInputOnlyOneData(node);
-  FFTS_LOGD("Start check output cache operation for node %s. input_only_one_data flag is %d.",
+  FFTS_LOGD("Start checking output cache operation for node %s. The input_only_one_data flag is %d.",
             node->GetName().c_str(), input_only_one_data);
   size_t output_size = node->GetAllOutDataAnchorsSize();
   uint64_t write_back_bm = 0;
@@ -595,7 +595,7 @@ static Status SetInvalidateAndWriteBack(const ge::NodePtr &node) {
 
       if (operation == CACHE_OPERATION::INNER_WRITE_BACK) {
         SetBitOne(i, inner_write_back_bm);
-        FFTS_LOGD("Do inner write back bm for output %zu of node %s is %lu.", i, node->GetName().c_str(),
+        FFTS_LOGD("Performing inner write-back-bm operation for output %zu of node %s with size %lu.", i, node->GetName().c_str(),
                   write_back_bm);
       } else {
         auto output_desc = node->GetOpDesc()->MutableOutputDesc(i);

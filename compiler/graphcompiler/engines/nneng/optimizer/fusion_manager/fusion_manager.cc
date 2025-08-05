@@ -91,7 +91,7 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
   FE_LOGD("Initialize start, engine_name:[%s].", engine_name.c_str());
   FE_TIMECOST_START(FusionMgrInit);
   if (inited_) {
-    FE_LOGW("FusionManager has been inited, directly return.");
+    FE_LOGW("FusionManager has been initialized; return directly.");
     return SUCCESS;
   }
 
@@ -103,12 +103,12 @@ Status FusionManager::Initialize(const std::string &engine_name, const map<strin
   }
 
   if (InitBinKernelInfoStore(engine_name) != SUCCESS) {
-    REPORT_FE_ERROR("[FusionMngr][Init] Fail to initialize binary kernel info.");
+    REPORT_FE_ERROR("[FusionMngr][Init] Failed to initialize binary kernel info.");
     return FAILED;
   }
 
   int64_t scope_id = ScopeAllocator::Instance().GetCurrentScopeId();
-  FE_LOGD("Current scope id is [%ld].", scope_id);
+  FE_LOGD("Current scope ID is [%ld].", scope_id);
 
   Status ret = OpStoreAdapterManager::Instance(engine_name).Initialize(options);
   if (ret != fe::SUCCESS) {
@@ -187,7 +187,7 @@ Status FusionManager::Finalize() {
     bool ret_status = ((ret1 != SUCCESS) || (ret2 != SUCCESS) || (ret3 != SUCCESS) || (ret4 != SUCCESS) ||
                        (ret5 != SUCCESS));
     if (ret_status) {
-      FE_LOGW("FusionManager finalize not success!");
+      FE_LOGW("FusionManager finalization did not succeed.");
       return FAILED;
     }
 
@@ -224,7 +224,7 @@ void FusionManager::GetOpsKernelInfoStores(map<string, OpsKernelInfoStorePtr> &o
  */
 void FusionManager::GetGraphOptimizerObjs(map<string, GraphOptimizerPtr> &graph_optimizers,
                                           const std::string &engine_name) {
-  FE_LOGD("Get GraphOptimizer start.");
+  FE_LOGD("Start GetGraphOptimizer.");
   ge::GraphOptimizerAttribute attrs;
   if (engine_name != kDsaCoreName && graph_opt_ == nullptr) {
     FE_LOGD("Engine named %s is not initialized.", engine_name.c_str());

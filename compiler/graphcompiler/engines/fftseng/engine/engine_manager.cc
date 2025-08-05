@@ -36,7 +36,7 @@ Status EngineManager::Initialize(const map<string, string> &options, const std::
   FFTS_LOGD("Initialize start, engine_name:[%s]", engine_name.c_str());
   FFTS_TIMECOST_START(EngineMgrInit);
   if (inited_) {
-    FFTS_LOGW("EngineManager has been inited, directly return!");
+    FFTS_LOGW("EngineManager has been initialized; returning directly!");
     return SUCCESS;
   }
   soc_version_ = soc_version;
@@ -71,7 +71,7 @@ Status EngineManager::Finalize() {
       FFTS_LOGE_IF(ret != SUCCESS, "Finalize GraphOptimizer failed!");
     }
     if (ret != SUCCESS) {
-      FFTS_LOGW("EngineManager finalize not success!");
+      FFTS_LOGW("EngineManager finalize not successfully!");
       return FAILED;
     }
     Configuration &config = Configuration::Instance();

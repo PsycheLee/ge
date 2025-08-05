@@ -82,9 +82,9 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
   if (dims1 == dims2) {
     return true;
   } else if (op_type == TRANSDATA) {
-    FE_LOGD("Check two Transdata equivalent. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
+    FE_LOGD("Check two Transdata equivalents. Dims1 = %s, dims2 = %s.", StringUtils::IntegerVecToString(dims1).c_str(),
             StringUtils::IntegerVecToString(dims2).c_str());
-    FE_LOGD("Original format = %u and original dtype = %u.", original_format, original_data_type);
+    FE_LOGD("Original format is %u and original dtype is %u.", original_format, original_data_type);
     size_t size_of_dims1 = dims1.size();
     size_t size_of_dims2 = dims2.size();
     size_t axis_c_unsigned;
@@ -108,11 +108,11 @@ bool CheckTwoDimsEquivalent(const std::vector<int64_t> &dims1, const std::vector
         return false;
       }
       if (ge::MulOverflow(multiply_result1, dims1[i], multiply_result1)) {
-        FE_LOGW("Int64 %ld and %ld mul overflow!", multiply_result1, dims1[i]);
+        FE_LOGW("Int64 %ld and %ld multiplication overflow!", multiply_result1, dims1[i]);
         return false;
       }
       if (ge::MulOverflow(multiply_result2, dims2[i], multiply_result2)) {
-        FE_LOGW("Int64 %ld and %ld mul overflow!", multiply_result2, dims2[i]);
+        FE_LOGW("Int64 %ld and %ld multiplication overflow!", multiply_result2, dims2[i]);
         return false;
       }
       if (multiply_result1 % multiply_result2 != 0 && multiply_result2 % multiply_result1 != 0) {
@@ -184,20 +184,20 @@ bool CheckTwoTransposePermAttrValid(const ge::NodePtr &src_node, const ge::NodeP
   std::vector<int32_t> merge_perm_vec;
   for (size_t i = 0; i < dst_perm_vec.size(); i++) {
     if (dst_perm_vec[i] < 0 || static_cast<size_t>(dst_perm_vec[i]) >= src_perm_vec.size()) {
-      FE_LOGD("Perm value[%d] is invalid for it is larger than perm vec size[%zu] or it is a negative integer.",
+      FE_LOGD("Perm value [%d] is invalid because it exceeds the perm vector size [%zu], or it is a negative integer.",
               dst_perm_vec[i], src_perm_vec.size());
       continue;
     }
     merge_perm_vec.push_back(src_perm_vec[static_cast<size_t>(dst_perm_vec[i])]);
   }
   if (merge_perm_vec.size() != src_perm_vec.size()) {
-    FE_LOGD("Merged perm vec size[%zu] is not same with current perm vec size[%zu].",
+    FE_LOGD("Merged perm vec size [%zu] does not match the current perm vec size [%zu].",
             merge_perm_vec.size(), src_perm_vec.size());
     return false;
   }
   for (size_t i = 0; i < merge_perm_vec.size(); i++) {
     if (merge_perm_vec[i] < 0) {
-      FE_LOGD("Merged perm vec is invalid for perm value[%d] is negative.", merge_perm_vec[i]);
+      FE_LOGD("Merged perm vec is invalid: perm value [%d] is negative.", merge_perm_vec[i]);
       return false;
     }
     if (static_cast<size_t>(merge_perm_vec[i]) != i) {
@@ -274,14 +274,14 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
     }
     if (ge::GraphUtils::IsolateNode(info.node, {0}) != ge::GRAPH_SUCCESS) {
       FE_CHECK_NOTNULL(info.src_op_desc);
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] [3]:Failed to remove edge from [%s] to [%s].",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg][3]: Failed to remove edge from [%s] to [%s].",
                       info.src_op_desc->GetNamePtr(), info.node->GetNamePtr());
       return FAILED;
     }
     FE_LOGD("[Trans][Merge] Isolate Node %s.", info.node->GetNamePtr());
 
     if (ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph.shared_from_this(), info.node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: fail to remove node[%s, %s].",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][RmNdEg] Graph[%s]: failed to remove node[%s, %s].",
                       fused_graph.GetName().c_str(), info.node->GetNamePtr(), info.node->GetTypePtr());
       return FAILED;
     }
@@ -385,7 +385,7 @@ bool TransNodeMerging::CheckTwoTransOpDescMergable(const ge::NodePtr &src_node,
         IsFloatingCast(dst_in_tensor_desc_ptr->GetDataType(), dst_out_tensor_desc_ptr->GetDataType())) &&
         (!check_list_flag || !IsOptimizableCast(src_node, origin_cast_list) ||
          !IsOptimizableCast(dst_node, origin_cast_list))) {
-      FE_LOGD("Keep node [%s] and [%s] in graph.", src_node->GetName().c_str(), dst_node->GetName().c_str());
+      FE_LOGD("Keeping nodes [%s] and [%s] in the graph.", src_node->GetName().c_str(), dst_node->GetName().c_str());
       return false;
     }
   }
@@ -454,7 +454,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
         Status ret = MergeTransOpBetweenTwoNormalOp(fused_graph, src_node, in_anchor, origin_cast_list,
                                                     check_list_flag);
         if (ret == FAILED) {
-          FE_LOGD("Merging not success. After merging, the graph [%s] is as below:", fused_graph.GetName().c_str());
+          FE_LOGD("Merge not successfully. After merging, the graph [%s] is as follows:", fused_graph.GetName().c_str());
           if (IsDebugLogLevel) {
             for (auto &node_tmp : fused_graph.GetDirectNode()) {
               FE_LOGD("Node named [%s]", node_tmp->GetName().c_str());
@@ -465,7 +465,7 @@ Status TransNodeMerging::MergeAllTransOps(ge::ComputeGraph &fused_graph,
       }
     }
   }
-  FE_LOGD("Merging trans op successfully for graph[%s].", fused_graph.GetName().c_str());
+  FE_LOGD("Successfully merged transaction op for graph [%s].", fused_graph.GetName().c_str());
   return SUCCESS;
 }
 
@@ -503,7 +503,7 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
     /* Default dst_anchor is anchor 0, we use it to get the op type */
     if (current_in_anchor_index > dst_in_anchors.size()) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][ShapeTrans][MrgOneNd] In anchor index %u is larger than the size of dst in anchors %zu.",
+          "[GraphOptJdgInst][ShapeTrans][MrgOneNd] Anchor index %u exceeds the size of destination anchors [%zu].",
           current_in_anchor_index, dst_in_anchors.size());
       return FAILED;
     }
@@ -511,8 +511,8 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
     ge::InDataAnchorPtr dst_in_anchor = dst_in_anchors.at(current_in_anchor_index);
     bool dst_anchor_null_flag = (dst_in_anchor == nullptr || dst_in_anchor->GetOwnerNode() == nullptr);
     if (dst_anchor_null_flag) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] dstAnchor or its successor node is null!");
-      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] Graph[%s]: fail to remove node[%s, %s]!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] The dstAnchor or its successor node is null!");
+      REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][MrgOneNd] Failed to remove node [%s, %s] from graph [%s]!",
                       fused_graph.GetName().c_str(), node->GetNamePtr(), node->GetTypePtr());
       return FAILED;
     } else {
@@ -520,7 +520,7 @@ Status TransNodeMerging::MergeOneNode(ge::ComputeGraph &fused_graph, ge::NodePtr
       auto dst_op_desc = dst_node->GetOpDesc();
       auto dst_in_anchor_size_of_node = dst_in_anchors.size();
       if (current_in_anchor_index >= dst_in_anchor_size_of_node) {
-        REPORT_FE_ERROR("%s CurNode[%s], DstNode[%s]: index %u is larger than size of dst_in_anchors %zu.",
+        REPORT_FE_ERROR("%s CurNode[%s], DstNode[%s]: index %u exceeds the size of dst_in_anchors [%zu].",
                         kStageMrgOneNd.c_str(), node->GetNamePtr(), dst_node->GetNamePtr(),
                         current_in_anchor_index, dst_in_anchor_size_of_node);
         return FAILED;
@@ -592,11 +592,11 @@ Status TransNodeMerging::MergeTransOpBetweenTwoNormalOp(ge::ComputeGraph &fused_
       trans_node_stack.pop();
 
       if (node_before_src_node == nullptr) {
-        FE_LOGD("We merged two nodes[%s, %s] between source [nullptr] and dst node.",
+        FE_LOGD("We merged two nodes [%s, %s] between the source [nullptr] and the destination node.",
                 src_node->GetNamePtr(), node_after_src_node->GetNamePtr());
         return MERGE_TRANS_OP_NO_MORE_PREDECESSOR;
       } else {
-        FE_LOGD("We merged two nodes[%s, %s] between source [%s] and dst node.",
+        FE_LOGD("We merged two nodes [%s, %s] between the source [%s] and the destination node.",
                 src_node->GetNamePtr(), node_after_src_node->GetNamePtr(), node_before_src_node->GetNamePtr());
         src_node = node_before_src_node;
       }

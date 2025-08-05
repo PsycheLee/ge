@@ -103,7 +103,7 @@ void OpsKernelManager::GetAllOpsKernelInfo(map<string, ge::OpInfo> &infos) const
     const std::map<std::string, OpKernelInfoPtr> &sub_ops_kernel_info_map = sub_kernel_itr.second->GetAllOpKernels();
     for (auto &op : sub_ops_kernel_info_map) {
       if (op.second == nullptr) {
-        FE_LOGW("GetAllOpsKernelInfo: pointer in map_sub_store_op_kernel_infos_ [%s] should not be nullptr!",
+        FE_LOGW("GetAllOpsKernelInfo: pointer in map_sub_store_op_kernel_infos_ [%s] should not be a nullptr!",
                 op.first.c_str());
         continue;
       }
@@ -159,7 +159,7 @@ OpKernelInfoPtr OpsKernelManager::GetOpKernelInfoByOpDesc(const ge::OpDescPtr &o
   // 1. get fe_imply_type
   int64_t fe_imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, fe_imply_type)) {
-    FE_LOGD("Op[name=%s,type=%s]: attribute %s is not found.", op_name.c_str(), op_type.c_str(), FE_IMPLY_TYPE.c_str());
+    FE_LOGD("Op[name=%s, type=%s]: attribute %s not found.", op_name.c_str(), op_type.c_str(), FE_IMPLY_TYPE.c_str());
     return nullptr;
   }
 
@@ -181,7 +181,7 @@ OpKernelInfoPtr OpsKernelManager::GetHighPrioOpKernelInfo(const std::string &op_
 
     return op_kernel_ptr;
   }
-  FE_LOGD("Can not find op type[%s] in all ops sub stores.", op_type.c_str());
+  FE_LOGD("Cannot find operation type [%s] in any of the operational sub-stores.", op_type.c_str());
   return nullptr;
 }
 
@@ -191,12 +191,12 @@ Status OpsKernelManager::AddSubOpsKernel(SubOpInfoStorePtr sub_op_info_store_ptr
   FE_CHECK_NOTNULL(sub_op_info_store_ptr);
   std::string store_name = sub_op_info_store_ptr->GetOpsStoreName();
   if (store_name.empty()) {
-    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] Op information library name is empty.");
+    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] The library name of the operation information is empty.");
     return FAILED;
   }
   std::map<std::string, SubOpInfoStorePtr>::const_iterator iter = sub_ops_kernel_map_.find(store_name);
   if (iter != sub_ops_kernel_map_.end()) {
-    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] Sub op info store[%s] is already existed.",
+    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] Sub op info store [%s] already exists.",
                     store_name.c_str());
     return FAILED;
   }
@@ -204,14 +204,14 @@ Status OpsKernelManager::AddSubOpsKernel(SubOpInfoStorePtr sub_op_info_store_ptr
   OpImplType op_impl_type = sub_op_info_store_ptr->GetOpImplType();
   std::map<OpImplType, SubOpInfoStorePtr>::const_iterator iter_store = sub_ops_store_map_.find(op_impl_type);
   if (iter_store != sub_ops_store_map_.end()) {
-    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] Sub op info store[%s] is already existed.",
+    REPORT_FE_ERROR("[GraphOpt][SetDyncCustomOpStoreInfo][AddSubOpsKernel] Sub op info store [%s] already exists.",
                     store_name.c_str());
     return FAILED;
   }
 
   sub_ops_kernel_map_.emplace(std::make_pair(store_name, sub_op_info_store_ptr));
   sub_ops_store_map_.emplace(std::make_pair(op_impl_type, sub_op_info_store_ptr));
-  FE_LOGD("Sub ops information library[%s] has been add to ops kernel manager", store_name.c_str());
+  FE_LOGD("Sub-ops information library [%s] has been added to ops kernel manager.", store_name.c_str());
   return SUCCESS;
 }
 

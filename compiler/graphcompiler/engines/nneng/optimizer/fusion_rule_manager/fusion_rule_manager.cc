@@ -343,7 +343,7 @@ Status FusionRuleManager::MatchAndReplaceByRules(ge::ComputeGraph &graph, const 
     ret = matcher.Match(**rule_pattern_ptr_iter, graph, matched_graphs);
     if (ret != SUCCESS) {
       REPORT_FE_ERROR(
-          "[GraphOpt][RunFusionRule][MtcRplcByRule] GraphFusion, GraphName[%s], Match Graph Failed,  rule_name[%s].",
+          "[GraphOpt][RunFusionRule][MtcRplcByRule] GraphFusion, GraphName[%s], Match Graph Failed, rule_name[%s].",
           graph.GetName().c_str(), rule_name.c_str());
       return ret;
     }

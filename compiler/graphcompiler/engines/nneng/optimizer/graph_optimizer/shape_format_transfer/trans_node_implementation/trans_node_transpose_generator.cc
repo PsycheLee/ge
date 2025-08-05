@@ -56,7 +56,7 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
   }
   auto output_iter = format_index_map.find(output_format);
   if (output_iter == format_index_map.end()) {
-    FE_LOGW("Can not find output format0 %u in format map!", input_format);
+    FE_LOGW("Cannot find output format0 %u in format map!", input_format);
     return SUCCESS;
   }
   if (perm_value_vector.empty()) {
@@ -65,7 +65,7 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
   }
 
   if (input_iter->second >= perm_value_vector.size()) {
-    FE_LOGW("Index %u is larger than first dimension of Perm vector.", input_iter->second);
+    FE_LOGW("Index %u exceeds the first dimension of the Perm vector.", input_iter->second);
     return SUCCESS;
   }
 
@@ -75,7 +75,7 @@ Status SetTransposeOrder(ge::Format input_format, ge::Format output_format,
   }
 
   if (output_iter->second >= perm_value_vector[input_iter->second].size()) {
-    FE_LOGW("Index %u is larger than second dim of Perm vector %u.", output_iter->second, input_iter->second);
+    FE_LOGW("Index %u exceeds the second dimension of the Perm vector %u.", output_iter->second, input_iter->second);
     return SUCCESS;
   }
 
@@ -157,7 +157,7 @@ void TransNodeTransposeGenerator::GetNewShape(ge::OpDescPtr &op_desc_ptr, ge::Fo
 Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, const ge::Format &primary_format,
                                                  const int32_t &sub_format, const ge::DataType &dtype) {
   if (trans_info_ptr_->src_out_primary_format == primary_format) {
-    FE_LOGD("format %u of %s is equal to format %u of %s.", trans_info_ptr_->src_out_primary_format,
+    FE_LOGD("Format %u of %s is equal to format %u of %s.", trans_info_ptr_->src_out_primary_format,
             trans_info_ptr_->src_op_desc->GetName().c_str(), primary_format,
             trans_info_ptr_->dst_op_desc->GetName().c_str());
     return SUCCESS;
@@ -197,7 +197,7 @@ Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   // insert new op need add attr ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES for data dump
   std::vector<std::string> original_names;
   if (!ge::AttrUtils::SetListStr(op_desc_ptr, ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names)) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddOpAndNd] Node[%s]: fail to set attr _datadump_original_op_names.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][ShapeTrans][AddOpAndNd] Node[%s]: Failed to set attribute datadump_original_op_names.",
                     op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -205,7 +205,7 @@ Status TransNodeTransposeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   GetNewShape(op_desc_ptr, primary_format, dtype, newshape);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Adding edge unsuccessful.");
     return FAILED;
   }
 

@@ -68,7 +68,7 @@ Status MixAICAIVAutoTaskBuilder::GenContextDef(const ge::NodePtr &node, domi::Ff
     thread_dim = mix_aic_aiv_ctx_def->thread_dim();
 
     if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
-      REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder]Node[%s] add additional args failed.", node->GetNamePtr());
+      REPORT_FFTS_ERROR("[MixAICAIVTaskBuilder] Node [%s] failed to add additional arguments.", node->GetNamePtr());
       return FAILED;
     }
   }

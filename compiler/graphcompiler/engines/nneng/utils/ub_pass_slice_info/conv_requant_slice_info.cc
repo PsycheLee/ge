@@ -20,13 +20,13 @@ Status ConvRequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
   (void) is_head_fusion;
   ge::GeTensorDesc req_scale_tensor = fusion_node->GetOpDesc()->GetInputDesc(1);
   if (req_scale_tensor.GetOriginShape().GetDims().size() <= 1) {
-    FE_LOGI("req scale shape dim is less than 2.");
+    FE_LOGI("The requested scale shape dimension is less than 2.");
     return SUCCESS;
   }
   // 2. set requant(double input) input split info
   InputSplitInfo requant_input_split_info;
   if (!requant_input_split_info.Initialize()) {
-    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] requant_input_split_info initialize failed");
+    REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] requant_input_split_info initialization failed");
     return FAILED;
   }
   requant_input_split_info.SetIndex(input_size - 1);

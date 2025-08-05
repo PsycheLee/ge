@@ -86,10 +86,10 @@ Status DSAManualTaskBuilder::FillDsaContextDef(const ge::Node &node, const DSAFl
             static_cast<uint32_t>(dsa_flags.seed_type), static_cast<uint32_t>(dsa_flags.rand_count_type),
             dsa_flags.CalAddrOrValueFlag());
   uint32_t data_type = 0;
-  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType unsuccess"), return FAILED);
+  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType unsuccessful"), return FAILED);
   dsa_ctx_def->set_data_type(data_type);
   dsa_ctx_def->set_alg_type(dsa_philox_type_);
-  FFTS_LOGD("Data_type:%u.", data_type);
+  FFTS_LOGD("Data_type: %u.", data_type);
   return SUCCESS;
 }
 
@@ -102,21 +102,21 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   std::shared_ptr<ge::RunContext> contextptr = nullptr;
   contextptr = node.GetOpDesc()->TryGetExtAttr(kRuntimeContentx, contextptr);
   if (contextptr == nullptr || contextptr->dataMemBase == nullptr) {
-     FFTS_LOGD("DsaOpTaskBuilder contextptr is null");
+     FFTS_LOGD("DsaOpTaskBuilder: contextPtr is null");
      return FAILED;
   }
   DSAFlags dsa_flags;
   if (GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS) {
-    FFTS_LOGD("GetDsaValueOrAddrFlags unsuccess");
+    FFTS_LOGD("GetDsaValueOrAddrFlags unsuccessful");
     return FAILED;
   }
   if (FillDsaContextDef(node, dsa_flags, dsa_ctx_def) != SUCCESS) {
-    FFTS_LOGD("Fill dsa context def unsuccess");
+    FFTS_LOGD("Failed to fill DSA context definition");
     return FAILED;
   }
 
   DsaWorkspace workspace;
-  FFTS_CHECK(GetWorkspaceInfo(node, workspace, contextptr) != SUCCESS, FFTS_LOGD("GetWorkspaceInfo unsuccess"),
+  FFTS_CHECK(GetWorkspaceInfo(node, workspace, contextptr) != SUCCESS, FFTS_LOGD("GetWorkspaceInfo unsuccessful"),
              return FAILED);
   auto args_ptr = dsa_ctx_def->mutable_args();
   FFTS_CHECK_NOTNULL(args_ptr);
@@ -124,12 +124,12 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   args_ptr->set_workspace_philox_count_addr(workspace.philox_count_addr);
 
   uint64_t output_addr = 0;
-  FFTS_CHECK(GetOutputAddr(node, output_addr, contextptr) != SUCCESS, FFTS_LOGD("GetOutputAddr unsuccess"),
+  FFTS_CHECK(GetOutputAddr(node, output_addr, contextptr) != SUCCESS, FFTS_LOGD("GetOutputAddr failed"),
              return FAILED);
   args_ptr->set_output_addr(output_addr);
 
   DsaInput input;
-  FFTS_CHECK(GetInputs(node, dsa_flags, input, contextptr) != SUCCESS, FFTS_LOGD("GetInputs unsuccess"),
+  FFTS_CHECK(GetInputs(node, dsa_flags, input, contextptr) != SUCCESS, FFTS_LOGD("GetInputs failed"),
   return FAILED);
   args_ptr->set_random_count_value_or_addr(input.random_count);
   args_ptr->set_input1_value_or_addr(input.input1);
@@ -147,7 +147,7 @@ uint32_t DSAManualTaskBuilder::DSAFlags::CalAddrOrValueFlag() const {
   switch (distribution_type) {
     case DistributionType::DIS_BITMASK:
       addr_or_value_flag = static_cast<uint32_t>(input1_type);
-      FFTS_LOGD("ffts CalAddrOrValueFlag::DIS_BITMASK input1_type:%u.", static_cast<uint32_t>(input1_type));
+      FFTS_LOGD("ffts CalAddrOrValueFlag::DIS_BITMASK input1_type: %u.", static_cast<uint32_t>(input1_type));
       break;
     case DistributionType::DIS_UNIFORM:
       addr_or_value_flag = static_cast<uint32_t>(input1_type) << k1Bit;
@@ -158,7 +158,7 @@ uint32_t DSAManualTaskBuilder::DSAFlags::CalAddrOrValueFlag() const {
     case DistributionType::DIS_NORMAL:
       addr_or_value_flag = static_cast<uint32_t>(input1_type) << k3Bit;
       addr_or_value_flag |= static_cast<uint32_t>(input1_type) << k4Bit;
-      FFTS_LOGD("ffts CalAddrOrValueFlag::DIS_NORMAL input1_type:%u",
+      FFTS_LOGD("ffts CalAddrOrValueFlag::DIS_NORMAL input1_type: %u",
                 static_cast<uint32_t>(input1_type));
       break;
     case DistributionType::DIS_TRUNCATED_NORMAL:
@@ -180,7 +180,7 @@ uint32_t DSAManualTaskBuilder::DSAFlags::CalAddrOrValueFlag() const {
 bool DSAManualTaskBuilder::IsConstInput(const ge::Node &node, uint32_t input_idx) {
   bool ret = false;
   const auto &in_data_anchors = node.GetAllInDataAnchors();
-  FFTS_LOGD("DSAManualTaskBuilder::IsConstInput input_idx:%u in_data_anchors_size:%zu.",
+  FFTS_LOGD("DSAManualTaskBuilder::IsConstInput input_idx: %u, in_data_anchors_size: %zu.",
             input_idx, in_data_anchors.size());
   if (input_idx >= static_cast<size_t>(in_data_anchors.size())) {
     return ret;
@@ -232,13 +232,13 @@ Status DSAManualTaskBuilder::GetDsaValueOrAddrFlags(const ge::Node &node, DSAFla
   const auto op_type = node.GetType();
   auto iter = dsa_opname_values_.find(op_type);
   if (iter == dsa_opname_values_.end()) {
-    REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags][type %s] not supported.", op_type.c_str());
+    REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags] [type %s] is not supported.", op_type.c_str());
     return FAILED;
   }
 
   auto flags_indexes = dsa_op_flags_idx_.find(op_type);
   if (flags_indexes == dsa_op_flags_idx_.end() || flags_indexes->second.empty()) {
-    REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags][type %s] not supported.", op_type.c_str());
+    REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags] [type %s] is not supported.", op_type.c_str());
     return FAILED;
   }
   flags = iter->second;
@@ -247,16 +247,16 @@ Status DSAManualTaskBuilder::GetDsaValueOrAddrFlags(const ge::Node &node, DSAFla
   uint32_t input_idx = 0;
   for (auto flag_index : flags_indexes->second) {
     if (flag_index >= input_dsa_value_types.size()) {
-      REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags][type %s] not supported.", op_type.c_str());
+      REPORT_FFTS_ERROR("[GenTask][GetDsaValueOrAddrFlags] [type %s] is not supported.", op_type.c_str());
       return FAILED;
     }
     DsaValueType &value = *input_dsa_value_types[flag_index];
     if (IsConstInput(node, input_idx)) {
       value = DsaValueType::DSA_DATA_VALUE;
-      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input:%u is value.", input_idx);
+      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input: %u is the value.", input_idx);
     } else {
       value = DsaValueType::DSA_DATA_ADDR;
-      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input:%u is addr.", input_idx);
+      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input: %u is address.", input_idx);
     }
     input_idx++;
   }
@@ -273,7 +273,7 @@ Status DSAManualTaskBuilder::GetDataType(const ge::Node &node, uint32_t &type) c
             ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
   auto iter = dsa_datatype_values_.find(data_type);
   if (iter == dsa_datatype_values_.end()) {
-    REPORT_FFTS_ERROR("[GenTask][GetDataType][node_name %s] dsa unsupported data_type[%s].", node.GetName().c_str(),
+    REPORT_FFTS_ERROR("[GenTask][GetDataType][node_name %s] DSA unsupported data_type [%s].", node.GetName().c_str(),
                       ge::TypeUtils::DataTypeToSerialString(data_type).c_str());
     return FAILED;
   }
@@ -324,7 +324,7 @@ Status DSAManualTaskBuilder::GetInputs(const ge::Node &node, const DSAFlags &fla
   uint32_t input_index = 0;
   for (auto flag_index : flag_indexes->second) {
     if (flag_index >= input_map.size()) {
-      REPORT_FFTS_ERROR("[GenTask][GetInputs][type %s] not supported.", op_type.c_str());
+      REPORT_FFTS_ERROR("[GenTask][GetInputs]type [%s] is not supported.", op_type.c_str());
       return FAILED;
     }
     auto content = input_map[flag_index];
@@ -338,13 +338,13 @@ Status DSAManualTaskBuilder::GetInputs(const ge::Node &node, const DSAFlags &fla
       content.first = input_value;
     } else {
       if (offsets.size() != flag_indexes->second.size()) {
-        REPORT_FFTS_ERROR("[GenTask][GetInputs][node_name %s] need %zu input, but only %zu given.",
+        REPORT_FFTS_ERROR("[GenTask][GetInputs][node_name %s] requires %zu inputs, but only %zu were provided.",
                           node.GetName().c_str(), flag_indexes->second.size(), offsets.size());
         return FAILED;
       }
       uint64_t input_addr = reinterpret_cast<uint64_t>(contextptr->dataMemBase) + offsets[input_index];
       content.first.assign(reinterpret_cast<const char*>(&input_addr), sizeof(input_addr));
-      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input:%u is addr[%lu].", input_index, input_addr);
+      FFTS_LOGD("DSAManualTaskBuilder::GenerateTask input: %u is at address[%lu].", input_index, input_addr);
     }
     input_index++;
   }

@@ -61,7 +61,7 @@ void FusionPassManager::CloseFusionPassPlugin() {
       continue;
     }
     if (plugin_manager_ptr->CloseHandle() != SUCCESS) {
-      FE_LOGW("Failed to close so handle[%s].", plugin_manager_ptr->GetSoName().c_str());
+      FE_LOGW("Failed to close so handle [%s].", plugin_manager_ptr->GetSoName().c_str());
     }
   }
   fusion_pass_plugin_manager_vec_.clear();
@@ -79,7 +79,7 @@ Status FusionPassManager::InitFusionPassPlugin(const std::string &engine_name) {
     } else {
       Status ret = OpenPassPath(custom_pass_file_path, custom_pass_file);
       if (ret != SUCCESS) {
-        FE_LOGI("Load custom pass file path %s unsuccessfully.", custom_pass_file_path.c_str());
+        FE_LOGI("Unable to load custom pass file path: %s.", custom_pass_file_path.c_str());
       }
     }
   }
@@ -89,7 +89,7 @@ Status FusionPassManager::InitFusionPassPlugin(const std::string &engine_name) {
     } else {
       Status ret = OpenPassPath(builtin_pass_file_path, builtin_pass_file);
       if (ret != SUCCESS) {
-        FE_LOGW("Load built-in pass file path %s unsuccessfully.", builtin_pass_file_path.c_str());
+        FE_LOGW("Failed to load built-in pass file path %s.", builtin_pass_file_path.c_str());
         return SUCCESS;
       }
     }
@@ -111,7 +111,7 @@ Status FusionPassManager::OpenPassPath(const string &file_path, vector<string> &
 
   dir = opendir(real_path.c_str());
   FE_CHECK(dir == nullptr,
-           REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Fail to open directory %s.", real_path.c_str()),
+           REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Failed to open directory %s.", real_path.c_str()),
            return FAILED);
   while ((dirp = readdir(dir)) != nullptr) {
     if (dirp->d_name[0] == '.') {
@@ -127,22 +127,22 @@ Status FusionPassManager::OpenPassPath(const string &file_path, vector<string> &
   closedir(dir);
 
   if (get_pass_files.empty()) {
-    FE_LOGI("No fusion pass so files get read in path %s", real_path.c_str());
+    FE_LOGI("No fusion pass, so files are read from path %s", real_path.c_str());
     return SUCCESS;
   }
 
   for (const auto &pass_file : get_pass_files) {
-    FE_LOGD("Begin to open pass so file[%s].", pass_file.c_str());
+    FE_LOGD("Begin to open path for file [%s].", pass_file.c_str());
     PluginManagerPtr plugin_manager_ptr = nullptr;
     FE_MAKE_SHARED(plugin_manager_ptr = std::make_shared<PluginManager>(pass_file), return FAILED);
     FE_CHECK(plugin_manager_ptr == nullptr,
-             REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Fail to create PluginManagerPtr."), return FAILED);
+             REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Failed to create PluginManagerPtr."), return FAILED);
     if (plugin_manager_ptr->OpenPlugin(pass_file) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Failed to open the fusion pass so [%s].", pass_file.c_str());
+      REPORT_FE_ERROR("[GraphOpt][Init][OpenPassPath] Failed to open the fusion pass so: [%s].", pass_file.c_str());
       return FAILED;
     }
     fusion_pass_plugin_manager_vec_.push_back(plugin_manager_ptr);
-    FE_LOGI("Load the fusion pass so [%s] successfully.", pass_file.c_str());
+    FE_LOGI("Fusion pass so [%s] loaded successfully.", pass_file.c_str());
   }
 
   return SUCCESS;

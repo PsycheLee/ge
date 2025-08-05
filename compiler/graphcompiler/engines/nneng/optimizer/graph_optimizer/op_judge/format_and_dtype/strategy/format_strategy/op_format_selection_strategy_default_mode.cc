@@ -36,7 +36,7 @@ Status OpFormatSelectionStrategyDefaultMode::Run(FormatDtypeSelectionBasicInfo &
   vector<ge::Format> input_or_output_format;
   if (format_dtype_querier_ptr_->GetSupportFormats(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                    basic_info.node, input_or_output_format) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Run] Fail to get the support formats, return FAILED.");
+    REPORT_FE_ERROR("[GraphOptJdgInst][FmtJdg][Run] Failed to retrieve supported formats, status: FAILED.");
     return FAILED;
   }
 
@@ -50,7 +50,7 @@ Status OpFormatSelectionStrategyDefaultMode::Run(FormatDtypeSelectionBasicInfo &
     FE_LOGD("Op[name=%s,type=%s]: match the origin format success, some matched formats in op kernel have been found.",
             cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
   } else {
-    FE_LOGD("Op[name=%s,type=%s]: match origin format unsuccess.", cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: match origin format unsuccessful.", cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
   }
   return SUCCESS;
 }

@@ -23,7 +23,7 @@ Status AippConvSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_nod
   ge::GeTensorDesc input_desc = fusion_node->GetOpDesc()->GetInputDesc(0);
   ge::Format input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(input_desc.GetFormat()));
   if (input_format != ge::FORMAT_NCHW && input_format != ge::FORMAT_NHWC) {
-    FE_LOGD("Node[%s] format is not NCHW or NHWC, not modify slice info.", fusion_node->GetName().c_str());
+    FE_LOGD("Node[%s] format is neither NCHW nor NHWC, will not modify slice info.", fusion_node->GetName().c_str());
     return SUCCESS;
   }
 

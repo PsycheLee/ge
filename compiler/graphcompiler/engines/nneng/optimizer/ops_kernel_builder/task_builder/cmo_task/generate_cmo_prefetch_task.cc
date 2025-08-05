@@ -28,7 +28,7 @@ Status GenerateCMOPrefetchTask::GenerateTask(std::vector<domi::TaskDef> &task_de
     task_def.set_stream_id(stream_id);
     task_def.set_type(RT_MODEL_TASK_CMO);
     domi::CmoTaskDef *cmo_task_def = task_def.mutable_cmo_task();
-    FE_CHECK(cmo_task_def == nullptr, FE_LOGW("Create cmo task def for node[%s] failed.", node_.GetName().c_str()),
+    FE_CHECK(cmo_task_def == nullptr, FE_LOGW("Failed to create cmo task definition for node [%s].", node_.GetName().c_str()),
              return FAILED);
     cmo_task_def->set_cmo_type(static_cast<uint32_t>(rtCMOType::rtCMOPrefetch));
     ge::DataType data_type = ge::DT_UNDEFINED;
@@ -42,7 +42,7 @@ Status GenerateCMOPrefetchTask::GenerateTask(std::vector<domi::TaskDef> &task_de
     // gen cmo id
     uint32_t cmo_id = static_cast<uint32_t>(CMOIdGenStrategy::Instance().GenerateCMOId(node_));
     if (cmo_id == 0) {
-      FE_LOGW("Generate cmo id for mode[%s] failed, not launch cmo task.", node_.GetName().c_str());
+      FE_LOGW("Failed to generate cmo id for mode [%s], cmo task not launched.", node_.GetName().c_str());
       return FAILED;
     }
     FE_LOGD("Generate prefetch cmo task id[%u] for node[%s] success.", cmo_id, node_.GetName().c_str());
