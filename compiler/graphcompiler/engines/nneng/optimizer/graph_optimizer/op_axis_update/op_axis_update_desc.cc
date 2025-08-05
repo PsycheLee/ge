@@ -45,7 +45,7 @@ Status OpAxisUpdateDesc::UpdateAxis(ge::ComputeGraph &graph) {
     // we do not need to update axis once, so its update_axis_flag is false
     ge::OpDesc::Vistor<ge::GeTensorDescPtr> all_out_put_desc_ptr = op_desc_ptr->GetAllOutputsDescPtr();
     if (ReshapeFz3DAndUpdateAxis(all_out_put_desc_ptr, false, *(op_desc_ptr.get())) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Set reduce op [%s] input new shape failed!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Failed to set the reduced op [%s] input to the new shape!",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -55,7 +55,7 @@ Status OpAxisUpdateDesc::UpdateAxis(ge::ComputeGraph &graph) {
     bool is_update_axis = (op_pattern == OP_PATTERN_REDUCE) ? true : false;
     ge::OpDesc::Vistor<ge::GeTensorDescPtr> all_input_desc_ptr = op_desc_ptr->GetAllInputsDescPtr();
     if (ReshapeFz3DAndUpdateAxis(all_input_desc_ptr, is_update_axis, *(op_desc_ptr.get())) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Set reduce op [%s] input new shape failed!",
+      REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Failed to set the reduced op [%s] input to the new shape!",
                       op_desc_ptr->GetName().c_str());
       return FAILED;
     }
@@ -66,7 +66,7 @@ Status OpAxisUpdateDesc::UpdateAxis(ge::ComputeGraph &graph) {
 
 Status OpAxisUpdateDesc::SetAxisAttributeValue(ge::OpDesc &op_desc, ge::Format &origin_format,
                                                ge::Format &current_format, ge::GeShape &origin_shape) {
-  FE_LOGD("Reduce op [%s] origin format is [%d], current format is [%d].", op_desc.GetName().c_str(), origin_format,
+  FE_LOGD("Reduce op [%s] original format is [%d], current format is [%d].", op_desc.GetName().c_str(), origin_format,
           current_format);
 
   // 1. get the new_axis_index_vec
@@ -92,13 +92,13 @@ Status OpAxisUpdateDesc::SetAxisAttributeValue(ge::OpDesc &op_desc, ge::Format &
                                                  new_axis_index_vec);
   }
   if (res != SUCCESS) {
-    FE_LOGW("Get reduce op [%s] new axis info failed!", op_desc.GetName().c_str());
+    FE_LOGW("Failed to get new axis info for reduce op [%s]!", op_desc.GetName().c_str());
     return FAILED;
   }
 
   // 2. set new axis info
   if (!ge::AttrUtils::SetListInt(op_desc, AXES_ATTR_NAME, new_axis_index_vec)) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Set reduce op [%s] axis failed!", op_desc.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOptJdgInst][AxisUpd] Failed to set reduce op [%s] axis!", op_desc.GetName().c_str());
     return FAILED;
   }
   return SUCCESS;
@@ -168,7 +168,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   int64_t c0 = GetC0ValByDataType(current_data_type);
   Status status = AxisUtil::GetAxisValueByOriginFormat(origin_format, origin_shape.GetDims(), c0, axis_value, nd_value);
   if (status != SUCCESS) {
-    FE_LOGW("Failed to get axis value by ori_format, origin format is %s, origin shape is %s.",
+    FE_LOGW("Failed to retrieve axis value using ori_format; original format is %s, and original shape is %s.",
             ge::TypeUtils::FormatToSerialString(origin_format).c_str(), GetShapeDims(origin_shape).c_str());
     return origin_shape;
   }
@@ -180,7 +180,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   status = GetShapeAccordingToFormat(shape_and_format_info);
   if (status != SUCCESS) {
     FE_LOGW(
-        "Fail to GetShapeAccordingToFormat: origin format is %s, origin shape is %s, new primary_format is %s, "
+        "Failed to GetShapeAccordingToFormat: origin format is %s, origin shape is %s, new primary_format is %s, "
         "new sub_format is %d.",
         ge::TypeUtils::FormatToSerialString(origin_format).c_str(), GetShapeDims(origin_shape).c_str(),
         ge::TypeUtils::FormatToSerialString(primary_format).c_str(), sub_format);
@@ -188,7 +188,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   }
 
   if (CheckInt64MulOverflow(axis_value[AXIS_W], axis_value[AXIS_H]) != SUCCESS) {
-    FE_LOGW("Int64 %ld and %ld addition can result in overflow!", axis_value[AXIS_W], axis_value[AXIS_H]);
+    FE_LOGW("Int64 addition of %ld and %ld can result in overflow!", axis_value[AXIS_W], axis_value[AXIS_H]);
     return origin_shape;
   }
 
@@ -196,7 +196,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   int64_t axis_dhw = axis_value[AXIS_W] * axis_value[AXIS_H];
   if (primary_format == ge::FORMAT_FRACTAL_Z_3D) {
     if (CheckInt64MulOverflow(axis_dhw, axis_value[AXIS_D]) != SUCCESS) {
-      FE_LOGW("Int64 %ld and %ld addition can result in overflow!", axis_dhw, axis_value[AXIS_D]);
+      FE_LOGW("Int64 addition of %ld and %ld can result in overflow!", axis_dhw, axis_value[AXIS_D]);
       return origin_shape;
     }
     axis_dhw *= axis_value[AXIS_D];
@@ -204,7 +204,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
 
   // 4. get the G*C1*D*H*W or G*C1*D*H*W
   if (new_fz_shape.GetDims().size() < 4) {
-    FE_LOGW("The new shape size of format %s is not 4.", ge::TypeUtils::FormatToSerialString(primary_format).c_str());
+    FE_LOGW("The new shape size for format %s is not 4.", ge::TypeUtils::FormatToSerialString(primary_format).c_str());
     return origin_shape;
   }
   if (axis_dhw == 0) {
@@ -223,7 +223,7 @@ ge::GeShape OpAxisUpdateDesc::GetFractalZNewShape(const ge::GeShape &origin_shap
   new_dim_vec.push_back(new_fz_shape.GetDim(2));
   new_dim_vec.push_back(new_fz_shape.GetDim(3));
   ge::GeShape result = ge::GeShape(new_dim_vec);
-  FE_LOGD("New shape of format %s is %s , old shape is %s.",
+  FE_LOGD("New shape of format %s is %s, with the old shape being %s.",
           ge::TypeUtils::FormatToSerialString(primary_format).c_str(),
           GetShapeDims(result).c_str(),
           GetShapeDims(origin_shape).c_str());

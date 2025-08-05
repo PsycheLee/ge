@@ -50,31 +50,31 @@ Status FusionRuleJsonPattern::ParseToJsonPattern(const nlohmann::json &json_obje
 
   Status ret = LoadJson(json_object, fusion_rule_json_struct);
   if (ret != SUCCESS) {
-    FE_LOGW("Load json to single fusion rule not success");
+    FE_LOGW("Load json to single fusion rule not successfully");
     return ret;
   }
 
   ret = ParseToOuterInput(fusion_rule_json_struct.outer_inputs, input_infos_);
   if (ret != SUCCESS) {
-    FE_LOGW("Parse json fusion rule:%s OuterInputs not success.", name_.c_str());
+    FE_LOGW("Parse json fusion rule:%s OuterInputs not successfully.", name_.c_str());
     return ret;
   }
 
   ret = ParseToOuterOutput(fusion_rule_json_struct.outer_outputs, output_infos_);
   if (ret != SUCCESS) {
-    FE_LOGW("Parse json fusion rule:%s OuterOutputs not success.", name_.c_str());
+    FE_LOGW("Parse json fusion rule:%s OuterOutputs not successfully.", name_.c_str());
     return ret;
   }
 
   ret = ParseToOriginGraph(fusion_rule_json_struct.origin_json_graph, origin_graph_);
   if (ret != SUCCESS) {
-    FE_LOGW("Parse json fusion rule:%s OriginGraph not success.", name_.c_str());
+    FE_LOGW("Parse json fusion rule:%s OriginGraph not successfully.", name_.c_str());
     return ret;
   }
 
   ret = ParseToFusionGraph(fusion_rule_json_struct.fusion_json_graph, fusion_graph_);
   if (ret != SUCCESS) {
-    FE_LOGW("Parse json fusion rule:%s FusionGraph not success.", name_.c_str());
+    FE_LOGW("Parse json fusion rule:%s FusionGraph not successfully.", name_.c_str());
     return ret;
   }
 

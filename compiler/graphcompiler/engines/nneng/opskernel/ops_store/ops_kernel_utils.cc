@@ -25,7 +25,7 @@ static const int BASE = 10;
 Status ReadJsonObject(const std::string &file, nlohmann::json &json_obj) {
   std::string real_path = GetRealPath(file);
   if (real_path.empty()) {
-    FE_LOGW("file path '%s' not valid", file.c_str());
+    FE_LOGW("file path %s is invalid", file.c_str());
     ErrorMessageDetail error_msg(EM_OPEN_FILE_FAILED, {file});
     ReportErrorMessage(error_msg);
     return FAILED;
@@ -33,7 +33,7 @@ Status ReadJsonObject(const std::string &file, nlohmann::json &json_obj) {
   std::ifstream ifs(real_path);
   try {
     if (!ifs.is_open()) {
-      FE_LOGW("Open %s failed, file is already open", file.c_str());
+      FE_LOGW("Opening %s failed, file is already in use.", file.c_str());
       ErrorMessageDetail error_msg(EM_OPEN_FILE_FAILED, {file});
       ReportErrorMessage(error_msg);
       return FAILED;
@@ -41,7 +41,7 @@ Status ReadJsonObject(const std::string &file, nlohmann::json &json_obj) {
     ifs >> json_obj;
     ifs.close();
   } catch (const std::exception &er) {
-    FE_LOGW("Fail to convert file[%s] to Json. current message is %s", real_path.c_str(), er.what());
+    FE_LOGW("Unable to convert file [%s] to JSON. Message: %s", real_path.c_str(), er.what());
     ifs.close();
     ErrorMessageDetail error_msg(EM_READ_FILE_FAILED, {file, er.what()});
     ReportErrorMessage(error_msg);
@@ -135,7 +135,7 @@ Status GenerateUnionFormatAndDtype(const vector<ge::Format>& old_formats, const 
   size_t old_formats_size = old_formats.size();
   size_t old_dtypes_size = old_data_types.size();
   if (old_formats.empty() || old_data_types.empty()) {
-    FE_LOGI("The old_formats_size [%zu] is 0 or the old_dtypes_size [%zu] is 0.", old_formats_size, old_dtypes_size);
+    FE_LOGI("The old_formats_size [%zu] is 0, or the old_dtypes_size [%zu] is 0.", old_formats_size, old_dtypes_size);
     if (!old_formats.empty()) {
       new_formats = old_formats;
     }
@@ -152,7 +152,7 @@ Status GenerateUnionFormatAndDtype(const vector<ge::Format>& old_formats, const 
   size_t new_formats_size = new_formats.size();
   size_t new_dtypes_size = new_data_types.size();
   if (new_formats_size != new_dtypes_size) {
-    REPORT_FE_ERROR("[Init][InitOpsKernel] The new format size %zu is not equal to new dtype size %zu",
+    REPORT_FE_ERROR("[Init][InitOpsKernel] The new format size (%zu) is not equal to the new dtype size (%zu)",
                     new_formats_size, new_dtypes_size);
     return FAILED;
   }

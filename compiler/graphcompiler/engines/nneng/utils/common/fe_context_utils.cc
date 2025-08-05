@@ -89,7 +89,7 @@ void FEContextUtils::SetDefaultPrecisionMode(fe::PrecisionMode &precision_mode) 
       precision_mode = PrecisionMode::ENUM_ALLOW_FP32_TO_FP16;
     }
   }
-  FE_LOGI("The value of [%s] is empty, set to default [%d].", ge::PRECISION_MODE.c_str(), precision_mode);
+  FE_LOGI("The value for [%s] is empty; setting it to the default [%d].", ge::PRECISION_MODE.c_str(), precision_mode);
 }
 
 Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
@@ -100,7 +100,7 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
   }
   const auto &iter = kPrecisionModeMap.find(precision_mode);
   if (iter == kPrecisionModeMap.end()) {
-    FE_LOGE("Precision mode value[%s] is not correct, please check it.", precision_mode.c_str());
+    FE_LOGE("Precision mode value %s is incorrect, please check it.", precision_mode.c_str());
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode, ge::PRECISION_MODE, "Invalid value."});
     ReportErrorMessage(err_msg);
     return FAILED;
@@ -112,7 +112,7 @@ Status FEContextUtils::GetPrecisionMode(std::string &precision_mode) {
     OptionalInfos optional_infos;
     bool enable_flag = false;
     if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
-      FE_LOGE("Get platform information without soc version is failed");
+      FE_LOGE("Getting platform information without SOC version has failed");
       return FAILED;
     }
     std::map<std::string, std::vector<std::string>> intrinsic_map = platform_infos.GetAICoreIntrinsicDtype();
@@ -147,7 +147,7 @@ Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
   }
   const auto &iter = kPrecisionModeMap.find(precision_mode_str);
   if (iter == kPrecisionModeMap.end()) {
-    FE_LOGE("Precision mode value[%s] is not correct, please check it.", precision_mode_str.c_str());
+    FE_LOGE("Precision mode value %s is incorrect, please check it.", precision_mode_str.c_str());
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID, {precision_mode_str, ge::PRECISION_MODE, "Invalid value."});
     ReportErrorMessage(err_msg);
     return FAILED;
@@ -159,7 +159,7 @@ Status FEContextUtils::GetPrecisionMode(fe::PrecisionMode &precision_mode) {
     OptionalInfos optional_infos;
     bool enable_flag = false;
     if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos, optional_infos) != SUCCESS) {
-      FE_LOGE("Get platform information without soc version is failed");
+      FE_LOGE("Getting platform information without SOC version has failed");
       return FAILED;
     }
     std::map<std::string, std::vector<std::string>> intrinsic_map = platform_infos.GetAICoreIntrinsicDtype();
@@ -221,7 +221,7 @@ bool FEContextUtils::GetGeContextBoolValue(const std::string &key, const bool &d
   FE_LOGD("The option value[%s] in ge context is [%s].", key.c_str(), option_value.c_str());
   const std::map<std::string, bool>::const_iterator iter = kSwitchMap.find(option_value);
   if (iter == kSwitchMap.end()) {
-    FE_LOGD("The value[%s] is not 0 or 1.", option_value.c_str());
+    FE_LOGD("The value [%s] is neither 0 nor 1.", option_value.c_str());
     return default_value;
   }
   return iter->second;

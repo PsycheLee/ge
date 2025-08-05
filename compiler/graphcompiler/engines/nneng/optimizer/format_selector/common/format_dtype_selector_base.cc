@@ -65,14 +65,14 @@ Status FormatDtypeSelectorBase::GetFormatFromOpDescByKey(const ge::OpDescPtr &op
   // 1. get all formats from the op_desc
   map<string, vector<ge::Format>> format_map;
   if (GetAllFormatsFromOpDesc(op_desc, format_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: GetAllFormatsFromOpDesc by the key [%s] unsuccess.", op_name.c_str(), op_type.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllFormatsFromOpDesc by the key [%s] unsuccessful.", op_name.c_str(), op_type.c_str(),
             key.c_str());
     return FAILED;
   }
 
   // 2. find the key from format_map
   if (format_map.find(key) == format_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: find the formats from the formatMap by the key [%s] unsuccess.", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: find the formats from the formatMap by the key [%s] unsuccessful.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -88,7 +88,7 @@ Status FormatDtypeSelectorBase::GetSubFormatFromOpDescByKey(const ge::OpDescPtr 
   // 1. get all sub_formats from the op_desc
   map<string, vector<uint32_t>> sub_format_map;
   if (GetAllSubFormatsFromOpDesc(op_desc, sub_format_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: GetAllSubFormatsFromOpDesc by sub_format [%s] unsuccess.", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllSubFormatsFromOpDesc by sub_format [%s] unsuccessful.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -96,7 +96,7 @@ Status FormatDtypeSelectorBase::GetSubFormatFromOpDescByKey(const ge::OpDescPtr 
   // 2. find the key from format_map
   auto it = sub_format_map.find(key);
   if (it == sub_format_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: find the sub_formats from the subFormatMap by sub_format [%s] unsuccess.",
+    FE_LOGD("Op[name=%s,type=%s]: find the sub_formats from the subFormatMap by sub_format [%s] unsuccessful.",
             op_name.c_str(), op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -112,14 +112,14 @@ Status FormatDtypeSelectorBase::GetDataTypeFromOpDescByKey(const ge::OpDescPtr &
   // 1. get all data_types from the op_desc
   std::map<std::string, vector<ge::DataType>> data_type_map;
   if (GetAllDataTypesFromOpDesc(op_desc, data_type_map) != SUCCESS) {
-    FE_LOGD("Op[name=%s,type=%s]: GetAllDataTypesFromOpDesc by the key [%s] unsuccess.", op_name.c_str(), op_type.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: GetAllDataTypesFromOpDesc by the key [%s] unsuccessful.", op_name.c_str(), op_type.c_str(),
             key.c_str());
     return FAILED;
   }
 
   // 2. find the key from the data_type_map
   if (data_type_map.find(key) == data_type_map.end()) {
-    FE_LOGD("Op[name=%s,type=%s]: find the data_types from the dataTypeMap by the key [%s] unsuccess.", op_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: find the data_types from the dataTypeMap by the key [%s] unsuccessful.", op_name.c_str(),
             op_type.c_str(), key.c_str());
     return FAILED;
   }
@@ -142,13 +142,13 @@ Status FormatDtypeSelectorBase::SetSupportFormatDtype(const OpKernelInfoPtr &op_
 
   if (GetDynamicFormatDtype(op_kernel_info_ptr, node, is_dynamic_check, heavy_format_info,
                             format_dtype_info, static_cast<uint32_t>(GROUPS_DEFAULT_VALUE)) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetSptFmtDtype] Op[name=%s,type=%s]: fail to GetDynamicFormatDtype.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetSptFmtDtype] Op[name=%s,type=%s]: failed to GetDynamicFormatDtype.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }
 
   if (SaveDynamicFormatDtype(format_dtype_info, op_desc) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SetSptFmtDtype] Op[name=%s,type=%s]: fail to SaveFormatAndDtype.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][SetSptFmtDtype] Op[name=%s,type=%s]: failed to SaveFormatAndDtype.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }
@@ -162,44 +162,44 @@ Status FormatDtypeSelectorBase::SaveDynamicFormatDtype(const FormatDtypeInfo &fo
   string op_type = op_desc->GetType();
 
   if (!format_dtype_info.format_map.empty()) {
-    FE_LOGI("Op[name=%s,type=%s]: the format_map is not empty, set it to the attribute [%s].", op_name.c_str(),
+    FE_LOGI("Op[name=%s, type=%s]: The format_map is not empty; setting it to the attribute [%s].", op_name.c_str(),
             op_type.c_str(), EXT_DYNAMIC_FORMAT.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_FORMAT, format_dtype_info.format_map)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the format_map to the attribute [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name %s, type %s]: Failed to set the format_map to the attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_FORMAT.c_str());
       return FAILED;
     }
   }
 
   if (!format_dtype_info.sub_format_map.empty()) {
-    FE_LOGD("Op[name=%s,type=%s]: the sub_format_map is not empty, set it to the attribute [%s].", op_name.c_str(),
+    FE_LOGD("Op[name=%s, type=%s]: The sub_format_map is not empty; setting it to the attribute [%s].", op_name.c_str(),
             op_type.c_str(), EXT_DYNAMIC_SUB_FORMAT.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_SUB_FORMAT, format_dtype_info.sub_format_map)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the sub_format_map to the attribute [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name %s, type %s]: Failed to set the sub_format_map to the attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_SUB_FORMAT.c_str());
       return FAILED;
     }
   }
 
   if (!format_dtype_info.data_type_map.empty()) {
-    FE_LOGI("Op[name=%s,type=%s]: the data_type_map is not empty, set it to the attribute [%s].", op_name.c_str(),
+    FE_LOGI("Op[name=%s, type=%s]: The data_type_map is not empty; setting it to the attribute [%s].", op_name.c_str(),
             op_type.c_str(), EXT_DYNAMIC_DATATYPE.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_DATATYPE, format_dtype_info.data_type_map)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set the data_type_map to the attribute [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name: %s, type: %s] Failed to set the data_type_map for attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_DATATYPE.c_str());
       return FAILED;
     }
   }
 
   if (!format_dtype_info.fallback_flags.empty()) {
-    FE_LOGI("Op[name=%s,type=%s]: fallback_flags is not empty, set it to the attribute [%s].", op_name.c_str(),
+    FE_LOGI("Op[name=%s, type=%s]: fallback_flags is not empty; setting it to attribute [%s].", op_name.c_str(),
             op_type.c_str(), EXT_DYNAMIC_FALLBACK.c_str());
     if (!op_desc->SetExtAttr(EXT_DYNAMIC_FALLBACK, format_dtype_info.fallback_flags)) {
       REPORT_FE_ERROR(
-          "[GraphOptJdgInst][SvDymcFmtDty][name %s,type %s]: fail to set fallback_flag to the attribute [%s].",
+          "[GraphOptJdgInst][SvDymcFmtDty][name: %s, type: %s]: failed to set fallback_flag for attribute [%s].",
           op_name.c_str(), op_type.c_str(), EXT_DYNAMIC_FALLBACK.c_str());
       return FAILED;
     }

@@ -30,7 +30,7 @@ void LargeBitMap::SetBit(size_t index) {
   if (index < size_) {
     bits_[index / kBitsEachValue] |= 1ull << (index % kBitsEachValue);
   } else {
-    FE_LOGW("index %zu is not valid. Total size is %zu", index, size_);
+    FE_LOGW("Index %zu is invalid. Total size is %zu.", index, size_);
     return;
   }
 }
@@ -39,7 +39,7 @@ bool LargeBitMap::GetBit(size_t index) const {
   if (index < size_) {
     return bits_[index / kBitsEachValue] & (1ull << (index % kBitsEachValue));
   } else {
-    FE_LOGW("index %zu is not valid. Total size is %zu", index, size_);
+    FE_LOGW("Index %zu is invalid. Total size is %zu.", index, size_);
     return false;
   }
 }

@@ -56,7 +56,7 @@ std::vector<std::pair<int64_t, int64_t>> GetOriginShapeRange(const ge::GeTensorD
 std::vector<std::pair<int64_t, int64_t>> GetValueRange(const ge::GeTensorDesc &tensor_desc) {
   std::vector<std::pair<int64_t, int64_t>> value_range;
   if (tensor_desc.GetValueRange(value_range) != ge::GRAPH_SUCCESS) {
-    FE_LOGW("[SubGraphOpt][SetTbeTensor][GetValueRange] Get value range fail from ge.");
+    FE_LOGW("[SubGraphOpt][SetTbeTensor][GetValueRange] Failed to get value range from GE.");
     value_range.clear();
     return value_range;
   }

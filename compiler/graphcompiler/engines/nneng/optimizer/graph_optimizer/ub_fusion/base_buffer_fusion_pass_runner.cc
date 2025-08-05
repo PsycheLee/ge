@@ -57,7 +57,7 @@ Status BaseBufferFusionPassRunner::Run(const ge::ComputeGraph &graph) {
   std::vector<BufferFusionPattern *> patterns;
   GetFusionPatterns(patterns);
   if (patterns.empty()) {
-    FE_LOGD("The define patterns of buffer fusion pass[%s] is empty.", GetPassName().c_str());
+    FE_LOGD("The defined buffer fusion pass pattern [%s] is empty.", GetPassName().c_str());
     return SUCCESS;
   }
   if (is_fusion_check_) {
@@ -78,7 +78,7 @@ Status BaseBufferFusionPassRunner::Run(const ge::ComputeGraph &graph) {
     ge::TraceOwnerGuard guard(FE_MODULE_NAME, pattern->GetName(), graph.GetName());
     // 3. get matched nodes by each pattern
     if (MatchEachPattern(graph, *pattern, match_nodes_map) != SUCCESS) {
-      FE_LOGW("Fail to match nodes with pattern[%s] of fusion pass[%s].",
+      FE_LOGW("Failed to match nodes with pattern [%s] in fusion pass [%s].",
               pattern->GetName().c_str(), GetPassName().c_str());
       continue;
     }
@@ -145,7 +145,7 @@ bool BaseBufferFusionPassRunner::IsNodeFusible(const ge::NodePtr &node) const {
     return false;
   }
   if (IsDumpableOp(node->GetOpDesc())) {
-    FE_LOGD("Op[%s, %s] is set dumpable flag.", node->GetNamePtr(), node->GetTypePtr());
+    FE_LOGD("Op[%s, %s] has been marked as dumpable.", node->GetNamePtr(), node->GetTypePtr());
     return false;
   }
   return true;
@@ -278,7 +278,7 @@ int64_t BaseBufferFusionPassRunner::SetFusionNodesScopeId(const std::vector<ge::
     }
     (void)ScopeAllocator::SetScopeAttr(node->GetOpDesc(), scope_id);
   }
-  FE_LOGD("Set scope id[%ld] attr for fusion nodes[%s].", scope_id, GetFusionNodesDescStr(fusion_nodes).c_str());
+  FE_LOGD("Set scope id [%ld] attribute for fusion nodes [%s].", scope_id, GetFusionNodesDescStr(fusion_nodes).c_str());
   return scope_id;
 }
 
@@ -376,7 +376,7 @@ Status BaseBufferFusionPassRunner::FusionCheck(std::map<int64_t, std::vector<ge:
   compile_info.is_fusion_check = true;
   Status status = op_compiler_->CompileOpOnly(compile_info);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("Fail to check whether nodes can be fused during buffer fusion pass matching.");
+    REPORT_FE_ERROR("Failed to check if nodes can be fused during the buffer fusion pass matching.");
     return status;
   }
   // atfer compile clear attr, clear auto fusion pattern attr if node does not have scope id attr
@@ -389,7 +389,7 @@ Status BaseBufferFusionPassRunner::FusionCheck(std::map<int64_t, std::vector<ge:
       }
     }
     if (!fusion_check) {
-      FE_LOGD("Fusion nodes[%s] with scope id[%ld] can not be fusion after fusion check.",
+      FE_LOGD("Fusion nodes [%s] with scope ID [%ld] cannot be fused after the fusion check.",
               GetFusionNodesDescStr(iter->second).c_str(), iter->first);
       iter = match_nodes_map.erase(iter);
       has_rollback_fusion = true;

@@ -38,7 +38,7 @@ Status L2CacheKernelLaunch::AddAppendArgs(const ge::Node &node, void *all_args_b
   // 1. gerenate read mode
   vector<uint64_t> read_modes;
   if (GenerateReadModes(node, read_modes) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][AddAppendArgs][Op %s,type %s] fail to generate the read mode.",
+    REPORT_FE_ERROR("[GenTask][AddAppendArgs][Op %s,type %s] failed to generate the read mode.",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }

@@ -26,7 +26,7 @@ ge::GeShape GetNewShape(const ge::OpDescPtr& op_desc_ptr, const ge::GeShape& old
   if (old_dim_vec_size < NCHW_DIMENSION_NUM && op_primary_format != ge::FORMAT_FRACTAL_NZ &&
       ((op_primary_format != ge::FORMAT_FRACTAL_Z && op_primary_format != ge::FORMAT_FRACTAL_ZN_RNN &&
         op_primary_format != ge::FORMAT_ND_RNN_BIAS) || old_format != ge::FORMAT_ND)) {
-    FE_LOGW("Get shape not success: old format is %s, new format is %s, old dimension is %u.",
+    FE_LOGW("Get shape not successfully: old format is %s, new format is %s, old dimension is %u.",
             ge::TypeUtils::FormatToSerialString(old_format).c_str(),
             ge::TypeUtils::FormatToSerialString(op_primary_format).c_str(), old_dim_vec_size);
     return old_shape;
@@ -72,7 +72,7 @@ void CountNdInput(const UpdateInfo &update_info, ge::Format &ori_format,
 }
 
 Status PadNDToOtherFormat(const UpdateInfo &update_info, const ge::Format &op_kernel_format, ge::Format &ori_format) {
-  FE_LOGD("Before pad ND to other format, node name: %s, op_kernel_format: %d, ori_format: %d.",
+  FE_LOGD("Before padding ND to another format, node name: %s, op_kernel_format: %d, ori_format: %d.",
           update_info.node_ptr->GetName().c_str(), op_kernel_format, ori_format);
   if (op_kernel_format == ge::FORMAT_NC1HWC0 && update_info.is_input &&
       update_info.op_input_or_output_desc.GetOriginFormat() == ge::FORMAT_ND) {
@@ -128,7 +128,7 @@ Status UpdateNewShapeAndFormat(const UpdateInfo& update_info, ge::Format op_kern
   if (std::find(FE_GROUP_RELA_FORMAT_VECTOR.begin(), FE_GROUP_RELA_FORMAT_VECTOR.end(), new_format) !=
       FE_GROUP_RELA_FORMAT_VECTOR.end() &&
       group > GROUPS_DEFAULT_VALUE) {
-    FE_LOGD("Op[name=%s,type=%s]: the %s [%u], the group is more than 1, set sub_format to be %ld.", op_name.c_str(),
+    FE_LOGD("Op[name=%s, type=%s]: the %s [%u], the group is more than 1, set sub_format to be %ld.", op_name.c_str(),
             op_type.c_str(), IS_INPUT_TO_STRING(update_info.is_input), update_info.index, group);
     if (group > UINT16_MAX) {
       REPORT_FE_ERROR("The group value [%ld] exceeds the maximum supported value [%d].", group, UINT16_MAX);
@@ -199,7 +199,7 @@ Status UpdateNewShape(const UpdateInfo& update_info, ge::Format op_kernel_format
       FE_LOGD("Format of op_kernel is not equal with origin format of input");
       // deal with Format_NC1HWC0, pad ND to other not ND format
       if (PadNDToOtherFormat(update_info, op_primary_format, ori_format) != SUCCESS) {
-        FE_LOGD("Pad ND format to other format unsuccess.");
+        FE_LOGD("Pad ND format to other format unsuccessful.");
         return FAILED;
       }
 
@@ -218,7 +218,7 @@ Status UpdateNewShape(const UpdateInfo& update_info, ge::Format op_kernel_format
       /* update shape range for unknown op */
       if (CalcShapeRange(update_info.node_ptr->GetOpDesc(), op_kernel_format, origin_shape_afer_pad,
                          update_info.op_input_or_output_desc) != SUCCESS) {
-        FE_LOGI("Set shape range of op[name:%s,type:%s] not success.",
+        FE_LOGI("Set shape range of op[name:%s,type:%s] not successfully.",
                 update_info.node_ptr->GetOpDesc()->GetName().c_str(),
                 update_info.node_ptr->GetOpDesc()->GetType().c_str());
         return FAILED;

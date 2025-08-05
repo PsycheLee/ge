@@ -52,7 +52,7 @@ Status OpDtypeSelectionStrategyForceFp32::Run(FormatDtypeSelectionBasicInfo &bas
   vector<ge::DataType> input_or_output_dtype_vec;
   if (format_dtype_querier_ptr_->GetSupportDataTypes(basic_info.op_kernel_info_ptr, basic_info.tensor_kernel_info_ptr,
                                                      basic_info.node, input_or_output_dtype_vec) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceFp32] Fail to get the support data_types.");
+    REPORT_FE_ERROR("[GraphOpt][DtypeJdg][ForceFp32] Failed to obtain supported data_types.");
     return FAILED;
   }
 
@@ -65,7 +65,7 @@ Status OpDtypeSelectionStrategyForceFp32::Run(FormatDtypeSelectionBasicInfo &bas
   if (match_origin_dtype_res != SUCCESS) {
     vector<uint32_t> bak_matched_index_vec = basic_info.matched_index_vec;
     vector<ge::DataType> classify_types;
-    FE_LOGD("Precision loss is allowed, try to match low precision dtype.");
+    FE_LOGD("Allowing precision loss, attempt to match lower precision data type.");
     match_origin_dtype_res = op_dtype_reduce_matcher_ptr_->Match(input_or_output_dtype_vec, origin_dtype,
                                                                  basic_info.matched_index_vec, forbidden_dtype);
     // force_fp32 reducing, we should use fp16

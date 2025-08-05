@@ -185,7 +185,7 @@ Status AttrAssignmentExpression::ParseToAttrValue(const std::map<string, std::ve
   ge::GeAttrValue::ValueType value_type;
   Status ret = GetValueType(node_map, attr_, value_type);
   if (ret != SUCCESS) {
-    FE_LOGW("Get ValueType of %s.%s from OpKernelInfoStore not success", attr_.node_name.c_str(),
+    FE_LOGW("Get ValueType of %s.%s from OpKernelInfoStore not successfully", attr_.node_name.c_str(),
             attr_.attr_name.c_str());
     return ret;
   }

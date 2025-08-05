@@ -23,7 +23,7 @@ Status L2FusionHandler::GetL2DataAlloc(const uint64_t &mem_base, const ge::Compu
                                        TaskL2InfoMap &l2_info_map) {
   FE_LOGD("We use normal l2 buffer here.");
   FE_CHECK(GetNormalL2DataAlloc(mem_base, graph, l2_info_map) != SUCCESS,
-           REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] GetNormalL2DataAlloc failed!"),
+           REPORT_FE_ERROR("[StreamOpt][L2Opt][UpdL2FusIn] GetNormalL2DataAlloc operation failed!"),
            return FAILED);
   return SUCCESS;
 }
@@ -68,7 +68,7 @@ void L2FusionHandler::GenerateL2Data(const uint64_t &mem_base, const TensorL2All
   dst_data.clear();
   for (TensorL2AllocMap::const_iterator data_it = src_data.begin(); data_it != src_data.end(); ++data_it) {
     if (CheckUint64AddOverflow(mem_base, data_it->second.data.ddr_addr) != SUCCESS) {
-      REPORT_FE_ERROR("[StreamOpt][L2Opt][GenerL2Data] UINT64 %lu and %lu addition can result in overflow!",
+      REPORT_FE_ERROR("[StreamOpt][L2Opt][GenerL2Data] Addition of UINT64 values %lu and %lu can result in overflow!",
                       mem_base, data_it->second.data.ddr_addr);
       return;
     }
@@ -90,7 +90,7 @@ Status L2FusionHandler::GenerateFinalL2Info(const uint64_t &mem_base, const ge::
       continue;
     }
 
-    FE_LOGD("now we GenerateFinalL2Info for node:%s.", node.get()->GetName().c_str());
+    FE_LOGD("Now we generate final L2 info for node: %s.", node.get()->GetName().c_str());
     TaskL2Info l2_info;
     l2_info.nodeName = node->GetName();
     OpL2AllocMap::const_iterator alloc_iterator = l2_alloc_map.find(node->GetName());
@@ -109,7 +109,7 @@ Status L2FusionHandler::GenerateFinalL2Info(const uint64_t &mem_base, const ge::
       GenerateL2Data(mem_base, alloc_iterator->second.input, l2_info.input);
       GenerateL2Data(mem_base, alloc_iterator->second.output, l2_info.output);
     } else {
-      FE_LOGD("node %s, id = %ld, do not has l2ctrl.", node->GetName().c_str(), node_id);
+      FE_LOGD("node %s, id = %ld, does not have l2ctrl.", node->GetName().c_str(), node_id);
       L2FusionRtl2ctrl::InitRtl2ctrl(l2_info.l2ctrl);
       l2_info.input.clear();
       l2_info.output.clear();
@@ -126,7 +126,7 @@ void L2FusionHandler::DisplayL2DataInfo(const string &title, const L2DataMap &in
 
   int64_t page_size = 0;
   if (l2.page_num == 0) {
-    FE_LOGW("L2 page num is zero.");
+    FE_LOGW("L2 page number is zero.");
   } else {
     page_size = l2.l2_buffer_size / l2.page_num;
   }
@@ -147,9 +147,9 @@ void L2FusionHandler::DisplayL2Info(const TaskL2InfoMap &l2_info_map) {
   for (TaskL2InfoMap::const_iterator iter = l2_info_map.begin(); iter != l2_info_map.end(); ++iter) {
     const TaskL2Info &l2_info = iter->second;
     rtL2Ctrl_t l2ctrl = iter->second.l2ctrl;
-    FE_LOGD("Node key is %s, nodeName = %s, l2ctrl.size = %lu.",
+    FE_LOGD("Node key is %s, node name = %s, l2ctrl.size = %lu.",
             iter->first.c_str(), l2_info.nodeName.c_str(), l2ctrl.size);
-    FE_LOGD("inputNum = %lu, output_num = %lu.", l2_info.input.size(), l2_info.output.size());
+    FE_LOGD("inputNum = %lu, outputNum = %lu.", l2_info.input.size(), l2_info.output.size());
     DisplayL2DataInfo("input", l2_info.input, l2ctrl, l2_info.input);
     DisplayL2DataInfo("output", l2_info.input, l2ctrl, l2_info.output);
   }

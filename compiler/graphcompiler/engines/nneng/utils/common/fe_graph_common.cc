@@ -22,7 +22,7 @@ bool FeGraphCommon::IsNodeOfUnknownRootGraph(const ge::Node &node) {
     }
   }
   const auto &owner_graph = node.GetOwnerComputeGraph();
-  FE_CHECK(owner_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed"), return false);
+  FE_CHECK(owner_graph == nullptr, FE_LOGW("GetOwnerComputeGraph failed"), return false);
   const auto &src_graph = owner_graph->TryGetExtAttr(kPartSrcGraph, ge::ComputeGraphPtr());
   ge::ComputeGraphPtr root_graph;
   if (src_graph == nullptr) {
@@ -35,14 +35,14 @@ bool FeGraphCommon::IsNodeOfUnknownRootGraph(const ge::Node &node) {
 
 bool FeGraphCommon::IsNodeOfUnknownGraph(const ge::Node &node) {
   const auto &owner_graph = node.GetOwnerComputeGraph();
-  FE_CHECK(owner_graph == nullptr, FE_LOGW("GetOwnerComputeGraph Failed"), return false);
+  FE_CHECK(owner_graph == nullptr, FE_LOGW("GetOwnerComputeGraph failed"), return false);
   bool is_dynamic = false;
   (void)ge::AttrUtils::GetBool(owner_graph, ge::ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, is_dynamic);
   return (is_dynamic || owner_graph->GetGraphUnknownFlag());
 }
 
 bool FeGraphCommon::IsUnknownGraph(const ge::ComputeGraphPtr &graph_ptr) {
-  FE_CHECK(graph_ptr == nullptr, FE_LOGW("IsUnknownGraph check graph_ptr unsuccess"), return false);
+  FE_CHECK(graph_ptr == nullptr, FE_LOGW("IsUnknownGraph check for graph_ptr was unsuccessful"), return false);
   auto root_graph = ge::GraphUtils::FindRootGraph(graph_ptr);
   return root_graph->GetGraphUnknownFlag();
 }

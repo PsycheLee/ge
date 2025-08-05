@@ -148,7 +148,7 @@ Status SplitConvFusionPass::FusionSplit(ge::ComputeGraph &graph, ge::NodePtr &sp
       continue;
     }
     if (GetNC1HWC0Shape(output_desc, data_type) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][SplitConvFus][FusSplit] Get shape of NC1HWC0 failed.");
+      REPORT_FE_ERROR("[GraphOpt][SplitConvFus][FusSplit] Failed to get shape of NC1HWC0.");
       return FAILED;
     }
     JudgeOp(strided_read_node);
@@ -156,7 +156,7 @@ Status SplitConvFusionPass::FusionSplit(ge::ComputeGraph &graph, ge::NodePtr &sp
   FE_CHECK_NOTNULL(split_node->GetOpDesc()->GetInputDescPtr(0));
   auto in_data_type = split_node->GetOpDesc()->GetInputDescPtr(0)->GetOriginDataType();
   if (GetNC1HWC0Shape(split_node->GetOpDesc()->MutableInputDesc(0), in_data_type) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][SplitConvFus][FusSplit] Get shape of NC1HWC0 failed.");
+    REPORT_FE_ERROR("[GraphOpt][SplitConvFus][FusSplit] Failed to get shape of NC1HWC0.");
     return FAILED;
   }
   return SUCCESS;

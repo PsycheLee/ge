@@ -464,7 +464,7 @@ Status FusionConfigParser::ParseFusionConfigFile() {
     }
   } catch (const std::exception &e) {
     REPORT_FE_ERROR(
-        "[GraphOpt][Init][ParseFusConfig] Fail to parse fusion config file[%s] or [%s] to Json. Error message is [%s]",
+        "[GraphOpt][Init][ParseFusConfig] Failed to parse fusion config file[%s] or [%s] to Json. Error message is [%s]",
         custom_fusion_config_json_file.c_str(), built_in_fusion_config_json_file.c_str(), e.what());
     return ILLEGAL_JSON;
   }
@@ -481,7 +481,7 @@ void FusionConfigParser::ParseSupportFusionPassFile() {
   FE_LOGD("Support fusion pass file path is %s.", support_fusion_pass_file_path.c_str());
   nlohmann::json support_fusion_pass_file_json;
   if (ReadJsonFile(support_fusion_pass_file_path, support_fusion_pass_file_json) != SUCCESS) {
-    FE_LOGW("[GraphOpt][Init][ParseFusConfig] Read Json content from file:[%s] unsuccess.",
+    FE_LOGW("[GraphOpt][Init][ParseFusConfig] Read Json content from file:[%s] unsuccessful.",
              support_fusion_pass_file_path.c_str());
     return;
   }
@@ -693,12 +693,12 @@ Status FusionConfigParser::CheckLastLayerFormatForPriorityPart(string type_elem,
       try {
         priority_value = stoi(value_inner_string);
       } catch (...) {
-        REPORT_FE_ERROR("[GraphOpt][FusionConfig][ChkLstLyrFmt] Fail to convert [%s] to integer.",
+        REPORT_FE_ERROR("[GraphOpt][FusionConfig][ChkLstLyrFmt] Failed to convert [%s] to integer.",
                         value_inner_string.c_str());
         return FAILED;
       }
       FE_CHECK(JudgePriority(level_elem, priority_value, owner_type) != SUCCESS,
-               REPORT_FE_ERROR("[%s] Fail to check pass[%s] priority of owner_type %s and level %s.",
+               REPORT_FE_ERROR("[%s] Failed to check pass[%s] priority of owner_type %s and level %s.",
                                kStatgeChkLstLyrFmt.c_str(), key_inner_string.c_str(), owner_type.c_str(),
                                level_elem.c_str()),
                return FAILED);

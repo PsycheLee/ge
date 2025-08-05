@@ -58,7 +58,7 @@ void GenerateCMOTypePrefetch::LabeledPrefetch(const ge::NodePtr &src_node, const
       bool is_cached = prefetch_cache_map.find(tmp_node) != prefetch_cache_map.end() &&
                        !CheckNeedPretch(prefetch_cache_map[tmp_node], dst_node);
       if (is_cached) {
-        FE_LOGD("Op[name=%s] has just been prefetched by Op[name=%s], no need prefetch", tmp_node->GetName().c_str(),
+        FE_LOGD("Op[name=%s] has just been prefetched by Op[name=%s]; no need to prefetch.", tmp_node->GetName().c_str(),
                 prefetch_cache_map[tmp_node]->GetName().c_str());
         continue;
       }
@@ -129,26 +129,26 @@ void GenerateCMOTypePrefetch::GenerateType(const ge::NodePtr &node,
           node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
   ge::NodePtr peer_out_node = GetLastPreNode(node, stream_node_map);
   if (peer_out_node == nullptr) {
-    FE_LOGD("end to generate prefetch for node:[name=%s, type=%s], reason:no parent node",
+    FE_LOGD("Ending generation of prefetch for node: [name=%s, type=%s], reason: no parent node",
             node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
     return;
   }
 
   vector<ge::ConstGeTensorPtr> weights = ge::OpDescUtils::GetWeights(*node);
   if (weights.empty()) {
-    FE_LOGD("end to generate prefetch for node:[name=%s, type=%s], reason:no weights",
+    FE_LOGD("Ending generation of prefetch for node: [name=%s, type=%s], reason: no weights",
             node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
     return;
   }
 
   if (!CheckSizeIsAvailable(peer_out_node, node)) {
-    FE_LOGD("end to generate prefetch for node:[name=%s, type=%s], reason:size not available",
+    FE_LOGD("Ending generation of prefetch for node: [name=%s, type=%s], reason: size information not available",
             node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
     return;
   }
 
   LabeledPrefetch(peer_out_node, node, prefetch_cache_map);
-  FE_LOGD("end to generate prefetch for node:[name=%s, type=%s]",
+  FE_LOGD("Ending generation of prefetch for node: [name=%s, type=%s]",
           node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
   return;
 }

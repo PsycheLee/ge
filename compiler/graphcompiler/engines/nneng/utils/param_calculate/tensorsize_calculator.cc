@@ -27,17 +27,17 @@ namespace{
 }
 
 Status TensorSizeCalculator::CalculateOpTensorSize(ge::NodePtr node) {
-  FE_LOGD("Begin to calculate tensor size of op[%s, %s].", node->GetNamePtr(),
+  FE_LOGD("Begin calculating tensor size for op [%s, %s].", node->GetNamePtr(),
           node->GetTypePtr());
   int32_t output_real_calc_flag = 0;
   (void)CalcInputOpTensorSize(node, output_real_calc_flag);
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   ge::OpDesc op_desc = *(op_desc_ptr.get());
   bool ret = ge::AttrUtils::GetInt(op_desc, ge::ATTR_NAME_GET_TENSOR_ACTUAL_SIZE, output_real_calc_flag);
-  FE_LOGD("FE get tensor_actual_size:[%d], return:[%d].", output_real_calc_flag, ret);
+  FE_LOGD("FE get tensor_actual_size: [%d], return value: [%d].", output_real_calc_flag, ret);
   auto output_data_anchors = node->GetAllOutDataAnchors();
   (void)CalcOutputOpTensorSize(*(op_desc_ptr.get()), output_real_calc_flag, output_data_anchors);
-  FE_LOGD("Finish to calculate the tensor size of op [%s, %s].", node->GetNamePtr(), node->GetTypePtr());
+  FE_LOGD("Finished calculating the tensor size for operation [%s, %s].", node->GetNamePtr(), node->GetTypePtr());
   (void)op_desc.DelAttr(fe::ATTR_NAME_UNKNOWN_SHAPE);
  
   return SUCCESS;
@@ -60,23 +60,23 @@ Status TensorSizeCalculator::CalcSingleTensorSize(const ge::OpDesc &op_desc,
         FE_MUL_OVERFLOW(tensor_size, range.second, tensor_size);
       }
       if (tensor_size < 0) {
-        FE_LOGW("Tensor %s [%zu] of op[%s, %s] is negative, size is %ld.",
+        FE_LOGW("Tensor [%s] with index [%zu] of operation [%s, %s] has a negative value, its size is %ld.",
                 direction.c_str(), i, op_desc.GetName().c_str(), op_desc.GetType().c_str(), tensor_size);
         return FAILED;
       }
       (void)OpTensorUtils::CalibrateTensorSize(tensor_size);
-      FE_LOGD("Tensor %s [%zu] of op[%s, %s] is no tiling, which size is %ld.",
+      FE_LOGD("Tensor %s [%zu] of op[%s, %s] is not tiling, which size is %ld.",
               direction.c_str(), i, op_desc.GetName().c_str(), op_desc.GetType().c_str(), tensor_size);
       return SUCCESS;
     }
-    FE_LOGD("Tensor %s [%zu] of op[%s, %s] is dynamic shape. No need to calculate size.",
+    FE_LOGD("Tensor %s [%zu] of op [%s, %s] has a dynamic shape. There is no need to calculate its size.",
             direction.c_str(), i, op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return SUCCESS;
   }
 
   std::vector<int64_t> dims = shape.GetDims();
   if (OpTensorUtils::CalcTensorSize(dims, data_type, output_real_calc_flag, tensor_size) != SUCCESS) {
-    FE_LOGW("Fail to calculate %s [%zu] tensor size of op[%s, %s].", direction.c_str(),
+    FE_LOGW("Failed to calculate the size of tensor %s [%zu] for operator [%s, %s].", direction.c_str(),
             i, op_desc.GetName().c_str(), op_desc.GetType().c_str());
     return FAILED;
   }
@@ -94,7 +94,7 @@ Status TensorSizeCalculator::CalcInputOpTensorSize(const ge::NodePtr &node, cons
     int64_t input_memory_scope = 0;
     (void)ge::AttrUtils::GetInt(tensor_desc_ptr, ge::ATTR_NAME_TENSOR_MEMORY_SCOPE, input_memory_scope);
     (void)ge::AttrUtils::GetInt(tensor_desc_ptr, ge::ATTR_NAME_SPECIAL_INPUT_SIZE, tensor_size);
-    FE_LOGD("Node[%s, %s] input[%zu] input_memory_scope is %ld, special tensor size is %ld.",
+    FE_LOGD("Node[%s, %s] input[%zu] has an input_memory_scope of %ld, with a special tensor size of %ld.",
             node->GetNamePtr(), node->GetTypePtr(), i, input_memory_scope, tensor_size);
     if (input_memory_scope == kNetEdgeDdrType && tensor_size > -1) {
       auto in_anchor = node->GetInDataAnchor(i);
@@ -107,7 +107,7 @@ Status TensorSizeCalculator::CalcInputOpTensorSize(const ge::NodePtr &node, cons
       auto peer_tensor_desc = peer_node->GetOpDesc()->MutableOutputDesc(peer_idx);
       FE_CHECK_NOTNULL(peer_tensor_desc);
       (void)OpTensorUtils::CalibrateTensorSize(tensor_size);
-      FE_LOGD("Node[%s, %s], the aligned tensor size of input[%zu] is %ld, peer node[%s, %s], peer idx[%d].",
+      FE_LOGD("Node[%s, %s], the aligned tensor size for input[%zu] is %ld, peer node[%s, %s], peer index[%d].",
               node->GetNamePtr(), node->GetTypePtr(), i, tensor_size, peer_node->GetNamePtr(),
               peer_node->GetTypePtr(), peer_idx);
       ge::TensorUtils::SetSize(*peer_tensor_desc, tensor_size);
@@ -149,7 +149,7 @@ Status TensorSizeCalculator::CalcOutputOpTensorSize(const ge::OpDesc &op_desc, c
     int64_t tensor_size = -1;
     Status result = SUCCESS;
     bool is_end_netoutput = IsEndNoteOuputNode(output_data_anchors.at(i));
-    FE_LOGD("The current node is [%s, %s] the next node is Netoutput or end [%d]",
+    FE_LOGD("The current node is [%s, %s], and the next node is either NetOutput or End [%d].",
             op_desc.GetNamePtr(), op_desc.GetTypePtr(), is_end_netoutput);
     if (is_end_netoutput && ge::AttrUtils::GetInt(tensor_desc_ptr, ge::ATTR_NAME_SPECIAL_OUTPUT_SIZE, tensor_size)) {
       if (!output_real_calc_flag) {

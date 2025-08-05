@@ -32,12 +32,12 @@ Status BinaryKernelInfo::Initialize(const std::string &config_file_path) {
   FE_LOGD("[InitBinKernelInfoStore] Begin to initialize binary kernel info by path [%s].", config_file_path.c_str());
   nlohmann::json op_json_file;
   if (ReadJsonObject(config_file_path, op_json_file) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] ReadJsonObject in %s failed.", config_file_path.c_str());
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Failed to read JSON object from %s.", config_file_path.c_str());
     return FAILED;
   }
   try {
     if (!op_json_file.is_object()) {
-      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Top level of json file should be object, actually is %s.",
+      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The top level of the JSON file should be an object, but it is actually %s.",
                       GetJsonObjectType(op_json_file).c_str());
       return OP_SUB_STORE_ILLEGAL_JSON;
     }
@@ -48,7 +48,7 @@ Status BinaryKernelInfo::Initialize(const std::string &config_file_path) {
     }
     for (auto &op_type : op_type_vec) {
       if (!op_json_file[op_type].is_object()) {
-        REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Second level of json file should be object, actually is %s.",
+        REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The second level of the JSON file should be an object, but it is actually %s.",
                         GetJsonObjectType(op_json_file[op_type]).c_str());
         return OP_SUB_STORE_ILLEGAL_JSON;
       }
@@ -62,7 +62,7 @@ Status BinaryKernelInfo::Initialize(const std::string &config_file_path) {
       }
     }
   } catch (const std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadBinaryOpJsonFile] Fail to conv file[%s] to Json. Error message is %s",
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadBinaryOpJsonFile] Failed to convert file [%s] to JSON. Error message: %s",
                     config_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }

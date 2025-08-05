@@ -116,7 +116,7 @@ Status GraphMatcher::Match(const FusionRulePattern &rule, const ge::ComputeGraph
   // Find first output node from rule.
   FusionRuleNodePtr output_rule_node = GetFirstOutputRuleNode();
   if (output_rule_node == nullptr) {
-    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Match] Get first output node from rule[%s] failed.",
+    REPORT_FE_ERROR("[GraphOpt][RunFusionRule][Match] Failed to get the first output node from rule [%s].",
                     rule_->GetRuleName().c_str());
     return GRAPH_MATCHER_GET_RULE_OUTPUT_NODE_FAILED;
   }
@@ -179,7 +179,7 @@ FusionRuleNodePtr GraphMatcher::GetFirstOutputRuleNode() const {
 
   const vector<FusionRuleAnchorPtr> &outer_input_anchors = outer_output->GetInputDataAnchors();
   if (outer_input_anchors.size() != DEFAULT_ANCHOR_NUM) {
-    FE_LOGW("Outer output only supports one input anchor.");
+    FE_LOGW("The outer output only supports one input anchor.");
     return nullptr;
   }
 
@@ -206,7 +206,7 @@ FusionRuleNodePtr GraphMatcher::GetFirstOutputRuleNode() const {
 bool GraphMatcher::MatchFromOutput(FusionRuleNodePtr output_rule_node, NodePtr output_graph_node,
                                    GraphMatchResult &match_result) {
   if (output_rule_node == nullptr || output_graph_node == nullptr || rule_ == nullptr) {
-    FE_LOGW("outputRuleNode, output_graph_node or rule_ is nullptr.");
+    FE_LOGW("outputRuleNode, output_graph_node or rule_ is nullptr");
     return false;
   }
 
@@ -388,7 +388,7 @@ bool GraphMatcher::MatchOriginNodeOutPeers(FusionRuleAnchorPtr rule_anchor, ge::
       if (peer_graph_anchors.empty()) {  // graph_node has no successors
         FusionRuleNodePtr rule_node = rule_anchor->GetOwnerNode();
         NodePtr graph_node = graph_anchor->GetOwnerNode();
-        FE_LOGW("Output has no outer_output. rule node[%s], graph node[%s].", rule_node->GetNodeName().c_str(),
+        FE_LOGW("Output does not have an outer_output. Rule node [%s], graph node [%s].", rule_node->GetNodeName().c_str(),
                 graph_node->GetName().c_str());
         match_result.outer_outputs.emplace(peer_rule_anchors[0], set<ge::AnchorPtr>{});
         return true;
@@ -411,7 +411,7 @@ bool GraphMatcher::MatchOriginNodeOutputs(FusionRuleNodePtr rule_node, NodePtr g
   FE_CHECK(rule_node == nullptr, FE_LOGW("ruleNode is nullptr."), return false);
   FE_CHECK(graph_node == nullptr, FE_LOGW("graphNode is nullptr."), return false);
   FE_CHECK(rule_ == nullptr, FE_LOGW("rule_ is nullptr."), return false);
-  FE_LOGD("match origin node outputs rule:%s, rule node:%s, graph node:%s.", rule_->GetRuleName().c_str(),
+  FE_LOGD("Matched origin node outputs rule: %s, rule node: %s, graph node: %s.", rule_->GetRuleName().c_str(),
           rule_node->GetNodeName().c_str(), graph_node->GetName().c_str());
 
   const vector<FusionRuleAnchorPtr> &rule_data_anchors = rule_node->GetOutputDataAnchors();
@@ -484,9 +484,9 @@ bool GraphMatcher::MatchOuterInputOutPeers(FusionRuleAnchorPtr rule_anchor, ge::
 bool GraphMatcher::MatchOutputsForOuterInput(FusionRuleNodePtr rule_node, NodePtr graph_node,
                                              GraphMatchResult &match_result) {
   FE_CHECK(rule_node == nullptr || graph_node == nullptr || rule_ == nullptr,
-           FE_LOGW("ruleNode, graph_node or rule_ is nullptr."), return false);
+           FE_LOGW("ruleNode, graph_node or rule is nullptr."), return false);
 
-  FE_LOGD("match OuterInput outputs rule:%s, rule node:%s, graph node:%s.", rule_->GetRuleName().c_str(),
+  FE_LOGD("Matched outer input to outputs rule: %s, rule node: %s, graph node: %s.", rule_->GetRuleName().c_str(),
           rule_node->GetNodeName().c_str(), graph_node->GetName().c_str());
 
   const FusionRuleAnchorPtr rule_ctrl_anchor = rule_node->GetOutputCtrlAnchor();

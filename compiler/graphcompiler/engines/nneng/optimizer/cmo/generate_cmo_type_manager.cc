@@ -69,7 +69,7 @@ void GenerateCMOTypeManager::GenerateType(const ge::NodePtr &node,
       cmo_type->second->GenerateType(node, stream_ctrls, prefetch_cache_map, stream_node_map);
     }
   }
-  FE_LOGD("end to generate cmo type for node:[name=%s, type=%s]",
+  FE_LOGD("Ending generation of CMO type for node: [name=%s, type=%s]",
           node->GetOpDesc()->GetName().c_str(), node->GetOpDesc()->GetType().c_str());
 }
 }

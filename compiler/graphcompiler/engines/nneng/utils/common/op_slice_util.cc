@@ -26,11 +26,11 @@ Status SetElemWiseSliceInfoExCheckParam(const ge::OpDesc::Vistor<ge::GeTensorDes
                                         const ge::OpDesc::Vistor<ge::GeTensorDescPtr> &op_output_desc_list,
                                         int32_t &intput_more_dims_idx, int32_t &input_more_dims_size, int32_t &diff) {
   if (op_input_desc_list.size() != 2) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu input, not equal to 2.", op_input_desc_list.size());
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu inputs, which is not equal to 2.", op_input_desc_list.size());
     return FAILED;
   }
   if (op_output_desc_list.size() != 1) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu output, not equal to 1.", op_output_desc_list.size());
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam has %zu outputs, which is not equal to 1.", op_output_desc_list.size());
     return FAILED;
   }
 
@@ -39,7 +39,7 @@ Status SetElemWiseSliceInfoExCheckParam(const ge::OpDesc::Vistor<ge::GeTensorDes
   int32_t input0_dim_size = static_cast<int32_t>(input0_shape.GetDimNum());
   int32_t input1_dim_size = static_cast<int32_t>(input1_shape.GetDimNum());
   if (input0_dim_size == input1_dim_size) {
-    FE_LOGW("SetElemWiseSliceInfoExCheckParam input0's size equal to input1's size %d", input0_dim_size);
+    FE_LOGW("SetElemWiseSliceInfoExCheckParam: input0's size should be equal to input1's size %d", input0_dim_size);
     return FAILED;
   }
   if (IsScalarInputShape(input0_shape) || IsScalarInputShape(input1_shape)) {
@@ -102,7 +102,7 @@ void SetCutInfoAttr(const ge::OpDescPtr &op_desc, size_t size, bool is_input,
     if (tensor_desc == nullptr) {
       continue;
     }
-    FE_LOGD("Set cut_info for input %zu.", i);
+    FE_LOGD("Set cut_info for input at index %zu.", i);
     vector<vector<int64_t>> current_stgy;
     (void)ge::AttrUtils::GetListListInt(tensor_desc, "_cut_info", current_stgy);
     current_stgy.emplace_back(all_strategies[i]);
@@ -140,7 +140,7 @@ Status OpSliceUtil::SetOpSliceInfo(const ge::NodePtr &node, const SlicePattern &
   FE_CHECK_NOTNULL(node);
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
-  FE_LOGD("Start to set node[%s]'s slice info.", op_desc_ptr->GetName().c_str());
+  FE_LOGD("Start setting slice info for node [%s].", op_desc_ptr->GetName().c_str());
   string op_name = op_desc_ptr->GetName();
   string op_type = op_desc_ptr->GetType();
 
@@ -167,7 +167,7 @@ Status OpSliceUtil::SetOpSliceInfo(const ge::NodePtr &node, const SlicePattern &
   }
   OutputSplitInfo output_split_info;
   if (!output_split_info.Initialize()) {
-    REPORT_FE_ERROR("[OpSliceUtil][SetOpSlicePtnInfo] output_split_info initialize failed");
+    REPORT_FE_ERROR("[OpSliceUtil][SetOpSlicePtnInfo] output_split_info initialization failed");
     return FAILED;
   }
 
@@ -182,14 +182,14 @@ Status OpSliceUtil::SetOpSliceInfo(const ge::NodePtr &node, const SlicePattern &
   FE_CHECK_NOTNULL(slice_func_ptr);
   Status status = (*slice_func_ptr)(op_desc_ptr, op_calc_info, support_stride_write);
   if (status != SUCCESS) {
-    FE_LOGD("Parse op slice pattern[%d] info for node[%s] not matched, do not set slice info.",
+    FE_LOGD("Parsing slice pattern [%d] information for node [%s] did not match; slice information is not set.",
             slice_pattern, op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   // set whether support l1fusion
   auto is_l1_node = find(LIST_OF_SUPPORT_L1_OP.begin(), LIST_OF_SUPPORT_L1_OP.end(), op_type);
   if (is_l1_node != LIST_OF_SUPPORT_L1_OP.end()) {
-    FE_LOGD("Node[%s, %s]: it supports l1 fusion.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Node [%s, %s]: It supports L1 fusion.", op_name.c_str(), op_type.c_str());
     op_calc_info.SetL1FusionEnable(L1FUSION_BASIC);
   }
   std::string op_calc_info_str;
@@ -210,7 +210,7 @@ Status OpSliceUtil::FillupElemwiseSliceInfo(ge::OpDescPtr op_desc_ptr, OpCalcInf
   std::vector<AxisSplitMap> axis_split_maps;
   Status ret = SetElemWiseSliceInfo(op_desc_ptr, axis_split_maps, false, sup_sw);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
@@ -253,7 +253,7 @@ Status OpSliceUtil::FillupBroadcastSliceInfo(ge::OpDescPtr op_desc_ptr, OpCalcIn
   std::vector<AxisSplitMap> axis_split_maps;
   Status ret = SetElemWiseSliceInfo(op_desc_ptr, axis_split_maps, false, sup_sw, true);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
@@ -273,7 +273,7 @@ Status OpSliceUtil::FillupSlidingWindowSliceInfo(ge::OpDescPtr op_desc_ptr, OpCa
   std::vector<AxisSplitMap> axis_split_maps;
   Status ret = SetSlidingWindowSliceInfo(op_desc_ptr, axis_split_maps, sup_sw);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
@@ -293,7 +293,7 @@ Status OpSliceUtil::FillupSlidingWindowDeconvSliceInfo(ge::OpDescPtr op_desc_ptr
   std::vector<AxisSplitMap> axis_split_maps;
   Status ret = SetSlidingWindowDeconvSliceInfo(op_desc_ptr, axis_split_maps, sup_sw);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
@@ -314,12 +314,12 @@ Status OpSliceUtil::FillupCubeMatmulSliceInfo(ge::OpDescPtr op_desc_ptr, OpCalcI
   FE_CHECK_NOTNULL(op_desc_ptr->GetInputDescPtr(0));
   Status ret = SetCubeMatmulSliceInfo(op_desc_ptr, axis_split_maps, sup_sw);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   // cube matmul node should have more than 2 inputs
   if (op_desc_ptr->GetInputsSize() > 2) {
-    FE_LOGD("Node[%s]: it has bias input and does not support cut k axis.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Node [%s]: It has bias input and does not support cutting on the k-axis.", op_desc_ptr->GetName().c_str());
   } else {
     auto input_format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_desc_ptr->GetInputDescPtr(0)->GetFormat()));
     AxisReduceMap axis_reduce_map_cut;
@@ -354,12 +354,12 @@ Status OpSliceUtil::FillupCubeMatmulSliceInfo(ge::OpDescPtr op_desc_ptr, OpCalcI
  *  @return  SUCCESS or FAILED
  */
 Status OpSliceUtil::FillupReduceSliceInfo(ge::OpDescPtr op_desc_ptr, OpCalcInfo &op_calc_info, const bool& sup_sw) {
-  FE_LOGD("Start to set node[%s, %s]'s slice pattern as reduce.",
+  FE_LOGD("Start setting node [%s, %s]'s slice pattern as reduce.",
           op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
   std::vector<AxisSplitMap> axis_split_maps;
   Status ret = SetReduceSliceInfo(op_desc_ptr, axis_split_maps, sup_sw);
   if (ret != SUCCESS) {
-    FE_LOGD("Parse op slice info for node[%s] not matched, do not set slice info.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("Parsing operation slice information for node [%s] did not match; slice information was not set.", op_desc_ptr->GetName().c_str());
     return SUCCESS;
   }
   op_calc_info.SetAxisSplitMaps(axis_split_maps);
@@ -378,7 +378,7 @@ Status OpSliceUtil::FillupResizeSliceInfo(ge::OpDescPtr op_desc_ptr, const OpCal
   (void)op_desc_ptr;
   (void)op_calc_info;
   (void)sup_sw;
-  FE_LOGI("Not support this slice pattern yet.");
+  FE_LOGI("Does not support this slice pattern yet.");
   return SUCCESS;
 }
 
@@ -393,7 +393,7 @@ Status OpSliceUtil::FillupScatterSliceInfo(ge::OpDescPtr op_desc_ptr, const OpCa
   (void)op_desc_ptr;
   (void)op_calc_info;
   (void)sup_sw;
-  FE_LOGI("Not support this slice pattern yet.");
+  FE_LOGI("Does not support this slice pattern yet.");
   return SUCCESS;
 }
 
@@ -408,7 +408,7 @@ Status OpSliceUtil::FillupSegmentSliceInfo(ge::OpDescPtr op_desc_ptr, const OpCa
   (void)op_desc_ptr;
   (void)op_calc_info;
   (void)sup_sw;
-  FE_LOGI("Not support this slice pattern yet.");
+  FE_LOGI("Does not support this slice pattern yet.");
   return SUCCESS;
 }
 
@@ -527,15 +527,15 @@ Status OpSliceUtil::CheckElemwiseInputAndOutputNum(ge::OpDescPtr op_desc_ptr, co
   auto op_input_desc_list = op_desc_ptr->GetAllInputsDescPtr();
   auto op_output_desc_list = op_desc_ptr->GetAllOutputsDescPtr();
   if (op_output_desc_list.size() != 1 && !has_scalar) {
-    FE_LOGW("Node [%s] has %zu output, not equal to one.", op_desc_ptr->GetName().c_str(), op_output_desc_list.size());
+    FE_LOGW("Node [%s] has %zu outputs, which is not equal to one.", op_desc_ptr->GetName().c_str(), op_output_desc_list.size());
     return FAILED;
   }
   if (op_input_desc_list.empty()) {
-    FE_LOGW("Node [%s] do not have any input.", op_desc_ptr->GetName().c_str());
+    FE_LOGW("Node [%s] does not have any inputs.", op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   if (dim_size == 0) {
-    FE_LOGW("Node [%s]'s output has %zu output dim size, cannot set split info.",
+    FE_LOGW("Node [%s]'s output has %zu output dimensions, cannot set split info.",
             op_desc_ptr->GetName().c_str(), dim_size);
     return FAILED;
   }
@@ -548,7 +548,7 @@ Status OpSliceUtil::CheckElemwiseInputAndOutputNum(ge::OpDescPtr op_desc_ptr, co
     auto op_input_desc_primary_format =
             static_cast<ge::Format>(ge::GetPrimaryFormat(op_input_desc_list.at(index)->GetFormat()));
     if (op_input_desc_primary_format != op_output_format) {
-      FE_LOGW("Node [%s]'s input format [%s] not equal to output [%s], we need to call SetElemWiseSliceInfoEx to set",
+      FE_LOGW("Node [%s]'s input format [%s] does not match the output format [%s]; we need to call SetElemWiseSliceInfoEx to configure it.",
               op_desc_ptr->GetName().c_str(), ge::TypeUtils::FormatToSerialString(op_input_desc_primary_format).c_str(),
               ge::TypeUtils::FormatToSerialString(op_output_format).c_str());
       return FAILED;
@@ -557,7 +557,7 @@ Status OpSliceUtil::CheckElemwiseInputAndOutputNum(ge::OpDescPtr op_desc_ptr, co
       continue;
     }
     if ((input_shape.GetDimNum() != 0 || !has_scalar) && input_shape.GetDimNum() != dim_size) {
-      FE_LOGW("Node [%s]'s input dim size [%zu] not equal to output [%zu], cannot set split info.",
+      FE_LOGW("Node [%s]'s input dimension size [%zu] is not equal to its output size [%zu]; cannot set split information.",
               op_desc_ptr->GetName().c_str(), input_shape.GetDimNum(), dim_size);
       return FAILED;
     }
@@ -575,7 +575,7 @@ Status OpSliceUtil::SetElemWiseSliceInfoEx(const ge::OpDescPtr &op_desc_ptr,
   int32_t diff = 0;
   if (SetElemWiseSliceInfoExCheckParam(op_input_desc_list, op_output_desc_list, intput_more_dims_idx,
                                        input_more_dims_size, diff) != SUCCESS) {
-    FE_LOGW("SetElemWiseSliceInfoEx for node[%s] fail.", op_desc_ptr->GetName().c_str());
+    FE_LOGW("SetElemWiseSliceInfoEx failed for node [%s].", op_desc_ptr->GetName().c_str());
     return FAILED;
   }
   // fill up the less dim axis with 1
@@ -644,7 +644,7 @@ Status OpSliceUtil::SetElemWiseSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<
   // check input and output info for node
   Status ret = CheckElemwiseInputAndOutputNum(op_desc_ptr, has_scalar, dim_size, op_output_format);
   if (ret != SUCCESS) {
-    FE_LOGW("Check node[%s]'s input info or output info failed, cannot set slice info.",
+    FE_LOGW("Failed to check node [%s]'s input or output info, unable to set slice info.",
             op_desc_ptr->GetName().c_str());
     return FAILED;
   }
@@ -656,7 +656,7 @@ Status OpSliceUtil::SetElemWiseSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<
     if (split_size > 1) {
       split_size -= 1;
     } else {
-      FE_LOGW("Node [%s]'s split size %zu equal or less than one, cannot set split info.",
+      FE_LOGW("Node [%s]'s split size (%zu) is equal to or less than one; cannot set split info.",
               op_desc_ptr->GetName().c_str(), split_size);
       return FAILED;
     }
@@ -668,7 +668,7 @@ Status OpSliceUtil::SetElemWiseSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<
     if (split_size > kSplitSize) {
       split_size -= kSplitSize;
     } else {
-      FE_LOGW("Node [%s]'s split size %zu equal or less than two, cannot set split info.",
+      FE_LOGW("Node [%s]'s split size of %zu is equal to or less than two, unable to set split info.",
               op_desc_ptr->GetName().c_str(), split_size);
       return FAILED;
     }
@@ -707,7 +707,7 @@ void OpSliceUtil::SetInputSplitInfo(const ge::OpDescPtr &op_desc_ptr, AxisSplitM
   for (uint32_t index = 0; index < op_input_desc_list.size(); index++) {
     auto dims = op_input_desc_list.at(index)->GetShape().GetDims();
     if (dims.empty()) {
-      FE_LOGD("Node [%s]'s %u input dim size is zero, cannot set split info.", op_desc_ptr->GetName().c_str(), index);
+      FE_LOGD("Node [%s]'s %u input dimension size is zero; cannot set split information.", op_desc_ptr->GetName().c_str(), index);
       continue;
     }
 
@@ -775,7 +775,7 @@ Status OpSliceUtil::SetSlidingWindowSliceInfo(ge::OpDescPtr op_desc_ptr, std::ve
 
   AxisSplitMap axis_split_map_cut_cout;
   if (!axis_split_map_cut_cout.Initialize()) {
-    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinSliceInfo] axis_split_map_cut_cout initialize failed");
+    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinSliceInfo] axis_split_map_cut_count initialization failed");
     return FAILED;
   }
   SetMultiAxisSplitMap(axis_split_map_cut_cout, 1, 1, 0, 1, sup_sw);
@@ -810,7 +810,7 @@ Status OpSliceUtil::SetSlidingWindowDeconvSliceInfo(ge::OpDescPtr op_desc_ptr,
 
   AxisSplitMap axis_split_map_cut_w;
   if (!axis_split_map_cut_w.Initialize()) {
-    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinDeconvSliceInfo] axis_split_map_cut_w initialize failed");
+    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinDeconvSliceInfo] Failed to initialize axis_split_map_cut_w");
     return FAILED;
   }
   SetMultiAxisSplitMap(axis_split_map_cut_w, 0, kAxisWIndex, 0, kAxisWIndex, sup_sw);
@@ -818,7 +818,7 @@ Status OpSliceUtil::SetSlidingWindowDeconvSliceInfo(ge::OpDescPtr op_desc_ptr,
 
   AxisSplitMap axis_split_map_cut_cout;
   if (!axis_split_map_cut_cout.Initialize()) {
-    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinDeconvSliceInfo] axis_split_map_cut_cout initialize failed");
+    REPORT_FE_ERROR("[OpSliceUtil][SetSlidWinDeconvSliceInfo] axis_split_map_cut_count initialization failed");
     return FAILED;
   }
   SetMultiAxisSplitMap(axis_split_map_cut_cout, 1, 1, 0, 1, sup_sw);
@@ -840,13 +840,13 @@ Status OpSliceUtil::SetCubeMatmulSliceInfo(ge::OpDescPtr op_desc_ptr, std::vecto
   if (input_format == ge::FORMAT_NC1HWC0) {
     AxisSplitMap axis_split_map_cut_m;
     if (!axis_split_map_cut_m.Initialize()) {
-      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] axis_split_map_cut_m initialize failed");
+      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] failed to initialize axis_split_map_cut_m");
       return FAILED;
     }
     SetMultiAxisSplitMap(axis_split_map_cut_m, 0, 0, 0, 0, sup_sw, -1, -1);
     AxisSplitMap axis_split_map_cut_n;
     if (!axis_split_map_cut_n.Initialize()) {
-      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] axis_split_map_cut_n initialize failed");
+      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] failed to initialize axis_split_map_cut_n");
       return FAILED;
     }
     SetMultiAxisSplitMap(axis_split_map_cut_n, 1, 1, 0, 0, sup_sw, -1, -1);
@@ -855,13 +855,13 @@ Status OpSliceUtil::SetCubeMatmulSliceInfo(ge::OpDescPtr op_desc_ptr, std::vecto
   } else if (input_format == ge::FORMAT_FRACTAL_NZ) {
     AxisSplitMap axis_split_map_cut_m;
     if (!axis_split_map_cut_m.Initialize()) {
-      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] axis_split_map_cut_m initialize failed");
+      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] failed to initialize axis_split_map_cut_m");
       return FAILED;
     }
     SetMultiAxisSplitMap(axis_split_map_cut_m, 0, 1, 0, 0, sup_sw, -1, -1);
     AxisSplitMap axis_split_map_cut_n;
     if (!axis_split_map_cut_n.Initialize()) {
-      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] axis_split_map_cut_n initialize failed");
+      REPORT_FE_ERROR("[OpSliceUtil][SetCubeMulSliceInfo] failed to initialize axis_split_map_cut_n");
       return FAILED;
     }
     SetMultiAxisSplitMap(axis_split_map_cut_n, 1, 0, 0, 0, sup_sw, -1, -1);
@@ -883,7 +883,7 @@ Status OpSliceUtil::SetReduceSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<Ax
                                        const bool& sup_sw) {
   std::vector<int64_t> axes_vec;
   (void)ge::AttrUtils::GetListInt(op_desc_ptr, "axes", axes_vec);
-  FE_LOGD("Axes attr is [%s].", StringUtils::IntegerVecToString(axes_vec).c_str());
+  FE_LOGD("Axes attribute is [%s].", StringUtils::IntegerVecToString(axes_vec).c_str());
   auto op_input_desc_list = op_desc_ptr->GetAllInputsDescPtr();
   auto op_output_desc_list = op_desc_ptr->GetAllOutputsDescPtr();
   // check input and output info for reduce node
@@ -892,14 +892,14 @@ Status OpSliceUtil::SetReduceSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<Ax
     return FAILED;
   }
   if (op_output_desc_list.size() != 1) {
-    FE_LOGW("Node [%s] has %zu output, not equal to one.", op_desc_ptr->GetName().c_str(), op_output_desc_list.size());
+    FE_LOGW("Node [%s] has %zu outputs, which is not equal to one.", op_desc_ptr->GetName().c_str(), op_output_desc_list.size());
     return FAILED;
   }
   auto op_output_primary_format = static_cast<ge::Format>(ge::GetPrimaryFormat(op_output_desc_list.at(0)->GetFormat()));
   size_t dim_size = op_input_desc_list.at(0)->GetShape().GetDims().size();
   size_t out_dim_size = op_output_desc_list.at(0)->GetShape().GetDims().size();
   if (dim_size == 0) {
-    FE_LOGW("Node [%s]'s input has %zu input dim size, cannot set split info.", op_desc_ptr->GetName().c_str(),
+    FE_LOGW("Node [%s]'s input has %zu input dimension size; cannot set split information.", op_desc_ptr->GetName().c_str(),
             dim_size);
     return FAILED;
   }
@@ -912,7 +912,7 @@ Status OpSliceUtil::SetReduceSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<Ax
     auto op_input_primary_format =
             static_cast<ge::Format>(ge::GetPrimaryFormat(op_input_desc_list.at(index)->GetFormat()));
     if (op_input_primary_format != op_output_primary_format) {
-      FE_LOGW("Node [%s]'s input format [%s] not equal to output [%s], cannot set split info.",
+      FE_LOGW("Node [%s]'s input format [%s] does not match the output format [%s], unable to set split info.",
               op_desc_ptr->GetName().c_str(), ge::TypeUtils::FormatToSerialString(op_input_primary_format).c_str(),
               ge::TypeUtils::FormatToSerialString(op_output_primary_format).c_str());
       return FAILED;
@@ -923,14 +923,14 @@ Status OpSliceUtil::SetReduceSliceInfo(ge::OpDescPtr op_desc_ptr, std::vector<Ax
   for (size_t dim_num = 0; dim_num < dim_size; dim_num++) {
     AxisSplitMap axis_split_map;
     if (!axis_split_map.Initialize()) {
-      REPORT_FE_ERROR("[OpSliceUtil][SetRdcSliceInfo] axis_split_map initialize failed");
+      REPORT_FE_ERROR("[OpSliceUtil][SetRdcSliceInfo] axis_split_map initialization failed");
       return FAILED;
     }
     if (std::find(axes_vec.begin(), axes_vec.end(), dim_num) != axes_vec.end()) {
       continue;
     }
     if (IsInputDynamicDim(op_input_desc_list, dim_num)) {
-      FE_LOGD("The dim index[%zu] of all input is dynamic dim. Slice info will be generated.", dim_num);
+      FE_LOGD("The dim index [%zu] of all inputs is a dynamic dimension. Slice information will be generated.", dim_num);
       continue;
     }
     for (size_t index = 0; index < op_input_desc_list.size(); index++) {

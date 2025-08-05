@@ -72,7 +72,7 @@ bool CheckInputSubString(const std::string& op_desc_input_name, const std::strin
         /* In other cases, we consider this input name of op_desc is illegal.
          * Digits should only appears at the end of name
          * as index. */
-        FE_LOGW("Illegal input name [%s] in opdesc during comparison with inputname [%s].", op_desc_input_name.c_str(),
+        FE_LOGW("Illegal input name [%s] in opdesc during comparison with input name [%s].", op_desc_input_name.c_str(),
                 info_input_name.c_str());
         return false;
       }
@@ -479,7 +479,7 @@ bool GetOpAttrType(const ge::NodePtr &node, string &op_type, const bool use_op_t
     return true;
   }
   if (!ge::AttrUtils::GetStr(node->GetOpDesc(), kOpPattern, op_type)) {
-    FE_LOGD("Node[%s] get pattern unsuccess.", name.c_str());
+    FE_LOGD("Node[%s] get pattern unsuccessful.", name.c_str());
     return false;
   }
 
@@ -845,7 +845,7 @@ bool CheckWeightTypeQualifiedWithCount(const ge::NodePtr& weight_node, const str
                                        uint32_t& recursion_count) {
   recursion_count++;
   if (recursion_count > CHECK_WEIGHT_MAX_COUNT) {
-    FE_LOGD("The count of CheckWeightTypeQualified recursion has reached %d, now stop recursion.", recursion_count);
+    FE_LOGD("The count of CheckWeightTypeQualified recursion has reached %d, now stopping recursion.", recursion_count);
     return false;
   }
 
@@ -1001,7 +1001,7 @@ void CopyWeightAttrToPlaceHolder(ge::NodePtr& node) {
 
   ge::GeTensor copy_weight = weight->Clone();
   if (!ge::AttrUtils::SetTensor(node->GetOpDesc(), ge::ATTR_NAME_WEIGHTS, copy_weight)) {
-    FE_LOGW("Fail to set weight attr value for place holder node[%s].", node->GetName().c_str());
+    FE_LOGW("Failed to set weight attr value for place holder node[%s].", node->GetName().c_str());
     return;
   }
   FE_LOGD("Clone ATTR_NAME_WEIGHTS for node:%s success.", node->GetName().c_str());
@@ -1335,7 +1335,7 @@ bool IsValidOp(const ge::NodePtr &node) {
 bool IsCustomOp(const ge::OpDesc &op_desc) {
   int64_t tmp_imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc, FE_IMPLY_TYPE, tmp_imply_type)) {
-    FE_LOGW("Node[%s]: get fe_imply_type failed.", op_desc.GetName().c_str());
+    FE_LOGW("Failed to get fe_imply_type for Node [%s].", op_desc.GetName().c_str());
     return false;
   }
   int impl_type = GetMainImplType<int>(tmp_imply_type);
@@ -1461,7 +1461,7 @@ Status TilingResultCheck(const ge::OpDescPtr &op_desc, RunInfoPtr &tiling_info) 
   RunInfoPtr tmp_tiling_info = nullptr;
   tmp_tiling_info = op_desc->TryGetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, nullptr);
   if (tmp_tiling_info != nullptr) {
-    FE_LOGD("Node[%s] has already had tiling data attr.", op_desc->GetName().c_str());
+    FE_LOGD("Node [%s] already has tiling data attr.", op_desc->GetName().c_str());
     tiling_info = tmp_tiling_info;
     return SUCCESS;
   }
@@ -1603,7 +1603,7 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   OptionalInfos opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_infos,
       opti_compilation_info) != SUCCESS) {
-    FE_LOGE("Do tiling failed for node:%s, Get platform fail.", node->GetName().c_str());
+    FE_LOGE("Do tiling failed for node:%s, failed to get platform.", node->GetName().c_str());
     return FAILED;
   }
 
@@ -1619,7 +1619,7 @@ Status TilingForOneNode(const ge::NodePtr &node) {
   (void)ge::AttrUtils::GetBool(op_desc, kMixIsAiv, mix_is_aiv);
   if (final_core_type == kCoreTypeMixEnhance && mix_is_aiv) {
     final_core_type = kCoreTypeMixAIV;
-    FE_LOGI("Op[%s,%s]process aicore mix_aiv node", node->GetNamePtr(), node->GetTypePtr());
+    FE_LOGI("Op[%s,%s] process aicore mix_aiv node", node->GetNamePtr(), node->GetTypePtr());
   }
   platform_infos.SetCoreNumByCoreType(final_core_type);
   if (GetRunInfoFromGe(node, platform_infos, tiling_info) != SUCCESS) {

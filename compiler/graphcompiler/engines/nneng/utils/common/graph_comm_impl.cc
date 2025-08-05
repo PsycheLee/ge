@@ -38,7 +38,7 @@ Status GraphCommImpl::GetAllInEdgeList(const ge::NodePtr &node,
       }
       in_edge_pair.push_back(make_pair(pre_out_data_anchor, in_data_anchor));
     }
-    FE_LOGD("Get data anchors, size:%zu.", in_edge_pair.size());
+    FE_LOGD("Get data anchors, size: %zu.", in_edge_pair.size());
   } else {
     ge::InControlAnchorPtr in_ctrl_anchor = node->GetInControlAnchor();
     FE_CHECK(in_ctrl_anchor == nullptr,
@@ -70,7 +70,7 @@ Status GraphCommImpl::GetAllOutEdgeList(const ge::NodePtr &node,
         out_edge_pair.push_back(make_pair(out_data_anchor, next_in_data_anchor));
       }
     }
-    FE_LOGD("Get data anchors, size:%zu.", out_edge_pair.size());
+    FE_LOGD("Get data anchors, size: %zu.", out_edge_pair.size());
   } else {
     ge::OutControlAnchorPtr out_ctrl_anchor = node->GetOutControlAnchor();
     FE_CHECK(out_ctrl_anchor == nullptr,
@@ -101,7 +101,7 @@ void GraphCommImpl::PutEdgeToFusionDataFlowVec(const std::pair<ge::AnchorPtr, ge
   flow.node_dataindex_pair.first = fus_node_anchor->GetOwnerNode()->GetName();
   flow.node_dataindex_pair.second = fus_node_anchor;
   flow.edge = edge;
-  FE_LOGD("Put edge to flow vec, fus_node:%s edge_node:%s.", flow.node_dataindex_pair.first.c_str(), dst_name.c_str());
+  FE_LOGD("Putting edge to flow vector, fus_node: %s, edge_node: %s.", flow.node_dataindex_pair.first.c_str(), dst_name.c_str());
 }
 
 void GraphCommImpl::SaveFusionNode(const uint32_t &scopeid, const ge::NodePtr &node, ScopeNodeMap &fus_node_map) const {
@@ -138,7 +138,7 @@ Status GraphCommImpl::MergeFusionNodeInputCtrlEdgeList(const ge::NodePtr &fus_no
     (void)in_edge.first->Unlink(in_edge.second);
     auto out_ctrl_anchor = std::static_pointer_cast<ge::OutControlAnchor>(in_edge.first);
     auto in_ctrl_anchor = std::static_pointer_cast<ge::InControlAnchor>(in_edge.second);
-    FE_LOGD("Del in ctrl anchor from:%s to %s.", out_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
+    FE_LOGD("Deleted control anchor from %s to %s.", out_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
             in_ctrl_anchor->GetOwnerNode()->GetName().c_str());
   }
 
@@ -149,12 +149,12 @@ Status GraphCommImpl::MergeFusionNodeInputCtrlEdgeList(const ge::NodePtr &fus_no
     auto src_node = src_out_ctrl_anchor->GetOwnerNode();
     FE_CHECK_NOTNULL(src_node);
     if (ge::GraphUtils::AddEdge(src_out_ctrl_anchor, fus_node->GetInControlAnchor()) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Merge][LinkInCtrlEdge] Fail to add edge between %s's output %d and %s's input %d",
+      REPORT_FE_ERROR("[SubGraphOpt][Merge][LinkInCtrlEdge] Failed to add edge between %s's output %d and %s's input %d",
                       src_node->GetName().c_str(), src_out_ctrl_anchor->GetIdx(),
                       fus_node->GetName().c_str(), fus_node->GetInControlAnchor()->GetIdx());
       return FAILED;
     }
-    FE_LOGD("Add in ctrl anchor from:%s to %s.", src_out_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
+    FE_LOGD("Added control anchor from %s to %s.", src_out_ctrl_anchor->GetOwnerNode()->GetName().c_str(),
             fus_node->GetName().c_str());
   }
 
@@ -189,7 +189,7 @@ Status GraphCommImpl::MergeFusionNodeOutputCtrlEdgeList(const ge::NodePtr &fus_n
                       dst_node->GetName().c_str(), in_edge_ctrl_anchor_ptr->GetIdx());
       return FAILED;
     }
-    FE_LOGD("Add out ctrl anchor from:%s to %s.", fus_node->GetName().c_str(),
+    FE_LOGD("Added out control anchor from: %s to %s.", fus_node->GetName().c_str(),
             in_edge_ctrl_anchor_ptr->GetOwnerNode()->GetName().c_str());
   }
 

@@ -42,7 +42,7 @@ std::string AxisNameUtil::AxisNameToStr(std::vector<std::string> &axis_name) {
 std::string AxisNameUtil::GetReshapeType(const ge::Format &format, std::vector<int64_t> &axis_values) {
   std::string reshape_type;
   if (axis_values.empty()) {
-    FE_LOGD("axis value is empty, return default reshape type.");
+    FE_LOGD("Axis value is empty, return default reshape type.");
     return reshape_type;
   }
   vector<std::string> axis_names;
@@ -59,7 +59,7 @@ std::string AxisNameUtil::GetReshapeType(const ge::Format &format, std::vector<i
   }
   (void)(*get_axis_func)(axis_values, axis_names);
   if (axis_names.empty()) {
-    FE_LOGD("axis name is empty, return default reshape type.");
+    FE_LOGD("Axis name is empty, return default reshape type.");
     return reshape_type;
   }
   return AxisNameToStr(axis_names);

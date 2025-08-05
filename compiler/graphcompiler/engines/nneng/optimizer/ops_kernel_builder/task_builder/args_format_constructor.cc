@@ -112,7 +112,7 @@ bool ArgsFormatConstructor::InsertMissOptInput(std::vector<uint32_t> &input_type
   OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(op_desc_->GetOpEngineName())
       .GetOpKernelInfoByOpType(static_cast<OpImplType>(imply_type), op_desc_->GetType());
   if (op_kernel_info_ptr == nullptr) {
-    REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s]Get kernel info failed.",
+    REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s] Failed to get kernel info.",
                     op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
     return false;
   }
@@ -134,7 +134,7 @@ bool ArgsFormatConstructor::InsertMissOptInput(std::vector<uint32_t> &input_type
     input_graph_idx.insert(input_graph_idx.begin() + insert_pos, -1);
   }
   for (size_t i = 0; i < input_name_list.size(); ++i) {
-    FE_LOGD("After reconstruct input name [%s].", input_name_list[i].c_str());
+    FE_LOGD("After reconstructing the input name [%s].", input_name_list[i].c_str());
   }
   if (input_type_list.size() != exp_num) {
     REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s]In size[%zu] not equal[%zu].",
@@ -209,20 +209,20 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
       FE_LOGW("Op[%s] Input name[%s] not found in ir.", op_desc_->GetNamePtr(), input_name.c_str());
       return FAILED;
     }
-    FE_CHECK(ir_index >= ir_input_2_range.size(), FE_LOGW("Ir index[%zu] over range.", ir_index), return FAILED);
+    FE_CHECK(ir_index >= ir_input_2_range.size(), FE_LOGW("Index [%zu] is out of range.", ir_index), return FAILED);
     auto &range = ir_input_2_range[ir_index];
     FE_LOGD("Input[%zu]/IR_idx[%zu] with name[%s]/type[%u] and range[%zu/%zu].", in_idx, ir_index,
             input_name.c_str(), input_type, range.first, range.second);
     if (input_type == static_cast<uint32_t>(OpParamType::REQUIRED)) {
       if (range.second == 0) {
-        FE_LOGW("Op[%s,%s] Required Input size is 0.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+        FE_LOGW("The required input size for Op [%s, %s] is 0.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
         return FAILED;
       }
       format_desc_.Append(ge::AddrType::INPUT, ir_index);
     } else if (input_type == static_cast<uint32_t>(OpParamType::OPTIONAL)) {
       auto graph_idx = input_graph_idx[in_idx];
       bool is_used = (graph_idx != -1 && op_desc_->GetInputDesc(graph_idx).IsValid() == ge::GRAPH_SUCCESS);
-      FE_LOGD("Ir Input[%u] with graph id[%d] used flag is %d.", in_idx, graph_idx, is_used);
+      FE_LOGD("Ir Input[%u] with graph id [%d] has used flag as %d.", in_idx, graph_idx, is_used);
       if (is_used || is_input_gen_place_) {
         format_desc_.Append(ge::AddrType::INPUT, ir_index);
       }
@@ -283,7 +283,7 @@ bool ArgsFormatConstructor::GetOpOutputInfo(std::vector<uint32_t> &output_type_l
     all_num += range.second.second;
   }
   if (all_num > output_name_list.size()) {
-    FE_LOGW("Output name size[%zu] less size by ir[%zu].", output_name_list.size(), all_num);
+    FE_LOGW("Output name size [%zu] is smaller than IR size [%zu].", output_name_list.size(), all_num);
     return false;
   }
   return true;
@@ -308,7 +308,7 @@ Status ArgsFormatConstructor::ConstructOutArgsDescByOps(const std::vector<std::p
       FE_LOGW("Op[%s,%s] output[%s] not in ir.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr(), output_name.c_str());
       return FAILED;
     }
-    FE_CHECK(ir_index >= ir_out_2_range.size(), FE_LOGW("Ir index[%zu] over range.", ir_index), return FAILED);
+    FE_CHECK(ir_index >= ir_out_2_range.size(), FE_LOGW("Index [%zu] is out of range.", ir_index), return FAILED);
     auto &range = ir_out_2_range[ir_index];
     FE_LOGD("Output[%zu]/IR_idx[%zu] with name[%s]/type[%u] and range[%zu/%zu].", out_idx, ir_index,
             output_name.c_str(), output_type, range.first, range.second);
@@ -397,11 +397,11 @@ Status ArgsFormatConstructor::ConstructInArgsDesc() {
     if (ConstructInArgsDescByOps(ir_inputs) == SUCCESS) {
       return SUCCESS;
     }
-    FE_LOGW("Op[%s][%s] can not construct by ir.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    FE_LOGW("Op[%s][%s] cannot be constructed by IR.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     by_ir_ = false;
   }
   if (is_dy_folded_) {
-    REPORT_FE_ERROR("Node[%s][%s] need dynamic folded but do not have IR.",
+    REPORT_FE_ERROR("Node[%s][%s] needs to be dynamically folded but does not have IR.",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -414,10 +414,10 @@ Status ArgsFormatConstructor::ConstructOutArgsDesc() {
     if (ConstructOutArgsDescByOps(ir_outputs) == SUCCESS) {
       return SUCCESS;
     }
-    FE_LOGW("Op[%s][%s] can not construct by ir.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    FE_LOGW("Op[%s][%s] cannot be constructed by IR.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   }
   if (is_dy_folded_) {
-    REPORT_FE_ERROR("Node[%s][%s] need dynamic folded but do not have out IR.",
+    REPORT_FE_ERROR("Node [%s][%s] needs to be dynamically folded but does not have output IR.",
                     op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
@@ -446,7 +446,7 @@ Status ArgsFormatConstructor::ConstructNodeArgsDesc() {
   }
   by_ir_ = NeedConstructByIR(op_desc_, is_dy_folded_, (is_input_gen_place_ || is_output_gen_place_));
   if (ConstructInArgsDesc() != SUCCESS) {
-    FE_LOGE("Node[%s][%s] construct in args desc failed.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    FE_LOGE("Node [%s][%s] failed to in args desc.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
     return FAILED;
   }
   dyn_io_v_.clear();

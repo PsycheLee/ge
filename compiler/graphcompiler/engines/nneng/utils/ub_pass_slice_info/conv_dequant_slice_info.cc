@@ -46,7 +46,7 @@ Status ConvDequantSliceInfo::ModifySliceInfoByPattern(const ge::NodePtr &fusion_
     REPORT_FE_ERROR("[SubGraphOpt][UbSliceInfo][MdfSliceInfo] dequant_input_split_info initialize failed");
     return FAILED;
   }
-  FE_LOGI("input size is %zu", input_size);
+  FE_LOGI("input size is %zu bytes", input_size);
   dequant_input_split_info.SetIndex(input_size - 1);
   // dequant(double input) can only split 0 axis
   std::vector<int64_t> axis = {1};

@@ -71,13 +71,13 @@ Status TransNodeReformatGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, c
       ge::GetFormatFromSub(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_sub_format));
   if (op_desc_ptr->AddInputDesc(ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                  trans_info_ptr_->src_out_data_type)) != SUCCESS) {
-    FE_LOGD("CreateReformatOp: op [REFORMAT]: add input desc unsuccess.");
+    FE_LOGD("CreateReformatOp: op [REFORMAT]: add input desc unsuccessful.");
     return FAILED;
   }
 
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReformatOp: op [REFORMAT]: add output desc unsuccess.");
+    FE_LOGD("CreateReformatOp: op [REFORMAT]: add output desc unsuccessful.");
     return FAILED;
   }
 
@@ -91,7 +91,7 @@ Status TransNodeReformatGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, c
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, trans_info_ptr_->src_out_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGW("Add edges and fresh trans info failed.");
+    FE_LOGW("Unable to add edges and fresh transaction information.");
     return FAILED;
   }
 

@@ -31,7 +31,7 @@ const uint32_t DATA_MEMORY_ALIGN_SIZE_FOR_V350 = 16;
 
 Status OpTensorUtils::VerifyTensor(const std::vector<int64_t> &dims, const ge::DataType &data_type) {
   if (data_type < ge::DT_FLOAT || data_type == ge::DT_UNDEFINED || data_type >= ge::DT_MAX) {
-    REPORT_FE_ERROR("[GraphOpt][OptWholeGph][VerfyTensor] The data type of this tensor is invalid.");
+    REPORT_FE_ERROR("[GraphOpt][OptWholeGph][VerifyTensor] The data type of this tensor is invalid.");
     return TENSOR_DATATYPE_INVALID;
   }
 
@@ -54,7 +54,7 @@ Status OpTensorUtils::ArrayMultiplyInt64WithVerify(const std::vector<int64_t> &d
   }
   for (const int64_t &num : dims) {
     if (num == 0) {
-      FE_LOGD("num = 0, return 1");
+      FE_LOGD("num = 0; return 1;");
       result = 1;
       return SUCCESS;
     }
@@ -80,7 +80,7 @@ Status OpTensorUtils::CalcTensorSize(const std::vector<int64_t> &dims, const ge:
                                      int32_t output_real_calc_flag, int64_t &tensor_size) {
   // verify the tensor
   if (VerifyTensor(dims, data_type) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][OptWholeGph][CalcTensorSize] Fail to verify this tensor.");
+    REPORT_FE_ERROR("[GraphOpt][OptWholeGph][CalcTensorSize] Failed to verify this tensor.");
     return FAILED;
   }
 
@@ -118,7 +118,7 @@ bool OpTensorUtils::IsStaticReuseBinaryOp(const ge::OpDescPtr &op_desc) {
     return true;
   }
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("Node:%s is unknown shape", op_desc->GetName().c_str());
+    FE_LOGD("Node [%s] has an unknown shape", op_desc->GetName().c_str());
     return false;
   }
   bool is_unknown_graph = false;

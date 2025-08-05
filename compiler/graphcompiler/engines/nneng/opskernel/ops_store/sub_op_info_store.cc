@@ -31,25 +31,25 @@ Status SubOpInfoStore::Initialize(const std::string &engine_name) {
   init_flag_ = true;
 
   if (ops_store_info_.fe_ops_store_name.empty()) {
-    FE_LOGW("The name of ops information library is empty.");
+    FE_LOGW("The name of the operations information library is empty.");
     return OP_STORE_CFG_NAME_EMPTY;
   }
   if (ops_store_info_.cfg_file_path.empty()) {
-    FE_LOGW("The config file path of op information library[%s] is empty.", ops_store_info_.fe_ops_store_name.c_str());
+    FE_LOGW("The configuration file path for the op information library [%s] is empty.", ops_store_info_.fe_ops_store_name.c_str());
     return OP_STORE_CFG_FILE_EMPTY;
   }
 
   std::string cfg_real_path = GetRealPath(ops_store_info_.cfg_file_path);
   if (cfg_real_path.empty()) {
-    FE_LOGW("The config file[%s] of op information library[%s] is not existed.",
+    FE_LOGW("The configuration file [%s] for the operational information library [%s] does not exist.",
             ops_store_info_.cfg_file_path.c_str(), ops_store_info_.fe_ops_store_name.c_str());
     return OP_STORE_CFG_FILE_NOT_EXIST;
   }
 
-  FE_LOGD("Initialize %s SubOpsStore begin.", ops_store_info_.fe_ops_store_name.c_str());
+  FE_LOGD("Initialize %s SubOpsStore.", ops_store_info_.fe_ops_store_name.c_str());
   Status ret_value = LoadOpInfo(cfg_real_path);
   if (ret_value != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init] Fail to load ops store %s. Config file path is %s. Return value is %u.",
+    REPORT_FE_ERROR("[GraphOpt][Init] Failed to load ops store %s. Config file path is %s. Return value is %u.",
                     ops_store_info_.fe_ops_store_name.c_str(), ops_store_info_.cfg_file_path.c_str(), ret_value);
     return OP_STORE_READ_CFG_FILE_FAILED;
   }
@@ -70,7 +70,7 @@ Status SubOpInfoStore::LoadOpInfo(const string &real_path) {
   struct dirent *dirp = nullptr;
   char *file_suffix = const_cast<char *>(".json");
   dir = opendir(real_path.c_str());
-  FE_CHECK(dir == nullptr, FE_LOGE("Fail to open directory %s.", real_path.c_str()), return FAILED);
+  FE_CHECK(dir == nullptr, FE_LOGE("Failed to open directory %s.", real_path.c_str()), return FAILED);
   while ((dirp = readdir(dir)) != nullptr) {
     if (dirp->d_name[0] == '.') {
       continue;
@@ -85,13 +85,13 @@ Status SubOpInfoStore::LoadOpInfo(const string &real_path) {
   closedir(dir);
 
   if (ops_cfg_files.empty()) {
-    FE_LOGI("There is no json file in path %s.", real_path.c_str());
+    FE_LOGI("No JSON file found at path: %s.", real_path.c_str());
     return SUCCESS;
   }
 
   for (std::string json_file_path : ops_cfg_files) {
     if (LoadOpJsonFile(json_file_path) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpInfo] Fail to load json file[%s].", json_file_path.c_str());
+      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpInfo] Failed to load JSON file [%s].", json_file_path.c_str());
       return FAILED;
     }
   }
@@ -103,12 +103,12 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
   nlohmann::json op_json_file;
   FE_LOGD("Begin to load json file[%s].", json_file_path.c_str());
   if (ReadJsonObject(json_file_path, op_json_file) != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] ReadJsonObject in %s failed.", json_file_path.c_str());
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Failed to read JSON object in %s.", json_file_path.c_str());
     return FAILED;
   }
   try {
     if (!op_json_file.is_object()) {
-      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Top level of json file should be object, actually is %s.",
+      REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The top level of the JSON file should be an object, but it is actually %s.",
                       GetJsonObjectType(op_json_file).c_str());
       return OP_SUB_STORE_ILLEGAL_JSON;
     }
@@ -120,14 +120,14 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
       OpContent op_content;
       op_content.op_type_ = op_type;
       if (!op_json_file[op_type].is_object()) {
-        REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Second level of json file should be object, actually is %s.",
+        REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The second level of the JSON file should be an object, but it is actually %s.",
                         GetJsonObjectType(op_json_file[op_type]).c_str());
         return OP_SUB_STORE_ILLEGAL_JSON;
       }
       for (auto &elem_out : op_json_file[op_type].items()) {
         map <string, string> map_temp;
         if (!op_json_file[op_type][elem_out.key()].is_object()) {
-          REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Third level of json file should be object, actually is %s.",
+          REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] The third level of the JSON file should be an object, but it is actually %s.",
                           GetJsonObjectType(op_json_file[op_type][elem_out.key()]).c_str());
           return OP_SUB_STORE_ILLEGAL_JSON;
         }
@@ -142,7 +142,7 @@ Status SubOpInfoStore::LoadOpJsonFile(const std::string &json_file_path) {
       op_content_map_.emplace(std::make_pair(op_type, op_content));
     }
   } catch (const std::exception &e) {
-    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Fail to conv file[%s] to Json. Error message is %s",
+    REPORT_FE_ERROR("[GraphOpt][Init][LoadOpJsonFile] Failed to conv file[%s] to Json. Error message is %s",
                     json_file_path.c_str(), e.what());
     return OP_SUB_STORE_ILLEGAL_JSON;
   }
@@ -159,7 +159,7 @@ Status SubOpInfoStore::ConstructOpKernelInfo(const std::string &engine_name) {
     /* Here shared ptr and map/vector will destruct automatically, so not necessary
        to run final for those op_kernel_info which fails to initialize. */
     if (op_kernel_info_constructor.InitializeOpKernelInfo(engine_name, op.second, op_kernel_info_ptr) != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][Init][ConstructOpKernelInfo] opKernelInfo %s initialize failed.", op.first.c_str());
+      REPORT_FE_ERROR("[GraphOpt][Init][ConstructOpKernelInfo] OpKernelInfo %s initialization failed.", op.first.c_str());
       return FAILED;
     }
 
@@ -192,9 +192,9 @@ const std::map<std::string, OpKernelInfoPtr>& SubOpInfoStore::GetAllOpKernels() 
 
 OpKernelInfoPtr SubOpInfoStore::GetOpKernelByOpType(const std::string &op_type) {
   std::map<std::string, OpKernelInfoPtr>::const_iterator iter = op_kernel_info_map_.find(op_type);
-  FE_LOGD("Size of all kernels is %zu.", op_kernel_info_map_.size());
+  FE_LOGD("Size of all kernels is %zu bytes.", op_kernel_info_map_.size());
   if (iter == op_kernel_info_map_.end()) {
-    FE_LOGD("Op Type[%s] is not existed in op information library[%s].",
+    FE_LOGD("Operation type [%s] does not exist in the operation information library [%s].",
             op_type.c_str(), this->ops_store_info_.fe_ops_store_name.c_str());
     return nullptr;
   }
@@ -214,7 +214,7 @@ Status SubOpInfoStore::GetOpContentByOpType(const std::string &op_type, OpConten
 
 Status SubOpInfoStore::SetOpContent(const OpContent &op_content) {
   if (op_content.op_type_.empty()) {
-    REPORT_FE_ERROR("[GraphOpt][SetDynamicinfo][SetOpContent] Op type of op_content is empty.");
+    REPORT_FE_ERROR("[GraphOpt][SetDynamicInfo][SetOpContent] The op type of op_content is empty.");
     return FAILED;
   }
   op_content_map_[op_content.op_type_] = op_content;

@@ -48,7 +48,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
   // 1. match the pattern
   std::vector<ge::NodePtr> mish_nodes_vec = {};
   if (MatchPattern(node_ptr, mish_nodes_vec) != SUCCESS) {
-    FE_LOGD("Node[%s]: match not successfully, return NOT_CHANGED.", node_name.c_str());
+    FE_LOGD("Node[%s]: Match not successfully, return NOT_CHANGED.", node_name.c_str());
     return NOT_CHANGED;
   }
   OpKernelInfoPtr op_kernel_info_ptr = nullptr;
@@ -68,7 +68,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
   bool sw_dtype_qualified = IsSwDataTypeQualified(node_ptr);
   if (op_kernel_info_ptr != nullptr && sw_dtype_qualified &&
       InsertStrideWrite(graph, node_ptr, stride_write_op_desc_ptr_vec) != SUCCESS) {
-    FE_LOGD("Node[%s]: insert stride write nodes unsuccess.", node_name.c_str());
+    FE_LOGD("Node[%s]: Failed to insert stride write nodes.", node_name.c_str());
     return FAILED;
   }
   // if have quant after concat, move quant before concat
@@ -76,7 +76,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
   // case2 : concat-->quant to quant-->concat;
   Status ret = DoQuantFusion(graph, node_ptr, has_pooling);
   if (ret == FAILED) {
-    REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] fuse node:%s failed.", node_ptr->GetName().c_str());
+    REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] Failed to fuse node: %s.", node_ptr->GetName().c_str());
     return FAILED;
   }
 
@@ -95,7 +95,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
                                 node_ptr->GetOpDesc()->MutableOutputDesc(0)->MutableShape().GetDims()[1]);
   }
 
-  FE_LOGD("Node[%s]: end to ConvConcatFusionPass.", node_name.c_str());
+  FE_LOGD("Node [%s]: end of ConvConcatFusionPass.", node_name.c_str());
   return SUCCESS;
 }
 
@@ -126,7 +126,7 @@ Status ConvConcatFusionPass::DoMishFusion(ge::ComputeGraph &graph, ge::NodePtr &
     FE_CHECK_NOTNULL(concat_out_peer_in_anchors.at(i));
     if (InsertNode(concat_out_anchor, concat_out_peer_in_anchors.at(i), new_mish_node, ge::DataType::DT_UNDEFINED)
         != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoMishFus] Fail to add node[%s] from node[%s] to peer in anchor %zu.",
+      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoMishFus] Failed to add node [%s] from node [%s] to peer in anchor %zu.",
                       new_mish_node->GetType().c_str(), concat_node->GetName().c_str(), i);
       return FAILED;
     }
@@ -136,7 +136,7 @@ Status ConvConcatFusionPass::DoMishFusion(ge::ComputeGraph &graph, ge::NodePtr &
   for (auto &cur_mish_node : mish_nodes_vec) {
     FE_CHECK_NOTNULL(cur_mish_node);
     if (graph.RemoveNode(cur_mish_node) != ge::GRAPH_SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoMishFus] Fail to remove node node[%s]'s in graph[%s].",
+      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoMishFus] Failed to remove node [%s] in graph [%s].",
                       cur_mish_node->GetName().c_str(), graph.GetName().c_str());
       return FAILED;
     }
@@ -155,11 +155,11 @@ Status ConvConcatFusionPass::IsQuantNodeSame(const ge::NodePtr quant_node,
   float offset = -1;
   ge::DataType data_type = quant_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
   if (!ge::AttrUtils::GetFloat(quant_node->GetOpDesc(), ATTR_SCALE, scale)) {
-    REPORT_FE_ERROR("get scale attr for quant node failed!");
+    REPORT_FE_ERROR("Failed to get scale attribute for quantization node!");
     return FAILED;
   }
   if (!ge::AttrUtils::GetFloat(quant_node->GetOpDesc(), ATTR_OFFSET, offset)) {
-    REPORT_FE_ERROR("get offset attr for quant node failed!");
+    REPORT_FE_ERROR("Failed to get offset attribute for quantization node!");
     return FAILED;
   }
   for (size_t j = 1; j < in_anchors.size(); ++j) {
@@ -175,11 +175,11 @@ Status ConvConcatFusionPass::IsQuantNodeSame(const ge::NodePtr quant_node,
     float current_offset = -1;
     ge::DataType current_data_type = next_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
     if (!ge::AttrUtils::GetFloat(next_node->GetOpDesc(), ATTR_SCALE, current_scale)) {
-      REPORT_FE_ERROR("get scale attr for quant node failed!");
+      REPORT_FE_ERROR("Failed to get scale attribute for quantization node!");
       return FAILED;
     }
     if (!ge::AttrUtils::GetFloat(next_node->GetOpDesc(), ATTR_OFFSET, current_offset)) {
-      REPORT_FE_ERROR("get offset attr for quant node failed!");
+      REPORT_FE_ERROR("Failed to get offset attribute for quantization node!");
       return FAILED;
     }
     if (!FloatEqual(current_scale, scale) ||
@@ -277,7 +277,7 @@ Status ConvConcatFusionPass::SetPreNodeAttr(const ge::NodePtr &node_ptr) const {
   FE_LOGD("Node[%s] start to set attr inherit dtype from predecessor.", node_ptr->GetName().c_str());
   if ((node_ptr->GetType() != CONV2D) && (node_ptr->GetType() != CONV2D_COMPRESS)) {
     if (!ge::AttrUtils::SetBool(node_ptr->GetOpDesc(), kAttrInheritDtypeFromPredecessor, true)) {
-      FE_LOGW("Set node[%s] attr inherit dtype from predecessor failed.", node_ptr->GetName().c_str());
+      FE_LOGW("Failed to set the inherit dtype attribute for node [%s] from its predecessor.", node_ptr->GetName().c_str());
     } else {
       FE_LOGD("Node[%s] set attr inherit dtype from predecessor successfully.", node_ptr->GetName().c_str());
     }
@@ -300,7 +300,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
                                                  ge::NodePtr quant_node) {
   // create new quant op and add to graph
   FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
-    FE_LOGD("Get quant op desc unsuccess."), return FAILED);
+    FE_LOGD("Get quant op desc unsuccessful."), return FAILED);
   ge::DataType quant_data_type = quant_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
   for (size_t i = 0; i < concat_node->GetAllInDataAnchors().size(); ++i) {
     auto in_anchor = concat_node->GetInDataAnchor(i);
@@ -323,7 +323,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
                        new_quant_node, quant_data_type);
     }
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] add node:%s failed.", new_quant_node->GetName().c_str());
+      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] Failed to add node: %s.", new_quant_node->GetName().c_str());
       return FAILED;
     }
     auto input_desc_ptr = concat_node->GetOpDesc()->MutableInputDesc(i);
@@ -347,7 +347,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
   for (const ge::NodePtr &peer_quant_node : quant_nodes) {
     FE_LOGD("RemoveNode [%s, %s].", peer_quant_node->GetNamePtr(), peer_quant_node->GetTypePtr());
     if (graph.RemoveNode(peer_quant_node)) {
-      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] remove node %s failed.",
+      REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] Failed to remove node %s.",
                       peer_quant_node->GetName().c_str());
       return FAILED;
     }
@@ -379,7 +379,7 @@ Status ConvConcatFusionPass::DoQuantFusion(ge::ComputeGraph &graph, ge::NodePtr 
       // fusion quant ,move quant before stridewrite
       ret = DoQuantFusionByNode(graph, concat_node, quant_node);
       if (ret != SUCCESS) {
-        REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] fuse node:%s failed.", quant_node->GetName().c_str());
+        REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] Failed to fuse node: %s.", quant_node->GetName().c_str());
         return FAILED;
       }
     }
@@ -391,7 +391,7 @@ Status ConvConcatFusionPass::MatchPattern(const ge::NodePtr &node_ptr, std::vect
   string node_name = node_ptr->GetName().c_str();
   // 1. check the concat node
   if (!concat_optimize_checker.Check(node_ptr)) {
-    FE_LOGD("Node[%s]: check the concat node unsuccess.", node_name.c_str());
+    FE_LOGD("Node[%s]: failed to check the concat node.", node_name.c_str());
     return FAILED;
   };
   // 2. check the graph, dequant or not
@@ -430,7 +430,7 @@ Status ConvConcatFusionPass::MatchForNoDequuant(const ge::NodePtr &node_ptr, std
   FE_CHECK_NOTNULL(pre_node_ptr0);
   ConvConcatFusionPattern match_pattern = GetMatchPattern(pre_node_ptr0);
   if (match_pattern == UN_SUPPORTED) {
-    FE_LOGD("Node[%s]: check the no-dequant graph unsuccess.", node_ptr->GetName().c_str());
+    FE_LOGD("Node[%s]: failed to check the no-dequant graph.", node_ptr->GetName().c_str());
     return FAILED;
   }
   if (match_pattern == PATTERN_CONV2D_MISH_CONCAT) {
@@ -459,7 +459,7 @@ Status ConvConcatFusionPass::MatchForNoDequuant(const ge::NodePtr &node_ptr, std
         match_pattern == PATTERN_CONV2D_MISH_CONCAT && pre_node_match_pattern != PATTERN_CONV2D_MISH_CONCAT;
     bool fail_flag = fail_pattern1 || fail_pattern2 || fail_pattern3 || fail_pattern4 || fail_pattern5 || fail_pattern6;
     if (fail_flag) {
-      FE_LOGD("Node[%s]: check the no-dequant graph unsuccess.", node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: failed to check the no-dequant graph.", node_ptr->GetName().c_str());
       return FAILED;
     }
     if (match_pattern == PATTERN_CONV2D_MISH_CONCAT) {
@@ -482,7 +482,7 @@ Status ConvConcatFusionPass::MatchForDequant(const ge::NodePtr &node_ptr,
     FE_CHECK_NOTNULL(pre_node_ptr);
     ConvConcatFusionPattern pattern = GetMatchPattern(pre_node_ptr);
     if (pattern == UN_SUPPORTED) {
-      FE_LOGD("Node[%s]: check the dequant graph unsuccess.", node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: Failed to check the dequantization graph.", node_ptr->GetName().c_str());
       return FAILED;
     }
     if (pre_node_ptr->GetType() == MISH) {
@@ -544,7 +544,7 @@ Status ConvConcatFusionPass::IsConvAndExpcetOp(const ge::NodePtr &pre_node_ptr,
     ge::NodePtr conv2d_node_ptr;
     Status status = NodeOptimizeUtils::GetPreNode(pre_node_ptr, 0, conv2d_node_ptr);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get previous node not success.", pre_node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: failed to get previous node.", pre_node_ptr->GetName().c_str());
       return FAILED;
     }
     if ((conv2d_node_ptr->GetType() == CONV2D || conv2d_node_ptr->GetType() == CONV2D_COMPRESS) &&
@@ -563,7 +563,7 @@ Status ConvConcatFusionPass::IsDequantElemwise(const ge::NodePtr &pre_node_ptr) 
     ge::NodePtr dequant_node_ptr;
     Status status = NodeOptimizeUtils::GetPreNode(pre_node_ptr, 0, dequant_node_ptr);
     if (status != SUCCESS) {
-      FE_LOGD("Node[%s]: get previous node not success.", pre_node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: failed to get previous node.", pre_node_ptr->GetName().c_str());
       return FAILED;
     }
     status = IsConvAndExpcetOp(dequant_node_ptr, DEQUANT);

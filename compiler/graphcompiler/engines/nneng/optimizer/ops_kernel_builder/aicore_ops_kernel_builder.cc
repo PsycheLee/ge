@@ -197,14 +197,14 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   FE_LOGD("Begin to calculate running parameters of op [%s]", op_desc_ptr->GetName().c_str());
 
   if (TensorSizeCalculator::CalculateOpTensorSize(node.shared_from_this()) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Fail to calculate op tensor size.",
+    REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Failed to calculate op tensor size.",
                     op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
 
   if (node.GetOpDesc()->HasAttr(ge::ATTR_NAME_UNREGST_OPPATH)) {
     if (!ge::AttrUtils::SetInt(op_desc_ptr, FE_IMPLY_TYPE, EN_IMPL_HW_TBE)) {
-      REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Fail to set fe_impl_type!",
+      REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Failed to set fe_impl_type!",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return FAILED;
     }
@@ -242,11 +242,11 @@ Status AICoreOpsKernelBuilder::CalcTilingSinkRunningParam(const bool is_tiling_s
   FE_CHECK_NOTNULL(res_ptr_holder);
   auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
   if (SetTilingSinkCalcResources(node, op_exe_res_ctx) != SUCCESS) {
-    FE_LOGE("Node[%s] type[%s] do set tiling sink calc resources fail", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGE("Node[%s] type[%s] failed to set tiling sink calc resources", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   if (CalculateTilingSinkWorkspace(node, op_exe_res_ctx) != SUCCESS) {
-    FE_LOGE("Node[%s] type[%s] do calc tiling sink workspace fail", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGE("Node[%s] type[%s] failed to calc tiling sink workspace", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   proc_flag = true;
@@ -276,7 +276,7 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
       FE_CHECK_NOTNULL(res_ptr_holder);
       auto op_exe_res_ctx = reinterpret_cast<gert::ExeResGenerationContext *>(res_ptr_holder->context_);
       if (funcs_ptr->calc_op_param(op_exe_res_ctx) != ge::GRAPH_SUCCESS) {
-        REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed calc exe running param.",
+        REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed to calc exe running param.",
                         node.GetNamePtr(), node.GetTypePtr());
         return FAILED;
       }
@@ -292,7 +292,7 @@ Status AICoreOpsKernelBuilder::CalcExtOpRunningParam(ge::Node &node) {
   FE_LOGD("Node[%s] type[%s] calc self op running param.", node.GetNamePtr(), node.GetTypePtr());
   auto ret = func(node);
   if (ret != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed calc self op running param.",
+    REPORT_FE_ERROR("[GenTask][CalcExtOpRunningParam] Op[%s][%s] failed to calc self op running param.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -303,7 +303,7 @@ Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vecto
   bool reg_flag = false;
   FE_TIMECOST_START(GenerateOpExtTask);
   if (GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.",
+    REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed to gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
@@ -318,7 +318,7 @@ Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vecto
   FE_LOGD("Node[%s] type[%s] generate extra task.", node.GetNamePtr(), node.GetTypePtr());
   auto ret = func(node, context, task_defs);
   if (ret != ge::SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateExtTask] Op[%s][%s] failed gen extra task.",
+    REPORT_FE_ERROR("[GenTask][GenerateExtTask] Op[%s][%s] failed to gen extra task.",
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }

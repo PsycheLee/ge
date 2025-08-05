@@ -87,7 +87,7 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
   }
   if (op_desc->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
     bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
-    FE_LOGD("Set op[%s, %s] with no IR flag:%d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag);
+    FE_LOGD("Set op[%s, %s] with no IR flag: %d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag);
     if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
       ArgsFormatConstructor args_construct(op_desc, true);
       if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
@@ -102,7 +102,7 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
       addr_size /= sizeof(uintptr_t);
       (void)ge::AttrUtils::SetInt(op_desc, kAttrArgsSizeByFormat, addr_size);
       auto args_format_str = args_construct.GetArgsFormatString();
-      FE_LOGD("Node[%s][%s] args_format[%s] size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+      FE_LOGD("The size of Node[%s][%s] args_format[%s] is %zu bytes.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
               args_format_str.c_str(), addr_size);
       (void)ge::AttrUtils::SetStr(op_desc, kArgsFormat, args_format_str);
     }
@@ -110,13 +110,13 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
   ffts::TaskBuilderType ctx_type;
   Status status = GenCtxParamAndCtxType(node, ctx_type);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateFFTSPlusCtx][Node %s type %s] Fail to run GenCtxParamAndCtxType.",
+    REPORT_FE_ERROR("[GenTask][GenerateFFTSPlusCtx] Failed to run GenCtxParamAndCtxType on Node %s with type %s.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return status;
   }
   status = (this->*(gen_ctx_func_map_[ctx_type]))(op_desc, ctx);
   if (status != SUCCESS) {
-    REPORT_FE_ERROR("[GenTask][GenerateFFTSPlusCtx][Node %s type %s ctx type %d] Fail to run GenCtxDef.",
+    REPORT_FE_ERROR("[GenTask][GenerateFFTSPlusCtx][Node %s, type %s, ctx type %d] Failed to run GenCtxDef.",
                     op_desc->GetName().c_str(), op_desc->GetType().c_str(), static_cast<int32_t>(ctx_type));
     return status;
   }
@@ -137,7 +137,7 @@ Status FftsTaskBuilder::GenCtxParamAndCtxType(const ge::Node &node, ffts::TaskBu
   FE_LOGD("Node[%s] is_dynamic: %u, auto_mode: %u, is_unknown: %u.",
           node.GetName().c_str(), is_dynamic, auto_mode, is_unknown);
   if (is_dynamic) {
-    FE_LOGD("Node[%s] is unknown shape, no need get args.", node.GetName().c_str());
+    FE_LOGD("Node [%s] has an unknown shape, no need to get arguments.", node.GetName().c_str());
   } else if (auto_mode) {
     FftsTaskBuilderAdapterPtr ffts_task_builder_adapter_ptr = nullptr;
     FE_MAKE_SHARED(ffts_task_builder_adapter_ptr = std::make_shared<FftsTaskBuilderAdapter>(node, context_),
@@ -225,7 +225,7 @@ Status FftsTaskBuilder::GenManualAICAIVCtxDef(const ge::OpDescPtr &op_desc, Ffts
   for (auto input_addr: manual_thread_param_.input_addrs) {
     uint64_t input_addr_tmp = ge::PtrToValue(input_addr);
     aic_aiv_ctx_def->add_task_addr(input_addr_tmp);
-    FE_LOGD("input_addr, %lu", input_addr_tmp);
+    FE_LOGD("input_addr: %lu", input_addr_tmp);
   }
 
   for (auto output_addr: manual_thread_param_.output_addrs) {
@@ -237,7 +237,7 @@ Status FftsTaskBuilder::GenManualAICAIVCtxDef(const ge::OpDescPtr &op_desc, Ffts
   for (auto workspace_addr: manual_thread_param_.workspace_addrs) {
     uint64_t workspace_addr_tmp = ge::PtrToValue(workspace_addr);
     aic_aiv_ctx_def->add_task_addr(workspace_addr_tmp);
-    FE_LOGD("workspace_addr, %lu", workspace_addr_tmp);
+    FE_LOGD("workspace_addr: %lu", workspace_addr_tmp);
   }
 
   if (OpTensorUtils::IsStaticReuseBinaryOp(op_desc)) {
@@ -305,7 +305,7 @@ Status FftsTaskBuilder::GenAutoAICAIVCtxDef(const ge::OpDescPtr &op_desc, FftsPl
   FE_CHECK_NOTNULL(aic_aiv_ctx_def);
 
   if (GenCommonAutoAICAIVCtxDef(op_desc, aic_aiv_ctx_def) != SUCCESS) {
-    FE_LOGE("Generate common ctc for auto AIC/AIV task failed.");
+    FE_LOGE("Failed to generate common CTC for auto AIC/AIV task.");
     return FAILED;
   }
 
@@ -334,7 +334,7 @@ Status FftsTaskBuilder::GenAutoAtomicCtxDef(const ge::OpDescPtr &op_desc) {
   if (atomic_node == nullptr) {
     return SUCCESS;
   }
-  FE_LOGD("Node[%s] Atomic[%s] generate ctx def.", op_desc->GetName().c_str(), atomic_node->GetName().c_str());
+  FE_LOGD("Node[%s] Atomic[%s] generated context definition.", op_desc->GetName().c_str(), atomic_node->GetName().c_str());
   std::vector<int64_t> output_index;
   (void)ge::AttrUtils::GetListInt(op_desc, TBE_OP_ATOMIC_OUTPUT_INDEX, output_index);
   std::vector<int64_t> workspace_index;
@@ -463,7 +463,7 @@ Status FftsTaskBuilder::GenAutoMixAICAIVCtxDef(const ge::OpDescPtr &op_desc, Fft
   FE_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
 
   if (GenCommonAutoAICAIVCtxDef(op_desc, mix_aic_aiv_ctx_def) != SUCCESS) {
-    FE_LOGE("Generate common ctc for auto AIC/AIV task failed.");
+    FE_LOGE("Failed to generate common CTC for auto AIC/AIV task.");
     return FAILED;
   }
 
@@ -500,7 +500,7 @@ Status FftsTaskBuilder::GenAutoMixAICAIVCtxDef(const ge::OpDescPtr &op_desc, Fft
 }
 
 Status FftsTaskBuilder::GenDynamicMixAICAIVCtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtxDefPtr ctx) {
-  FE_LOGD("Generate dynamic mix node[%s] context.", op_desc->GetName().c_str());
+  FE_LOGD("Generated dynamic mix node [%s] context.", op_desc->GetName().c_str());
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ctx->mutable_mix_aic_aiv_ctx();
   FE_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
   mix_aic_aiv_ctx_def->set_ns(1);
@@ -514,7 +514,7 @@ Status FftsTaskBuilder::GenDynamicMixAICAIVCtxDef(const ge::OpDescPtr &op_desc, 
 }
 
 Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtxDefPtr ctx) {
-  FE_LOGD("Node[%s] fill Mixl2 context data.", op_desc->GetName().c_str());
+  FE_LOGD("Node [%s] fills MixL2 context data.", op_desc->GetName().c_str());
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ctx->mutable_mix_aic_aiv_ctx();
   FE_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
 
@@ -540,7 +540,7 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
   (void)ge::AttrUtils::GetStr(op_desc, kArgsFormat, args_format_str);
   mix_aic_aiv_ctx_def->set_args_format(args_format_str);
   if (fe::UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("Node[%s] is unknown shape", op_desc->GetName().c_str());
+    FE_LOGD("Node [%s] has an unknown shape", op_desc->GetName().c_str());
     return SUCCESS;
   }
   for (auto input_addr : manual_thread_param_.input_addrs) {
@@ -580,7 +580,7 @@ Status FftsTaskBuilder::GenCommonAutoAICAIVCtxDef(const ge::OpDescPtr &op_desc, 
   if (block_dims.size() > 1) {
     ctx->set_non_tail_block_dim(static_cast<uint32_t>(block_dims[0]));
     ctx->set_tail_block_dim(static_cast<uint32_t>(block_dims[1]));
-    FE_LOGD("block_dims[0]:%u, block_dims[1]:%u.", static_cast<uint32_t>(block_dims[0]),
+    FE_LOGD("block_dims[0]: %u, block_dims[1]: %u.", static_cast<uint32_t>(block_dims[0]),
             static_cast<uint32_t>(block_dims[1]));
   }
 

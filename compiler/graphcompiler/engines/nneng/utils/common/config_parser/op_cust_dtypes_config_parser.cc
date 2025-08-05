@@ -37,9 +37,9 @@ Status OpCustDtypesConfigParser::InitializeFromOptions(const std::map<string, st
     FE_LOGD("The value of param[ge.customizeDtypes] is not configured in ge.option.");
     return SUCCESS;
   }
-  FE_LOGD("The value of param[ge.customizeDtypes] is [%s].", iter->second.c_str());
+  FE_LOGD("The value of param[ge.customizedTypes] is [%s].", iter->second.c_str());
   if (cust_dtypes_path_ == iter->second) {
-    FE_LOGD("The customize dtypes file path is the same with the path on last time.");
+    FE_LOGD("The path for the custom dtypes file is the same as it was last time.");
     return SUCCESS;
   }
   cust_dtypes_path_ = iter->second;
@@ -48,12 +48,12 @@ Status OpCustDtypesConfigParser::InitializeFromOptions(const std::map<string, st
 
 Status OpCustDtypesConfigParser::InitializeFromContext(const std::string &combined_params_key) {
   if (combined_params_key.empty()) {
-    FE_LOGD("The modify mixlist file path is empty.");
+    FE_LOGD("The modified mixlist file path is empty.");
     return SUCCESS;
   }
-  FE_LOGD("The value of param[ge.customizeDtypes] is [%s]", combined_params_key.c_str());
+  FE_LOGD("The value of param[ge.customizedTypes] is [%s]", combined_params_key.c_str());
   if (cust_dtypes_path_ == combined_params_key) {
-    FE_LOGD("The customize dtypes file path is the same with the path on last time.");
+    FE_LOGD("The custom dtypes file path is the same as it was last time.");
     return SUCCESS;
   }
   cust_dtypes_path_ = combined_params_key;
@@ -90,7 +90,7 @@ bool OpCustDtypesConfigParser::ParseFileContent(const string &custom_file_path) 
   }
   char *line_c_str = new (std::nothrow) char[kEachLineMaxSize];
   if (line_c_str == nullptr) {
-    REPORT_FE_ERROR("[OpCustDtypesConfigParser][Parse] line_c_str is nullptr.");
+    REPORT_FE_ERROR("[OpCustDtypesConfigParser][Parse] line_c_str is a nullptr.");
     in_file_stream.close();
     return false;
   }
@@ -143,11 +143,11 @@ bool OpCustDtypesConfigParser::ParseDTypeFromLine(const string &line_str, const 
 bool OpCustDtypesConfigParser::SplitNameOrType(const string &line_str, string &name_or_type) const {
   size_t pos = line_str.find(kSplitPattern);
   if (pos == string::npos || pos == 0) {
-    FE_LOGW("[Configuration][Parse] Invalid line content[%s].", line_str.c_str());
+    FE_LOGW("[Configuration][Parse] Invalid line content: [%s].", line_str.c_str());
     return false;
   }
   name_or_type = line_str.substr(0, pos);
-  FE_LOGD("[Configuration][Parse] Parse op_name_or_type[%s].", name_or_type.c_str());
+  FE_LOGD("[Configuration][Parse] Parsing op_name_or_type[%s].", name_or_type.c_str());
   return true;
 }
 
@@ -196,7 +196,7 @@ bool OpCustDtypesConfigParser::FeedOpCustomizeDtype(const string &op_type, const
       }
       custom_dtype_vec.input_dtypes.emplace_back(ge_dtype);
     }
-    FE_LOGD("[Configuration][Parse] Set input_type[%s].", dtype_str.c_str());
+    FE_LOGD("[Configuration][Parse] Set input_type to %s.", dtype_str.c_str());
   }
 
   for (auto dtype_str : output_dtype) {
@@ -213,7 +213,7 @@ bool OpCustDtypesConfigParser::FeedOpCustomizeDtype(const string &op_type, const
     FE_LOGD("[Configuration][Parse] Set output_type[%s].", dtype_str.c_str());
   }
   CheckAndSetCustomizeDtype(is_type, op_type, custom_dtype_vec);
-  FE_LOGD("[Configuration][Parse] Node[%s]: finish to feed cust_dtypes_vec.", op_type.c_str());
+  FE_LOGD("[Configuration][Parse] Node[%s]: finished feeding cust_dtypes_vec.", op_type.c_str());
   return true;
 }
 
@@ -226,7 +226,7 @@ bool OpCustDtypesConfigParser::CheckValidAndTrans(string &dtype_str, ge::DataTyp
     ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
                                {str_tmp, ge::CUSTOMIZE_DTYPES, "[" + str_tmp + "] is not valid dtype"});
     ReportErrorMessage(err_msg);
-    FE_LOGE("[Configuration][Parse] Invalid customize dtype[%s].", str_tmp.c_str());
+    FE_LOGE("[Configuration][Parse] Invalid custom dtype[%s].", str_tmp.c_str());
     return false;
   }
   return true;
@@ -236,14 +236,14 @@ void OpCustDtypesConfigParser::CheckAndSetCustomizeDtype(const bool &is_type, co
                                                          const OpCustomizeDtype &custom_dtype_vec) {
   if (is_type) {
     if (op_type_cust_dtypes_.find(op_type) != op_type_cust_dtypes_.end()) {
-      FE_LOGW("[Configuration][Parse] Repeated set customize dtype for opType[%s], will not be available.",
+      FE_LOGW("[Configuration][Parse] Repeated attempt to set custom data type for opType[%s] will not be available.",
               op_type.c_str());
       return;
     }
     op_type_cust_dtypes_.insert(std::make_pair(op_type, custom_dtype_vec));
   } else {
     if (op_name_cust_dtypes_.find(op_type) != op_name_cust_dtypes_.end()) {
-      FE_LOGW("[Configuration][Parse] Repeated set customize dtype for opName[%s], will not be available.",
+      FE_LOGW("[Configuration][Parse] Repeated setting of custom data type for opName[%s] is ignored and will not be available.",
               op_type.c_str());
       return;
     }

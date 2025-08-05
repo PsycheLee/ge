@@ -236,7 +236,7 @@ Status TransNodeTransdataGenerator::AddAndSetTensor(const ge::GeShape &shape, co
   ge::GeTensorDesc input =
       ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format, trans_info_ptr_->src_out_data_type);
   if (op_desc_ptr->AddInputDesc(TRANSDATA_INPUT_NAME, input) != SUCCESS) {
-    FE_LOGD("CreateTransdataOp: op [Transdata]: add input desc unsuccess.");
+    FE_LOGD("CreateTransdataOp: op [Transdata]: add input desc unsuccessful.");
     return FAILED;
   }
 
@@ -245,7 +245,7 @@ Status TransNodeTransdataGenerator::AddAndSetTensor(const ge::GeShape &shape, co
   ge::Format output_format = static_cast<ge::Format>(ge::GetFormatFromSubAndC0(
       primary_format, sub_format, output_c0_bit));
   if (op_desc_ptr->AddOutputDesc(TRANSDATA_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateTransdataOp: op [Transdata]: add output desc unsuccess.");
+    FE_LOGD("CreateTransdataOp: op [Transdata]: unable to add output desc.");
     return FAILED;
   }
 
@@ -281,7 +281,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   /*  If we can not find specific transdata, we just skip this operation
    * and keep running. */
   if (!always_insert_flag && !TransNodeCheckAccuracySupported(op_desc_ptr, true)) {
-    FE_LOGW("[GraphOpt][Trans][TransData] Format %u to %u of op %s to %s is not supported by %s!",
+    FE_LOGW("[GraphOpt][Trans][TransData] Format conversion from %u to %u for op %s to %s is not supported by %s!",
             trans_info_ptr_->src_out_primary_format, trans_info_ptr_->dst_in_primary_format,
             trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str(),
             op_desc_ptr->GetName().c_str());
@@ -289,7 +289,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   }
 
   if (!TransNodeCheckSupportedByFormatTune(fused_graph, op_desc_ptr)) {
-    FE_LOGW("[GraphOpt][Trans][TransData] Format %u to %u of op %s to %s is not supported by %s!",
+    FE_LOGW("[GraphOpt][Trans][TransData] Format conversion from %u to %u for op %s to %s is not supported by %s!",
             trans_info_ptr_->src_out_primary_format, trans_info_ptr_->dst_in_primary_format,
             trans_info_ptr_->src_op_desc->GetName().c_str(), trans_info_ptr_->dst_op_desc->GetName().c_str(),
             op_desc_ptr->GetName().c_str());
@@ -321,7 +321,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
                                                          input_desc_ptr->GetOriginShape().GetDimNum(),
                                                          trans_info_ptr->src_reshape_type,
                                                          input_reshape_type_mask)) {
-    REPORT_FE_ERROR("%s Node[%s, %s]: fail to generate reshape type mask of input.", kStageAddOpAndNd.c_str(),
+    REPORT_FE_ERROR("%s Node[%s, %s]: failed to generate reshape type mask for input.", kStageAddOpAndNd.c_str(),
                     op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
@@ -332,7 +332,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
                                                          output_desc_ptr->GetOriginShape().GetDimNum(),
                                                          trans_info_ptr->src_reshape_type,
                                                          output_reshape_type_mask)) {
-    REPORT_FE_ERROR("%s Node[%s, %s]: fail to generate reshape type mask of output.", kStageAddOpAndNd.c_str(),
+    REPORT_FE_ERROR("%s Node[%s, %s]: failed to generate reshape type mask for output.", kStageAddOpAndNd.c_str(),
                     op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
     return FAILED;
   }
@@ -340,7 +340,7 @@ Status TransNodeTransdataGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, 
   SetNewShapeRange(op_desc_ptr, new_in_range, new_out_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge unsuccess!");
+    FE_LOGD("Add edge unsuccessful!");
     return FAILED;
   }
   return SUCCESS;

@@ -89,13 +89,13 @@ Status HeavyFormatSupportFormatsUpdater::UpdateSupportFormats(const ge::NodePtr&
     return SUCCESS;
   }
 
-  FE_LOGD("Op[name=%s,type=%s]: need to update support formats, propaga_heavy_format=%s for %s.", op_name.c_str(),
+  FE_LOGD("Op[name=%s, type=%s]: need to update supported formats, propaga_heavy_format=%s for %s.", op_name.c_str(),
           op_type.c_str(), FormatToStr(propaga_heavy_format).c_str(), input_or_output_info->GetUniqueName().c_str());
   UpdateSubFormatForTensors(op_desc_ptr, heavy_format_info);
 
   ret = format_dtype_setter_ptr_->SetSupportFormatDtypeByNode(node_ptr, heavy_format_info);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][SptFmtUpDtr][UptSptFmt] Op[name=%s,type=%s]: failed to set the support formats",
+    REPORT_FE_ERROR("[GraphOptJdgInst][SptFmtUpDtr][UptSptFmt] Op[name=%s, type=%s]: failed to set the supported formats",
                     op_name.c_str(), op_type.c_str());
     return FAILED;
   }
@@ -139,7 +139,7 @@ bool HeavyFormatSupportFormatsUpdater::NeedUpdateSupportFormats(const ge::OpDesc
   (void)ge::AttrUtils::GetStr(op_desc_ptr, ATTR_NAME_FE_PROPAGAT_HEAVY_FORMAT, update_format_str);
   auto propaga_format_str = ge::TypeUtils::FormatToSerialString(propaga_heavy_format);
   if (update_format_str == propaga_format_str) {
-    FE_LOGD("Op[name=%s,type=%s]: the attr %s %s is equal to propaga_format %s.", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: the attribute %s %s is equal to propaga_format %s.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str(), ATTR_NAME_FE_PROPAGAT_HEAVY_FORMAT.c_str(), update_format_str.c_str(),
             propaga_format_str.c_str());
     return false;

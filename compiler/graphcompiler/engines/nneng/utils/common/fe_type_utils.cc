@@ -63,7 +63,7 @@ std::string GetRealPath(const std::string &path) {
   if (realpath(path.c_str(), resoved_path) != nullptr) {
     res = resoved_path;
   } else {
-    FE_LOGI("path %s is not exist.", path.c_str());
+    FE_LOGI("Path [%s] does not exist.", path.c_str());
   }
   return res;
 }
@@ -95,7 +95,7 @@ Status String2DataType(const std::string &dtype_str, ge::DataType &dtype) {
     std::string ge_dtype_string = "DT_" + fe_dtype_str;
     dtype = ge::TypeUtils::SerialStringToDataType(ge_dtype_string);
     if (ge::DT_UNDEFINED == dtype) {
-      FE_LOGE("Not found this dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
+      FE_LOGE("Did not find dtype %s in struct STR_DTYPE_MAP.", dtype_str.c_str());
       return fe::FAILED;
     }
   }
@@ -104,7 +104,7 @@ Status String2DataType(const std::string &dtype_str, ge::DataType &dtype) {
 
 Status String2Bool(const std::string &bool_str, bool &bool_res) {
   if (STR_BOOL_MAP.end() == STR_BOOL_MAP.find(bool_str)) {
-    FE_LOGE("Not found this fallback flag %s in struct STR_BOOL_MAP.", bool_str.c_str());
+    FE_LOGE("Fallback flag %s not found in struct STR_BOOL_MAP.", bool_str.c_str());
     return fe::FAILED;
   }
   bool_res = STR_BOOL_MAP.at(bool_str);
@@ -221,7 +221,7 @@ int32_t GetAxisIndexByFormat(const ge::Format& format, const string& axis) {
     if (iter2 != iter->second.end()) {
       return iter2->second;
     } else {
-      FE_LOGW("Do not support this axis %s", axis.c_str());
+      FE_LOGW("Unsupported axis: %s", axis.c_str());
       return -1;
     }
   } else {

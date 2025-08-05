@@ -32,7 +32,7 @@ vector<FusionPattern *> DeleteNoConstFolding::DefinePatterns() {
    */
   FusionPattern *pattern0 = new (std::nothrow) FusionPattern("deleteNoConstFoldingFusion0");
   FE_CHECK(pattern0 == nullptr,
-      REPORT_FE_ERROR("[GraphOpt][TfTagNoCstFold][DefPtn] new FusionPattern object failed!"), return patterns);
+      REPORT_FE_ERROR("[GraphOpt][TfTagNoCstFold][DefPtn] Failed to create new FusionPattern object!"), return patterns);
   /* above defines ops that we need */
   pattern0->AddOpDesc(PATN_WEIGHT_QUANT, {OP_WEIGHTQUANT}).SetOutput(PATN_WEIGHT_QUANT);
   patterns.push_back(pattern0);

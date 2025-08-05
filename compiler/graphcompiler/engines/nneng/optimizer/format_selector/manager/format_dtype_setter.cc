@@ -60,7 +60,7 @@ Status FormatDtypeSetter::MultiThreadSetSupportFormatDtype(const ge::ComputeGrap
     try {
       ret_status = vector_future[i].get();
     } catch (const std::exception &exp) {
-      FE_LOGE("Exception happened, err msg is [%s].", exp.what());
+      FE_LOGE("Exception happened, error message is [%s].", exp.what());
       ret_status = FAILED;
     }
     if (ret_status != SUCCESS) {
@@ -268,7 +268,7 @@ Status FormatDtypeSetter::SetSupportFormatDtypeByNode(ge::NodePtr node_ptr,
   string op_type = op_desc_ptr->GetType();
   int64_t imply_type = -1;
   if (!ge::AttrUtils::GetInt(op_desc_ptr, FE_IMPLY_TYPE, imply_type)) {
-    FE_LOGD("Op[name=%s,type=%s]: get the attribute FE_IMPLY_TYPE unsuccess.", op_name.c_str(), op_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: get the attribute FE_IMPLY_TYPE unsuccessful.", op_name.c_str(), op_type.c_str());
     return SUCCESS;
   }
 

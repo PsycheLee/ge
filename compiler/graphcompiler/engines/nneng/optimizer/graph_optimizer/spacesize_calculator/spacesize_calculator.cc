@@ -22,7 +22,7 @@ SpaceSizeCalculator::SpaceSizeCalculator() {}
 SpaceSizeCalculator::~SpaceSizeCalculator() {}
 
 Status SpaceSizeCalculator::CalculateRunningParams(const ge::ComputeGraph &graph) const {
-  FE_LOGD("Begin to calculate running parameters of each op in graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Begin calculating running parameters for each operation in graph [%s].", graph.GetName().c_str());
 
   for (auto &node_ptr : graph.GetDirectNode()) {
     FE_CHECK_NOTNULL(node_ptr);
@@ -35,12 +35,12 @@ Status SpaceSizeCalculator::CalculateRunningParams(const ge::ComputeGraph &graph
 
     (void)TensorSizeCalculator::CalculateOpTensorSize(node_ptr);
   }
-  FE_LOGD("Finish calculating running parameters of each op in graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Finish calculating the running parameters of each operation in graph [%s].", graph.GetName().c_str());
   return SUCCESS;
 }
 
 Status SpaceSizeCalculator::CalculateAICoreRunningParams(const ge::ComputeGraph &graph) const {
-  FE_LOGD("Begin to calculate running parameters of each op in graph[%s].", graph.GetName().c_str());
+  FE_LOGD("Begin calculating running parameters for each operation in graph [%s].", graph.GetName().c_str());
 
   for (auto node_ptr : graph.GetDirectNode()) {
     FE_CHECK_NOTNULL(node_ptr);
@@ -58,12 +58,12 @@ Status SpaceSizeCalculator::CalculateAICoreRunningParams(const ge::ComputeGraph 
 
     Status status = TensorSizeCalculator::CalculateOpTensorSize(node_ptr);
     if (status != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcAicoreRunPara] Node[%s, %s]: fail to calculate tensor size.",
+      REPORT_FE_ERROR("[SubGraphOpt][CalcTensorSize][CalcAicoreRunPara] Node[%s, %s]: failed to calculate tensor size.",
                       op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
       return status;
     }
   }
-  FE_LOGD("Graph[%s]: end to calculate running parameters of each op.", graph.GetName().c_str());
+  FE_LOGD("Graph[%s]: completed calculation of running parameters for each operation.", graph.GetName().c_str());
   return SUCCESS;
 }
 
