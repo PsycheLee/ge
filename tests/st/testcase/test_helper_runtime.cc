@@ -7975,8 +7975,9 @@ TEST_F(STEST_helper_runtime, TestDynamicSchedFindGroupIndexBySched) {
   condition_variable cb;
   ret = FAILED;
   executor->ExecuteAsync(input_tensors, [&](Status status, std::vector<ge::Tensor> &outputs) {
-    cb.notify_all();
     ret = status;
+    usleep(300 * 1000UL);
+    cb.notify_all();
   });
 
   cb.wait_for(lk, std::chrono::seconds(5));

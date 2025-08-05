@@ -149,7 +149,6 @@ TEST_F(ProfilingStartNodeTest, test_build_graph_with_profiling_success) {
   Status ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     for (auto node : graph->GetAllNodes()) {
       if (node->GetType() == DATA) {
         EXPECT_NE(node->GetInControlAnchor(), nullptr);

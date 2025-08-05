@@ -188,7 +188,10 @@ Status ModelDeployerDaemon::Finalize() {
   GE_CHK_STATUS_RET(ge_executor_.Finalize(), "Failed to finalize ge_executor");
   context_.Finalize();
   TsdClient::GetInstance().Finalize();
-  deployer_message_server_.reset();
+  if (deployer_message_server_ != nullptr) {
+    deployer_message_server_->Finalize();
+    deployer_message_server_.reset();
+  }
   g_is_shutdown.store(true);
   GEEVENT("Sub model deployer finalize.");
   return SUCCESS;

@@ -8248,14 +8248,6 @@ inline UniformCandidateSamplerOutput UniformCandidateSampler(const Tensor &true_
   auto out = EsUniformCandidateSampler(true_classes.GetEsbTensor(), num_true, num_sampled, unique, range_max, seed, seed2);
   return {out.sampled_candidates, out.true_expected_count, out.sampled_expected_count};
 }
-inline Tensor UninitEmbeddingHashmap(const Tensor &table_id) {
-  auto out = EsUninitEmbeddingHashmap(table_id.GetEsbTensor());
-  return out;
-}
-inline Tensor UninitPartitionMap(const Graph &owner_graph) {
-  auto out = EsUninitPartitionMap(owner_graph.GetEsbGraph());
-  return out;
-}
 struct UniqueOutput {
   Tensor y;
   Tensor idx;

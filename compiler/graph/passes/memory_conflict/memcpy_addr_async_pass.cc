@@ -76,7 +76,7 @@ Status MemcpyAddrAsyncPass::Run(ComputeGraphPtr graph) {
     // support zero copy. it could make refdata addr not zero copy, which cause refdata can not be updated directly. Can
     // cause precision problem.
     // Tmp solution is to insert identity. Final solution is to wait davinci model refactoring.
-    // Here currently only HCOMREMOTELOOKUP support zero copy. Hccl tell ge through task def. In this stage, no way to
+    // Hccl tell ge through task def. In this stage, no way to
     // known this information, hard code to mark.
     if (OpUtils::IsHcomNodeNotSupportAddrRefresh(node->GetOpDesc())) {
       GELOGD("hccl engine op[%s] not support zero copy, need insert identity", node->GetName().c_str());

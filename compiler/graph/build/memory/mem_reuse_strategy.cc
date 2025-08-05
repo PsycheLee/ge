@@ -334,4 +334,12 @@ void MemReuseStrategy::OptimizeDiffStream(const Node *const node) {
     }
   }
 }
+
+std::string MemReuseUtils::GetGraphNameId(const ge::ComputeGraph *const graph) {
+  GE_ASSERT_NOTNULL(graph);
+  std::string graph_name = graph->GetName();
+  graph_name.append("_");
+  graph_name.append(std::to_string(graph->GetGraphID()));
+  return graph_name;
+}
 }  // namespace ge

@@ -1171,7 +1171,7 @@ namespace {
   Status DynamicGraphWithAicpuPass(const ConstGraphPtr &graph, StreamPassContext &context) {
     AscendString graph_name;
     graph->GetName(graph_name);
-    if (graph_name != "DynamicGraphWithAicpu_1") {
+    if (graph_name != "DynamicGraphWithAicpu") {
       return SUCCESS;
     }
     std::cout << "before current max stream id is "<< context.GetCurrMaxStreamId()<< std::endl;

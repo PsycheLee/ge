@@ -590,10 +590,7 @@ bool ConcatNotaskPass::IsPreNodeTypeValid(const ge::InDataAnchorPtr &in_anchor) 
   }
   const std::string op_type = node->GetType();
   // Hcom算子仅放开盘古场景用到的AllGather算子
-  static std::set<std::string> not_support_type = {DATA, REFDATA, VARIABLE, CONSTANTOP, CONSTANT,
-                                                   "HcomCollRemoteLookupPaired",
-                                                   "HcomCollRemoteUpdatePaired",
-                                                   "HcomCollRemoteLookupUniquedAndPaired"};
+  static std::set<std::string> not_support_type = {DATA, REFDATA, VARIABLE, CONSTANTOP, CONSTANT};
   if (not_support_type.count(op_type) != 0U) {
     GELOGD("concat node [%s] pre node [%s] opType is %s.", cur_pro_node_name_.c_str(),
       node->GetName().c_str(), op_type.c_str());

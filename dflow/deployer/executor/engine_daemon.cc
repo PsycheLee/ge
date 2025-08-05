@@ -116,6 +116,10 @@ void EngineDaemon::Finalize() {
   (void)ge_executor_.Finalize();
   event_handler_.Finalize();
   CpuSchedEventDispatcher::GetInstance().Finalize();
+  if (executor_message_server_ != nullptr) {
+    executor_message_server_->Finalize();
+    executor_message_server_.reset();
+  }
   if (rt_context_ != nullptr) {
     is_finish_.store(false);
     std::thread th(&EngineDaemon::FinalizeThread, this);

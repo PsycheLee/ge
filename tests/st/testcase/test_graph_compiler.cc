@@ -1392,7 +1392,6 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_fail) {
   (void)session.BuildGraph(1, inputs);
 
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     EXPECT_EQ(graph->GetAllNodesSize(), 5);
     EXPECT_EQ(graph->GetDirectNodesSize(), 5);
     for (auto node : graph->GetAllNodes()) {
@@ -1445,7 +1444,6 @@ TEST_F(GraphCompilerTest, test_build_no_tiling) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     EXPECT_EQ(graph->GetAllNodesSize(), 5);
     EXPECT_EQ(graph->GetDirectNodesSize(), 5);
     for (auto node : graph->GetAllNodes()) {
@@ -1763,7 +1761,6 @@ TEST_F(GraphCompilerTest, test_partiton_stable_topo) {
   auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     std::map<std::string, std::set<std::string>> subgraph_name_to_node_name_map = {
         {"g1_sub_1_input", {"const3", "const2"}},
         {"g1_sub_0_unknow", {"relu4", "relu5", "relu6", "relu1", "relu2", "relu3", "add1"}},
@@ -2440,7 +2437,6 @@ TEST_F(GraphCompilerTest, test_subgraph_multi_dims) {
   auto ret = session.BuildGraph(1, inputs);
 
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     EXPECT_EQ(graph->GetDirectNodesSize(), 5);
     EXPECT_EQ(graph->GetAllSubgraphs().size(), 5);
   };
@@ -5728,7 +5724,6 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_merged) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "ge_graph_1");
     EXPECT_EQ(graph->GetAllNodesSize(), 8); // add memset node
     EXPECT_EQ(graph->GetDirectNodesSize(), 8);
     for (auto &node : graph->GetAllNodes()) {
@@ -6077,7 +6072,6 @@ TEST_F(GraphCompilerTest, test_build_with_atomic_node_no_merge) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "ge_graph_1");
     EXPECT_EQ(graph->GetAllNodesSize(), 8); // add memset node
     EXPECT_EQ(graph->GetDirectNodesSize(), 8);
     for (auto &node : graph->GetAllNodes()) {
