@@ -2360,10 +2360,10 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     }
 
     // Add call
-    auto call = ApiCallFactory::Instance().Create(node->GetType());
-    GE_CHK_BOOL_RET_STATUS_NOLOG(call != nullptr, ge::FAILED);
+    auto call = CreateApiCallObject(node);
+    GE_ASSERT_NOTNULL(call, "Create api call object failed, ascir type:%s", node->GetTypePtr());
     call->api_attr.offset = Zero;
-    GE_CHK_STATUS_RET(call->Init(node));
+    GE_CHK_STATUS_RET(call->Init(node), "ApiCall Init failed, ascir type:%s", node->GetTypePtr());
     current_loop->AddCall(call);
     call->enable_cache = IsNodeSplitB(node, tiler, call->enable_cache_with_condition, current_loop->is_ar);
     call->axis = current_loop->axis_id;

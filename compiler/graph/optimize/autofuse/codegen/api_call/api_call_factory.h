@@ -8,7 +8,7 @@
 #include <mutex>
 #include <tuple>
 #include "../codegen_kernel.h"
-
+#include "common_utils.h"
 namespace codegen {
 using ApiCallCreatorFun = std::function<ApiCall*(const std::string&)>;
 
@@ -93,15 +93,6 @@ private:
   ApiCallCreatorFun creator_##type = [](const std::string &name) { return new clazz(name); }; \
   ApiCallFactory::Registerar g_Api_call_Creator_##type(#type, creator_##type, #api_name)
 
-// todo:: 各api call类后期切换到这个注册宏
-#define REGISTER_API_CALL(clazz)                                                                  \
-  ApiCallCreatorFun creator_v2_##clazz = [](const std::string &name) { return new clazz(name); }; \
-  ApiCallFactory::Registerar g_Api_call_Creator_v2_##clazz(#clazz, creator_v2_##clazz)
-
-// 注册工具：模板类，用于自动注册ApiCall的子类（包括基类自身）
-
-
-// 修正后的注册模板类
 template <typename T>
 class ApiCallRegister {
 public:
@@ -115,7 +106,16 @@ public:
     }
 };
 
+inline ApiCall *CreateApiCallObject(const ascir::NodeView &node) {
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+  if (impl == nullptr) {
+    return nullptr;
+  }
 
+  GELOGD("create api call, type:%s, api_call_name:%s, api_name:%s.", node->GetTypePtr(), impl->GetApiCallName().c_str(),
+         impl->GetApiName().c_str());
+  return ApiCallFactory::Instance().CreateV2(impl->GetApiCallName(), impl->GetApiName());
+}
 
 }  // namespace codegen
 #endif // __AUTOFUSE_API_CALL_FACTORY_H__

@@ -77,7 +77,7 @@ class WorkspaceAscIrCodegenImpl : public AscIrCodegen {
 class LoadAscIrCodegenImpl : public AscIrCodegen {
  public:
   virtual std::string GetApiCallName() const {
-    return "ApiCall";
+    return "LoadApiCall";
   }
   virtual std::string GetApiName() const {
     return "Load";

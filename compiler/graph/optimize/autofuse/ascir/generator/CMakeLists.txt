@@ -60,6 +60,8 @@ add_dependencies(ascir_ops_headers ascir_builtin_ops_header)
 
 ################################################################################
 target_sources(aihac_codegen PRIVATE
+    v1/ascir_builtin_ops.cpp
+    v2/ascir_builtin_ops.cpp
     ../reg_func/pow.cpp
     ../reg_func/rsqrt.cpp
     ../reg_func/where.cpp
