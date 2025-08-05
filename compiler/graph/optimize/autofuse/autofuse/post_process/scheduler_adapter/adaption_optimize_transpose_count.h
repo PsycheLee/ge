@@ -89,7 +89,8 @@ inline Status CountExpectedTransposesForLoad(const NodePtr &load_node,
     int64_t swap_count = 0;
     std::vector<std::pair<int64_t, int64_t>> swaps = {};
     GE_ASSERT_SUCCESS(BackendUtils::MinSwapCount(load_output_attr->axis, unique_loop_axes[i], swap_count, swaps));
-    load_store_transpose_cnt[i].first += swap_count;
+    // 后端支持一个transpose交换多个轴，因此可以把同一个load上的多对轴transpose变换统计为1个
+    load_store_transpose_cnt[i].first += swap_count > 0 ? 1 : 0;
     GELOGD("node %s %s, axis: %s, unique loop axes: %s, load transpose cnt: %" PRId64 ", store transpose cnt: %" PRId64
            ".",
            load_node->GetName().c_str(), load_node->GetType().c_str(),
@@ -114,7 +115,8 @@ inline Status CountExpectedTransposesForStore(const NodePtr &store_node,
     std::vector<std::pair<int64_t, int64_t>> swaps = {};
     // store统计的是把前面load变成unique_loop_axes后，再变回store的axis需要插入的transpose数量
     GE_ASSERT_SUCCESS(BackendUtils::MinSwapCount(unique_loop_axes[i], store_output_attr->axis, swap_count, swaps));
-    load_store_transpose_cnt[i].second += swap_count;
+    // 后端支持一个transpose交换多个轴，因此可以把同一个load上的多对轴transpose变换统计为1个
+    load_store_transpose_cnt[i].second += swap_count > 0 ? 1 : 0;
     GELOGD("node %s %s axis: %s, unique loop axes: %s, load transpose cnt: %" PRId64 ", store transpose cnt: %" PRId64
            ".",
            store_node->GetName().c_str(), store_node->GetType().c_str(),

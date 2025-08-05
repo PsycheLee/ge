@@ -32,14 +32,15 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
   // 由于后端schedule的限制，需要还原transpose view, slice和broadcast不需要处理
   GE_ASSERT_SUCCESS(asc_adapt::OptimizedFallback(graph));
 
+  // 为codegen做transpose后移，把transpose数量变为1，codegen暂时只支持一个ascgraph只有一个transpose,反推暂时不插transpose
+  GE_ASSERT_SUCCESS(asc_adapt::TransposeBackwardForCodegen(graph));
+
   // 把fp16和bf16的node改为fp32，以提高精度
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
 
   // 为scalar增加broadcast
   // GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(graph)); 统一在OptimizedFallback中插入broadcast
 
-  // 为codegen做transpose后移，把transpose数量变为1，codegen暂时只支持一个ascgraph只有一个transpose,反推暂时不插transpose
-  GE_ASSERT_SUCCESS(asc_adapt::TransposeBackwardForCodegen(graph));
   return SUCCESS;
 }
 
