@@ -36,7 +36,7 @@ class AscIrAttSub : public ge::ascir::AscIrAtt {
   }
 };
 
-const std::vector<std::string> v1_soc_versions{"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4",
+const std::vector<std::string> v1_soc_versions{"Ascend910B1", "Ascend910B2", "Ascend910B2C", "Ascend910B3", "Ascend910B4",
                                                "Ascend910_93"};
 
 REG_ASC_IR(Data)

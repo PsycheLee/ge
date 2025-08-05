@@ -99,8 +99,6 @@ Status UnaryBitWidthChangeApiCall::Generate(const TPipe &tpipe, const std::vecto
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Isnan, UnaryBitWidthChangeApiCall, IsnanExtend);
-REGISTER_API_CALL_INFO(IsFinite, UnaryBitWidthChangeApiCall, IsFiniteExtend);
 static ApiCallRegister<UnaryBitWidthChangeApiCall> register_unary_bitwidth_change_api_call("UnaryBitWidthChangeApiCall");
 
 } // namespace codegen

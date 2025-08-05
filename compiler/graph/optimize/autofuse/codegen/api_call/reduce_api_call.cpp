@@ -300,13 +300,6 @@ Status ReduceApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Max, ReduceApiCall, Max);
-REGISTER_API_CALL_INFO(Sum, ReduceApiCall, Sum);
-REGISTER_API_CALL_INFO(Min, ReduceApiCall, Min);
-REGISTER_API_CALL_INFO(Mean, ReduceApiCall, Mean);
-REGISTER_API_CALL_INFO(Prod, ReduceApiCall, Prod);
-REGISTER_API_CALL_INFO(Any, ReduceApiCall, Any);
-REGISTER_API_CALL_INFO(All, ReduceApiCall, All);
 static ApiCallRegister<ReduceApiCall> register_reduce_api_call("ReduceApiCall");
 
 }  // namespace codegen

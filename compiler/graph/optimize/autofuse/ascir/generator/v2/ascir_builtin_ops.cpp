@@ -40,6 +40,7 @@ const std::vector<std::string> v2_soc_versions{"Ascend910_95"};
 REG_ASC_IR(VectorFunc)
     .DynamicInput("x", "T")
     .DynamicOutput("y", "T")
+    .Attr<std::string>("sub_graph_name")
     .Impl(v2_soc_versions, {ge::ascir::AscIrImplCreator<AscIrAttStubV2>(),
                             ge::ascir::AscIrImplCreator<ge::ascir::VfAscIrCodegenImpl>(),
                             {{"T", TensorType::ALL()}}});

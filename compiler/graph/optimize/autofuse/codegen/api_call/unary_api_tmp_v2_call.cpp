@@ -75,8 +75,5 @@ Status UnaryApiTmpV2Call::Generate(const TPipe &tpipe, const std::vector<ascir::
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Erf, UnaryApiTmpV2Call, Erf);
-REGISTER_API_CALL_INFO(Tanh, UnaryApiTmpV2Call, Tanh);
-REGISTER_API_CALL_INFO(Gelu, UnaryApiTmpV2Call, Gelu);
 static ApiCallRegister<UnaryApiTmpV2Call> register_unary_api_tmp_v2_api_call("UnaryApiTmpV2Call");
 }  // namespace codegen

@@ -3784,21 +3784,3 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
   return ge::SUCCESS;
 }
 static ApiCallRegister<ApiCall> register_api_call("ApiCall");
-
-REGISTER_API_CALL_INFO(Data, ApiCall, Data);
-REGISTER_API_CALL_INFO(Scalar, ApiCall, Scalar);
-REGISTER_API_CALL_INFO(IndexExpr, ApiCall, IndexExpr);
-REGISTER_API_CALL_INFO(Output, ApiCall, Output);
-REGISTER_API_CALL_INFO(Workspace, ApiCall, Workspace);
-REGISTER_API_CALL_INFO(Nop, ApiCall, Nop);
-REGISTER_API_CALL_INFO(Abs, ApiCall, Abs);
-REGISTER_API_CALL_INFO(Exp, ApiCall, Exp);
-REGISTER_API_CALL_INFO(RemovePad, ApiCall, RemovePad);
-REGISTER_API_CALL_INFO(Ln, ApiCall, Ln);
-REGISTER_API_CALL_INFO(Sqrt, ApiCall, Sqrt);
-REGISTER_API_CALL_INFO(Neg, ApiCall, Neg);
-REGISTER_API_CALL_INFO(Relu, ApiCall, Relu);
-REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);
-REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
-REGISTER_API_CALL_INFO(Sigmoid, ApiCall, SigmoidExtend);
-REGISTER_API_CALL_INFO(Ub2ub, ApiCall, DataCopy);

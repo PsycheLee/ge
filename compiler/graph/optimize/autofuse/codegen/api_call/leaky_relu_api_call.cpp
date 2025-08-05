@@ -87,6 +87,5 @@ Status LeakyReluApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(LeakyRelu, LeakyReluApiCall, LeakyRelu);
 static ApiCallRegister<LeakyReluApiCall> register_leaky_relu_api_call("LeakyReluApiCall");
 }  // namespace codegen

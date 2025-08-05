@@ -173,12 +173,6 @@ Status CompareApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axi
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Ge, CompareApiCall, GE);
-REGISTER_API_CALL_INFO(Eq, CompareApiCall, EQ);
-REGISTER_API_CALL_INFO(Ne, CompareApiCall, NE);
-REGISTER_API_CALL_INFO(Gt, CompareApiCall, GT);
-REGISTER_API_CALL_INFO(Le, CompareApiCall, LE);
-REGISTER_API_CALL_INFO(Lt, CompareApiCall, LT);
 static ApiCallRegister<CompareApiCall> register_compare_api_call("CompareApiCall");
 
 } // namespace codegen

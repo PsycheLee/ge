@@ -129,7 +129,6 @@ Status ClipByValueApiCall::Generate(const TPipe &tpipe, const std::vector<ascir:
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(ClipByValue, ClipByValueApiCall, ClipByValue);
 static ApiCallRegister<ClipByValueApiCall> register_clip_by_value_api_call("ClipByValueApiCall");
 
 }  // namespace codegen

@@ -154,7 +154,6 @@ Status CastApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Cast, CastApiCall, Cast);
 static ApiCallRegister<CastApiCall> register_cast_api_call("CastApiCall");
 
 } // namespace codegen

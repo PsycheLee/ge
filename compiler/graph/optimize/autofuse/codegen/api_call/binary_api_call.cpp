@@ -202,12 +202,5 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Div, BinaryApicall, Div);
-REGISTER_API_CALL_INFO(Sub, BinaryApicall, Sub);
-REGISTER_API_CALL_INFO(Add, BinaryApicall, Add);
-REGISTER_API_CALL_INFO(Mul, BinaryApicall, Mul);
-REGISTER_API_CALL_INFO(TrueDiv, BinaryApicall, Div);
-REGISTER_API_CALL_INFO(Minimum, BinaryApicall, AscendC::Min);
-REGISTER_API_CALL_INFO(Maximum, BinaryApicall, AscendC::Max);
 static ApiCallRegister<BinaryApicall> register_binary_api_call("BinaryApicall");
 }  // namespace codegen

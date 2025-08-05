@@ -349,6 +349,5 @@ Status BroadcastApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Broadcast, BroadcastApiCall, Broadcast);
 static ApiCallRegister<BroadcastApiCall> register_broadcast_api_call("BroadcastApiCall");
 }  // namespace codegen

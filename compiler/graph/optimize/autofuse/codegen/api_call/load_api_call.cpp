@@ -83,6 +83,5 @@ Status LoadApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Load, LoadApiCall, Load);
 static ApiCallRegister<LoadApiCall> register_load_api_call("LoadApiCall");
 }  // namespace codegen
