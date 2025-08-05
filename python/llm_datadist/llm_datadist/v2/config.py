@@ -195,7 +195,7 @@ class EngineConfig:
         check_isinstance('listen_ip_info', listen_ip_info, [str])
         ip_and_port = listen_ip_info.split(':')
         raise_if_false(len(ip_and_port) == 2,
-                       f'llm.listenIpInfo "{ip_and_port}" is invalid, format should be "ip:port"')
+                       f'llm.listenIpInfo "{listen_ip_info}" is invalid, format should be "ip:port"')
         ip_int = trans_str_ip(ip_and_port[0])
         port = int(ip_and_port[1])
         return ip_int, port
