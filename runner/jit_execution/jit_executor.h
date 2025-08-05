@@ -64,9 +64,9 @@ class JitExecutor {
 
   bool IsUserGraphNeedRebuild();
 
-  Status CompileGraph(UserGraphExecution &&task);
+  Status CompileGraph(UserGraphExecution &task);
 
-  Status LoadGraph(UserGraphExecution &&task);
+  Status LoadGraph(UserGraphExecution &task);
 
   Status Execute(UserGraphExecution &&task);
  private:
@@ -75,11 +75,11 @@ class JitExecutor {
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
                         rtStream_t stream, const std::map<AscendString, AscendString> &load_options);
   Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
-  Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, const rtStream_t stream,
+  Status ProcessAndExecuteGraphAsync(UserGraphExecution &task, rtStream_t const stream,
                                      const std::vector<gert::Tensor> &inputs,
                                      std::vector<gert::Tensor> &outputs, ExecutionPoint *ep,
                                      bool need_malloc_output = false);
-  Status ExecuteFirstPoint(UserGraphExecution &task, const rtStream_t stream,
+  Status ExecuteFirstPoint(UserGraphExecution &task, rtStream_t const stream,
                            std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &ge_tensors,
                            ExecutionPoint *&ep, bool need_malloc_output);
   Status TryExecuteWithoutProcess(UserGraphExecution &task);

@@ -111,7 +111,7 @@ Status BinaryGraphBuilder::GetIONodeMapping(BinaryGraphIOLinkage &io_link) {
   return GRAPH_SUCCESS;
 }
 
-Status BinaryGraphBuilder::GetIOIdxMapping(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::GetIOIdxMapping(BinaryGraphIOLinkage &io_link) const {
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
   for (const auto &in_data_anchor : netout_node->GetAllInDataAnchors()) {

@@ -95,7 +95,7 @@ Status UserGraphsManager::ExecuteGraphWithStreamAsync(uint32_t user_graph_id, vo
   exe_task->external_rt_inputs = &inputs;
   exe_task->rt_outputs = &outputs;
   exe_task->load_options = user_graph_control->GetLoadOptions();
-  GE_ASSERT_SUCCESS(user_graph_control->ExecuteGraphWithStreamAsync(exe_task));
+  GE_ASSERT_SUCCESS(user_graph_control->ExecuteGraphWithStreamAsync(std::move(exe_task)));
   return SUCCESS;
 }
 

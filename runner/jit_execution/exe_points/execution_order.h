@@ -26,7 +26,7 @@ struct UserGraph {
 class ExecutionOrder {
  public:
   ExecutionOrder() = delete;
-  explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(user_graph) {}
+  explicit ExecutionOrder(const UserGraph &user_graph) : user_graph_(user_graph), is_unknown_input_shape_(false) {}
 
   // Retrieves the first slice graph to execute.
   // Returns nullptr when failed.
@@ -54,7 +54,7 @@ class ExecutionOrder {
   std::vector<std::unique_ptr<ExecutionPoint>> slice_graphs_;
   // todo add io relation between slicing graph later
   std::vector<Tensor> graph_inputs_;
-  bool is_unknown_input_shape_{false};
+  bool is_unknown_input_shape_;
 };
 }  // namespace ge
 

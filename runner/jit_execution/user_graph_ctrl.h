@@ -60,7 +60,7 @@ class UserGraphControl {
 
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
-  Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task);
+  Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> task);
   Status CompileGraph();
   CompiledGraphSummaryPtr GetCompiledGraphSummary();
   Status LoadGraph(const std::map<AscendString, AscendString> &options, void *stream);
