@@ -16,7 +16,7 @@
 #include "optimize.h"
 #include "autoschedule/autoschedule.h"
 #include "autoschedule/alignment_handler.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -35,7 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 #include "platform/v1/alignment_strategy.h"
 
@@ -1291,7 +1291,6 @@ class OptimizerSt : public ::testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    optimize::PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);

@@ -14,10 +14,8 @@
 namespace {
 const uint32_t kSocStrMaxLen = 128U;
 }
-namespace optimize {
-
+namespace ge {
 std::mutex PlatformContext::mutex_;
-
 ge::Status PlatformContext::Initialize() {
   std::lock_guard<std::mutex> lg(mutex_);
   if (initialized_) {
@@ -32,4 +30,13 @@ ge::Status PlatformContext::Initialize() {
 
   return ge::SUCCESS;
 }
-}  // namespace optimize
+
+ge::Status PlatformContext::GetCurrentPlatform(PlatformInfo &platform_info) {
+  if (!initialized_) {
+    GE_ASSERT_SUCCESS(Initialize(), "Failed to init platform info.");
+  }
+  std::lock_guard<std::mutex> lg(mutex_);
+  platform_info = current_platform_;
+  return ge::SUCCESS;
+}
+}  // namespace ge

@@ -31,7 +31,7 @@
 #include "autofuse/utils/autofuse_attrs.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 
 namespace optimize {
@@ -40,7 +40,6 @@ class FusedGraphModifierTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);

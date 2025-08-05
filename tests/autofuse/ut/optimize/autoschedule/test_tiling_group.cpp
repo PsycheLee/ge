@@ -29,7 +29,7 @@
 #include "autoschedule/tiling_group.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "schedule_utils.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 
 using namespace std;
@@ -43,7 +43,6 @@ using namespace ge;
 class TilingGroupUT : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize();
   }
 };
 TEST_F(TilingGroupUT, get_group_type) {

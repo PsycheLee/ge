@@ -15,7 +15,7 @@
 #include <memory>
 #include <unordered_map>
 #include "base_platform.h"
-#include "optimize/platform/common/platform_context.h"
+#include "platform_context.h"
 
 namespace optimize {
 using PlatformCreator = std::unique_ptr<BasePlatform> (*)();
@@ -37,7 +37,8 @@ class PlatformFactory {
   }
 
   BasePlatform *GetPlatform() {
-    const PlatformInfo &info = PlatformContext::GetInstance().GetCurrentPlatform();
+    ge::PlatformInfo info;
+    GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatform(info), "Failed to get platform info.");
     GELOGD("Current platform info is %s", info.name.c_str());
     auto it = platform_name_to_instances_.find(info.name);
     if (it != platform_name_to_instances_.end()) {

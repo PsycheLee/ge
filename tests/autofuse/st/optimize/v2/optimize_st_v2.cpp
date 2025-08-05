@@ -16,7 +16,7 @@
 #include "optimize.h"
 #include "autoschedule/autoschedule.h"
 #include "autoschedule/alignment_handler.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
@@ -35,7 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v2/platformv2.h"
 #include "tests/depends/runtime/src/runtime_stub.h"
 #include "runtime_stub.h"
@@ -51,10 +51,9 @@ class OptimizerStV2 : public ::testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    optimize::PlatformContext::GetInstance().Reset();
+    ge::PlatformContext::GetInstance().Reset();
     auto stub_v2 = std::make_shared<RuntimeStubV2>();
     RuntimeStub::SetInstance(stub_v2);
-    optimize::PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -232,7 +231,9 @@ TEST_F(OptimizerStV2, ReduceNeedAlignment) {
 
 TEST_F(OptimizerStV2, PlatformRegTest) {
   ge::AscGraph graph("tmp");
-  EXPECT_EQ(::optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, "Ascend910_95");
+  ge::PlatformInfo info;
+  ge::PlatformContext::GetInstance().GetCurrentPlatform(info);
+  EXPECT_EQ(info.name, "Ascend910_95");
   auto platform_v2 = ::optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v2, nullptr);
   EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);

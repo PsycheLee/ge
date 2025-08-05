@@ -28,7 +28,7 @@
 #include "autoschedule/tiling_group.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 
 using namespace std;
@@ -1738,7 +1738,6 @@ namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize();
   }
 };
 TEST_F(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {

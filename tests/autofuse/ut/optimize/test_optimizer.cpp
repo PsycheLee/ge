@@ -17,7 +17,7 @@
 #include "graph/debug/ge_attr_define.h"
 #define private public
 #include "optimize.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #undef private
 #include "asc_tensor_utils.h"
 #include "ascgraph_info_complete.h"
@@ -35,7 +35,7 @@
 #include "tests/ut/expression/testcase/source_stub.h"
 #include "util/mem_utils.h"
 #include "platform/platform_factory.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 
 using namespace ge;
@@ -92,7 +92,6 @@ class TestOptimizer : public ::testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    optimize::PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -6746,7 +6745,9 @@ TEST_F(TestOptimizer, LoadOpSequenceAdjustCase2) {
 
 TEST_F(TestOptimizer, platform_reg_test) {
   ge::AscGraph graph("tmp");
-  EXPECT_EQ(optimize::PlatformContext::GetInstance().GetCurrentPlatform().name, "Ascend910B1");
+  ge::PlatformInfo info;
+  ge::PlatformContext::GetInstance().GetCurrentPlatform(info);
+  EXPECT_EQ(info.name, "Ascend910B1");
   auto platform_v1 = optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v1, nullptr);
   auto platform_v1_new = optimize::PlatformFactory::GetInstance().GetPlatform();

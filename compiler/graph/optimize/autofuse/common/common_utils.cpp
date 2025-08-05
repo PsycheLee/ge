@@ -40,7 +40,7 @@
 #include "ascir_register.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
-#include "runtime/dev.h"
+#include "platform_context.h"
 
 using namespace ge::ascir_op;
 namespace ascgen_utils {
@@ -431,23 +431,16 @@ void GetApiExtractDupSet(const ascir::ImplGraph &graph,
     }
   }
 }
-ge::Status GetSocVersion(string &soc_ver_str) {
-  char son_version[128] = {};
-  auto res = rtGetSocVersion(son_version, 128U);
-  GE_ASSERT_TRUE(res == RT_ERROR_NONE, "Failed to get soc version str.");
-  soc_ver_str = std::string(son_version);
-  return ge::SUCCESS;
-}
 
 std::unique_ptr<ge::ascir::AscIrAtt> GetAscIrAttImpl(const string &ascir_type) {
-  std::string soc_ver_str;
-  GE_ASSERT_SUCCESS(GetSocVersion(soc_ver_str));
-  return ge::ascir::AscirRegistry::GetInstance().GetIrAttImpl(soc_ver_str, ascir_type);
+  ge::PlatformInfo info;
+  GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatform(info), "Failed to get platform info.");
+  return ge::ascir::AscirRegistry::GetInstance().GetIrAttImpl(info.name, ascir_type);
 }
 
 std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir_type) {
-  std::string soc_ver_str;
-  GE_ASSERT_SUCCESS(GetSocVersion(soc_ver_str));
-  return ge::ascir::AscirRegistry::GetInstance().GetIrCodegenImpl(soc_ver_str, ascir_type);
+  ge::PlatformInfo info;
+  GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatform(info), "Failed to get platform info.");
+  return ge::ascir::AscirRegistry::GetInstance().GetIrCodegenImpl(info.name, ascir_type);
 }
 }

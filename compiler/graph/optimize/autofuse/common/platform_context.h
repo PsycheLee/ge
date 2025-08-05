@@ -7,14 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef OPTIMIZE_PLATFORM_COMMON_PLATFORM_CONTEXT_H
-#define OPTIMIZE_PLATFORM_COMMON_PLATFORM_CONTEXT_H
+#ifndef ASCGEN_DEV_BASE_COMMON_PLATFORM_CONTEXT_H
+#define ASCGEN_DEV_BASE_COMMON_PLATFORM_CONTEXT_H
 
 #include <string>
 #include <mutex>
 #include "ge_common/ge_api_error_codes.h"
 
-namespace optimize {
+namespace ge {
 struct PlatformInfo {
   std::string name;
 };
@@ -26,16 +26,12 @@ class PlatformContext {
     return instance;
   }
 
-  ge::Status Initialize();
-
   PlatformContext(const PlatformContext &) = delete;
   PlatformContext &operator=(const PlatformContext &) = delete;
   PlatformContext(PlatformContext &&) = delete;
   PlatformContext &operator=(PlatformContext &&) = delete;
 
-  const PlatformInfo &GetCurrentPlatform() const {
-    return current_platform_;
-  }
+  ge::Status GetCurrentPlatform(PlatformInfo &platform_info);
 
   void Reset() {
     initialized_ = false;
@@ -43,10 +39,11 @@ class PlatformContext {
   }
 
  private:
+  ge::Status Initialize();
   PlatformContext() = default;
   PlatformInfo current_platform_;
   bool initialized_ = false;
   static std::mutex mutex_;
 };
 }  // namespace optimize
-#endif  // OPTIMIZE_PLATFORM_COMMON_PLATFORM_CONTEXT_H
+#endif  // ASCGEN_DEV_BASE_COMMON_PLATFORM_CONTEXT_H

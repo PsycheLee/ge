@@ -18,7 +18,7 @@
 #undef private
 #include "ascir_ops_utils.h"
 #include "schedule_utils.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v1/platformv1.h"
 #include "platform/v1/alignment_strategy.h"
 
@@ -33,7 +33,6 @@ using namespace ge;
 class VectorizedAlignmentUT : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize();
   }
 
   class AlignmentStrategyShadow : public AlignmentStrategy {

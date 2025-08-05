@@ -27,7 +27,6 @@
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
-#include "optimize/platform/common/platform_context.h"
 #include "util/mem_utils.h"
 
 using namespace ascir;
@@ -726,7 +725,6 @@ Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                            ascir::FusedScheduledResult &fused_scheduled_result) {
   GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
-  GE_ASSERT_SUCCESS(PlatformContext::GetInstance().Initialize());
   ascir::utils::DumpComputeGraph(fused_graph, "BaseFusedGraph");
   if (options_.graph_type == GraphType::kFusedAscBackend) {
     return OptimizeFusedAscBackend(fused_graph, fused_scheduled_result);
@@ -1166,7 +1164,6 @@ Status Optimizer::LoadOpSeqAdjust(const ge::AscGraph &impl_graph) {
 }
 
 Status Optimizer::Optimize(ge::AscGraph &hint_graph, FusedScheduledResult &fused_scheduled_result) {
-  GE_ASSERT_SUCCESS(PlatformContext::GetInstance().Initialize());
   ascir::utils::DumpGraph(hint_graph, "BeforeOptimize");
   fused_scheduled_result.node_idx_to_scheduled_results.resize(1UL);
   GE_ASSERT_SUCCESS(OptimizeForHintGraph(hint_graph, fused_scheduled_result.node_idx_to_scheduled_results[0UL]),

@@ -27,7 +27,7 @@
 #undef private
 #include "ascir_ops_utils.h"
 #include "schedule_utils.h"
-#include "platform/common/platform_context.h"
+#include "platform_context.h"
 #include "platform/v2/platformv2.h"
 
 using namespace std;
@@ -41,7 +41,6 @@ using namespace ge;
 class VectorizedAlignmentUTV2 : public testing::Test {
  protected:
   void SetUp() override {
-    PlatformContext::GetInstance().Initialize();
   }
 };
 

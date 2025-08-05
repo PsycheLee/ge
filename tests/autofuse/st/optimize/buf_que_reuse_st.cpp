@@ -26,7 +26,6 @@
 #include "graph/debug/ge_op_types.h"
 #include "autoschedule/axis_group.h"
 #include "schedule_utils.h"
-#include "platform/common/platform_context.h"
 #include "platform/v1/platformv1.h"
 
 using namespace std;
@@ -364,7 +363,6 @@ class BufQueReuseSt : public ::testing::Test {
 protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    PlatformContext::GetInstance().Initialize();
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
