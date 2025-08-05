@@ -36,6 +36,7 @@ const static bool _ = []() {
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
   AutoFuseConfig::MutableLoweringConfig().experimental_lowering_slice = true;
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_gather = true;
   return true;
 }();
 
@@ -377,6 +378,38 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipSliceAsDisabled) {
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
   auto kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipGatherAsDisabled) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+    axis.SetSymbolShape({});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto gather = cg->FindNode("GatherV2_1");
+  ASSERT_NE(gather, nullptr);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_gather;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_gather = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_gather = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(gather->GetOutDataAnchor(0));
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 

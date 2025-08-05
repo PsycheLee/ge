@@ -90,6 +90,11 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
            result.Readable().c_str(), BufferName(dst).c_str());
     meta->type = FuseType::kExtern;
   }
+  if (meta->type == FuseType::kGather && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_gather) {
+    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting AUTOFUSE_FLAGS=\"autofuse_enable_pass=gather\"",
+       result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
   return lowered->Set(dst, meta);
 }
 }  // namespace

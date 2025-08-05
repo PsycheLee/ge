@@ -1250,7 +1250,7 @@ REGISTER_LOWERING(Squeeze) {
                  "Skip lowering node %s, as: Failed to get input shape.", node->GetNamePtr());
   if (vec_axes.empty()) {
     for (size_t i = 0UL; i < dims.size(); i++) {
-      if (Symbol(1) == dims[i]) {
+      if (EXPECT_SYMBOL_EQ(Symbol(1), dims[i])) {
         vec_axes.emplace_back(i);
       }
     }

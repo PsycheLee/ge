@@ -134,6 +134,7 @@ class AutoFuseConfig {
     bool experimental_lowering_concat{false};
     bool experimental_lowering_slice{false};
     bool experimental_lowering_transpose{false};
+    bool experimental_lowering_gather{false};
   };
 
  public:
@@ -208,11 +209,13 @@ class AutoFuseConfig {
     bool enable_lowering_reduce = false;
     bool enable_lowering_slice = false;
     bool enable_lowering_transpose = false;
+    bool enable_lowering_gather = false;
 
     LoweringEnableConfigUpdate(enable_lowering_concat, "concat", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_reduce, "reduce", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_slice, "slice", all_flags);
     LoweringEnableConfigUpdate(enable_lowering_transpose, "transpose", all_flags);
+    LoweringEnableConfigUpdate(enable_lowering_gather, "gather", all_flags);
     // remove old env soon
     this->lowering_strategy_config_.experimental_lowering_concat =
         enable_lowering_concat || ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
@@ -222,6 +225,7 @@ class AutoFuseConfig {
         enable_lowering_slice|| ReadBoolEnv("EXPERIMENTAL_LOWERING_SLICE", false);
     this->lowering_strategy_config_.experimental_lowering_transpose =
         enable_lowering_transpose || (std::getenv("ENABLE_LOWER_TRANSPOSE") != nullptr);
+    this->lowering_strategy_config_.experimental_lowering_gather = enable_lowering_gather;
 
     UpdateImprovePrecisionBlacklist(all_flags);
     return;
