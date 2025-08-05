@@ -534,6 +534,8 @@ TEST_F(LlmDataDistUTest, LocalCommResSwitchRoleSuccess) {
   std::map<AscendString, AscendString> switch_options;
   switch_options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26001";
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt, switch_options), ge::SUCCESS);
+  // listen same port
+  EXPECT_EQ(llm_datadist.SetRole(LlmRole::kDecoder, switch_options), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kMix, {}), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt, switch_options), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt), ge::SUCCESS);  // close listen

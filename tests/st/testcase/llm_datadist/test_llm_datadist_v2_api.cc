@@ -212,6 +212,93 @@ TEST_F(LlmDataDistSTest, LinkAndUnlinkLlmClustersA3) {
   llm_datadist_d.Finalize();
 }
 
+TEST_F(LlmDataDistSTest, MultiLinkAndUnlink) {
+  uint64_t prompt_cluster_id = 1U;
+  LlmDataDist llm_datadist_p(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p;
+  options_p[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  options_p[llm_datadist::OPTION_DEVICE_ID] = "0";
+  options_p["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "0",
+          "device_ip": "1.1.1.1"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+  EXPECT_EQ(llm_datadist_p.Initialize(options_p), SUCCESS);
+
+  uint64_t decode_cluster_id = 2U;
+  LlmDataDist llm_datadist_d(decode_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options_d;
+  options_d[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options_d[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26001";
+  options_d["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "1",
+          "device_ip": "1.1.1.2"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+  EXPECT_EQ(llm_datadist_d.Initialize(options_d), SUCCESS);
+
+  uint64_t prompt2_cluster_id = 3U;
+  LlmDataDist llm_datadist_p2(prompt2_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options_p2;
+  options_p2[llm_datadist::OPTION_DEVICE_ID] = "2";
+  options_p2["llm.LocalCommRes"] = R"(
+    {
+      "server_count": "1",
+      "server_list": [{
+        "device": [{
+          "device_id": "2",
+          "device_ip": "1.1.1.3"
+        }],
+        "server_id": "127.0.0.1"
+      }],
+      "status": "completed",
+      "version": "1.0"
+    }
+    )";
+  EXPECT_EQ(llm_datadist_p2.Initialize(options_p2), SUCCESS);
+
+  // d1 -> p0
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  ip_info.port = 26000;
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  std::vector<ge::Status> rets;
+  EXPECT_EQ(llm_datadist_d.LinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+  // p2 -> d1
+  ClusterInfo cluster_info2;
+  IpInfo ip_info2;
+  ip_info2.ip = "127.0.0.1";
+  ip_info2.port = 26001;
+  cluster_info2.local_ip_infos = {ip_info2};
+  cluster_info2.remote_ip_infos = {ip_info2};
+  EXPECT_EQ(llm_datadist_p2.LinkLlmClusters({cluster_info2}, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_d.UnlinkLlmClusters({cluster_info}, rets), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist_p2.UnlinkLlmClusters({cluster_info2}, rets), ge::SUCCESS);
+  llm_datadist_p.Finalize();
+  llm_datadist_p2.Finalize();
+  llm_datadist_d.Finalize();
+}
+
 TEST_F(LlmDataDistSTest, LinkLlmClustersFailed) {
   auto hccl_stub = std::make_unique<llm::HcclApiPrepareStub>();
   EXPECT_CALL(*hccl_stub, HcclCommPrepare).WillRepeatedly(Return(HCCL_E_TIMEOUT));
@@ -294,6 +381,8 @@ TEST_F(LlmDataDistSTest, LocalCommResSwitchRoleSuccess) {
   std::map<AscendString, AscendString> switch_options;
   switch_options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26001";
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt, switch_options), ge::SUCCESS);
+  // listen same port
+  EXPECT_EQ(llm_datadist.SetRole(LlmRole::kDecoder, switch_options), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kMix, {}), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt, switch_options), ge::SUCCESS);
   EXPECT_EQ(llm_datadist.SetRole(LlmRole::kPrompt), ge::SUCCESS);  // close listen

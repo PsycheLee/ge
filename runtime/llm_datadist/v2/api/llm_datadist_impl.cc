@@ -641,10 +641,10 @@ Status LlmDataDist::SetRole(LlmRole role, const std::map<AscendString, AscendStr
 
 Status LlmDataDist::LinkLlmClusters(const std::vector<ClusterInfo> &clusters,
                                     std::vector<Status> &rets,
-                                    int32_t timeout) {
+                                    int32_t timeout_in_millis) {
   GELOGI("[LinkLlmClusters] start");
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->LinkLlmClusters(clusters, rets, timeout);
+  const auto ret = impl_->LinkLlmClusters(clusters, rets, timeout_in_millis);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[LinkLlmClusters] failed, number of clusters = %zu.",
                          clusters.size());
@@ -654,11 +654,11 @@ Status LlmDataDist::LinkLlmClusters(const std::vector<ClusterInfo> &clusters,
 
 Status LlmDataDist::UnlinkLlmClusters(const std::vector<ClusterInfo> &clusters,
                                       std::vector<Status> &rets,
-                                      int32_t timeout,
+                                      int32_t timeout_in_millis,
                                       bool force_flag) {
   GELOGI("[UnlinkLlmClusters] start");
   GE_CHK_BOOL_RET_STATUS(impl_ != nullptr, LLM_FAILED, "impl is nullptr, check LlmDataDist construct");
-  const auto ret = impl_->UnlinkLlmClusters(clusters, rets, timeout, force_flag);
+  const auto ret = impl_->UnlinkLlmClusters(clusters, rets, timeout_in_millis, force_flag);
   GE_CHK_BOOL_RET_STATUS(ret == LLM_SUCCESS, ret,
                          "[UnlinkLlmClusters] failed, number of clusters = %zu, force_flag = %d",
                          clusters.size(), static_cast<int32_t>(force_flag));

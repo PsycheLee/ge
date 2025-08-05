@@ -776,4 +776,19 @@ TEST_F(LlmDataDistUTest, TestChkAclRt) {
   test_ret = 0;
   EXPECT_EQ(LlmDataDistUTestV1TestChkAclRt(test_ret), ge::SUCCESS);
 }
+
+TEST_F(LlmDataDistUTest, TestUnsupported) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc desc{};
+  int64_t cache_id = -1;
+  EXPECT_EQ(llm_datadist.RegisterKvCache(desc, {}, {}, cache_id), LLM_FEATURE_NOT_ENABLED);
+  EXPECT_EQ(llm_datadist.UnregisterKvCache(cache_id), LLM_FEATURE_NOT_ENABLED);
+  llm_datadist.Finalize();
+}
 }  // namespace llm_datadist

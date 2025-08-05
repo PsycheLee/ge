@@ -545,7 +545,7 @@ class LLMDataDist(object):
                 options['llm.ListenPort'] = str(port)
             ret = self._llm_datadist.switch_role_v2(role_str, options)
             handle_llm_status(ret,
-                            '[LLMEngine.switch_role]',
+                            '[switch_role]',
                             f'Failed to switch role, role = {role}, options = {options}')
             log.info(f'[switch_role] [{self._role.name}->{role.name}] success')
             self._role = role
@@ -568,7 +568,7 @@ class LLMDataDist(object):
                 options['llm.ListenPort'] = str(port)
             ret = self._llm_datadist.switch_role(role_str, options)
             handle_llm_status(ret,
-                            '[LLMEngine.switch_role]',
+                            '[switch_role]',
                             f'Failed to switch role, role = {role}, options = {options}')
             self._kv_cache_manager._switch_role(role)
             for model in self._models:

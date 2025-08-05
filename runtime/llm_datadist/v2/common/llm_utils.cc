@@ -10,6 +10,7 @@
 #include "llm_utils.h"
 #include <iostream>
 #include <regex>
+#include <chrono>
 #include "mmpa/mmpa_api.h"
 #include "llm_datadist/llm_engine_types.h"
 #include "common/llm_inner_types.h"
@@ -321,13 +322,13 @@ ge::Status LLMUtils::GetSizeInBytes(int64_t element_count, ge::DataType data_typ
     const auto bit_size = type_size - ge::kDataTypeSizeBitOffset;
     GE_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(bit_size)),
                            ge::LLM_PARAM_INVALID,
-                           "Multiply overflow, when multiplying %" PRId64 " and %d.",
+                           "Multiply overflow, when multiplying %" PRId64 " and %u.",
                            element_count, bit_size);
     mem_size = CeilDiv(element_count * bit_size, ge::kBitNumOfOneByte);
   } else {
     GE_CHK_BOOL_RET_STATUS(!CheckMultiplyOverflowInt64(element_count, static_cast<int64_t>(type_size)),
                            ge::LLM_PARAM_INVALID,
-                           "Multiply overflow, when multiplying %" PRId64 " and %d.",
+                           "Multiply overflow, when multiplying %" PRId64 " and %u.",
                            element_count, type_size);
     mem_size = element_count * type_size;
   }
@@ -361,6 +362,12 @@ std::vector<std::string, std::allocator<std::string>> LLMUtils::Split(const std:
     (void) elems.emplace_back("");
   }
   return elems;
+}
+
+bool LLMUtils::IsTimeout(const std::chrono::high_resolution_clock::time_point& start_time, int32_t timeout_ms) {
+  auto now = std::chrono::high_resolution_clock::now();
+  auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_time);
+  return (elapsed.count() >= timeout_ms);
 }
 
 TemporaryRtContext::TemporaryRtContext(rtContext_t context) {

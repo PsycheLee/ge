@@ -9,6 +9,7 @@
 
 #include "link_msg_handler.h"
 #include <fstream>
+#include <chrono>
 #include "nlohmann/json.hpp"
 #include "llm_datadist/llm_datadist.h"
 #include "rank_table_generator.h"
@@ -25,8 +26,8 @@ static void from_json(const nlohmann::json &j, LLMExchangeInfo &l) {
   j.at("cache_table_addr").get_to(l.cache_table_addr);
   j.at("cache_table_size").get_to(l.cache_table_size);
   j.at("cluster_id").get_to(l.cluster_id);
-  j.at("pid").get_to(l.pid);
   j.at("comm_res").get_to(l.comm_res);
+  j.at("comm_name").get_to(l.comm_name);
   j.at("timeout").get_to(l.timeout);
   j.at("force_link").get_to(l.force_link);
 }
@@ -36,8 +37,8 @@ static void to_json(nlohmann::json &j, const LLMExchangeInfo &l) {
   j["cache_table_addr"] = l.cache_table_addr;
   j["cache_table_size"] = l.cache_table_size;
   j["cluster_id"] = l.cluster_id;
-  j["pid"] = l.pid;
   j["comm_res"] = l.comm_res;
+  j["comm_name"] = l.comm_name;
   j["timeout"] = l.timeout;
   j["force_link"] = l.force_link;
 }
@@ -72,6 +73,7 @@ ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::Ascen
   GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID,
                          "option:%s is not set.", llm_datadist::OPTION_LOCAL_COMM_RES);
   local_comm_res_ = it->second.GetString();
+  local_comm_name_ = CommNameGenerator::Generate();
   HcclAdapter::GetInstance().HcclCommConfigInit(&comm_config_);
   const auto &traffic_it = options.find(kOptionRdmaTrafficClass);
   if (traffic_it != options.cend()) {
@@ -206,7 +208,7 @@ ge::Status LinkMsgHandler::ProcessConnectRequest(int32_t fd, const std::vector<c
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
-  exchange_info.pid = getpid();
+  exchange_info.comm_name = local_comm_name_;
   exchange_info.cluster_id = cluster_id_;
   GE_CHK_STATUS_RET(SendMsg(fd, LinkMsgType::kConnect, exchange_info), "Failed to send connect msg");
 
@@ -307,11 +309,11 @@ ge::Status LinkMsgHandler::CreateCommEntity(const LinkEntityInfo &entity_info, b
   return ge::SUCCESS;
 }
 
-std::string LinkMsgHandler::GetUniqueCommName(int32_t local_pid, int32_t peer_pid) {
-  std::set<int32_t> pid_set;
-  pid_set.emplace(local_pid);
-  pid_set.emplace(peer_pid);
-  return "comm_name_" + std::to_string(*pid_set.begin()) + "_" + std::to_string(*pid_set.rbegin());
+std::string LinkMsgHandler::GetUniqueCommName(const std::string &local_name, const std::string &peer_name) {
+  std::set<std::string> name_set;
+  name_set.emplace(local_name);
+  name_set.emplace(peer_name);
+  return "comm_" + *name_set.begin() + "_" + *name_set.rbegin();
 }
 
 ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout,
@@ -332,7 +334,7 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   entity_info.local_cluster_id = cluster_id_;
   entity_info.local_rank_id = local_rank_id;
   entity_info.comm_config = comm_config_;
-  auto comm_name = GetUniqueCommName(getpid(), peer_exchange_info.pid);
+  auto comm_name = GetUniqueCommName(local_comm_name_, peer_exchange_info.comm_name);
   GE_ASSERT_EOK(strcpy_s(entity_info.comm_config.hcclCommName, COMM_NAME_MAX_LENGTH, comm_name.c_str()));
   entity_info.rank_table = rank_table;
   entity_info.register_mem_handles = reg_mem_manager_->GetAllRegisterMemHandles();
@@ -358,10 +360,9 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   uint32_t remote_port = static_cast<uint32_t>(cluster.remote_ip_infos[0].port);
   GELOGI("Start to link cluster, local cluster_id:%lu, remote info %s:%u, timeout:%d ms.",
          cluster_id_, remote_ip_str.c_str(), remote_port, timeout);
-  auto ret = MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout);
-  GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::LLM_LINK_FAILED,
-                         "Failed to connect remote addr %s:%u, timeout=%d ms.",
-                         remote_ip_str.c_str(), remote_port, timeout);
+  GE_CHK_STATUS_RET(MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout, ge::LLM_LINK_FAILED),
+                    "Failed to connect remote addr %s:%u, timeout=%d ms.",
+                    remote_ip_str.c_str(), remote_port, timeout);
   GELOGI("connect to remote addr %s:%u success", remote_ip_str.c_str(), remote_port);
 
   GE_MAKE_GUARD(close_fd, ([conn_fd]() { MsgHandlerPlugin::Disconnect(conn_fd); }));
@@ -370,7 +371,7 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   exchange_info.cache_table_addr = PtrToValue(buffer_and_size.first);
   exchange_info.cache_table_size = static_cast<uint64_t>(buffer_and_size.second);
   exchange_info.comm_res = local_comm_res_;
-  exchange_info.pid = getpid();
+  exchange_info.comm_name = local_comm_name_;
   exchange_info.cluster_id = cluster_id_;
   exchange_info.timeout = timeout;
   // The local comm does not exist; force the peer link if the peer comm exists.
@@ -379,7 +380,7 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
   LLMExchangeInfo peer_exchange_info = {};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kConnect, peer_exchange_info), "Failed to recv connect msg");
 
-  ret = ExchangeInfoProcess(peer_exchange_info, timeout, false);
+  auto ret = ExchangeInfoProcess(peer_exchange_info, timeout, false);
   LLMLinkStatus status{};
   GE_CHK_STATUS_RET(RecvMsg(conn_fd, LinkMsgType::kStatus, status), "Failed to recv status msg");
   GE_CHK_STATUS_RET(status.error_code, "Failed to check peer process ret status, error code[%u], err msg[%s]",
@@ -406,10 +407,9 @@ ge::Status LinkMsgHandler::UnlinkCluster(const ClusterInfo &cluster, int32_t tim
     std::string remote_ip_str;
     GE_CHK_STATUS_RET(LLMUtils::IntToIp(cluster.remote_ip_infos[0].ip, remote_ip_str), "Failed to covert remote ip.");
     uint32_t remote_port = static_cast<uint32_t>(cluster.remote_ip_infos[0].port);
-    auto ret = MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout);
-    GE_CHK_BOOL_RET_STATUS(ret == ge::SUCCESS, ge::LLM_UNLINK_FAILED,
-                           "Failed to connect remote addr %s:%u, timeout=%d ms.",
-                           remote_ip_str.c_str(), remote_port, timeout);
+    GE_CHK_STATUS_RET(MsgHandlerPlugin::Connect(remote_ip_str, remote_port, conn_fd, timeout, ge::LLM_UNLINK_FAILED),
+                      "Failed to connect remote addr %s:%u, timeout=%d ms.",
+                      remote_ip_str.c_str(), remote_port, timeout);
     GELOGI("connect to remote addr %s:%u success", remote_ip_str.c_str(), remote_port);
 
     LLMDisconnectInfo disconnect_info = {};

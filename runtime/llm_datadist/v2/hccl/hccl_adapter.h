@@ -10,7 +10,6 @@
 #ifndef CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_
 #define CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_HCCL_SO_MANAGER_H_
 
-#include <map>
 #include <mutex>
 #include "runtime/rt.h"
 #include "llm_datadist/llm_error_codes.h"

@@ -26,6 +26,11 @@ class RankTableGenerator {
   virtual int32_t GetPeerRankId() = 0;
 };
 
+class CommNameGenerator {
+ public:
+  static std::string Generate();
+};
+
 class RankTableGeneratorFactory {
  public:
   static std::unique_ptr<RankTableGenerator> Create(const std::string &local_comm_res, const std::string &peer_comm_res);

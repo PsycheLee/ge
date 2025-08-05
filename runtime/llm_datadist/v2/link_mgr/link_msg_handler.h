@@ -31,8 +31,8 @@ struct LLMExchangeInfo {
   uint64_t cache_table_addr;
   uint64_t cache_table_size;
   uint64_t cluster_id;
-  int32_t pid;
   std::string comm_res;
+  std::string comm_name;
   int32_t timeout;
   bool force_link;
 };
@@ -80,7 +80,7 @@ class LinkMsgHandler {
   ge::Status DisconnectInfoProcess(const LLMDisconnectInfo &peer_disconnect_info);
   ge::Status ProcessDisconnectRequest(int32_t fd, const std::vector<char> &msg);
   ge::Status ProcessConnectRequest(int32_t fd, const std::vector<char> &msg);
-  static std::string GetUniqueCommName(int32_t local_pid, int32_t peer_pid);
+  static std::string GetUniqueCommName(const std::string &local_name, const std::string &peer_name);
 
   uint64_t cluster_id_;
   int32_t device_id_;
@@ -89,6 +89,7 @@ class LinkMsgHandler {
   CacheManager *cache_manager_;
   MsgHandlerPlugin handler_plugin_;
   std::string local_comm_res_;
+  std::string local_comm_name_;
   HcclCommConfig comm_config_;
   rtContext_t rt_context_;
 };
