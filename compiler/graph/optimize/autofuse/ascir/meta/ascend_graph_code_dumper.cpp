@@ -390,6 +390,23 @@ Status PythonCodeDumper::GenerateIrAttrCode(const NodePtr &node, std::ostream &o
   GE_ASSERT_NOTNULL(op_desc);
   auto &&node_attr_group = op_desc->GetOrCreateAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(node_attr_group);
+  auto it = types_to_ascir_.find(node->GetType());
+  if (it == types_to_ascir_.end()) {
+    GELOGD("%s is not registered.", node->GetType().c_str());
+    return SUCCESS;
+  }
+  for (const auto &attr_def : it->second.GetAttrDefs()) {
+    if (IrAttrHandleMap.find(attr_def.asc_ir_type) == IrAttrHandleMap.end()) {
+      GELOGW("This ir_attr data type [%s] does not implement the dump function", attr_def.asc_ir_type.c_str());
+      continue;
+    }
+    std::string value;
+    IrAttrHandleMap[attr_def.asc_ir_type](node_attr_group, attr_def.name, value);
+    if (value.empty()) {
+      continue;
+    }
+    output_file << node_name_of_python_ << ".attr.ir_attr." << attr_def.name << " = " << value << std::endl;
+  }
   return SUCCESS;
 }
 
