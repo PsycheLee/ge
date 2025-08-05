@@ -23,7 +23,7 @@ constexpr int64_t kOneHundred = 100;
 constexpr size_t kMaxNodesSize = 2000;
 
 bool IsKnownOutputEmptyNode(const ge::NodePtr &node) {
-  FFTS_LOGD("Node:%s check if all outputs empty tensor.", node->GetName().c_str());
+  FFTS_LOGD("Node: %s checking if all output tensors are empty.", node->GetName().c_str());
   for (const auto &output_desc_ptr : node->GetOpDesc()->GetAllOutputsDescPtr()) {
     if (output_desc_ptr == nullptr) {
       return false;
@@ -36,16 +36,16 @@ bool IsKnownOutputEmptyNode(const ge::NodePtr &node) {
       }
     }
     if (!is_known_empty_tensor) {
-      FFTS_LOGD("Node %s is not empty output tensor.", node->GetNamePtr());
+      FFTS_LOGD("Node %s has a non-empty output tensor.", node->GetNamePtr());
       return false;
     }
   }
-  FFTS_LOGD("Node %s is empty output tensor.", node->GetNamePtr());
+  FFTS_LOGD("Node %s has an empty output tensor.", node->GetNamePtr());
   return true;
 }
 
 bool IsNodeUnSupportFFTS(const ge::NodePtr &node) {
-  FFTS_CHECK(node == nullptr, FFTS_LOGW("node is nullptr."), return true);
+  FFTS_CHECK(node == nullptr, FFTS_LOGW("Node is nullptr."), return true);
   bool is_blocking_op = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_IS_BLOCKING_OP, is_blocking_op);
   if (is_blocking_op) {
@@ -54,7 +54,7 @@ bool IsNodeUnSupportFFTS(const ge::NodePtr &node) {
   bool is_ffts_unsupport_op = false;
   (void)ge::AttrUtils::GetBool(node->GetOpDesc(), ge::ATTR_NAME_IS_FFTS_UNSUPPORTED, is_ffts_unsupport_op);
   if (is_ffts_unsupport_op) {
-    FFTS_LOGI("IsNodeUnSupportFFTS node:%s", node->GetName().c_str());
+    FFTS_LOGI("IsNodeUnSupportFFTS node: %s", node->GetName().c_str());
     return true;
   }
   int32_t unknown_shape_type_val = 0;
@@ -131,7 +131,7 @@ Status SubGraphUnion::InitClusters()
   }
 
   for (const auto &node : nodes_) {
-    FFTS_CHECK(node == nullptr, FFTS_LOGW("node is nullptr!"), return FAILED);
+    FFTS_CHECK(node == nullptr, FFTS_LOGW("Node is nullptr!"), return FAILED);
     size_t parent_index = node_map[node];
 
     for (const auto &out : node->GetOutNodes()) {
@@ -157,15 +157,15 @@ Status SubGraphUnion::InitClusters()
 
 Status SubGraphUnion::GetNodeGroups(std::vector<std::vector<ge::NodePtr>> &node_groups) {
   if (InitClusters() != SUCCESS) {
-    FFTS_LOGW("Fail to construct clusters for SubGraphUnion");
+    FFTS_LOGW("Failed to construct clusters for SubGraphUnion");
     return FAILED;
   }
   if (UnionClusters() != SUCCESS) {
-    FFTS_LOGW("Fail to union clusters for SubGraphUnion");
+    FFTS_LOGW("Failed to union clusters for SubGraphUnion");
     return FAILED;
   }
   if (TransformResult(node_groups) != SUCCESS) {
-    FFTS_LOGW("Fail to transform result for SubGraphUnion");
+    FFTS_LOGW("Failed to transform the result for SubGraphUnion");
     return FAILED;
   }
   return SUCCESS;

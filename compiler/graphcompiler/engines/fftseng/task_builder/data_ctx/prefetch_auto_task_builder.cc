@@ -52,7 +52,7 @@ Status PrefetchAutoTaskBuilder::FillAutoDataCtx(size_t in_anchor_index, const ge
   data_ctx_def->set_addr_base(addr_base);
 
   if (params.empty()) {
-    REPORT_FFTS_ERROR("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s] Params is empty.",
+    REPORT_FFTS_ERROR("[GenTsk][PrefetchTsk][FillCtxt][node %s, type %s] Parameters are empty.",
                       op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }

@@ -75,7 +75,7 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   if (ge::AttrUtils::GetInt(op_desc, kContextId, context_id)) {
     ffts_plus_ctx_def->set_context_id(context_id);
   }
-  FFTS_LOGD("Node[%s] mix l2 context_id:%u, context_type:%u, op_index:%u", node->GetNamePtr(), context_id,
+  FFTS_LOGD("Node[%s] mixed L2 context_id: %u, context_type: %u, op_index: %u", node->GetNamePtr(), context_id,
             ffts_plus_ctx_def->context_type(), ffts_plus_ctx_def->op_index());
   domi::FftsPlusMixAicAivCtxDef *mix_aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_mix_aic_aiv_ctx();
   FFTS_CHECK_NOTNULL(mix_aic_aiv_ctx_def);
@@ -100,7 +100,7 @@ Status MixL2TaskBuilder::GenContextDef(const ge::NodePtr &node, domi::FftsPlusTa
   ffts_plus_task_def->set_addr_size(ffts_plus_task_def->addr_size() + addr_size);
   FFTS_LOGD("Node[%s] args size:%zu total_size:%u", node->GetNamePtr(), addr_size, ffts_plus_task_def->addr_size());
   if (AddAdditionalArgs(op_desc, ffts_plus_task_def, 1) != SUCCESS) {
-    REPORT_FFTS_ERROR("[MixL2AICAIVTaskBuilder] [AddAdditionalArgs] Add additional args failed.");
+    REPORT_FFTS_ERROR("[MixL2AICAIVTaskBuilder] [AddAdditionalArgs] Failed to add additional arguments.");
     return FAILED;
   }
   return SUCCESS;
@@ -114,7 +114,7 @@ Status MixL2TaskBuilder::AddAdditionalArgs(ge::OpDescPtr &op_desc, domi::FftsPlu
   (void) ge::AttrUtils::GetInt(op_desc, kModeInArgsFirstField, mode);
   bool inter_core_sync = false;
   (void)ge::AttrUtils::GetBool(op_desc, kAttrIntercoreSync, inter_core_sync);
-  FFTS_LOGD("Add additional args mode:%u", mode);
+  FFTS_LOGD("Add additional args in mode: %u", mode);
   if (mode == fe::IS_MIX_FIRST_FIELD_MODE || inter_core_sync) {
     uint32_t data_type = 0;
     domi::AdditionalDataDef *additional_data_def = ffts_plus_task_def->add_additional_data();

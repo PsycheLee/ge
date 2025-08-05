@@ -95,13 +95,13 @@ Status RuntimeOpsTaskBuilder::FillLabelContext(const ge::OpDescPtr &op_desc, dom
   label_ctx_def->set_pred_cnt_init(sub_ffts_plus_context[thread_id].pred_cnt);
   label_ctx_def->set_successor_num(0);
   FFTS_LOGD("FillLabelContext Op[%s], type[%s]", op_desc->GetName().c_str(), op_desc->GetType().c_str());
-  FFTS_LOGD("FillLabelContext pred_cnt[%u], successnum[%u]", sub_ffts_plus_context[0].pred_cnt,
+  FFTS_LOGD("FillLabelContext pred_cnt[%u], success_num[%u]", sub_ffts_plus_context[0].pred_cnt,
             sub_ffts_plus_context[0].successorNum);
   if (sub_ffts_plus_context.size() == 1) {
     (void)ge::AttrUtils::SetListInt(op_desc, kSuccList, sub_ffts_plus_context[0].succ_list);
     for (uint32_t i = 0; i < sub_ffts_plus_context[0].succ_list.size(); i++) {
       label_ctx_def->add_successor_list(sub_ffts_plus_context[0].succ_list[i]);
-      FFTS_LOGD("FillLabelContext succ_list[%u]",
+      FFTS_LOGD("FillLabelContext succ_list[%u] has occurred",
                 sub_ffts_plus_context[0].succ_list[i]);
     }
   }
@@ -126,7 +126,7 @@ Status RuntimeOpsTaskBuilder::FillSdmaContext(const ge::OpDescPtr &op_desc, domi
   sdma_ctx_def->set_pred_cnt(sub_ffts_plus_context[thread_id].pred_cnt);
   sdma_ctx_def->set_pred_cnt_init(sub_ffts_plus_context[thread_id].pred_cnt);
   sdma_ctx_def->set_successor_num(0);
-  FFTS_LOGD("Fill Sdma context with size:%zu", sub_ffts_plus_context.size());
+  FFTS_LOGD("Fill Sdma context with size: %zu", sub_ffts_plus_context.size());
   sdma_ctx_def->set_thread_id(thread_id);
   if (sub_ffts_plus_context.size() == 1) { // manual
     sdma_ctx_def->set_aten(0);
@@ -250,7 +250,7 @@ Status RuntimeOpsTaskBuilder::FillCondSwitchContext(const ge::NodePtr &node, dom
     return status;
   }
   
-  FFTS_LOGD("FillCondSwitchContext pred_cnt[%u], successnum[%u]", sub_ffts_plus_context[0].pred_cnt,
+  FFTS_LOGD("FillCondSwitchContext pred_cnt[%u], success_num[%u]", sub_ffts_plus_context[0].pred_cnt,
             sub_ffts_plus_context[0].successorNum);
   cond_switch_ctx_def->set_pred_cnt(sub_ffts_plus_context[0].pred_cnt);
   cond_switch_ctx_def->set_pred_cnt_init(sub_ffts_plus_context[0].pred_cnt);
@@ -294,23 +294,23 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
   auto op_desc = node->GetOpDesc();
   contextptr = op_desc->TryGetExtAttr(kRuntimeContentx, contextptr);
   if (contextptr == nullptr) {
-    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr is null.");
+    FFTS_LOGD("RuntimeOpsTaskBuilder contextPtr is null.");
     return FAILED;
 } else {
-    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isn't null weightbase = %p datamembase = %p.",
+    FFTS_LOGD("RuntimeOpsTaskBuilder: contextptr is not null, weightbase = %p, datamembase = %p.",
               contextptr->weightMemBase, contextptr->dataMemBase);
   }
   auto op_type = op_desc->GetType();
   auto op_name = op_desc->GetName();
 
   if (node->GetAllInDataAnchors().size() == 0) {
-    FFTS_LOGD("labelswitch inputdataanchor should return 1");
+    FFTS_LOGD("When labelswitch inputdataanchor is invoked, it should return 1.");
     return FAILED;
   }
   auto anchor = node->GetAllInDataAnchors().at(0);
   FFTS_LOGD("GetSwitchInputDataAddr anchor = %x", anchor);
   if (anchor == nullptr) {
-    FFTS_LOGD("labelswitch inputdataanchor anchor is null");
+    FFTS_LOGD("labelswitch: inputdataanchor anchor is null");
     return FAILED;
   }
   if (ge::AnchorUtils::GetStatus(anchor) == ge::ANCHOR_SUSPEND) {
@@ -318,7 +318,7 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
       return FAILED;
   }
   if (op_desc->GetInputOffset().size() == 0) {
-    FFTS_LOGD("Node[type=%s,name=%s]: status is suspend.GetInputOffset size = 0",
+    FFTS_LOGD("Node[type=%s, name=%s]: Status is suspended. GetInputOffset size = 0.",
               op_type.c_str(), op_name.c_str());
     return FAILED;
   }

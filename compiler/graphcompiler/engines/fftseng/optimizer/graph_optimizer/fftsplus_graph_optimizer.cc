@@ -56,7 +56,7 @@ void FFTSPlusGraphOptimizer::JudgeThreadTensorAlignedAndAlarm(ge::NodePtr &node,
       }
 
       if (size % kSizeAlignedLimit != 0) {
-        FFTS_LOGW("Slice op: %s,%s is not 32 aligned, %zu-%zu, %s", node->GetOpDesc()->GetName().c_str(),
+        FFTS_LOGW("Slice op: %s, %s is not 32 aligned, %zu-%zu, %s", node->GetOpDesc()->GetName().c_str(),
                   node->GetOpDesc()->GetType().c_str(), i, j, is_input ? "input" : "output");
       }
     }
@@ -65,11 +65,11 @@ void FFTSPlusGraphOptimizer::JudgeThreadTensorAlignedAndAlarm(ge::NodePtr &node,
 
 void FFTSPlusGraphOptimizer::GetSliceInfo(ge::ComputeGraph &graph) const {
   for (auto &node : graph.GetDirectNode()) {
-    FFTS_CHECK(node == nullptr, FFTS_LOGW("node is nullptr"), return);
+    FFTS_CHECK(node == nullptr, FFTS_LOGW("Node is null"), return);
     ThreadSliceMapPtr slice_info_ptr = GetSliceInfoFromJson(node->GetOpDesc());
     if (slice_info_ptr != nullptr) {
       (void)node->GetOpDesc()->SetExtAttr(kAttrSgtStructInfo, slice_info_ptr);
-      FFTS_LOGD("GetSliceInfo: %u of op: %s success, thread_id:%u, slice_instance_num:%u, original_node:%s.",
+      FFTS_LOGD("GetSliceInfo: %u of op: %s succeeded, thread_id: %u, slice_instance_num: %u, original_node: %s.",
                 slice_info_ptr->thread_scope_id, node->GetOpDesc()->GetName().c_str(), slice_info_ptr->thread_id,
                 slice_info_ptr->slice_instance_num, slice_info_ptr->original_node.c_str());
       (void)ge::AttrUtils::SetInt(node->GetOpDesc(), ge::ATTR_NAME_THREAD_SCOPE_ID, slice_info_ptr->thread_scope_id);
@@ -89,7 +89,7 @@ ThreadSliceMapPtr FFTSPlusGraphOptimizer::GetSliceInfoFromJson(const ge::OpDescP
   ThreadSliceMapPtr slice_info_ptr = nullptr;
 
   (void)ge::AttrUtils::GetStr(op_desc_ptr, kAttrSgtJsonInfo, str_slice_info);
-  FFTS_LOGD("Get op: %s Slice info: %s success.", op_desc_ptr->GetName().c_str(), str_slice_info.c_str());
+  FFTS_LOGD("Get operation: %s, Slice information: %s, success.", op_desc_ptr->GetName().c_str(), str_slice_info.c_str());
   if (str_slice_info.empty()) {
     FFTS_LOGW("Node:%s, slice info is empty.", op_desc_ptr->GetName().c_str());
   } else {
@@ -102,7 +102,7 @@ ThreadSliceMapPtr FFTSPlusGraphOptimizer::GetSliceInfoFromJson(const ge::OpDescP
         slice_info_json.get_to(*slice_info_ptr);
       }
     } catch (const nlohmann::json::exception &e) {
-      FFTS_LOGE("Parse json str failed, %s.", e.what());
+      FFTS_LOGE("Parse JSON string failed: %s.", e.what());
       return nullptr;
     }
   }
@@ -169,7 +169,7 @@ Status FFTSPlusGraphOptimizer::Initialize(const std::map<std::string, std::strin
 
 Status FFTSPlusGraphOptimizer::Finalize() {
   if (!init_flag_) {
-    FFTS_LOGW("FFTSPlusGraphOptimizer finalize is not allowed, initialize first is necessary.");
+    FFTS_LOGW("Finalizing FFTSPlusGraphOptimizer is not allowed; initialization must occur first.");
     return SUCCESS;
   }
   FFTS_CHECK_NOTNULL(lx_fusion_plugin_ffts_plus_);
@@ -184,7 +184,7 @@ Status FFTSPlusGraphOptimizer::ConvertPartitionCalledOp(ge::ComputeGraph& graph)
   FFTS_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(fe::AI_CORE_NAME, ffts_lock_ptr_), return FAILED);
   FFTS_CHECK(graph_comm_ptr == nullptr, FFTS_LOGE("graphCommPtr is nullptr."), return FAILED);
   if (graph_comm_ptr->ConvertFixpipePartitionCalledOp(graph, fe::FFTS_MODE_FFTS_PLUS) != SUCCESS) {
-    REPORT_FFTS_ERROR("[OptimizeFusedGraph][ConvertPartitionCalledOp] Trans fixpipe to func op failed, graph [%s].",
+    REPORT_FFTS_ERROR("[OptimizeFusedGraph][ConvertPartitionCalledOp] Failed to trans fixpipe to func op, graph [%s].",
                       graph.GetName().c_str());
     return FAILED;
   }
@@ -196,7 +196,7 @@ Status FFTSPlusGraphOptimizer::UnfoldPartitionCalledOp(ge::ComputeGraph& graph) 
   FFTS_MAKE_SHARED(graph_comm_ptr = std::make_shared<fe::GraphComm>(fe::AI_CORE_NAME, ffts_lock_ptr_), return FAILED);
   FFTS_CHECK(graph_comm_ptr == nullptr, FFTS_LOGE("graphCommPtr is nullptr."), return FAILED);
   FFTS_CHECK(graph_comm_ptr->UnfoldFuncOp(graph) != SUCCESS,
-             REPORT_FFTS_ERROR("[OptimizeFusedGraph][UnfoldFuncOp] Unfold func op failed, graph [%s].",
+             REPORT_FFTS_ERROR("[OptimizeFusedGraph][UnfoldFuncOp] Failed to unfold func op, graph: [%s].",
                                graph.GetName().c_str()), return FAILED);
   return SUCCESS;
 }
@@ -212,14 +212,14 @@ Status FFTSPlusGraphOptimizer::OptimizeOriginalGraph(ge::ComputeGraph& graph) {
   }
   DumpGraphAndOnnx(graph, "OptimizeOriginalGraph_FftsPlusSetAttrAfter");
   DumpSubGraphAndOnnx(graph, "OptimizeOriginalGraph_FftsPlusSetAttrAfter_Subgraph");
-  FFTS_LOGI("FFTSPLUS Optimize original graph[%s] success, node_size:%zu.",
+  FFTS_LOGI("FFTSPLUS: Optimized original graph [%s], node size: %zu.",
             graph.GetName().c_str(), graph.GetAllNodesSize());
   return SUCCESS;
 }
 
 Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
-  FFTS_LOGD("Begin to optimizing fused graph in engine[%s].", graph_optimizer_attr_.engineName.c_str());
-  FFTS_CHECK(!init_flag_, FFTS_LOGW("OptimizeFusedGraph is not allowed, initialize firstly."), return FAILED);
+  FFTS_LOGD("Begin optimizing fused graph in engine [%s].", graph_optimizer_attr_.engineName.c_str());
+  FFTS_CHECK(!init_flag_, FFTS_LOGW("OptimizeFusedGraph is not allowed; please initialize first."), return FAILED);
 
   if (fe::Configuration::Instance(fe::AI_CORE_NAME).IsEnableVirtualType()) {
     FFTS_LOGI("Not allow to enable ffts plus when enable virtual type.");
@@ -239,13 +239,13 @@ Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   }
 
   // do sgt slice
-  FFTS_CHECK(FFTSOptimizer_ == nullptr, REPORT_FFTS_ERROR("[SubGraphOpt][BufFusProc] FFTSOptimizerFunc is nullptr."),
+  FFTS_CHECK(FFTSOptimizer_ == nullptr, REPORT_FFTS_ERROR("[SubGraphOpt][BufFusProc] FFTSOptimizerFunc is null."),
              return FAILED);
   FFTS_TIMECOST_START(SgtSlice);
   auto ffts_ini_content = Configuration::Instance().GetFftsOptimizeEnable();
   uint32_t ffts_flag = 0U;
   if (FFTSOptimizer_(graph, ffts_ini_content, true, ffts_flag) != tune::SUCCESS) {
-    REPORT_FFTS_ERROR("[SubGraphOpt][BufFusProc][fuc] FFTSOptimizerFunc failed. ffts_ini_content:%s flag:%u",
+    REPORT_FFTS_ERROR("[SubGraphOpt][BufFusProc][fuc] FFTSOptimizerFunc failed. ffts_ini_content: %s, flag: %u",
                       ffts_ini_content.c_str(), ffts_flag);
     return FAILED;
   }
@@ -256,7 +256,7 @@ Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
   }
   FFTS_TIMECOST_START(TransSubGraphToFunctionOp);
   if (TransSubGraphToFunctionOp(graph) != SUCCESS) {
-    FFTS_LOGE("TransSubGraphToFunctionOp failed, graph %s.", graph.GetName().c_str());
+    FFTS_LOGE("TransSubGraphToFunctionOp failed for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
   FFTS_TIMECOST_END_LOGI(TransSubGraphToFunctionOp,
@@ -264,7 +264,7 @@ Status FFTSPlusGraphOptimizer::OptimizeFusedGraph(ge::ComputeGraph& graph) {
 
   /* makeup some adjoined single ops -> ffts+ subgraph  */
   if (ffts_ini_content == kFftsFlagAllSubgraph && MakeupSingleopsToFunctionOp(graph) != SUCCESS) {
-    FFTS_LOGW("MakeupSingleopsToFunctionOp failed, graph %s.", graph.GetName().c_str());
+    FFTS_LOGW("MakeupSingleopsToFunctionOp failed for graph %s.", graph.GetName().c_str());
     return SUCCESS;
   }
 
@@ -287,13 +287,13 @@ ge::OpDescPtr FFTSPlusGraphOptimizer::CreateFunctionOp(vector<ge::NodePtr> &node
     return nullptr;
   }
   ge::NodePtr first_node = node_vec[0];
-  FFTS_CHECK(first_node == nullptr, FFTS_LOGE("CreateFusionOp nullptr Pointer."), return nullptr);
+  FFTS_CHECK(first_node == nullptr, FFTS_LOGE("CreateFusionOp encountered nullptr Pointer."), return nullptr);
   ge::OpDescPtr function_opdef = nullptr;
   FFTS_MAKE_SHARED(function_opdef = std::make_shared<ge::OpDesc>(ge::OpDesc()), return nullptr);
   std::string fusion_node_name;
 
   for (ge::NodePtr &node : node_vec) {
-    FFTS_CHECK(node == nullptr, REPORT_FFTS_ERROR("[FFTSSubGraphOpt][CrtFuncOp] node is nullptr."), return nullptr);
+    FFTS_CHECK(node == nullptr, REPORT_FFTS_ERROR("[FFTSSubGraphOpt][CrtFuncOp] Node is null."), return nullptr);
     fusion_node_name += node->GetOpDesc()->GetName();
       if (fusion_node_name.size() > kMaxOpNmaLen) {
       fusion_node_name = first_node->GetOpDesc()->GetName() + "_ffts_fusion";
@@ -307,7 +307,7 @@ ge::OpDescPtr FFTSPlusGraphOptimizer::CreateFunctionOp(vector<ge::NodePtr> &node
   string session_graph_id;
   if (ge::AttrUtils::GetStr(first_node->GetOpDesc(), ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
     if (!ge::AttrUtils::SetStr(function_opdef, ge::ATTR_NAME_SESSION_GRAPH_ID, session_graph_id)) {
-      FFTS_LOGE("Op[%s]: fail to set the attribute %s.", fusion_node_name.c_str(),
+      FFTS_LOGE("Op[%s]: Failed to set attribute %s.", fusion_node_name.c_str(),
                 ge::ATTR_NAME_SESSION_GRAPH_ID.c_str());
       return nullptr;
     }
@@ -330,7 +330,7 @@ static void SetReuseInputAttr(ge::OpDescPtr &function_op_desc)
 static Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slice_info_ptr)
 {
   if (slice_info_ptr->input_tensor_indexes.size() != slice_info_ptr->input_axis.size()) {
-    REPORT_FFTS_ERROR("[GraphOptimizer][UpdateNodeInputAxis]Input cut tensor size not equal with cut axis.");
+    REPORT_FFTS_ERROR("[GraphOptimizer][UpdateNodeInputAxis]Input cut tensor size does not match the cut axis.");
     return FAILED;
   }
   for (size_t i = 0; i < slice_info_ptr->input_tensor_indexes.size(); ++i) {
@@ -344,12 +344,12 @@ static Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slic
     ge::GeShape ori_shape = tensor_ptr->GetOriginShape();
     ori_shape.SetDim(slice_axis, -1);
     tensor_ptr->SetOriginShape(ori_shape);
-    FFTS_LOGD("Set anchor:%u, axis:%u dim to -1.", slice_info_ptr->input_tensor_indexes[i], slice_axis);
+    FFTS_LOGD("Set anchor: %u, set axis: %u dimension to -1.", slice_info_ptr->input_tensor_indexes[i], slice_axis);
     std::vector<std::pair<int64_t, int64_t>> shape_range;
     tensor_ptr->GetShapeRange(shape_range);
     if (!shape_range.empty()) {
       if (slice_axis >= shape_range.size()) {
-        FFTS_LOGE("[GraphOptimizer][UpdateNodeInputAxis]Tensor cut axis overflow shape range size.");
+        FFTS_LOGE("[GraphOptimizer][UpdateNodeInputAxis] Tensor cut axis exceeds shape range size.");
         return FAILED;
       }
       shape_range[slice_axis].first = (shape_range[slice_axis].first < 1) ? shape_range[slice_axis].first : 1;
@@ -359,7 +359,7 @@ static Status UpdateNodeInputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr slic
     tensor_ptr->GetOriginShapeRange(shape_range);
     if (!shape_range.empty()) {
       if (slice_axis >= shape_range.size()) {
-        FFTS_LOGE("[GraphOptimizer][UpdateNodeInputAxis]Tensor cut axis overflow shape range size.");
+        FFTS_LOGE("[GraphOptimizer][UpdateNodeInputAxis] Tensor cut axis exceeds shape range size.");
         return FAILED;
       }
       shape_range[slice_axis].first = (shape_range[slice_axis].first < 1) ? shape_range[slice_axis].first : 1;
@@ -373,7 +373,7 @@ static Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr sli
 {
   FFTS_CHECK(slice_info_ptr == nullptr, FFTS_LOGE("slice_info_ptr is nullptr."), return FAILED);
   if (slice_info_ptr->output_tensor_indexes.size() != slice_info_ptr->output_axis.size()) {
-    FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis]Input cut tensor size not equal with cut axis.");
+    FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis] Input cut tensor size does not match cut axis.");
     return FAILED;
   }
   for (size_t i = 0; i < slice_info_ptr->output_tensor_indexes.size(); ++i) {
@@ -387,12 +387,12 @@ static Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr sli
     ge::GeShape ori_shape = tensor_ptr->GetOriginShape();
     ori_shape.SetDim(slice_axis, -1);
     tensor_ptr->SetOriginShape(ori_shape);
-    FFTS_LOGD("Set anchor:%u, axis:%u dim to -1.", slice_info_ptr->output_tensor_indexes[i], slice_axis);
+    FFTS_LOGD("Set anchor: %u, set axis: %u dimension to -1.", slice_info_ptr->output_tensor_indexes[i], slice_axis);
     std::vector<std::pair<int64_t, int64_t>> shape_range;
     tensor_ptr->GetShapeRange(shape_range);
     if (!shape_range.empty()) {
       if (slice_axis >= shape_range.size()) {
-        FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis]Tensor cut axis overflow shape range size.");
+        FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis] Tensor cut axis exceeds the allowed shape range size.");
         return FAILED;
       }
       shape_range[slice_axis].first = (shape_range[slice_axis].first < 1) ? shape_range[slice_axis].first : 1;
@@ -402,7 +402,7 @@ static Status UpdateNodeOutputAxis(ge::NodePtr node, ffts::ThreadSliceMapPtr sli
     tensor_ptr->GetOriginShapeRange(shape_range);
     if (!shape_range.empty()) {
       if (slice_axis >= shape_range.size()) {
-        FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis]Tensor cut axis overflow shape range size.");
+        FFTS_LOGE("[GraphOptimizer][UpdateNodeOutputAxis] Tensor cut axis exceeds the allowed shape range size.");
         return FAILED;
       }
       shape_range[slice_axis].first = (shape_range[slice_axis].first < 1) ? shape_range[slice_axis].first : 1;
@@ -421,7 +421,7 @@ Status FFTSPlusGraphOptimizer::UpdateDyNodeAxis(ge::NodePtr node)
   slice_info_ptr = node->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr || (slice_info_ptr->thread_mode != kAutoMode) ||
       (slice_info_ptr->input_tensor_slice.size() != 0)) {
-    FFTS_LOGD("No dynamic node do not need update.");
+    FFTS_LOGD("Dynamic nodes do not require an update.");
     return SUCCESS;
   }
   // through runtime2.0 manual or auto static
@@ -429,7 +429,7 @@ Status FFTSPlusGraphOptimizer::UpdateDyNodeAxis(ge::NodePtr node)
     FFTS_LOGD("Node[%s] is Static in dynamic graph not need update.", node->GetName().c_str());
     return SUCCESS;
   }
-  FFTS_LOGD("Update dynamic node:%s axis.", node->GetName().c_str());
+  FFTS_LOGD("Update dynamic node %s axis.", node->GetName().c_str());
   if (UpdateNodeInputAxis(node, slice_info_ptr) != SUCCESS) {
     FFTS_LOGE("[GraphOptimizer][UpdateDyNodeAxis]Update dynamic node input anchor failed.");
     return FAILED;
@@ -472,7 +472,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   for (auto &node : node_vec) {
     FFTS_CHECK_NOTNULL(node);
     if (UpdateDyNodeAxis(node) != SUCCESS) {
-      FFTS_LOGE("[GraphOptimizer][UpdateDyNodeAxis]Update dynamic node axis failed.");
+      FFTS_LOGE("[GraphOptimizer][UpdateDyNodeAxis] Failed to update dynamic node axis.");
       return FAILED;
     }
     /* Adds a node to the builder. Currently, only the input parameter op_desc
@@ -480,7 +480,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
        the AddDataLink interface needs to be invoked to re-establish the
        connection. */
     builder.AddNode(node->GetOpDesc());
-    FFTS_LOGD("Begin re-establish connection of node[name:%s]. out data size is %u.",
+    FFTS_LOGD("Begin re-establishing connection for node [name: %s]. Outgoing data size is %u.",
               node->GetName().c_str(), node->GetAllOutDataAnchorsSize());
     (void)graph_comm_ptr->EstablishConnection(node, node_name_set, builder);
   }
@@ -501,7 +501,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
   string err_msg;
   auto sgt_graph = builder.Build(status, err_msg);
   if (status != ge::GRAPH_SUCCESS) {
-    FFTS_LOGE("Build graph not success. status is %d, err_msg is %s", status, err_msg.c_str());
+    FFTS_LOGE("Build graph failed. Status code: %d, error message: %s", status, err_msg.c_str());
     return FAILED;
   }
   FFTS_CHECK_NOTNULL(sgt_graph);
@@ -521,7 +521,7 @@ Status FFTSPlusGraphOptimizer::CreateFunctionOpSubGraph(ge::NodePtr &function_no
 
   std::unordered_set<ge::NodePtr> node_set(node_vec.begin(), node_vec.end());
   if (ge::GraphUtils::RemoveNodesWithoutRelink(graph, node_set) != ge::GRAPH_SUCCESS) {
-    FFTS_LOGE("Remove nodes from graph without relink failed");
+    FFTS_LOGE("Failed to remove nodes from graph without relinking");
     return FAILED;
   }
   FFTS_LOGD("Create function op sub graph success.");
@@ -553,12 +553,12 @@ Status FFTSPlusGraphOptimizer::TransSingleSubGraph(ge::ComputeGraph &graph, std:
     return FAILED;
   }
   if (graph_comm_ptr->AddFunctionNodeInputDesc(function_op, el.input_edge_list) != SUCCESS) {
-    FFTS_LOGE("Failed to AddFusionNodeInputDesc.");
+    FFTS_LOGE("Failed to add FusionNodeInputDesc.");
     return FAILED;
   }
 
   if (graph_comm_ptr->AddFunctionNodeOutputDesc(function_op, el.output_edge_list) != SUCCESS) {
-    FFTS_LOGE("Failed to AddFusionNodeOutputDesc.");
+    FFTS_LOGE("Failed to add FusionNodeOutputDesc.");
     return FAILED;
   }
 
@@ -587,13 +587,13 @@ Status FFTSPlusGraphOptimizer::TransSingleSubGraph(ge::ComputeGraph &graph, std:
 
 Status FFTSPlusGraphOptimizer::GetSubGraphNodes(const ge::ComputeGraph &graph, SubGraphNodeMap &node_map) const {
   for (auto const &node : graph.GetDirectNode()) {
-    FFTS_CHECK(node == nullptr, FFTS_LOGE("node is nullptr."), return FAILED);
+    FFTS_CHECK(node == nullptr, FFTS_LOGE("Node is null."), return FAILED);
     auto op_desc_ptr = node->GetOpDesc();
-    FFTS_CHECK(op_desc_ptr == nullptr, FFTS_LOGE("node desc is nullptr."), return FAILED);
+    FFTS_CHECK(op_desc_ptr == nullptr, FFTS_LOGE("node description is nullptr."), return FAILED);
     uint32_t thread_scope_id = 0;
     (void)ge::AttrUtils::GetInt(op_desc_ptr, ge::ATTR_NAME_THREAD_SCOPE_ID, thread_scope_id);
     if (thread_scope_id == 0) {
-      FFTS_LOGD("Op %s is not belong to any subgraph.", node->GetName().c_str());
+      FFTS_LOGD("Op %s does not belong to any subgraph.", node->GetName().c_str());
       continue;
     }
 
@@ -611,11 +611,11 @@ Status FFTSPlusGraphOptimizer::GetSubGraphNodes(const ge::ComputeGraph &graph, S
           std::make_pair(node_list_new, node_set_new);
       node_map.insert(std::pair<uint32_t, std::pair<std::vector<ge::NodePtr>, \
           std::unordered_set<ge::NodePtr>>>(thread_scope_id, new_item));
-      FFTS_LOGD("Add %u. op %s.", thread_scope_id, node->GetName().c_str());
+      FFTS_LOGD("Add %u with operation %s.", thread_scope_id, node->GetName().c_str());
     } else {
       nodelist_it->second.first.push_back(node);
       nodelist_it->second.second.emplace(node);
-      FFTS_LOGD("Op %s push back %u.", node->GetName().c_str(), thread_scope_id);
+      FFTS_LOGD("Operation %s push back %u.", node->GetName().c_str(), thread_scope_id);
     }
   }
   return SUCCESS;
@@ -625,7 +625,7 @@ Status CheckIfUnknownSubGraph(ge::ComputeGraph& graph, bool &unknown_flag) {
   const auto sub_graph = graph.TryGetExtAttr(fe::kPartSrcGraph, ge::ComputeGraphPtr());
   FFTS_CHECK_NOTNULL(sub_graph);
   unknown_flag = ge::GraphUtils::IsUnknownShapeGraph(sub_graph);
-  FFTS_LOGD("Graph[%s]'s owner subgraph[%s]'s unknown flag is[%d].", graph.GetName().c_str(),
+  FFTS_LOGD("Graph [%s]'s owner subgraph [%s] has an unknown flag of [%d].", graph.GetName().c_str(),
             sub_graph->GetName().c_str(), unknown_flag);
   return SUCCESS;
 }
@@ -647,7 +647,7 @@ bool IsFullStaticInDynamicGraph(bool unknown_flag, const std::vector<ge::NodePtr
 Status FFTSPlusGraphOptimizer::TransSubGraphToFunctionOp(ge::ComputeGraph& graph) {
   SubGraphNodeMap node_map;
   if (GetSubGraphNodes(graph, node_map) != SUCCESS) {
-    FFTS_LOGW("Get SubGraph Nodes failed, graph %s.", graph.GetName().c_str());
+    FFTS_LOGW("Getting SubGraph Nodes failed for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
   FFTS_LOGD("TransSubGraphToFunctionOp subgraph %s.", graph.GetName().c_str());
@@ -660,7 +660,7 @@ Status FFTSPlusGraphOptimizer::TransSubGraphToFunctionOp(ge::ComputeGraph& graph
     return FAILED;
   }
   bool unknown_flag = false;
-  FFTS_CHECK(CheckIfUnknownSubGraph(graph, unknown_flag) != SUCCESS, FFTS_LOGW("Get unknown flag failed."),
+  FFTS_CHECK(CheckIfUnknownSubGraph(graph, unknown_flag) != SUCCESS, FFTS_LOGW("Failed to get unknown flag."),
              return FAILED);
   for (auto &it : node_map) {
     sta_in_dy_flag_ = IsFullStaticInDynamicGraph(unknown_flag, it.second.first);
@@ -668,7 +668,7 @@ Status FFTSPlusGraphOptimizer::TransSubGraphToFunctionOp(ge::ComputeGraph& graph
     std::unordered_set<ge::NodePtr> &node_set = it.second.second;
     ge::NodePtr part_node = nullptr;
     if (TransSingleSubGraph(graph, node_vec, node_set, graph_comm_ptr, part_node) != SUCCESS) {
-      REPORT_FFTS_ERROR("Get SubGraph Nodes failed, graph %s.", graph.GetName().c_str());
+      REPORT_FFTS_ERROR("Getting SubGraph Nodes failed for graph %s.", graph.GetName().c_str());
       return FAILED;
     }
     (void) ge::AttrUtils::SetInt(part_node->GetOpDesc(), kPartitionScopeId, it.first);
@@ -681,7 +681,7 @@ Status FFTSPlusGraphOptimizer::MakeupSingleopsToFunctionOp(ge::ComputeGraph& gra
   std::string policy;
   (void)ge::GetContext().GetOption(ge::MEMORY_OPTIMIZATION_POLICY, policy);
   if (policy == kMemoryPriority) {
-    FFTS_LOGD("The current mode is %s, you don't need to make up single ops to function op in graph[%s].",
+    FFTS_LOGD("The current mode is %s; you don't need to create individual operations to perform the function operation in graph [%s].",
               policy.c_str(), graph.GetName().c_str());
     return SUCCESS;
   }
@@ -690,7 +690,7 @@ Status FFTSPlusGraphOptimizer::MakeupSingleopsToFunctionOp(ge::ComputeGraph& gra
   bool unknown_flag = true;
   (void)CheckIfUnknownSubGraph(graph, unknown_flag);
   if (unknown_flag) {
-    FFTS_LOGD("MakeupSingleopsToFunctionOp %s is unknown graph", graph.GetName().c_str());
+    FFTS_LOGD("Unknown graph for MakeupSingleopsToFunctionOp: %s", graph.GetName().c_str());
     return SUCCESS;
   }
   ge::ComputeGraphPtr graph_ptr;
@@ -700,7 +700,7 @@ Status FFTSPlusGraphOptimizer::MakeupSingleopsToFunctionOp(ge::ComputeGraph& gra
     return FAILED;
   }
   if (TransSubGraphToFunctionOp(graph) != SUCCESS) {
-    FFTS_LOGW("TransSubGraphToFunctionOp failed, graph %s.", graph.GetName().c_str());
+    FFTS_LOGW("TransSubGraphToFunctionOp failed for graph %s.", graph.GetName().c_str());
     return FAILED;
   }
   FFTS_LOGD("MakeupSingleopsToFunctionOp subgraph %s success.", graph.GetName().c_str());
@@ -716,7 +716,7 @@ Status FFTSPlusGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph &graph)
     if (subgraph != nullptr) {
       if (JudgeSubGraphFftsMode(*(subgraph.get()))) {
         ffts_manual_subgraph_flag = true;
-        FFTS_LOGD("find ffts manual sub graph:%s", subgraph->GetName().c_str());
+        FFTS_LOGD("find ffts manual subgraph: %s", subgraph->GetName().c_str());
         break;
       }
     }
@@ -741,7 +741,7 @@ Status FFTSPlusGraphOptimizer::OptimizeGraphBeforeBuild(ge::ComputeGraph &graph)
     FFTS_CHECK_NOTNULL(node);
     auto op_desc_ptr = node->GetOpDesc();
     if (!ge::AttrUtils::SetBool(op_desc_ptr, kNoMemReuse, true)) {
-      FFTS_LOGE("Set not mem reuse attr of node %s failed.", op_desc_ptr->GetName().c_str());
+      FFTS_LOGE("Setting non-memory reuse attribute of node %s failed.", op_desc_ptr->GetName().c_str());
       return FAILED;
     }
     if (!ge::AttrUtils::SetBool(op_desc_ptr, kNoStreamSplit, true)) {
@@ -771,7 +771,7 @@ Status FFTSPlusGraphOptimizer::InitLibPath() {
     lib_path_ = RealPath(so_path);
     int32_t pos = lib_path_.rfind('/');
     if (pos < 0) {
-      REPORT_FFTS_ERROR("[GraphOpt][Init][InitLibPath] The path of current so file does not contain /.");
+      REPORT_FFTS_ERROR("[GraphOpt][Init][InitLibPath] The path of the current .so file does not contain '/'.");
       return FAILED;
     }
 
@@ -782,7 +782,7 @@ Status FFTSPlusGraphOptimizer::InitLibPath() {
 }
 
 bool FFTSPlusGraphOptimizer::JudgeSubGraphFftsMode(ge::ComputeGraph &graph) const {
-  FFTS_LOGD("JudgeSubGraphFftsMode graph:%s.", graph.GetName().c_str());
+  FFTS_LOGD("JudgeSubGraphFftsMode graph: %s.", graph.GetName().c_str());
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   for (auto &node : graph.GetDirectNode()) {
     if (node == nullptr) {
@@ -797,7 +797,7 @@ bool FFTSPlusGraphOptimizer::JudgeSubGraphFftsMode(ge::ComputeGraph &graph) cons
     bool ffts_flag = false;
     if ((ge::AttrUtils::GetBool(opdesc, ffts::kTypeFFTSPlus, ffts_flag)) &&
         (ge::AttrUtils::GetInt(opdesc, ffts::kThreadMode, thread_mode))) {
-      FFTS_LOGD("Node:%s, ffts_flag:%d thread_mode:%u.", node->GetName().c_str(), ffts_flag, thread_mode);
+      FFTS_LOGD("Node: %s, ffts_flag: %d, thread_mode: %u.", node->GetName().c_str(), ffts_flag, thread_mode);
       if (ffts_flag && thread_mode == 0U) {
         return true;
       }

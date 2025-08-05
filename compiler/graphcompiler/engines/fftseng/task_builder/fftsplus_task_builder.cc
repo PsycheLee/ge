@@ -24,7 +24,7 @@ namespace {
 void FillComCtxForNode(const ge::NodePtr &up_node, uint32_t recurise_cnt,
                        FftsPlusComCtx_t &sub_ffts_plus_context_elem) {
   if (recurise_cnt == 0) {
-    FFTS_LOGI("Recurise cnt reduce to 0, not continue to process.");
+    FFTS_LOGI("Recursion count reduced to 0, will not continue processing.");
     return;
   }
   ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
@@ -36,7 +36,7 @@ void FillComCtxForNode(const ge::NodePtr &up_node, uint32_t recurise_cnt,
     FFTS_LOGD("Node name:%s, type:%s, has_ctx_id:%d.", up_op_desc->GetName().c_str(), up_op_desc->GetType().c_str(),
               has_ctx_id);
     for (const auto &peer_node : up_node->GetOutAllNodes()) {
-      FFTS_CHECK(peer_node == nullptr, FFTS_LOGW("peer_node is nullptr"), return);
+      FFTS_CHECK(peer_node == nullptr, FFTS_LOGW("The peer_node is nullptr."), return);
       FFTS_LOGD("Node name:%s, type:%s, out node name:%s, type:%s.", up_op_desc->GetName().c_str(),
                 up_op_desc->GetType().c_str(), peer_node->GetName().c_str(), peer_node->GetType().c_str());
       FillComCtxForNode(peer_node, recurise_cnt - 1, sub_ffts_plus_context_elem);
@@ -49,11 +49,11 @@ void FillComCtxForNode(const ge::NodePtr &up_node, uint32_t recurise_cnt,
   }
   uint32_t context_id = 0;
   if (ge::AttrUtils::GetInt(up_op_desc, kContextId, context_id)) {
-    FFTS_LOGD("Out node name:%s, node type:%s, add succlist context_id:%u.", up_op_desc->GetName().c_str(),
+    FFTS_LOGD("Out node name: %s, node type: %s, added succlist with context_id: %u.", up_op_desc->GetName().c_str(),
               up_op_desc->GetType().c_str(), context_id);
     sub_ffts_plus_context_elem.succ_list.emplace_back(context_id);
   } else {
-    FFTS_LOGI("Out node name:%s, node type:%s get context id unsuccess.", up_op_desc->GetName().c_str(),
+    FFTS_LOGI("Out node name: %s, node type: %s. get context id unsuccessful.", up_op_desc->GetName().c_str(),
               up_op_desc->GetType().c_str());
   }
 
@@ -71,16 +71,16 @@ Status FFTSPlusTaskBuilder::GetFirstAvailableLabel(domi::FftsPlusTaskDef *ffts_p
                                                    uint32_t &recursion_count) {
   recursion_count++;
   if (recursion_count > kGetFirstAvailableLabel) {
-    FFTS_LOGE("The count of GetFirstAvailableLabel recursion has reached %d, now stop recursion.", recursion_count);
+    FFTS_LOGE("The count of GetFirstAvailableLabel recursions has reached %d; now stopping recursion.", recursion_count);
     return FAILED;
   }
   FFTS_LOGD("pred_label_ctx successor_num is %u", pred_label_ctx->successor_num());
   if (pred_label_ctx->successor_num() == RT_CTX_SUCCESSOR_NUM) {
     uint32_t last_succ_id = pred_label_ctx->successor_list(RT_CTX_SUCCESSOR_NUM - 1);
-    FFTS_LOGD("The pred label ctx is full, it's last successor id is %u.", last_succ_id);
+    FFTS_LOGD("The pred label context is full; its last successor ID is %u.", last_succ_id);
     uint32_t ctx_size = ffts_plus_task_def->ffts_plus_ctx_size();
     if (last_succ_id >= ctx_size) {
-      REPORT_FFTS_ERROR("[FFTSPlusTaskBuilder][GetFirstLabel] last_succ_id %u, ctx_size:%u", last_succ_id, ctx_size);
+      REPORT_FFTS_ERROR("[FFTSPlusTaskBuilder][GetFirstLabel] last_succ_id: %u, ctx_size: %u", last_succ_id, ctx_size);
       return FAILED;
     }
     domi::FftsPlusCtxDef* last_succ_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(last_succ_id));
@@ -89,7 +89,7 @@ Status FFTSPlusTaskBuilder::GetFirstAvailableLabel(domi::FftsPlusTaskDef *ffts_p
       GetFirstAvailableLabel(ffts_plus_task_def, last_succ_ctx->mutable_label_ctx(),
                              avl_label_context, recursion_count);
     } else {
-      FFTS_LOGD("The last successor is a not label, stop searching and generate a new label.");
+      FFTS_LOGD("The last successor is unlabeled; stop the search and generate a new label.");
       Status ret = GenerateNewLabelCtx(ffts_plus_task_def, last_succ_id, pred_label_ctx, avl_label_context);
       if (ret != SUCCESS) {
         return ret;
@@ -152,7 +152,7 @@ Status FFTSPlusTaskBuilder::UpdatePreCnt(uint32_t curr_id, domi::FftsPlusTaskDef
       ret = UpdateDataPredCnt(ffts_plus_ctx->mutable_data_ctx(), gradient);
       break;
     default:
-      FFTS_LOGW("Type %u does not support to update pred cnt.", type);
+      FFTS_LOGW("Type %u does not support updating pred cnt.", type);
   }
   return ret;
 }
@@ -204,7 +204,7 @@ uint32_t FFTSPlusTaskBuilder::GetPreCnt(uint32_t curr_id, domi::FftsPlusTaskDef 
       pred_cnt = GetDataPredCnt(ffts_plus_ctx->mutable_data_ctx());
       break;
     default:
-      FFTS_LOGW("type %u does not support get pred cnt.", type);
+      FFTS_LOGW("Type %u does not support get pred cnt.", type);
   }
   return pred_cnt;
 }
@@ -215,7 +215,7 @@ Status FFTSPlusTaskBuilder::ReplaceSuccList(uint32_t succ_id, uint32_t new_succ_
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
   uint32_t type = ffts_plus_ctx->context_type();
   Status ret = SUCCESS;
-  FFTS_LOGD("Current type[%u], try to replace succ_id[%u] to [%u] from ctx[%u].", type, succ_id, new_succ_id, curr_id);
+  FFTS_LOGD("Current type[%u], attempting to replace succ_id[%u] with [%u] from context[%u].", type, succ_id, new_succ_id, curr_id);
   switch (type) {
     case RT_CTX_TYPE_AT_START:
       ret = ReplaceOneId(ffts_plus_task_def, succ_id, new_succ_id, ffts_plus_ctx->mutable_at_start_ctx());
@@ -254,7 +254,7 @@ Status FFTSPlusTaskBuilder::ReplaceSuccList(uint32_t succ_id, uint32_t new_succ_
       ret = ReplaceOneId(ffts_plus_task_def, succ_id, new_succ_id, ffts_plus_ctx->mutable_data_ctx());
       break;
     default:
-      FFTS_LOGW("type %u does not need to remove its successor list.", type);
+      FFTS_LOGW("Type %u does not require removal of its successor list.", type);
       return FAILED;
   }
   return ret;
@@ -265,14 +265,14 @@ Status FFTSPlusTaskBuilder::UpdateSuccList(uint32_t succ_id, uint32_t curr_id,
   domi::FftsPlusCtxDef* ffts_plus_ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(curr_id);
   FFTS_CHECK_NOTNULL(ffts_plus_ctx);
   uint32_t type = ffts_plus_ctx->context_type();
-  FFTS_LOGD("Current type:%u want to add succ_id: %u in curr_id: %u's ctx.", type, succ_id, curr_id);
+  FFTS_LOGD("Current type: %u wants to add succ_id: %u in curr_id: %u's context.", type, succ_id, curr_id);
   switch (type) {
     case RT_CTX_TYPE_AT_START:
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_at_start_ctx(), thread_id, is_auto);
       break;
     case RT_CTX_TYPE_AICORE:
     case RT_CTX_TYPE_AIV:
-      FFTS_LOGD("Update succlist for aic/aiv context %u, succ id %u.", curr_id, succ_id);
+      FFTS_LOGD("Update succlist for aic/aiv context with ID %u, successful ID %u.", curr_id, succ_id);
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_aic_aiv_ctx(), thread_id, is_auto);
       break;
     case RT_CTX_TYPE_DSA:
@@ -281,11 +281,11 @@ Status FFTSPlusTaskBuilder::UpdateSuccList(uint32_t succ_id, uint32_t curr_id,
       break;
     case RT_CTX_TYPE_MIX_AIC:
     case RT_CTX_TYPE_MIX_AIV:
-      FFTS_LOGD("Update succlist for mix aic/aiv context %u, succ id %u.", curr_id, succ_id);
+      FFTS_LOGD("Update succlist for mix aic/aiv context with ID %u, successful item ID %u.", curr_id, succ_id);
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_mix_aic_aiv_ctx(), thread_id, is_auto);
       break;
     case RT_CTX_TYPE_AICPU:
-      FFTS_LOGD("Update succlist for aicpu context %u, succ id %u", curr_id, succ_id);
+      FFTS_LOGD("Update succlist for aicpu context %u with succ id %u", curr_id, succ_id);
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_aicpu_ctx(), thread_id, is_auto);
       break;
     case RT_CTX_TYPE_SDMA:
@@ -307,7 +307,7 @@ Status FFTSPlusTaskBuilder::UpdateSuccList(uint32_t succ_id, uint32_t curr_id,
         FFTS_CHECK_NOTNULL(cond_switch_ctx_def);
         auto succ_num = cond_switch_ctx_def->true_successor_num();
         ++succ_num;
-        FFTS_LOGD("Add one successor %u. successor num %u.", succ_id, succ_num);
+        FFTS_LOGD("Added one successor %u. Successor count is %u.", succ_id, succ_num);
         cond_switch_ctx_def->set_true_successor_num(succ_num);
         cond_switch_ctx_def->add_true_successor_list(succ_id);
         break;
@@ -319,7 +319,7 @@ Status FFTSPlusTaskBuilder::UpdateSuccList(uint32_t succ_id, uint32_t curr_id,
       AddOneId(ffts_plus_task_def, succ_id, ffts_plus_ctx->mutable_data_ctx(), thread_id, is_auto);
       break;
     default:
-      FFTS_LOGI("type %u does not need to update its successor list.", type);
+      FFTS_LOGI("type %u does not require updating its successor list.", type);
       return FAILED;
   }
   return SUCCESS;
@@ -349,7 +349,7 @@ void FFTSPlusTaskBuilder::FillSingleProducersInfo(const ge::NodePtr &pre_node, u
   FFTS_LOGD("Up node name:%s, node type:%s, recurise_cnt:%u.", pre_op_desc->GetName().c_str(),
             pre_op_desc->GetType().c_str(), recurise_cnt);
   if (recurise_cnt == 0) {
-    FFTS_LOGI("Recurise cnt reduce to 0, not continue to process.");
+    FFTS_LOGI("Recursion count reduced to 0, will not continue processing.");
     return;
   }
   if (kHCCLOpType.count(pre_op_desc->GetType()) > 0) {
@@ -359,16 +359,16 @@ void FFTSPlusTaskBuilder::FillSingleProducersInfo(const ge::NodePtr &pre_node, u
     FFTS_LOGD("FFTSPlusTaskBuilder node name:%s, node type:%s, hccl_output_degree_0_num:%d success.",
               pre_op_desc->GetName().c_str(), pre_op_desc->GetType().c_str(), hccl_output_degree_0_num);
   } else if (IsPhonyOp(pre_op_desc) || (!pre_op_desc->HasAttr(kContextId) && !pre_op_desc->HasAttr(kAutoCtxIdList))) {
-    FFTS_LOGD("Node name:%s, node type:%s, has attr kContextId:%d, has attr kAutoCtxIdList:%d.",
+    FFTS_LOGD("Node name: %s, Node type: %s, has attribute kContextId: %d, has attribute kAutoCtxIdList: %d.",
               pre_op_desc->GetName().c_str(), pre_op_desc->GetType().c_str(),
               pre_op_desc->HasAttr(kContextId), pre_op_desc->HasAttr(kAutoCtxIdList));
     for (const auto &in_node : pre_node->GetInAllNodes()) {
-      FFTS_LOGD("Node name:%s, node type:%s, in_node name:%s, node type:%s.", pre_op_desc->GetName().c_str(),
+      FFTS_LOGD("Node name: %s, node type: %s, in-node name: %s, in-node type: %s.", pre_op_desc->GetName().c_str(),
                 pre_op_desc->GetType().c_str(), in_node->GetName().c_str(), in_node->GetType().c_str());
       FillSingleProducersInfo(in_node, pred_cnt, recurise_cnt - 1);
     }
   } else if (pre_op_desc->HasAttr(kTypeFFTSPlus) || pre_op_desc->GetType() == kAtomicAddrClean) {
-    FFTS_LOGD("Not phony node name:%s, node type:%s, precnt add 1.", pre_op_desc->GetName().c_str(),
+    FFTS_LOGD("Non-phony node name: %s, node type: %s, increment precnt by 1.", pre_op_desc->GetName().c_str(),
               pre_op_desc->GetType().c_str());
     ++pred_cnt;
   }
@@ -402,7 +402,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfoForLabelX(const ge::NodePtr &node,
                                                        const std::string &node_type,
                                                        const ge::OpDescPtr &op_desc) const {
   if (node_type == "LabelSet") {
-    FFTS_LOGD("deal with Producers labelset.");
+    FFTS_LOGD("dealing with Producers' labelset");
     PrintNode(node);
     bool lastlabelset = false;
     if (ge::AttrUtils::GetBool(node->GetOpDesc(), "_labelsetleave", lastlabelset) && lastlabelset) {
@@ -422,7 +422,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfoForLabelX(const ge::NodePtr &node,
     PrintNode(node);
     return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
   } else if (node_type == "LabelSwitchByIndex") {
-    FFTS_LOGD("deal with Producers LabelSwitchByIndex.");
+    FFTS_LOGD("Dealing with Producers LabelSwitchByIndex.");
     PrintNode(node);
     return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
   } else {
@@ -434,7 +434,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfo(const ge::NodePtr &node, FftsPlusC
   auto node_type = node->GetType();
   auto op_desc = node->GetOpDesc();
   uint32_t pred_cnt = 0;
-  FFTS_LOGD("deal with FillProducersInfo.");
+  FFTS_LOGD("Dealing with FillProducersInfo.");
   PrintNode(node);
   PrintNodeAttrExtNodes(node, ATTR_NAME_PARENT_PRE_NODES);
   std::shared_ptr<std::vector<ge::NodePtr>> parent_inputnodes  = nullptr;
@@ -442,7 +442,7 @@ Status FFTSPlusTaskBuilder::FillProducersInfo(const ge::NodePtr &node, FftsPlusC
   if (parent_inputnodes != nullptr && (*parent_inputnodes).size() != 0) {
     for (const auto &up_node : (*parent_inputnodes)) {
       FillSingleProducersInfo(up_node, pred_cnt, kRecuriseCntMax);
-      FFTS_LOGD("prenodedealwith has prent inputnode cnt = %u.", pred_cnt);
+      FFTS_LOGD("prenodedealwith has prent inputnode count = %u.", pred_cnt);
     }
   }
 
@@ -450,23 +450,23 @@ Status FFTSPlusTaskBuilder::FillProducersInfo(const ge::NodePtr &node, FftsPlusC
   if (parent_inputnodes != nullptr && (*parent_inputnodes).size() != 0) {
     for (const auto &up_node : (*parent_inputnodes)) {
       FillSingleProducersInfo(up_node, pred_cnt, kRecuriseCntMax);
-      FFTS_LOGD("Add non edge pre nodes has prent inputnode cnt = %u.", pred_cnt);
+      FFTS_LOGD("Add non-edge pre nodes with parent inputnode count = %u.", pred_cnt);
     }
   }
 
   if (LABELX_NODE_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("deal with Producers LabelX.");
+    FFTS_LOGD("deal with Producers' LabelX");
     return FillProducersInfoForLabelX(node, ffts_plus_context, pred_cnt, node_type, op_desc);
   } else {
-    FFTS_LOGD("deal with Producers other.");
+    FFTS_LOGD("deal with other producers.");
     PrintNodeAttrExtNode(node, ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES);
     ge::NodePtr inner_graph_outputs_node = nullptr;
     inner_graph_outputs_node = op_desc->TryGetExtAttr(ATTR_NAME_PARENT_OUTPUTS_INPUT_NODES, inner_graph_outputs_node);
     if (inner_graph_outputs_node == nullptr) {
-      FFTS_LOGD("deal with Producers others no labelx attr.");
+      FFTS_LOGD("deal with other producers.s no labelx attr.");
       return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
     } else {
-      FFTS_LOGD("deal with Producers others has labelx attr.");
+      FFTS_LOGD("deal with other producers.s has labelx attr.");
       FillSingleProducersInfo(inner_graph_outputs_node, pred_cnt, kRecuriseCntMax);
       return FillCommonProducersInfo(node, pred_cnt, ffts_plus_context);
     }
@@ -478,14 +478,14 @@ bool FFTSPlusTaskBuilder::GetJumpLabelSetContextid(const ge::NodePtr &node,
                                                    bool &has_jumpnode) const {
   ge::NodePtr labelset = nullptr;
   ge::OpDescPtr op_desc = node->GetOpDesc();
-  FFTS_LOGD("GetJumpLabelSetContextid.");
+  FFTS_LOGD("GetJumpLabelSetContextId");
   PrintNode(node);
   PrintNodeAttrExtNode(node, ATTR_NAME_LABEL_JUMP_NODE);
   jumplabel_context_id = 0;
   labelset = op_desc->TryGetExtAttr(ATTR_NAME_LABEL_JUMP_NODE, labelset);
   if (labelset != nullptr) {
       (void)ge::AttrUtils::GetInt(labelset->GetOpDesc(), kContextId, jumplabel_context_id);
-      FFTS_LOGD("Out node name:%s, node type:%s, context_id:%u.", labelset->GetName().c_str(),
+      FFTS_LOGD("Out node name: %s, node type: %s, context_id: %u.", labelset->GetName().c_str(),
                 labelset->GetType().c_str(), jumplabel_context_id);
       has_jumpnode = true;
       (void)ge::AttrUtils::SetInt(op_desc, ATTR_NAME_LABEL_JUMP_NODE_INDEX, jumplabel_context_id);
@@ -502,7 +502,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoCommon(const ge::NodePtr &up_no
     return;
   }
   if (!up_node->GetOpDesc()->HasAttr(kTypeFFTSPlus)) {
-    FFTS_LOGD("Node name:%s has not _ffts_plus attr.", up_op_desc->GetName().c_str());
+    FFTS_LOGD("Node name: %s does not have the _ffts_plus attribute.", up_op_desc->GetName().c_str());
     return;
   }
 
@@ -528,14 +528,14 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelX(const ge::NodePtr &no
 void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSet(const ge::NodePtr &node,
                                                              FftsPlusComCtx_t &sub_ffts_plus_context_elem) const {
   ge::OpDescPtr op_desc = node->GetOpDesc();
-  FFTS_LOGD("deal with customers LabelSet.");
+  FFTS_LOGD("handle customer LabelSet");
   PrintNode(node);
   PrintNodeAttrExtNodes(node, ATTR_NAME_LASTLABELSET_OUT_NODES);
   std::shared_ptr<std::vector<ge::NodePtr>> label_outgraph_out_nodes = nullptr;
   label_outgraph_out_nodes = op_desc->TryGetExtAttr(ATTR_NAME_LASTLABELSET_OUT_NODES, label_outgraph_out_nodes);
   if (label_outgraph_out_nodes != nullptr && (*label_outgraph_out_nodes).size() != 0) {
     for (const auto &up_node : (*label_outgraph_out_nodes)) {
-      FFTS_CHECK(up_node == nullptr, FFTS_LOGW("up_node is nullptr."), return);
+      FFTS_CHECK(up_node == nullptr, FFTS_LOGW("The up_node is nullptr."), return);
       ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
       FFTS_LOGD("label_outgraph_out_nodes.");
       PrintNode(node);
@@ -543,7 +543,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSet(const ge::NodePtr &
     }
   }
   for (const auto &up_node : node->GetOutAllNodes()) {
-    FFTS_LOGD("Out node name:%s, node type:%s.", up_node->GetName().c_str(),
+    FFTS_LOGD("Out node name: %s, node type: %s.", up_node->GetName().c_str(),
               up_node->GetType().c_str());
     ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
     FillManualCustomersInfoCommon(up_node, up_op_desc, sub_ffts_plus_context_elem);
@@ -554,7 +554,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSet(const ge::NodePtr &
 void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSwitch(const ge::NodePtr &node,
                                                                 FftsPlusComCtx_t &sub_ffts_plus_context_elem) const {
   ge::OpDescPtr op_desc = node->GetOpDesc();
-  FFTS_LOGD("deal with customers LabelSwitchByIndex.");
+  FFTS_LOGD("Dealing with customer LabelSwitchByIndex.");
   PrintNode(node);
   PrintNodeAttrExtNodes(node, ATTR_NAME_LABEL_JUMP_NODES);
   std::shared_ptr<std::vector<ge::NodePtr>> labelsets_nodes  = nullptr;
@@ -563,16 +563,16 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelSwitch(const ge::NodePt
     for (const auto &up_node : (*labelsets_nodes)) {
       uint32_t success_list_contextid = 0;
       (void)ge::AttrUtils::GetInt(up_node->GetOpDesc(), kContextId, success_list_contextid);
-      FFTS_LOGD("Out node name:%s, node type:%s, context_id:%u.", up_node->GetName().c_str(),
+      FFTS_LOGD("Out node name: %s, node type: %s, context_id: %u.", up_node->GetName().c_str(),
                 up_node->GetType().c_str(), success_list_contextid);
       FFTS_LOGD("List jumplabel_context_id = %u.", success_list_contextid);
       sub_ffts_plus_context_elem.succ_list.emplace_back(success_list_contextid);
     }
   }
-  FFTS_LOGD("deal with customers LabelSwitchByIndex successlist size = %zu.",
+  FFTS_LOGD("Dealing with customer LabelSwitchByIndex. successlist size = %zu.",
             sub_ffts_plus_context_elem.succ_list.size());
   for (auto iter : sub_ffts_plus_context_elem.succ_list) {
-    FFTS_LOGD("deal with customers LabelSwitchByIndex contextid = %u.", iter);
+    FFTS_LOGD("Dealing with customer LabelSwitchByIndex. contextid = %u.", iter);
   }
 }
 
@@ -581,7 +581,7 @@ void FFTSPlusTaskBuilder::FillManualCustomersInfoForLabelGoto(const ge::NodePtr 
                                                               uint32_t &jumplabel_context_id) const {
   ge::OpDescPtr op_desc = node->GetOpDesc();
   bool has_jumpnode = false;
-  FFTS_LOGD("deal with customers LabelGoto.");
+  FFTS_LOGD("Dealing with customers LabelGoto.");
   if (GetJumpLabelSetContextid(node, jumplabel_context_id, has_jumpnode)) {
     FFTS_LOGD("jumplabel_context_id = %u.", jumplabel_context_id);
     sub_ffts_plus_context_elem.succ_list.emplace_back(jumplabel_context_id);
@@ -612,7 +612,7 @@ Status FFTSPlusTaskBuilder::FillManualCustomersInfo(const ge::NodePtr &node,
       FFTS_CHECK_NOTNULL(succ_node);
       auto succ_node_desc = succ_node->GetOpDesc();
       if (!ge::AttrUtils::GetInt(succ_node_desc, kContextId, context_id)) {
-        REPORT_FFTS_ERROR("[FFTSPLUS][TASKBUILDER][node %s, type %s] has no context_id.",
+        REPORT_FFTS_ERROR("[FFTSPLUS][TASKBUILDER][node %s, type %s] does not have a context_id.",
                           succ_node->GetName().c_str(), succ_node->GetType().c_str());
         return FAILED;
       }
@@ -621,14 +621,14 @@ Status FFTSPlusTaskBuilder::FillManualCustomersInfo(const ge::NodePtr &node,
   }
   auto node_type = node->GetType();
   if (LABELX_NODE_TYPE.count(node_type) != 0) {
-    FFTS_LOGD("LABELX_NODE_TYPE manualinfo.");
+    FFTS_LOGD("LABELX_NODE_TYPE: manualinfo.");
     FillManualCustomersInfoForLabelX(node, sub_ffts_plus_context_elem, jumplabel_context_id);
     return SUCCESS;
   } else {
-    FFTS_LOGD("other manualinfo.");
+    FFTS_LOGD("other manual information.");
     for (const auto &up_node : node->GetOutAllNodes()) {
       FFTS_CHECK_NOTNULL(up_node);
-      FFTS_LOGD("Out node name:%s, node type:%s.", up_node->GetName().c_str(),
+      FFTS_LOGD("Out node name: %s, node type: %s.", up_node->GetName().c_str(),
                 up_node->GetType().c_str());
       ge::OpDescPtr up_op_desc = up_node->GetOpDesc();
       FillManualCustomersInfoCommon(up_node, up_op_desc, sub_ffts_plus_context_elem);
@@ -654,7 +654,7 @@ Status FFTSPlusTaskBuilder::FillCustomersInfo(const ge::NodePtr &node, FftsPlusC
       return FAILED;
     }
     sub_ffts_plus_context_elem.successorNum = sub_ffts_plus_context_elem.succ_list.size();
-    FFTS_LOGD("[TaskBuilder][Fftsplus][CommonTask] node name:%s, node type:%s, successorNum: %u.",
+    FFTS_LOGD("[TaskBuilder][Fftsplus][CommonTask] Node name: %s, Node type: %s, Successor Num: %u.",
               node->GetName().c_str(), node->GetType().c_str(), sub_ffts_plus_context_elem.successorNum);
     sub_ffts_plus_context.push_back(sub_ffts_plus_context_elem);
   } else {
