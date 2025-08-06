@@ -2,6 +2,7 @@
 
 #include <sstream>
 #include <functional>
+#include <stack>
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "common_utils.h"
@@ -1737,6 +1738,10 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
   return ge::SUCCESS;
 }
 
+Status ApiCall::GenerateFuncDefinition(const Tiler &tiler, stringstream &ss) const {
+  return ge::SUCCESS;
+}
+
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe &, const std::vector<ascir::AxisId> &,
@@ -3309,9 +3314,39 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
 
+Status Kernel::GenerateSubGraphFuncDef(const Loop *root_loop, std::stringstream &ss) const {
+  // 用栈存储待处理的Loop节点，模拟递归调用栈
+  GE_ASSERT_NOTNULL(root_loop);
+  std::stack<const Loop *> loop_stack;
+  loop_stack.push(root_loop);
+
+  // 循环处理栈中所有节点，直到栈为空
+  while (!loop_stack.empty()) {
+    // 弹出栈顶节点（当前要处理的节点）
+    const Loop *current_loop = loop_stack.top();
+    loop_stack.pop();
+
+    // 遍历当前节点的所有body
+    for (auto &body : current_loop->bodys) {
+      if (body.type == LoopType::LOOP) {
+        GE_ASSERT_NOTNULL(body.loop);
+        loop_stack.push(body.loop);
+      } else if (body.type == LoopType::CALL) {
+        GE_ASSERT_NOTNULL(body.call);
+        GE_ASSERT_SUCCESS(body.call->GenerateFuncDefinition(tiler, ss), "gen func definiton failed, api_name:%s",
+                          body.call->api_name_.c_str());
+      }
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
 Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result,
                         const ascir::ImplGraph &graph) {
   stringstream ss;
+
+  GE_ASSERT_SUCCESS(GenerateSubGraphFuncDef(&(this->root_loop), ss));
 
   ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) << " {" << std::endl;
 

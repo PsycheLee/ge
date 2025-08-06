@@ -18,7 +18,7 @@ class VfCall : public ApiCall {
   ~VfCall() final = default;
 
   // 生成vf func的定义
-  Status GenerateVfDefinition() const {
+  Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const {
     // todo:待实现
     return ge::SUCCESS;
   };

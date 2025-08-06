@@ -1107,6 +1107,7 @@ TEST(CodegenKernel, Stage_AddCall_WillAddCall) {
 
 class MockApiCall : public virtual codegen::ApiCall {
  public:
+  MockApiCall(const std::string &api_name) : codegen::ApiCall(api_name) {}
   MockApiCall(const ge::AscNodePtr &node, const std::string &api_name) :
     codegen::ApiCall(api_name) {Init(node);}
 
@@ -1114,6 +1115,12 @@ class MockApiCall : public virtual codegen::ApiCall {
     result = this->type + "();\n";
     return 0;
   }
+
+  virtual Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const {
+    ss << "func_test_Definition:" << api_name_ << std::endl;
+    return ge::SUCCESS;
+  };
+
 };
 
 class CodegenKernel_CallSync : public ::testing::Test {
@@ -5417,4 +5424,28 @@ TEST(CodegenKernel, Kernel_DynamicInputDtypeCheck) {
   codegen::Kernel kernel(graph.GetName());
   auto ret = kernel.IsDataTypeSupported(graph);
   EXPECT_EQ(ret, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, Kernel_GenerateSubGraphFuncDefTest) {
+  codegen::Kernel kernel("test_kernel");
+  auto call1 = new MockApiCall("call1");
+  auto call2 = new MockApiCall("call2");
+  auto call3 = new MockApiCall("call3");
+  auto call4 = new MockApiCall("call4");
+
+  auto loop1 = new codegen::Loop(1);
+  loop1->AddCall(call3);
+  loop1->AddCall(call4);
+  kernel.root_loop.AddCall(call1);
+  kernel.root_loop.AddCall(call2);
+  kernel.root_loop.AddLoop(loop1);
+
+  std::stringstream ss;
+  auto ret = kernel.GenerateSubGraphFuncDef(&(kernel.root_loop), ss);
+  EXPECT_EQ(ret, ge::SUCCESS);
+
+  EXPECT_EQ(ss.str(), std::string{"func_test_Definition:call1\n"
+                                  "func_test_Definition:call2\n"
+                                  "func_test_Definition:call3\n"
+                                  "func_test_Definition:call4\n"});
 }

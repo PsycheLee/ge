@@ -357,6 +357,7 @@ class ApiCall {
   virtual Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                             const std::vector<std::reference_wrapper<const Tensor>> &outputs,
                             std::string &result) const;
+  virtual Status GenerateFuncDefinition(const Tiler &tiler, std::stringstream &ss) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                      const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -495,7 +496,9 @@ class Kernel {
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream& ss,
                               std::unordered_set<const std::string*>& kernel_file_ptr);
   Status IsDataTypeSupported(const ascir::ImplGraph &graph) const;
- private:
+  Status GenerateSubGraphFuncDef(const Loop *loop, std::stringstream &ss) const;
+
+  private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
