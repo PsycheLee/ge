@@ -3731,49 +3731,42 @@ Status Kernel::GenerateKernelByNode(const ascir::ImplGraph &graph, stringstream 
     #include "transpose_str.h"
   };
 
-  std::unordered_map<std::string, std::vector<std::reference_wrapper<const std::string>>> call2file{
-      {BitwiseAnd::Type, {kAscendcBitwise_andStr}},
-      {Broadcast::Type, {kAscendcDuplicateStr, kAscendcBroadcastStr}},
-      {Cast::Type, {kAscendcCastStr}},
-      {ClipByValue::Type, {kAscendcClipbyvalueStr}},
-      {Ge::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {Eq::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {Ne::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {Gt::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {Le::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {Lt::Type, {kAscendcCompareStr, kAscendcCompareV2Str}},
-      {RemovePad::Type, {kAscendcRemovePadStr}},
-      {Concat::Type, {kAscendcConcatStr}},
-      {Load::Type, {kAscendcDatacopyStr}},
-      {Store::Type, {kAscendcDatacopyStr}},
-      {IsFinite::Type, {kAscendcIsfiniteStr}},
-      {Isnan::Type, {kAscendcIsnanStr}},
-      {LogicalNot::Type, {kAscendcLogical_notStr}},
-      {LogicalOr::Type, {kAscendcLogicalStr}},
-      {LogicalAnd::Type, {kAscendcLogicalStr}},
-      {Pow::Type, {kAscendcPowStr}},
-      {Reciprocal::Type, {kAscendcReciprocalStr}},
-      {Max::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Sum::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Min::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Mean::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Prod::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Any::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {All::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
-      {Rsqrt::Type, {kAscendcRsqrtStr}},
-      {Div::Type, {kAscendcScalar_divStr}},
-      {TrueDiv::Type, {kAscendcScalar_divStr}},
-      {Sub::Type, {kAscendcSubsStr}},
-      {Sigmoid::Type, {kAscendcSigmoidStr}},
-      {Sign::Type, {kAscendcCastStr, kAscendcSignStr}},
-      {Gather::Type, {kAscendcGatherStr}},
-      {Transpose::Type, {kAscendcTranposeBaseTypeStr, kAscendcTranposeStr}},
-      {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
-      {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
-      {FloorDiv::Type, {kAscendcFloorDivStr}}};
+  std::unordered_map<std::string, std::reference_wrapper<const std::string>> call2file{
+      {"bitwise_and.h", kAscendcBitwise_andStr},
+      {"duplicate.h", kAscendcDuplicateStr},
+      {"broadcast.h", kAscendcBroadcastStr},
+      {"cast.h", kAscendcCastStr},
+      {"clipbyvalue.h", kAscendcClipbyvalueStr},
+      {"compare.h", kAscendcCompareStr},
+      {"compare_v2.h", kAscendcCompareV2Str},
+      {"concat.h", kAscendcConcatStr},
+      {"datacopy.h", kAscendcDatacopyStr},
+      {"isfinite.h", kAscendcIsfiniteStr},
+      {"isnan.h", kAscendcIsnanStr},
+      {"logical_not.h", kAscendcLogical_notStr},
+      {"logical.h", kAscendcLogicalStr},
+      {"pow.h", kAscendcPowStr},
+      {"reciprocal.h", kAscendcReciprocalStr},
+      {"reduce_init.h", kAscendcReduce_initStr},
+      {"removepad.h", kAscendcRemovePadStr},
+      {"reduce_prod.h", kAscendcReduce_prodStr},
+      {"reduce.h", kAscendcReduceStr},
+      {"rsqrt.h", kAscendcRsqrtStr},
+      {"scalar_div.h", kAscendcScalar_divStr},
+      {"floor_div.h", kAscendcFloorDivStr},
+      {"sigmoid.h", kAscendcSigmoidStr},
+      {"sign.h", kAscendcSignStr},
+      {"where.h", kAscendcWhereStr},
+      {"gather.h", kAscendcGatherStr},
+      {"subs.h", kAscendcSubsStr},
+      {"transpose_base_type.h", kAscendcTranposeBaseTypeStr},
+      {"transpose.h", kAscendcTranposeStr}};
   for (const auto &node : graph.GetAllNodes()) {
-    if (call2file.find(node->GetType()) != call2file.end()) {
-      for (const auto &file : call2file.at(node->GetType())) {
+    auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+    GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
+    for (auto header_str : impl->LoadApiHeaderFiles()) {
+      if (call2file.find(header_str) != call2file.end()) {
+        auto &file = call2file.at(header_str);
         if (kernel_file_ptr.find(&(file.get())) == kernel_file_ptr.end()) {
           kernel_file_ptr.insert(&(file.get()));
           ss << file.get();

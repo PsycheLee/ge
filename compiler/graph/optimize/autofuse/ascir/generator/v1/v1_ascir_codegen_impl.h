@@ -82,6 +82,9 @@ class LoadAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Load";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"datacopy.h"};
+  }
 };
 
 class BroadcastAscIrCodegenImpl : public AscIrCodegen {
@@ -95,6 +98,9 @@ class BroadcastAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Broadcast";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"duplicate.h", "broadcast.h"};
   }
 };
 
@@ -119,6 +125,9 @@ class CastAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Cast";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"cast.h"};
   }
 };
 
@@ -149,6 +158,9 @@ class RemovePadAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "RemovePad";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"removepad.h"};
   }
 };
 
@@ -194,6 +206,9 @@ class RsqrtAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "RsqrtExtend";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"rsqrt.h"};
+  }
 };
 
 class NegAscIrCodegenImpl : public AscIrCodegen {
@@ -228,6 +243,9 @@ class ReciprocalAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "ReciprocalExtend";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reciprocal.h"};
+  }
 };
 
 class SignAscIrCodegenImpl : public AscIrCodegen {
@@ -241,6 +259,9 @@ class SignAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "SignExtend";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"cast.h", "sign.h"};
   }
 };
 
@@ -256,6 +277,9 @@ class IsnanAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "IsnanExtend";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"isnan.h"};
+  }
 };
 
 class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
@@ -269,6 +293,9 @@ class IsFiniteAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "IsFiniteExtend";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"isfinite.h"};
   }
 };
 
@@ -284,6 +311,9 @@ class LogicalNotAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "LogicalNot";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"logical_not.h"};
+  }
 };
 
 class MaxAscIrCodegenImpl : public AscIrCodegen {
@@ -297,6 +327,9 @@ class MaxAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Max";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
   }
 };
 
@@ -312,6 +345,9 @@ class SumAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Sum";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
+  }
 };
 
 class MinAscIrCodegenImpl : public AscIrCodegen {
@@ -325,6 +361,9 @@ class MinAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Min";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
   }
 };
 
@@ -340,6 +379,9 @@ class MeanAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Mean";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
+  }
 };
 
 class ProdAscIrCodegenImpl : public AscIrCodegen {
@@ -353,6 +395,9 @@ class ProdAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Prod";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
   }
 };
 
@@ -368,6 +413,9 @@ class AnyAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Any";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
+  }
 };
 
 class AllAscIrCodegenImpl : public AscIrCodegen {
@@ -381,6 +429,9 @@ class AllAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "All";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"reduce_init.h", "reduce.h"};
   }
 };
 
@@ -396,6 +447,9 @@ class GeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "GE";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
+  }
 };
 
 class EqAscIrCodegenImpl : public AscIrCodegen {
@@ -409,6 +463,9 @@ class EqAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "EQ";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
   }
 };
 
@@ -424,6 +481,9 @@ class NeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "NE";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
+  }
 };
 
 class GtAscIrCodegenImpl : public AscIrCodegen {
@@ -437,6 +497,9 @@ class GtAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "GT";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
   }
 };
 
@@ -453,6 +516,9 @@ class LeAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "LE";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
+  }
 };
 
 class LtAscIrCodegenImpl : public AscIrCodegen {
@@ -467,6 +533,9 @@ class LtAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "LT";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"compare.h", "compare_v2.h"};
+  }
 };
 
 class SigmoidAscIrCodegenImpl : public AscIrCodegen {
@@ -480,6 +549,9 @@ class SigmoidAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "SigmoidExtend";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"sigmoid.h"};
   }
 };
 
@@ -506,6 +578,9 @@ class DivAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Div";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"scalar_div.h"};
+  }
 };
 
 class SubAscIrCodegenImpl : public AscIrCodegen {
@@ -519,6 +594,9 @@ class SubAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Sub";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"subs.h"};
   }
 };
 
@@ -553,6 +631,9 @@ class TrueDivAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Div";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"scalar_div.h"};
   }
 };
 
@@ -589,6 +670,9 @@ class WhereAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Where";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"duplicate.h", "where.h"};
+  }
 };
 
 class SelectAscIrCodegenImpl : public AscIrCodegen {
@@ -602,6 +686,9 @@ class SelectAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Select";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"duplicate.h", "where.h"};
   }
 };
 /*********************************************************************************/
@@ -627,6 +714,9 @@ class ClipByValueAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "ClipByValue";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"clipbyvalue.h"};
+  }
 };
 /*********************************************************************************/
 class StoreAscIrCodegenImpl : public AscIrCodegen {
@@ -636,6 +726,9 @@ class StoreAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Store";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"datacopy.h"};
   }
 };
 /*********************************************************************************/
@@ -651,6 +744,9 @@ class ConcatAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "Concat";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"concat.h"};
+  }
 };
 /*********************************************************************************/
 class GatherAscIrCodegenImpl : public AscIrCodegen {
@@ -665,6 +761,9 @@ class GatherAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "GatherExtend";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"gather.h"};
+  }
 };
 /*********************************************************************************/
 class TransposeAscIrCodegenImpl : public AscIrCodegen {
@@ -678,6 +777,9 @@ class TransposeAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Transpose";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"transpose_base_type.h", "transpose.h"};
   }
 };
 /*********************************************************************************/
@@ -736,6 +838,9 @@ class LogicalOrAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "LogicalOr";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"logical.h"};
+  }
 };
 
 class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
@@ -749,6 +854,9 @@ class LogicalAndAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "LogicalAnd";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"logical.h"};
   }
 };
 
@@ -764,6 +872,9 @@ class BitwiseAndAscIrCodegenImpl : public AscIrCodegen {
   virtual std::string GetApiName() const {
     return "BitwiseAndExtend";
   }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"bitwise_and.h"};
+  }
 };
 
 class FloorDivAscIrCodegenImpl : public AscIrCodegen {
@@ -777,6 +888,9 @@ class FloorDivAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "FloorDivExtend";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"floor_div.h"};
   }
 };
 /*********************************************************************************/
@@ -792,6 +906,9 @@ class PowAscIrCodegenImpl : public AscIrCodegen {
   }
   virtual std::string GetApiName() const {
     return "Pow";
+  }
+  virtual std::vector<std::string> LoadApiHeaderFiles() const {
+    return {"pow.h"};
   }
 };
 
