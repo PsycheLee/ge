@@ -19,16 +19,6 @@ function get_deploy_res_path() {
     if [[ -f ${resource_file} ]]; then
       deploy_res_path=$(grep -Po 'deploy_res_path[" :]+\K[^"]+' ${resource_file} | head -n 1)
     fi
-  else
-    if [[ -n "$HELPER_RES_FILE_PATH" ]]; then
-      resource_file=${HELPER_RES_FILE_PATH}/resource.json
-    else
-      resource_file=${current_path}/../conf/resource.json
-    fi
-
-    if [[ -f ${resource_file} ]]; then
-      deploy_res_path=$(grep -Po 'deployResPath[" :]+\K[^"]+' ${resource_file})
-    fi
   fi
 
   if [[ -z ${deploy_res_path} ]]; then

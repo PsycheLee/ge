@@ -556,18 +556,11 @@ add_custom_target(
         DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
 )
 
-if (${PRODUCT_SIDE} STREQUAL host)
 add_custom_command(
         OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
         COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/monitor_cpu.sh ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
 )
-else()
-add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
-        COMMAND cp ${CMAKE_CURRENT_SOURCE_DIR}/monitor_npu.sh ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh
-)
-endif()
 
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/monitor.sh OPTIONAL
         DESTINATION ${INSTALL_RUNTIME_DIR}
-        )
+)
