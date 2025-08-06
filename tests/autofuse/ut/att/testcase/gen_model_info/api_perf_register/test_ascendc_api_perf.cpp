@@ -1280,6 +1280,96 @@ TEST_F(UTestAscendcApiPerf, TestMoveGmToUb) {
   EXPECT_EQ(Str(res), Str(cycles));
 }
 
+// 测试 MoveGmToUb 非连续搬运API
+TEST_F(UTestAscendcApiPerf, TestMoveGmToUbStride) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(10), CreateExpr(20)};
+  input.repeats = {CreateExpr(100), CreateExpr(400)};
+  input.strides = {CreateExpr(400), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(800), CreateExpr(1)};
+  input.input_strides = {CreateExpr(400), CreateExpr(1)};
+  input.loc = att::HardwareDef::GM;
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(10), CreateExpr(20)};
+  output.repeats = {CreateExpr(100), CreateExpr(400)};
+  output.strides = {CreateExpr(400), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(800), CreateExpr(1)};
+  output.input_strides = {CreateExpr(400), CreateExpr(1)};
+  output.loc = att::HardwareDef::UB;
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Load";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+
+  // 验证结果
+  auto pad = Mul(Mod(CreateExpr(400), att::CreateExpr(256)), att::CreateExpr(0.07));
+  auto blockdim = CreateExpr("block_dim");
+  auto T = Add(CreateExpr(9.90740013122559), Div(CreateExpr(15.8959999084473), blockdim));
+  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40 * 2), CreateExpr(1)), T), CreateExpr(27.0100002717972)), pad);
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE2];
+  auto tenary_ops = perf_res.tenary_ops;
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
+}
+
+// 测试 MoveUbToGm 非连续搬运API
+TEST_F(UTestAscendcApiPerf, TestMoveUbToGmStride) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  // 构造输入形状
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(10), CreateExpr(20)};
+  input.repeats = {CreateExpr(100), CreateExpr(400)};
+  input.strides = {CreateExpr(400), CreateExpr(1)};
+  input.gm_strides = {CreateExpr(800), CreateExpr(1)};
+  input.input_strides = {CreateExpr(400), CreateExpr(1)};
+  input.loc = att::HardwareDef::UB;
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(10), CreateExpr(20)};
+  output.repeats = {CreateExpr(100), CreateExpr(400)};
+  output.strides = {CreateExpr(400), CreateExpr(1)};
+  output.gm_strides = {CreateExpr(800), CreateExpr(1)};
+  output.input_strides = {CreateExpr(400), CreateExpr(1)};
+  output.loc = att::HardwareDef::GM;
+  output_shapes.push_back(output);
+
+  PerfOutputInfo perf_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Store";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, perf_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+
+  // 验证结果
+  auto pad = Mul(Mod(CreateExpr(400), att::CreateExpr(256)), att::CreateExpr(0.02));
+  auto blockdim = CreateExpr("block_dim");
+  auto T = Add(CreateExpr(9.96000003814697), Div(CreateExpr(3.78999996185303), blockdim));
+  auto cycles = Add(Add(Div(Mul(CreateExpr(1000 * 40 * 2), CreateExpr(1)), T), CreateExpr(12.09000008821492)), pad);
+  Expr res = perf_res.pipe_res[PipeType::AIV_MTE3];
+  auto tenary_ops = perf_res.tenary_ops;
+  EXPECT_TRUE(tenary_ops.empty());
+  EXPECT_EQ(Str(res), Str(cycles));
+}
+
 // 测试边界情况 - 空输入
 TEST_F(UTestAscendcApiPerf, TestMoveEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;

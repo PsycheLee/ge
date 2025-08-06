@@ -355,7 +355,7 @@ ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<Tensor
   auto merged_output_shapes = output_shapes[0];
   GE_ASSERT_SUCCESS(MergeTensorContinuousDims(kUnitVector, GetNodeOutTensorName(node, 0), merged_output_shapes));
   GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims, 1U));
-  GE_ASSERT_SUCCESS(GetPerf({kCast, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCast, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, CreateExpr(0)}, res));
   perf_res.pipe_res[PipeType::AIV_VEC] = outer_repeat * res;
   return ge::SUCCESS;
 }
@@ -363,6 +363,7 @@ ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<Tensor
 ge::Status GetDMAActualPerf(const NodeDetail &node_info, const Expr &repeat, const std::vector<Expr> &dims, PerfOutputInfo &perf) {
   NodeDetail cur_node = NodeDetail{node_info.name, node_info.optype, {node_info.input_dtype[0]},
                                    {node_info.output_dtype[0]}};
+  cur_node.gm_stride = node_info.gm_stride;
   GE_ASSERT_SUCCESS(SetDims(dims, cur_node));
   if (cur_node.optype == kMoveUbToGm) {
     ascendcperf::StorePerf(cur_node, perf);
@@ -421,7 +422,7 @@ ge::Status GetDmaPerf(NodeDetail &node_info, PerfOutputInfo &perf_res) {
 
 /*
 Loadapi(DataCopy from GM to UB)的性能公式：
-  1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)
+  1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
   2. 总MTE2 = 单次MTE2 * 调用次数 + H(pipe启动头开销)
   3. H = 15.8854 * blockdim + 882.0878 (datasize < 25000B)
      H = 32.7221 * blockdim + 1575.0306 (datasize >= 25000B)
@@ -443,13 +444,14 @@ ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_sh
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveGmToUb, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(SetStride(merged_output_shapes.gm_strides, merged_output_shapes.repeats, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(dma_info, perf_res));
   return ge::SUCCESS;
 }
 
 /*
 StoreApi(DataCopy from UB to GM)的性能公式：
-  1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)
+  1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
   2. 总MTE3 = 单次MTE3 * 调用次数 + H(pipe启动头开销)
   3. H = 497.36
   4. h = 12.09
@@ -468,6 +470,7 @@ ge::Status StoreApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_s
   NodeDetail dma_info =
       NodeDetail{node_name, kMoveUbToGm, {merged_output_shapes.data_type}, {merged_output_shapes.data_type}};
   GE_ASSERT_SUCCESS(SetDims(merged_output_shapes.dims, dma_info));
+  GE_ASSERT_SUCCESS(SetStride(merged_output_shapes.gm_strides, merged_output_shapes.repeats, dma_info));
   GE_ASSERT_SUCCESS(GetDmaPerf(dma_info, perf_res));
   return ge::SUCCESS;
 }

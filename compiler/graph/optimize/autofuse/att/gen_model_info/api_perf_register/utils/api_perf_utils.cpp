@@ -33,7 +33,8 @@ std::string GetDefaultDataType(const std::string dtype) {
 }
 
 ge::Status LinearFunc(const std::map<std::string, float> &param_map,
-                      const std::vector<Expr> &dims, Expr &res) {
+                      const std::vector<Expr> &dims, const Expr &stride, Expr &res) {
+  (void)stride;
   GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
   GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
   GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
@@ -43,8 +44,24 @@ ge::Status LinearFunc(const std::map<std::string, float> &param_map,
   res = k * dim_product + b;
   return ge::SUCCESS;
 }
+
+ge::Status LoadStoreStrideFunc(const std::map<std::string, float> &param_map, const std::vector<Expr> &dims,
+                               const Expr &stride, Expr &res) {
+  GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+  GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
+  Expr k = CreateExpr(param_map.at("k"));
+  Expr block_count = accumulate(dims.begin(), dims.end() - 1, CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+  Expr op1 = ge::sym::Mul(k, block_count);
+  Expr op2 = ge::sym::Mod(stride, CreateExpr(256));
+  res = ge::sym::Mul(op1, op2);
+  GELOGD("stride[%s], k[%s], block_count[%s], perf_res[%s]", Str(stride).c_str(), Str(k).c_str(),
+         Str(block_count).c_str(), Str(res).c_str());
+  return ge::SUCCESS;
+}
+
 ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
-                         const std::vector<Expr> &dims, Expr &res) {
+                         const std::vector<Expr> &dims, const Expr &stride, Expr &res) {
+  (void)stride;
   GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
   GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
   GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
@@ -69,7 +86,8 @@ ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
   return ge::SUCCESS;
 }
 ge::Status StoreFunc(const std::map<std::string, float> &param_map,
-                     const std::vector<Expr> &dims, Expr &res) {
+                     const std::vector<Expr> &dims, const Expr &stride, Expr &res) {
+  (void)stride;
   GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
   GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
   GE_ASSERT_TRUE(param_map.find("ak") != param_map.end(), "Param ak not found in param_map.");
@@ -95,6 +113,7 @@ ge::Status StoreFunc(const std::map<std::string, float> &param_map,
 const std::map<std::string, AscendCApiPerfFunc> kModelMap = {
     {"SimpleLinear", LinearFunc},
     {"LoadStoreFunc", LoadStoreFunc},
+    {"LoadStoreStrideFunc", LoadStoreStrideFunc},
     {"StoreFunc", StoreFunc},
 };
 }  // namespace
@@ -123,7 +142,30 @@ ge::Status GetPerf(const NodePerfInfo &node_perf_info, Expr &res) {
   const auto &perf_func = kModelMap.find(model_type);
   GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(),
                  optype.c_str());
-  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, res), "Get Perf Func failed!");
+  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), node_perf_info.dims, node_perf_info.gm_stride, res), "Get Perf Func failed!");
+  return ge::SUCCESS;
+}
+
+ge::Status SetStride(const std::vector<Expr> &strides, const std::vector<Expr> &repeats,
+                                NodeDetail &node_info) {
+  GELOGD("strides=[%s], repeats=[%s]", GetVecString(strides).c_str(), GetVecString(repeats).c_str());
+  size_t total_len = repeats.size();
+  if (total_len < 2U || strides.empty()) {
+    node_info.gm_stride = CreateExpr(0);
+    return ge::SUCCESS;
+  }
+
+  int32_t value = -1;
+  size_t block_count_idx = total_len - 2U;
+  if (strides[block_count_idx].GetConstValue(value)) {
+    if (value == 0 || value == 1) {
+      node_info.gm_stride = CreateExpr(0);
+      return ge::SUCCESS;
+    }
+  }
+  node_info.gm_stride = ge::sym::Sub(strides[block_count_idx], repeats[total_len - 1]);
+  GELOGD("%s(%s): strides=[%s], repeats=[%s], stride=[%s]", node_info.name.c_str(), node_info.optype.c_str(),
+         GetVecString(strides).c_str(), GetVecString(repeats).c_str(), Str(node_info.gm_stride).c_str());
   return ge::SUCCESS;
 }
 

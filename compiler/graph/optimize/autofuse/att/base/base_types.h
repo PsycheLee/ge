@@ -204,7 +204,7 @@ inline Expr CreateExpr(T value) {
 }
 
 using AscendCApiPerfFunc = ge::Status (*)(const std::map<std::string, float> &param_map,
-                                          const std::vector<Expr> &dims, Expr &res);
+                                          const std::vector<Expr> &dims, const Expr &gm_stride, Expr &res);
 }  // namespace
 
 #endif  // ATT_BASIC_BASIC_TYPE_H_

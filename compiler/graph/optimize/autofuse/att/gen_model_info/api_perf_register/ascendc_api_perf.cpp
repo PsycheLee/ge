@@ -112,13 +112,14 @@ ge::Status GetStoreCase(const NodeDetail &node_info, Expr &case1, Expr &case2, E
     case2 = blocklen - blkelem;
     case3 = blocklen - cachelen;
   }
+  GELOGD("input dtype is %s, dim_size[%zu], blocklen[%s], blkelem[%s], use_case[%d]", node_info.input_dtype[0].c_str(),
+         dim_size, blocklen.Str().get(), blkelem.Str().get(), use_case);
   return ge::SUCCESS;
 }
 
 ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &use_case) {
   auto dims = node_info.input_dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
-  GELOGD("Data type is [%s].", node_info.input_dtype[0].c_str());
   auto iter1 = kBlkEleMap.find(node_info.input_dtype[0]);
   GE_ASSERT_TRUE(iter1 != kBlkEleMap.end());
   data_size = dim_product * (kBlkSize / iter1->second);
@@ -133,20 +134,33 @@ ge::Status GetLoadCase(const NodeDetail &node_info, Expr &data_size, int32_t &us
   } else {
     use_case = kCaseDefault;
   }
+  GELOGD("Data type is [%s], dim_product[%s], data_size[%s], use_case[%d].", node_info.input_dtype[0].c_str(),
+         dim_product.Str().get(), data_size.Str().get(), use_case);
   return ge::SUCCESS;
 }
 
 ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res_normal;
+  Expr res_stride;
+  Expr res_continuous;
   Expr res_small_blk;
   Expr data_size;
   int32_t use_case;
-  GELOGD("Dma with Load, input_dtype:[%s], output_dtype:[%s], dim_info:{%s}.", node_info.input_dtype[0].c_str(),
-        node_info.output_dtype[0].c_str(), GetVecString(node_info.input_dims).c_str());
-  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_normal));
-  GE_ASSERT_SUCCESS(GetPerf(
-      {kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_small_blk));
+
+  GELOGD("Dma with Load: %s", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb, node_info.input_dtype[0], node_info.output_dtype[0],
+                            node_info.input_dims, node_info.gm_stride},
+                            res_continuous));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                            node_info.input_dims, node_info.gm_stride},
+                            res_stride));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveGmToUb + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                            node_info.input_dims, node_info.gm_stride},
+                            res_small_blk));
   GE_ASSERT_SUCCESS(GetLoadCase(node_info, data_size, use_case));
+  res_normal = res_continuous + res_stride;
+  GELOGD("continuous[%s], stride[%s], normal[%s]", res_continuous.Str().get(), res_stride.Str().get(),
+         res_normal.Str().get());
   if (use_case == kCaseOne) {
     perf.pipe_res[PipeType::AIV_MTE2] = res_normal;
   } else if (use_case == kCaseTwo) {
@@ -161,11 +175,36 @@ ge::Status LoadPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   return ge::SUCCESS;
 }
 
+ge::Status GetStorePerfes(const NodeDetail &node_info, Expr &res_normal, Expr &res_large_blk, Expr &res_middle_blk,
+                          Expr &res_small_blk) {
+  Expr res_stride;
+  Expr res_continuous;
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm, node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride},
+                            res_continuous));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "Stride", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride},
+                            res_stride));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "LargeBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride},
+                            res_large_blk));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "MiddleBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride},
+                            res_middle_blk));
+  GE_ASSERT_SUCCESS(GetPerf({kMoveUbToGm + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0],
+                             node_info.input_dims, node_info.gm_stride},
+                            res_small_blk));
+  res_normal = res_continuous + res_stride;
+  GELOGD("continuous[%s], stride[%s], normal[%s]", res_continuous.Str().get(), res_stride.Str().get(),
+         res_normal.Str().get());
+  return ge::SUCCESS;
+}
+
 /*
 StorePerf(DataCopy from UB to GM)的性能公式：
   1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)
   2. 总MTE3 = 单次MTE3 * 调用次数 + H(pipe启动头开销)
-  3. blocklen对齐32B时，mte3 = S / (9.96 + 3.79/blockdim) + 12.09
+  3. blocklen对齐32B时，mte3 = S / (9.96 + 3.79/blockdim) + 12.09，针对非连续搬运场景会增加stride建模值(k*(stride%(256)*block_count))
   4. blocklen非对齐32B时，根据对齐值和cacheline划分为三个区域分别建模
   5. blocklen<32B 且 非对齐时，mte3 = S / (9.96 + 3.79/blockdim) + 12.09
   6. 32B<blocklen<512B 且 非对齐时，mte3 = S / 2 + 1.3
@@ -181,17 +220,10 @@ ge::Status StorePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr case2;
   Expr case3;
   int32_t use_case;
-  GELOGD("Dma with store, input_dtype:[%s], output_dtype:[%s], dim_info:{%s}.", node_info.input_dtype[0].c_str(),
-          node_info.output_dtype[0].c_str(), GetVecString(node_info.input_dims).c_str());
-  GE_ASSERT_SUCCESS(
-      GetPerf({kMoveUbToGm, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_normal));
+  
+  GELOGD("Dma with store: %s", node_info.ToString().c_str());
+  GE_ASSERT_SUCCESS(GetStorePerfes(node_info, res_normal, res_large_blk, res_middle_blk, res_small_blk));
   GE_ASSERT_SUCCESS(GetStoreCase(node_info, case1, case2, case3, use_case));
-  GE_ASSERT_SUCCESS(GetPerf(
-      {kMoveUbToGm + "LargeBlk", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_large_blk));
-  GE_ASSERT_SUCCESS(GetPerf(
-      {kMoveUbToGm + "MiddleBlk", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_middle_blk));
-  GE_ASSERT_SUCCESS(GetPerf(
-      {kMoveUbToGm + "SmallBlk", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res_small_blk));
   if (use_case == kCaseOne) {
     perf.pipe_res[PipeType::AIV_MTE3] = res_normal;
   } else if (use_case == kCaseTwo) {
@@ -232,7 +264,7 @@ Absapi的性能公式：
 */
 ge::Status AbsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAbs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kAbs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -244,7 +276,7 @@ Addsapi的性能公式：
 */
 ge::Status AddsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAdds, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kAdds, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -256,7 +288,7 @@ Addapi的性能公式：
 */
 ge::Status AddPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAdd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kAdd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -268,7 +300,7 @@ Andapi的性能公式：
 */
 ge::Status AndPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kAnd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kAnd, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -281,7 +313,7 @@ BlockReduceMaxapi的性能公式：
 ge::Status BlockReduceMaxPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kBlockReduceMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kBlockReduceMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -294,7 +326,7 @@ BlockReduceMinapi的性能公式：
 ge::Status BlockReduceMinPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kBlockReduceMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kBlockReduceMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -306,7 +338,7 @@ Brcbapi的性能公式：
 */
 ge::Status BrcbPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kBrcb, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kBrcb, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -319,7 +351,7 @@ Castapi的性能公式：
 */
 ge::Status CastPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kCast, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCast, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -331,7 +363,7 @@ CopyUbtoUbapi的性能公式：
 */
 ge::Status CopyUbtoUbPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kUb2ub, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kUb2ub, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -343,7 +375,7 @@ CopyUbapi的性能公式：
 */
 ge::Status CopyPerf(const NodeDetail &node_info,  PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kCopy, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCopy, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -356,7 +388,7 @@ CompareScalarEQapi的性能公式：
 ge::Status CompareScalarEQPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kCompareScalarEQ, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kCompareScalarEQ, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -371,8 +403,8 @@ CompareEQapi的性能公式：
 ge::Status CompareEQPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareEQ + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareEQ + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareEQ + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareEQ + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -385,7 +417,7 @@ CompareScalarGEapi的性能公式：
 ge::Status CompareScalarGEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kCompareScalarGE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kCompareScalarGE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -400,8 +432,8 @@ CompareGEapi的性能公式：
 ge::Status CompareGEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareGE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareGE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareGE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareGE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -415,7 +447,7 @@ CompareScalarGTapi的性能公式：
 ge::Status CompareScalarGTPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kCompareScalarGT, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kCompareScalarGT, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -430,8 +462,8 @@ CompareGTapi的性能公式：
 ge::Status CompareGTPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareGT + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareGT + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareGT + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareGT + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -443,7 +475,7 @@ CompareScalarLEapi的性能公式：
 */
 ge::Status CompareScalarLEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarLE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarLE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -458,8 +490,8 @@ CompareLEapi的性能公式：
 ge::Status CompareLEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareLE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareLE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareLE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareLE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -471,7 +503,7 @@ CompareScalarLTapi的性能公式：
 */
 ge::Status CompareScalarLTPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarLT, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarLT, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -486,8 +518,8 @@ CompareLTapi的性能公式：
 ge::Status CompareLTPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareLT + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareLT + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareLT + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareLT + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -499,7 +531,7 @@ CompareScalarNEapi的性能公式：
 */
 ge::Status CompareScalarNEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarNE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareScalarNE, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -514,8 +546,8 @@ CompareNEapi的性能公式：
 ge::Status CompareNEPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr aligned_res;
   Expr unaligned_res;
-  GE_ASSERT_SUCCESS(GetPerf({kCompareNE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, aligned_res));
-  GE_ASSERT_SUCCESS(GetPerf({kCompareNE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, unaligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareNE + "Aligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, aligned_res));
+  GE_ASSERT_SUCCESS(GetPerf({kCompareNE + "Unaligned", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, unaligned_res));
   GE_ASSERT_SUCCESS(RptElementwisePerf(node_info, aligned_res, unaligned_res, perf));
   return ge::SUCCESS;
 }
@@ -533,9 +565,9 @@ Powerapi的性能公式：
 ge::Status PowerPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   if (node_info.input_dtype.size() == kNumTwo) {
-    GE_ASSERT_SUCCESS(GetPerf({kPower + "AllTensor", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+    GE_ASSERT_SUCCESS(GetPerf({kPower + "AllTensor", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   } else {
-    GE_ASSERT_SUCCESS(GetPerf({kPower + "WithScalar", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+    GE_ASSERT_SUCCESS(GetPerf({kPower + "WithScalar", node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   }
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
@@ -548,7 +580,7 @@ Divapi的性能公式：
 */
 ge::Status DivPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kDiv, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kDiv, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -560,7 +592,7 @@ Duplicateapi的性能公式：
 */
 ge::Status DuplicatePerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kDuplicate, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kDuplicate, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -573,7 +605,7 @@ Erfapi的性能公式：
 */
 ge::Status ErfPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kErf, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kErf, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -585,7 +617,7 @@ Expapi的性能公式：
 */
 ge::Status ExpPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kExp, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kExp, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -597,7 +629,7 @@ Gatherapi的性能公式：
 */
 ge::Status GatherPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kGather, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kGather, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -609,7 +641,7 @@ Gathermaskapi的性能公式：
 */
 ge::Status GatherMaskPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kGatherMask, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kGatherMask, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -621,7 +653,7 @@ Maxsapi的性能公式：
 */
 ge::Status MaxsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMaxs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMaxs, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -633,7 +665,7 @@ Maxapi的性能公式：
 */
 ge::Status MaxPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -645,7 +677,7 @@ Minsapi的性能公式：
 */
 ge::Status MinsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMins, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMins, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -657,7 +689,7 @@ Minapi的性能公式：
 */
 ge::Status MinPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.output_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -669,7 +701,7 @@ Mulsapi的性能公式：
 */
 ge::Status MulsPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMuls, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMuls, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -681,7 +713,7 @@ Mulapi的性能公式：
 */
 ge::Status MulPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kMul, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kMul, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -692,7 +724,7 @@ Orapi的性能公式：
 */
 ge::Status OrPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kOr, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kOr, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -704,7 +736,7 @@ Reciprocalapi的性能公式：
 */
 ge::Status ReciprocalPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kReciprocal, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kReciprocal, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -716,7 +748,7 @@ Reluapi的性能公式：
 */
 ge::Status ReluPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kRelu, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kRelu, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -728,7 +760,7 @@ Rsqrtapi的性能公式：
 */
 ge::Status RsqrtPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kRsqrt, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kRsqrt, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -740,7 +772,7 @@ Selectapi的性能公式：
 */
 ge::Status SelectPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kSelect, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kSelect, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -754,7 +786,7 @@ Sigmoidapi的性能公式：
 ge::Status SigmoidPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kSigmoid, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kSigmoid, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -767,7 +799,7 @@ Signapi的性能公式：
 */
 ge::Status SignPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kSign, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kSign, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -779,7 +811,7 @@ Sqrtapi的性能公式：
 */
 ge::Status SqrtPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kSqrt, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kSqrt, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -791,7 +823,7 @@ Subapi的性能公式：
 */
 ge::Status SubPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kSub, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kSub, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -804,7 +836,7 @@ Tanhapi的性能公式：
 */
 ge::Status TanhPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf({kTanh, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+  GE_ASSERT_SUCCESS(GetPerf({kTanh, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -817,7 +849,7 @@ WholeReduceSumapi的性能公式：
 ge::Status WholeReduceSumPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kWholeReduceSum, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kWholeReduceSum, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -830,7 +862,7 @@ WholeReduceMaxapi的性能公式：
 ge::Status WholeReduceMaxPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kWholeReduceMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kWholeReduceMax, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -843,7 +875,7 @@ WholeReduceMinapi的性能公式：
 ge::Status WholeReduceMinPerf(const NodeDetail &node_info, PerfOutputInfo &perf) {
   Expr res;
   GE_ASSERT_SUCCESS(
-      GetPerf({kWholeReduceMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims}, res));
+      GetPerf({kWholeReduceMin, node_info.input_dtype[0], node_info.output_dtype[0], node_info.input_dims, node_info.gm_stride}, res));
   perf.pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }

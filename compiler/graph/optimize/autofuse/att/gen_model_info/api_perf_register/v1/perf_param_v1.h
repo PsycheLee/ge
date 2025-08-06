@@ -432,6 +432,16 @@ inline std::string kParamV1Info = R"(
             "bfloat16tobfloat16": {"h": 27.01, "a": 9.9074, "b": 15.8960, "hl": 0, "data_type_size": 2}
         }
     },
+    "LoadStride": {
+        "model_type": "LoadStoreStrideFunc",
+        "model_params": {
+            "int64toint64": {"k": 0.07},
+            "float16tofloat16": {"k": 0.07},
+            "float32tofloat32": {"k": 0.07},
+            "uint8touint8": {"k": 0.07},
+            "bfloat16tobfloat16": {"k": 0.07}
+        }
+    },
     "Store": {
         "model_type": "LoadStoreFunc",
         "model_params": {
@@ -440,6 +450,16 @@ inline std::string kParamV1Info = R"(
             "float32tofloat32": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 4},
             "uint8touint8": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 1},
             "bfloat16tobfloat16": {"h": 12.09, "a": 9.96, "b": 3.79, "hl": 0, "data_type_size": 2}
+        }
+    },
+    "StoreStride": {
+        "model_type": "LoadStoreStrideFunc",
+        "model_params": {
+            "int64toint64": {"k": 0.02},
+            "float16tofloat16": {"k": 0.02},
+            "float32tofloat32": {"k": 0.02},
+            "uint8touint8": {"k": 0.02},
+            "bfloat16tobfloat16": {"k": 0.02}
         }
     },
     "StoreLargeBlk": {
