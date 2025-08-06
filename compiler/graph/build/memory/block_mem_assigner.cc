@@ -340,8 +340,12 @@ bool CanReuseBlock(size_t life_begin, const ge::MemoryBlock &reusable_block, siz
 }
 
 bool ReuseBlock(ge::MemoryBlock &block, const size_t block_size, const size_t life_begin,
-                const std::string &batch_label) {
+                const std::string &batch_label, const ge::NodeTypeIndex &node_type_index) {
   if (block.IsNoAlignSizeReuseBlock() || block.IsRealSizeReuseBlock() || (block.batch_label_ != batch_label)) {
+    return false;
+  }
+
+  if (block.IsBlockTypeConflictWithNode(node_type_index)) {
     return false;
   }
 
@@ -641,7 +645,11 @@ bool CanIntervalLifeReuse(const BlockMemAssigner *const mem_assigner,
   if (not_same_stream) {
     return false;
   }
-
+  if (parent_block.IsBlockTypeConflict(child_block)) {
+    GELOGD("block type conflict, parent_block: %s(%s), child_block: %s(%s).", GetName(parent_block).c_str(),
+           parent_block.BlockTypeStr().c_str(), GetName(child_block).c_str(), child_block.BlockTypeStr().c_str());
+    return false;
+  }
   bool can_interval_life_reuse = false;
   auto clone_block = child_block.Clone();
   if (clone_block == nullptr) {
@@ -959,7 +967,11 @@ void MemoryBlock::AddContinuousLifeReuseBlock(MemoryBlock &block) {
       return;
     }
   }
-
+  if (IsBlockTypeConflict(block)) {
+    GELOGD("block type conflict, this: %s(%s), param block: %s(%s).", GetName(*this).c_str(), BlockTypeStr().c_str(),
+           GetName(block).c_str(), block.BlockTypeStr().c_str());
+    return;
+  }
   // merge small block to large block
   MemoryBlock *parent = nullptr;
   MemoryBlock *child = nullptr;
@@ -1000,6 +1012,11 @@ void MemoryBlock::AddZeroCopyLifeReuseBlock(MemoryBlock &block) {
     GELOGD("Conflict current block size:%zu is_reuse_zero_copy:%d is_zero_copy:%d, "
         "reuse block max size:%zu is_reuse_zero_copy:%d is_zero_copy:%d.", *it_this, is_reuse_zero_copy_,
         is_zero_copy_, *it_block, block.is_reuse_zero_copy_, block.is_zero_copy_);
+    return;
+  }
+  if (IsBlockTypeConflict(block)) {
+    GELOGD("block type conflict, this: %s(%s), param block: %s(%s).", GetName(*this).c_str(), BlockTypeStr().c_str(),
+           GetName(block).c_str(), block.BlockTypeStr().c_str());
     return;
   }
   MemoryBlock *parent = nullptr;
@@ -1059,6 +1076,11 @@ bool CanBlockLifeReuse(const BlockMemAssigner *const mem_assigner,
       && mem_assigner->HasSameOutAnchorWithDiffStream(first_node.node_, first_node.index_)) {
     GELOGD("out_block first node %s(topoid: %lld) output %u use same memory with node on other stream, return false.",
            first_node.node_->GetNamePtr(), first_node.node_->GetOpDescBarePtr()->GetId(), first_node.index_);
+    return false;
+  }
+  if (in_block.IsBlockTypeConflict(out_block)) {
+    GELOGD("block type conflict, in_block: %s(%s), out_block: %s.", GetName(in_block).c_str(),
+           in_block.BlockTypeStr().c_str(), GetName(out_block).c_str(), out_block.BlockTypeStr().c_str());
     return false;
   }
   GELOGD("in_block[%s] out_block[%s]", GetName(in_block).c_str(), GetName(out_block).c_str());
@@ -1474,6 +1496,7 @@ MemoryBlock *MemoryBlock::Clone() const {
     block->has_sub_graph_in_out_node_ = has_sub_graph_in_out_node_;
     block->post_reuse_flag_ = post_reuse_flag_;
     block->is_fixed_addr_prior_ = is_fixed_addr_prior_;
+    block->block_type_list_ = block_type_list_;
   }
   return block;
 }
@@ -1500,10 +1523,12 @@ std::vector<NodeTypeIndex>::const_iterator MemoryBlock::DelNode(std::vector<Node
   // vector sizes are same
   if ((node_type_index_list_.size() == real_size_list_.size())
       && (node_type_index_list_.size() == no_align_size_list_.size())) {
+    const auto to_delete = *it;
     size_t node_pos = it - node_type_index_list_.begin();
     auto return_it = node_type_index_list_.erase(it);
     real_size_list_.erase(real_size_list_.cbegin() + node_pos);
     no_align_size_list_.erase(no_align_size_list_.cbegin() + node_pos);
+    block_type_list_.WithDeleted(*this, to_delete);
     return return_it;
   }
   return ++it;
@@ -1513,6 +1538,7 @@ void MemoryBlock::Swap(MemoryBlock &block) {
   node_type_index_list_.swap(block.node_type_index_list_);
   real_size_list_.swap(block.real_size_list_);
   no_align_size_list_.swap(block.no_align_size_list_);
+  block_type_list_.swap(block.block_type_list_);
 }
 
 void SetLastUsedInputMemAttr(const NodePtr &node, int32_t input_index, std::vector<TAttr<bool>> &bool_attr) {
@@ -3007,7 +3033,8 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   // continuous memory reuse in level2 reuse
   bool do_reuse = is_reuse_memory && pre_reuse && !param.continuous && (!param.is_zero_copy)
                   && !has_diff_stream_same_out;
-
+  const NodeTypeIndex node_type_index{n.get(), param.mem_type, param.out_index, false, life_begin_, thread_scope_id,
+      stream_id};
   if (do_reuse) {
     if (ReuseByDependency(thread_scope_id, IsNodeDepsAnalyzerInit())) {
       if (param.mem_type == kWorkspace) {
@@ -3016,9 +3043,9 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
         reusable_block = GetOutBlockByDependency(param.block_size, n, param.out_index, batch_label);
       }
     } else if (reuse_strategy_.reuse_first_release_) {
-      reusable_block = GetFirstReleaseBlock(param.block_size, batch_label, reusable_blocks);
+      reusable_block = GetFirstReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
     } else {
-      reusable_block = GetLastReleaseBlock(param.block_size, batch_label, reusable_blocks);
+      reusable_block = GetLastReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
     }
   }
 
@@ -3041,8 +3068,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
     block->post_reuse_flag_ = block->post_reuse_flag_ && post_reuse_flag;
     block->diff_stream_prior_ = diff_stream_prior;
   }
-  block->AddNodeTypeIndex({n.get(), param.mem_type, param.out_index, false, life_begin_, thread_scope_id,
-                           stream_id}, param.real_size, param.no_align_size, stream_id);
+  block->AddNodeTypeIndex(node_type_index, param.real_size, param.no_align_size, stream_id);
   if (has_diff_stream_same_out) {
     block->same_stream_ = false;
   }
@@ -3138,11 +3164,12 @@ MemoryBlock *BlockMemAssigner::GetWorkspaceBlockByDependency(const size_t block_
 }
 
 MemoryBlock *BlockMemAssigner::GetFirstReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                                    std::vector<MemoryBlock *> &reusable_blocks) const {
+                                                    std::vector<MemoryBlock *> &reusable_blocks,
+                                                    const NodeTypeIndex &node_type_index) const {
   for (auto it = reusable_blocks.begin(); it != reusable_blocks.end(); ++it) {
     MemoryBlock *reusable_block = *it;
-    if ((reusable_block == nullptr)
-        || !ReuseBlock(*reusable_block, block_size, life_begin_, batch_label)) {
+    if ((reusable_block == nullptr) ||
+        (!ReuseBlock(*reusable_block, block_size, life_begin_, batch_label, node_type_index))) {
       continue;
     }
     reusable_blocks.erase(it);
@@ -3152,11 +3179,12 @@ MemoryBlock *BlockMemAssigner::GetFirstReleaseBlock(const size_t block_size, con
 }
 
 MemoryBlock *BlockMemAssigner::GetLastReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                                   std::vector<MemoryBlock *> &reusable_blocks) const {
+                                                   std::vector<MemoryBlock *> &reusable_blocks,
+                                                   const NodeTypeIndex &node_type_index) const {
   for (auto it = reusable_blocks.rbegin(); it != reusable_blocks.rend(); ++it) {
     MemoryBlock *reusable_block = *it;
-    if ((reusable_block == nullptr)
-        || !ReuseBlock(*reusable_block, block_size, life_begin_, batch_label)) {
+    if ((reusable_block == nullptr) ||
+        (!ReuseBlock(*reusable_block, block_size, life_begin_, batch_label, node_type_index))) {
       continue;
     }
     reusable_blocks.erase((++it).base());
@@ -4962,13 +4990,15 @@ void BlockMemAssigner::SetOffsetSize(const NodeTypeIndex &node_type, const Memor
   }
   GELOGI(
       "[IMAS]Set %s name[%s] optype[%s] %s[%u] offset to [%ld] streamid[%s] memtype[%lu] size[%zu] realsize[%zu] "
-      "noalignsize[%zu] life time begin[%s] life time end[%s] child[%d:%d:%d:%d:%d] isref[%d] batch[%s] scope[%d] %s",
+      "noalignsize[%zu] life time begin[%s] life time end[%s] child[%d:%d:%d:%d:%d] isref[%d] batch[%s] scope[%d] %s, "
+      "block_type[%s]",
       MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
       node_type.node_->GetTypePtr(), node_type.GetMemType().c_str(), node_type.index_, offset,
       GetStreamIdDesc(op_desc).c_str(), block.memory_type_, block.Size(), real_size, no_align_size,
       node_type.GetLifeBeginDesc().c_str(), node_type.GetLifeEndDesc().c_str(), child_block_level, block.reuse_mem_,
       block.GetContinuousFlag(), block.is_zero_copy_, block.same_stream_, node_type.ref_input_,
-      block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str());
+      block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str(),
+      NodeMemAttrUtils::GetAttrStr(node_type).c_str());
 
   if ((!node_type.ref_input_) && (real_size != 0U)) {
     size_t life_end = node_type.GetLifeEnd().back();
@@ -5081,11 +5111,12 @@ void BlockMemAssigner::SetOffsetForContinuousMem() const {
         op_desc->SetOutputOffset(out_offsets);
         const auto align_size = continuous_mem.GetAlignedSizes().at(i);
         GELOGI("[ContinuousMem][IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] "
-            "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d]",
+            "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d], block_type[%s]",
             MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(),
             op_desc->GetName().substr(0, kMaxLogLen).c_str(),
             op_desc->GetType().c_str(), node_index.index_, offset,
-            op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false);
+            op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false,
+            NodeMemAttrUtils::GetAttrStr({node_index.node_ptr_, kOutput, node_index.index_}).c_str());
         offset += align_size;
       }
     }

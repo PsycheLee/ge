@@ -1281,7 +1281,7 @@ TEST_F(UtestBlockMemAssigner, BlockContinueFlagCheck) {
 
 TEST_F(UtestBlockMemAssigner, MemoryBlockAddField) {
   // 如果MemoryBlock里添加了成员变量，需要在MemoryBlock::Clone()里添加处理
-  EXPECT_EQ(sizeof(ge::MemoryBlock), 344);
+  EXPECT_EQ(sizeof(ge::MemoryBlock), 392);
 }
 
 TEST_F(UtestBlockMemAssigner, AssignOutputMemoryWithMemoryScopeReuse) {
