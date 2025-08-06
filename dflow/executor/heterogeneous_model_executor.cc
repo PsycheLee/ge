@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "graph/load/model_manager/heterogeneous_model_executor.h"
+#include "heterogeneous_model_executor.h"
 #include <numeric>
 #include <regex>
 #include "exec_runtime/execution_runtime.h"

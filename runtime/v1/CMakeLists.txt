@@ -49,12 +49,13 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_node_map.cc
     graph/load/model_manager/model_args_layout_planner.cc
     graph/load/model_manager/model_args_manager.cc
-    graph/load/model_manager/flow_msg.cc
-    graph/load/model_manager/heterogeneous_model_executor.cc
-    graph/load/model_manager/heterogeneous_model_io_helper.cc
-    graph/load/model_manager/inner_process_msg_forwarding.cc
-    graph/load/model_manager/data_flow_exception_handler.cc
-    graph/load/model_manager/data_flow_data_aligner.cc
+    ${AIR_CODE_DIR}/dflow/executor/flow_msg.cc
+    ${AIR_CODE_DIR}/dflow/executor/heterogeneous_model_executor.cc
+    ${AIR_CODE_DIR}/dflow/executor/heterogeneous_model_io_helper.cc
+    ${AIR_CODE_DIR}/dflow/executor/inner_process_msg_forwarding.cc
+    ${AIR_CODE_DIR}/dflow/executor/data_flow_exception_handler.cc
+    ${AIR_CODE_DIR}/dflow/executor/data_flow_data_aligner.cc
+    ${AIR_CODE_DIR}/dflow/executor/data_flow_info_impl.cc
     graph/load/model_manager/aicpu_resources.cc
     graph/load/model_manager/model_utils.cc
     graph/load/model_manager/task_info/args_format/args_format_utils.cc
@@ -101,7 +102,6 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/args_io_addrs_updater.cc
     graph/load/model_manager/tbe_kernel_handle.cc
     graph/load/model_manager/zero_copy_offset.cc
-    graph/load/model_manager/data_flow_info_impl.cc
     graph/load/model_manager/continuous_tensor_list_impl.cc
 )
 

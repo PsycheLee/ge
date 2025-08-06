@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
-#include "graph/load/model_manager/flow_msg.h"
+#include "dflow/executor/flow_msg.h"
 
 using namespace std;
 using namespace testing;

@@ -32,7 +32,7 @@
 #include "exec_runtime/deploy/model_deployer.h"
 #include "graph/manager/graph_manager_utils.h"
 #include "graph/load/model_manager/davinci_model.h"
-#include "graph/load/model_manager/heterogeneous_model_executor.h"
+#include "dflow/executor/heterogeneous_model_executor.h"
 #include "hybrid/hybrid_davinci_model.h"
 #include "mmpa/mmpa_api.h"
 #include "runtime/context.h"
