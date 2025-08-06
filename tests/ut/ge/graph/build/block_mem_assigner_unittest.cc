@@ -1694,6 +1694,107 @@ TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_CheckAllEdge) {
 }
 
 /*
+ *  stream0  stream1  stream2
+ *  +--a(0)
+ *  |
+ *  |  b(1)-----+
+ *  |           |
+ *  |           c(2)-----+
+ *  |                    |
+ *  |                    d(3)
+ *  |
+ *  +------------------->e(4)
+ */
+TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_EraseIntersectedEdge) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", RELU)->NODE("e", RELU));
+    CHAIN(NODE("b", RELU)->NODE("c", RELU));
+    CHAIN(NODE("c", RELU)->NODE("d", RELU));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto a = graph->FindNode("a");
+  auto b = graph->FindNode("b");
+  auto c = graph->FindNode("c");
+  auto d = graph->FindNode("d");
+  auto e = graph->FindNode("e");
+  a->GetOpDesc()->SetStreamId(0);
+  b->GetOpDesc()->SetStreamId(0);
+  c->GetOpDesc()->SetStreamId(1);
+  d->GetOpDesc()->SetStreamId(2);
+  e->GetOpDesc()->SetStreamId(2);
+
+  MemConflictShareGraph::TopologicalSortingMock(graph, {"a", "b", "c", "d", "e"});
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+
+  ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
+  auto edge_set = assigner.in_stream_edges_[-1][2][0];
+  ASSERT_EQ(edge_set.size(), 1U);
+  ASSERT_EQ(edge_set.begin()->node_id, 3);
+  ASSERT_EQ(edge_set.begin()->peer_node_id, 1);
+}
+
+/*
+ *  stream0      stream2
+ *     a(2052)--+---+
+ *              |   |
+ *              |   b(2060)
+ *              |
+ *     c(2078)  +---+
+ *     |            |
+ *     +----------> d(2091)
+ *
+ * 问题场景：
+ * OutEdge                      InEdge
+ * only insert {2052->2060}     only insert {2060<-2052}
+ * not erase, not insert        only insert {2091<-2052}
+ * only insert {2078->2091}     erase and insert, erase {2091<-2052}, and insert {2091<-2078}, 误删 OutEdge 2052->2060
+ */
+TEST_F(UtestBlockMemAssigner, GetDiffStreamEdgeLife_Success_CheckOutEdge) {
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", RELU)->NODE("b", RELU));
+    CHAIN(NODE("a", RELU)->NODE("d", RELU));
+    CHAIN(NODE("c", RELU)->NODE("d", RELU));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto a = graph->FindNode("a");
+  auto b = graph->FindNode("b");
+  auto c = graph->FindNode("c");
+  auto d = graph->FindNode("d");
+  a->GetOpDesc()->SetId(2052);
+  b->GetOpDesc()->SetId(2060);
+  c->GetOpDesc()->SetId(2078);
+  d->GetOpDesc()->SetId(2091);
+  a->GetOpDesc()->SetStreamId(0);
+  b->GetOpDesc()->SetStreamId(1);
+  c->GetOpDesc()->SetStreamId(0);
+  d->GetOpDesc()->SetStreamId(1);
+
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+
+  ASSERT_EQ(assigner.GetMemoryRanges(ranges), SUCCESS);
+  ASSERT_EQ(assigner.in_stream_edges_[-1][1][0].size(), 2U);
+  ASSERT_EQ(assigner.out_stream_edges_[-1][0][1].size(), 2U);
+}
+
+/*
                a
               /   \
       ref_node1<--ref_node2

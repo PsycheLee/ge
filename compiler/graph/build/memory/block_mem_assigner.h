@@ -866,9 +866,7 @@ class BlockMemAssigner : public MemAssigner {
 
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
   void AddInStreamEdge(const ge::OpDesc *const node_desc, const ge::OpDesc *const in_node_desc);
-  void InsertStreamOutEdge(const int32_t thread_scope_id, const EdgeLife &new_out_edge,
-                      const int64_t src_stream_id, const int64_t dst_stream_id,
-                      const char *src_name = nullptr, const char *dst_name = nullptr);
+  void InsertStreamOutEdge();
   void InsertStreamInEdge(const int32_t thread_scope_id, const EdgeLife &new_in_edge,
                           const int64_t src_stream_id, const int64_t dst_stream_id,
                           const char *src_name = nullptr, const char *dst_name = nullptr);
