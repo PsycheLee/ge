@@ -14,9 +14,12 @@
 namespace llm {
 namespace {
 constexpr int32_t kListenBacklog = 128;
+constexpr int64_t kDefaultSleepTime = 1;
 }
 
-ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32_t &conn_fd, int32_t timeout) {
+ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32_t &conn_fd,
+                                     int32_t timeout, ge::Status default_err) {
+  auto start = std::chrono::high_resolution_clock::now();
   struct ::addrinfo hints;
   struct ::addrinfo *result = nullptr;
   struct ::addrinfo *rp = nullptr;
@@ -35,43 +38,47 @@ ge::Status MsgHandlerPlugin::Connect(const std::string &ip, uint32_t port, int32
   ge::Status ret = ge::SUCCESS;
   int32_t err_no = 0; // for last error record
   for (rp = result; rp != nullptr; rp = rp->ai_next) {
-    ret = DoConnect(rp, conn_fd, err_no, timeout);
+    ret = DoConnect(rp, conn_fd, err_no, timeout, default_err);
     if (ret == ge::SUCCESS) {
       break;
     }
+    GE_CHK_BOOL_RET_STATUS(!LLMUtils::IsTimeout(start, timeout), ge::LLM_TIMEOUT,
+                           "connect to the peer %s:%u timed out, timeout:%d ms.",
+                           ip.c_str(), port, timeout);
   }
   if (ret != ge::SUCCESS) {
-    GELOGE(ge::FAILED, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
+    GELOGE(ret, "Failed to connect peer %s:%u, error msg:%s, errno:%d",
            ip.c_str(), port, strerror(err_no), err_no);
   }
   return ret;
 }
 
-ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd, int32_t &err_no, int32_t timeout) {
+ge::Status MsgHandlerPlugin::DoConnect(struct ::addrinfo *addr, int32_t &conn_fd, int32_t &err_no,
+                                       int32_t timeout, ge::Status default_err) {
   int32_t on = 1;
   GELOGI("Attempting to create socket with family:%d, type:%d, protocol:%d",
          addr->ai_family, addr->ai_socktype, addr->ai_protocol);
   GE_DISMISSABLE_GUARD(record_err, ([&err_no]() { err_no = errno; }));
   conn_fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, ge::FAILED,
-                                 "Failed to create socket, error msg:%s, errno:%d", strerror(errno), errno);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(conn_fd == -1, default_err,
+                                 "Try to create socket, error msg:%s, errno:%d", strerror(errno), errno);
 
   GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
   auto socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
-                                 "Failed to setsockopt(SO_REUSEADDR), socket_ret:%d, error msg:%s, errno:%d",
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+                                 "Try to setsockopt(SO_REUSEADDR), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   constexpr int32_t kTimeInSec = 1000;
   struct timeval socket_timeout;
   socket_timeout.tv_sec = timeout / kTimeInSec;
   socket_timeout.tv_usec = (timeout % kTimeInSec) * kTimeInSec;
   socket_ret = setsockopt(conn_fd, SOL_SOCKET, SO_RCVTIMEO,  &socket_timeout, sizeof(socket_timeout));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
-                                 "Failed to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+                                 "Try to setsockopt(SO_RCVTIMEO), socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   socket_ret = connect(conn_fd, addr->ai_addr, addr->ai_addrlen);
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, ge::FAILED,
-                                 "Failed to socket connect, socket_ret:%d, error msg:%s, errno:%d",
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(socket_ret != 0, default_err,
+                                 "Try to socket connect, socket_ret:%d, error msg:%s, errno:%d",
                                  socket_ret, strerror(errno), errno);
   GE_DISMISS_GUARD(close_fd);
   GE_DISMISS_GUARD(record_err);
@@ -135,6 +142,7 @@ void MsgHandlerPlugin::RegisterConnectedProcess(ConnectedProcess proc) {
 }
 
 ge::Status MsgHandlerPlugin::DoConnectedProcess(int32_t conn_fd) {
+  GE_MAKE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
   GE_CHK_BOOL_RET_STATUS(rtCtxSetCurrent(rt_context_) == RT_ERROR_NONE, ge::LLM_PARAM_INVALID,
                          "Set runtime context failed.");
   constexpr int32_t kTimeInSec = 60;
@@ -165,16 +173,17 @@ ge::Status MsgHandlerPlugin::DoAccept() {
   socklen_t addr_len = sizeof(sockaddr_in);
   auto conn_fd = accept(listen_fd_, reinterpret_cast<sockaddr *>(&addr), &addr_len);
   if (conn_fd < 0) {
-    GE_CHK_BOOL_RET_STATUS(errno == EWOULDBLOCK, ge::FAILED,
+    GE_CHK_BOOL_RET_STATUS(errno == EWOULDBLOCK || errno == EINTR || errno == ECONNABORTED, ge::FAILED,
                            "Failed to accept, error msg=%s, errno=%d",
                            strerror(errno), errno);
     return ge::SUCCESS;
   }
-
-  GE_CHK_BOOL_RET_STATUS(addr.sin_family == AF_INET || addr.sin_family == AF_INET6,
-                         ge::LLM_PARAM_INVALID, "unsupported socket type, should be AF_INET or AF_INET6");
-
-  (void)thread_pool_->commit([this, conn_fd]() -> void { (void)DoConnectedProcess(conn_fd); });
+  GE_DISMISSABLE_GUARD(close_fd, ([conn_fd]() { close(conn_fd); }));
+  GELOGI("accept success, fd:%d, addr.sin_family:%d", conn_fd, addr.sin_family);
+  if (addr.sin_family == AF_INET || addr.sin_family == AF_INET6) {
+    (void)thread_pool_->commit([this, conn_fd]() -> void { (void)DoConnectedProcess(conn_fd); });
+    GE_DISMISS_GUARD(close_fd);
+  }
   return ge::SUCCESS;
 }
 
@@ -216,7 +225,10 @@ ge::Status MsgHandlerPlugin::StartDaemon(uint32_t listen_port) {
   listener_running_ = true;
   listener_ = std::thread([this]() {
     while (listener_running_) {
-      DoAccept();
+      auto ret = DoAccept();
+      if (ret != ge::SUCCESS) {
+        std::this_thread::sleep_for(std::chrono::seconds(kDefaultSleepTime));
+      }
     }
     return;
   });

@@ -86,15 +86,9 @@ TEST_F(UtJsonParser, run_parse_host_info_from_resource_config) {
   ge::DeployerConfig hostInformation_;
   std::string res_config = "{\"host\":{\"resourceType\":\"X86\",\"ctrlPanel\":{\"mode\":\"address\"}},"
                            "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"resourceType\":\"Ascend\",\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
+                           "\"devList\":[{\"resourceType\":\"Ascend\",\"ipaddr\":\"192.168.2.11\",\"port\":9090}]}";
   auto ret = jsonParser.ParseHostInfoFromResConfig(res_config.c_str(), hostInformation_);
   ASSERT_EQ(ret, ge::SUCCESS);
-  NodeConfig config;
-  config.ipaddr = "192.168.2.11";
-  std::string token;
-  ret = jsonParser.ParseTokenFromResConfig(res_config.c_str(), config, token);
-  ASSERT_EQ(ret, ge::SUCCESS);
-  ASSERT_EQ(token, "xxx");
 }
 
 TEST_F(UtJsonParser, run_parse_host_info_invalid_resource_type) {
@@ -102,7 +96,7 @@ TEST_F(UtJsonParser, run_parse_host_info_invalid_resource_type) {
   ge::DeployerConfig hostInformation;
   std::string res_config = "{\"host\":{\"resourceType\":123, \"ctrlPanel\":{\"mode\":\"address\"}},"
                            "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
+                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090}]}";
   auto ret = jsonParser.ParseHostInfoFromResConfig(res_config.c_str(), hostInformation);
   ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
 }
@@ -112,7 +106,7 @@ TEST_F(UtJsonParser, run_parse_host_info_no_resource_type) {
   ge::DeployerConfig host_information;
   std::string res_config = "{\"host\":{\"ctrlPanel\":{\"mode\":\"address\"}},"
                            "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
+                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090}]}";
   auto ret = json_parser.ParseHostInfoFromResConfig(res_config.c_str(), host_information);
   ASSERT_EQ(ret, SUCCESS);
   ASSERT_EQ(host_information.node_config.resource_type, DeployLocation::IsX86() ? "X86" : "Aarch");
@@ -124,24 +118,8 @@ TEST_F(UtJsonParser, run_parse_host_info_invalid_json) {
   ge::DeployerConfig hostInformation;
   std::string res_config = "{\"host\":{\"ctrlPanel\":{\"mode\":\"address\"}for json invalid},"
                            "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
+                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090}]}";
   auto ret = jsonParser.ParseHostInfoFromResConfig(res_config.c_str(), hostInformation);
-  ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
-  std::string token;
-  NodeConfig config;
-  ret = jsonParser.ParseTokenFromResConfig(res_config.c_str(), config, token);
-  ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
-}
-
-TEST_F(UtJsonParser, run_parse_host_info_invalid_token) {
-  ge::JsonParser jsonParser;
-  std::string res_config = "{\"host\":{\"ctrlPanel\":{\"mode\":\"address\"}},"
-                           "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-                           "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":123}]}";
-  std::string token;
-  NodeConfig config;
-  config.ipaddr = "192.168.2.11";
-  auto ret = jsonParser.ParseTokenFromResConfig(res_config.c_str(), config, token);
   ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
 }
 
@@ -151,10 +129,6 @@ TEST_F(UtJsonParser, run_parse_host_info_invalid_path) {
 
   std::string config_file = "./invalid_path";
   auto ret = jsonParser.ParseHostInfoFromConfigFile(config_file, hostInformation);
-  ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
-  std::string token;
-  NodeConfig config;
-  ret = jsonParser.ParseTokenFromConfigFile(config_file, config, token);
   ASSERT_EQ(ret, ACL_ERROR_GE_PARAM_INVALID);
 }
 

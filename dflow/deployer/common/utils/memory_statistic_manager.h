@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <mutex>
 #include <thread>
+#include <string>
 #include <condition_variable>
 
 namespace ge {

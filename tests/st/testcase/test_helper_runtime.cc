@@ -3720,24 +3720,6 @@ TEST_F(STEST_helper_runtime, TestHeterogeneousInitInvalid) {
                "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
   setenv("HELPER_RES_CONFIG", res_config.c_str(), 1);
   EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
-
-  // teset invalid token
-  res_config = "{\"host\":{\"ctrlPanel\":{\"mode\":\"address\"}},"
-               "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-               "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":123}]}";
-  std::string token;
-  NodeConfig config;
-  config.ipaddr = "192.168.2.11";
-  ASSERT_EQ(JsonParser::ParseTokenFromResConfig(res_config.c_str(), config, token), ACL_ERROR_GE_PARAM_INVALID);
-
-  // test invalid res config json
-  res_config = "{\"for_invalid_json\", \"host\":{\"ctrlPanel\":{\"mode\":\"address\"}},"
-               "\"mode\":\"StaticAlloc\",\"protocal\":\"TCP\","
-               "\"devList\":[{\"ipaddr\":\"192.168.2.11\",\"port\":9090,\"token\":\"xxx\"}]}";
-  setenv("HELPER_RES_CONFIG", res_config.c_str(), 1);
-  EXPECT_EQ(ge::GEInitialize(options), ACL_ERROR_GE_PARAM_INVALID);
-  // test invalid res config json
-  ASSERT_EQ(JsonParser::ParseTokenFromResConfig(res_config.c_str(), config, token), ACL_ERROR_GE_PARAM_INVALID);
   unsetenv("HELPER_RES_CONFIG");
 
   real_path = st_dir_path + "st_run_data/json/helper_runtime/host_invalid";

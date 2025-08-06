@@ -115,7 +115,6 @@ class UdfExecutorClient : public PneExecutorClient {
   std::vector<std::string> load_model_message_paths_;
   std::mutex stat_mutex_;
   std::map<pid_t, ProcStatus> sub_proc_stat_flag_;
-  bool start_by_pm_ = false;
   std::mutex pid_to_model_mutex_;
   std::map<pid_t, std::vector<std::string>> pid_to_model_instances_name_;
   std::mutex abnormal_model_mutex_;

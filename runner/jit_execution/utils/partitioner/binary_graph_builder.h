@@ -51,7 +51,7 @@ class BinaryGraphBuilder {
  private:
   void RefreshNodeName(const ComputeGraphPtr &graph, const std::string &name) const;
   Status GetIONodeMapping(BinaryGraphIOLinkage &io_link);
-  Status GetIOIdxMapping(BinaryGraphIOLinkage &io_link);
+  Status GetIOIdxMapping(BinaryGraphIOLinkage &io_link) const;
   Status FindIOIdxMappingAndSet(BinaryGraphIOLinkage &io_link, const std::string &out_node_name,
                                 const int32_t out_node_idx, const int32_t out_idx) const;
   Status DebugIOMapping(const BinaryGraphIOLinkage &io_link) const;

@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "rank_table_generator.h"
+#include <atomic>
 #include "nlohmann/json.hpp"
 #include "llm_datadist/llm_datadist.h"
 #include "common/llm_utils.h"
@@ -54,5 +55,10 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
     return MakeUnique<RankTableGeneratorV1>(local_comm_res, peer_comm_res);
   }
   return MakeUnique<RankTableGeneratorV2>(local_comm_res, peer_comm_res);
+}
+
+std::string CommNameGenerator::Generate() {
+  static std::atomic<uint64_t> id{0};
+  return std::to_string(getpid()) + "_" + std::to_string(id++);
 }
 }  // namespace llm
