@@ -64,5 +64,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingReduceGrad).InferSymbolShape(InferShape4Ele
 IMPL_OP_INFER_SYMBOL_SHAPE(Gelu).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(FusedMulAddN).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Softplus).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE(BNInferenceD).InferSymbolShape(InferShape4ElementWise);
 } // namespace
 } // namespace ge
