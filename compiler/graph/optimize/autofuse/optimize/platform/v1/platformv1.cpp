@@ -10,12 +10,6 @@
 #include "platformv1.h"
 #include "alignment_strategy.h"
 namespace optimize {
-const static std::string kSupportedPlat910B1 = "Ascend910B1";
-const static std::string kSupportedPlat910B2 = "Ascend910B2";
-const static std::string kSupportedPlat910B2C = "Ascend910B2C";
-const static std::string kSupportedPlat910B3 = "Ascend910B3";
-const static std::string kSupportedPlat910B4 = "Ascend910B4";
-const static std::string kSupportedPlat910C = "Ascend910_93";
 ge::Status PlatformV1::MergeSubFunctions(ge::AscGraph &impl_graph) {
   return ge::SUCCESS;
 }
@@ -24,10 +18,19 @@ std::unique_ptr<BaseAlignmentStrategy> PlatformV1::GetAlignmentStrategy() {
   return ge::ComGraphMakeUnique<AlignmentStrategy>();
 }
 
-static PlatformRegistrar<PlatformV1> registrar_910b1(kSupportedPlat910B1);
-static PlatformRegistrar<PlatformV1> registrar_910b2(kSupportedPlat910B2);
-static PlatformRegistrar<PlatformV1> registrar_910b2c(kSupportedPlat910B2C);
-static PlatformRegistrar<PlatformV1> registrar_910b3(kSupportedPlat910B3);
-static PlatformRegistrar<PlatformV1> registrar_910b4(kSupportedPlat910B4);
-static PlatformRegistrar<PlatformV1> registrar_910c(kSupportedPlat910C);
+#define REGISTER_PLATFORM_V1(platform_name, suffix) \
+  static PlatformRegistrar<PlatformV1> registrar_##suffix(platform_name)
+
+REGISTER_PLATFORM_V1("Ascend910B1", b1);
+REGISTER_PLATFORM_V1("Ascend910B2", b2);
+REGISTER_PLATFORM_V1("Ascend910B2C", b2c);
+REGISTER_PLATFORM_V1("Ascend910B3", b3);
+REGISTER_PLATFORM_V1("Ascend910B4", b4);
+REGISTER_PLATFORM_V1("Ascend910B4-1", b41);
+REGISTER_PLATFORM_V1("Ascend910_9391", 9391);
+REGISTER_PLATFORM_V1("Ascend910_9381", 9381);
+REGISTER_PLATFORM_V1("Ascend910_9372", 9372);
+REGISTER_PLATFORM_V1("Ascend910_9392", 9392);
+REGISTER_PLATFORM_V1("Ascend910_9382", 9382);
+REGISTER_PLATFORM_V1("Ascend910_9362", 9362);
 }  // namespace optimize

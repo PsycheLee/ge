@@ -233,7 +233,7 @@ TEST_F(OptimizerStV2, PlatformRegTest) {
   ge::AscGraph graph("tmp");
   ge::PlatformInfo info;
   ge::PlatformContext::GetInstance().GetCurrentPlatform(info);
-  EXPECT_EQ(info.name, "Ascend910_95");
+  EXPECT_EQ(info.name, "Ascend910_9591");
   auto platform_v2 = ::optimize::PlatformFactory::GetInstance().GetPlatform();
   EXPECT_NE(platform_v2, nullptr);
   EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
