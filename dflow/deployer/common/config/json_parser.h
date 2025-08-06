@@ -11,7 +11,6 @@
 #define RUNTIME_COMMON_JSON_PARSER_H_
 
 #include <string>
-#include "mmpa_api.h"
 #include "nlohmann/json.hpp"
 #include "ge/ge_api_error_codes.h"
 #include "common/config/configurations.h"

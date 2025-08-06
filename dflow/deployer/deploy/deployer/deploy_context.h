@@ -175,8 +175,6 @@ class DeployContext {
                                  const std::string &rank_id,
                                  deployer::ExecutorRequest_BatchLoadModelMessage &request);
 
-  static Status ParserRankIdFromRankTable(int32_t device_id, const std::string &ipaddr,
-                                          const std::string &rank_table_list, std::string &rank_id);
   void SetVarMemoryInfo(int32_t device_id,
                         uint64_t session_id,
                         deployer::ExecutorRequest_BatchLoadModelMessage &request);
