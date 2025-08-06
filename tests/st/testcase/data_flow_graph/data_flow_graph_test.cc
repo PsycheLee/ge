@@ -2095,8 +2095,32 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   std::map<std::string, std::string> options_runtime;
   ASSERT_EQ(ExecutionRuntime::InitHeterogeneousRuntime(options_runtime), SUCCESS);
   auto runtime = (ExecutionRuntimeMock *)ExecutionRuntime::GetInstance();
-  EXPECT_CALL(runtime->exchange_service_, DequeueMbuf)
-      .WillRepeatedly(Return(RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)));
+  bool dequeue_mbuf_empty = true;
+  auto dequeue_mbuf_stub = [&dequeue_mbuf_empty](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf,
+                                                 int32_t timeout) {
+    if (dequeue_mbuf_empty) {
+      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+    }
+    static uint64_t cnt = 0;
+    GELOGI("generate exception buf begin, queue_id=%u, cnt=%d", queue_id, cnt);
+    if (cnt < 1024) {
+      *m_buf = GenerateExceptionBuf("ignore scope", cnt, 100);
+    } else if (cnt == 1024) {
+      *m_buf = GenerateExceptionBuf("", 4, 200);
+    } else {
+      usleep(300 * 1000);
+      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
+    }
+
+    ++cnt;
+    if (*m_buf == nullptr) {
+      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "generate exception buf failed");
+      return ACL_ERROR_GE_INTERNAL_ERROR;
+    }
+    GELOGI("generate exception buf success, queue_id=%u, cnt=%d", queue_id, cnt);
+    return SUCCESS;
+  };
+  EXPECT_CALL(runtime->exchange_service_, DequeueMbuf).WillRepeatedly(Invoke(dequeue_mbuf_stub));
   EXPECT_CALL(runtime->exchange_service_, DequeueTensor).WillRepeatedly(Return(SUCCESS));
 
   ge::ProcessNodeEngineRegisterar udf_engine_register __attribute__((unused)) (
@@ -2197,28 +2221,9 @@ TEST_F(DataFlowGraphTest, Build_host_udf_call_nn_with_deploy_info) {
   ret = session.FetchDataFlowGraph(1, output, info, timeout);
   EXPECT_EQ(ret, ACL_ERROR_GE_DATA_NOT_ALIGNED);
   EXPECT_EQ(info.GetStartTime(), 6);
-  auto dequeue_mbuf_stub = [](int32_t device_id, uint32_t queue_id, rtMbufPtr_t *m_buf, int32_t timeout) {
-    static uint64_t cnt = 0;
-    GELOGI("generate exception buf begin, queue_id=%u, cnt=%d", queue_id, cnt);
-    if (cnt < 1024) {
-      *m_buf = GenerateExceptionBuf("ignore scope", cnt, 100);
-    } else if (cnt == 1024) {
-      *m_buf = GenerateExceptionBuf("", 4, 200);
-    } else {
-      usleep(300 * 1000);
-      return RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY);
-    }
-    ++cnt;
-    if (*m_buf == nullptr) {
-      GELOGE(ACL_ERROR_GE_INTERNAL_ERROR, "generate exception buf failed");
-      return ACL_ERROR_GE_INTERNAL_ERROR;
-    }
-    GELOGI("generate exception buf success, queue_id=%u, cnt=%d", queue_id, cnt);
-    return SUCCESS;
-  };
 
   RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
-  EXPECT_CALL(runtime->exchange_service_, DequeueMbuf).WillRepeatedly(Invoke(dequeue_mbuf_stub));
+  dequeue_mbuf_empty = false;
   ret = session.FetchDataFlowGraph(1, output, info, timeout);
   EXPECT_EQ(ret, ACL_ERROR_GE_USER_RAISE_EXCEPTION);
   {

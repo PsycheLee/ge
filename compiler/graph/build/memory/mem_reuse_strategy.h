@@ -44,6 +44,7 @@ class MemReuseUtils {
                                          int32_t &out_index);
   static Status GetDstNodeThroughRefNode(const Node *const node, const int32_t out_index,
                                          std::vector<Node *> &dst_nodes, std::vector<int32_t> &in_indexes);
+  static std::string GetGraphNameId(const ge::ComputeGraph *const graph);
 };
 
 class MemReuseStrategy {

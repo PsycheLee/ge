@@ -67,6 +67,9 @@ struct MemsetDataTypeValList {
   std::vector<float32_t> float_list;
 };
 
+inline std::string GraphNameId(const ge::ComputeGraph *const graph) {
+  return ge::MemReuseUtils::GetGraphNameId(graph);
+}
 int64_t GetSymbolOutputOffset(const ge::AnchorToSymbol &anchor_to_symbol, const ge::SymbolToAnchors &symbol_to_anchors,
                               const ge::NodePtr &node, const uint32_t i) {
   ge::NodeIndexIO cur_node_index_io(node, i, ge::kOut);
@@ -575,7 +578,7 @@ Status GraphMemoryAssigner::ReAssignMemory(std::map<uint64_t, size_t> &mem_type_
         continue;
       }
       GEEVENT("[IMAS]AfterAssignMemory : %s memoffset[%zu], memtype[%ld], theory_min[%zu], zero_copy[%zu], "
-              "total_size[%zu], no_reuse[%zu], streams[%zu] %s", compute_graph_->GetName().c_str(),
+              "total_size[%zu], no_reuse[%zu], streams[%zu] %s", GraphNameId(compute_graph_.get()).c_str(),
               iter.second, iter.first, (it != memory_offset_.cend()) ? it->second.theory_min_ : 0UL,
               zero_copy_mem_size, it_memory_stat->second.total_memory_size_,
               it_memory_stat->second.theory_no_reuse_memory_size_, it_memory_stat->second.stream_count_,
@@ -1160,7 +1163,7 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
              peer_op_desc->GetName().c_str(), offset_list[peer_out_data_anchor->GetIdx()]);
       GELOGI("[IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] stream_id[%ld] "
              "memtype[%ld] size[%zu] realsize[%ld] nopadding[%d]",
-             compute_graph_->GetName().c_str(), peer_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+             GraphNameId(compute_graph_.get()).c_str(), peer_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
              peer_op_desc->GetType().c_str(), peer_out_data_anchor->GetIdx(), continuous_output_offset,
              peer_op_desc->GetStreamId(), memory_type, 0U, 0L, true);
       continue;
@@ -1184,7 +1187,7 @@ Status GraphMemoryAssigner::AssignContinuousInputMemory(const ge::NodePtr &node,
     std::vector<int64_t> output_list = peer_op_desc->GetOutputOffset();
     GELOGI("[IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] stream_id[%ld] memtype[%ld] "
         "size[%zu] realsize[%ld] nopadding[%d]",
-        compute_graph_->GetName().c_str(), peer_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+        GraphNameId(compute_graph_.get()).c_str(), peer_op_desc->GetName().substr(0, kMaxLogLen).c_str(),
         peer_op_desc->GetType().c_str(), peer_out_data_anchor->GetIdx(), output_list.at(peer_out_data_anchor->GetIdx()),
         peer_op_desc->GetStreamId(), memory_type, 0UL, real_size, is_nopadding);
   }
@@ -1284,7 +1287,7 @@ Status GraphMemoryAssigner::AssignContinuousOutputMemory(const ge::NodePtr &node
       ge::AlignMemOffset(mem_offset);
     }
     GELOGI("[IMAS]Continuous output : Set %s name[%s] optype[%s] output[%d] offset to [%zu] stream_id[%ld] memtype[%ld]"
-           " size[%zu] realsize[%ld] nopadding[%d].", compute_graph_->GetName().c_str(),
+           " size[%zu] realsize[%ld] nopadding[%d].", GraphNameId(compute_graph_.get()).c_str(),
            out_op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(), out_data_anchor->GetIdx(),
            output_list[out_data_anchor->GetIdx()], out_op_desc->GetStreamId(), memory_type, 0UL,
            is_nopadding ? nopadding_size : tensor_desc_size, is_nopadding);
@@ -1581,7 +1584,7 @@ ge::Status GraphMemoryAssigner::AppendAttrsToMemSetOp(const NodePtr &memset_node
   }
   GELOGI(
       "[AtomicClean][IMAS]AppendAttrsToMemSetOp : Set %s atomic_node name[%s] optype[%s] workspace[0] offset to [%s]"
-      " streamid[%ld] size[%s]", compute_graph_->GetName().c_str(),
+      " streamid[%ld] size[%s]", GraphNameId(compute_graph_.get()).c_str(),
       memset_node->GetName().substr(0, kMaxLogLen).c_str(), memset_node->GetType().c_str(),
       mem_starts_ss.str().c_str(), memset_node->GetOpDesc()->GetStreamId(), mem_sizes_ss.str().c_str());
   return SUCCESS;
@@ -2210,8 +2213,8 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
     iter->second.theory_min_ += (iter->second.mem_offset_ - output_list[output_index]);
     GELOGI(
         "[IMAS]Atomic output : Set %s name[%s] optype[%s] output[%ld] offset to [%zu] stream_id[%ld] memtype[%u] "
-        "size[%ld] real_size[%ld] batch[%s].",
-        compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
+        "size[%ld] real_size[%ld] batch[%s].", GraphNameId(compute_graph_.get()).c_str(),
+        op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
         output_index, output_list[output_index], op_desc->GetStreamId(), RT_MEMORY_HBM,
         (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
     GE_ASSERT_SUCCESS(UpdateParentNodeOutputOffset(node, output_index, output_list[output_index]));
@@ -2311,7 +2314,7 @@ Status GraphMemoryAssigner::AssignOrdinaryAtomicWorkspaceMemory(
       GELOGI(
           "[IMAS]Atomic ordinary workspace : Set %s name[%s] optype[%s] workspace[%lu] offset to [%zu] stream_id[%ld] "
           "memtype[%u] size[%ld] real_size[%ld] batch[%s].",
-          compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
+          GraphNameId(compute_graph_.get()).c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
           op_desc->GetType().c_str(), workspace_index, mem_type_iter->second.mem_offset_, op_desc->GetStreamId(),
           RT_MEMORY_HBM, (mem_type_iter->second.mem_offset_ - tmp_mem_offset), workspace_size, batch_label.c_str());
       CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(compute_graph_, op_desc, workspace_size, kMinLifeTime, kMaxLifeTime);
@@ -2352,7 +2355,7 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
       (void)ge::AttrUtils::GetStr(op_desc, ATTR_NAME_BATCH_LABEL, batch_label);
       GELOGI(
           "[AtomicClean][IMAS]Atomic fusion workspace : Set %s name[%s] optype[%s] workspace[%lu] offset to [%zu]"
-          " stream_id[%ld] memtype[%u] ssize[%ld] real_size[%ld] batch[%s].", compute_graph_->GetName().c_str(),
+          " stream_id[%ld] memtype[%u] ssize[%ld] real_size[%ld] batch[%s].", GraphNameId(compute_graph_.get()).c_str(),
           op_desc->GetName().substr(0, kMaxLogLen).c_str(), op_desc->GetType().c_str(), workspace_index,
           mem_type_iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM, workspace_size, workspace_size,
           batch_label.c_str());
@@ -2552,7 +2555,7 @@ ge::Status GraphMemoryAssigner::SetInputOffset() const {
       continue;
     }
     GEEVENT("[IMAS]AfterAssignMemory : %s memoffset[%zu], memtype[%ld], theory_min[%zu], zero_copy[%zu], "
-            "total_size[%zu], no_reuse[%zu], streams[%zu], %s", compute_graph_->GetName().c_str(),
+            "total_size[%zu], no_reuse[%zu], streams[%zu], %s", GraphNameId(compute_graph_.get()).c_str(),
             pair.second.mem_offset_, pair.first, pair.second.theory_min_, pair.second.zero_copy_size_,
             it_memory_stat->second.total_memory_size_, it_memory_stat->second.theory_no_reuse_memory_size_,
             it_memory_stat->second.stream_count_, GetMemoryOption().c_str());

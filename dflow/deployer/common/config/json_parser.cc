@@ -353,60 +353,6 @@ Status JsonParser::ParseDeviceConfigFromConfigFile(const std::string &file_path,
   return SUCCESS;
 }
 
-Status JsonParser::ParseTokenFromResConfig(const char_t *res_config,
-                                           const NodeConfig &config,
-                                           std::string &token) {
-  GE_CHECK_NOTNULL(res_config);
-  // get json
-  nlohmann::json json_host;
-  try {
-    json_host = nlohmann::json::parse(res_config);
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, "Invalid json resource config, exception:%s", e.what());
-    REPORT_CALL_ERROR("E19999", "Invalid json resource config, exception:%s", e.what());
-    return ACL_ERROR_GE_PARAM_INVALID;
-  }
-  GE_CHK_STATUS_RET_NOLOG(ParseToken(json_host, config, token));
-  return SUCCESS;
-}
-
-Status JsonParser::ParseToken(const nlohmann::json &json_host, const NodeConfig &config, std::string &token) {
-  bool token_matched = false;
-  try {
-    nlohmann::json json_dev_list = json_host.at("devList").get<nlohmann::json>();
-    for (const auto &dev_json : json_dev_list) {
-      auto ipaddr = dev_json.at("ipaddr").get<std::string>();
-      if (config.ipaddr != ipaddr) {
-        continue;
-      }
-      token = dev_json.at("token").get<std::string>();
-      token_matched = true;
-      GELOGI("Finish parsing the configuration file");
-      break;
-    }
-  } catch (std::exception &e) {
-    GELOGE(ACL_ERROR_GE_PARAM_INVALID, " [Check][Format]The format of the configuration file is wrong, %s", e.what());
-    REPORT_CALL_ERROR("E19999", "The format of the configuration file is wrong,%s", e.what());
-    return ACL_ERROR_GE_PARAM_INVALID;
-  }
-  GE_CHK_BOOL_RET_STATUS(token_matched, ACL_ERROR_GE_PARAM_INVALID,
-                         "The specified node does not exist in the config.");
-  return SUCCESS;
-}
-
-Status JsonParser::ParseTokenFromConfigFile(const std::string &file_path,
-                                            const NodeConfig &config,
-                                            std::string &token) {
-  GE_CHK_BOOL_RET_STATUS(!file_path.empty(), ACL_ERROR_GE_PARAM_INVALID, "File path is null.");
-  GELOGI("Get host config json path[%s]successfully", file_path.c_str());
-
-  nlohmann::json json_host;
-  GE_CHK_STATUS_RET(ReadConfigFile(file_path, json_host), "[Read][File]Read host config file:%s failed",
-                    file_path.c_str());
-  GE_CHK_STATUS_RET_NOLOG(ParseToken(json_host, config, token));
-  return SUCCESS;
-}
-
 template <typename T>
 Status JsonParser::GetIntValue(const nlohmann::json &js, T &value) {
   if (!js.is_number_integer()) {

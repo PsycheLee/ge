@@ -63786,46 +63786,6 @@ EsUniformCandidateSamplerOutput EsUniformCandidateSampler(EsbTensor *true_classe
       graph.GetEsbTensorFromNode(node, 2),
 };
 }
-EsbTensor *EsUninitEmbeddingHashmap(EsbTensor *table_id) {
-  GE_ASSERT_NOTNULL(table_id);
-  auto &graph = table_id->GetOwner();
-
-  auto desc = ge::CompliantOpDescBuilder().OpType("UninitEmbeddingHashmap")
-      .Name(("UninitEmbeddingHashmap_" + std::to_string(graph.NextNodeIndex())).c_str())
-      .IrDefInputs({
-          {"table_id", ge::kIrInputRequired, ""},
-      })
-      .IrDefOutputs({
-      })
-      .IrDefAttrs({
-      })
-      .Build();
-  GE_ASSERT_NOTNULL(desc);
-  auto node = graph.GetComputeGraph()->AddNode(desc);
-  GE_ASSERT_NOTNULL(node);
-
-  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(table_id->GetAnchor(), node->GetInDataAnchor(0)));
-  return graph.GetEsbTensorFromNode(std::move(node), -1);
-}
-EsbTensor *EsUninitPartitionMap(EsbGraph *owner_graph) {
-  GE_ASSERT_NOTNULL(owner_graph);
-  EsbGraph &graph = *owner_graph;
-
-  auto desc = ge::CompliantOpDescBuilder().OpType("UninitPartitionMap")
-      .Name(("UninitPartitionMap_" + std::to_string(graph.NextNodeIndex())).c_str())
-      .IrDefInputs({
-      })
-      .IrDefOutputs({
-      })
-      .IrDefAttrs({
-      })
-      .Build();
-  GE_ASSERT_NOTNULL(desc);
-  auto node = graph.GetComputeGraph()->AddNode(desc);
-  GE_ASSERT_NOTNULL(node);
-
-  return graph.GetEsbTensorFromNode(std::move(node), -1);
-}
 EsUniqueOutput EsUnique(EsbTensor *x, ge::DataType out_idx) {
   GE_ASSERT_NOTNULL(x);
   auto &graph = x->GetOwner();

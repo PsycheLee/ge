@@ -25,6 +25,10 @@ Status MessageServer::Initialize() const {
   return SUCCESS;
 }
 
+void MessageServer::Finalize() const {
+  (void)HService::GetInstance().Finalize();
+}
+
 Status MessageServer::InitMessageQueue() const {
   GE_CHK_STATUS_RET(RtsApiUtils::MemQueueAttach(0, req_msg_queue_id_, kDefaultTimeout),
                     "[Attach][ReqMsgQueue] failed, queue_id = %u", req_msg_queue_id_);

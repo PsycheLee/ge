@@ -29,8 +29,6 @@ constexpr size_t kAllToAllVInputNums = 5UL;
 constexpr size_t kGatherAllToAllVInputNums = 4UL;
 constexpr size_t kAllToAllVCInputNums = 2UL;
 const std::string kHcomOpAttr = "group";
-constexpr size_t kHcomLookupInputNums = 2UL;
-constexpr size_t kHcomUpdateInputNums = 3UL;
 
 const std::set<std::string> kRdmaReadTypes = { HCOMREMOTEREAD, HCOMREMOTEREFREAD };
 const std::set<std::string> kRdmaWriteTypes = { HCOMREMOTEWRITE, HCOMREMOTESCATTERWRITE };
@@ -119,10 +117,6 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
   const OpDescPtr op_desc = node_item.GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
 
-  if ((op_desc->GetType() == HCOMCOLLREMOTELOOKUP) || (op_desc->GetType() == HCOMCOLLREMOTEUPDATE)) {
-    return ExecHcomRemoteOp(context, op_desc, inputs, outputs, done_callback);
-  }
-
   const auto hcom_exec_enqueue_op =
       reinterpret_cast<HcclResult(*)(HcomOperation, std::function<void(const HcclResult status)>)>(mmDlsym(
           context.GetContextHandle(), "HcomExecEnqueueOperation"));
@@ -160,59 +154,6 @@ Status HcclNodeTask::ExecuteAsync(TaskContext &context, const std::function<void
     return HCCL_E_INTERNAL;
   }
 
-  GELOGI("[%s] HcclNodeTask::ExecuteAsync success.", context.GetNodeName());
-  return SUCCESS;
-}
-
-Status HcclNodeTask::ExecHcomRemoteOp(const TaskContext &context, const OpDescPtr op_desc,
-                                      const std::vector<void *> &inputs,
-                                      const std::vector<void *> &outputs,
-                                      const std::function<void()> &done_callback) const {
-  const auto hcom_exec_remote_op =
-      reinterpret_cast<HcclResult(*)(HcomRemoteOperation, std::function<void(const HcclResult status)>)>(mmDlsym(
-          context.GetContextHandle(), "HcomExecEnqueueRemoteOperation"));
-  if (hcom_exec_remote_op == nullptr) {
-    GELOGE(FAILED, "[Invoke][HcomExecEnqueueRemoteOperation] failed for %s(%s) hcom unknown node function.",
-           context.GetNodeName(), context.GetNodeItem().NodeType().c_str());
-    if (mmDlclose(context.GetContextHandle()) != 0) {
-      GELOGW("Failed to close handle %s", mmDlerror());
-    }
-    return FAILED;
-  }
-
-  HcomRemoteOperation hcom_remote_op_info;
-  const size_t input_num = (op_desc->GetType() == HCOMCOLLREMOTELOOKUP) ? kHcomLookupInputNums : kHcomUpdateInputNums;
-  GE_CHK_BOOL_EXEC(inputs.size() == input_num,
-                   return FAILED, "input size[%zu] is not equal with input_num[%zu]", inputs.size(), input_num);
-  hcom_remote_op_info.tableId = PtrToPtr<void, int32_t>(inputs[0UL]);
-  hcom_remote_op_info.keyAddr = inputs[1UL];
-  if (op_desc->GetType() == HCOMCOLLREMOTELOOKUP) {
-    GE_CHK_BOOL_EXEC(!outputs.empty(), return FAILED, "outputs is empty");
-    hcom_remote_op_info.value = outputs[0UL];
-  } else {
-    hcom_remote_op_info.value = inputs[2UL];
-  }
-  hcom_remote_op_info.opdesc = op_desc.get();
-
-  const auto callback = [op_desc, done_callback](const HcclResult stat) {
-    if (stat != HCCL_SUCCESS) {
-      REPORT_CALL_ERROR("E19999", "call HcomExecEnqueueRemoteOperation failed for node %s(%s), ret: %d",
-                        op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
-      GELOGE(HCCL_E_INTERNAL, "[Call][HcomExecEnqueueRemoteOperation] failed for node %s(%s), ret: %d",
-             op_desc->GetName().c_str(), op_desc->GetType().c_str(), stat);
-    }
-    if (done_callback != nullptr) {
-      done_callback();
-    }
-    GELOGI("node %s hccl callback success.", op_desc->GetName().c_str());
-  };
-  const HcclResult hccl_ret = hcom_exec_remote_op(hcom_remote_op_info, callback);
-  GE_CHK_BOOL_EXEC(hccl_ret == HCCL_SUCCESS,
-                   REPORT_CALL_ERROR("E19999", "Call HcomExecEnqueueRemoteOperation failed for node:%s(%s), ret: %d",
-                                     op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
-                   return HCCL_E_INTERNAL,
-                   "[Call][HcomExecEnqueueRemoteOperation] failed for node:%s(%s), ret: %d",
-                   op_desc->GetName().c_str(), op_desc->GetType().c_str(), hccl_ret);
   GELOGI("[%s] HcclNodeTask::ExecuteAsync success.", context.GetNodeName());
   return SUCCESS;
 }

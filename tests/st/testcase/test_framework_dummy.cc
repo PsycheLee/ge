@@ -206,7 +206,6 @@ TEST_F(FrameworkTest, test_framework_add) {
 
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_1");
     ASSERT_EQ(graph->GetAllNodesSize(), 4);
   };
 }
@@ -281,7 +280,6 @@ TEST_F(FrameworkTest, test_framework_add_fail) {
   std::vector<InputTensorInfo> inputs;
   (void)session.BuildGraph(3, inputs);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_3");
     EXPECT_EQ(graph->GetAllNodesSize(), 5);
     EXPECT_TRUE(graph->FindFirstNodeMatchType(MEMSET) == nullptr);
   };

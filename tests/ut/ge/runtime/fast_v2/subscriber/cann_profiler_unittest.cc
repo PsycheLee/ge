@@ -1141,6 +1141,67 @@ TEST_F(CannProfilerUT, ProfilingForFftsPlus) {
   }
 }
 
+TEST_F(CannProfilerUT, Profiling_shapeinfo_with_dynamic_change_enable_profiling_flag) {
+  ASSERT_EQ(SgtPluginManager::GetInstance().Initialize(), ge::SUCCESS);
+  ge::ComputeGraphPtr root_graph;
+  ge::ComputeGraphPtr ffts_plus_graph;
+  BuildFftsPlusGraph(root_graph, ffts_plus_graph);
+  // Build FftsTaskDef.
+  std::shared_ptr<domi::ModelTaskDef> model_task_def = ge::MakeShared<domi::ModelTaskDef>();
+  auto &task_def = *model_task_def->add_task();
+  InitFftsplusTaskDef(ffts_plus_graph, task_def);
+  auto &ffts_plus_task_def = *task_def.mutable_ffts_plus_task();
+  auto &aic_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
+  InitFftsPlusAicCtxDef(ffts_plus_graph, aic_ctx_def, "sgt_graph/Conv2D");
+  auto &aic1_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
+  InitFftsPlusAicCtxDef(ffts_plus_graph, aic1_ctx_def, "sgt_graph/Add");
+  auto &aic2_ctx_def = *ffts_plus_task_def.add_ffts_plus_ctx();
+  InitFftsPlusAicCtxDef(ffts_plus_graph, aic2_ctx_def, "sgt_graph/Relu");
+  auto &label_def = *ffts_plus_task_def.add_ffts_plus_ctx();
+  label_def.set_context_type(static_cast<uint32_t>(RT_CTX_TYPE_LABEL));
+
+  domi::FftsPlusSqeDef* ffts_plus_sqe = ffts_plus_task_def.mutable_ffts_plus_sqe();
+  ffts_plus_sqe->set_ready_context_num(4);
+  ffts_plus_sqe->set_total_context_num(4);
+
+  std::vector<int32_t> ctx_id_vec = {3};
+  (void)ge::AttrUtils::SetListInt(ffts_plus_graph, "_all_ctx_id_list", ctx_id_vec);
+  auto part_node = root_graph->FindNode("PartitionedCall_0");
+  (void)ge::AttrUtils::SetStr(part_node->GetOpDesc(), ge::kAttrLowingFunc, ge::kFFTSGraphLowerFunc);
+
+  ASSERT_NE(root_graph, nullptr);
+  root_graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(root_graph).BuildGeRootModel();
+  LoweringGlobalData global_data = GlobalDataFaker(root_model).Build();
+  global_data.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  global_data.AddCompiledResult(part_node, {{task_def}});
+
+  (void)bg::ValueHolder::PopGraphFrame();
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(SpaceRegistryFaker().Build());
+  auto exe_graph = GraphConverter()
+      .SetModelDescHolder(&model_desc_holder)
+      .ConvertComputeGraphToExecuteGraph(root_graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+
+  auto executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(executor, nullptr);
+
+  auto execution_data = reinterpret_cast<const ExecutionData *>(executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
+  auto profiler = executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2);
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
+  EXPECT_EQ(profiler->InitForCannDevice(execution_data), ge::SUCCESS);
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
+  for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
+    const auto execute_node = execution_data->base_ed.nodes[i];
+    profiler->exe_node_id_to_profiling_filler_[i] = [] (const KernelContext *, ProfilingInfoWrapper &) {
+      return ge::SUCCESS;
+    };
+    profiler->RecordLaunchBeginTime(*execute_node);
+    EXPECT_EQ(profiler->DoProf(execute_node), ge::SUCCESS);
+  }
+}
+
 TEST_F(CannProfilerUT, ProfilingForDfxExtendInfo) {
   ASSERT_EQ(SgtPluginManager::GetInstance().Initialize(), ge::SUCCESS);
   ge::ComputeGraphPtr root_graph;

@@ -176,7 +176,7 @@ Status UserGraphControl::CompileGraph() {
   GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(compile_task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
-  auto ret = jit_executor->CompileGraph(std::move(*compile_task));
+  auto ret = jit_executor->CompileGraph(*compile_task);
   jit_executor_pool_.BackToIdle(jit_executor);
   if (ret == ge::GE_GRAPH_NOT_BUILT) {
     GELOGI("CompileGraph graph %u need compile whole graph not by JIT.", user_graph_id_);
@@ -246,12 +246,12 @@ Status UserGraphControl::LoadGraph(const std::map<AscendString, AscendString> &o
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);
   GELOGD("Start to LoadGraph");
-  auto ret = jit_executor->LoadGraph(std::move(*load_task));
+  const auto ret = jit_executor->LoadGraph(*load_task);
   jit_executor_pool_.BackToIdle(jit_executor);
   return ret;
 }
 
-Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task) {
+Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> task) {
   GELOGI("ExecuteGraphWithStreamAsync USER_GRAPH[%u] with %s", user_graph_id_, UserGraphExecutionToString(task).c_str());
   auto jit_executor = jit_executor_pool_.GetIdleExecutor();
   JIT_CTRL_ASSERT_NOTNULL(jit_executor);

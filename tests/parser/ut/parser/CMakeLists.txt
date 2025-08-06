@@ -59,85 +59,27 @@ set(DUPLICATE_PROTO_LIST
 protobuf_generate(ge DUP_PROTO_SRCS DUP_PROTO_HDRS ${DUPLICATE_PROTO_LIST})
 
 ################################################################################
+file(GLOB_RECURSE METADEF_BASE_FILES
+    ${METADEF_DIR}/base/*.cc
+    ${METADEF_DIR}/register/op_lib_register.cc
+    ${METADEF_DIR}/graph/*.cc
+)
+
+file(GLOB_RECURSE TO_EXCLUDE
+    ${METADEF_DIR}/graph/ascendc_ir/*.*
+    ${METADEF_DIR}/graph/expression/*.*
+    ${METADEF_DIR}/graph/cache_policy/*.*
+    ${METADEF_DIR}/graph/debug/*.*
+    ${METADEF_DIR}/graph/fast_graph/*.*
+    ${METADEF_DIR}/graph/hcom/*.*
+    ${METADEF_DIR}/graph/parallelism/*.*
+    ${METADEF_DIR}/graph/stub/*.*
+)
+
+list(REMOVE_ITEM METADEF_BASE_FILES ${TO_EXCLUDE})
+
 set(MATEDEF_SRC_FILES
-    "${METADEF_DIR}/base/utils/type_utils.cc"
-    "${METADEF_DIR}/register/op_lib_register.cc"
-    "${METADEF_DIR}/graph/utils/constant_utils.cc"
-    "${METADEF_DIR}/graph/context/resource_context_mgr.cc"
-    "${METADEF_DIR}/graph/utils/aligned_ptr.cc"
-    "${METADEF_DIR}/graph/normal_graph/anchor.cc"
-    "${METADEF_DIR}/graph/type/ascend_string.cc"
-    "${METADEF_DIR}/graph/attr/attr_value.cc"
-    "${METADEF_DIR}/graph/buffer/buffer.cc"
-    "${METADEF_DIR}/graph/normal_graph/compute_graph.cc"
-    "${METADEF_DIR}/graph/detail/attributes_holder.cc"
-    "${METADEF_DIR}/graph/refiner/format_refiner.cc"
-    "${METADEF_DIR}/graph/attr/ge_attr_define.cc"
-    "${METADEF_DIR}/graph/normal_graph/any_value.cc"
-    "${METADEF_DIR}/graph/attr/attr_store.cc"
-    "${METADEF_DIR}/graph/attr/attr_group_serializer_registry.cc"
-    "${METADEF_DIR}/graph/serialization/attr_serializer_registry.cc"
-    "${METADEF_DIR}/graph/serialization/attr_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/bool_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/buffer_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/data_type_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/float_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/graph_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/int_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/list_list_float_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/list_list_int_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/list_value_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/named_attrs_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/string_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/tensor_desc_serializer.cc"
-    "${METADEF_DIR}/graph/serialization/tensor_serializer.cc"
-    "${METADEF_DIR}/graph/normal_graph/ge_tensor.cc"
-    "${METADEF_DIR}/graph/normal_graph/gnode.cc"
-    "${METADEF_DIR}/graph/buffer/graph_buffer.cc"
-    "${METADEF_DIR}/graph/normal_graph/graph.cc"
-    "${METADEF_DIR}/graph/buffer/graph_buffer.cc"
-    "${METADEF_DIR}/graph/context/inference_context.cc"
-    "${METADEF_DIR}/graph/normal_graph/model.cc"
-    "${METADEF_DIR}/graph/serialization/model_serialize.cc"
-    "${METADEF_DIR}/graph/normal_graph/node.cc"
-    "${METADEF_DIR}/graph/normal_graph/op_desc.cc"
-    "${METADEF_DIR}/graph/ir/ir_meta.cc"
-    "${METADEF_DIR}/graph/ir/ir_data_type_symbol_store.cc"
-    "${METADEF_DIR}/graph/normal_graph/operator.cc"
-    "${METADEF_DIR}/graph/normal_graph/operator_impl.cc"
-    "${METADEF_DIR}/graph/normal_graph/operator_factory.cc"
-    "${METADEF_DIR}/graph/normal_graph/operator_factory_impl.cc"
-    "${METADEF_DIR}/graph/opsproto/opsproto_manager.cc"
-    "${METADEF_DIR}/graph/option/ge_context.cc"
-    "${METADEF_DIR}/graph/option/ge_local_context.cc"
-    "${METADEF_DIR}/graph/option/optimization_option.cc"
-    "${METADEF_DIR}/graph/option/optimization_option_info.cc"
-    "${METADEF_DIR}/graph/refiner/ref_relation.cc"
-    "${METADEF_DIR}/graph/context/runtime_inference_context.cc"
-    "${METADEF_DIR}/graph/refiner/shape_refiner.cc"
-    "${METADEF_DIR}/graph/normal_graph/tensor.cc"
-    "${METADEF_DIR}/graph/type/sym_dtype.cc"
-    "${METADEF_DIR}/graph/type/types.cc"
-    "${METADEF_DIR}/graph/utils/anchor_utils.cc"
-    "${METADEF_DIR}/graph/utils/file_utils.cc"
-    "${METADEF_DIR}/graph/utils/ge_ir_utils.cc"
-    "${METADEF_DIR}/graph/utils/graph_utils.cc"
-    "${METADEF_DIR}/graph/utils/graph_utils_ex.cc"
-    "${METADEF_DIR}/graph/utils/connection_matrix.cc"
-    "${METADEF_DIR}/graph/utils/cycle_detector.cc"
-    "${METADEF_DIR}/graph/utils/node_utils.cc"
-    "${METADEF_DIR}/graph/utils/node_utils_ex.cc"
-    "${METADEF_DIR}/graph/utils/op_desc_utils.cc"
-    "${METADEF_DIR}/graph/utils/op_desc_utils_ex.cc"
-    "${METADEF_DIR}/graph/ir/ir_definitions_recover.cc"
-    "${METADEF_DIR}/graph/utils/tensor_utils.cc"
-    "${METADEF_DIR}/graph/utils/transformer_utils.cc"
-    "${METADEF_DIR}/graph/utils/tuning_utils.cc"
-    "${METADEF_DIR}/graph/utils/trace/trace_manager.cc"
-    "${METADEF_DIR}/graph/utils/op_type_utils.cc"
-    "${METADEF_DIR}/graph/utils/enum_attr_utils.cc"
-    "${METADEF_DIR}/graph/common/large_bm.cc"
-    "${METADEF_DIR}/graph/common/plugin/plugin_manager.cc"
+    ${METADEF_BASE_FILES}
     "${METADEF_DIR}/ops/op_imp.cpp"
     "${METADEF_DIR}/third_party/transformer/src/axis_util.cc"
     "${METADEF_DIR}/third_party/transformer/src/expand_dimension.cc"
@@ -175,6 +117,7 @@ target_compile_options(ut_parser_graph PRIVATE
 target_link_libraries(ut_parser_graph PRIVATE
     intf_pub
     metadef_headers
+    -Wl,-z,muldefs
     air_headers
     slog_headers
     json
@@ -389,6 +332,6 @@ target_link_libraries(ut_parser
     msprof_headers
     ut_parser_proto
     -Wl,--whole-archive ut_parser_common -Wl,--no-whole-archive
-    ut_parser_graph ut_parser_register error_manager_stub_parser parser_mmpa_stub attr_util_stub platform_stub_parser
+    attr_util_stub ut_parser_graph ut_parser_register error_manager_stub_parser parser_mmpa_stub platform_stub_parser
     GTest::gtest GTest::gtest_main parser_slog_stub ascend_protobuf c_sec json -lrt -ldl -lgcov
 )

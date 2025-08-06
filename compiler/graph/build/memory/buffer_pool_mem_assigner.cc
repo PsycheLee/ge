@@ -15,6 +15,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/math/math_util.h"
 #include "common/util/error_manager/error_manager.h"
+#include "mem_reuse_strategy.h"
 
 namespace ge {
 namespace {
@@ -216,12 +217,12 @@ Status BufferPoolMemAssigner::AssignOutputInOneBufferPool(const std::string &bat
     op_desc->SetOutputOffset(output_list);
     // log for IMAS tools
     GELOGI("[IMAS]Set %s name[%s] optype[%s] %s[%u] offset to [%ld] streamid[%ld] memtype[%ld] "
-           "size[%zu] realsize[%zu] noalignsize[%zu] life time begin[%d] life time end[%d] "
-           "child[%d:%d:%d:%d:%d] isref[%d] batch[%s]",
-           compute_graph_->GetName().c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str(),
-           "output", kBufferPoolNodeOutIndex, output_list[kBufferPoolNodeOutIndex], op_desc->GetStreamId(), mem_type_,
-           static_cast<size_t>(output_size), static_cast<size_t>(output_size), static_cast<size_t>(output_size),
-           0, 0, 0, 0, 0, 0, 0, 0, batch_label.c_str());
+        "size[%zu] realsize[%zu] noalignsize[%zu] life time begin[%d] life time end[%d] "
+        "child[%d:%d:%d:%d:%d] isref[%d] batch[%s]", MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(),
+        op_desc->GetName().c_str(), op_desc->GetType().c_str(), "output", kBufferPoolNodeOutIndex,
+        output_list[kBufferPoolNodeOutIndex], op_desc->GetStreamId(), mem_type_, static_cast<size_t>(output_size),
+        static_cast<size_t>(output_size), static_cast<size_t>(output_size), 0, 0, 0, 0, 0, 0, 0, 0,
+        batch_label.c_str());
   }
   return SUCCESS;
 }

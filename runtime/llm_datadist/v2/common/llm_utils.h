@@ -85,6 +85,8 @@ class LLMUtils {
 
   static std::vector<std::string, std::allocator<std::string>> Split(const std::string &str, const char_t delim);
 
+  static bool IsTimeout(const std::chrono::high_resolution_clock::time_point& start_time, int32_t timeout_ms);
+
   template <typename T>
   inline static void AssignRequired(T &variable, const string &key, const nlohmann::json &json) {
     try {

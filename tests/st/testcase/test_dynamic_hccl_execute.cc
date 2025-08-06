@@ -201,10 +201,6 @@ class DynamicHcclTest : public testing::Test {
         .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
         .Install(FakeOp("Unique").InfoStoreAndBuilder("aicpu_ascend_kernel").InferShape(unique_infer_fun))
         .Install(FakeOp("UniqueV2").InfoStoreAndBuilder("AIcoreEngine").InferShape(unique_infer_fun))
-        .Install(FakeOp(HCOMCOLLREMOTELOOKUP).InfoStoreAndBuilder(kEngineNameHccl).InferShape(infer_fun))
-        .Install(FakeOp(HCOMCOLLREMOTEUPDATE).InfoStoreAndBuilder(kEngineNameHccl).InferShape(infer_fun))
-        .Install(FakeOp(HCOMCOLLREMOTELOOKUPPAIRED).InfoStoreAndBuilder(kEngineNameHccl).InferShape(infer_fun))
-        .Install(FakeOp(HCOMCOLLREMOTEUPDATEPAIRED).InfoStoreAndBuilder(kEngineNameHccl).InferShape(infer_fun))
         .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"));
   }
   void TearDown() {
@@ -536,23 +532,6 @@ static void BuildHcclRemoteWriteGraph(Graph &ge_graph, uint32_t &mem_offset) {
   ge_graph = ToGeGraph(g0);
 }
 
-static void BuildHcclRemoteLookupGraph(Graph &ge_graph) {
-  DEF_GRAPH(root_graph_def) {
-    const auto table_id = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0)
-                          .TensorDesc(FORMAT_ND, DT_UINT32, {16});
-    const auto data = OP_CFG(DATA).InCnt(1).OutCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_UINT32, {16});
-    const auto lookup = OP_CFG(HCOMCOLLREMOTELOOKUP).InCnt(2).OutCnt(1)
-                        .TensorDesc(FORMAT_ND, DT_UINT32, {16}).Attr(ATTR_NAME_FORCE_UNKNOWN_SHAPE, true);
-    auto net_output = OP_CFG(NETOUTPUT).InCnt(1).OutCnt(1).TensorDesc(FORMAT_ND, DT_UINT32, {});
-    CHAIN(NODE("table_id", table_id)->EDGE(0,0)->
-          NODE("lookup", lookup)->EDGE(0,0)->
-          NODE("node_output", net_output));
-    CHAIN(NODE("keys", data)->EDGE(0,1)->NODE("lookup", lookup));
-  };
-  auto root_graph = ToComputeGraph(root_graph_def);
-  ge_graph = ToGeGraph(root_graph_def);
-}
-
 TEST_F(DynamicHcclTest, TestDynamicOnlineTrainingRemoteWrite) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
   mock_handle = (void *)0xffffffff;
@@ -777,36 +756,5 @@ TEST_F(DynamicHcclTest, TestDynamicOnlineTrainingAllReduce) {
   session.RemoveGraph(graph_id);
   EXPECT_EQ(GEFinalize(), SUCCESS);
 }
-
-TEST_F(DynamicHcclTest, ExecHcomRemoteOperation_Success) {
-  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
-  mock_handle = (void *)0xffffffff;
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpuDependRange);
-  Graph graph;
-  BuildHcclRemoteLookupGraph(graph);
-
-  std::map<AscendString, AscendString> options;
-  options[VARIABLE_MEMORY_MAX_SIZE] = "12800";
-  Session session(options);
-  GraphId graph_id = 1;
-  EXPECT_EQ(session.AddGraph(graph_id, graph), SUCCESS);
-
-  Shape shape({16});
-  uint8_t buffer[16 * 4];
-  TensorDesc tensor_desc(shape);
-  Tensor input_0(tensor_desc);
-  Tensor input_1(tensor_desc);
-  input_0.SetData(buffer, sizeof(buffer));
-  input_1.SetData(buffer, sizeof(buffer));
-
-  std::vector<Tensor> inputs{input_0, input_1};
-  std::vector<Tensor> outputs;
-  outputs.resize(1);
-  EXPECT_EQ(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
-  session.RemoveGraph(graph_id);
-  EXPECT_EQ(GEFinalize(), SUCCESS);
-}
-
 } // namespace ge
 

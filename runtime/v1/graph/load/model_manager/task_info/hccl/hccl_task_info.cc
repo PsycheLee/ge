@@ -598,8 +598,7 @@ bool HcclTaskInfo::IsReduceOp(const std::string &hccl_type) const {
 bool HcclTaskInfo::UpdateOutputAddr(const std::string &hccl_type) const {
   return ((hccl_type == HCOMALLGATHER) || (hccl_type == HCOMRECEIVE) || (hccl_type == HVDCALLBACKALLGATHER) ||
           (hccl_type == HCOMALLTOALLV) || (hccl_type == HCOMALLTOALLVC)  || (hccl_type == HCOMALLTOALL) ||
-          (hccl_type == HCOMREMOTELOOKUP) || (hccl_type == HCOMCOLLREMOTELOOKUP) || (hccl_type == HCOMALLGATHERV) ||
-          (hccl_type == HCOMCOLLREMOTELOOKUPPAIRED) || (hccl_type == HCOMGATHER));
+          (hccl_type == HCOMALLGATHERV) || (hccl_type == HCOMGATHER));
 }
 
 Status HcclTaskInfo::SetAddrs(const std::shared_ptr<OpDesc> &op_desc,
@@ -735,18 +734,6 @@ Status HcclTaskInfo::SetWorkspace(const std::shared_ptr<OpDesc> &op_desc,
   for (size_t i = 0U; i < kernel_hccl_infos.size(); i++) {
     kernel_hccl_infos[i].workSpaceMemSize = workspace_mem_size;
     kernel_hccl_infos[i].workSpaceAddr = workspace_addr;
-  }
-  if ((op_desc->GetType() == HCOMCOLLREMOTEUPDATE) || (op_desc->GetType() == HCOMCOLLREMOTELOOKUP) ||
-      (op_desc->GetType() == HCOMCOLLREMOTEUPDATEPAIRED) || (op_desc->GetType() == HCOMCOLLREMOTELOOKUPPAIRED) ||
-      (op_desc->GetType() == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED)) {
-    std::vector<uint64_t> workspace_mem_sizes;
-    for (size_t i = 0U; i < workspace_bytes.size(); i++) {
-      workspace_mem_sizes.push_back(static_cast<uint64_t>(workspace_bytes[i]));
-    }
-    if (!kernel_hccl_infos.empty()) {
-      kernel_hccl_infos[0].workSpaceMemSizes.assign(workspace_mem_sizes.begin(), workspace_mem_sizes.end());
-      kernel_hccl_infos[0].workSpaceAddrs.assign(workspace_addrs_.begin(), workspace_addrs_.end());
-    }
   }
   return SUCCESS;
 }

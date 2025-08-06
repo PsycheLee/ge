@@ -206,16 +206,6 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
       GE_CHK_STATUS_RET(GetAlignedTensorSize(*op_desc->GetOutputDescPtr(i), align_size, total_size),
                         "[Get][OutputSize] failed, align_size = %" PRId64, align_size);
     }
-  } else if ((op_desc->GetType() == HCOMCOLLREMOTELOOKUPPAIRED) || (op_desc->GetType() == HCOMCOLLREMOTEUPDATEPAIRED) ||
-             (op_desc->GetType() == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED) ||
-             (op_desc->GetType() == HCOMREMOTELOOKUP)) {
-    const int32_t kHcomKeyIndex = (op_desc->GetType() == HCOMREMOTELOOKUP) ? 0 : 1;
-    GE_CHECK_NOTNULL(op_desc->GetInputDescPtr(kHcomKeyIndex));
-    const int64_t shape_size = op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().IsScalar() ? 1 :
-                               op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().GetShapeSize();
-    count = shape_size;
-    GELOGD("hcom util node %s, shapesize %" PRId64 ", datasize %d.", op_desc->GetName().c_str(), shape_size, size);
-    return SUCCESS;
   } else {
     for (uint32_t i = 0U; i < op_desc->GetInputsSize(); i++) {
       int64_t input_size = 0;
@@ -463,10 +453,7 @@ bool HcomOmeUtil::IsHCOMOp(const std::string &op_type) {
   return (op_type == HCOMALLREDUCE) || (op_type == HCOMALLGATHER) || (op_type == HCOMBROADCAST) ||
          (op_type == HCOMSEND) || (op_type == HCOMRECEIVE) || (op_type == HCOMREDUCESCATTER) ||
          (op_type == HCOMREDUCE) || (op_type == HCOMALLTOALLV) || (op_type == HCOMALLTOALLVC) ||
-         (op_type == HCOMALLTOALL) || (op_type == HCOMREMOTELOOKUP) || (op_type == HCOMCOLLREMOTELOOKUP) ||
-         (op_type == HCOMCOLLREMOTEUPDATE) || (op_type == HCOMGATHER) ||
-         (op_type == HCOMCOLLREMOTELOOKUPPAIRED) || (op_type == HCOMCOLLREMOTEUPDATEPAIRED) ||
-         (op_type == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED) ||
+         (op_type == HCOMALLTOALL) || (op_type == HCOMGATHER) ||
          (op_type == HCOMALLGATHERV) || (op_type == HCOMREDUCESCATTERV);
 }
 

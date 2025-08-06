@@ -28,7 +28,8 @@ class MsgHandlerPlugin {
   void Finalize();
   ge::Status StartDaemon(uint32_t listen_port);
   void RegisterConnectedProcess(ConnectedProcess proc);
-  static ge::Status Connect(const std::string &ip, uint32_t port, int32_t &conn_fd, int32_t timeout = -1);
+  static ge::Status Connect(const std::string &ip, uint32_t port, int32_t &conn_fd, int32_t timeout,
+                            ge::Status default_err);
   static ssize_t Read(int32_t fd, void *buf, size_t len);
   static ssize_t Write(int32_t fd, const void *buf, size_t len);
   static void Disconnect(int32_t conn_fd);
@@ -37,7 +38,8 @@ class MsgHandlerPlugin {
   void ListenClose();
   ge::Status DoConnectedProcess(int32_t conn_fd);
   ge::Status DoAccept();
-  static ge::Status DoConnect(struct ::addrinfo *addr, int32_t &conn_fd, int32_t &err_no, int32_t timeout = -1);
+  static ge::Status DoConnect(struct ::addrinfo *addr, int32_t &conn_fd, int32_t &err_no, int32_t timeout,
+                              ge::Status default_err);
 
   int32_t listen_fd_ = -1;
   std::atomic<bool> listener_running_{false};

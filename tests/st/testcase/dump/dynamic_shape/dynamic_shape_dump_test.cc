@@ -60,7 +60,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_OverflowDump_Graph) {
   EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 1U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
-  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add_0");
+  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add");
   EXPECT_EQ(checker_->GetModelId("_add_0"), 1);
   checker_->ClearAllOpMappingInfos();
 
@@ -136,7 +136,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
   EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 0U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
-  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add_0");
+  EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add");
   EXPECT_EQ(checker_->GetModelId("_add_0"), 1U);
   checker_->ClearAllOpMappingInfos();
 

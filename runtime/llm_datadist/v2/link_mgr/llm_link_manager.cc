@@ -98,7 +98,7 @@ ge::Status LLMLinkManager::UnlinkClusters(const std::vector<ClusterInfo> &cluste
 
 ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::string, std::string> &options) {
   (void) role;
-  GE_CHK_BOOL_RET_STATUS(msg_handler_.GetLinkSize() == 0, ge::LLM_PARAM_INVALID,
+  GE_CHK_BOOL_RET_STATUS(msg_handler_.GetLinkSize() == 0, ge::LLM_EXIST_LINK,
                          "Can not switch role when link size > 0, please unlink with cluster:%lu first.",
                          cluster_id_);
   const auto &iter = options.find(kLlmOptionListenPort);
@@ -110,10 +110,15 @@ ge::Status LLMLinkManager::SwitchRole(const string &role, const std::map<std::st
                       iter->second.c_str());
 
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!listen_port_.empty() && listen_port_ != iter->second) {
-      GE_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
-      GEEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
-      listen_port_ = "";
+    if (!listen_port_.empty()) {
+      if (listen_port_ != iter->second) {
+        GE_CHK_STATUS_RET(msg_handler_.StopDaemon(), "Failed to close listen daemon.");
+        GEEVENT("stop listen daemon success, listen on port:%s", listen_port_.c_str());
+        listen_port_ = "";
+      } else {
+        // already listen, do nothin
+        return ge::SUCCESS;
+      }
     }
 
     GE_CHK_STATUS_RET(msg_handler_.StartDaemon(port), "Faild to start listen deamon, port = %u", port);

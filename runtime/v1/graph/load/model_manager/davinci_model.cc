@@ -6215,9 +6215,10 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
       // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
       if (is_input && (copy_host_input_indexes_.count(io_idx) > 0)) {
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
-        GE_ASSERT_EOK(
-          memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
+        GE_ASSERT_SUCCESS(
+          GeMemcpy(reinterpret_cast<uint8_t *>(copy_host_input_infos_[io_idx].host_addr),
+            copy_host_input_infos_[io_idx].tensor_size,
+            reinterpret_cast<const uint8_t *>(data), buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
             "src host addr:%p, src len:%" PRIu64,
             io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
             data, buffer_length);
@@ -6299,9 +6300,10 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
       // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
       if (is_input && (copy_host_input_indexes_.count(io_idx) > 0)) {
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
-        GE_ASSERT_EOK(
-          memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
+        GE_ASSERT_SUCCESS(
+          GeMemcpy(reinterpret_cast<uint8_t *>(copy_host_input_infos_[io_idx].host_addr),
+            copy_host_input_infos_[io_idx].tensor_size,
+            reinterpret_cast<const uint8_t *>(data), buffer_length), "io index:%u, dst host addr:%p, dst len:%" PRIu64 ", "
             "src host addr:%p, src len:%" PRIu64,
             io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
             data, buffer_length);

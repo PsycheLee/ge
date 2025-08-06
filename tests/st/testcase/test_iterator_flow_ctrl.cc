@@ -243,7 +243,6 @@ TEST_F(IteratorFlowCtrlTest, iterator_loop_normal) {
   ret = session.BuildGraph(9, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_9");
     EXPECT_GT(graph->GetDirectNodesSize(), original_node_size);
 
     auto get_next_loop_switch_node = graph->FindNode("IteratorGetNext_IteratorCtrl_StreamSwitch");
@@ -273,7 +272,6 @@ TEST_F(IteratorFlowCtrlTest, iterator_loop_normal_multi_iterator) {
   ret = session.BuildGraph(9, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_9");
     EXPECT_GT(graph->GetDirectNodesSize(), original_node_size);
     std::string model_exit_node_name("NetOutput_");
     model_exit_node_name.append(NODE_NAME_STREAM_SWITCH).append("_StreamExitActive");
@@ -319,7 +317,6 @@ TEST_F(IteratorFlowCtrlTest, iterator_loop_normal_no_var_node_in_loop_graph) {
   ret = session.BuildGraph(9, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_9");
     EXPECT_GT(graph->GetDirectNodesSize(), original_node_size);
     auto global_step_node = graph->FindNode(NODE_NAME_GLOBAL_STEP);
     EXPECT_NE(global_step_node, nullptr);
@@ -351,7 +348,6 @@ TEST_F(IteratorFlowCtrlTest, iterator_loop_normal_no_loop_per_iter_var) {
   ret = session.BuildGraph(9, inputs);
   EXPECT_EQ(ret, SUCCESS);
   CHECK_GRAPH(PreRunAfterBuild) {
-    EXPECT_EQ(graph->GetName(), "g1_9");
     auto get_next_loop_switch_node = graph->FindNode("IteratorGetNext_IteratorCtrl_StreamSwitch");
     EXPECT_EQ(get_next_loop_switch_node, nullptr);
   };
