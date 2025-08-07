@@ -285,7 +285,16 @@ class GraphManager {
   Status RunCustomPass(ConstGraphPtr const_graph) const;
   Status PreRun(const GraphNodePtr &graph_node, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                 uint64_t session_id = INVALID_SESSION_ID);
-
+  Status BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
+                    FlowModelPtr &flow_model);
+  Status DoBuildModel(ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &input_tensors,
+                      const FlowModelPtr &flow_model);
+  static Status ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node);
+  static Status ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
+                                        const std::vector<std::vector<int64_t>> &batch_shapes);
+  static Status UpdateMultiBatchContext(const std::vector<NodePtr> &data_nodes,
+      const std::vector<std::vector<int64_t>> &batch_shapes,
+      const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info);
   Status OptimizeSubgraph(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph, uint64_t session_id);
 
   Status SubgraphPartitionAndOptimization(const GraphNodePtr &graph_node, ComputeGraphPtr &compute_graph,

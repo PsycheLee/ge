@@ -52,6 +52,8 @@ class FlowModelBuilder {
                     const std::vector<GeTensor> &input_tensors,
                     FlowModelPtr &flow_model);
   bool IsFlowGraph() const;
+  Status SetDefaultHcclOptions() const;
+  void UpdateOptionsIfLoadWithQ() const;
 
  private:
   struct CacheParam {
@@ -145,8 +147,6 @@ class FlowModelBuilder {
                            const std::map<std::string, std::string> &options, FlowModelPtr &flow_model);
   Status BuildFlowSubgraph(ComputeGraphPtr graph, const std::map<std::string, std::string> &options,
                            FlowModelPtr &flow_model);
-  Status SetDefaultHcclOptions() const;
-  void UpdateOptionsIfLoadWithQ() const;
   Status PostProcessMultiGraphs(const FlowModelPtr &flow_model) const;
   static Status OptimizeBeforePartition(ComputeGraphPtr &compute_graph);
   static std::string ToDeviceId(const std::vector<int32_t> &id_vec, const std::string &engine_type);
