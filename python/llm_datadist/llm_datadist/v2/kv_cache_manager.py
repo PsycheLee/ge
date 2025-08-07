@@ -24,6 +24,7 @@ from llm_datadist.v2.llm_utils import (
 )
 from llm_datadist.tensor import Tensor
 
+_NUM_TENSORS_PER_LAYER = 2
 _INVALID_ID = 2 ** 64 - 1
 
 
@@ -204,9 +205,11 @@ class KvCacheManager(object):
             **kwargs:
                 src_layer_range: 源层范围
                 dst_layer_range: 目标层范围
+                tensor_num_per_layer: 每层tensor数量
         """
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", _NUM_TENSORS_PER_LAYER)
         self._check_role("[pull_blocks]", LLMRole.DECODER)
         check_isinstance("prompt_cache_key", prompt_cache_key, BlocksCacheKey)
         check_isinstance("decoder_kv_cache", decoder_kv_cache, KvCache)
@@ -220,8 +223,8 @@ class KvCacheManager(object):
         log.info('[pull_blocks] start, target cache_id = %d, cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s',
                  decoder_kv_cache.cache_id, prompt_cache_key, src_layer_range, dst_layer_range)
-        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
-        param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, 2)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range, tensor_num_per_layer)
+        param = (-1, 0, prompt_blocks, decoder_blocks, src_tensor_indices, dst_tensor_indices, -1, -1, tensor_num_per_layer)
         ret = self._llm_engine.pull_cache(decoder_kv_cache.cache_id, pack_block_cache_key(prompt_cache_key),
                                           param)
         handle_llm_status(ret, '[pull_blocks]', prompt_cache_key)
@@ -246,6 +249,7 @@ class KvCacheManager(object):
                 dst_layer_range: 目标层范围
                 src_cache_offset: 源cache偏移
                 dst_cache_offset: 目标cache偏移
+                tensor_num_per_layer: 每层tensor数量
 
         Examples:
             >>> from llm_datadist import LLMRole, CacheDesc, DataType, LLMDataDist
@@ -267,6 +271,7 @@ class KvCacheManager(object):
         dst_layer_range = kwargs.get("dst_layer_range")
         src_cache_offset = kwargs.get("src_cache_offset")
         dst_cache_offset = kwargs.get("dst_cache_offset")
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", _NUM_TENSORS_PER_LAYER)
         self._check_role("[pull_cache]", LLMRole.DECODER)
         check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("kv_cache", kv_cache, KvCache)
@@ -282,13 +287,15 @@ class KvCacheManager(object):
             packed_cache_key = pack_cache_key(cache_key)
         else:
             packed_cache_key = pack_cache_key_by_id(cache_key)
+
         log.info('[pull_cache] start, cache_id = %d, batch_index = %d, size = %d, cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s, src_cache_offset = %d, dst_cache_offset = %d',
                  kv_cache.cache_id, batch_index, size, cache_key, src_layer_range, dst_layer_range,
                  src_cache_offset, dst_cache_offset)
-        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range)
+        src_tensor_indices, dst_tensor_indices = layer_range_to_tensor_indices(src_layer_range, dst_layer_range, tensor_num_per_layer)
+
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, src_cache_offset,
-                 dst_cache_offset, 2)
+                 dst_cache_offset, tensor_num_per_layer)
         ret = self._llm_engine.pull_cache(kv_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
         log.info('[pull_cache] success')

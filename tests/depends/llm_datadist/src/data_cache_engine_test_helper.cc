@@ -209,6 +209,10 @@ void HcclApiStub::SetStub(std::unique_ptr<HcclApiStub> instance) {
   instance_ = std::move(instance);
 }
 
+void HcclApiStub::ResetStub() {
+  instance_ = nullptr;
+}
+
 void *MockMmpaForHcclApi::DlOpen(const char *file_name, int32_t mode) {
   return (void *) 0x10000000;
 }

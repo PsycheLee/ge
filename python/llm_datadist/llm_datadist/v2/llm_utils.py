@@ -333,7 +333,7 @@ def transfer_cache_async(params: TransferCacheParameters,
     return cache_task
 
 
-def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range, tensor_num_per_layer: int = 2):
+def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range, tensor_num_per_layer: int = _NUM_TENSORS_PER_LAYER):
     check_isinstance("src_layer_range", src_layer_range, range)
     check_isinstance("dst_layer_range", dst_layer_range, range)
     raise_if_true((src_layer_range is not None) and (src_layer_range.step != 1),

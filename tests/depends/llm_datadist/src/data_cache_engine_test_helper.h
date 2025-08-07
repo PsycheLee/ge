@@ -55,7 +55,7 @@ class HcclApiStub {
   virtual HcclResult HcclCommPrepare(HcclComm comm, HcclPrepareConfig *prepareConfig, int32_t timeout);
 
   static void SetStub(std::unique_ptr<HcclApiStub> instance);
-
+  static void ResetStub();
  private:
   static std::unique_ptr<HcclApiStub> instance_;
 };
@@ -66,6 +66,7 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
     ge::MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHcclApi>());
   }
   static void Reset() {
+    HcclApiStub::ResetStub();
     ge::MmpaStub::GetInstance().Reset();
   }
 
