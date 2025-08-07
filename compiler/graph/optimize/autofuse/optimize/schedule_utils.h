@@ -340,6 +340,7 @@ class ScheduleUtils {
     return nullptr;
   }
 };
+bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize
 
 #endif  // OPTIMIZE_SCHEDULE_UTILS_H_

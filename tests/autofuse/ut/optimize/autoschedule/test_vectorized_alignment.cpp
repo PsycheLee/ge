@@ -411,10 +411,11 @@ TEST_F(VectorizedAlignmentUT, last_axis_slice_discontinuous) {
   auto add_node = graph.FindNode("add");
   ASSERT_NE(add_node, nullptr);
 
-  std::vector<Expression> golden_strides = {Symbol(80), Symbol(8)};
-  EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides);
-  EXPECT_EQ(load1_node->outputs[0].attr.vectorized_strides, golden_strides);
-  EXPECT_EQ(add_node->outputs[0].attr.vectorized_strides, golden_strides);
+  std::vector<Expression> golden_strides1 = {Symbol(80), Symbol(8)};
+  std::vector<Expression> golden_strides2 = {Symbol(10), Symbol(1)};
+  EXPECT_EQ(load0_node->outputs[0].attr.vectorized_strides, golden_strides2);
+  EXPECT_EQ(load1_node->outputs[0].attr.vectorized_strides, golden_strides1);
+  EXPECT_EQ(add_node->outputs[0].attr.vectorized_strides, golden_strides2);
 }
 
 TEST_F(VectorizedAlignmentUT, nouse_brc_need_input_align) {

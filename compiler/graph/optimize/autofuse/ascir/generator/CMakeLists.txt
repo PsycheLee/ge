@@ -4,6 +4,7 @@ add_library(ascir_builtin_ops SHARED
         v1/ascir_builtin_ops.cpp
         v2/ascir_builtin_ops.cpp
         ../reg_func/pow.cpp
+        ../reg_func/pad.cpp
         ../reg_func/rsqrt.cpp
         ../reg_func/where.cpp
         ../reg_func/broadcast.cpp
@@ -63,6 +64,7 @@ target_sources(aihac_codegen PRIVATE
     v1/ascir_builtin_ops.cpp
     v2/ascir_builtin_ops.cpp
     ../reg_func/pow.cpp
+    ../reg_func/pad.cpp
     ../reg_func/rsqrt.cpp
     ../reg_func/where.cpp
     ../reg_func/broadcast.cpp

@@ -189,8 +189,8 @@ std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size) {
   return ss.str();
 }
 
-std::string codegen::TilingData::StructDataFiledDefine(
-  const std::string& type_name, const std::string& filed_name) const {
+std::string codegen::TilingData::StructDataFiledDefine(const std::string& type_name,
+                                                       const std::string& filed_name) const {
   std::stringstream ss;
   ss << "TILING_DATA_FIELD_DEF_T_STRUCT(" << type_name << ", " << filed_name << ");";
   return ss.str();
@@ -211,7 +211,21 @@ std::string codegen::TilingData::ClassRegister() {
 
 std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
                                                                const ascir::NodeView& node) {
-  if (node->GetType() != "Transpose") {
+  // transpose api tiling data包含的字段：
+  // param0, param1, param2, ... param17
+  std::vector<std::string> transpose_params = {"param1", "param2", "param3", "param4", "param5", "param6", "param7",
+                                               "param8", "param9", "param10", "param11", "param12", "param13",
+                                               "param14", "param15", "param16", "param17"};
+  std::vector<std::string> pad_params = {"srcHeight", "srcWidth", "srcOriWidth", "widthWithoutLastBlock", "blocksPerRow",
+                                         "heightTiling", "heightFractal", "heightFractalTail", "mainLoopOffset",
+                                         "tailBlockOffset", "tmpBuffer1BlockNum", "tmpBuffer1RowNum",
+                                         "tmpBuffer2Offset", "widthTiling", "widthFractal", "widthFractalTail",
+                                         "widthFractalTailAlingned", "brcbTiling", "brcbFractal", "brcbFractalTail",
+                                         "maxRepeatTimes", "brcbTilingRepeatTimes", "brcbTilingRepeatTimesTail",
+                                         "brcbFractalTailRepeatTimes", "brcbFractalTailRepeatTimesTail", "reserved"};
+  std::map<std::string, std::vector<std::string>> node_with_api_tiling = {{"Transpose", transpose_params},
+                                                                          {"Pad", pad_params}};
+  if (node_with_api_tiling.find(node->GetType()) == node_with_api_tiling.end()) {
     GELOGE(ge::FAILED, "not supported const api tilingdata node type:%s.", node->GetType().c_str());
     return "";
   }
@@ -224,7 +238,7 @@ std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type
     "param17"};
 
   bool is_first = true;
-  for (auto &param : params) {
+  for (auto &param : node_with_api_tiling[node->GetType()]) {
     pre_func_ss << GenGenTlingDataFieldConstValueFunc(param) << std::endl;
 
     std::string param_func_str = GetNameOfGenTlingDataFieldConstDefFunc(param);

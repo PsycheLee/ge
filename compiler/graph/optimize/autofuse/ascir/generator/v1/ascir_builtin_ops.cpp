@@ -142,10 +142,13 @@ REG_ASC_IR(RemovePad)
 REG_ASC_IR(Pad)
     .Input("x", "T")
     .Output("y", "T")
+    .CalcTmpBufSize("CalcPadTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
-    .Impl(v1_soc_versions, {ge::ascir::AscIrImplCreator<AscIrAttSub>(),
-                            ge::ascir::AscIrImplCreator<ge::ascir::PadAscIrCodegenImpl>(),
-                            {{"T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT}}}});
+    .ApiTilingDataType("PadTiling")
+    .Impl(v1_soc_versions,
+          {ge::ascir::AscIrImplCreator<AscIrAttSub>(),
+           ge::ascir::AscIrImplCreator<ge::ascir::PadAscIrCodegenImpl>(),
+           {{"T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT}}}});
 
 // todo: Nop DT_INT64 后面根据需要放开
 REG_ASC_IR(Nop)

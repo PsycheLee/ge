@@ -164,6 +164,81 @@ Status Build2DTransposeAscendGraph(
   return ge::SUCCESS;
 }
 
+Status Build2DPadAscendGraph(
+    ge::AscGraph &graph,
+    const std::vector<int64_t>& perm = {1, 0}
+) {
+  // 参数校验
+  if (perm.size() != 2 || !IsValidPermutation(perm)) {
+    return ge::FAILED; // 仅支持3D转置
+  }
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  // 轴集合便于按perm访问
+  std::vector<ge::Axis> axes = {z0, z1};
+  std::vector<ge::Expression> dims = {s0, s1};
+
+  // 分块逻辑保持不变
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1}, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1}, FORMAT_ND);
+
+  // 根据原始维度设置repeats和strides
+  *data1.repeats = {s0, s1};
+  *data2.repeats = {s0, s1};
+  *data1.strides = {s1, One};
+  *data2.strides = {s1, One};
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+
+      auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
+
+      // 根据perm动态设置转置属性
+      *(add.vectorized_axis) = {z0.id, z1.id};
+      *(add.axis) = {z0.id, z1.id};
+      *(add.repeats) = {s0, s1};
+      *(add.strides) = {s1, One};
+
+      auto transpose = Pad("pad", add).TQue(Position::kPositionVecOut, 1, 2);
+
+      // 关键修改点：根据perm参数动态设置
+      *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id};
+      *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id};
+
+      // 动态计算转置后的repeats和strides
+      *(transpose.repeats) = {dims[perm[0]], dims[perm[1]]};
+
+      // 计算转置后的strides
+      auto stride = dims[perm[1]];
+      *(transpose.strides) = {stride, One};
+
+      auto store = Store("store", transpose);
+      auto output = Output("output", store);
+
+      // 内存重用ID分配
+      load1.mem->reuse_id = 0;
+      load2.mem->reuse_id = 1;
+      transpose.mem->reuse_id = 2;
+      add.mem->reuse_id = 3;
+    }
+  }
+
+  auto transpose_node = graph.FindNode("pad");
+  GE_ASSERT_NOTNULL(transpose_node);
+  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
 Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
 
   auto s0 = graph.CreateSizeVar(16);
@@ -595,6 +670,23 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTranspose10ApiTiling) {
   auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
   EXPECT_TRUE(!got_api_code.function_invoke.empty());
   EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, Pad) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::Build2DPadAscendGraph(graph, {1, 0}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["pad"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(got_api_code.function_impl.empty()); // GetPadTilingDefine为空
   EXPECT_TRUE(!got_api_code.head_files.empty());
 }
 

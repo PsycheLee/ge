@@ -26,10 +26,6 @@ class AlignmentStrategy : public BaseAlignmentStrategy {
   ge::Status EleWiseAlignmentInferFunc(const ge::AscNodePtr &node) override;
   ge::Status LoadAlignmentInferFunc(const ge::AscNodePtr &node) override;
   ge::Status StoreAlignmentInferFunc(const ge::AscNodePtr &node) override;
-
-  ge::Status AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph);
-  ge::Status CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr, bool &is_no_need_pad);
-  ge::Status AddPadForAlignmentConflictNode(ascir::ImplGraph &impl_graph);
 };
 
 }  // namespace optimize

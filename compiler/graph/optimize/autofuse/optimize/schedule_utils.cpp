@@ -745,4 +745,20 @@ Status ScheduleUtils::GetInputForTranspose(ge::AscNode &node, std::vector<ascir:
   return ge::FAILED;
 }
 
+bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
+  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
+    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
+    const size_t index = std::distance(attr.axis.begin(), iter);
+    // 考虑到通用模板要兼顾reduce的限制, 因此,尾轴为1的非连续load,不会当成DisContinuous处理
+    if ((index == attr.repeats.size() - 1UL) && (attr.repeats[index] == ge::sym::kSymbolOne)) {
+      return false;
+    }
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {
+      continue;
+    }
+    return ge::SymbolicUtils::StaticCheckNe(attr.strides[index], ge::sym::kSymbolOne) == ge::kTrue;
+  }
+  return false;
+}
 }  // namespace optimize

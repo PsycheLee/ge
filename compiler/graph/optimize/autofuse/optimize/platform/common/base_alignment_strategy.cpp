@@ -99,16 +99,141 @@ ge::Status BaseAlignmentStrategy::ReduceAlignmentInferFunc(const ge::AscNodePtr 
   return ge::SUCCESS;
 }
 
+ge::Status BaseAlignmentStrategy::AddRemovePadForTailAxisDiscontinuousLoad(ascir::ImplGraph &impl_graph) {
+  bool inserted = false;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (!ScheduleUtils::IsLoad(node) || !IsNeedDiscontinuousAligned(node->outputs[0].attr)) {
+      continue;
+    }
+
+    const auto &dtype = node->outputs[0].attr.dtype;
+    std::vector<ge::DataType> exp_dtypes{dtype};
+    if (ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) != ge::SUCCESS) {
+      GELOGW("RemovePad not support dtype=%s", ge::TypeUtils::DataTypeToSerialString(dtype).c_str());
+      continue;
+    }
+    const std::string node_name = node->GetName() + "_remove_pad";
+    ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
+    auto remove_pad_node = impl_graph.AddNode(remove_pad_op);
+    GE_ASSERT_NOTNULL(remove_pad_node);
+    remove_pad_node->attr = node->attr;
+    remove_pad_node->outputs[0].attr = node->outputs[0].attr;
+    remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+    remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+    remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+
+    auto out_anchor = node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(out_anchor);
+    for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, in_anchor, remove_pad_node->GetOutDataAnchor(0)));
+    }
+    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_node->GetInDataAnchor(0)));
+    inserted = true;
+  }
+  if (inserted) {
+    GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph));
+  }
+
+  return ge::SUCCESS;
+}
+
+ge::Status BaseAlignmentStrategy::CheckIsNoNeedPad(const ge::AscNodePtr &node, ge::AscTensorAttr &out_attr,
+                                               bool &is_no_need_pad) {
+  size_t valid_axis_num = 0UL;
+  bool tail_axis_aligned = false;
+  for (auto axis_it = out_attr.vectorized_axis.rbegin(); axis_it != out_attr.vectorized_axis.rend(); ++axis_it) {
+    auto it = std::find(out_attr.axis.begin(), out_attr.axis.end(), *axis_it);
+    GE_ASSERT_TRUE(it != out_attr.axis.end());
+    const size_t distance = std::distance(out_attr.axis.begin(), it);
+    if (axis_it == out_attr.vectorized_axis.rbegin()) {
+      const auto dtype_size = ge::GetSizeByDataType(out_attr.dtype);
+      GE_ASSERT_TRUE(dtype_size > 0, "Node [%s]'s data type size:[%d] is invalid.", node->GetNamePtr(), dtype_size);
+      auto repeat = out_attr.repeats[distance];
+      auto aligned_repeat = ge::sym::Align(repeat, kAlignWidth / dtype_size);
+      if (ge::SymbolicUtils::StaticCheckEq(repeat, aligned_repeat) == ge::kTrue) {
+        tail_axis_aligned = true;
+        GELOGD("Tail repeat [%s] is aligned, no need to add pad for node:[%s].",
+               ge::SymbolicUtils::ToString(repeat).c_str(), node->GetNamePtr());
+        break;
+      }
+    } else if (ge::SymbolicUtils::StaticCheckNe(out_attr.strides[distance], ge::sym::kSymbolZero) == ge::kTrue) {
+      valid_axis_num++;
+    }
+  }
+  is_no_need_pad = tail_axis_aligned || valid_axis_num == 0UL;
+  return ge::SUCCESS;
+}
+
+ge::Status BaseAlignmentStrategy::AddPadForAlignmentConflictNode(ascir::ImplGraph &impl_graph) {
+  bool inserted = false;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+
+    for (size_t i = 0UL; i < node->GetAllOutDataAnchorsSize(); ++i) {
+      auto &out_attr = node->outputs[i].attr;
+      if (!tensor_to_align_type_[&out_attr].conflict_with_output) {
+        continue;
+      }
+
+      bool is_no_need_pad{false};
+      GE_ASSERT_SUCCESS(CheckIsNoNeedPad(node, out_attr, is_no_need_pad));
+      if (is_no_need_pad) {
+        tensor_to_align_type_[&out_attr] = {AlignmentType::kAligned};
+        continue;
+      }
+
+      const auto &dtype = node->outputs[0].attr.dtype;
+      std::vector<ge::DataType> exp_dtypes{dtype};
+      GE_ASSERT_SUCCESS(ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes),
+                        "Input dtype [%s] is unsupported for pad.",
+                        ge::TypeUtils::DataTypeToSerialString(dtype).c_str());
+      inserted = true;
+      // Add pad node
+      const std::string node_name = node->GetName() + "_" + std::to_string(i) + "_pad";
+      ge::ascir_op::Pad pad_op(node_name.c_str());
+      auto pad_node = impl_graph.AddNode(pad_op);
+      GE_ASSERT_NOTNULL(pad_node);
+      pad_node->attr = node->attr;
+      pad_node->outputs[0].attr = out_attr;
+      pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+      pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+      pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+      tensor_to_align_type_[&pad_node->outputs[0].attr] = {AlignmentType::kAligned};
+
+      auto out_anchor = node->GetOutDataAnchor(static_cast<int32_t>(i));
+      GE_ASSERT_NOTNULL(out_anchor);
+      for (auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, in_anchor, pad_node->GetOutDataAnchor(0)));
+      }
+      GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, pad_node->GetInDataAnchor(0)));
+    }
+  }
+
+  if (inserted) {
+    GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph));
+  }
+
+  return ge::SUCCESS;
+}
+
 ge::Status BaseAlignmentStrategy::AlignVectorizedStrides(ascir::ImplGraph &impl_graph) {
   if (compute_type_to_infer_func_.empty()) {
     InitAlignmentInferFunc();
   }
   // Add RemovePad
+  GE_ASSERT_SUCCESS(AddRemovePadForTailAxisDiscontinuousLoad(impl_graph), "Failed to add removepad for [%s].",
+                    impl_graph.GetName().c_str());
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_SUCCESS(InferAlignmentForOneNode(node));
   }
   // Add pad nodes for alignment conflict
+  GE_ASSERT_SUCCESS(AddPadForAlignmentConflictNode(impl_graph), "Failed to add pad for [%s].",
+                    impl_graph.GetName().c_str());
   for (const auto &node : impl_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (ScheduleUtils::IsBuffer(node)) {

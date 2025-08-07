@@ -129,6 +129,12 @@ REG_ASC_IR(Eq)
     .UseFirstInputView()
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64, DT_INT32})
     .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Pad)
+    .Input("x", "T")
+    .Output("y", "T")
+    .CalcTmpBufSize("CalcPadTmpSize")
+    .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
+    .ApiTilingDataType("PadTiling");
 REG_ASC_IR(Ne)
     .Input("x1", "T1")
     .Input("x2", "T1")

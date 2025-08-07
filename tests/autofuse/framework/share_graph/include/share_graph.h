@@ -21,6 +21,7 @@ struct ShareGraph {
   static ge::ComputeGraphPtr CompareFusedGraph(size_t dims_size, bool is_second_input_tensor, ge::DataType dtype, std::string mode);
   static ge::ComputeGraphPtr AddNegFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadToStoreAndAbsFusedGraph(size_t dims_size);
+  static ge::ComputeGraphPtr LoadUnalignPadFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr BrcInlineFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadWhereStoreFusedGraph(size_t dims_size);
   static ge::ComputeGraphPtr LoadWhereX2X3IsUbscalarStoreFusedGraph(size_t dims_size);

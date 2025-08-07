@@ -105,20 +105,22 @@ bool GetRealPath(const std::string& file_path, std::string& real_file_path)
   real_file_path = buf;
   return true;
 }
-const std::string TRANSPOSE_STR = "Transpose";
+
+static const std::map<std::string, std::string> node_with_api_tiling_map = {{"Transpose", "ConfusionTransposeTiling"}, {"Pad", "PadTiling"}};
 ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name)
 {
-  if (node->GetType() != TRANSPOSE_STR) {
+  auto tilingType = node_with_api_tiling_map.find(node->GetType());
+  if (tilingType == node_with_api_tiling_map.end()) {
     return ge::FAILED;
   }
-  type_name = "ConfusionTransposeTiling";
+  type_name = tilingType->second;
   return ge::SUCCESS;
 }
 
 ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name)
 {
-  if (node->GetType() != TRANSPOSE_STR) {
-      return ge::FAILED;
+  if (node_with_api_tiling_map.find(node->GetType()) == node_with_api_tiling_map.end()) {
+    return ge::FAILED;
   }
   field_name = GenValidName(node->GetName() + "_tilingData");
   return ge::SUCCESS;
@@ -388,10 +390,22 @@ int32_t GetBrcInlineIndex(const ge::AscNodePtr &node) {
   return NOT_SUPPORT_BRC_INLINE;
 }
 
+bool IsConstExpression(const std::string &expression)
+{
+  for (char c : expression) {
+    if (c < '0' || c > '9') {
+      return false;
+    }
+  }
+  return !expression.empty();
+}
+
 std::string FormatExpression(const std::string &expression) {
   GE_ASSERT_TRUE(!expression.empty(), "Check expression failed, expression is empty!");
-  std::string formatted_expression;
-  if (expression.front() != '(') {
+  std::string formatted_expression = expression;
+  if (IsConstExpression(expression)) {
+    return formatted_expression;
+  } else if (expression.front() != '(') {
     formatted_expression = "tiling_data.get_" + expression + "()";
   } else {
     // 表达式里的符号值由字母+数字组成，按该规则匹配替换成tiling_data.get_<符号>()

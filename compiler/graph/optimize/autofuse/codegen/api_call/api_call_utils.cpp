@@ -11,10 +11,18 @@ constexpr uint64_t kDmaMaxLen = 2U;
 namespace codegen {
 static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
                               const std::vector<ascir::SizeExpr> &merge_gm_strides,
-                              const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param) {
+                              const std::vector<ascir::SizeExpr> &merge_ub_strides, DataCopyParams &param,
+                              bool copy_in) {
   param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
   param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end());
   param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
+  if (param.repeats.size() == 0 || (copy_in && merge_gm_strides.back() != ge::sym::kSymbolOne && merge_gm_strides.back() != ge::sym::kSymbolZero) ||
+      (!copy_in && merge_ub_strides.back() != ge::sym::kSymbolOne && merge_ub_strides.back() != ge::sym::kSymbolZero)) {
+    // 对应的场景为:gm上是一唯shape,但gm上stride不为1
+    param.repeats.emplace_back(ge::sym::kSymbolOne);
+    param.gm_strides.emplace_back(ge::sym::kSymbolOne);
+    param.ub_strides.emplace_back(ge::sym::kSymbolOne);
+  }
 }
 
 static void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx,
@@ -41,7 +49,7 @@ void CreateOuterFor(const TPipe &tpipe, const std::vector<ascir::SizeExpr> &oute
   ss << "}" << std::endl;
 }
 
-bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param) {
+bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCopyParams &param, bool copy_in) {
   if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
   }
@@ -92,7 +100,7 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
   std::reverse(merge_info.merge_repeats.begin(), merge_info.merge_repeats.end());
   std::reverse(merge_info.merge_gm_strides.begin(), merge_info.merge_gm_strides.end());
   std::reverse(merge_info.merge_ub_strides.begin(), merge_info.merge_ub_strides.end());
-  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param);
+  SetDataCopyParams(merge_info.merge_repeats, merge_info.merge_gm_strides, merge_info.merge_ub_strides, param, copy_in);
   return true;
 }
 
