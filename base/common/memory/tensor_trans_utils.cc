@@ -193,7 +193,7 @@ Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &
                                static_cast<uint64_t>(output_size), RT_MEMCPY_DEVICE_TO_HOST));
         ge_tensor.SetData(aligned_ptr, static_cast<size_t>(output_size));
       } else {
-        ge_tensor.SetData(nullptr, 0);
+        GE_ASSERT_GRAPH_SUCCESS(ge_tensor.SetData(nullptr, 0));
       }
       ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
     } else {

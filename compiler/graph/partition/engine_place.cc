@@ -63,7 +63,7 @@ Status EnginePlacer::SelectEngine(const NodePtr &node, const std::set<std::strin
         is_check_support_success = false;
         ErrorManager::GetInstance().ATCReportErrMessage(
             "EZ3003", {"opname", "optype"}, {op_desc->GetName(), op_desc->GetType()});
-        GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Check][Param] Can not find engine of op name %s type %s",
+        GELOGE(GE_GRAPH_ASSIGN_ENGINE_FAILED, "[Check][Param] Can not find engine of op name %s type %s",
                op_desc->GetName().c_str(), op_desc->GetType().c_str());
         return FAILED;
       }
@@ -145,7 +145,8 @@ Status EnginePlacer::Run(bool direct_node_flag) {
           bool is_check_support_success = true;
           GetThreadLocalContext() = context;
           OpInfo op_info;
-          GE_ASSERT_SUCCESS(SelectEngine(node_ptr, exclude_engines, is_check_support_success, op_info));
+          GE_ASSERT_SUCCESS(SelectEngine(node_ptr, exclude_engines, is_check_support_success, op_info),
+                            "Failed to select engine for [%s][%s].", node_ptr->GetNamePtr(), node_ptr->GetTypePtr());
           if ((!op_info.engine.empty()) || (!op_info.opKernelLib.empty())) {
             std::lock_guard<std::mutex> inner_lock(mutex_);
             nodes_op_infos.emplace(node_ptr, op_info);
