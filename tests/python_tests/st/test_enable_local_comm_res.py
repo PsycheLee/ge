@@ -14,10 +14,10 @@ import unittest
 import time
 from llm_datadist import *
 
-class LlmCacheManagerSt(unittest.TestCase):
+class LlmLocalCommResSt(unittest.TestCase):
 
     def setUp(self) -> None:
-        print("Begin ", self._testMethodName)
+        print(f"Begin {self.__class__.__name__}.{self._testMethodName}")
         config = LlmConfig()
         config.device_id = 0
         config.rdma_service_level = 100
@@ -44,7 +44,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         self.has_exception = False
 
     def tearDown(self) -> None:
-        print("End ", self._testMethodName)
+        print(f"End {self.__class__.__name__}.{self._testMethodName}")
         self.llm_datadist.finalize()
 
     def create_link_cluster(self):

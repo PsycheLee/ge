@@ -52,10 +52,12 @@ class LLMUtils {
                                   std::vector<int32_t> &device_ids, const char *option);
 
   static ge::Status ParseListenIpInfo(const std::map<ge::AscendString, ge::AscendString> &options,
-                                      uint32_t &ip_int,
+                                      std::string &ip,
                                       uint32_t &port);
 
   static ge::Status IpToInt(const std::string &ip, uint32_t &ip_int);
+
+  static ge::Status CheckIp(const std::string &ip);
 
   static ge::Status IntToIp(uint32_t ip_int, std::string &ip_str);
 
@@ -98,7 +100,7 @@ class LLMUtils {
   }
  private:
   static ge::Status ParseListenIpInfo(const std::string &option,
-                                      uint32_t &ip_int,
+                                      std::string &ip,
                                       uint32_t &port);
 };
 

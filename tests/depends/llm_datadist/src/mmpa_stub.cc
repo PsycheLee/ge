@@ -7,8 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/ge_common/util.h"
 #include "depends/mmpa/src/mmpa_stub.h"
+#include <fstream>
+#include <cstdio>  // for std::remove
+#include <iostream>
+#include "common/ge_common/util.h"
 #include "depends/runtime/src/runtime_stub.h"
 #include "hccl_mem_comm.h"
 #include "runtime/rt.h"
@@ -74,6 +77,44 @@ HcclResult HcclBatchGet1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *
   }
   return HCCL_SUCCESS;
 }
+
+// 写入/tmp/hccn.conf文件
+void WriteHccnConfFile() {
+  const std::string file_path = "/tmp/hccn.conf";
+  std::ofstream file(file_path);
+  if (!file.is_open()) {
+    std::cout << "Failed to create file:" << file_path << std::endl;
+    return;
+  }
+
+  // 写入预定义的网络配置
+  file << "netmask_0=1.2.3.4\n"
+        << "address_0=1.1.1.0\n"
+        << "netmask_1=1.2.3.4\n"
+        << "address_1=1.1.1.1\n"
+        << "netmask_2=1.2.3.4\n"
+        << "address_2=1.1.1.2\n"
+        << "netmask_3=1.2.3.4\n"
+        << "address_3=1.1.1.3\n"
+        << "netmask_4=1.2.3.4\n"
+        << "address_4=1.1.1.4\n"
+        << "netmask_5=1.2.3.4\n"
+        << "address_5=1.1.1.5\n"
+        << "netmask_6=1.2.3.4\n"
+        << "address_6=1.1.1.6\n"
+        << "netmask_7=1.2.3.4\n"
+        << "address_7=1.1.1.7\n";
+
+  file.close();
+}
+
+// 删除/tmp/hccn.conf文件
+void RemoveHccnConfFile() {
+  const std::string file_path = "/tmp/hccn.conf";
+  if (std::remove(file_path.c_str()) != 0) {
+    std::cout << "Failed to delete file:" << file_path.c_str() << std::endl;
+  }
+}
 }
 class MockMmpa : public MmpaStubApiGe {
  public:
@@ -110,6 +151,15 @@ class MockMmpa : public MmpaStubApiGe {
   int32_t DlClose(void *handle) override {
     return 0;
   }
+
+  int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+    std::string stub_path = path;
+    if (stub_path == "/etc/hccn.conf") {
+      stub_path = "/tmp/hccn.conf";
+    }
+    memcpy_s(realPath, realPathLen, stub_path.c_str(), stub_path.length());
+    return 0;
+  }
 };
 class RuntimeMock : public RuntimeStub {
  public:
@@ -122,6 +172,11 @@ class RuntimeMock : public RuntimeStub {
     }
     return RT_ERROR_NONE;
   }
+
+  rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
+    (void)strcpy_s(version, maxLen, "Ascend910_9391");
+    return RT_ERROR_NONE;
+  }
  private:
   int count;
 };
@@ -130,6 +185,11 @@ class StartMock {
   StartMock() {
     MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
     RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+    WriteHccnConfFile();
+  }
+
+  ~StartMock() {
+    RemoveHccnConfFile();
   }
 };
 static StartMock start_mock;

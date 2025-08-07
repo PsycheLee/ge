@@ -69,10 +69,19 @@ ge::Status LinkMsgHandler::Initialize(const std::map<ge::AscendString, ge::Ascen
   GE_CHECK_NOTNULL(link_entity_manager_);
   GE_CHECK_NOTNULL(reg_mem_manager_);
   GE_CHECK_NOTNULL(cache_manager_);
+  const auto &ip_iter = options.find(kLlmOptionListenIp);
+  if (ip_iter != options.cend()) {
+    local_ip_ = ip_iter->second.GetString();
+  }
   const auto &it = options.find(llm_datadist::OPTION_LOCAL_COMM_RES);
-  GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID,
-                         "option:%s is not set.", llm_datadist::OPTION_LOCAL_COMM_RES);
-  local_comm_res_ = it->second.GetString();
+  if (it != options.cend()) {
+    local_comm_res_ = it->second.GetString();
+  }
+  if (local_comm_res_.empty() && (!local_ip_.empty())) {
+    GE_CHK_STATUS_RET(LocalCommResGenerator::Generate(local_ip_, device_id_, local_comm_res_),
+                      "Failed to generate local comm res, local_ip:%s, device_id:%d",
+                      local_ip_.c_str(), device_id_);
+  }
   local_comm_name_ = CommNameGenerator::Generate();
   HcclAdapter::GetInstance().HcclCommConfigInit(&comm_config_);
   const auto &traffic_it = options.find(kOptionRdmaTrafficClass);
@@ -319,9 +328,10 @@ std::string LinkMsgHandler::GetUniqueCommName(const std::string &local_name, con
 ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_exchange_info, int32_t timeout,
                                                bool force_link) {
   auto rank_table_generator = RankTableGeneratorFactory::Create(local_comm_res_, peer_exchange_info.comm_res);
-  GE_CHECK_NOTNULL(rank_table_generator);
+  GE_CHK_BOOL_RET_STATUS(rank_table_generator != nullptr, ge::LLM_PARAM_INVALID,
+                         "Failed to create rank table generator.");
   std::string rank_table;
-  GE_CHK_STATUS_RET(rank_table_generator->Generate(rank_table), "Failed to generate rank table");
+  GE_CHK_STATUS_RET(rank_table_generator->Generate(device_id_, rank_table), "Failed to generate rank table");
   auto local_rank_id = rank_table_generator->GetLocalRankId();
   GE_CHK_BOOL_RET_STATUS(local_rank_id >= 0, ge::LLM_PARAM_INVALID,
                          "Failed to get local rank id, please check rank table.");
@@ -347,6 +357,21 @@ ge::Status LinkMsgHandler::ExchangeInfoProcess(const LLMExchangeInfo &peer_excha
   return ge::SUCCESS;
 }
 
+ge::Status LinkMsgHandler::GenerateLocalCommRes(const ClusterInfo &cluster) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!local_comm_res_.empty()) {
+    return ge::SUCCESS;
+  }
+  GE_CHK_BOOL_RET_STATUS(cluster.local_ip_infos.size() == 1U, ge::LLM_PARAM_INVALID,
+                         "In scenarios where local comm res is not configured, "
+                         "local_ip_infos must be specified and only supports a size of 1.");
+  GE_CHK_STATUS_RET(LLMUtils::IntToIp(cluster.local_ip_infos[0].ip, local_ip_), "Failed to covert local ip.");
+  GE_CHK_STATUS_RET(LocalCommResGenerator::Generate(local_ip_, device_id_, local_comm_res_),
+                    "Failed to generate local comm res, local_ip:%s, device_id:%d",
+                    local_ip_.c_str(), device_id_);
+  return ge::SUCCESS;
+}
+
 ge::Status LinkMsgHandler::DisconnectInfoProcess(const LLMDisconnectInfo &peer_disconnect_info) {
   return link_entity_manager_->DestroyEntity(peer_disconnect_info.cluster_id);
 }
@@ -356,6 +381,7 @@ ge::Status LinkMsgHandler::LinkCluster(const ClusterInfo &cluster, int32_t timeo
                          "remote_ip_infos size != 1 is unsupported.");
   std::string remote_ip_str;
   GE_CHK_STATUS_RET(LLMUtils::IntToIp(cluster.remote_ip_infos[0].ip, remote_ip_str), "Failed to covert remote ip.");
+  GE_CHK_STATUS_RET(GenerateLocalCommRes(cluster), "Failed to generate local comm res");
   int32_t conn_fd = 0;
   uint32_t remote_port = static_cast<uint32_t>(cluster.remote_ip_infos[0].port);
   GELOGI("Start to link cluster, local cluster_id:%lu, remote info %s:%u, timeout:%d ms.",

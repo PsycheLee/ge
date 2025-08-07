@@ -277,14 +277,14 @@ Status LlmDataDist::LlmDataDistImpl::Initialize(const std::map<AscendString, Asc
     local_comm_res = rank_it->second;
   }
 
-  uint32_t ip_int = 0U;
+  std::string ip;
   uint32_t port = 0U;
   const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   if (iter != options.cend()) {
     GELOGI("role:%s listen option %s=%s",
             role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
-    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip_int, port), "Failed to parse listen ip info");
-    init_options[llm::kLlmOptionListenIp] = std::to_string(ip_int).c_str();
+    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
+    init_options[llm::kLlmOptionListenIp] = ip.c_str();
     init_options[llm::kLlmOptionListenPort] = std::to_string(port).c_str();
   }
   init_options[llm::kLlmOptionEnableRemoteCacheAccessible] = "1";
@@ -525,14 +525,14 @@ Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const map<AscendStrin
   for (const auto &key_and_value : options) {
     (void) switch_options.emplace(key_and_value.first.GetString(), key_and_value.second.GetString());
   }
-  uint32_t ip_int = 0U;
+  std::string ip;
   uint32_t port = 0U;
   const auto &iter = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   if (iter != options.cend()) {
     GELOGI("Target role:%s listen option %s=%s",
            role_str.c_str(), llm_datadist::OPTION_LISTEN_IP_INFO, iter->second.GetString());
-    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip_int, port), "Failed to parse listen ip info");
-    switch_options[llm::kLlmOptionListenIp] = std::to_string(ip_int);
+    GE_CHK_STATUS_RET(llm::LLMUtils::ParseListenIpInfo(options, ip, port), "Failed to parse listen ip info");
+    switch_options[llm::kLlmOptionListenIp] = ip;
     switch_options[llm::kLlmOptionListenPort] = std::to_string(port);
   }
   const auto ret = llm_data_dist_->SwitchRole(role_str, switch_options);

@@ -9,7 +9,10 @@
 
 #include "rank_table_generator.h"
 #include <atomic>
+#include <fstream>
+#include "mmpa/mmpa_api.h"
 #include "nlohmann/json.hpp"
+#include "runtime/rt.h"
 #include "llm_datadist/llm_datadist.h"
 #include "common/llm_utils.h"
 #include "common/mem_utils.h"
@@ -21,6 +24,7 @@ namespace {
 const std::string kConfigVersion = "version";
 constexpr const char kConfigVersionV1[] = "1.0";
 constexpr const char kConfigVersionV2[] = "1.2";
+constexpr uint32_t kVersionMaxLen = 32U;
 }
 
 std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std::string &local_comm_res,
@@ -60,5 +64,59 @@ std::unique_ptr<RankTableGenerator> RankTableGeneratorFactory::Create(const std:
 std::string CommNameGenerator::Generate() {
   static std::atomic<uint64_t> id{0};
   return std::to_string(getpid()) + "_" + std::to_string(id++);
+}
+
+ge::Status LocalCommResGenerator::Generate(const std::string &server_id,
+                                           int32_t device_id,
+                                           std::string &local_comm_res) {
+  const static std::set<std::string> kV2Version = {
+      "Ascend910_9391", "Ascend910_9381", "Ascend910_9392", "Ascend910_9382", "Ascend910_9372", "Ascend910_9362"
+  };
+  char version[kVersionMaxLen] = {0};
+  LLM_CHK_ACL_RET(rtGetSocVersion(version, kVersionMaxLen));
+  const auto &it = kV2Version.find(version);
+  if (it != kV2Version.cend()) {
+    GE_CHK_STATUS_RET(RankTableGeneratorV2::GenerateLocalCommRes(server_id, device_id, local_comm_res),
+                      "Failed to generate local comm res, server_id:%s, device_id:%d.",
+                      server_id, device_id);
+  } else {
+    GE_CHK_STATUS_RET(RankTableGeneratorV1::GenerateLocalCommRes(server_id, device_id, local_comm_res),
+                      "Failed to generate local comm res, server_id:%s, device_id:%d.",
+                      server_id, device_id);
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status LocalCommResGenerator::GetDeviceIp(uint32_t phy_device_id, std::string &device_ip) {
+  constexpr const char *kFilePath = "/etc/hccn.conf";
+  char_t resolved_path[MMPA_MAX_PATH] = {};
+  GE_CHK_BOOL_RET_STATUS(mmRealPath(kFilePath, &(resolved_path[0U]), MMPA_MAX_PATH) == EN_OK,
+                         ge::FAILED, "File:%s realpath not found, reason:%s", kFilePath, strerror(errno));
+  GE_CHK_BOOL_RET_STATUS(mmAccess(resolved_path) == EN_OK,
+                         ge::FAILED, "Can not access file:%s, reason:%s", resolved_path, strerror(errno));
+
+  std::ifstream file(resolved_path);
+  GE_CHK_BOOL_RET_STATUS(file.is_open(), ge::FAILED, "Faile to open file:%s", kFilePath);
+
+  std::string line;
+  std::string target_key = "address_" + std::to_string(phy_device_id) + "=";
+  constexpr size_t kValidItemNum = 2U;
+
+  while (std::getline(file, line)) {
+    GELOGI("read file:%s, get line:%s", resolved_path, line.c_str());
+    if (line.find(target_key) != 0) {
+      continue;
+    }
+    const auto addess_val = LLMUtils::Split(line, '=');
+    GE_CHK_BOOL_RET_STATUS(addess_val.size() == kValidItemNum, ge::FAILED,
+                           "address format is invalid: %s, expect address_${phy_device_id}=${device_ip}",
+                           line.c_str());
+    device_ip = addess_val.back();
+    GE_CHK_STATUS_RET(LLMUtils::CheckIp(device_ip), "device ip:%s is invalid.", device_ip.c_str());
+    return ge::SUCCESS;
+  }
+
+  GELOGE(ge::FAILED, "No address found for phy_device_id: %u", phy_device_id);
+  return ge::FAILED;
 }
 }  // namespace llm

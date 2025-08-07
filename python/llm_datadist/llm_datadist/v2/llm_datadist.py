@@ -31,6 +31,7 @@ from llm_datadist.v2.mix_model import MixModel
 from llm_datadist.v2.kv_cache_manager import KvCacheManager
 from llm_datadist.v2.cache_manager import CacheManager
 from llm_datadist.v2._token_manager import TokenManager
+from llm_datadist.v2.llm_utils import parse_listen_ip_info
 
 __all__ = ['LLMModel', 'LLMDataDist', 'KvCacheManager']
 _MAX_CLUSTER_NAME = 128
@@ -287,13 +288,13 @@ class LLMDataDist(object):
             self._check_is_cache_mgr_mode('llm.LocalCommRes')
             raise_if_false(self._engine_options["llm.EnableRemoteCacheAccessible"] == "1",
                 'llm.LocalCommRes is not supported when llm.EnableRemoteCacheAccessible == "0".')
-            if 'llm.listenIpInfo' in options:
-                listen_ip_info = options['llm.listenIpInfo']
-                ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
-                self._engine_options['llm.ListenIp'] = str(ip)
-                self._engine_options['llm.ListenPort'] = str(port)
 
         if self._enable_cache_mgr:
+            if 'llm.listenIpInfo' in options:
+                listen_ip_info = options['llm.listenIpInfo']
+                ip, port = parse_listen_ip_info(listen_ip_info)
+                self._engine_options['llm.ListenIp'] = ip
+                self._engine_options['llm.ListenPort'] = str(port)
             self._llm_datadist = llm_datadist_wrapper
             ret = self._llm_datadist.initialize_v2(self._cluster_id, self._engine_options)
             handle_llm_status(ret, '[LLMDataDist.init]', f'Failed to initialize llm datadist, options = {options}')
@@ -489,7 +490,10 @@ class LLMDataDist(object):
         raise_if_false(timeout > 0, "Param timeout should be greater than 0.")
         check_isinstance("clusters", clusters, [list, tuple], LLMClusterInfo)
         if self._enable_local_comm_res:
-            cluster_list = [(0, 0, [], cluster.remote_ip_info_list) for cluster in clusters]
+            cluster_list = []
+            for cluster in clusters:
+                check_uint64("remote_cluster_id", cluster.remote_cluster_id)
+                cluster_list.append((cluster.remote_cluster_id, 0, cluster.local_ip_info_list, cluster.remote_ip_info_list))
             ret, rets = self._llm_datadist.link_clusters_v2(cluster_list, timeout)
         else:
             cluster_list = [(cluster.remote_cluster_id,
@@ -540,8 +544,8 @@ class LLMDataDist(object):
             options = switch_options.copy() if switch_options is not None else {}
             if switch_options is not None and 'llm.listenIpInfo' in switch_options:
                 listen_ip_info = switch_options['llm.listenIpInfo']
-                ip, port = EngineConfig.parse_listen_ip_info(listen_ip_info)
-                options['llm.ListenIp'] = str(ip)
+                ip, port = parse_listen_ip_info(listen_ip_info)
+                options['llm.ListenIp'] = ip
                 options['llm.ListenPort'] = str(port)
             ret = self._llm_datadist.switch_role_v2(role_str, options)
             handle_llm_status(ret,

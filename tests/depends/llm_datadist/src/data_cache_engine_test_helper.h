@@ -12,6 +12,8 @@
 
 #include <gtest/gtest.h>
 #include <numeric>
+#include <fstream>
+#include <cstdio>  // for std::remove
 #include "cache_mgr/data_cache_engine.h"
 #include "common/llm_utils.h"
 #include "depends/mmpa/src/mmpa_stub.h"
@@ -75,6 +77,15 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
   void *DlSym(void *handle, const char *func_name) override;
 
   int32_t DlClose(void *handle) override;
+
+  int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+    std::string stub_path = path;
+    if (stub_path == "/etc/hccn.conf") {
+      stub_path = "/tmp/hccn.conf";
+    }
+    memcpy_s(realPath, realPathLen, stub_path.c_str(), stub_path.length());
+    return 0;
+  }
 
  private:
   static HcclResult HcclRegisterMem(HcclComm comm,
@@ -154,6 +165,63 @@ class DataCacheEngineRuntimeMock : public ge::RuntimeStub {
 
  private:
   int32_t counter_ = 0;
+};
+
+class AutoCommResRuntimeMock : public ge::RuntimeStub {
+ public:
+  static void Install() {
+    ge::RuntimeStub::SetInstance(std::make_shared<AutoCommResRuntimeMock>());
+    WriteHccnConfFile();
+  }
+
+  static void Reset() {
+    ge::RuntimeStub::Reset();
+    RemoveHccnConfFile();
+  }
+
+  rtError_t rtGetSocVersion(char *version, const uint32_t maxLen) override {
+    (void)strcpy_s(version, maxLen, "Ascend910_9391");
+    return RT_ERROR_NONE;
+  }
+
+ private:
+  // 写入/etc/hccn.conf文件
+  static void WriteHccnConfFile() {
+    const std::string file_path = "/tmp/hccn.conf";
+    std::ofstream file(file_path);
+    if (!file.is_open()) {
+      std::cout << "Failed to create file:" << file_path << std::endl;
+      return;
+    }
+
+    // 写入预定义的网络配置
+    file << "netmask_0=1.2.3.4\n"
+         << "address_0=1.1.1.0\n"
+         << "netmask_1=1.2.3.4\n"
+         << "address_1=1.1.1.1\n"
+         << "netmask_2=1.2.3.4\n"
+         << "address_2=1.1.1.2\n"
+         << "netmask_3=1.2.3.4\n"
+         << "address_3=1.1.1.3\n"
+         << "netmask_4=1.2.3.4\n"
+         << "address_4=1.1.1.4\n"
+         << "netmask_5=1.2.3.4\n"
+         << "address_5=1.1.1.5\n"
+         << "netmask_6=1.2.3.4\n"
+         << "address_6=1.1.1.6\n"
+         << "netmask_7=1.2.3.4\n"
+         << "address_7=1.1.1.7\n";
+
+    file.close();
+  }
+
+  // 删除/etc/hccn.conf文件
+  static void RemoveHccnConfFile() {
+    const std::string file_path = "/tmp/hccn.conf";
+    if (std::remove(file_path.c_str()) != 0) {
+      std::cout << "Failed to delete file:" << file_path.c_str() << std::endl;
+    }
+  }
 };
 
 class DataCacheEngineTestContext {

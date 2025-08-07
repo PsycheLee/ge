@@ -182,6 +182,15 @@ ge::Status LLMUtils::IpToInt(const std::string &ip, uint32_t &ip_int) {
   return ge::SUCCESS;
 }
 
+ge::Status LLMUtils::CheckIp(const std::string &ip) {
+  const std::string
+      kIpPatternStr = R"(^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)$)";
+  std::regex ip_pattern(kIpPatternStr);
+  GE_CHK_BOOL_RET_STATUS(std::regex_match(ip, ip_pattern), ge::LLM_PARAM_INVALID,
+                         "%s is not a valid ip address", ip.c_str());
+  return ge::SUCCESS;
+}
+
 ge::Status LLMUtils::IntToIp(uint32_t ip_int, std::string &ip_str) {
   constexpr uint32_t kNumBits = 8U;
   constexpr uint32_t kNumBytes = 4U;
@@ -221,23 +230,24 @@ ge::Status LLMUtils::ParseDeviceId(const std::map<ge::AscendString, ge::AscendSt
 
 
 ge::Status LLMUtils::ParseListenIpInfo(const map<ge::AscendString, ge::AscendString> &options,
-                                       uint32_t &ip_int,
+                                       std::string &ip,
                                        uint32_t &port) {
   auto it = options.find(llm_datadist::OPTION_LISTEN_IP_INFO);
   GE_CHK_BOOL_RET_STATUS(it != options.cend(), ge::LLM_PARAM_INVALID, "option llm.ListenIpInfo not set");
   GELOGI("Option %s = %s", llm_datadist::OPTION_LISTEN_IP_INFO, it->second.GetString());
   std::string option_str(it->second.GetString());
-  GE_CHK_STATUS_RET(ParseListenIpInfo(option_str, ip_int, port));
+  GE_CHK_STATUS_RET(ParseListenIpInfo(option_str, ip, port));
   return ge::SUCCESS;
 }
 
-ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, uint32_t &ip_int, uint32_t &port) {
+ge::Status LLMUtils::ParseListenIpInfo(const std::string &option, std::string &ip, uint32_t &port) {
   constexpr size_t kValidItemNum = 2U;
   const auto ip_and_port = LLMUtils::Split(option, ':');
   GE_CHK_BOOL_RET_STATUS(ip_and_port.size() == kValidItemNum, ge::LLM_PARAM_INVALID,
                          "llm.ListenIpInfo is invalid: %s, expect ${ip}:${port}", option.c_str());
-  GE_CHK_STATUS_RET(IpToInt(ip_and_port.front(), ip_int), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
+  GE_CHK_STATUS_RET(CheckIp(ip_and_port.front()), "IP is invalid: %s, option_val = %s", ip_and_port[0].c_str(),
                     option.c_str());
+  ip = ip_and_port.front();
   int64_t port_val = -1;
   GE_CHK_STATUS_RET(ToNumber(ip_and_port.back(), port_val), "port is invalid: %s, option_val = %s",
                     ip_and_port[1].c_str(), option.c_str());

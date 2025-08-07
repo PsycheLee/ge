@@ -366,3 +366,12 @@ def layer_range_to_tensor_indices(src_layer_range: range, dst_layer_range: range
             dst_tensor_indices.append(dst_tensor_start_index + i)
 
     return src_tensor_indices, dst_tensor_indices
+
+def parse_listen_ip_info(listen_ip_info: str) -> (str, int):
+    check_isinstance('listen_ip_info', listen_ip_info, [str])
+    ip_and_port = listen_ip_info.split(':')
+    raise_if_false(len(ip_and_port) == 2,
+                    f'llm.listenIpInfo "{ip_and_port}" is invalid, format should be "ip:port"')
+    ip = ip_and_port[0]
+    port = int(ip_and_port[1])
+    return ip, port
