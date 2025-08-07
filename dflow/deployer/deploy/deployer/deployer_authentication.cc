@@ -10,8 +10,6 @@
 #include "deploy/deployer/deployer_authentication.h"
 #include "mmpa/mmpa_api.h"
 #include "common/debug/log.h"
-#include "common/util.h"
-#include "common/plugin/ge_util.h"
 
 namespace ge {
 namespace {

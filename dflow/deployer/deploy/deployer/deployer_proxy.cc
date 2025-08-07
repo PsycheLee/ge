@@ -14,10 +14,6 @@
 #include "deploy/deployer/deployer_proxy.h"
 
 namespace ge {
-namespace {
-const std::string kDefaultAvailPorts = "16666~32767";
-}
-
 DeployerProxy::~DeployerProxy() {
   Finalize();
 }

@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "graph/load/model_manager/data_flow_data_aligner.h"
+#include "data_flow_data_aligner.h"
 #include "securec.h"
 #include "common/checker.h"
 #include "common/ge_common/util.h"

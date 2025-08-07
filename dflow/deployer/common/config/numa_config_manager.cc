@@ -8,13 +8,13 @@
  * ===================================================================================================================*/
 
 #include "common/config/numa_config_manager.h"
+#include "mmpa/mmpa_api.h"
 #include "common/config/configurations.h"
 #include "common/config/json_parser.h"
 #include "common/config/config_parser.h"
 #include "graph/ge_global_options.h"
 #include "graph/ge_context.h"
 #include "framework/common/ge_types.h"
-#include "common/plugin/ge_util.h"
 #include "deploy/deployer/deployer_proxy.h"
 
 namespace ge {

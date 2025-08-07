@@ -66,6 +66,7 @@ ComputeGraphPtr BuildNoPaddingContinuousAndMultiStreamGraph();
 ComputeGraphPtr BuildNoPaddingContinuousMultiInputDiffStream();
 ComputeGraphPtr BuildDataRefConst();
 ComputeGraphPtr BuildReuseWithOutNodeWrapper();
+ComputeGraphPtr BuildAtomicCleanNotReuseSubGraphData();
 ComputeGraphPtr BuildGraphWithDtVariant();
 ComputeGraphPtr BuildGraphWithStreamMerge();
 ComputeGraphPtr BuildGraphWithRefVarSrcVarName();

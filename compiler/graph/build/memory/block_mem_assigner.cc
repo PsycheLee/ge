@@ -340,8 +340,12 @@ bool CanReuseBlock(size_t life_begin, const ge::MemoryBlock &reusable_block, siz
 }
 
 bool ReuseBlock(ge::MemoryBlock &block, const size_t block_size, const size_t life_begin,
-                const std::string &batch_label) {
+                const std::string &batch_label, const ge::NodeTypeIndex &node_type_index) {
   if (block.IsNoAlignSizeReuseBlock() || block.IsRealSizeReuseBlock() || (block.batch_label_ != batch_label)) {
+    return false;
+  }
+
+  if (block.IsBlockTypeConflictWithNode(node_type_index)) {
     return false;
   }
 
@@ -538,7 +542,7 @@ void HandleDependentStreamRedundantInfo(
     }
     for (auto iter = depend_stream_info.second.begin(); iter != depend_stream_info.second.end();) {
       if ((iter->node_id >= in_node_id) && (iter->peer_node_id <= out_node_id)) {
-        GELOGD("In depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu] delete", in_stream_edge.first,
+        GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] life_time:[%zu<-%zu] delete", in_stream_edge.first,
                depend_stream_info.first, iter->node_id, iter->peer_node_id);
         iter = depend_stream_info.second.erase(iter);
         continue;
@@ -641,7 +645,11 @@ bool CanIntervalLifeReuse(const BlockMemAssigner *const mem_assigner,
   if (not_same_stream) {
     return false;
   }
-
+  if (parent_block.IsBlockTypeConflict(child_block)) {
+    GELOGD("block type conflict, parent_block: %s(%s), child_block: %s(%s).", GetName(parent_block).c_str(),
+           parent_block.BlockTypeStr().c_str(), GetName(child_block).c_str(), child_block.BlockTypeStr().c_str());
+    return false;
+  }
   bool can_interval_life_reuse = false;
   auto clone_block = child_block.Clone();
   if (clone_block == nullptr) {
@@ -959,7 +967,11 @@ void MemoryBlock::AddContinuousLifeReuseBlock(MemoryBlock &block) {
       return;
     }
   }
-
+  if (IsBlockTypeConflict(block)) {
+    GELOGD("block type conflict, this: %s(%s), param block: %s(%s).", GetName(*this).c_str(), BlockTypeStr().c_str(),
+           GetName(block).c_str(), block.BlockTypeStr().c_str());
+    return;
+  }
   // merge small block to large block
   MemoryBlock *parent = nullptr;
   MemoryBlock *child = nullptr;
@@ -1000,6 +1012,11 @@ void MemoryBlock::AddZeroCopyLifeReuseBlock(MemoryBlock &block) {
     GELOGD("Conflict current block size:%zu is_reuse_zero_copy:%d is_zero_copy:%d, "
         "reuse block max size:%zu is_reuse_zero_copy:%d is_zero_copy:%d.", *it_this, is_reuse_zero_copy_,
         is_zero_copy_, *it_block, block.is_reuse_zero_copy_, block.is_zero_copy_);
+    return;
+  }
+  if (IsBlockTypeConflict(block)) {
+    GELOGD("block type conflict, this: %s(%s), param block: %s(%s).", GetName(*this).c_str(), BlockTypeStr().c_str(),
+           GetName(block).c_str(), block.BlockTypeStr().c_str());
     return;
   }
   MemoryBlock *parent = nullptr;
@@ -1059,6 +1076,11 @@ bool CanBlockLifeReuse(const BlockMemAssigner *const mem_assigner,
       && mem_assigner->HasSameOutAnchorWithDiffStream(first_node.node_, first_node.index_)) {
     GELOGD("out_block first node %s(topoid: %lld) output %u use same memory with node on other stream, return false.",
            first_node.node_->GetNamePtr(), first_node.node_->GetOpDescBarePtr()->GetId(), first_node.index_);
+    return false;
+  }
+  if (in_block.IsBlockTypeConflict(out_block)) {
+    GELOGD("block type conflict, in_block: %s(%s), out_block: %s.", GetName(in_block).c_str(),
+           in_block.BlockTypeStr().c_str(), GetName(out_block).c_str(), out_block.BlockTypeStr().c_str());
     return false;
   }
   GELOGD("in_block[%s] out_block[%s]", GetName(in_block).c_str(), GetName(out_block).c_str());
@@ -1474,6 +1496,7 @@ MemoryBlock *MemoryBlock::Clone() const {
     block->has_sub_graph_in_out_node_ = has_sub_graph_in_out_node_;
     block->post_reuse_flag_ = post_reuse_flag_;
     block->is_fixed_addr_prior_ = is_fixed_addr_prior_;
+    block->block_type_list_ = block_type_list_;
   }
   return block;
 }
@@ -1500,10 +1523,12 @@ std::vector<NodeTypeIndex>::const_iterator MemoryBlock::DelNode(std::vector<Node
   // vector sizes are same
   if ((node_type_index_list_.size() == real_size_list_.size())
       && (node_type_index_list_.size() == no_align_size_list_.size())) {
+    const auto to_delete = *it;
     size_t node_pos = it - node_type_index_list_.begin();
     auto return_it = node_type_index_list_.erase(it);
     real_size_list_.erase(real_size_list_.cbegin() + node_pos);
     no_align_size_list_.erase(no_align_size_list_.cbegin() + node_pos);
+    block_type_list_.WithDeleted(*this, to_delete);
     return return_it;
   }
   return ++it;
@@ -1513,6 +1538,7 @@ void MemoryBlock::Swap(MemoryBlock &block) {
   node_type_index_list_.swap(block.node_type_index_list_);
   real_size_list_.swap(block.real_size_list_);
   no_align_size_list_.swap(block.no_align_size_list_);
+  block_type_list_.swap(block.block_type_list_);
 }
 
 void SetLastUsedInputMemAttr(const NodePtr &node, int32_t input_index, std::vector<TAttr<bool>> &bool_attr) {
@@ -1618,61 +1644,21 @@ void GetMaxBatchAllMemorySize(std::map<std::string, std::vector<int64_t>> &batch
     }
   }
 }
-/*
- * stream1 stream2
- *    1------+
- *           |
- *    2 ---- 3
- *    |
- *    +------4
- * 对于stream1的出边来讲
- * stream1->stream2的出边 out_edge 2->3 保留
- *                                2->4 删掉
- * 可以简单记为：id差越小越好
- */
-void BlockMemAssigner::InsertStreamOutEdge(const int32_t thread_scope_id, const EdgeLife &new_out_edge,
-                                           const int64_t src_stream_id, const int64_t dst_stream_id,
-                                           const char *src_name, const char *dst_name) {
-  auto &out_edge_set = out_stream_edges_[thread_scope_id][src_stream_id][dst_stream_id];
-  auto &in_edge_set = in_stream_edges_[thread_scope_id][dst_stream_id][src_stream_id];
-  const auto &old_out_edge_iter = out_edge_set.find(new_out_edge);
-  if (old_out_edge_iter != out_edge_set.end()) {
-    if (old_out_edge_iter->peer_node_id > new_out_edge.peer_node_id) {
-      const auto old_peer_node_id = old_out_edge_iter->peer_node_id;
-      out_edge_set.erase(old_out_edge_iter);
-      in_edge_set.erase({old_out_edge_iter->peer_node_id, old_out_edge_iter->node_id});
-      out_edge_set.insert(new_out_edge);
-      if ((src_name != nullptr) && (dst_name != nullptr)) {
-        GELOGI("[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], erase and insert,"
-            " old peer_node_id[%zu].", src_name, dst_name, src_stream_id,
-            dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id, old_peer_node_id);
-      } else {
-        GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], erase and insert,"
-            " old peer_node_id[%zu].", src_stream_id,
-            dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id, old_peer_node_id);
+
+void BlockMemAssigner::InsertStreamOutEdge() {
+  for (const auto &scope_to_streams : in_stream_edges_) {
+    const auto thread_scope_id = scope_to_streams.first;
+    for (const auto &dst_stream_to_edges : scope_to_streams.second) {
+      const auto dst_stream_id = dst_stream_to_edges.first;
+      for (const auto &src_stream_to_edges : dst_stream_to_edges.second) {
+        const auto src_stream_id = src_stream_to_edges.first;
+        auto &out_stream_edge_set = out_stream_edges_[thread_scope_id][src_stream_id][dst_stream_id];
+        for (const auto &edge : src_stream_to_edges.second) {
+          out_stream_edge_set.insert({edge.peer_node_id, edge.node_id});
+          GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], only insert.",
+                 src_stream_id, dst_stream_id, edge.peer_node_id, edge.node_id);
+        }
       }
-    } else {
-      if ((src_name != nullptr) && (dst_name != nullptr)) {
-        GELOGI(
-            "[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], not erase, not insert, "
-            "old_peer_node_id[%zu] <= new_peer_node_id[%zu].",
-            src_name, dst_name, src_stream_id, dst_stream_id, old_out_edge_iter->node_id,
-            old_out_edge_iter->peer_node_id, old_out_edge_iter->peer_node_id, new_out_edge.peer_node_id);
-      } else {
-        GELOGI(
-            "[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], not erase, not insert, "
-            "old_peer_node_id[%zu] <= new_peer_node_id[%zu].", src_stream_id, dst_stream_id, old_out_edge_iter->node_id,
-            old_out_edge_iter->peer_node_id, old_out_edge_iter->peer_node_id, new_out_edge.peer_node_id);
-      }
-    }
-  } else {
-    out_edge_set.insert(new_out_edge);
-    if ((src_name != nullptr) && (dst_name != nullptr)) {
-      GELOGI("[StreamEdge]Out depend Node: [%s->%s] stream_id:[%ld->%ld] life_time:[%zu->%zu], only insert.", src_name,
-             dst_name, src_stream_id, dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id);
-    } else {
-      GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] life_time:[%zu->%zu], only insert.",
-             src_stream_id, dst_stream_id, new_out_edge.node_id, new_out_edge.peer_node_id);
     }
   }
 }
@@ -1697,9 +1683,7 @@ void BlockMemAssigner::InsertStreamInEdge(const int32_t thread_scope_id, const E
   if (old_in_edge_iter != in_edge_set.end()) {
     if (old_in_edge_iter->peer_node_id < new_in_edge.peer_node_id) {
       const auto old_peer_node_id = old_in_edge_iter->peer_node_id;
-      in_edge_set.erase(old_in_edge_iter);
-      auto &out_edge_set = out_stream_edges_[thread_scope_id][src_stream_id][dst_stream_id];
-      out_edge_set.erase({old_in_edge_iter->peer_node_id, old_in_edge_iter->node_id});
+      in_edge_set.erase(old_in_edge_iter); // after erase, can not use old_peer_node_id below
       in_edge_set.insert(new_in_edge);
       if ((src_name != nullptr) && (dst_name != nullptr)) {
         GELOGI("[StreamEdge]In depend Node: [%s<-%s] stream_id:[%ld<-%ld] life_time:[%zu<-%zu], erase and insert,"
@@ -1748,22 +1732,22 @@ void BlockMemAssigner::InsertStreamInEdge(const int32_t thread_scope_id, const E
  * only keep edge 40->50, 可以简单记为缩短peer_node_id与node_id差值
  */
 void EraseIntersectedEdge(std::set<EdgeLife, CompareEdgeLife> &in_edge_set,
-                          std::set<EdgeLife, CompareEdgeLife> &out_edge_set,
                           const EdgeLife &old_in_edge,
                           const EdgeLife &new_in_edge,
                           const int64_t src_node_stream_id,
                           const int64_t dst_node_stream_id) {
-  if ((old_in_edge.node_id > new_in_edge.node_id) && (old_in_edge.peer_node_id < new_in_edge.peer_node_id)) {
-    GELOGI("[StreamEdge]Out depend Node: stream_id:[%ld->%ld] erase life_time:[%zu->%zu], will insert new "
-        "life_time:[%zu->%zu].", src_node_stream_id, dst_node_stream_id, old_in_edge.peer_node_id, old_in_edge.node_id,
-        new_in_edge.peer_node_id, new_in_edge.node_id);
+  if (((old_in_edge.node_id > new_in_edge.node_id) && (old_in_edge.peer_node_id < new_in_edge.peer_node_id)) ||
+      ((old_in_edge.node_id < new_in_edge.node_id) && (old_in_edge.peer_node_id > new_in_edge.peer_node_id))) {
     GELOGI("[StreamEdge]In depend Node: stream_id:[%ld<-%ld] erase life_time:[%zu<-%zu], will insert new "
         "life_time:[%zu<-%zu].", dst_node_stream_id, src_node_stream_id, old_in_edge.node_id, old_in_edge.peer_node_id,
         new_in_edge.node_id, new_in_edge.peer_node_id);
-    in_edge_set.erase(old_in_edge);
-    out_edge_set.erase({old_in_edge.peer_node_id, old_in_edge.node_id});
+    auto it = in_edge_set.find(old_in_edge);
+    if ((it != in_edge_set.end()) && (it->peer_node_id == old_in_edge.peer_node_id)) {
+      in_edge_set.erase(it);
+    }
   }
 }
+
 /*
  * 函数作用：
  * 该函数用于建立跨流的边，比如已有stream1->stream2->stream3, 建立stream1->stream3的边
@@ -1819,15 +1803,12 @@ void BlockMemAssigner::AddInStreamEdge(const ge::OpDesc *const node_desc, const 
 
     // 要给in edge: stream_id:[stream_id<-third_stream_id] 建立新的边
     const EdgeLife new_in_edge{node_id, (*edge_it).peer_node_id};
-    const EdgeLife new_out_edge{(*edge_it).peer_node_id, node_id};
     auto &in_edge_set = in_stream_edges_[thread_scope_id][stream_id][third_stream_id];
-    auto &out_edge_set = out_stream_edges_[thread_scope_id][third_stream_id][stream_id];
     const auto old_edge_it = in_edge_set.lower_bound({node_id, 0UL}); // 0UL不参与比较
     // 删除冗余交叉边，缩短node_id与peer_node_id的距离
     if (old_edge_it != in_edge_set.end()) {
-      EraseIntersectedEdge(in_edge_set, out_edge_set, *old_edge_it, new_in_edge, third_stream_id, stream_id);
+      EraseIntersectedEdge(in_edge_set, *old_edge_it, new_in_edge, third_stream_id, stream_id);
     }
-    InsertStreamOutEdge(thread_scope_id, new_out_edge, third_stream_id, stream_id);
     InsertStreamInEdge(thread_scope_id, new_in_edge, third_stream_id, stream_id);
   }
 }
@@ -1870,19 +1851,7 @@ void BlockMemAssigner::GetDiffStreamEdgeLife(const NodePtr &node, const std::set
       if (thread_scope_id != GetThreadScopeId(peer_in_node_desc)) {
         continue;
       }
-      const EdgeLife new_out_edge{node_id, peer_node_id}; // 从node节点看，连到peer_node的边称为出边
       const EdgeLife new_in_edge{peer_node_id, node_id};  // 从peer_node看，由node连接进来的边称为入边
-      auto &out_edge_set = out_stream_edges_[thread_scope_id][stream_id][peer_in_stream_id];
-      auto &in_edge_set = in_stream_edges_[thread_scope_id][peer_in_stream_id][stream_id];
-      // 删除冗余交叉边，缩短node_id与peer_node_id的距离
-      if (!out_edge_set.empty()) {
-        auto it = out_edge_set.end();
-        --it;
-        const EdgeLife old_in_edge{(*it).peer_node_id, (*it).node_id};
-        EraseIntersectedEdge(in_edge_set, out_edge_set, old_in_edge, new_in_edge, stream_id, peer_in_stream_id);
-      }
-      InsertStreamOutEdge(thread_scope_id, new_out_edge, stream_id, peer_in_stream_id, node_desc->GetNamePtr(),
-                          peer_in_node_desc->GetNamePtr());
       InsertStreamInEdge(thread_scope_id, new_in_edge, stream_id, peer_in_stream_id, node_desc->GetNamePtr(),
                          peer_in_node_desc->GetNamePtr());
       AddInStreamEdge(peer_in_node_desc, node_desc);
@@ -2124,6 +2093,7 @@ Status BlockMemAssigner::GetOutAndWorkSpaceMem(std::vector<int64_t> &all_memory_
     batch_all_memory_size[batch_label].insert(batch_all_memory_size[batch_label].cend(), temp.cbegin(), temp.cend());
   }
   HandleInStreamRedundantDependence(in_stream_edges_);
+  InsertStreamOutEdge();
 
   GELOGI("The last atomic_addr_clean node id: %ld", atomic_addr_clean_id_);
   GetMaxBatchAllMemorySize(batch_all_memory_size, batch_total_size, all_memory_size, max_batch_label_);
@@ -3063,7 +3033,8 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
   // continuous memory reuse in level2 reuse
   bool do_reuse = is_reuse_memory && pre_reuse && !param.continuous && (!param.is_zero_copy)
                   && !has_diff_stream_same_out;
-
+  const NodeTypeIndex node_type_index{n.get(), param.mem_type, param.out_index, false, life_begin_, thread_scope_id,
+      stream_id};
   if (do_reuse) {
     if (ReuseByDependency(thread_scope_id, IsNodeDepsAnalyzerInit())) {
       if (param.mem_type == kWorkspace) {
@@ -3072,9 +3043,9 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
         reusable_block = GetOutBlockByDependency(param.block_size, n, param.out_index, batch_label);
       }
     } else if (reuse_strategy_.reuse_first_release_) {
-      reusable_block = GetFirstReleaseBlock(param.block_size, batch_label, reusable_blocks);
+      reusable_block = GetFirstReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
     } else {
-      reusable_block = GetLastReleaseBlock(param.block_size, batch_label, reusable_blocks);
+      reusable_block = GetLastReleaseBlock(param.block_size, batch_label, reusable_blocks, node_type_index);
     }
   }
 
@@ -3097,8 +3068,7 @@ MemoryBlock *BlockMemAssigner::ApplyMemory(const NodePtr &n, const std::vector<b
     block->post_reuse_flag_ = block->post_reuse_flag_ && post_reuse_flag;
     block->diff_stream_prior_ = diff_stream_prior;
   }
-  block->AddNodeTypeIndex({n.get(), param.mem_type, param.out_index, false, life_begin_, thread_scope_id,
-                           stream_id}, param.real_size, param.no_align_size, stream_id);
+  block->AddNodeTypeIndex(node_type_index, param.real_size, param.no_align_size, stream_id);
   if (has_diff_stream_same_out) {
     block->same_stream_ = false;
   }
@@ -3194,11 +3164,12 @@ MemoryBlock *BlockMemAssigner::GetWorkspaceBlockByDependency(const size_t block_
 }
 
 MemoryBlock *BlockMemAssigner::GetFirstReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                                    std::vector<MemoryBlock *> &reusable_blocks) const {
+                                                    std::vector<MemoryBlock *> &reusable_blocks,
+                                                    const NodeTypeIndex &node_type_index) const {
   for (auto it = reusable_blocks.begin(); it != reusable_blocks.end(); ++it) {
     MemoryBlock *reusable_block = *it;
-    if ((reusable_block == nullptr)
-        || !ReuseBlock(*reusable_block, block_size, life_begin_, batch_label)) {
+    if ((reusable_block == nullptr) ||
+        (!ReuseBlock(*reusable_block, block_size, life_begin_, batch_label, node_type_index))) {
       continue;
     }
     reusable_blocks.erase(it);
@@ -3208,11 +3179,12 @@ MemoryBlock *BlockMemAssigner::GetFirstReleaseBlock(const size_t block_size, con
 }
 
 MemoryBlock *BlockMemAssigner::GetLastReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                                   std::vector<MemoryBlock *> &reusable_blocks) const {
+                                                   std::vector<MemoryBlock *> &reusable_blocks,
+                                                   const NodeTypeIndex &node_type_index) const {
   for (auto it = reusable_blocks.rbegin(); it != reusable_blocks.rend(); ++it) {
     MemoryBlock *reusable_block = *it;
-    if ((reusable_block == nullptr)
-        || !ReuseBlock(*reusable_block, block_size, life_begin_, batch_label)) {
+    if ((reusable_block == nullptr) ||
+        (!ReuseBlock(*reusable_block, block_size, life_begin_, batch_label, node_type_index))) {
       continue;
     }
     reusable_blocks.erase((++it).base());
@@ -5018,13 +4990,15 @@ void BlockMemAssigner::SetOffsetSize(const NodeTypeIndex &node_type, const Memor
   }
   GELOGI(
       "[IMAS]Set %s name[%s] optype[%s] %s[%u] offset to [%ld] streamid[%s] memtype[%lu] size[%zu] realsize[%zu] "
-      "noalignsize[%zu] life time begin[%s] life time end[%s] child[%d:%d:%d:%d:%d] isref[%d] batch[%s] scope[%d] %s",
+      "noalignsize[%zu] life time begin[%s] life time end[%s] child[%d:%d:%d:%d:%d] isref[%d] batch[%s] scope[%d] %s, "
+      "block_type[%s]",
       MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(),
       node_type.node_->GetTypePtr(), node_type.GetMemType().c_str(), node_type.index_, offset,
       GetStreamIdDesc(op_desc).c_str(), block.memory_type_, block.Size(), real_size, no_align_size,
       node_type.GetLifeBeginDesc().c_str(), node_type.GetLifeEndDesc().c_str(), child_block_level, block.reuse_mem_,
       block.GetContinuousFlag(), block.is_zero_copy_, block.same_stream_, node_type.ref_input_,
-      block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str());
+      block.batch_label_.c_str(), node_type.thread_scope_id_, GetSubOffsets(node_type).c_str(),
+      NodeMemAttrUtils::GetAttrStr(node_type).c_str());
 
   if ((!node_type.ref_input_) && (real_size != 0U)) {
     size_t life_end = node_type.GetLifeEnd().back();
@@ -5137,11 +5111,12 @@ void BlockMemAssigner::SetOffsetForContinuousMem() const {
         op_desc->SetOutputOffset(out_offsets);
         const auto align_size = continuous_mem.GetAlignedSizes().at(i);
         GELOGI("[ContinuousMem][IMAS]Continuous input : Set %s name[%s] optype[%s] output[%d] offset to [%ld] "
-            "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d]",
+            "stream_id[%ld] memtype[%ld] size[%zu] realsize[%ld] nopadding[%d], block_type[%s]",
             MemReuseUtils::GetGraphNameId(compute_graph_.get()).c_str(),
             op_desc->GetName().substr(0, kMaxLogLen).c_str(),
             op_desc->GetType().c_str(), node_index.index_, offset,
-            op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false);
+            op_desc->GetStreamId(), block->memory_type_, 0UL, align_size, false,
+            NodeMemAttrUtils::GetAttrStr({node_index.node_ptr_, kOutput, node_index.index_}).c_str());
         offset += align_size;
       }
     }

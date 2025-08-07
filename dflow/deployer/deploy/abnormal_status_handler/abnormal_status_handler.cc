@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <future>
 #include <sys/inotify.h>
+#include "mmpa/mmpa_api.h"
 #include "framework/common/util.h"
 #include "deploy/deployer/heterogeneous_model_deployer.h"
 #include "deploy/resource/resource_manager.h"
@@ -60,7 +61,6 @@ void AbnormalStatusHandler::FindOldDevice(DeployPlan::DeviceStateList &device_st
           device_info.GetNodeId(), device_info.GetDeviceId(), device_info.GetType());
     }
   }
-  return;
 }
 
 Status AbnormalStatusHandler::FindAbnormalDeviceOnServer(DeployPlan::DeviceStateList &device_state_list,
@@ -220,7 +220,6 @@ void AbnormalStatusHandler::ParseAbnormalDeviceInfo(DeployPlan::DeviceStateList 
         iter.first.GetNodeId(), iter.first.GetDeviceId(), iter.first.GetType());
     device_state_list.emplace(iter.first, false);
   }
-  return;
 }
 
 void AbnormalStatusHandler::ParseAbnormalModelInstances(bool &is_new_abnormal) {
@@ -237,7 +236,6 @@ void AbnormalStatusHandler::ParseAbnormalModelInstances(bool &is_new_abnormal) {
       }
     }
   }
-  return;
 }
 
 void AbnormalStatusHandler::ParseHeartbeatAbnormalInfo(bool &is_new_abnormal,
@@ -268,7 +266,6 @@ void AbnormalStatusHandler::ParseHeartbeatAbnormalInfo(bool &is_new_abnormal,
     deploy_context.ClearAbnormalSubmodelInstanceName();
   }
   GELOGI("AbnormalStatusMonitor, ParseHeartbeatAbnormalInfo end");
-  return;
 }
 
 bool AbnormalStatusHandler::IsModelMulInstace(std::map<const std::string, bool> &abnormal_submodel_instances_name,
@@ -361,7 +358,6 @@ void AbnormalStatusHandler::GetDeviceListDiff(const DeployPlan::DeviceStateList 
       device_state_list_old[device_info] = false;
     }
   }
-  return;
 }
 
 bool AbnormalStatusHandler::IsInDeviceList(std::set<DeployPlan::DeviceInfo> &instance_device_infos,
@@ -390,7 +386,6 @@ bool AbnormalStatusHandler::IsInModelInstanceList(uint32_t root_model_id,
 void AbnormalStatusHandler::Add2ModelInstanceList(uint32_t root_model_id, const std::string &model_instance_name,
     RootModelId2SubmodelName &abnormal_submodel_instances_name) const {
   abnormal_submodel_instances_name[root_model_id][model_instance_name] = false;
-  return;
 }
 
 void AbnormalStatusHandler::AbnormalDiffDevices2ModelInstances(uint32_t root_model_id,
@@ -431,7 +426,6 @@ void AbnormalStatusHandler::AbnormalDevices2ModelInstances(DeployPlan::DeviceSta
           device_state_list_diff, is_new_abnormal);
     }
   }
-  return;
 }
 
 Status AbnormalStatusHandler::RedeployStart(const uint32_t &root_model_id) {
@@ -473,7 +467,6 @@ void AbnormalStatusHandler::ShowNodeInfo(DeployerConfig &information) const {
     }
   }
   GELOGI("AbnormalStatusMonitor, ShowNodeInfo end");
-  return;
 }
 
 Status AbnormalStatusHandler::ParallelAbnormalStatusHandle(uint32_t check_devices_flag) {
@@ -645,7 +638,6 @@ void AbnormalStatusHandler::MonitorFileAndHeartbeatProc(const std::string &file_
       }
     }
   }
-  return;
 }
 
 void AbnormalStatusHandler::AbnormalStatusMonitorRun() {
@@ -792,12 +784,10 @@ AbnormalStatusHandler::~AbnormalStatusHandler() {
 
 void AbnormalStatusHandler::IncDeployingRootModelNum() {
   deploying_root_model_cnt_++;
-  return;
 }
 
 void AbnormalStatusHandler::DecreaseDeployingRootModelNum() {
   deploying_root_model_cnt_--;
-  return;
 }
 
 bool AbnormalStatusHandler::IsDeployingRootModel() {
@@ -813,7 +803,6 @@ bool AbnormalStatusHandler::IsAllCallbackInitFinished() {
 void AbnormalStatusHandler::DelCallback(const uint32_t root_model_id) {
   std::lock_guard<std::mutex> lk(abnormal_status_callback_info_.mu);
   abnormal_status_callback_info_.callback_list.erase(root_model_id);
-  return;
 }
 
 DeployPlan::AbnormalStatusCallbackInfo* AbnormalStatusHandler::GetAbnormalStatusCallbackInfo() {
@@ -822,7 +811,6 @@ DeployPlan::AbnormalStatusCallbackInfo* AbnormalStatusHandler::GetAbnormalStatus
 
 void AbnormalStatusHandler::SetDynamicSchedFlag(bool flag) {
   is_dynamic_sched_ = flag;
-  return;
 }
 
 void AbnormalStatusHandler::AddDeployedModelInfo(uint32_t model_id,
@@ -831,7 +819,6 @@ void AbnormalStatusHandler::AddDeployedModelInfo(uint32_t model_id,
   deployed_models_[model_id].model_id = model_id;
   deployed_models_[model_id].model_deploy_infos = model_deploy_infos;
   deployed_models_[model_id].deployed_remote_nodes = deployed_remote_nodes;
-  return;
 }
 
 void AbnormalStatusHandler::DelDeployedModelInfo(uint32_t model_id) {
@@ -847,7 +834,7 @@ Status AbnormalStatusHandler::ParallelClearData(const std::pair<uint32_t, std::s
     std::vector<std::future<Status>> fut_rets;
     for (const auto &node_id : need_clear_root_models.second) {
       const auto &model_id = need_clear_root_models.first;
-      auto fut = pool.commit([this, &node_id, &model_id, &device_infos, type]() -> Status {
+      auto fut = pool.commit([&node_id, &model_id, &device_infos, type]() -> Status {
         GE_CHK_STATUS_RET_NOLOG(HeterogeneousModelDeployer::ClearNodelExceptionData(node_id, model_id,
                                 device_infos, type));
         return SUCCESS;
@@ -869,7 +856,7 @@ Status AbnormalStatusHandler::ParallelClearData(const std::pair<uint32_t, std::s
 // 如果node整个坏了或者host坏了就不要执行清理动作了
 Status AbnormalStatusHandler::ClearModelExceptionData(uint32_t root_model_id,
     const std::vector<DeployPlan::DeviceInfo> &device_infos) {
-  for (auto device_info : device_infos) {
+  for (const auto &device_info : device_infos) {
     GELOGI("AbnormalStatusMonitor, Exception root_model_id=%u, device info: device = %s.",
       root_model_id, device_info.GetDesc().c_str());
   }

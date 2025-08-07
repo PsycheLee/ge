@@ -993,7 +993,7 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_with_hint_option) {
 
     ret = session.LoadGraph(graph_id, options, nullptr);
     EXPECT_EQ(ret, SUCCESS);
-  
+
     std::vector<ge::Tensor> inputs;
     std::vector<ge::Tensor> outputs;
     ConstructInputOutputTensor(inputs, outputs);
@@ -1681,5 +1681,182 @@ TEST_F(GeApiTest, RunGraph_GraphMaxParallelModelNum_Success) {
   ModelManager::FreeWeightsMem("0_1_g1_1", 0, mem);
   EXPECT_EQ(GEFinalize(), SUCCESS);
   ReInitGe();
+}
+
+
+#define EXPECT_STR_EQ(x, y) EXPECT_EQ(std::string(x.GetString()), std::string(y))
+
+REG_OP(QueryIrTestOp1)
+  .INPUT(required_x1, TensorType::ALL())
+  .OPTIONAL_INPUT(optional_x2, TensorType::ALL())
+  .DYNAMIC_INPUT(dynamic_x3, TensorType::ALL())
+  .OUTPUT(required_y1, TensorType::ALL())
+  .DYNAMIC_OUTPUT(dynamic_y1, TensorType::ALL())
+  .OP_END_FACTORY_REG(QueryIrTestOp1)
+
+TEST_F(GeApiTest, QueryIrInputOutput) {
+  using OutType = std::vector<std::pair<AscendString, AscendString>>;
+  OutType inputs, outputs, attrs;
+  EXPECT_EQ(GetRegisteredIrDef("QueryIrTestOp1", inputs, outputs, attrs), SUCCESS);
+  EXPECT_EQ(inputs.size(), 3U);
+  EXPECT_EQ(outputs.size(), 2U);
+  EXPECT_EQ(inputs[0].first, "required_x1");
+  EXPECT_EQ(inputs[0].second, "required");
+  EXPECT_EQ(inputs[1].first, "optional_x2");
+  EXPECT_EQ(inputs[1].second, "optional");
+  EXPECT_EQ(inputs[2].first, "dynamic_x3");
+  EXPECT_EQ(inputs[2].second, "dynamic");
+  EXPECT_EQ(outputs[0].first, "required_y1");
+  EXPECT_EQ(outputs[0].second, "required");
+  EXPECT_EQ(outputs[1].first, "dynamic_y1");
+  EXPECT_EQ(outputs[1].second, "dynamic");
+  EXPECT_EQ(attrs.size(), 0U);
+}
+
+REG_OP(QueryIrTestOp2)
+  .DYNAMIC_INPUT(dynamic_x3, TensorType::ALL())
+  .INPUT(required_x1, TensorType::ALL())
+  .OPTIONAL_INPUT(optional_x2, TensorType::ALL())
+  .DYNAMIC_OUTPUT(dynamic_y1, TensorType::ALL())
+  .OUTPUT(required_y1, TensorType::ALL())
+  .OP_END_FACTORY_REG(QueryIrTestOp2)
+
+TEST_F(GeApiTest, QueryIrInputOutputKeepOrder) {
+  using OutType = std::vector<std::pair<AscendString, AscendString>>;
+  OutType inputs, outputs, attrs;
+  EXPECT_EQ(GetRegisteredIrDef("QueryIrTestOp2", inputs, outputs, attrs), SUCCESS);
+  EXPECT_EQ(inputs.size(), 3U);
+  EXPECT_EQ(outputs.size(), 2U);
+  EXPECT_EQ(inputs[0].first, "dynamic_x3");
+  EXPECT_EQ(inputs[0].second, "dynamic");
+  EXPECT_EQ(inputs[1].first, "required_x1");
+  EXPECT_EQ(inputs[1].second, "required");
+  EXPECT_EQ(inputs[2].first, "optional_x2");
+  EXPECT_EQ(inputs[2].second, "optional");
+  EXPECT_EQ(outputs[0].first, "dynamic_y1");
+  EXPECT_EQ(outputs[0].second, "dynamic");
+  EXPECT_EQ(outputs[1].first, "required_y1");
+  EXPECT_EQ(outputs[1].second, "required");
+  EXPECT_EQ(attrs.size(), 0U);
+}
+
+REG_OP(QueryIrTestOp3)
+  .REQUIRED_ATTR(attr1, Int)
+  .REQUIRED_ATTR(attr2, Float)
+  .REQUIRED_ATTR(attr3, String)
+  .REQUIRED_ATTR(attr4, Bool)
+  .REQUIRED_ATTR(attr5, Tensor)
+  .REQUIRED_ATTR(attr6, Type)
+  .REQUIRED_ATTR(attr7, NamedAttrs)
+  .REQUIRED_ATTR(attr8, ListInt)
+  .REQUIRED_ATTR(attr9, ListFloat)
+  .REQUIRED_ATTR(attr10, ListString)
+  .REQUIRED_ATTR(attr11, ListBool)
+  .REQUIRED_ATTR(attr12, ListTensor)
+  .REQUIRED_ATTR(attr13, Bytes)
+  .REQUIRED_ATTR(attr14, ListListInt)
+  .REQUIRED_ATTR(attr15, ListNamedAttrs)
+  .OP_END_FACTORY_REG(QueryIrTestOp3)
+
+TEST_F(GeApiTest, QueryIrAttr) {
+  using OutType = std::vector<std::pair<AscendString, AscendString>>;
+  OutType inputs, outputs, attrs;
+  EXPECT_EQ(GetRegisteredIrDef("QueryIrTestOp3", inputs, outputs, attrs), SUCCESS);
+  EXPECT_EQ(inputs.size(), 0U);
+  EXPECT_EQ(outputs.size(), 0U);
+  ASSERT_EQ(attrs.size(), 15U);
+  EXPECT_STR_EQ(attrs[0].first, "attr1");
+  EXPECT_STR_EQ(attrs[0].second, "VT_INT");
+  EXPECT_STR_EQ(attrs[1].first, "attr2");
+  EXPECT_STR_EQ(attrs[1].second, "VT_FLOAT");
+  EXPECT_STR_EQ(attrs[2].first, "attr3");
+  EXPECT_STR_EQ(attrs[2].second, "VT_STRING");
+  EXPECT_STR_EQ(attrs[3].first, "attr4");
+  EXPECT_STR_EQ(attrs[3].second, "VT_BOOL");
+  EXPECT_STR_EQ(attrs[4].first, "attr5");
+  EXPECT_STR_EQ(attrs[4].second, "VT_TENSOR");
+  EXPECT_STR_EQ(attrs[5].first, "attr6");
+  EXPECT_STR_EQ(attrs[5].second, "VT_DATA_TYPE");
+  EXPECT_STR_EQ(attrs[6].first, "attr7");
+  EXPECT_STR_EQ(attrs[6].second, "VT_NAMED_ATTRS");
+  EXPECT_STR_EQ(attrs[7].first, "attr8");
+  EXPECT_STR_EQ(attrs[7].second, "VT_LIST_INT");
+  EXPECT_STR_EQ(attrs[8].first, "attr9");
+  EXPECT_STR_EQ(attrs[8].second, "VT_LIST_FLOAT");
+  EXPECT_STR_EQ(attrs[9].first, "attr10");
+  EXPECT_STR_EQ(attrs[9].second, "VT_LIST_STRING");
+  EXPECT_STR_EQ(attrs[10].first, "attr11");
+  EXPECT_STR_EQ(attrs[10].second, "VT_LIST_BOOL");
+  EXPECT_STR_EQ(attrs[11].first, "attr12");
+  EXPECT_STR_EQ(attrs[11].second, "VT_LIST_TENSOR");
+  EXPECT_STR_EQ(attrs[12].first, "attr13");
+  EXPECT_STR_EQ(attrs[12].second, "VT_BYTES");
+  EXPECT_STR_EQ(attrs[13].first, "attr14");
+  EXPECT_STR_EQ(attrs[13].second, "VT_LIST_LIST_INT");
+  EXPECT_STR_EQ(attrs[14].first, "attr15");
+  EXPECT_STR_EQ(attrs[14].second, "VT_LIST_NAMED_ATTRS");
+}
+
+REG_OP(QueryIrTestOp4)
+  .ATTR(attr1, Int, 3)
+  .ATTR(attr2, Float, 2.0)
+  .REQUIRED_ATTR(attr3, String)
+  .ATTR(attr4, Bool, false)
+  .REQUIRED_ATTR(attr5, Tensor)
+  .ATTR(attr6, Type, DT_BF16)
+  .REQUIRED_ATTR(attr7, NamedAttrs)
+  .REQUIRED_ATTR(attr8, ListInt)
+  .REQUIRED_ATTR(attr9, ListFloat)
+  .REQUIRED_ATTR(attr10, ListString)
+  .REQUIRED_ATTR(attr11, ListBool)
+  .REQUIRED_ATTR(attr12, ListTensor)
+  .REQUIRED_ATTR(attr13, Bytes)
+  .REQUIRED_ATTR(attr14, ListListInt)
+  .REQUIRED_ATTR(attr15, ListNamedAttrs)
+  .OP_END_FACTORY_REG(QueryIrTestOp4)
+
+TEST_F(GeApiTest, QueryIrAttrKeepOrder) {
+  using OutType = std::vector<std::pair<AscendString, AscendString>>;
+  OutType inputs, outputs, attrs;
+  EXPECT_EQ(GetRegisteredIrDef("QueryIrTestOp4", inputs, outputs, attrs), SUCCESS);
+  EXPECT_EQ(inputs.size(), 0U);
+  EXPECT_EQ(outputs.size(), 0U);
+  ASSERT_EQ(attrs.size(), 15U);
+  EXPECT_STR_EQ(attrs[0].first, "attr1");
+  EXPECT_STR_EQ(attrs[0].second, "VT_INT");
+  EXPECT_STR_EQ(attrs[1].first, "attr2");
+  EXPECT_STR_EQ(attrs[1].second, "VT_FLOAT");
+  EXPECT_STR_EQ(attrs[2].first, "attr3");
+  EXPECT_STR_EQ(attrs[2].second, "VT_STRING");
+  EXPECT_STR_EQ(attrs[3].first, "attr4");
+  EXPECT_STR_EQ(attrs[3].second, "VT_BOOL");
+  EXPECT_STR_EQ(attrs[4].first, "attr5");
+  EXPECT_STR_EQ(attrs[4].second, "VT_TENSOR");
+  EXPECT_STR_EQ(attrs[5].first, "attr6");
+  EXPECT_STR_EQ(attrs[5].second, "VT_DATA_TYPE");
+  EXPECT_STR_EQ(attrs[6].first, "attr7");
+  EXPECT_STR_EQ(attrs[6].second, "VT_NAMED_ATTRS");
+  EXPECT_STR_EQ(attrs[7].first, "attr8");
+  EXPECT_STR_EQ(attrs[7].second, "VT_LIST_INT");
+  EXPECT_STR_EQ(attrs[8].first, "attr9");
+  EXPECT_STR_EQ(attrs[8].second, "VT_LIST_FLOAT");
+  EXPECT_STR_EQ(attrs[9].first, "attr10");
+  EXPECT_STR_EQ(attrs[9].second, "VT_LIST_STRING");
+  EXPECT_STR_EQ(attrs[10].first, "attr11");
+  EXPECT_STR_EQ(attrs[10].second, "VT_LIST_BOOL");
+  EXPECT_STR_EQ(attrs[11].first, "attr12");
+  EXPECT_STR_EQ(attrs[11].second, "VT_LIST_TENSOR");
+  EXPECT_STR_EQ(attrs[12].first, "attr13");
+  EXPECT_STR_EQ(attrs[12].second, "VT_BYTES");
+  EXPECT_STR_EQ(attrs[13].first, "attr14");
+  EXPECT_STR_EQ(attrs[13].second, "VT_LIST_LIST_INT");
+  EXPECT_STR_EQ(attrs[14].first, "attr15");
+  EXPECT_STR_EQ(attrs[14].second, "VT_LIST_NAMED_ATTRS");
+}
+
+TEST_F(GeApiTest, QueryUnregisteredIr) {
+  using OutType = std::vector<std::pair<AscendString, AscendString>>;
+  OutType inputs, outputs, attrs;
+  EXPECT_NE(GetRegisteredIrDef("QueryIrTestOpNotRegistered", inputs, outputs, attrs), SUCCESS);
 }
 }  // namespace ge

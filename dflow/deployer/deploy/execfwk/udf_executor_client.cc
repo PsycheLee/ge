@@ -609,7 +609,6 @@ void UdfExecutorClient::UpdateModelInsNameByPid(pid_t pid) {
                                                          pid_to_model_instances_name->second.begin(),
                                                          pid_to_model_instances_name->second.end());
   }
-  return;
 }
 
 void UdfExecutorClient::GetAbnormalModelInsName(std::map<uint32_t,
@@ -619,7 +618,6 @@ void UdfExecutorClient::GetAbnormalModelInsName(std::map<uint32_t,
     abnormal_model_instances_name[iter.first].insert(abnormal_model_instances_name[iter.first].end(),
         iter.second.begin(), iter.second.end());
   }
-  return;
 }
 
 Status UdfExecutorClient::GenLoadModelFile(const std::string &model_path, const std::string &base_dir,
@@ -702,22 +700,22 @@ Status UdfExecutorClient::PreprocessUdfTarPackage(const std::set<std::string> &l
 
   std::string untar_cmd = R"(
 tar_list=)";
-  untar_cmd.append(source_tar_list.c_str());
+  untar_cmd.append(source_tar_list);
 
   std::string tar_num_var = R"(
 tar_num=)";
   untar_cmd.append(tar_num_var);
-  untar_cmd.append(std::to_string(local_udf_saved_path.size()).c_str());
+  untar_cmd.append(std::to_string(local_udf_saved_path.size()));
 
   std::string max_size_var = R"(
 max_size=)";
   untar_cmd.append(max_size_var);
-  untar_cmd.append(std::to_string(kUdfReleasePkgUnpackLimitSize).c_str());
+  untar_cmd.append(std::to_string(kUdfReleasePkgUnpackLimitSize));
 
   std::string target_path_var = R"(
 target_path=")";
   untar_cmd.append(target_path_var);
-  untar_cmd.append(model_dir.c_str());
+  untar_cmd.append(model_dir);
 
   untar_cmd.append(R"("
 function untar() {

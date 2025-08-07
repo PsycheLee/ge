@@ -410,6 +410,34 @@ TEST_F(UTEST_dump_exception, SaveLiteException_need_assert) {
   EXPECT_EQ(size_list[4], 1000 + (kAssertWorkFlag << kDumpTypeBitNum));
 }
 
+TEST_F(UTEST_dump_exception, SaveLiteException_need_print) {
+  DumpStub::GetInstance().Clear();
+  auto op_desc = std::make_shared<OpDesc>("IncreFlashAttention", "IncreFlashAttention");
+  std::vector<int64_t> dim1(2, 1);
+  GeShape shape1(dim1);
+  GeTensorDesc tensor_desc1(shape1, FORMAT_NCHW, DT_INT32);
+  op_desc->AddInputDesc(tensor_desc1);
+
+  std::vector<int64_t> dim2(2, 2);
+  GeShape shape2(dim2);
+  GeTensorDesc tensor_desc2(shape2, FORMAT_NCHW, DT_INT32);
+  op_desc->AddOutputDesc(tensor_desc2);  // out
+  op_desc->SetWorkspaceBytes({1000});   // ws
+
+  const std::string kOpDfxOptions = "_op_dfx_options";
+  const std::string kOpDfxPrintf= "printf";
+  std::vector<std::string> dfx_opts{kOpDfxPrintf};
+  ge::AttrUtils::SetListStr(op_desc, kOpDfxOptions, dfx_opts);
+
+  std::vector<size_t> l0_dump_list_{0, 1, 2};
+  ReportL0ExceptionDumpInfo(op_desc, l0_dump_list_);
+  const auto &units = DumpStub::GetInstance().GetUnits();
+  EXPECT_TRUE(!units.empty());
+  auto size_list = *units.rbegin();
+  EXPECT_TRUE(size_list.size() >= 5);
+  EXPECT_EQ(size_list[4], 1000 + (kAssertWorkFlag << kDumpTypeBitNum));
+}
+
 TEST_F(UTEST_dump_exception, AdumpOpInfoBuilder_test) {
   AdumpOpInfoBuilder builder("Test", "Add", true);
   builder.DeviceInfo("ARGS_BEFOR_EXECUTE", nullptr, 0);
