@@ -17,6 +17,18 @@
 #include "external/ge/ge_api_types.h"
 
 namespace ge {
+struct OpBlacklist {
+  std::set<uint32_t> input_indices;
+  std::set<uint32_t> output_indices;
+};
+
+struct ModelOpBlacklist {
+  //<op_type, <input_index, output_index>>
+  std::map<std::string, OpBlacklist> dump_optype_blacklist;
+  //<op_name, <input_index, output_index>>
+  std::map<std::string, OpBlacklist> dump_opname_blacklist;
+};
+
 enum class StepCheckErrorCode : uint32_t {
   kNoError,
   kTooManySets,
@@ -78,6 +90,14 @@ class DumpProperties {
 
   const std::string &GetDumpData() const;
 
+  void GetOrCreateModelBlacklist(const std::string& model_name, ModelOpBlacklist& out_model_blacklist);
+  bool GetModelBlacklist(const std::string& model_name, 
+    const ModelOpBlacklist*& out_model_blacklist) const;
+  const std::map<std::string, ModelOpBlacklist> &GetModelDumpBlacklistMap() const;
+  void SetModelDumpBlacklistMap(const std::map<std::string, ModelOpBlacklist>& new_map);
+  void SetModelDumpBlacklistMap(std::map<std::string, ModelOpBlacklist>&& new_map);
+  void SetModelBlacklist(const std::string& model_name, const ModelOpBlacklist& blacklist);
+
   const std::string &GetEnableDump() const {
     return enable_dump_;
   }
@@ -110,6 +130,11 @@ class DumpProperties {
   bool IsDumpOpen() const;
 
   bool IsSingleOpNeedDump() const;
+
+  bool IsInputInOpNameBlacklist(const std::string &model_name, const std::string &op_name, const uint32_t index) const;
+  bool IsOutputInOpNameBlacklist(const std::string &model_name, const std::string &op_name, const uint32_t index) const;
+  bool IsInputInOpTypeBlacklist(const std::string &model_name, const std::string &op_type, const uint32_t index) const;
+  bool IsOutputInOpTypeBlacklist(const std::string &model_name, const std::string &op_type, const uint32_t index) const;
 
   void SetOpDebugMode(const uint32_t op_debug_mode);
 
@@ -146,6 +171,8 @@ class DumpProperties {
   std::string dump_data_;
   std::string dump_op_switch_;
   std::string dump_worker_id_;
+  std::map<std::string, ModelOpBlacklist> model_dump_blacklist_map_;
+
   std::map<std::string, std::set<std::string>> model_dump_properties_map_;
 
   bool is_train_op_debug_ = false;

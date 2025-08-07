@@ -54,6 +54,12 @@ class DumpManager {
   Status SetDumpPath(const DumpConfig &dump_config, DumpProperties &dump_properties) const;
   Status SetNormalDumpConf(const DumpConfig &dump_config, DumpProperties &dump_properties);
   void SetDumpList(const DumpConfig &dump_config, DumpProperties &dump_properties) const;
+  void SetModelDumpBlacklist(ModelOpBlacklist& model_blacklist,
+    const std::vector<DumpBlacklist>& type_blacklists, const std::vector<DumpBlacklist>& name_blacklists) const;
+  uint32_t ExtractNumber(const std::string& s) const;
+  bool IsValidFormat(const std::string& s) const;
+  void ExtractBlacklist(const std::vector<DumpBlacklist>& blacklists,
+    std::map<std::string, OpBlacklist>& op_blacklist) const;
   Status ReloadDumpInfo(const DumpProperties &dump_properties);
   Status UnloadDumpInfo(const DumpProperties &dump_properties);
   std::mutex mutex_;
