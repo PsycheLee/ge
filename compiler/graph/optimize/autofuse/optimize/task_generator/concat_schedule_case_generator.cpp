@@ -38,7 +38,8 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
   bool is_first_dim = false;
   size_t concat_dim = 0;
   GE_CHK_STATUS_RET(ResolveConcatDim(concat_node, concat_dim, is_first_dim), "ResolveConcatDim failed");
-  GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim), "Failed to split data for graph:[%s].",
+  GE_ASSERT_SUCCESS(SplitDataForDifferentConcatDim(graph, concat_dim, is_first_dim),
+                    "Failed to split data for graph:[%s].",
                     graph.GetName().c_str());
   // case1. 首轴concat，转store
   if (is_first_dim) {
@@ -386,7 +387,9 @@ Status ConcatFusionCaseGenerator::GenerateScoreFuncForUbConcat(const ascir::Hint
   return ConcatScoreFunctionGenerator(graph, concat_node, concat_dim).Generate(score_func);
 }
 
-Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph, size_t concat_dim) {
+Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
+                                                                 size_t concat_dim,
+                                                                 bool is_first_dim_concat) {
   for (const auto &node : owner_graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (!ge::ops::IsOps<ge::ascir_op::Data>(node)) {
@@ -394,26 +397,35 @@ Status ConcatFusionCaseGenerator::SplitDataForDifferentConcatDim(ascir::ImplGrap
     }
     auto output_anchor = node->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(output_anchor);
-    auto peer_in_anchors = output_anchor->GetPeerInDataAnchors();
-    std::unordered_map<ge::AxisId, std::vector<ge::InDataAnchorPtr>> same_axis_to_peer_in_anchors;
-    for (size_t i = 0UL; i < peer_in_anchors.size(); ++i) {
-      const auto &peer_in_anchor = peer_in_anchors.at(i);
+    std::map<ge::AxisId, size_t> axis_id_to_index;
+    std::map<size_t, std::vector<ge::InDataAnchorPtr>> index_to_peer_in_anchors;
+    size_t idx_gen = 0UL;
+    for (const auto &peer_in_anchor : output_anchor->GetPeerInDataAnchors()) {
       GE_ASSERT_NOTNULL(peer_in_anchor);
       auto load_node = dynamic_cast<ge::AscNode *>(peer_in_anchor->GetOwnerNodeBarePtr());
       GE_ASSERT_NOTNULL(load_node);
-      GE_ASSERT_TRUE(concat_dim < load_node->attr.sched.axis.size());
-      same_axis_to_peer_in_anchors[load_node->attr.sched.axis[concat_dim]].push_back(peer_in_anchor);
+      size_t index;
+      if (is_first_dim_concat) {
+        GE_ASSERT_TRUE(concat_dim < load_node->attr.sched.axis.size());
+        const auto &axis_id = load_node->attr.sched.axis[concat_dim];
+        if (axis_id_to_index.find(axis_id) == axis_id_to_index.cend()) {
+          axis_id_to_index[axis_id] = idx_gen++;
+        }
+        index = axis_id_to_index[axis_id];
+      } else {
+        index = idx_gen++;
+      }
+      index_to_peer_in_anchors[index].push_back(peer_in_anchor);
     }
 
-    if (same_axis_to_peer_in_anchors.size() <= 1UL) {
+    if (index_to_peer_in_anchors.size() <= 1UL) {
       continue;
     }
 
     // 从第二组开始拆data
-    auto it = std::next(same_axis_to_peer_in_anchors.begin());
-    size_t idx = 0UL;
-    for (; it != same_axis_to_peer_in_anchors.end(); ++it) {
-      std::string node_name = node->GetName() + std::string("_") + std::to_string(idx++);
+    auto it = std::next(index_to_peer_in_anchors.begin());
+    for (; it != index_to_peer_in_anchors.end(); ++it) {
+      std::string node_name = node->GetName() + std::string("_") + std::to_string(it->first);
       ge::ascir_op::Data data(node_name.c_str());
       auto data_node = owner_graph.AddNode(data);
       GE_ASSERT_NOTNULL(data_node);

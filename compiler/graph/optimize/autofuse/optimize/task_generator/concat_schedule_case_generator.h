@@ -51,7 +51,9 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                              const ge::AscNodePtr &concat_node,
                                              size_t concat_dim,
                                              std::string &score_func);
-  static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph, size_t concat_dim);
+  static Status SplitDataForDifferentConcatDim(ascir::ImplGraph &owner_graph,
+                                               size_t concat_dim,
+                                               bool is_first_dim_concat);
   static ge::Status SetConcatOpAttr(ge::ascir_op::Concat &concat_op,
                                     const ge::AscNodePtr &concat_node,
                                     size_t concat_dim,
