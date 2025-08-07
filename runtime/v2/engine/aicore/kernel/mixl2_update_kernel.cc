@@ -229,6 +229,8 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
 
   rtArgsSizeInfo_t rt_args_size{};
   auto &addr = rt_args_size.infoAddr;
+  const size_t limit_adx_size = (Adx::MAX_TENSOR_NUM - Adx::ADUMP_ARGS_EXCEPTION_HEAD - kFFTSDumpExtNum);
+  size = (size > limit_adx_size) ? limit_adx_size : size;
   size_t report_size = Adx::ADUMP_ARGS_EXCEPTION_HEAD + size + kFFTSDumpExtNum;
   addr = Adx::AdumpGetSizeInfoAddr(report_size, rt_args_size.atomicIndex);
   FE_ASSERT_NOTNULL(addr);
