@@ -129,9 +129,6 @@ void BuildSingleTensorInfo(const ComputeNodeInfo *compute_node_info, const uint6
 
 void InitTensorInfo(const ComputeNodeInfo *compute_node_info, const uint64_t node_name,
                     std::vector<TensorInfoWrapper> &tensor_infos) {
-  if (!GlobalProfilingWrapper::GetInstance()->IsEnabled(ProfilingType::kDevice)) {
-    return;
-  }
   auto total_num = compute_node_info->GetInputsNum() + compute_node_info->GetOutputsNum();
   GELOGD("[Cann Profiling] node name is %s, node type is %s, tensor size is %zu", compute_node_info->GetNodeName(),
          compute_node_info->GetNodeType(), total_num);
