@@ -202,7 +202,7 @@ ge::Status LLMDataDist::Impl::PullCache(int64_t cache_id,
   GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed),
                          ge::FAILED,
                          "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
-    GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
+  GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
                          "[PullKvCache] is only supported by Decoder, current_role is %s.",
                          role_.c_str());
   return cache_engine_->PullCache(cache_id, cache_key, pull_cache_param);
@@ -217,10 +217,6 @@ ge::Status LLMDataDist::Impl::PullBlocks(int64_t cache_id,
   GE_CHK_BOOL_RET_STATUS(role_ == kDecoder, ge::LLM_PARAM_INVALID,
                          "[PullKvBlocks] is only supported by Decoder, current_role is %s.",
                          role_.c_str());
-  GE_CHK_BOOL_RET_STATUS((pull_cache_param.src_tensor_indices.empty()) &&
-                         (pull_cache_param.dst_tensor_indices.empty()),
-                         ge::LLM_PARAM_INVALID,
-                         "layer range is not supported yet, only default value is supported for now");
   GE_CHK_BOOL_RET_STATUS((!pull_cache_param.prompt_blocks.empty()),
                          ge::LLM_PARAM_INVALID,
                          "src_blocks is empty, pull from non-block cache is not supported yet");

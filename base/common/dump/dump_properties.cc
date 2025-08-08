@@ -297,6 +297,7 @@ void DumpProperties::ClearDumpInfo() {
   dump_op_switch_.clear();
   dump_status_.clear();
   dump_data_.clear();
+  model_dump_blacklist_map_.clear();
   is_train_op_debug_ = false;
   is_infer_op_debug_ = false;
   op_debug_mode_ = 0U;
@@ -431,6 +432,68 @@ const std::string &DumpProperties::GetDumpData() const {
   return dump_data_;
 }
 
+const std::map<std::string, ModelOpBlacklist> &DumpProperties::GetModelDumpBlacklistMap() const {
+    return model_dump_blacklist_map_;
+}
+
+void DumpProperties::SetModelDumpBlacklistMap(const std::map<std::string, ModelOpBlacklist>& new_map) {
+    model_dump_blacklist_map_ = new_map;
+}
+
+void DumpProperties::SetModelBlacklist(const std::string& model_name, 
+                      const ModelOpBlacklist& blacklist) {
+    model_dump_blacklist_map_[model_name] = blacklist;
+}
+
+bool DumpProperties::IsInputInOpNameBlacklist(const std::string &model_name, 
+                                            const std::string &op_name, 
+                                            const uint32_t index) const {
+    auto model_it = model_dump_blacklist_map_.find(model_name);
+    if (model_it == model_dump_blacklist_map_.end()) {
+        return false;
+    }
+
+    auto op_it = model_it->second.dump_opname_blacklist.find(op_name);
+    if (op_it == model_it->second.dump_opname_blacklist.end()) return false;
+
+    return op_it->second.input_indices.count(index) > 0;
+}
+bool DumpProperties::IsOutputInOpNameBlacklist(const std::string &model_name,
+                                             const std::string &op_name,
+                                             const uint32_t index) const {                                    
+    auto model_it = model_dump_blacklist_map_.find(model_name);
+    if (model_it == model_dump_blacklist_map_.end()) return false;
+    
+    auto op_it = model_it->second.dump_opname_blacklist.find(op_name);
+    if (op_it == model_it->second.dump_opname_blacklist.end()) return false;
+    
+    return op_it->second.output_indices.count(index) > 0;
+}
+
+bool DumpProperties::IsInputInOpTypeBlacklist(const std::string &model_name,
+                                            const std::string &op_type,
+                                            const uint32_t index) const {
+    auto model_it = model_dump_blacklist_map_.find(model_name);
+    if (model_it == model_dump_blacklist_map_.end()) return false;
+    
+    auto op_it = model_it->second.dump_optype_blacklist.find(op_type);
+    if (op_it == model_it->second.dump_optype_blacklist.end()) return false;
+    
+    return op_it->second.input_indices.count(index) > 0;
+}
+
+bool DumpProperties::IsOutputInOpTypeBlacklist(const std::string &model_name,
+                                             const std::string &op_type,
+                                             const uint32_t index) const {
+    auto model_it = model_dump_blacklist_map_.find(model_name);
+    if (model_it == model_dump_blacklist_map_.end()) return false;
+    
+    auto op_it = model_it->second.dump_optype_blacklist.find(op_type);
+    if (op_it == model_it->second.dump_optype_blacklist.end()) return false;
+    
+    return op_it->second.output_indices.count(index) > 0;
+}
+
 void DumpProperties::SetDumpStatus(const std::string &status) {
   dump_status_ = status;
 }
@@ -475,6 +538,7 @@ void DumpProperties::CopyFrom(const DumpProperties &other) {
     dump_status_ = other.dump_status_;
     dump_op_switch_ = other.dump_op_switch_;
     dump_data_ = other.dump_data_;
+    model_dump_blacklist_map_ = other.model_dump_blacklist_map_;
 
     model_dump_properties_map_ = other.model_dump_properties_map_;
     is_train_op_debug_ = other.is_train_op_debug_;

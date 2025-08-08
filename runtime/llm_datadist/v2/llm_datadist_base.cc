@@ -14,11 +14,7 @@
 namespace llm {
 std::unique_ptr<LLMDataDistBase> LLMDataDistFactory::Create(const ge::AscendString &local_comm_res,
                                                             uint64_t cluster_id) {
-  if (local_comm_res.GetLength() != 0U) {
-    GELOGI("Create LLMDataDistV3, cluster_id = %ld", cluster_id);
-    return MakeUnique<LLMDataDistV3>(cluster_id);
-  } else {
-    return nullptr;
-  }
+  (void) local_comm_res;
+  return MakeUnique<LLMDataDistV3>(cluster_id);
 }
 }  // namespace llm

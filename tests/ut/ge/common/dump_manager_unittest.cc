@@ -108,6 +108,38 @@ TEST_F(UTEST_dump_manager, dump_status_with_dump_list) {
   EXPECT_EQ(ret, ge::PARAM_INVALID);
 }
 
+TEST_F(UTEST_dump_manager, add_valid_dump_opblacklist_success) {
+  DumpConfig dump_config;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.model_name = "test";
+  dump_list.layers.push_back("first");
+  DumpBlacklist blacklist;
+  blacklist.name = "conv";
+  blacklist.pos = {"input0", "input1", "output0"};
+  dump_list.opname_blacklist.push_back(blacklist);
+  dump_list.optype_blacklist.push_back(blacklist);
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
+TEST_F(UTEST_dump_manager, add_invalid_dump_opblacklist_failed) {
+  DumpConfig dump_config;
+  dump_config.dump_status = "on";
+  ModelDumpConfig dump_list;
+  dump_list.model_name = "test";
+  dump_list.layers.push_back("first");
+  DumpBlacklist blacklist;
+  blacklist.name = "conv";
+  blacklist.pos = {"inputx", "ouput"};
+  dump_list.opname_blacklist.push_back(blacklist);
+  dump_list.optype_blacklist.push_back(blacklist);
+  dump_config.dump_list.push_back(dump_list);
+  auto ret = DumpManager::GetInstance().SetDumpConf(dump_config);
+  EXPECT_EQ(ret, ge::PARAM_INVALID);
+}
+
 TEST_F(UTEST_dump_manager, add_dump_properties_success) {
   DumpProperties dump_properties;
   EXPECT_EQ(dump_properties.IsNeedDumpPath(), true);

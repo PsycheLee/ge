@@ -16,7 +16,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "ge_graph_dsl/graph_dsl.h"
-#include "dflow/compiler/model/flow_model_cache.h"
+#include "compiler/graph/build/model_cache.h"
 #include "dflow/inc/data_flow/model/flow_model_helper.h"
 #include "common/util/mem_utils.h"
 #include "ge_op_types.h"
@@ -112,10 +112,6 @@ TEST_F(BuildCacheTest, ge_root_model_suspend_cache_test) {
     auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
     Session session(options);
     session.AddGraph(1, graph, graph_options);
-    {
-      FlowModelCache model_cache;
-      FlowModelCache::TryRecordSuspendGraph("name");
-    }
     auto ret = session.BuildGraph(1, inputs);
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = mmAccess("./build_cache_dir/graph_key1.idx");
@@ -277,7 +273,7 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
   flow_model->AddSubModel(ge_root_model, PNE_ID_NPU);
   GraphRebuildStateCtrl ctrl;
   {
-    FlowModelCache flow_model_cache;
+    ModelCache flow_model_cache;
     auto ret = flow_model_cache.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
@@ -285,7 +281,7 @@ TEST_F(BuildCacheTest, update_model_task_addr) {
   }
 
   {
-    FlowModelCache flow_model_cache_for_load;
+    ModelCache flow_model_cache_for_load;
     auto ret = flow_model_cache_for_load.Init(compute_graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
     FlowModelPtr load_flow_model;

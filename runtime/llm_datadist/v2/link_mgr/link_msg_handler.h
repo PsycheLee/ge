@@ -81,6 +81,7 @@ class LinkMsgHandler {
   ge::Status ProcessDisconnectRequest(int32_t fd, const std::vector<char> &msg);
   ge::Status ProcessConnectRequest(int32_t fd, const std::vector<char> &msg);
   static std::string GetUniqueCommName(const std::string &local_name, const std::string &peer_name);
+  ge::Status GenerateLocalCommRes(const ClusterInfo &cluster);
 
   uint64_t cluster_id_;
   int32_t device_id_;
@@ -88,10 +89,12 @@ class LinkMsgHandler {
   RegMemManager *reg_mem_manager_;
   CacheManager *cache_manager_;
   MsgHandlerPlugin handler_plugin_;
-  std::string local_comm_res_;
   std::string local_comm_name_;
   HcclCommConfig comm_config_;
   rtContext_t rt_context_;
+  std::mutex mutex_;
+  std::string local_ip_;
+  std::string local_comm_res_;
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LINK_MSG_HANDLER_H_

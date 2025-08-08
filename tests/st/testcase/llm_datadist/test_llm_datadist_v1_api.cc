@@ -352,4 +352,117 @@ TEST_F(LlmDataDistSTest, TestUnsupported) {
   EXPECT_EQ(llm_datadist.UnregisterKvCache(cache_id), LLM_FEATURE_NOT_ENABLED);
   llm_datadist.Finalize();
 }
+
+TEST_F(LlmDataDistSTest, TestPushWithRangeAndTensorNumV1) {
+  uint64_t prompt_cluster_id = 0U;
+  LlmDataDist llm_datadist(prompt_cluster_id, LlmRole::kPrompt);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options[llm_datadist::OPTION_LISTEN_IP_INFO] = "127.0.0.1:26000";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80;
+  kv_desc.data_type = DT_FLOAT16;
+  kv_desc.shape = {1, 256};
+  Cache cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
+  Cache dst_cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, dst_cached_tensors), ge::SUCCESS);
+
+  CacheIndex dst_cache_index{prompt_cluster_id, dst_cached_tensors.cache_id};
+  KvCacheExtParam ext_param{};
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  ext_param.src_layer_range = std::make_pair(0, 1);
+  ext_param.dst_layer_range = std::make_pair(0, 1);
+  ext_param.tensor_num_per_layer = 1;
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  ext_param.tensor_num_per_layer = 2;
+  EXPECT_EQ(llm_datadist.PushKvBlocks(cached_tensors,
+                                      dst_cache_index,
+                                      {0U, 1U},
+                                      {0U, 1U},
+                                      ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.PushKvCache(cached_tensors, dst_cache_index, 0, -1, ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  llm_datadist.Finalize();
+}
+
+TEST_F(LlmDataDistSTest, TestPullWithRangeAndTensorNumV1) {
+  setenv("HCCL_RDMA_TC", "236", 1);
+  setenv("HCCL_RDMA_SL", "5", 1);
+  uint64_t prompt_cluster_id = 0U;
+  uint64_t decoder_cluster_id = 1U;
+  
+  LlmDataDist llm_datadist(decoder_cluster_id, LlmRole::kDecoder);
+  std::map<AscendString, AscendString> options;
+  options[llm_datadist::OPTION_DEVICE_ID] = "1";
+  options["llm.BufPoolCfg"] = R"({
+"buf_pool_size": 1024
+})";
+  EXPECT_EQ(llm_datadist.Initialize(options), SUCCESS);
+
+  std::vector<ge::Status> rets;
+  std::vector<ClusterInfo> clusters;
+  ClusterInfo cluster_info;
+  IpInfo ip_info;
+  ip_info.ip = "127.0.0.1";
+  cluster_info.local_ip_infos = {ip_info};
+  cluster_info.remote_ip_infos = {ip_info};
+  clusters.emplace_back(cluster_info);
+  EXPECT_EQ(llm_datadist.LinkLlmClusters(clusters, rets), ge::SUCCESS);
+
+  CacheDesc kv_desc{};
+  kv_desc.num_tensors = 80;
+  kv_desc.data_type = DT_FLOAT16;
+  kv_desc.shape = {4, 256};
+
+  Cache cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, cached_tensors), ge::SUCCESS);
+  Cache dst_cached_tensors;
+  EXPECT_EQ(llm_datadist.AllocateCache(kv_desc, dst_cached_tensors), ge::SUCCESS);
+
+  CacheIndex src_cache_index{prompt_cluster_id, cached_tensors.cache_id, 0};
+
+  KvCacheExtParam ext_param{};
+
+  // test pull by cache id
+  EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
+
+  ext_param.src_layer_range = std::make_pair(0, 1);
+  ext_param.dst_layer_range = std::make_pair(0, 1);
+  ext_param.tensor_num_per_layer = 1;
+  EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
+
+  ext_param.tensor_num_per_layer = 2;
+  EXPECT_EQ(llm_datadist.PullKvBlocks(src_cache_index, dst_cached_tensors, {0U, 1U}, {0U, 1U}, ext_param), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.PullKvCache(src_cache_index, dst_cached_tensors, 0, -1, ext_param), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.DeallocateCache(cached_tensors.cache_id), ge::SUCCESS);
+  EXPECT_EQ(llm_datadist.DeallocateCache(dst_cached_tensors.cache_id), ge::SUCCESS);
+
+  EXPECT_EQ(llm_datadist.UnlinkLlmClusters(clusters, rets), ge::SUCCESS);
+  unsetenv("HCCL_RDMA_TC");
+  unsetenv("HCCL_RDMA_SL");
+  llm_datadist.Finalize();
+}
 }  // namespace llm_datadist

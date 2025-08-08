@@ -17,6 +17,7 @@
 #include "mmpa/mmpa_api.h"
 #include "adump_api.h"
 #include "common/checker.h"
+#include <regex>
 
 namespace ge {
 namespace {
@@ -237,6 +238,52 @@ bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
   return false;
 }
 
+bool DumpManager::IsValidFormat(const std::string& s) const {
+    static const std::regex pattern("^(input|output)\\d+$");
+    return std::regex_match(s, pattern);
+}
+
+uint32_t DumpManager::ExtractNumber(const std::string& s) const {
+    static const std::regex num_pattern("\\d+");
+    uint32_t num = 0;
+    std::smatch match;
+    if (std::regex_search(s, match, num_pattern)) {
+      num = static_cast<uint32_t>(std::stoul(match.str()));
+      return num;
+    }
+    return num;
+}
+
+void DumpManager::ExtractBlacklist(const std::vector<DumpBlacklist>& blacklists,
+    std::map<std::string, OpBlacklist>& op_blacklist) const {
+  for (const auto &blacklist : blacklists) {
+    OpBlacklist bl;
+    
+    for (const auto &pos : blacklist.pos) {
+      if (!IsValidFormat(pos)) {
+        GELOGW("Dump blacklist pos %s is invalid", pos.c_str());
+        continue;
+      }
+      if (pos.find("input") == 0) {
+        bl.input_indices.insert(ExtractNumber(pos));
+      } else if (pos.find("output") == 0) {
+        bl.output_indices.insert(ExtractNumber(pos));
+      }
+    }
+    
+    auto& existing = op_blacklist[blacklist.name];
+    existing.input_indices.insert(bl.input_indices.begin(), bl.input_indices.end());
+    existing.output_indices.insert(bl.output_indices.begin(), bl.output_indices.end());
+  }
+}
+
+void DumpManager::SetModelDumpBlacklist(ModelOpBlacklist& model_blacklist,
+    const std::vector<DumpBlacklist>& type_blacklists, const std::vector<DumpBlacklist>& name_blacklists) const{
+    ExtractBlacklist(type_blacklists, model_blacklist.dump_optype_blacklist);
+    ExtractBlacklist(name_blacklists, model_blacklist.dump_opname_blacklist);
+}
+
+
 void DumpManager::SetDumpList(const DumpConfig &dump_config, DumpProperties &dump_properties) const {
   for (const auto &model_dump : dump_config.dump_list) {
     const std::string model_name = model_dump.model_name.empty() ? DUMP_LAYER_OP_MODEL : model_dump.model_name;
@@ -256,6 +303,13 @@ void DumpManager::SetDumpList(const DumpConfig &dump_config, DumpProperties &dum
     if (!watcher_nodes.empty()) {
       dump_properties.AddPropertyValue(DUMP_WATCHER_MODEL, watcher_nodes);
     }
+  
+    const std::vector<DumpBlacklist> optype_config = model_dump.optype_blacklist;
+    const std::vector<DumpBlacklist> opname_config = model_dump.opname_blacklist;
+    GELOGI("opblacklist extract start");
+    ModelOpBlacklist model_blacklist;
+    SetModelDumpBlacklist(model_blacklist, optype_config, opname_config);
+    dump_properties.SetModelBlacklist(model_name, model_blacklist);
   }
 }
 

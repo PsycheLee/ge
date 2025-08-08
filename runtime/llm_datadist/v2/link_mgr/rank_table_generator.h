@@ -21,7 +21,7 @@ class RankTableGenerator {
  public:
   RankTableGenerator() = default;
   virtual ~RankTableGenerator() = default;
-  virtual ge::Status Generate(std::string &rank_table) = 0;
+  virtual ge::Status Generate(int32_t local_device_id, std::string &rank_table) = 0;
   virtual int32_t GetLocalRankId() = 0;
   virtual int32_t GetPeerRankId() = 0;
 };
@@ -29,6 +29,14 @@ class RankTableGenerator {
 class CommNameGenerator {
  public:
   static std::string Generate();
+};
+
+class LocalCommResGenerator {
+ public:
+  static ge::Status Generate(const std::string &server_id,
+                             int32_t device_id,
+                             std::string &local_comm_res);
+  static ge::Status GetDeviceIp(uint32_t phy_device_id, std::string &device_ip);
 };
 
 class RankTableGeneratorFactory {

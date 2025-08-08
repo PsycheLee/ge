@@ -812,6 +812,7 @@ rtError_t rtGetDeviceIndexByPhyId(uint32_t phyId, uint32_t *devIndex) {
   return RT_ERROR_NONE;
 }
 rtError_t rtGetDevicePhyIdByIndex(uint32_t devIndex, uint32_t *phyId) {
+  *phyId = devIndex;
   return RT_ERROR_NONE;
 }
 

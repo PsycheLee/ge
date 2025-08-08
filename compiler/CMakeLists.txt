@@ -159,6 +159,7 @@ set(COMPILER_SRC_LIST
     "graph/build/task_generator_utils.cc"
     "graph/build/graph_compile_summary_impl.cc"
     "graph/build/profiling_task_utils.cc"
+    "graph/build/model_cache.cc"
     "graph/common/trans_op_creator.cc"
     "graph/fuzz_compile/fuzz_compile_bin_selector.cc"
     "graph/label/case_op_label_maker.cc"

@@ -126,6 +126,9 @@
 #include "dflow/compiler/partition/shard_graph_generator.h"
 #include "dflow/compiler/partition/parallel_partition/parallel_option_parser.h"
 #include "dflow/compiler/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "dflow/inc/data_flow/model/flow_model_helper.h"
+#include "exec_runtime/execution_runtime.h"
+#include "graph/build/model_cache.h"
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
@@ -158,7 +161,8 @@ constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
 const std::string kGeLocalOpKernelLibName = "DNN_VM_GE_LOCAL_OP_STORE";
 const char *const kHintInputShape = "ge.inputHintShape";
-
+const char *const kShapeDataName = "ascend_mbatch_shape_data";
+const char *const kSubstrOfGetNextNosinkName = "IteratorGetNext";
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
   auto ret = ge::GetContext().GetOption(ge::OPTION_EXEC_ENABLE_TAILING_OPTIMIZATION, is_tailing_optimization_option);
@@ -1151,14 +1155,185 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
     GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
     return ret;
   }
-
+  GE_CHK_STATUS_RET_NOLOG(ParallelOptionParser::Instance().ParseFromOption());
   auto &graph_preparer = GetCompilerStages(graph_id).preparer;
   flow_model_builder_.Initialize(compute_graph, &graph_preparer, graph_rebuild_state_ctrl_.get());
-  GE_TRACE_START(BuildModel);
-  GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
-                    "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
-  GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "FlowModelBuild");
+  flow_model_builder_.UpdateOptionsIfLoadWithQ();
+  GE_CHK_STATUS_RET_NOLOG(flow_model_builder_.SetDefaultHcclOptions());
+  if (ExecutionRuntime::IsHeterogeneous() || ParallelOptionParser::Instance().IsGraphParallelEnabled()) {
+    GE_TRACE_START(BuildModel);
+    GE_CHK_STATUS_RET(flow_model_builder_.BuildModel(graph_node, inputs, flow_model),
+                      "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+    GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "FlowModelBuild");
+  } else {
+    GE_TRACE_START(BuildModel);
+    GE_CHK_STATUS_RET(BuildModel(graph_node, inputs, flow_model),
+                      "[Build][Model] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
+    GE_COMPILE_TRACE_TIMESTAMP_END(BuildModel, "ModelBuild");
+  }
+
   GEEVENT("[GEPERFTRACE] GE PreRun End");
+  return SUCCESS;
+}
+
+Status GraphManager::BuildModel(const GraphNodePtr &graph_node, const std::vector<GeTensor> &input_tensors,
+                                FlowModelPtr &flow_model) {
+  ComputeGraphPtr root_graph = nullptr;
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  root_graph = GraphUtilsEx::GetComputeGraph(*graph_node->GetGraph());
+  GE_CHECK_NOTNULL(root_graph);
+  GE_DUMP(root_graph, "GraphPreRunBegin");
+  GELOGI("Build model start, graph id = %d, graph_name = %s", graph_node->GetGraphId(), root_graph->GetName().c_str());
+  graph_node->SetComputeGraph(root_graph);
+
+  ModelCache model_cache;
+  GE_CHK_STATUS_RET(model_cache.Init(root_graph, graph_rebuild_state_ctrl_.get()),
+                    "Failed to init model cache");
+  GE_CHK_STATUS_RET(model_cache.TryLoadFlowModelFromCache(root_graph, flow_model),
+                    "Failed to load model from cache.");
+  if (flow_model != nullptr) {
+    GEEVENT("Load model from cache success.");
+    graph_node->SetFlowModel(flow_model);
+    const auto compute_graph_cached = flow_model->GetRootGraph();
+    GE_CHECK_NOTNULL(compute_graph_cached);
+    auto graph_cached = GraphUtilsEx::CreateGraphPtrFromComputeGraph(compute_graph_cached);
+    GE_CHECK_NOTNULL(graph_cached);
+    graph_node->SetComputeGraph(compute_graph_cached);
+    graph_node->SetGraph(graph_cached);
+    GE_CHK_STATUS_RET(ResortAndUpdateMultiBatchContext(graph_node), "Resort and update multi batch failed.");
+    return SUCCESS;
+  }
+
+  flow_model = MakeShared<FlowModel>(root_graph);
+  GE_CHECK_NOTNULL(flow_model);
+  flow_model->SetModelName(root_graph->GetName());
+  Status ret = DoBuildModel(root_graph, input_tensors, flow_model);
+  flow_model->SetRootGraph(root_graph);
+  graph_node->SetComputeGraph(root_graph);
+  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  GE_CHK_STATUS_RET_NOLOG(ret);
+  GE_CHK_STATUS_RET(model_cache.TryCacheFlowModel(flow_model), "Failed to cache model.");
+  graph_node->SetFlowModel(flow_model);
+  GELOGI("Build model successfully, graph id = %d, graph_name = %s",
+         graph_node->GetGraphId(),
+         root_graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status GraphManager::DoBuildModel(ComputeGraphPtr &compute_graph,
+                                  const std::vector<GeTensor> &input_tensors,
+                                  const FlowModelPtr &flow_model) {
+  GE_CHK_STATUS_RET(OptimizeGraph(input_tensors, compute_graph),
+                    "[Optimize][Graph] failed, graph = %s", compute_graph->GetName().c_str());
+  auto graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
+  (void)AttrUtils::GetInt(compute_graph, kGraphDumpStage, graph_stage);
+  if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
+    GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
+    return SUCCESS;
+  }
+  GeRootModelPtr ge_root_model = nullptr;
+  GE_CHK_STATUS_RET(BuildGraph(compute_graph, ge_root_model), "[Build][Graph] failed, graph = %s",
+                    compute_graph->GetName().c_str());
+  RtContextUtil::GetInstance().DestroyRtContexts(compute_graph->GetSessionID(), compute_graph->GetGraphID());
+  if (ge_root_model != nullptr) {
+    GE_CHK_STATUS_RET(flow_model->AddSubModel(FlowModelHelper::ToPneModel(ge_root_model)),
+                      "[Add][Submodel] failed, graph = %s",
+                      compute_graph->GetName().c_str());
+  }
+  GELOGI("[Build][Graph] successfully, graph = %s", compute_graph->GetName().c_str());
+  return SUCCESS;
+}
+
+Status GraphManager::ResortAndUpdateMultiBatchContext(const GraphNodePtr &graph_node) {
+  auto &batch_shapes = GetLocalOmgContext().batch_shapes;
+  GE_ASSERT_SUCCESS(multibatch::InitDynamicParams(batch_shapes));
+  if (batch_shapes.empty()) {
+    GELOGD("There is no multi-batch options, no need resort and update dynamic batch options.");
+    return SUCCESS;
+  }
+  // resort dynamic shape
+  GE_CHK_STATUS_RET(multibatch::CheckNegativeCountOfOptions(batch_shapes),
+                    "[Check][Param] Input_shape and dynamic_dims should set correct params.");
+  GE_CHK_STATUS_RET(multibatch::CheckDynamicParams(batch_shapes), "[Check][Params] Invalid multi-batch param");
+  const auto compute_graph = graph_node->GetComputeGraph();
+  GE_CHECK_NOTNULL(compute_graph);
+  GE_ASSERT_SUCCESS(ResortDynamicBatchInput(compute_graph, batch_shapes), "Resort dynamic batch config failed.");
+  return GraphManager::SetRunContext(graph_node);
+}
+
+Status GraphManager::ResortDynamicBatchInput(const ComputeGraphPtr &compute_graph,
+                                             const std::vector<std::vector<int64_t>> &batch_shapes) {
+  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
+  std::map<std::string, std::vector<vector<int64_t>>> data_to_dynamic_info;
+  GE_CHK_STATUS_RET(multibatch::ParserDataToDynamicInfo(batch_shapes, data_name_and_shape, data_to_dynamic_info),
+                    "[Parser][DataToDynamicInfo] failed.");
+  if (GetLocalOmgContext().dynamic_node_type.empty()) {
+    GELOGI("No need to sort dynamic dims when offline infer.");
+    GetLocalOmgContext().batch_shapes = batch_shapes;
+    return SUCCESS;
+  }
+  std::vector<NodePtr> data_nodes;
+  for (const NodePtr &input_node : compute_graph->GetDirectNode()) {
+    GE_CHECK_NOTNULL(input_node);
+    OpDescPtr op_desc = input_node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+    if (OpTypeUtils::IsDataNode(op_desc->GetType()) && (op_desc->GetName() != kShapeDataName) &&
+        (op_desc->GetName().find(kSubstrOfGetNextNosinkName) == std::string::npos)) {
+      data_nodes.emplace_back(input_node);
+      GELOGD("Name of data node is %s.", op_desc->GetName().c_str());
+    }
+  }
+  if (data_nodes.empty()) {
+    GetLocalOmgContext().batch_shapes = batch_shapes;
+    return SUCCESS;
+  }
+  multibatch::SortDataNodesByName(data_nodes);
+  GetLocalOmgContext().data_nodes = data_nodes;
+  GE_CHK_STATUS_RET(multibatch::UpdateDataShapeByUserInput(), "Update data shape by user input failed.");
+
+  multibatch::SortDataNodesByIndex(data_nodes);
+  GE_CHK_STATUS_RET(UpdateMultiBatchContext(data_nodes, batch_shapes, data_to_dynamic_info),
+                    "Update ");
+  return SUCCESS;
+}
+
+Status GraphManager::UpdateMultiBatchContext(const std::vector<NodePtr> &data_nodes,
+    const std::vector<std::vector<int64_t>> &batch_shapes,
+    const std::map<std::string, std::vector<vector<int64_t>>> &data_to_dynamic_info) {
+  auto data_name_and_shape = GetLocalOmgContext().user_input_dims;
+  std::vector<std::pair<std::string, std::vector<int64_t>>> user_data_name_and_shape;
+  for (size_t i = 0UL; i < data_nodes.size(); i++) {
+    int32_t index = -1;
+    for (size_t j = 0UL; j < data_name_and_shape.size(); ++j) {
+      if (data_name_and_shape[j].first == data_nodes[i]->GetName()) {
+        index = static_cast<int32_t>(j);
+        break;
+      }
+    }
+    GE_ASSERT_TRUE(index >= 0LL);
+    const auto data_shape = data_name_and_shape[static_cast<size_t>(index)].second;
+    user_data_name_and_shape.emplace_back(std::make_pair(data_nodes[i]->GetName(), data_shape));
+  }
+  GetLocalOmgContext().user_input_dims = user_data_name_and_shape;
+
+  // sort dynamic dims with index
+  std::vector<std::vector<int64_t>> new_batch_shape;
+  new_batch_shape.resize(batch_shapes.size());
+  for (const auto &name_and_shape : user_data_name_and_shape) {
+    std::string data_name = name_and_shape.first;
+    const auto iter = data_to_dynamic_info.find(data_name);
+    if (iter != data_to_dynamic_info.end()) {
+      const std::vector<std::vector<int64_t>> &dynamic_dim = iter->second;
+      for (size_t i = 0UL; i < batch_shapes.size(); i++) {
+        GE_ASSERT_TRUE(i < dynamic_dim.size());
+        for (size_t j = 0UL; j < dynamic_dim[i].size(); j++) {
+          new_batch_shape[i].emplace_back(dynamic_dim[i][j]);
+        }
+      }
+    }
+  }
+  GetLocalOmgContext().batch_shapes = new_batch_shape;
+  GELOGI("Update batch shapes and user input dims success.");
   return SUCCESS;
 }
 
@@ -3309,9 +3484,6 @@ void GraphManager::PreRunThread() {
       GetCompilerStages(graph_node->GetGraphId()).optimizer.TranFrameOp(compute_graph_tmp);
     }
 
-    // it will not execute graph preprocess, optimize, parition, build if the graph has built successful.
-    FlowModelPtr flow_model = nullptr;
-
     Status ret = CheckIncreBuildAndPreRun(args, graph_node);
     if (ret != SUCCESS) {
       graph_node->SetRunFlag(false);
@@ -3692,17 +3864,13 @@ Status GraphManager::Build(const GraphNodePtr &graph_node, ComputeGraphPtr &comp
                  EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
   GELOGI("Get option value success, %s = %s", EXTERNAL_WEIGHT.c_str(), external_weight.c_str());
   if (external_weight == "1") {
-    std::string pne_id = PNE_ID_NPU;
-    (void) AttrUtils::GetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, pne_id);
-    if (pne_id == PNE_ID_NPU) {
-      GE_TRACE_START(ComputeHashForConstNodes);
-      GE_CHK_STATUS_RET(ComputeHashForConstNodes(compute_graph), "Failed to compute hash for const nodes");
-      GE_COMPILE_TRACE_TIMESTAMP_END(ComputeHashForConstNodes, "GraphManager::ComputeHashForConstNodes");
-      GE_TRACE_START(ConvertConstToFileConst);
-      GE_CHK_STATUS_RET(FileConstantUtils::ConvertConstToFileConst(compute_graph),
-                        "Failed to convert const to fileconstant.");
-      GE_COMPILE_TRACE_TIMESTAMP_END(ConvertConstToFileConst, "FileConstantUtils::ConvertConstToFileConst");
-    }
+    GE_TRACE_START(ComputeHashForConstNodes);
+    GE_CHK_STATUS_RET(ComputeHashForConstNodes(compute_graph), "Failed to compute hash for const nodes");
+    GE_COMPILE_TRACE_TIMESTAMP_END(ComputeHashForConstNodes, "GraphManager::ComputeHashForConstNodes");
+    GE_TRACE_START(ConvertConstToFileConst);
+    GE_CHK_STATUS_RET(FileConstantUtils::ConvertConstToFileConst(compute_graph),
+                      "Failed to convert const to fileconstant.");
+    GE_COMPILE_TRACE_TIMESTAMP_END(ConvertConstToFileConst, "FileConstantUtils::ConvertConstToFileConst");
   }
 
   // rt2执行需要确定性计算字段
@@ -3994,7 +4162,7 @@ Status GraphManager::CreateGraphNode(const uint32_t graph_id,
   }
   const auto compute_graph = flow_model->GetRootGraph();
   if ((compute_graph == nullptr)) {
-    GELOGE(FAILED, "compute graph and flow model can not be nullptr.");
+    GELOGE(FAILED, "compute graph and model can not be nullptr.");
     return FAILED;
   }
   if (HasGraphNode(graph_id)) {
@@ -4115,9 +4283,6 @@ Status GraphManager::GetGraphsMemInfo(std::map<uint32_t, std::vector<uint64_t>> 
     uint64_t graph_feature_map_size = 0UL;
     uint64_t graph_weight_size = 0UL;
     for (const auto &pne_model_pair : flow_model->GetSubmodels()) {
-      if (pne_model_pair.second->GetModelType() != PNE_ID_NPU) {
-        continue;
-      }
       const auto graph_model = std::dynamic_pointer_cast<GraphModel>(pne_model_pair.second);
       GE_CHECK_NOTNULL(graph_model);
       const auto ge_root_model = graph_model->GetGeRootModel();
@@ -4164,7 +4329,7 @@ Status GraphManager::GetGraphModelId(uint32_t graph_id, uint32_t &model_id) {
   }
 
   if ((flow_model == nullptr) || (flow_model->GetSubmodels().empty())) {
-    GELOGE(FAILED, "get flow model failed, graph_id:%u", graph_id);
+    GELOGE(FAILED, "get model failed, graph_id:%u", graph_id);
     return FAILED;
   }
 

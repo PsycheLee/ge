@@ -11,8 +11,14 @@
 #include <map>
 #include <set>
 #include "nlohmann/json.hpp"
+#include "runtime/rt.h"
+#include "llm_datadist/llm_datadist.h"
 
 namespace llm {
+namespace {
+constexpr const char kConfigVersionV1[] = "1.0";
+}
+
 namespace rank_table_v1 {
 static void from_json(const nlohmann::json &j, DeviceInfo &d) {
   j.at("device_id").get_to(d.device_id);
@@ -60,21 +66,31 @@ rank_table_v1::RankTableInfo RankTableGeneratorV1::LoadFromJsonStr(const std::st
   return j.get<rank_table_v1::RankTableInfo>();
 }
 
-ge::Status RankTableGeneratorV1::MergeRankTable(const rank_table_v1::RankTableInfo &local_rank_table,
+ge::Status RankTableGeneratorV1::MergeRankTable(int32_t local_device_id,
+                                                const rank_table_v1::RankTableInfo &local_rank_table,
                                                 const rank_table_v1::RankTableInfo &peer_rank_table,
                                                 rank_table_v1::RankTableInfo &merged_rank_table) {
   std::map<std::string, std::set<rank_table_v1::DeviceInfo>> merged_info;
   for (const auto &server : local_rank_table.server_list) {
-    for (const auto &device : server.device_list) {
-      merged_info[server.server_id].emplace(device);
-    }
+    GE_CHK_BOOL_RET_STATUS(server.device_list.size() == 1U, ge::LLM_PARAM_INVALID,
+                           "Please check local option:%s, it only supports one device that is used.",
+                           llm_datadist::OPTION_LOCAL_COMM_RES);
+    uint32_t phy_device_id = 0U;
+    GE_CHK_RT_RET(rtGetDevicePhyIdByIndex(static_cast<uint32_t>(local_device_id), &phy_device_id));
+    GE_CHK_BOOL_RET_STATUS(std::to_string(phy_device_id) == server.device_list[0].device_id,
+                           ge::LLM_PARAM_INVALID,
+                           "Please check local option:%s, device_id:%s should be %u, logic device id:%d.",
+                           llm_datadist::OPTION_LOCAL_COMM_RES, server.device_list[0].device_id.c_str(),
+                           phy_device_id, local_device_id);
+    merged_info[server.server_id].emplace(server.device_list[0]);
   }
   for (const auto &server : peer_rank_table.server_list) {
-    for (const auto &device : server.device_list) {
-      auto peer_device = device;
-      peer_device.is_local = false;
-      merged_info[server.server_id].emplace(peer_device);
-    }
+    GE_CHK_BOOL_RET_STATUS(server.device_list.size() == 1U, ge::LLM_PARAM_INVALID,
+                           "Please check peer option:%s, it only supports one device that is used.",
+                           llm_datadist::OPTION_LOCAL_COMM_RES);
+    auto peer_device = server.device_list[0];
+    peer_device.is_local = false;
+    merged_info[server.server_id].emplace(peer_device);
   }
 
   merged_rank_table.version = local_rank_table.version;
@@ -96,7 +112,7 @@ ge::Status RankTableGeneratorV1::MergeRankTable(const rank_table_v1::RankTableIn
   return ge::SUCCESS;
 }
 
-ge::Status RankTableGeneratorV1::Generate(std::string &rank_table) {
+ge::Status RankTableGeneratorV1::Generate(int32_t local_device_id, std::string &rank_table) {
   rank_table_v1::RankTableInfo local_rank_table{};
   rank_table_v1::RankTableInfo peer_rank_table{};
   GELOGI("Rank table generate begin, local comm res:%s, peer comm res:%s",
@@ -108,7 +124,7 @@ ge::Status RankTableGeneratorV1::Generate(std::string &rank_table) {
     GELOGE(ge::LLM_PARAM_INVALID, "Failed to load rank table, exception:%s", e.what());
     return ge::LLM_PARAM_INVALID;
   }
-  GE_CHK_STATUS_RET(MergeRankTable(local_rank_table, peer_rank_table, merged_rank_table_),
+  GE_CHK_STATUS_RET(MergeRankTable(local_device_id, local_rank_table, peer_rank_table, merged_rank_table_),
                     "Failed to merge rank table");
   try {
     nlohmann::json j = merged_rank_table_;
@@ -141,5 +157,30 @@ int32_t RankTableGeneratorV1::GetPeerRankId() {
     }
   }
   return -1;
+}
+
+ge::Status RankTableGeneratorV1::GenerateLocalCommRes(const std::string &server_id,
+                                                      int32_t device_id,
+                                                      std::string &local_comm_res) {
+  rank_table_v1::RankTableInfo local_rank_table{};
+  local_rank_table.version = kConfigVersionV1;
+  rank_table_v1::ServerInfo server_info{};
+  server_info.server_id = server_id;
+  rank_table_v1::DeviceInfo device_info{};
+  uint32_t phy_device_id = 0U;
+  GE_CHK_RT_RET(rtGetDevicePhyIdByIndex(static_cast<uint32_t>(device_id), &phy_device_id));
+  device_info.device_id = std::to_string(phy_device_id);
+  GE_CHK_STATUS_RET(LocalCommResGenerator::GetDeviceIp(phy_device_id, device_info.device_ip),
+                    "Failed to get device_ip, phy_device_id:%u", phy_device_id);
+  server_info.device_list.emplace_back(device_info);
+  local_rank_table.server_list.emplace_back(server_info);
+  try {
+    nlohmann::json j = local_rank_table;
+    local_comm_res = j.dump();
+  } catch (...) {
+    return ge::FAILED;
+  }
+  GELOGI("local comm res generated successfully, local comm res:%s", local_comm_res.c_str());
+  return ge::SUCCESS;
 }
 }  // namespace llm

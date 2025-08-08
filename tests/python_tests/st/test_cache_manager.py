@@ -160,7 +160,10 @@ class LlmCacheManagerSt(unittest.TestCase):
             cache_mgr.pull_blocks(src_blocks_cache_key, dst_blocks_cache, [0], [0])
             cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
             cache_mgr.deallocate_blocks_cache(src_blocks_cache)
-        except:
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 
@@ -175,7 +178,10 @@ class LlmCacheManagerSt(unittest.TestCase):
             cache_mgr.pull_blocks(cache_keys[0], dst_blocks_cache, [], [0])
             cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
             cache_mgr.deallocate_cache(src_cache)
-        except:
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 
@@ -193,7 +199,10 @@ class LlmCacheManagerSt(unittest.TestCase):
             cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4)
             cache_mgr.deallocate_cache(dst_cache)
             cache_mgr.deallocate_cache(src_cache)
-        except:
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 
@@ -312,3 +321,88 @@ class LlmCacheManagerSt(unittest.TestCase):
         with self.assertRaises(TypeError):
             _ = cache_mgr.transfer_cache_async(kv_cache, None, transfer_configs)
         cache_mgr.deallocate_cache(kv_cache)
+
+    def test_pull_cache_2_cache_with_default_range(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_cache = cache_mgr.allocate_cache(cache_desc)
+            cache_mgr.pull_cache(cache_keys[0], dst_cache, 0, 4)
+            cache_mgr.deallocate_cache(dst_cache)
+            cache_mgr.deallocate_cache(src_cache)
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
+
+class LlmCacheManagerDecoderSt(unittest.TestCase):
+
+    def setUp(self) -> None:
+        print("Begin ", self._testMethodName)
+        config = LlmConfig()
+        config.device_id = 0
+        config.enable_cache_manager = True
+        config.mem_pool_cfg = "{\"memory_size\": 102428800}"
+        config.sync_kv_timeout = "3000"
+        config.rdma_service_level = 100
+        config.rdma_traffic_class = 100
+        config._enable_remote_cache_accessible = True
+        engine_options = config.generate_options()
+        self.llm_datadist = LLMDataDist(LLMRole.DECODER, 3)
+        self.llm_datadist.init(engine_options)
+        self.has_exception = False
+
+    def tearDown(self) -> None:
+        self.has_exception = False
+        print("End ", self._testMethodName)
+        self.llm_datadist.finalize()
+
+    def create_link(self):
+        comm_id = self.llm_datadist.link("link", {3: 0, 2: 1}, '{"server_list":[{"device":[{}]}]}')
+        self.assertEqual(comm_id, 1)
+        time.sleep(0.1)
+        ret = self.llm_datadist.query_register_mem_status(comm_id)
+        self.assertEqual(ret, RegisterMemStatus.OK)
+
+    def test_push_cache_with_default_range(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        cache_key_by_idx = CacheKeyByIdAndIndex(2, 0, 0)
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_cache = cache_mgr.allocate_cache(cache_desc)
+            cache_mgr.push_cache(cache_key_by_idx, dst_cache)
+            cache_mgr.deallocate_cache(dst_cache)
+            cache_mgr.deallocate_cache(src_cache)
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
+
+    def test_push_block_with_default_range(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(1, [2, 4], DataType.DT_INT8, Placement.DEVICE)
+        cache_keys = [CacheKey(2, 0, 0), CacheKey(2, 1, 0)]
+        dst_cache_key = BlocksCacheKey(2, 0)
+        try:
+            src_cache = cache_mgr.allocate_cache(cache_desc, cache_keys)
+            dst_blocks_cache = cache_mgr.allocate_blocks_cache(cache_desc)
+            cache_mgr.push_blocks(dst_cache_key, dst_blocks_cache, [0], [0])
+            cache_mgr.deallocate_blocks_cache(dst_blocks_cache)
+            cache_mgr.deallocate_cache(src_cache)
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)

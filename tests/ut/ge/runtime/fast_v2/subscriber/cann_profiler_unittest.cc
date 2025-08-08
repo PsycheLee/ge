@@ -1189,15 +1189,16 @@ TEST_F(CannProfilerUT, Profiling_shapeinfo_with_dynamic_change_enable_profiling_
 
   auto execution_data = reinterpret_cast<const ExecutionData *>(executor->GetExeGraphExecutor(kMainExeGraph)->GetExecutionData());
   auto profiler = executor->GetSubscribers().MutableBuiltInSubscriber<CannProfilerV2>(BuiltInSubscriberType::kCannProfilerV2);
-  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kCannHost});
   EXPECT_EQ(profiler->InitForCannDevice(execution_data), ge::SUCCESS);
-  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
   for (size_t i = 0UL; i < execution_data->base_ed.node_num; ++i) {
     const auto execute_node = execution_data->base_ed.nodes[i];
     profiler->exe_node_id_to_profiling_filler_[i] = [] (const KernelContext *, ProfilingInfoWrapper &) {
       return ge::SUCCESS;
     };
     profiler->RecordLaunchBeginTime(*execute_node);
+    ge::diagnoseSwitch::EnableProfiling({ProfilingType::kDevice});
     EXPECT_EQ(profiler->DoProf(execute_node), ge::SUCCESS);
   }
 }

@@ -66,6 +66,7 @@
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "common/compliant_share_graph.h"
+#include "common/mem_conflict_share_graph.h"
 #include "faker/space_registry_faker.h"
 #include "graph/optimize/autofuse/autofuse_optimize.h"
 #include "dflow/inc/data_flow/model/graph_model.h"
@@ -2089,6 +2090,121 @@ TEST_F(UtestGraphManagerTest, test_StartForRunGraph) {
   uint64_t session_id = 1;
   EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, flow_root_model, session_id), FAILED);
   EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_StartForRunGraph_WithCache) {
+  OptionSetter option_setter({{"ge.graph_compiler_cache_dir", "./ut_cache_dir"},
+                              {"ge.graph_key", "graph_key_xxx"},
+                              {SOC_VERSION, "Ascend910"}});
+  (void)system("mkdir ./ut_cache_dir");
+  GraphManager graph_manager;
+  std::map<std::string, std::string> options = {};
+  StubExecutorFail executor;
+  EXPECT_EQ(graph_manager.Initialize(options), SUCCESS);
+  graph_manager.executor_ = &executor;
+  GraphId graph_id2 = 1;
+  const GraphNodePtr graph_node2 = MakeShared<ge::GraphNode>(graph_id2);
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  //ComputeGraphPtr compute_graph = CreateGraphWithVariableOutput();
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  FlowModelPtr flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+  ge_root_model->SetModelId(1);
+  graph_node2->SetFlowModel(flow_root_model);
+  graph_node2->SetBuildFlag(false);
+  graph_node2->SetLoadFlag(false);
+  Graph graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
+  std::shared_ptr<Graph> graph_ptr = MakeShared<ge::Graph>(graph);
+  graph_node2->SetGraph(graph_ptr);
+  graph_manager.AddGraphNode(graph_id2, graph_node2);
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  EXPECT_EQ(graph_manager.StartForRunGraph(graph_node2, inputs, flow_root_model, session_id), FAILED);
+  EXPECT_EQ(graph_manager.Finalize(), SUCCESS);
+  (void)system("rm -rf ./ut_cache_dir");
+}
+
+TEST_F(UtestGraphManagerTest, ResortAndUpdateMultiBatchContext) {
+  DEF_GRAPH(dynamic_graph) {
+    // dic order: data0 data1 data2 data3
+    // topo order: data0 data3 data1 data2
+    auto data_0 = OP_CFG(DATA)
+                      .InCnt(1)
+                      .OutCnt(1)
+                      .Attr(ATTR_NAME_INDEX, 0)
+                      .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
+    auto data_3 = OP_CFG(DATA)
+                      .InCnt(1)
+                      .OutCnt(1)
+                      .Attr(ATTR_NAME_INDEX, 1)
+                      .TensorDesc(FORMAT_ND, DT_INT32, {-1, -1, 2});
+    auto data_1 = OP_CFG(DATA)
+                      .InCnt(1)
+                      .OutCnt(1)
+                      .Attr(ATTR_NAME_INDEX, 2)
+                      .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
+    auto data_2 = OP_CFG(DATA)
+                      .InCnt(1)
+                      .OutCnt(1)
+                      .Attr(ATTR_NAME_INDEX, 3)
+                      .TensorDesc(FORMAT_ND, DT_INT32, {-1, 4});
+    auto fake_type2_op1 = OP_CFG("FakeOpNpu")
+                              .InCnt(4)
+                              .OutCnt(1)
+                              .Attr(ge::ATTR_NAME_PROCESS_NODE_ENGINE_ID, "NPU")
+                              .TensorDesc(FORMAT_ND, DT_INT32, {16});
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {-1});
+
+    CHAIN(NODE("a_input", data_0)->NODE("fused_op1", fake_type2_op1)->NODE("Node_Output", net_output));
+    CHAIN(NODE("c_input", data_3)->NODE("fused_op1", fake_type2_op1));
+    CHAIN(NODE("b_input", data_1)->NODE("fused_op1", fake_type2_op1));
+    CHAIN(NODE("d_input", data_2)->NODE("fused_op1", fake_type2_op1));
+    GetLocalOmgContext().user_input_dims = {std::make_pair("a_input", vector<int64_t>{-1, 4}),
+                                            std::make_pair("b_input", vector<int64_t>{-1, 4}),
+                                            std::make_pair("c_input", vector<int64_t>{-1, -1, 2}),
+                                            std::make_pair("d_input", vector<int64_t>{-1, 4})};
+  };
+
+  auto root_graph = ToComputeGraph(dynamic_graph);
+  (void) AttrUtils::SetStr(*root_graph, ATTR_NAME_SESSION_GRAPH_ID, "0");
+  uint32_t graph_id = 1U;
+  root_graph->SetGraphID(graph_id);
+
+  auto graph_node = std::make_shared<GraphNode>(graph_id);
+  graph_node->SetComputeGraph(root_graph);
+  graph_node->SetGraph(GraphUtilsEx::CreateGraphPtrFromComputeGraph(root_graph));
+  GraphManager graph_manager;
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims.size(), 4);
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "a_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "b_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "c_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "d_input");
+  GetLocalOmgContext().batch_shapes.clear();
+  EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
+  GetLocalOmgContext().dynamic_dims = "1,1,1,1,1;8,8,8,8,8";
+  EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
+  GetLocalOmgContext().dynamic_node_type = "DATA";
+  GetLocalOmgContext().batch_shapes.clear();
+  EXPECT_EQ(graph_manager.ResortAndUpdateMultiBatchContext(graph_node), SUCCESS);
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims.size(), 4);
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "a_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "c_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "b_input");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "d_input");
+  EXPECT_EQ(GetLocalOmgContext().batch_shapes.size(), 2);
+  GetLocalOmgContext().dynamic_dims.clear();
+  GetLocalOmgContext().dynamic_image_size.clear();
+  GetLocalOmgContext().dynamic_batch_size.clear();
+  GetLocalOmgContext().batch_shapes.clear();
+  GetLocalOmgContext().dynamic_node_type.clear();
+  std::vector<std::vector<int64_t>> shape;
+  graph_manager.ResortDynamicBatchInput(root_graph, shape);
 }
 
 TEST_F(UtestGraphManagerTest, test_LoadGraph) {

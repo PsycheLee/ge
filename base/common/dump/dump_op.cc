@@ -129,9 +129,22 @@ toolkit::aicpu::dump::AddressType DumpOp::GetAddrType(const toolkit::aicpu::dump
 Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_desc,
                           const std::vector<uintptr_t> &addrs, bool ffts_flag) const {
   const auto &output_descs = op_desc->GetAllOutputsDesc();
-  GELOGI("Start dump output in Launch dump op, size %u, ffts flag %d.", output_descs.size(),
+  const std::string dump_model_name = dynamic_model_name_;
+  GELOGI("Start to dump output in Launch dump op, model name %s, size %u, ffts flag %d.", dump_model_name.c_str(), output_descs.size(),
          static_cast<int32_t>(ffts_flag));
   for (size_t i = 0UL; i < output_descs.size(); ++i) {
+    const std::string op_name = op_desc->GetName();
+    const std::string op_type = op_desc->GetType();
+    if (dump_properties_.IsOutputInOpNameBlacklist(dump_model_name, op_name, i)) {
+      GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in opname-blacklist, skip to dump this output.",
+         op_name.c_str(), op_type.c_str(), i);
+      continue;
+    }
+    if (dump_properties_.IsOutputInOpTypeBlacklist(dump_model_name, op_type, i)) {
+      GELOGI("[Dumper] Node name %s, Node type: %s, output index %zu is in optype-blacklist, skip to dump this output.",
+         op_name.c_str(), op_type.c_str(), i);
+      continue;
+    }
     if ((i >= addrs.size()) || (!ffts_flag && addrs[i] == reinterpret_cast<uintptr_t>(nullptr))) {
       GELOGW("[Dumper] Node name %s, i is %zu, output addrs size is %zu", op_desc->GetName().c_str(), i,
              addrs.size());
@@ -170,10 +183,23 @@ Status DumpOp::DumpOutput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_
 Status DumpOp::DumpInput(toolkit::aicpu::dump::Task &task, const OpDescPtr &op_desc,
                          const std::vector<uintptr_t> &addrs, bool ffts_flag) const {
   GeTensorDescPtr input_descs;
-  GELOGI("Start dump input in Launch dump op %s, input_descs size %zu, addr size %zu.", op_desc->GetName().c_str(),
+  const std::string dump_model_name = dynamic_model_name_;
+  GELOGI("Start dump input in Launch dump op %s, model_name %s, input_descs size %zu, addr size %zu.", dump_model_name.c_str(), op_desc->GetName().c_str(),
     op_desc->GetAllInputsSize(), addrs.size());
   for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
-    GELOGI("[Dumper] Node name %s, input_descs id %zu", op_desc->GetName().c_str(), i);
+    const std::string op_name = op_desc->GetName();
+    const std::string op_type = op_desc->GetType();
+    GELOGI("[Dumper] Node name %s, node type %s input_descs idx %zu", op_name.c_str(), op_type.c_str(), i);
+    if (dump_properties_.IsInputInOpNameBlacklist(dump_model_name, op_name, i)) {
+      GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in opname-blacklist, skip to dump this input.",
+         op_name.c_str(), op_type.c_str(), i);
+      continue;
+    }
+    if (dump_properties_.IsInputInOpTypeBlacklist(dump_model_name, op_type, i)) {
+      GELOGI("[Dumper] Node name %s, Node type: %s, input index %zu is in optype-blacklist, skip to dump this input.",
+         op_name.c_str(), op_type.c_str(), i);
+      continue;
+    }
     input_descs = op_desc->MutableInputDesc(static_cast<uint32_t>(i));
     if ((input_descs == nullptr) || (input_descs->GetShape().IsUnknownShape())) {
       continue;
