@@ -339,6 +339,8 @@ class ScheduleUtils {
     }
     return nullptr;
   }
+  static Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
+    const ge::OutDataAnchorPtr &pre_out_anchor);
 };
 bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr);
 }  // namespace optimize

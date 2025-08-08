@@ -9,6 +9,7 @@
 
 #include "platformv2.h"
 #include "un_alignment_strategy.h"
+#include "template_generator_v2.h"
 
 namespace optimize {
 ge::Status PlatformV2::MergeSubFunctions(ge::AscGraph &impl_graph) {
@@ -17,6 +18,10 @@ ge::Status PlatformV2::MergeSubFunctions(ge::AscGraph &impl_graph) {
 
 std::unique_ptr<BaseAlignmentStrategy> PlatformV2::GetAlignmentStrategy() {
   return ge::ComGraphMakeUnique<UnAlignmentStrategy>();
+}
+
+std::unique_ptr<BaseTemplateGenerator> PlatformV2::GetTemplateGenerator() {
+  return ge::ComGraphMakeUnique<TemplateGeneratorV2>();
 }
 
 #define REGISTER_PLATFORM_V2(platform_name, suffix) \

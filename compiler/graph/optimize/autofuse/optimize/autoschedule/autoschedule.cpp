@@ -24,13 +24,9 @@
 #include "ascendc_ir/core/ascendc_ir_impl.h"
 #include "alignment_handler.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "autoschedule/template_generator_handler.h"
 
 namespace {
-constexpr uint32_t kAlignWidth = 32U;
-const std::set<std::string> kBrcInlineSupportedSet = {
-    ge::ascir_op::Add::Type,     ge::ascir_op::Sub::Type,     ge::ascir_op::Mul::Type,     ge::ascir_op::Div::Type,
-    ge::ascir_op::TrueDiv::Type, ge::ascir_op::Maximum::Type, ge::ascir_op::Minimum::Type,
-};
 bool CompareByOrderInTensorAxis(const int64_t &lhs, const int64_t &rhs, const std::vector<int64_t> &tensor_axes) {
   auto iter_lhs = std::find(tensor_axes.begin(), tensor_axes.end(), lhs);
   auto iter_rhs = std::find(tensor_axes.begin(), tensor_axes.end(), rhs);
@@ -102,22 +98,6 @@ bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
   }
   return false;
 }
-
-Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
-                  const ge::OutDataAnchorPtr &pre_out_anchor) {
-  for (auto &out_anchor : node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_anchor);
-    for (auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
-      GE_CHECK_NOTNULL(next_in_anchor);
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_out_anchor));
-    }
-  }
-  ge::NodeUtils::UnlinkAll(*node);
-  GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
-  ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
-  return ge::SUCCESS;
-}
-
 }  // namespace
 namespace optimize::autoschedule {
 // Ensure the axes order starts from 0 and increments sequentially.
@@ -474,7 +454,7 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
 
     if (IsRedundantBroadcast(impl_graph, node, pre_node, pre_node_out_index)) {
       GELOGD("Graph [%s] Broadcast [%s] is redundant, remove it.", impl_graph.GetName().c_str(), node->GetNamePtr());
-      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, node, pre_node_out_anchor));
+      GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(impl_graph, node, pre_node_out_anchor));
     } else if (IsContinuesBroadcast(impl_graph, node, pre_node)) {
       GELOGD("Graph [%s] Broadcast [%s] is continues, remove it.", impl_graph.GetName().c_str(),
              pre_node->GetNamePtr());
@@ -482,9 +462,10 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
       GE_CHECK_NOTNULL(pre_node->GetInDataAnchor(0));
       auto pre_pre_node_out_anchor = pre_node->GetInDataAnchor(0)->GetPeerOutAnchor();
       GE_ASSERT_NOTNULL(pre_pre_node_out_anchor);
-      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, pre_node, pre_pre_node_out_anchor));
+      GE_ASSERT_SUCCESS(ScheduleUtils::RemoveNode(impl_graph, pre_node, pre_pre_node_out_anchor));
+    } else {
+      GELOGD("Graph [%s] Broadcast [%s] is useful, keep it.", impl_graph.GetName().c_str(), node->GetNamePtr());
     }
-    GELOGD("Graph [%s] Broadcast [%s] is not redundant, skip it.", impl_graph.GetName().c_str(), node->GetNamePtr());
   }
   return ge::SUCCESS;
 }
@@ -503,128 +484,6 @@ Status Scheduler::DoScheduler() {
   return ge::SUCCESS;
 }
 
-Status Scheduler::ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
-                                        std::set<ge::NodePtr> &visited_nodes) {
-  // 这些节点不需要对齐
-  if (ScheduleUtils::IsIOBuffer(ge_node) || ScheduleUtils::IsRemovePad(ge_node)) {
-    return ge::SUCCESS;
-  }
-  const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
-  if (visited_nodes.find(node) != visited_nodes.end()) {
-    return ge::SUCCESS;
-  }
-  visited_nodes.insert(node);
-  // step3: 判断是否需要插入RemovePad，如果需要则插入RemovePad并结束
-  if (NeedRemovePad(node)) {
-    GE_WARN_ASSERT(AddRemovePadNode(node, impl_graph) == ge::SUCCESS, "Add RemovePad node failed.");
-    const auto remove_pad_node = node->GetOutDataNodes().at(0);
-    visited_nodes.insert(remove_pad_node);
-    return ge::SUCCESS;
-  }
-  // step4: 如果不需要插入RemovePad，则还原不对齐的vector_strides
-  GE_WARN_ASSERT(UnAlignVectorizedStrides(node) == ge::SUCCESS);
-  for (const auto &in_node : node->GetInDataNodes()) {
-    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes) == ge::SUCCESS);
-  }
-  return ge::SUCCESS;
-}
-
-/**
- * 在optimized graph基础上，对已经对齐到32B的vector_stride进行还原。具体逻辑如下：
- * 1. broadcast以及broadcast之前的节点尾轴正常对齐，broadcast之后的节点尾轴不做32B对齐。
- * 2. 在broadcast之后新增一个RemovePad节点，其输出也不做32B对齐。
- * 3. 若整个TilingCase中没有broadcast，则表示原TilingCase中存在的Broadcast因为冗余被消除了，此时所有节点都不做32B对齐。
- *
- * 处理逻辑如下：先找到所有的output节点，然后倒序遍历，逐节点还原vector_strides，若遇到brc则停止，并在其后插入RemovePad节点。
- */
-Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
-  // step1: 收集所有的Store节点，因为Output只有1个输入且必定是Store
-  std::vector<ge::NodePtr> store_nodes;
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsStore(node)) {
-      store_nodes.push_back(node);
-    }
-  }
-
-  std::set<ge::NodePtr> visited_nodes;
-  // step2: 从Store节点倒序遍历，output节点本身不需要取消对齐
-  GE_CHECK_GE(store_nodes.size(), 1UL);
-  size_t continues_store_cnt = 0UL;
-  // 此处如果有Concat，则必为小尾轴case，需要进行连续处理
-  // 只判断Store会因为Concat改变了shape导致误判，所以加此判断
-  for (const auto &node : store_nodes) {
-    const auto &src_nodes = node->GetInDataNodes();
-    const auto connect_to_concat = (!src_nodes.empty()) && (src_nodes.at(0U)->GetType() == ge::ascir_op::Concat::Type);
-    if ((!connect_to_concat) && ScheduleUtils::IsContinuesVecStrides(std::dynamic_pointer_cast<ge::AscNode>(node))) {
-      GELOGD("Graph[%s] Node[%s] is continues.", impl_graph.GetName().c_str(), node->GetNamePtr());
-      continues_store_cnt++;
-      continue;
-    }
-    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, node, visited_nodes) == ge::SUCCESS);
-  }
-  if (continues_store_cnt == store_nodes.size()) {
-    GELOGD("Graph[%s] is continues, do not need generate un-aligned tiling case.", impl_graph.GetName().c_str());
-    return ge::FAILED;
-  }
-  GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph));
-  visited_nodes.clear();
-  return ge::SUCCESS;
-}
-
-bool Scheduler::IsNodeSupportBrcInline(const ge::NodePtr &node) {
-  std::vector<uint8_t> input_idx_2_brc_inline;
-  for (const auto &brc_out_node : node->GetOutDataNodes()) {
-    if (const auto &it = kBrcInlineSupportedSet.find(brc_out_node->GetType()); it == kBrcInlineSupportedSet.end()) {
-      GELOGD("[%s][%s] is not in supported list.", brc_out_node->GetTypePtr(), brc_out_node->GetNamePtr());
-      return false;
-    }
-    input_idx_2_brc_inline.clear();
-    const auto &out_node = std::dynamic_pointer_cast<ge::AscNode>(brc_out_node);
-    GE_ASSERT_NOTNULL(out_node);
-    std::unique_ptr<ge::AscTensor> input0;
-    std::unique_ptr<ge::AscTensor> input1;
-    GE_WARN_ASSERT(ScheduleUtils::GetNonBrcInputTensor(out_node, 0UL, input0) == ge::SUCCESS);
-    GE_WARN_ASSERT(ScheduleUtils::GetNonBrcInputTensor(out_node, 1UL, input1) == ge::SUCCESS);
-    if (!ascgen_utils::IsGeneralizeBrcInlineScene(out_node, *input0, *input1, input_idx_2_brc_inline)) {
-      GELOGD("[%s][%s] is not support brc inline.", out_node->GetTypePtr(), out_node->GetNamePtr());
-      return false;
-    }
-    for (size_t i = 0UL; i < input_idx_2_brc_inline.size(); ++i) {
-      if (input_idx_2_brc_inline.at(i) == 1 && brc_out_node->GetInDataNodes().at(i) != node) {
-        GELOGD("[%s][%s] support brc inline, but input[%zu] is another brc node.", out_node->GetTypePtr(),
-               out_node->GetNamePtr(), i);
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-/**
- * 在optimized graph基础上，查找满足brc inline的节点并优化，具体逻辑如下：
- * 1. 遍历所有节点，如果遇到brc节点，则逐个检查brc与其输出节点是否满足brc inline
- * 2. 若满足brc inline，则将本brc节点删掉，计数+1。继续查找其他brc节点
- * 3. 最后，若计数>0，返回成功；否则返回失败。
- */
-Status Scheduler::RemoveBroadcastIfInlined(const ascir::ImplGraph &impl_graph) {
-  int32_t brc_inlined_count = 0;
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    GE_WARN_ASSERT(!ScheduleUtils::IsReduce(node), "Brc inline not support Reduce(%s) now.", node->GetNamePtr());
-    if (!ge::ops::IsOps<ge::ascir_op::Broadcast>(node)) {
-      continue;
-    }
-    GE_ASSERT_TRUE(node->GetOutDataNodesSize() > 0U);
-    if (IsNodeSupportBrcInline(node)) {
-      GELOGD("Graph[%s] find brc inline node: %s", impl_graph.GetName().c_str(), node->GetNamePtr());
-      brc_inlined_count++;
-      const auto in_data_anchor = node->GetInDataAnchor(0);
-      GE_CHECK_NOTNULL(in_data_anchor);
-      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, node, in_data_anchor->GetPeerOutAnchor()));
-    }
-  }
-  return brc_inlined_count == 0 ? ge::FAILED : ge::SUCCESS;
-}
-
 // 非reduce场景应该将向量化轴调整为tensor中的相对顺序, 带reduce场景由于tiling策略已经做了特别的reorder,需要跳过
 // tiling策略暂时无法支持具有reduce和transpose融合的场景
 void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const {
@@ -640,79 +499,6 @@ void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) cons
               });
     output->attr.vectorized_axis = origin_vectorized_axes;
   }
-}
-
-Status Scheduler::UnAlignVectorizedStrides(const ascir::NodeView &node) {
-  GELOGD("Calc un-alignment vectorized strides for node: %s[%s]", node->GetTypePtr(), node->GetNamePtr());
-  for (const auto &output_attr : node->outputs()) {
-    GE_CHECK_NOTNULL(output_attr);
-    auto &attr = output_attr->attr;
-    std::vector<ge::Expression> vector_repeats;
-    GE_ASSERT_SUCCESS(ScheduleUtils::GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vector_repeats));
-    GE_ASSERT_EQ(vector_repeats.size(), attr.vectorized_strides.size());
-    ge::Expression size_product = ge::sym::kSymbolOne;
-    for (int64_t i = static_cast<int64_t>(attr.vectorized_strides.size()) - 1; i >= 0; i--) {
-      // 如果vector_strides不是0，说明要么repeat不是1，要么是非连续写，此时stride需要改为乘积
-      if (attr.vectorized_strides[i] != ge::sym::kSymbolZero) {
-        attr.vectorized_strides[i] = size_product;
-      }
-      size_product = size_product * vector_repeats[i];
-    }
-  }
-  return ge::SUCCESS;
-}
-
-bool Scheduler::NeedRemovePad(const ascir::NodeView &node) {
-  // 如果是非scalar的Broadcast节点，直接插RemovePad，结束循环
-  if (ScheduleUtils::IsBroadcast(node) && !ScheduleUtils::IsScalarBroadcastNode(node)) {
-    return true;
-  }
-  if (ScheduleUtils::IsLoad(node) && node->GetInDataNodesSize() == 1UL && node->GetOutDataNodesSize() > 0UL) {
-    // 判断Load是否是非连续的
-    const auto &repeats = node->outputs[0].attr.repeats;
-    const auto &strides = node->outputs[0].attr.strides;
-    return !ScheduleUtils::IsContinuesStrides(repeats, strides);
-  }
-  return false;
-}
-
-Status Scheduler::AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph &impl_graph) {
-  // 先校验RemovePad是否支持当前节点的输入输出数据类型
-  const auto &dtype = node->outputs[0].attr.dtype;
-  const auto &dtype_str_ptr = ge::TypeUtils::DataTypeToSerialString(dtype).c_str();
-  std::vector<ge::DataType> exp_dtypes{dtype};
-  GE_WARN_ASSERT(ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) == ge::SUCCESS,
-                 "RemovePad not support dtype=%s", dtype_str_ptr);
-  // 当前支持增加RemovePad的节点都是单输出多引用，暂不考虑多输出场景。
-  GELOGD("%s[%s] need add RemovePad node, dtype=%s", node->GetTypePtr(), node->GetNamePtr(), dtype_str_ptr);
-  GE_CHECK_NOTNULL(node->GetOpDesc());
-  const std::string node_name = node->GetName() + "_remove_pad";
-  ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
-  auto remove_pad_node = impl_graph.AddNode(remove_pad_op);
-  GE_CHECK_NOTNULL(remove_pad_node);
-  GE_CHECK_NOTNULL(remove_pad_node->GetOpDesc());
-  remove_pad_node->GetOpDesc()->AddInputDesc(0U, node->GetOpDesc()->GetInputDesc(0U));
-
-  const auto &remove_pad_in_anchor = remove_pad_node->GetInDataAnchor(0);
-  const auto &remove_pad_out_anchor = remove_pad_node->GetOutDataAnchor(0);
-  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-    GE_CHECK_NOTNULL(out_anchor);
-    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
-      GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, peer_in_anchor, remove_pad_out_anchor));
-    }
-    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_in_anchor));
-  }
-
-  GE_CHECK_GE(remove_pad_node->GetAllInDataAnchorsSize(), 1U);
-  GE_CHECK_GE(remove_pad_node->GetAllOutDataAnchorsSize(), 1U);
-  remove_pad_node->attr = node->attr;
-  remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
-  remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
-  remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  remove_pad_node->inputs[0].attr = node->outputs[0].attr;
-  remove_pad_node->outputs[0].attr = node->outputs[0].attr;
-  GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
-  return ge::SUCCESS;
 }
 
 Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
@@ -1003,52 +789,6 @@ int32_t GetZeroStrideAxesNum(const ascir::ImplGraph &impl_graph) {
   return zero_stride_num;
 }
 
-bool LastAxisIsReduce(AxisGroup &axes_group) {
-  size_t last_axis_index = 0;
-  size_t last_axis_pos = 0;
-  for (size_t i = 0; i < axes_group.axes_order.size(); i++) {
-    if (axes_group.axes_order[i] >= last_axis_pos) {
-      last_axis_index = i;
-      last_axis_pos = axes_group.axes_order[i];
-    }
-  }
-  if (last_axis_index >= axes_group.x_group.size() + axes_group.y_group.size()) {
-    return true;
-  }
-  return false;
-}
-
-bool AutoSchedule::GenBrcInlineTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                                          std::vector<ascir::ImplGraph> &brc_inline_graphs) const {
-  const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_inline";
-  ascir::Graph optimized_tiling_case_graph(name.c_str());
-  GE_ASSERT_TRUE(optimized_tiling_case_graph.CopyFrom(optimized_graph));
-  if (Scheduler::RemoveBroadcastIfInlined(optimized_tiling_case_graph) == ge::SUCCESS) {
-    brc_inline_graphs.emplace_back(optimized_tiling_case_graph);
-    GELOGI("Gen brc inline tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
-    return true;
-  }
-  GELOGI("Gen brc inline tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
-  return false;
-}
-
-/**
- * 为不需要vector stride 32B对齐的场景，单独生成TilingCase
- */
-bool AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                                          std::vector<ascir::ImplGraph> &unaligned_graphs) const {
-  const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_unaligned";
-  ascir::Graph optimized_tiling_case_graph(name.c_str());
-  GE_ASSERT_TRUE(optimized_tiling_case_graph.CopyFrom(optimized_graph));
-  if (Scheduler::UnAlignTilingCase(optimized_tiling_case_graph) == ge::SUCCESS) {
-    unaligned_graphs.emplace_back(optimized_tiling_case_graph);
-    GELOGI("Gen unaligned tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
-    return true;
-  }
-  GELOGI("Gen unaligned tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
-  return false;
-}
-
 Status AutoSchedule::DoAutoSchedule() {
   ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
   bool is_reduce_fullload = (reduce_template_ == optimize::ReduceTemplateType::kAllLoad);
@@ -1069,8 +809,6 @@ Status AutoSchedule::DoAutoSchedule() {
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
 
-  bool need_unalign = ScheduleUtils::NotNeedAlignVectorStride(graph_);
-  bool is_static = ScheduleUtils::IsStaticGraph(graph_);
   std::vector<ascir::ImplGraph> other_tiling_cases;
   size_t index = 0;
   for (auto &tiling_case : tiling_cases) {
@@ -1084,43 +822,9 @@ Status AutoSchedule::DoAutoSchedule() {
       var_relations_[index]["A_org_size"] = tiling_case.a_org_size;
     }
     index++;
-    // 为不需要vector stride 32B对齐的场景，单独生成TilingCase
-    if (need_unalign && GenUnalignedTilingCase(optimize_graph, tiling_case, other_tiling_cases) &&
-        IsUnalignedCaseAlwaysBetter(other_tiling_cases.back())) {
-      // 如果成功生成非对齐模板并且非对齐模板性能一定比原模板好，则不生成原模板
-      GELOGI("unaligned case [%s] is always better than the original one, drop the original case [%s]",
-             other_tiling_cases.back().GetName().c_str(), optimize_graph.GetName().c_str());
-    } else if (GenBrcInlineTilingCase(optimize_graph, tiling_case, other_tiling_cases) && is_static) {
-      // 如果成功生成brc inline模板并且inline模板是静态shape，则不生成原模板
-      GELOGI("Broadcast inline case [%s] is static, drop the original case [%s]",
-             other_tiling_cases.back().GetName().c_str(), optimize_graph.GetName().c_str());
-    } else {
-      // 否则需要生成原模板
-      this->sch_graphs_.emplace_back(optimize_graph);
-    }
+    this->sch_graphs_.emplace_back(optimize_graph);
   }
-  // 把非对齐TilingCase和inline TilingCase放到原TilingCase之后，便于定位分析问题
-  this->sch_graphs_.insert(this->sch_graphs_.end(), other_tiling_cases.begin(), other_tiling_cases.end());
-  other_tiling_cases.clear();
+  GE_ASSERT_SUCCESS(TemplateGeneratorHandler::GenerateTemplates(graph_, this->sch_graphs_));
   return ge::SUCCESS;
-}
-
-bool AutoSchedule::IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case) {
-  // 场景1：有Concat节点并且没有RemovePad节点，此时一定是Concat小尾轴场景，所以一定走非对齐模板
-  auto has_concat_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Concat>(unaligned_case) != nullptr;
-  bool has_remove_pad_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::RemovePad>(unaligned_case) != nullptr;
-  if (has_concat_node && (!has_remove_pad_node)) {
-    GELOGI("[%s] has concat node, and unaligned graph does not have RemovePad", unaligned_case.GetName().c_str());
-    return true;
-  }
-
-  // 场景2：静态shape，尾轴小于32B，一定走非对齐模板
-  auto store_node = ScheduleUtils::FindFirstNodeOfType<ge::ascir_op::Store>(unaligned_case);
-  if (ScheduleUtils::IsTailAxisLessThan(store_node, kAlignWidth)) {
-    GELOGI("Graph[%s] Store[%s] tail axis size < 32Bytes.", unaligned_case.GetName().c_str(), store_node->GetNamePtr());
-    return true;
-  }
-
-  return false;
 }
 }  // namespace optimize::autoschedule

@@ -2957,30 +2957,66 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_sca
   EXPECT_EQ(impl_graphs[0].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc3"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc4"), nullptr);
+  const auto &impl0_brc4 = impl_graphs[0].FindNode("brc4");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[0].Str().get()), "(s0 / (z0Tb_size * z0t_size))");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[1].Str().get()), "z0Tb_size");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[2].Str().get()), "z0t_size");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[3].Str().get()), "s1");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[4].Str().get()), "s2");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[5].Str().get()), "s3");
+  EXPECT_EQ(std::string(impl0_brc4->outputs[0].attr.repeats[6].Str().get()), "s4");
 
   EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc2"), nullptr);
   EXPECT_NE(impl_graphs[1].FindNode("brc3"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc4"), nullptr);
+  const auto &impl1_brc3 = impl_graphs[1].FindNode("brc3");
+  // EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[0].Str().get()), "s0");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[1].Str().get()), "(s1 / (z1t_size))");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[2].Str().get()), "z1t_size");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[3].Str().get()), "s2");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[4].Str().get()), "s3");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[5].Str().get()), "s4");
 
   EXPECT_EQ(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[2].FindNode("brc1"), nullptr);
   EXPECT_NE(impl_graphs[2].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[2].FindNode("brc3"), nullptr);
   EXPECT_EQ(impl_graphs[2].FindNode("brc4"), nullptr);
+  const auto &impl2_brc2 = impl_graphs[2].FindNode("brc2");
+  // EXPECT_EQ(std::string(impl2_brc2->outputs[0].attr.repeats[0].Str().get()), "s0");
+  // EXPECT_EQ(std::string(impl2_brc2->outputs[0].attr.repeats[1].Str().get()), "s1");
+  EXPECT_EQ(std::string(impl2_brc2->outputs[0].attr.repeats[2].Str().get()), "(s2 / (z2t_size))");
+  EXPECT_EQ(std::string(impl2_brc2->outputs[0].attr.repeats[3].Str().get()), "z2t_size");
+  EXPECT_EQ(std::string(impl2_brc2->outputs[0].attr.repeats[4].Str().get()), "s3");
+  EXPECT_EQ(std::string(impl1_brc3->outputs[0].attr.repeats[5].Str().get()), "s4");
 
   EXPECT_EQ(impl_graphs[3].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[3].FindNode("brc1"), nullptr);
   EXPECT_EQ(impl_graphs[3].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[3].FindNode("brc3"), nullptr);
   EXPECT_EQ(impl_graphs[3].FindNode("brc4"), nullptr);
+  const auto &impl3_brc1 = impl_graphs[3].FindNode("brc1");
+  // EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[0].Str().get()), "s0");
+  // EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[1].Str().get()), "s1");
+  // EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[2].Str().get()), "s2");
+  EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[3].Str().get()), "(s3 / (z3t_size))");
+  EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[4].Str().get()), "z3t_size");
+  EXPECT_EQ(std::string(impl3_brc1->outputs[0].attr.repeats[5].Str().get()), "s4");
 
   EXPECT_NE(impl_graphs[4].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[4].FindNode("brc1"), nullptr);
   EXPECT_EQ(impl_graphs[4].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[4].FindNode("brc3"), nullptr);
   EXPECT_EQ(impl_graphs[4].FindNode("brc4"), nullptr);
+  const auto &impl4_brc0 = impl_graphs[4].FindNode("brc0");
+  // EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[0].Str().get()), "s0");
+  // EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[1].Str().get()), "s1");
+  // EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[2].Str().get()), "s2");
+  // EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[3].Str().get()), "s3");
+  EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[4].Str().get()), "(s4 / (z4t_size))");
+  EXPECT_EQ(std::string(impl4_brc0->outputs[0].attr.repeats[5].Str().get()), "z4t_size");
 }
 
 TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_part_one) {
@@ -3491,7 +3527,10 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_removepad_support_broadcast) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 2);
+  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_3_nil");
+  EXPECT_EQ(impl_graphs[1].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_unaligned");
+  EXPECT_EQ(impl_graphs[2].GetName(), "Autoschedule_autoschedule_removepad_support_broadcast_general_0_nil_0_nil_inline");
 
   EXPECT_NE(impl_graphs[1].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[1].FindNode("brc2"), nullptr);
@@ -4048,7 +4087,7 @@ TEST_F(AutoSchedulerUT, Autoschedule_autoschedule_brc_inline_static_support) {
   EXPECT_EQ(impl1_add0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "load0");
   EXPECT_EQ(impl1_add0->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "load1");
 
-  EXPECT_EQ("Autoschedule_autoschedule_brc_inline_static_support_general_2_nil_0_nil_inline", impl_graphs[1].GetName());
+  EXPECT_EQ("Autoschedule_autoschedule_brc_inline_static_support_general_0_nil_0_nil_inline", impl_graphs[1].GetName());
 }
 
 /**

@@ -7,7 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef OPTIMIZE_PLATFORM_COMMON_TEMPLATE_GENERATOR_H
-#define OPTIMIZE_PLATFORM_COMMON_TEMPLATE_GENERATOR_H
+#ifndef OPTIMIZE_AUTOSCHEDULE_TEMPLATE_GENERATOR_HANDLER_H
+#define OPTIMIZE_AUTOSCHEDULE_TEMPLATE_GENERATOR_HANDLER_H
 
-#endif //OPTIMIZE_PLATFORM_COMMON_TEMPLATE_GENERATOR_H
+#include "platform/platform_factory.h"
+
+namespace optimize::autoschedule {
+class TemplateGeneratorHandler {
+ public:
+  static ge::Status GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<ge::AscGraph> &tiling_cases);
+};
+}  // namespace optimize::autoschedule
+
+#endif  // OPTIMIZE_AUTOSCHEDULE_TEMPLATE_GENERATOR_HANDLER_H

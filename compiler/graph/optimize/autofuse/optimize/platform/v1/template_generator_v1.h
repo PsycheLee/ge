@@ -10,4 +10,24 @@
 #ifndef OPTIMIZE_PLATFORM_V1_TEMPLATE_GENERATOR_V1_H
 #define OPTIMIZE_PLATFORM_V1_TEMPLATE_GENERATOR_V1_H
 
-#endif //OPTIMIZE_PLATFORM_V1_TEMPLATE_GENERATOR_V1_H
+#include "platform/common/base_template_generator.h"
+#include "platform/common/template/unaligned_template.h"
+#include "platform/common/template/brc_inline_template.h"
+
+namespace optimize {
+class TemplateGeneratorV1 : public BaseTemplateGenerator {
+ public:
+  ~TemplateGeneratorV1() override = default;
+  explicit TemplateGeneratorV1() {
+    strategies_.push_back(ge::ComGraphMakeUnique<UnalignedTemplate>());
+    strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplate>());
+  };
+
+  TemplateGeneratorV1(const TemplateGeneratorV1 &) = delete;
+  TemplateGeneratorV1 &operator=(const TemplateGeneratorV1 &) = delete;
+  TemplateGeneratorV1(TemplateGeneratorV1 &&) = delete;
+  TemplateGeneratorV1 &operator=(TemplateGeneratorV1 &&) = delete;
+};
+}  // namespace optimize
+
+#endif  // OPTIMIZE_PLATFORM_V1_TEMPLATE_GENERATOR_V1_H

@@ -67,9 +67,6 @@ class Scheduler {
                      const std::vector<ascir::AxisId> &vectorized_axes,
                      const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
-  static Status UnAlignTilingCase(ascir::ImplGraph &impl_graph);
-  static bool IsNodeSupportBrcInline(const ge::NodePtr &node);
-  static Status RemoveBroadcastIfInlined(const ascir::ImplGraph &impl_graph);
   static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
@@ -79,12 +76,6 @@ class Scheduler {
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
-  static Status UnAlignVectorizedStrides(const ascir::NodeView &node);
-  static Status ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
-                                      std::set<ge::NodePtr> &visited_nodes);
-  static Status AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph &impl_graph);
-  static bool NeedRemovePad(const ascir::NodeView &node);
-
   void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
   void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) const {
     if (tile_id != kDefaultAxisId) {
@@ -128,11 +119,6 @@ class AutoSchedule {
   Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
-  bool GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                              std::vector<ascir::ImplGraph> &unaligned_graphs) const;
-  bool GenBrcInlineTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
-                              std::vector<ascir::ImplGraph> &brc_inline_graphs) const;
-  static bool IsUnalignedCaseAlwaysBetter(const ascir::ImplGraph &unaligned_case);
   // <graph_id, <dst_var_name, src_var>>
   std::map<size_t, std::map<std::string, ge::Expression>> var_relations_;
 

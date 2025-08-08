@@ -10,4 +10,39 @@
 #ifndef OPTIMIZE_PLATFORM_COMMON_BASE_TEMPLATE_H
 #define OPTIMIZE_PLATFORM_COMMON_BASE_TEMPLATE_H
 
-#endif //OPTIMIZE_PLATFORM_COMMON_BASE_TEMPLATE_H
+#include "ascendc_ir.h"
+#include "schedule_utils.h"
+#include "common_utils.h"
+
+namespace optimize {
+
+enum class GenerationMode : std::uint32_t {
+  kBaseCase = 0U,  // 基础模式，仅基于通用模板生成新的模板
+  kAppendCase,     // 叠加模式，同时基于通用模板和已经生成的模板生成
+};
+
+class BaseTemplate {
+ public:
+  virtual ~BaseTemplate() = default;
+  explicit BaseTemplate() = default;
+
+  virtual std::string GenName(const std::string &general_case_name) = 0;
+
+  virtual GenerationMode GetGenerationMode() {
+    return GenerationMode::kBaseCase;
+  }
+
+  virtual ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                              ge::AscGraph &new_case) = 0;
+
+  virtual bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                                 const ge::AscGraph &new_case) = 0;
+
+  BaseTemplate(const BaseTemplate &) = delete;
+  BaseTemplate &operator=(const BaseTemplate &) = delete;
+  BaseTemplate(BaseTemplate &&) = delete;
+  BaseTemplate &operator=(BaseTemplate &&) = delete;
+};
+}  // namespace optimize
+
+#endif  // OPTIMIZE_PLATFORM_COMMON_BASE_TEMPLATE_H

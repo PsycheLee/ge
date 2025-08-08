@@ -11,6 +11,7 @@
 
 #include "ascendc_ir.h"
 #include "common/base_alignment_strategy.h"
+#include "common/base_template_generator.h"
 
 namespace optimize {
 class BasePlatform {
@@ -21,6 +22,8 @@ class BasePlatform {
   virtual ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) = 0;
   // 向量化轴对齐策略选择
   virtual std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() = 0;
+  // 根据通用模板生成其他模板
+  virtual std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() = 0;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_BASE_PLATFORM_H

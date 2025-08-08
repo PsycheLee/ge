@@ -10,4 +10,22 @@
 #ifndef OPTIMIZE_PLATFORM_V2_TEMPLATE_GENERATOR_V2_H
 #define OPTIMIZE_PLATFORM_V2_TEMPLATE_GENERATOR_V2_H
 
-#endif //OPTIMIZE_PLATFORM_V2_TEMPLATE_GENERATOR_V2_H
+#include "platform/common/base_template_generator.h"
+#include "platform/common/template/brc_inline_template.h"
+
+namespace optimize {
+class TemplateGeneratorV2 : public BaseTemplateGenerator {
+ public:
+  ~TemplateGeneratorV2() override = default;
+  explicit TemplateGeneratorV2() {
+    strategies_.push_back(ge::ComGraphMakeUnique<BrcInlineTemplate>());
+  };
+
+  TemplateGeneratorV2(const TemplateGeneratorV2 &) = delete;
+  TemplateGeneratorV2 &operator=(const TemplateGeneratorV2 &) = delete;
+  TemplateGeneratorV2(TemplateGeneratorV2 &&) = delete;
+  TemplateGeneratorV2 &operator=(TemplateGeneratorV2 &&) = delete;
+};
+}  // namespace optimize
+
+#endif  // OPTIMIZE_PLATFORM_V2_TEMPLATE_GENERATOR_V2_H

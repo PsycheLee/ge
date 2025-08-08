@@ -16,6 +16,7 @@
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
 #include "graph_utils.h"
+#include "node_utils.h"
 #include "ascir_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
@@ -761,4 +762,20 @@ bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
   }
   return false;
 }
+
+Status ScheduleUtils::RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
+                                 const ge::OutDataAnchorPtr &pre_out_anchor) {
+  for (auto &out_anchor : node->GetAllOutDataAnchors()) {
+    GE_CHECK_NOTNULL(out_anchor);
+    for (auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_CHECK_NOTNULL(next_in_anchor);
+      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_out_anchor));
+    }
+  }
+  ge::NodeUtils::UnlinkAll(*node);
+  GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
+  ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
+  return ge::SUCCESS;
+}
+
 }  // namespace optimize

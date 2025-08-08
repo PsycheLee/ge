@@ -7,7 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef OPTIMIZE_PLATFORM_COMMON_TEMPLATE_UNALIGN_TEMPLATE_H
-#define OPTIMIZE_PLATFORM_COMMON_TEMPLATE_UNALIGN_TEMPLATE_H
+#include "template_generator_handler.h"
+#include "platform/platform_factory.h"
+#include "platform/common/base_template_generator.h"
 
-#endif //OPTIMIZE_PLATFORM_COMMON_TEMPLATE_UNALIGN_TEMPLATE_H
+namespace optimize::autoschedule {
+ge::Status TemplateGeneratorHandler::GenerateTemplates(const ge::AscGraph &origin_graph, std::vector<ge::AscGraph> &tiling_cases) {
+  const auto &platform = PlatformFactory::GetInstance().GetPlatform();
+  GE_CHECK_NOTNULL(platform, "Platform is not found.");
+  const auto &generator = platform->GetTemplateGenerator();
+  GE_CHECK_NOTNULL(generator, "Get template generator by platform failed.");
+  return generator->GenerateTemplates(origin_graph, tiling_cases);
+}
+}  // namespace optimize::autoschedule

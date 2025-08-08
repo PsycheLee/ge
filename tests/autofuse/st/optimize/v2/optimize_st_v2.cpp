@@ -238,5 +238,161 @@ TEST_F(OptimizerStV2, PlatformRegTest) {
   EXPECT_NE(platform_v2, nullptr);
   EXPECT_EQ(platform_v2->MergeSubFunctions(graph), ge::SUCCESS);
 }
+
+TEST_F(OptimizerStV2, NotRemovePad) {
+  ge::AscGraph graph("Autoschedule_autoschedule_removepad_broadcast");
+  auto s0 = graph.CreateSizeVar(2);
+  auto s1 = graph.CreateSizeVar(3);
+  auto s2 = graph.CreateSizeVar(3);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+  *data0.y.repeats = {One, s1, s2};
+  *data0.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {One, s1, s2};
+  *load0.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  brc0.x = load0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.y.dtype = ge::DT_FLOAT16;
+  *brc0.y.axis = {z0.id, z1.id, z2.id};
+  *brc0.y.repeats = {s0, s1, s2};
+  *brc0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data1.y.dtype = ge::DT_FLOAT16;
+  *data1.y.axis = {z0.id, z1.id, z2.id};
+  *data1.y.repeats = {s0, s1, s2};
+  *data1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id, z2.id};
+  *load1.y.repeats = {s0, s1, s2};
+  *load1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = brc0.y;
+  add0.x2 = load1.y;
+  add0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.y.dtype = ge::DT_FLOAT16;
+  *add0.y.axis = {z0.id, z1.id, z2.id};
+  *add0.y.repeats = {s0, s1, s2};
+  *add0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Store store0("store0");
+  store0.x = add0.y;
+  store0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store0.attr.api.compute_type = ComputeType::kComputeStore;
+  store0.y.dtype = ge::DT_FLOAT16;
+  *store0.y.axis = {z0.id, z1.id, z2.id};
+  *store0.y.repeats = {s0, s1, s2};
+  *store0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Output y0("y0");
+  y0.ir_attr.SetIndex(0);
+  y0.x = store0.y;
+  y0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y0.y.dtype = ge::DT_FLOAT16;
+  *y0.y.axis = {z0.id, z1.id, z2.id};
+  *y0.y.repeats = {s0, s1, s2};
+  *y0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Data data2("data2", graph);
+  data2.ir_attr.SetIndex(2);
+  data2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data2.y.dtype = ge::DT_FLOAT16;
+  *data2.y.axis = {z0.id, z1.id, z2.id};
+  *data2.y.repeats = {One, s1, s2};
+  *data2.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = data2.y;
+  load2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.y.dtype = ge::DT_FLOAT16;
+  *load2.y.axis = {z0.id, z1.id, z2.id};
+  *load2.y.repeats = {One, s1, s2};
+  *load2.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  brc2.x = load2.y;
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.y.dtype = ge::DT_FLOAT16;
+  *brc2.y.axis = {z0.id, z1.id, z2.id};
+  *brc2.y.repeats = {s0, s1, s2};
+  *brc2.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Mul mul0("mul0");
+  mul0.x1 = load1.y;
+  mul0.x2 = brc2.y;
+  mul0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  mul0.attr.api.compute_type = ComputeType::kComputeElewise;
+  mul0.y.dtype = ge::DT_FLOAT16;
+  *mul0.y.axis = {z0.id, z1.id, z2.id};
+  *mul0.y.repeats = {s0, s1, s2};
+  *mul0.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = mul0.y;
+  store1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.y.dtype = ge::DT_FLOAT16;
+  *store1.y.axis = {z0.id, z1.id, z2.id};
+  *store1.y.repeats = {s0, s1, s2};
+  *store1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Output y1("y1");
+  y1.ir_attr.SetIndex(1);
+  y1.x = store1.y;
+  y1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y1.y.dtype = ge::DT_FLOAT16;
+  *y1.y.axis = {z0.id, z1.id, z2.id};
+  *y1.y.repeats = {s0, s1, s2};
+  *y1.y.strides = {s1 * s2, s2, One};
+
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  Status res = optimizer.Optimize(graph, fused_scheduled_result);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  const auto &impl_graphs = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(impl_graphs.size(), 2);
+  EXPECT_EQ(impl_graphs[0].GetName(), "Autoschedule_autoschedule_removepad_broadcast_0_general_0_nil_3_nil");
+  EXPECT_EQ(impl_graphs[1].GetName(), "Autoschedule_autoschedule_removepad_broadcast_0_general_0_nil_0_nil_inline");
+}
 }  // namespace optimize
 }  // namespace

@@ -10,4 +10,31 @@
 #ifndef OPTIMIZE_PLATFORM_COMMON_TEMPLATE_BRC_INLINE_TEMPLATE_H
 #define OPTIMIZE_PLATFORM_COMMON_TEMPLATE_BRC_INLINE_TEMPLATE_H
 
-#endif //OPTIMIZE_PLATFORM_COMMON_TEMPLATE_BRC_INLINE_TEMPLATE_H
+#include "platform/common/base_template.h"
+
+namespace optimize {
+const std::set<std::string> kBrcInlineSupportedSet = {
+    ge::ascir_op::Add::Type,     ge::ascir_op::Sub::Type,     ge::ascir_op::Mul::Type,     ge::ascir_op::Div::Type,
+    ge::ascir_op::TrueDiv::Type, ge::ascir_op::Maximum::Type, ge::ascir_op::Minimum::Type,
+};
+
+class BrcInlineTemplate : public BaseTemplate {
+ public:
+  ~BrcInlineTemplate() override = default;
+  explicit BrcInlineTemplate() = default;
+
+  std::string GenName(const std::string &general_case_name) override;
+  static bool IsNodeSupportBrcInline(const ge::NodePtr &node);
+  ge::Status Generate(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                      ge::AscGraph &new_case) override;
+  bool NeedDropBasedCase(const ge::AscGraph &origin_graph, const ge::AscGraph &based_case,
+                         const ge::AscGraph &new_case) override;
+
+  BrcInlineTemplate(const BrcInlineTemplate &) = delete;
+  BrcInlineTemplate &operator=(const BrcInlineTemplate &) = delete;
+  BrcInlineTemplate(BrcInlineTemplate &&) = delete;
+  BrcInlineTemplate &operator=(BrcInlineTemplate &&) = delete;
+};
+}  // namespace optimize
+
+#endif  // OPTIMIZE_PLATFORM_COMMON_TEMPLATE_BRC_INLINE_TEMPLATE_H

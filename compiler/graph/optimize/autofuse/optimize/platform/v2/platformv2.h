@@ -18,6 +18,7 @@ class PlatformV2 : public BasePlatform {
   ~PlatformV2() override = default;
   ge::Status MergeSubFunctions(ge::AscGraph &impl_graph) override;
   std::unique_ptr<BaseAlignmentStrategy> GetAlignmentStrategy() override;
+  std::unique_ptr<BaseTemplateGenerator> GetTemplateGenerator() override;
 };
 }  // namespace optimize
 #endif  // OPTIMIZE_PLATFORM_V1_PLATFORM_V2_H
