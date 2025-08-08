@@ -39,8 +39,6 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
-const std::unordered_set<std::string> kAicoreTaskOps {"MoeDistributeDispatch", "MoeDistributeCombine",
-    "MoeDistributeDispatchV2", "MoeDistributeCombineV2", "DistributeBarrier", "MoeDistributeCombineAddRmsNorm"};
 const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
@@ -57,8 +55,7 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
     return false;
   }
   if (PlatformUtils::Instance().GetShortSocVersion() != kShortSocA2 &&
-      (kAicoreTaskOps.count(op_desc->GetType()) > 0 ||
-      OpExtGenTaskRegistry::GetInstance().GetExtTaskType(op_desc->GetType()) == ExtTaskType::kAicoreTask)) {
+      (OpExtGenTaskRegistry::GetInstance().GetExtTaskType(op_desc->GetType()) == ExtTaskType::kAicoreTask)) {
     FE_LOGI("Op[%s,%s] would generate an aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }

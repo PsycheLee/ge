@@ -103,13 +103,7 @@ bool AicoreRtManager::GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector
     FE_LOGE("Node[%s, %s]: CTRL_TYPE_ADDR_MAP fail. (ret=%d).", op_desc->GetNamePtr(), op_desc->GetTypePtr(), ret);
     return false;
   }
-  int64_t block_dim = 0;
-  (void)ge::AttrUtils::GetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
-  FE_LOGD("Node[%s, %s]: block dim is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), block_dim);
   for (int i = 0; i < nrCore; i++) {
-      if (aic.size() == static_cast<size_t>(block_dim)) {
-        break;
-      }
       for (int j = 0; j < nrSubCore; j++) {
           uint64_t vaddr = 0UL;
           if (isValid(i)) {
@@ -127,7 +121,9 @@ bool AicoreRtManager::GetAicoreRegInfo(const ge::OpDescPtr &op_desc, std::vector
 
 bool AicoreRtManager::InitDyBinData(const ge::OpDescPtr &op_desc, std::vector<int64_t> &aic, std::vector<int64_t> &aiv,
                                     DevAscendProgram *host_args) {
-  auto block_dim = std::count_if(aic.begin(), aic.end(), [](int64_t a) { return a != 0UL; });
+  int64_t block_dim = 0;
+  (void)ge::AttrUtils::GetInt(op_desc, ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
+  FE_LOGD("Node[%s, %s]: block dim is %ld.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), block_dim);
   std::vector<int64_t> regs;
   regs.insert(regs.end(), aic.begin(), aic.end());
   regs.insert(regs.end(), aiv.begin(), aiv.end());

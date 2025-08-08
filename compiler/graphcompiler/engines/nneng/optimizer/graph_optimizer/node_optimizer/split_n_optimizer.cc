@@ -154,7 +154,7 @@ bool SplitNOptimizer::OutputCheck(ge::NodePtr split_node) const {
         return false;
       }
       if (InvalidNodeAttr(next_node_desc)) {
-        FE_LOGD("Output node [%s] has an invalid node attribute; %s cannot optimize.", next_node_desc->GetName().c_str(),
+        FE_LOGD("Output node [%s] has an invalid node attribute; %s cannot be optimized.", next_node_desc->GetName().c_str(),
                 split_node->GetName().c_str());
         return false;
       }
@@ -172,7 +172,7 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
   int64_t split_dim = -1;
   (void)GetRealSplitDimFromOriginalFormatToFormat(op_desc, split_dim);
   if (split_dim != 0) {
-    FE_LOGD("split_dim is not 0; %s cannot optimize.", node_name.c_str());
+    FE_LOGD("split_dim is not 0; %s cannot be optimized.", node_name.c_str());
     return true;
   }
 
@@ -182,7 +182,7 @@ bool SplitNOptimizer::NeedSkip(const ge::NodePtr &node, const ge::OpDescPtr &op_
   }
 
   if (!InputCheck(node)) {
-    FE_LOGD("Split input check unsuccess, %s can not optimize.", node_name.c_str());
+    FE_LOGD("Split input check unsuccessful, %s cannot be optimized.", node_name.c_str());
     return true;
   }
 

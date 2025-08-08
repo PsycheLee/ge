@@ -84,7 +84,7 @@ void RestoreDataType(const ge::OpDescPtr &op_desc,
   if (!in_out_changed_idx_vec.second.empty()) {
     for (auto &output_idx : in_out_changed_idx_vec.second) {
       auto output_desc = op_desc->MutableOutputDesc(output_idx);
-      FE_CHECK(output_desc == nullptr, REPORT_FE_ERROR("output_desc is nullptr."), return);
+      FE_CHECK(output_desc == nullptr, REPORT_FE_ERROR("output_desc is nullptr"), return);
       output_desc->SetDataType(ge::DT_FLOAT);
     }
   }
@@ -118,7 +118,7 @@ void SetSgtSliceShaeForEachTensor(size_t tensor_idx, int32_t thread_idx, const g
     CalcSliceShapeByRange(slice_info[thread_idx][tensor_idx], slice_shape);
   } else {
     if (ori_slice_shape.empty()) {
-      FE_LOGD("Slice info is empty");
+      FE_LOGD("Slice info is empty.");
       return;
     }
     slice_shape = ge::GeShape(ori_slice_shape[thread_idx][tensor_idx]);
@@ -350,7 +350,7 @@ Status TbeOpStoreAdapter::ProcessSuccPreCompTask(CompileTaskPara &task_para) con
 
 TbeOpInfoPtr TbeOpStoreAdapter::PreCompSetTbeOpInfo(PreCompileNodePara &comp_para) {
   if (comp_para.op_dsl_file_path.empty()) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] Op dsl path is invalid");
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][PreCompSetInfo] Op dsl path is invalid.");
     return nullptr;
   }
 
@@ -585,14 +585,14 @@ Status TbeOpStoreAdapter::ParallelPreCompileOp(vector<PreCompileNodePara> &compi
   CompileTaskPara task_para;
   task_para.task_num = 0;
   for (auto &comp_para : compile_para_vec) {
-    FE_CHECK(comp_para.node == nullptr, REPORT_FE_ERROR("compPara.node is nullptr."), return FAILED);
+    FE_CHECK(comp_para.node == nullptr, REPORT_FE_ERROR("compPara.node is nullptr"), return FAILED);
     if (GenerateSingleOpRange(comp_para) != SUCCESS) {
       REPORT_FE_ERROR("[SubGraphOpt] [Pre-Comp] Gen shape range failed.");
       return FAILED;
     }
     comp_para.tbe_op_info_ptr = PreCompSetTbeOpInfo(comp_para);
     if (comp_para.tbe_op_info_ptr == nullptr) {
-      REPORT_FE_ERROR("[SubGraphOpt] [Pre-Comp] Set TbeOpInfo Failed.");
+      REPORT_FE_ERROR("[SubGraphOpt] [Pre-Comp] Set TbeOpInfo Failed");
       return FAILED;
     }
     if (!Configuration::Instance(AI_CORE_NAME).IsEnableUbFusion()) {
@@ -719,7 +719,7 @@ Status TbeOpStoreAdapter::TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, Com
   }
 
   FE_TIMECOST_END(TaskFusion, "Task Fusion")
-  FE_LOGD("Finish task fusion.");
+  FE_LOGD("Finish task fusion");
   return SUCCESS;
 }
 
@@ -782,7 +782,7 @@ Status TbeOpStoreAdapter::SuperKernelCompile(const ScopeNodeIdMap &fusion_nodes_
   }
   
   FE_TIMECOST_END(SuperKernelCompile, "SuperKernelCompile")
-  FE_LOGD("Finish SuperKernelCompile.");
+  FE_LOGD("Finish SuperKernelCompile");
   return SUCCESS;
 }
 
@@ -829,7 +829,7 @@ Status TbeOpStoreAdapter::CompileOp(CompileInfoParam &compile_info) {
   FE_LOGD("TbeOpStoreAdapter::Compile Op begin.");
   // If the map is empty, then there is no fusion op.
   if (compile_info.fusion_nodes_map.empty()) {
-    FE_LOGD("Call Fusion Engine successfully, but there is no fusion op.");
+    FE_LOGD("Call Fusion Engine successfully, but there is no fusion op");
     return SUCCESS;
   }
 
@@ -928,7 +928,7 @@ Status TbeOpStoreAdapter::GetRangeLimit(const NodeGeneralInfoPtr &node_info_ptr,
 bool TbeOpStoreAdapter::StopWaitTaskFinishInTuningAndAfterBuilderMode(const bool is_fusion_check,
                                                                       const CompileStrategy &compile_strategy) const {
   if (is_fusion_check) {
-    FE_LOGD("Current compile task is do fusion check, must wait task finish.");
+    FE_LOGD("Current compile task is do fusion check, must wait task finish");
     return false;
   }
   std::string build_mode_value = FEContextUtils::GetBuildMode();
@@ -1049,7 +1049,7 @@ void TbeOpStoreAdapter::SaveMsTuneErrorMsg(CompileTaskPara &task_para) const {
 
 Status TbeOpStoreAdapter::RetryCompileFailOp(CompileTaskPara &task_para) {
   if (ProcessFailCompileTask(task_para, CompileStrategy::COMPILE_STRATEGY_OP_SPEC) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][RetryCompFailOp] Thread[%lu] processing fail task failed.", GetCurThreadId());
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][RetryCompFailOp] Thread[%lu] failed when processing the task that had failed to compile.", GetCurThreadId());
     return FAILED;
   }
   // wait for finish
@@ -1091,13 +1091,13 @@ Status TbeOpStoreAdapter::ProcessAllFailedCompileTasks(CompileTaskPara &task_par
     SaveMsTuneErrorMsg(task_para);
 
     if (ProcessLxFusionFailCompileTasks(task_para, l1_fusion_failed_nodes, buff_fus_compile_failed_nodes) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcLxFusFailedCompTask] Thread[%lu] Failed to process lx failed tasks",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ProcLxFusFailedCompTask] Thread[%lu] failed to process lx failed tasks",
                       GetCurThreadId());
       return FAILED;
     }
 
     if (StopCompileOpInTuningAndAfterUBMatchMode()) {
-      FE_LOGI("No need to try recovery fused op.");
+      FE_LOGI("No need to try recovery fused op");
       // Because there will be rollback function for l1 fusion,
       // l1 fusion failure will be considered as success
       // !l1_fusion_failed_nodes.empty() - l1 fusion failed
@@ -1106,7 +1106,7 @@ Status TbeOpStoreAdapter::ProcessAllFailedCompileTasks(CompileTaskPara &task_par
       bool is_only_l1_failed = !l1_fusion_failed_nodes.empty() && task_para.failed_tasks.empty() &&
                                buff_fus_compile_failed_nodes.empty();
       if (is_only_l1_failed) {
-        FE_LOGD("All unsuccess nodes are l1 fusion nodes and they will be backed off to ub fusion later.");
+        FE_LOGD("All unsuccess nodes are l1 fusion nodes and they will be backed off to ub fusion later");
         return SUCCESS;
       }
       return FAILED;
@@ -1167,7 +1167,7 @@ Status TbeOpStoreAdapter::ParallelCompileOp(CompileInfoParam &compile_info) {
   FE_TIMECOST_END(WaitTaskFinish, "ParallelCompileOp.WaitTaskFinish");
   // process success task
   if (ProcessSuccCompileTask(task_para) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] processing successful. Task failed.",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] failed when processing the task that had been successfully compiled.",
                     GetCurThreadId());
     return FAILED;
   }
@@ -1180,12 +1180,12 @@ Status TbeOpStoreAdapter::ParallelCompileOp(CompileInfoParam &compile_info) {
     // process failed task
     if (ProcessAllFailedCompileTasks(task_para, compile_info.buff_fus_compile_failed_nodes,
                                      compile_info.l1_fusion_failed_nodes, compile_info.compile_strategy) != SUCCESS) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] processing fail task failed", GetCurThreadId());
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] failed when processing the task that had failed to compile.", GetCurThreadId());
       return FAILED;
     }
     // process success task
     if (ProcessSuccCompileTask(task_para) == FAILED) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] processing successful task failed.",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][ParalCompOp] Thread[%lu] failed when processing the task that had been successfully compiled.",
                       GetCurThreadId());
       return FAILED;
     }
@@ -2697,14 +2697,14 @@ Status TbeOpStoreAdapter::CompileMultiKernelSliceOp(ScopeNodeIdMap &fusion_nodes
 
   // process success slice task
   if (ProcessSuccSgtSliceTask(task_para) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] process success, task failed",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] failed to process successful sgt task.",
                     GetCurThreadId());
     return FAILED;
   }
 
   // process success normal task
   if (ProcessSuccCompileTask(task_para) == FAILED) {
-    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] process success, task failed",
+    REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] failed when processing the task that had been successfully compiled.",
                     GetCurThreadId());
     return FAILED;
   }
@@ -2712,7 +2712,7 @@ Status TbeOpStoreAdapter::CompileMultiKernelSliceOp(ScopeNodeIdMap &fusion_nodes
   if (!task_para.failed_tasks.empty()) {
     SaveMsTuneErrorMsg(task_para);
     if (RetryCompileFailOp(task_para) == FAILED) {
-      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] retry compile fail op failed",
+      REPORT_FE_ERROR("[SubGraphOpt][Compile][CompSgtSliceOp] Thread[%lu] failed to retry compile fail op.",
                       GetCurThreadId());
       return FAILED;
     }
@@ -2991,9 +2991,9 @@ bool TbeOpStoreAdapter::JudgeBuiltInOppKernelInstalled() const {
 }
 
 bool TbeOpStoreAdapter::IsNeedSkipOpJudge(const ge::NodePtr &node, const OpKernelInfoPtr &op_kernel_info_ptr) const {
-  FE_CHECK(node == nullptr, FE_LOGE("Node is nullptr."), return false);
+  FE_CHECK(node == nullptr, FE_LOGE("Node is nullptr!"), return false);
   ge::OpDescPtr op_desc_ptr = node->GetOpDesc();
-  FE_CHECK(op_desc_ptr == nullptr, FE_LOGE("Op desc is nullptr."), return false);
+  FE_CHECK(op_desc_ptr == nullptr, FE_LOGE("Op desc is nullptr!"), return false);
   bool tile_fwk_op_flag = false;
   (void)ge::AttrUtils::GetBool(op_desc_ptr, kAttrTileFwkOpStr, tile_fwk_op_flag);
   if (tile_fwk_op_flag) {
