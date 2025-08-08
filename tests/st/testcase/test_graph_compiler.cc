@@ -20,6 +20,7 @@
 #include "graph/manager/graph_manager.h"
 #include "opskernel_manager/ops_kernel_manager.h"
 #include "graph/build/memory/binary_block_mem_assigner.h"
+#include "graph/build/memory/block_type_list.h"
 #include "hybrid/node_executor/node_executor.h"
 #include "macro_utils/dt_public_unscope.h"
 
@@ -4435,6 +4436,88 @@ TEST_F(GraphCompilerTest, ReAssignAtomicMemoryWithOutMergeNodesAttrs) {
   graph_mem_assigner.mem_assigner_.reset(new(std::nothrow) HybridMemAssigner(graph));
   EXPECT_EQ(graph_mem_assigner.ReAssignAtomicMemory(), SUCCESS);
 }
+
+/*
+ *     data
+ *      |
+ *      a
+ *      |
+ *  partitioned_call    +----------------------+
+ *      |               | inner_data           |
+ *      |               |     |                |
+ *      |               |     c                |
+ *      |               |     |                |
+ *      |               |     d                |
+ *      |               |     |                |
+ *      |               |    hcom              |
+ *      |               |     |                |
+ *      b               | netoutput2           |
+ *      |               +----------------------+
+ *    netoutput1
+ */
+TEST_F(GraphCompilerTest, SubGraphDataNotReuseWithAtomicCleanNode) {
+  const auto inner_data = OP_CFG(DATA).ParentNodeIndex(0);
+  DEF_GRAPH(sub_1) {
+    CHAIN(NODE("inner_data", inner_data)->NODE("c", RELU)
+              ->NODE("d", RELU)->NODE("hcom", HCOMALLREDUCE)->NODE("netoutput2", NETOUTPUT));
+  };
+  sub_1.Layout();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data", DATA)->NODE("a", RELU)->NODE("partitioned_call", PARTITIONEDCALL, sub_1)
+              ->NODE("b", RELU)->NODE("netoutput1", NETOUTPUT));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  compute_graph->SetGraphUnknownFlag(false);
+  auto partitioned_call1_graph = compute_graph->GetAllSubgraphs().at(0);
+  auto netoutput2 = partitioned_call1_graph->FindNode("netoutput2");
+  AttrUtils::SetInt(netoutput2->GetOpDescBarePtr()->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
+
+  auto hcom = partitioned_call1_graph->FindNode("hcom");
+  AttrUtils::SetBool(hcom->GetOpDesc(), ATTR_NAME_CONTINUOUS_INPUT, true);
+  AttrUtils::SetBool(hcom->GetOpDesc(), ATTR_NAME_CONTINUOUS_OUTPUT, true);
+  std::vector<int64_t> atomic_input_index{-1};
+  AttrUtils::SetListInt(hcom->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_input_index);
+  AttrUtils::SetBool(hcom->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  BlockTypeList block_type_list;
+  EXPECT_STREQ(block_type_list.ToString().c_str(), "");
+  std::vector<int64_t> known_shape = {1, 1, 224, 224};
+  for (auto &node : compute_graph->GetAllNodes()) {
+    for (size_t i = 0U; i < node->GetOutDataNodesSize(); ++i) {
+      auto out_tensor = node->GetOpDescBarePtr()->MutableOutputDesc(i);
+      out_tensor->SetShape(GeShape(known_shape));
+      out_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(out_tensor->GetShape(), out_tensor->GetFormat(), out_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*out_tensor, tensor_size);
+    }
+
+    for (size_t i = 0U; i < node->GetInDataNodesSize(); ++i) {
+      auto in_tensor = node->GetOpDescBarePtr()->MutableInputDesc(i);
+      in_tensor->SetShape(GeShape(known_shape));
+      in_tensor->SetDataType(DT_FLOAT);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(in_tensor->GetShape(), in_tensor->GetFormat(), in_tensor->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*in_tensor, tensor_size);
+    }
+  }
+  compute_graph->TopologicalSorting();
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(PreRunAfterBuild) {
+    auto sub_graph = graph->GetAllSubgraphs().front();
+    auto data = sub_graph->FindNode("inner_data");
+    ASSERT_NE(data, nullptr);
+    auto d = sub_graph->FindNode("d");
+    ASSERT_NE(d, nullptr);
+    EXPECT_NE(data->GetOpDescBarePtr()->GetOutputOffset().at(0), d->GetOpDescBarePtr()->GetOutputOffset().at(0));
+  };
+}
+
 
 /**
  *      data_1 data_2  data_3  data_4

@@ -13,7 +13,7 @@
 #include <numeric>
 
 #include "macro_utils/dt_public_scope.h"
-#include "graph/load/model_manager/heterogeneous_model_executor.h"
+#include "dflow/executor/heterogeneous_model_executor.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
 #include "inc/graph/utils/tensor_utils.h"
@@ -25,7 +25,7 @@
 #include "depends/runtime/src/runtime_stub.h"
 #include "external/runtime/rt_error_codes.h"
 #include "stub_models.h"
-#include "graph/load/model_manager/inner_process_msg_forwarding.h"
+#include "dflow/executor/inner_process_msg_forwarding.h"
 
 using namespace std;
 using namespace testing;

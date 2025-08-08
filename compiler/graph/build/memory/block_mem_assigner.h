@@ -29,6 +29,7 @@
 #include "common/sgt_slice_type.h"
 #include "graph/build/memory/node_mem_deps_analyzer.h"
 #include "graph/build/memory/mem_reuse_strategy.h"
+#include "block_type_list.h"
 #include "continuous_mem.h"
 
 namespace ge {
@@ -61,7 +62,7 @@ enum OpMemoryType { kOutput, kWorkspace, kOutputDesc, kInput };
 
 struct ReuseStrategy {
   explicit ReuseStrategy(bool use_range = false, bool ascending_sort = true, bool reuse_first_release = false,
-                         bool memory_priority_mode = false, bool diff_stream_priority = false)
+                         bool memory_priority_mode = false)
       : use_range_(use_range),
         ascending_sort_(ascending_sort),
         reuse_first_release_(reuse_first_release),
@@ -333,6 +334,19 @@ class MemoryBlock {
     last_continuous_block_ |= node_type_index.GetLastContinuousNodeFlag();
     first_continuous_block_ |= node_type_index.GetFirstContinuousNodeFlag();
     continuous_block_ |= node_type_index.GetContinuousNodeFlag();
+    block_type_list_.WithAdded(node_type_index);
+  }
+
+  bool IsBlockTypeConflict(const MemoryBlock &other) const {
+    return block_type_list_.IsConflictWithBlock(other.block_type_list_);
+  }
+
+  bool IsBlockTypeConflictWithNode(const NodeTypeIndex &node_type_index) const {
+    return block_type_list_.IsConflictWithOneNode(node_type_index);
+  }
+
+  std::string BlockTypeStr() const {
+    return block_type_list_.ToString();
   }
 
   void AddSymbol(const std::string &symbol) {
@@ -348,15 +362,14 @@ class MemoryBlock {
   }
 
   const std::vector<NodeTypeIndex> &NodeTypeIndexList() const { return node_type_index_list_; }
-  std::vector<NodeTypeIndex> &MutableNodeTypeIndexList() { return node_type_index_list_; }
   const std::vector<std::string> &SymbolList() const { return symbol_list_; }
   const std::vector<size_t> &RealSizeList() const { return real_size_list_; }
   const std::vector<MemoryBlock *> &ChildBlockList() const { return child_blocks_; }
   const std::map<std::string, std::vector<MemoryBlock *>> &BatchBlockList() const { return batch_to_blocks_; }
   const std::vector<size_t> &NoAlignSizeList() const { return no_align_size_list_; }
   const std::vector<MemoryBlock *> &ChildSubGraphBlockList() const { return sub_graph_blocks_; }
-  const bool IsNoAlignSizeReuseBlock() const { return continuous_block_; }
-  const bool IsRealSizeReuseBlock() const { return is_zero_copy_; }
+  bool IsNoAlignSizeReuseBlock() const { return continuous_block_; }
+  bool IsRealSizeReuseBlock() const { return is_zero_copy_; }
   std::vector<MemoryBlock *> AllChildBlockList() const;
 
   inline void SetRefLifeTimeEnd() {
@@ -512,6 +525,7 @@ class MemoryBlock {
   std::vector<MemoryBlock *> sub_graph_blocks_;
   std::map<std::string, std::vector<MemoryBlock *>> batch_to_blocks_;
   const ReuseStrategy &reuse_strategy_;
+  BlockTypeList block_type_list_;
 };
 
 using StreamIdToBlocks = std::unordered_map<int64_t, std::vector<MemoryBlock *>>;
@@ -765,21 +779,25 @@ class BlockMemAssigner : public MemAssigner {
   /// @param [in] block_size applied memory block size
   /// @param [in] batch_label batch label
   /// @param [in] reusable_blocks all reusable blocks
+  /// @param [in] node_type_index node to assign memory
   /// @return MemoryBlock*
   /// @author
   MemoryBlock *GetFirstReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                    std::vector<MemoryBlock *> &reusable_blocks) const;
+                                    std::vector<MemoryBlock *> &reusable_blocks,
+                                    const NodeTypeIndex &node_type_index) const;
 
   /// @ingroup GE
   /// @brief Get the block: release first, reuse first
   /// @param [in] block_size applied memory block size
   /// @param [in] batch_label batch label
   /// @param [in] reusable_blocks all reusable blocks
+  /// @param [in] node_type_index node to assign memory
   /// @return MemoryBlock*
   /// @return MemoryBlock*
   /// @author
   MemoryBlock *GetLastReleaseBlock(const size_t block_size, const std::string &batch_label,
-                                   std::vector<MemoryBlock *> &reusable_blocks) const;
+                                   std::vector<MemoryBlock *> &reusable_blocks,
+                                   const NodeTypeIndex &node_type_index) const;
   /// @ingroup GE
   /// @brief check workspace_reuse_flag to judge if add workspace block wait reuse
   /// @param [in] workspace_reuse_flag mark out index if support resue
@@ -866,9 +884,7 @@ class BlockMemAssigner : public MemAssigner {
 
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
   void AddInStreamEdge(const ge::OpDesc *const node_desc, const ge::OpDesc *const in_node_desc);
-  void InsertStreamOutEdge(const int32_t thread_scope_id, const EdgeLife &new_out_edge,
-                      const int64_t src_stream_id, const int64_t dst_stream_id,
-                      const char *src_name = nullptr, const char *dst_name = nullptr);
+  void InsertStreamOutEdge();
   void InsertStreamInEdge(const int32_t thread_scope_id, const EdgeLife &new_in_edge,
                           const int64_t src_stream_id, const int64_t dst_stream_id,
                           const char *src_name = nullptr, const char *dst_name = nullptr);

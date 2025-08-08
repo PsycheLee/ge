@@ -3964,6 +3964,37 @@ TEST_F(UtestMemoryAssignerTest, SingleOutDiffStreamWithMerge) {
   EXPECT_EQ(offset, 203264);
 }
 
+//     const
+//      |
+//      a
+//      |                +-----------+
+//  partitioncall0-------| data      |
+//      |                |  |        |
+//      d                |  b        |
+//      |                |  |        |
+//  netoutput            |  c        |
+//                       |  |        |
+//                       | hcom(输入清零)|
+//                       |  |        |
+//                       |netoutput1 |
+//                       +-----------+
+//
+TEST_F(UtestMemoryAssignerTest, AtomicCleanNotReuseWithSubGraphData) {
+  auto graph = block_mem_ut::BuildAtomicCleanNotReuseSubGraphData();
+  UpdateGraphTensorSize(graph);
+  graph->TopologicalSorting();
+
+  MemoryAssigner memory_assigner(graph);
+  map<uint64_t, size_t> mem_offset;
+  size_t zero_memory_size = 0U;
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
+  // a c 不复用
+  EXPECT_EQ(CheckReuse(memory_assigner.GetGraphMemoryAssigner()->GetMemAssignerPtr(), graph,
+                       {{"a", kOutput, 0},
+                        {"c", kOutput, 0}
+                       }, false), GRAPH_SUCCESS);
+}
+
 //   Data
 //     |----------
 //     |          |

@@ -278,7 +278,7 @@ Status HeterogeneousModelDeployer::LoadRemoteModel(int32_t node_id, uint32_t roo
   const auto *node_info = DeployerProxy::GetInstance().GetNodeInfo(node_id);
   std::string node_ip_addr;
   if (node_info != nullptr) {
-    const std::vector<DeviceInfo> device_list = node_info->GetDeviceList();
+    const auto &device_list = node_info->GetDeviceList();
     if (!device_list.empty()) {
       node_ip_addr = device_list[0].GetHostIp();
     }

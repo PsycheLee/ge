@@ -8,9 +8,9 @@
  * ===================================================================================================================*/
 
 #include "deploy/deployer/deployer.h"
+#include "mmpa/mmpa_api.h"
 #include "common/debug/log.h"
 #include "common/plugin/ge_util.h"
-#include "common/utils/rts_api_utils.h"
 #include "common/config/device_debug_config.h"
 #include "common/subprocess/subprocess_manager.h"
 #include "deploy/deployer/deployer_service_impl.h"
@@ -24,7 +24,6 @@ namespace {
 constexpr int32_t kHeartbeatInterval = 5000; // millisconds
 constexpr int32_t kDataGwPortBase = 16666;
 constexpr int32_t kDataGwPortMaxOffset = 256;
-constexpr int32_t kHeartbeatTryInsec = 1;
 constexpr int32_t kHeartbeatTryMaxNum = 10;
 constexpr int32_t kInvalidRankId = -1;
 constexpr uint32_t kInitTryWaitInterval = 1000; // millisconds
@@ -36,7 +35,6 @@ void Deployer::FormatAndAddAbnormalDeviceInfo(int32_t node_id, int32_t device_id
   std::lock_guard<std::mutex> lk(deploy_context.GetAbnormalHeartbeatInfoMu());
   DeployPlan::DeviceInfo device_info = DeployPlan::DeviceInfo(device_type, node_id, device_id);
   deploy_context.AddAbnormalDeviceInfo(device_info);
-  return;
 }
 
 void Deployer::ParseAbnormalDevice(const deployer::DeployerResponse &response) {
@@ -93,7 +91,6 @@ void Deployer::ParseRsponse(deployer::DeployerResponse &response) {
       }
     }
   }
-  return;
 }
 
 LocalDeployer::LocalDeployer(bool with_heartbeat)
@@ -187,7 +184,6 @@ Status LocalDeployer::Finalize() {
 void LocalDeployer::AddAbnormalDeviceInfo(int32_t device_id, int32_t device_type) {
   GELOGI("LocalDeployer ParseRsponse: device id=%d, device type=%d", device_id, device_type);
   FormatAndAddAbnormalDeviceInfo(0, device_id, device_type);
-  return;
 }
 
 Status LocalDeployer::GetDevStat() {
@@ -497,7 +493,6 @@ Status RemoteDeployer::Process(deployer::DeployerRequest &request,
 void RemoteDeployer::AddAbnormalDeviceInfo(int32_t device_id, int32_t device_type) {
   GELOGI("RemoteDeployer ParseRsponse: device id=%d, device type=%d", device_id, device_type);
   FormatAndAddAbnormalDeviceInfo(node_config_.node_id, device_id, device_type);
-  return;
 }
 
 void RemoteDeployer::AddAbnormalNodeConfig() {
@@ -505,7 +500,6 @@ void RemoteDeployer::AddAbnormalNodeConfig() {
   auto &deploy_context = DeployContext::LocalContext();
   std::lock_guard<std::mutex> lk(deploy_context.GetAbnormalHeartbeatInfoMu());
   deploy_context.AddAbnormalNodeConfig(node_config_);
-  return;
 }
 
 void RemoteDeployer::SendHeartbeat(int32_t max_retry_times) {

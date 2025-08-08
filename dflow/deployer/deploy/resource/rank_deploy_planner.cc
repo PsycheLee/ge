@@ -10,6 +10,7 @@
 #include "deploy/resource/rank_deploy_planner.h"
 
 #include <list>
+#include "mmpa/mmpa_api.h"
 #include "deploy/resource/resource_manager.h"
 #include "common/config/configurations.h"
 #include "exec_runtime/execution_runtime.h"

@@ -60,7 +60,7 @@
 #include "hybrid/hybrid_davinci_model.h"
 #include "graph/load/model_manager/davinci_model.h"
 #include "graph/load/model_manager/model_manager.h"
-#include "graph/load/model_manager/inner_process_msg_forwarding.h"
+#include "dflow/executor/inner_process_msg_forwarding.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/utils/deploy_location.h"
 #include "common/config/configurations.h"

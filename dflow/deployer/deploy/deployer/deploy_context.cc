@@ -38,26 +38,6 @@ constexpr size_t kMaxFlowRouteSize = 8 * 1024U;
 
 using HService = HeterogeneousExchangeService;
 
-struct CommDomainRankInfo {
-  std::string rank_id;
-  std::string device_id;
-};
-
-struct CommDomainNodeInfo {
-  std::string node_addr;
-  std::vector<CommDomainRankInfo> ranks;
-};
-
-static void from_json(const nlohmann::json &j, CommDomainRankInfo &domain_info) {
-  j.at("rank_id").get_to(domain_info.rank_id);
-  j.at("device_id").get_to(domain_info.device_id);
-}
-
-static void from_json(const nlohmann::json &j, CommDomainNodeInfo &domain_info) {
-  j.at("node_addr").get_to(domain_info.node_addr);
-  j.at("ranks").get_to(domain_info.ranks);
-}
-
 void GetQueueIdsFromAttrs(const std::vector<DeployQueueAttr> &queue_attrs, std::vector<uint32_t> &queue_id) {
   for (const auto attr : queue_attrs) {
     queue_id.emplace_back(attr.queue_id);
@@ -142,37 +122,6 @@ Status DeployContext::DownloadDevMaintenanceCfg(const deployer::DeployerRequest 
   response.set_error_code(SUCCESS);
   GELOGI("[Handle][DownloadDevMaintenanceCfg] success.");
   return SUCCESS;
-}
-
-Status DeployContext::ParserRankIdFromRankTable(int32_t device_id, const std::string &ipaddr,
-                                                const std::string &rank_table_list, std::string &rank_id) {
-  std::vector<struct CommDomainNodeInfo> node_list;
-  nlohmann::json j;
-  try {
-    j = nlohmann::json::parse(rank_table_list);
-    auto j_rank_table = j.at("node_list");
-    node_list = j_rank_table.get<std::vector<struct CommDomainNodeInfo>>();
-  } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "[Check][RankTable] Invalid json, rankTable:%s, exception:%s", rank_table_list.c_str(), e.what());
-    return FAILED;
-  }
-
-  for (const auto &node : node_list) {
-    if (node.node_addr != ipaddr) {
-      continue;
-    }
-
-    for (const auto &rank : node.ranks) {
-      if (rank.device_id == std::to_string(device_id)) {
-        rank_id = rank.rank_id;
-        GELOGD("[RankTable] Parse rank id success.rank id=%s", rank_id.c_str());
-        return SUCCESS;
-      }
-    }
-  }
-  GELOGE(FAILED, "[RankTable] Parse rank id failed. ip_addr = %s, device_id = %d, rank_table = %s",
-         ipaddr.c_str(), device_id, j.dump().c_str());
-  return FAILED;
 }
 
 Status DeployContext::ProcessMultiVarManager(const deployer::MultiVarManagerRequest &request) {

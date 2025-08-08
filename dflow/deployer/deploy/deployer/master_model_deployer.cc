@@ -39,8 +39,6 @@
 
 namespace ge {
 namespace {
-constexpr int32_t kDeviceIdHost = 0;
-constexpr int32_t kMaxClusterStrLen = 1024;
 constexpr const char_t *const kIsVarInitGraph = "1";
 constexpr const char_t *const kProfilingOn = "1";
 constexpr const char *ATTR_NAME_DATA_FLOW_DYNAMIC_SCHEDULE_CFG = "dynamic_schedule_enable";
@@ -100,27 +98,22 @@ Status GetModelInputAlignAttrs(const ComputeGraphPtr &root_graph, InputAlignAttr
 
 void MasterModelDeployer::AbnormalStatusMonitorInitialize() {
   abnormal_status_handler_.Initialize();
-  return;
 }
 
 void MasterModelDeployer::AbnormalStatusMonitorFinalize() {
   abnormal_status_handler_.Finalize();
-  return;
 }
 
 void MasterModelDeployer::DelCallback(const uint32_t root_model_id) {
   abnormal_status_handler_.DelCallback(root_model_id);
-  return;
 }
 
 void MasterModelDeployer::IncDeployingRootModelNum() {
   abnormal_status_handler_.IncDeployingRootModelNum();
-  return;
 }
 
 void MasterModelDeployer::DecreaseDeployingRootModelNum() {
   abnormal_status_handler_.DecreaseDeployingRootModelNum();
-  return;
 }
 
 DeployPlan::AbnormalStatusCallbackInfo* MasterModelDeployer::GetAbnormalStatusCallbackInfo() {
@@ -129,7 +122,6 @@ DeployPlan::AbnormalStatusCallbackInfo* MasterModelDeployer::GetAbnormalStatusCa
 
 void MasterModelDeployer::SetDynamicSchedFlag(bool flag) {
   abnormal_status_handler_.SetDynamicSchedFlag(flag);
-  return;
 }
 
 void MasterModelDeployer::AddDeployedModelInfo(uint32_t root_model_id) {
@@ -137,12 +129,10 @@ void MasterModelDeployer::AddDeployedModelInfo(uint32_t root_model_id) {
   abnormal_status_handler_.AddDeployedModelInfo(deployed_model.model_id,
                                                 deployed_model.model_deploy_infos,
                                                 deployed_model.deployed_remote_nodes);
-  return;
 }
 
 void MasterModelDeployer::DelDeployedModelInfo(uint32_t root_model_id) {
   abnormal_status_handler_.DelDeployedModelInfo(root_model_id);
-  return;
 }
 
 MasterModelDeployer::MasterModelDeployer() : mu_(), abnormal_status_handler_(mu_) {}

@@ -170,13 +170,13 @@ class GE_FUNC_VISIBILITY Session {
 
   ///
   /// @ingroup ge_graph
-  /// @brief load a graph of the session with specific session id and specific stream, 
+  /// @brief load a graph of the session with specific session id and specific stream,
   /// @param [in] graph_id graph id
   /// @param [in] stream specific stream
   /// @param [in] options graph options
   /// @return Status result of function
   ///
-  /* 
+  /*
      方案约束：只用于加载已经完成CompileGraph的图，不支持重复加载图，
      使用方法：CompileGraph + LoadGraph + ExecuteGraphWithStreamAsync
   */
@@ -194,7 +194,7 @@ class GE_FUNC_VISIBILITY Session {
   ///
   Status RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<Tensor> &inputs,
                                  std::vector<Tensor> &outputs);
-  
+
   Status ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
                                  std::vector<gert::Tensor> &outputs);
 
@@ -472,6 +472,10 @@ ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
 ge::Status GeSessionExecuteGraphWithStreamAsync(ge::Session &session, uint32_t graph_id, void *stream,
                                                 const std::vector<gert::Tensor> &inputs,
                                                 std::vector<gert::Tensor> &outputs);
+
+ge::Status GetRegisteredIrDef(const char *op_type, std::vector<std::pair<ge::AscendString, ge::AscendString>> &inputs,
+                              std::vector<std::pair<ge::AscendString, ge::AscendString>> &outputs,
+                              std::vector<std::pair<ge::AscendString, ge::AscendString>> &attrs);
 } // extern "C"
 
 #endif  // INC_EXTERNAL_GE_GE_API_H_

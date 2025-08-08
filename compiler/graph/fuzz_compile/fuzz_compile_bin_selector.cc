@@ -11,12 +11,10 @@
 
 #include "common/profiling_definitions.h"
 #include "framework/common/debug/log.h"
-#include "framework/common/util.h"
 #include "graph/def_types.h"
 #include "init/gelib.h"
 #include "opskernel_manager/ops_kernel_builder_manager.h"
 #include "runtime/rt_model.h"
-#include "runtime/stream.h"
 
 namespace ge {
 namespace hybrid {

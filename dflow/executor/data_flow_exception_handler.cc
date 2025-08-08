@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "graph/load/model_manager/data_flow_exception_handler.h"
+#include "data_flow_exception_handler.h"
 #include "exec_runtime/deploy/exchange_service.h"
 #include "common/compile_profiling/ge_call_wrapper.h"
 
