@@ -757,14 +757,14 @@ TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(),
                                     outputs.GetTensorList(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbol Tiling cache status: missed"), -1);
-  ASSERT_EQ(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbol Tiling cache status: hit"), -1);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Tiling cache status: missed"), -1);
+  ASSERT_EQ(stub.GetSlogStub().FindLog(DLOG_INFO, "Tiling cache status: hit"), -1);
   // 第二次迭代
   stub.GetSlogStub().Clear();
   ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(),
                                     outputs.GetTensorList(), outputs.size()),
             ge::GRAPH_SUCCESS);
-  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbol Tiling cache status: hit"), -1);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Tiling cache status: hit"), -1);
   // 打开Tiling缓存不在构造SymbolTiling节点，改为构造CacheableSymbolTiling
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "Tiling"), 0);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "CacheableTiling"), 4);
