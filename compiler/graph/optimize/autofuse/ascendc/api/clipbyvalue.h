@@ -60,7 +60,7 @@ inline __aicore__ void ClipByValue(const AscendC::LocalTensor<T> &dst, const Asc
       AscendC::ClampMax(tmp0, src_x[loopSize * i], sharedTmpBuffer, src_max, loopSize);
       AscendC::ClampMin(dst[loopSize * i], tmp0, sharedTmpBuffer, src_min, loopSize);
     }
-    if (tailSize != 0) {
+    if (tailSize > 0) {
       AscendC::ClampMax(tmp0, src_x[loopSize * loopTime], sharedTmpBuffer, src_max, tailSize);
       AscendC::ClampMin(dst[loopSize * loopTime], tmp0, sharedTmpBuffer, src_min, tailSize);
     }

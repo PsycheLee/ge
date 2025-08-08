@@ -538,6 +538,7 @@ TEST_F(TestApiClipByValueUT, ClipByValue_case2) {
   ClipByValueCase2Test<float>(2056);
   //输入非32B对齐
   ClipByValueCase2Test<float>(2060);
+  ClipByValueCase2Test<float>(8416); // 4496 + 3920
   ClipByValueCase2Test<half>(128);
   ClipByValueCase2Test<half>(144);
   ClipByValueCase2Test<half>(512);
