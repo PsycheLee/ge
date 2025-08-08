@@ -14,7 +14,6 @@
 #include "deploy/resource/spmd_deploy_planner.h"
 #include "executor/executor_context.h"
 #include "graph/utils/op_type_utils.h"
-#include "exec_runtime/deploy/model_events_builder.h"
 
 namespace ge {
 Status ModelLoadPlanner::ResolveLoadPlans(DeployState &deploy_state) {

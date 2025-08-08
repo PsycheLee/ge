@@ -26,7 +26,7 @@
 #include "executor/proxy_dynamic_model_executor.h"
 #include "proto/deployer.pb.h"
 #include "common/model/model_deploy_resource.h"
-#include "exec_runtime/deploy/model_events_builder.h"
+#include "model_events_builder.h"
 
 namespace ge {
 class ExecutorContext {
