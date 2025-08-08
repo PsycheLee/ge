@@ -446,17 +446,6 @@ std::unordered_map<int64_t , std::vector<domi::TaskDef>> &TaskGenerator::Mutable
   return node_id_2_node_tasks_;
 }
 
-Status TaskGenerator::UpdateRunContext(const OpDescPtr &op_desc, RunContext &run_context) {
-  GE_ASSERT_NOTNULL(run_context_);
-  run_context = *run_context_;
-  GE_ASSERT_NOTNULL(ctx_);
-  // all thread share one rts ctx
-  // GE去掉stream后其实不依赖这个接口了，但是rts内部在GenTask时依赖
-  GE_ASSERT_RT_OK(rtCtxSetCurrent(ctx_));
-  GELOGD("Op %s update rt ctx successful.", op_desc->GetName().c_str());
-  return SUCCESS;
-}
-
 Status TaskGenerator::SetKernelInfo() {
   const auto &ge_lib = GELib::GetInstance();
   GE_ASSERT_NOTNULL(ge_lib);
@@ -511,9 +500,8 @@ Status TaskGenerator::GenTaskForNormalNode(Node *const node, const std::string &
   const size_t before_size = task_def_list_per_node.size();
   GE_CHK_STATUS_RET(ProfilingTaskUtils::InsertProfilingTaskBefore(op_desc, profiling_point_, task_def_list_per_node),
                     "[Insert][profiling] task failed");
-  RunContext run_context;
-  GE_CHK_STATUS_RET(UpdateRunContext(op_desc, run_context), "[Update] cxt failed for op:%s(%s)",
-                    node->GetName().c_str(), node->GetType().c_str());
+  GE_ASSERT_NOTNULL(run_context_);
+  RunContext run_context = *run_context_;
   GELOGI("%s node %s %s, lib name %s, start to gen task, origin task size is %zu.", tag.c_str(),
          op_desc->GetName().c_str(), op_desc->GetType().c_str(), op_desc->GetOpKernelLibName().c_str(), before_size);
   // call generate node task by engine name
@@ -754,7 +742,6 @@ Status TaskGenerator::GenerateTaskForNodes(const std::vector<Node *> nodes) {
 
 Status TaskGenerator::GenerateTask(const ComputeGraphPtr &graph, Model &model) {
   GE_RUN_PERF(TaskGenerator, PrepareForGenerateTask, graph);
-  GE_ASSERT_RT_OK(rtCtxGetCurrent(&ctx_));
   std::string soc_version;
   (void)GetThreadLocalContext().GetOption(ge::SOC_VERSION, soc_version);
   if (kNanoSocVersion.count(soc_version) > 0) {

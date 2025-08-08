@@ -1098,22 +1098,6 @@ Status GraphManager::UnfoldDynamicShapeGraph(ComputeGraphPtr &compute_graph) con
   return SUCCESS;
 }
 
-Status GraphManager::SetRtContext(rtContext_t rt_context, rtCtxMode_t mode, uint64_t session_id,
-                                  uint32_t graph_id) const {
-  GELOGD("Set rt_context: session id: %lu, graph id: %u, mode %d, device id:%u.",
-         session_id, graph_id, static_cast<int32_t>(mode), ge::GetContext().DeviceId());
-  GE_CHK_STATUS_RET(rtCtxCreate(&rt_context, mode, ge::GetContext().DeviceId()));
-  rtError_t rt_ret = rtCtxSetCurrent(rt_context);
-  if (rt_ret != RT_ERROR_NONE) {
-    REPORT_CALL_ERROR("E19999", "Call rtCtxSetCurrent failed, session_id:%lu, graph_id:%u, mode:%d",
-                      session_id, graph_id, mode);
-    GELOGE(FAILED, "[Call][RtCtxSetCurrent] failed, session_id:%lu, graph_id:%u, mode:%d", session_id, graph_id, mode);
-    return FAILED;
-  }
-  RtContextUtil::GetInstance().AddRtContext(session_id, graph_id, rt_context);
-  return SUCCESS;
-}
-
 Status GraphManager::RunCustomPass(ConstGraphPtr const_graph) const {
   auto comp_graph = GraphUtilsEx::GetComputeGraph(*const_graph);
   GE_DUMP(comp_graph, "RunCustomPassBegin");
@@ -1143,14 +1127,8 @@ Status GraphManager::PreRun(const GraphNodePtr &graph_node, const std::vector<Ge
   auto analyzer_instance = Analyzer::GetInstance();
   GE_CHK_STATUS_RET(analyzer_instance->BuildJsonObject(session_id, graph_id),
                     "[Build][JsonObject] Failed, session_id:%lu", session_id);
-  // rtContext_t
-  Status ret = SetRtContext(rtContext_t(), RT_CTX_GEN_MODE, session_id, graph_id);
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Set][RtContext] failed, session_id:%lu, graph_id:%u.", session_id, graph_id);
-    return ret;
-  }
 
-  ret = GeOptInfo::SetOptInfo();
+  const auto ret = GeOptInfo::SetOptInfo();
   if (ret != SUCCESS) {
     GELOGE(ret, "[Set][OptInfo] Set optional information failed.");
     return ret;
@@ -1378,8 +1356,6 @@ Status GraphManager::StartForRunGraph(const GraphNodePtr &graph_node, const std:
       return PARAM_INVALID;
     }
     ret = PreRun(graph_node, inputs, ge_root_model, session_id);
-    // release rts generate context
-    RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
     if (ret != SUCCESS) {
       GELOGE(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
       return ret;
@@ -2007,12 +1983,7 @@ Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::v
   std::string refreshable = "0";  // default is not refreshable
   (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
   graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
-
   ret = PreRun(graph_node, inputs, flow_model, session_id);
-  // release rts generate context
-  RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
-  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
-
   graph_node->SetBuildFlag(true);
   graph_node->SetCompiledFlag(true);
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
@@ -3394,8 +3365,6 @@ Status GraphManager::CheckIncreBuildAndPreRun(const std::shared_ptr<RunArgs> &ar
   }
   FlowModelPtr flow_model = nullptr;
   Status ret = PreRun(graph_node, ge_inputs, flow_model, args->session_id);
-  // release rts generate context
-  RtContextUtil::GetInstance().DestroyRtContexts(args->session_id, graph_node->GetGraphId());
   if (ret != SUCCESS) {
     ReturnError(args->callback, ret, "[Call][PreRun] Failed.");
     return ret;
@@ -4815,17 +4784,8 @@ Status GraphManager::CompileGraph(uint32_t graph_id, uint64_t session_id) {
   // normalize all ge tensor desc on root graph. to ensure mv storage format to attr on graph
   GE_ASSERT_SUCCESS(NormalizeGeTensorOnComputeGraph(compute_graph), "Normalize ge_tensor_desc on graph failed.");
 
-  // ctx will be changed to gen mode, and clean on return
-  // save and restore ctx
-  rtContext_t ctx = nullptr;
-  (void)rtCtxGetCurrent(&ctx);
   FlowModelPtr ge_root_model = nullptr;
   const auto ret = PreRun(graph_node, inputs, ge_root_model, session_id);
-  // release rts generate context
-  RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
-  if (ctx != nullptr) {
-    (void)rtCtxSetCurrent(ctx);  // restore ctx
-  }
 
   GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
 

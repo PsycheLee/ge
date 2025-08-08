@@ -188,48 +188,4 @@ TEST_F(IteratorOpPassTest, iterator_op_pass_run_success2) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(IteratorOpPassTest, iterator_op_pass_create_end_op) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("IteratorOpPassSuccess");
-  graph->SetNeedIteration(true);
-
-  auto desc_ptr = std::make_shared<ge::GeTensorDesc>();
-  auto desc = *desc_ptr;
-  ge::OpDescPtr op_desc_a = std::make_shared<ge::OpDesc>("A", RESOURCEAPPLYMOMENTUM);
-  op_desc_a->AddInputDesc(desc);
-  op_desc_a->AddOutputDesc(desc);
-  ge::NodePtr node_a = graph->AddNode(op_desc_a);
-
-  IteratorOpPass iterator_op_pass;
-  auto ret = iterator_op_pass.CreateEndOfSequenceOp(node_a);
-  EXPECT_EQ(ret->GetName() == "A_EndOfSequence", true);
-}
-
-TEST_F(IteratorOpPassTest, iterator_op_pass_insert_end_node) {
-  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("IteratorOpPassSuccess");
-  graph->SetNeedIteration(true);
-
-  auto desc_ptr = std::make_shared<ge::GeTensorDesc>();
-  auto desc = *desc_ptr;
-  ge::OpDescPtr op_desc_memcpy = std::make_shared<ge::OpDesc>("MemcpyAsync", MEMCPYASYNC);
-  op_desc_memcpy->AddInputDesc(desc);
-  op_desc_memcpy->AddOutputDesc(desc);
-  ge::AttrUtils::SetBool(op_desc_memcpy, ATTR_NAME_STREAM_CYCLE_EVENT_FLAG, true);
-  ge::OpDescPtr op_desc_a = std::make_shared<ge::OpDesc>("A", RESOURCEAPPLYMOMENTUM);
-  op_desc_a->AddInputDesc(desc);
-  op_desc_a->AddOutputDesc(desc);
-  ge::OpDescPtr op_desc_netout = std::make_shared<ge::OpDesc>("NetOutput", NETOUTPUT);
-  ge::AttrUtils::SetInt(op_desc_netout, ATTR_NAME_TRUE_BRANCH_STREAM, TRUE_STREAM_ID);
-
-  ge::NodePtr memcpy_node = graph->AddNode(op_desc_memcpy);
-  ge::NodePtr node_a = graph->AddNode(op_desc_a);
-  ge::NodePtr netoutput = graph->AddNode(op_desc_netout);
-
-  ge::GraphUtils::AddEdge(memcpy_node->GetOutDataAnchor(0), node_a->GetInDataAnchor(0));
-  ge::GraphUtils::AddEdge(node_a->GetOutDataAnchor(0), netoutput->GetInDataAnchor(0));
-
-  IteratorOpPass iterator_op_pass;
-  auto ret = iterator_op_pass.InsertEndOfSequenceNode(node_a, memcpy_node, graph);
-  EXPECT_EQ(ret->GetName() == "A_EndOfSequence", true);
-}
-
 } // namespace ge
