@@ -32,7 +32,7 @@ const std::string kSymbolCheckFileName = "guard_check.cc";
 const std::string k2Space = "  ";
 constexpr uint32_t kMaxFileNameLen = 128U;
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
-constexpr size_t kConstLogHeaderLen = 100U;
+constexpr size_t kConstLogHeaderLen = 110U;
 const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)"); // 允许字母、数字、_ / . -, 但禁止..
 
 Status GenCheckInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &symbol_check_infos) {

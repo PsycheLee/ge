@@ -761,8 +761,6 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest2) {
 // data->op1(PARTITIONCALL)->op2(flow)->op3->op4->netoutput, need sink subgraph in hete partition
 // flow graph partition
 TEST_F(PartitionGraphTest, TestParallelPartitionTest3) {
-//  setenv("DUMP_GE_GRAPH", "1", 1);
-//  setenv("DUMP_GRAPH_LEVEL", "1", 1);
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
   auto host_cpu_engine = std::make_shared<CPUProcessNodeEngine>();
   EXPECT_NE(npu_engine, nullptr);
@@ -846,6 +844,7 @@ TEST_F(PartitionGraphTest, TestParallelPartitionTest3) {
   compute_sub_graph->SetParentNode(partitioned_call_1);
   root_graph->AddSubGraph(compute_sub_graph);
   std::map<std::string, std::string> options_map;
+  options_map.emplace(std::string(RESOURCE_CONFIG_PATH), "xxx");
   DoBuildModel(graph, options_map);
   // npu: data->op1(PARTITIONCALL)->op2(flow)->netoutput
   //    flow1: data->op1(PARTITIONCALL)->netoutput

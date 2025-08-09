@@ -499,4 +499,62 @@ TEST_F(UtestDataDumper, ReloadOpdebugInfoFailed) {
   data_dumper.UnloadDumpInfo();
 }
 
+TEST_F(UtestDataDumper, DumpOutput_opblacklist_test) {
+  RuntimeParam rts_param;
+  rts_param.mem_size = 1024;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  data_dumper.dump_properties_.SetDumpMode(std::string("output"));
+  std::map<std::string, ModelOpBlacklist> new_blacklist_map;
+  ModelOpBlacklist model1_bl;
+  model1_bl.dump_opname_blacklist["conv"].output_indices = {0};
+  model1_bl.dump_optype_blacklist["conv"].output_indices = {1};
+  new_blacklist_map["test"] = model1_bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(new_blacklist_map);
+
+  Status retStatus;
+  toolkit::aicpu::dump::Task task;
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  DataDumper::InnerDumpInfo inner_dump_info;
+  op_desc->AddOutputDesc(tensor);
+  op_desc->AddOutputDesc(tensor);
+  inner_dump_info.op = op_desc;
+  inner_dump_info.is_task = false;
+  inner_dump_info.input_anchor_index = 1;
+  inner_dump_info.output_anchor_index = 0;
+  inner_dump_info.cust_to_relevant_offset_ = {{0, 1}, {1, 2}};
+  retStatus = data_dumper.DumpOutputWithTask(inner_dump_info, task);
+  EXPECT_EQ(retStatus, SUCCESS);
+}
+
+TEST_F(UtestDataDumper, DumpInput_opblacklist_test) {
+  RuntimeParam rts_param;
+  rts_param.mem_size = 1024;
+  DataDumper data_dumper(&rts_param);
+  data_dumper.SetModelName("test");
+  data_dumper.SetModelId(2333);
+  data_dumper.dump_properties_.SetDumpMode(std::string("input"));
+  std::map<std::string, ModelOpBlacklist> new_blacklist_map;
+  ModelOpBlacklist model1_bl;
+  model1_bl.dump_opname_blacklist["conv"].input_indices = {0};
+  model1_bl.dump_optype_blacklist["conv"].input_indices = {1};
+  new_blacklist_map["test"] = model1_bl;
+  data_dumper.dump_properties_.SetModelDumpBlacklistMap(new_blacklist_map);
+
+  toolkit::aicpu::dump::Task task;
+  GeTensorDesc tensor(GeShape(), FORMAT_NCHW, DT_FLOAT);
+  OpDescPtr op_desc = CreateOpDesc("conv", "conv");
+  DataDumper::InnerDumpInfo inner_dump_info;
+  op_desc->AddInputDesc(tensor);
+  op_desc->AddInputDesc(tensor);
+  inner_dump_info.op = op_desc;
+  inner_dump_info.is_task = false;
+  inner_dump_info.input_anchor_index = 1;
+  inner_dump_info.output_anchor_index = 0;
+  inner_dump_info.cust_to_relevant_offset_ = {{0, 1}, {1, 2}};
+  EXPECT_EQ(data_dumper.DumpInput(inner_dump_info, task), SUCCESS);
+}
+
 }  // namespace ge

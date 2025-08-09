@@ -191,7 +191,7 @@ class LlmConfig(object):
         self._enable_remote_cache_accessible = None
         self._rdma_traffic_class = None
         self._rdma_service_level = None
-        self._local_comm_res = ""
+        self._local_comm_res = None
 
     def generate_options(self):
         """
@@ -247,7 +247,7 @@ class LlmConfig(object):
             self._options["llm.RdmaTrafficClass"] = str(self.rdma_traffic_class)
         if self.rdma_service_level is not None:
             self._options["llm.RdmaServiceLevel"] = str(self.rdma_service_level)
-        if self.local_comm_res:
+        if self._local_comm_res is not None:
             self._options["llm.LocalCommRes"] = str(self.local_comm_res)
         return self.options
 
@@ -447,7 +447,7 @@ class LlmConfig(object):
 
     @property
     def local_comm_res(self):
-        return self._local_comm_res
+        return "" if self._local_comm_res is None else self._local_comm_res
 
     @local_comm_res.setter
     def local_comm_res(self, local_comm_res):

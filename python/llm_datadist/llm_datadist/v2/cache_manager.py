@@ -24,6 +24,7 @@ from llm_datadist.v2.llm_utils import (
     pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
 )
 
+_NUM_TENSORS_PER_LAYER = 2
 _INVALID_ID = 2 ** 64 - 1
 
 
@@ -221,7 +222,7 @@ class CacheManager(object):
         """
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
-        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", 2)
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", _NUM_TENSORS_PER_LAYER)
         check_isinstance("src_cache_key", src_cache_key, [CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey])
         check_isinstance("dst_cache", dst_cache, Cache)
         check_isinstance("src_blocks", src_blocks, [list, tuple], int)
@@ -273,7 +274,7 @@ class CacheManager(object):
             check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
-        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", 2)
+        tensor_num_per_layer = kwargs.get("tensor_num_per_layer", _NUM_TENSORS_PER_LAYER)
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
         check_int64("size", size)
@@ -501,7 +502,7 @@ class CacheManager(object):
                    src_layer_range: range = None,
                    dst_layer_range: range = None,
                    size: int = -1,
-                   tensor_num_per_layer = 2) -> None:
+                   tensor_num_per_layer = _NUM_TENSORS_PER_LAYER) -> None:
         """
         从本地向远端推送cache
 
@@ -524,8 +525,12 @@ class CacheManager(object):
         raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         if not self._enable_local_comm_res:
             raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
-        check_layer_range('src_layer_range', src_layer_range, False)
-        check_layer_range('dst_layer_range', dst_layer_range, False)
+        check_layer_range('src_layer_range', src_layer_range, True)
+        check_layer_range('dst_layer_range', dst_layer_range, True)
+        if src_layer_range is None :
+            src_layer_range = range(0, src_cache.cache_desc.num_tensors // tensor_num_per_layer)
+        if dst_layer_range is None :
+            dst_layer_range = range(0, src_cache.cache_desc.num_tensors // tensor_num_per_layer)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
                        "src_layer_range size should be equal to size of dst_layer_range size.")
         check_int64("size", size)
@@ -552,7 +557,7 @@ class CacheManager(object):
                     dst_blocks: Union[Tuple[int], List[int]] = (),
                     src_layer_range: range = None,
                     dst_layer_range: range = None,
-                    tensor_num_per_layer = 2):
+                    tensor_num_per_layer = _NUM_TENSORS_PER_LAYER):
         """
         PA模式下推送KV
 
@@ -577,8 +582,12 @@ class CacheManager(object):
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
         if not self._enable_local_comm_res:
             raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
-        check_layer_range('src_layer_range', src_layer_range, False)
-        check_layer_range('dst_layer_range', dst_layer_range, False)
+        check_layer_range('src_layer_range', src_layer_range, True)
+        check_layer_range('dst_layer_range', dst_layer_range, True)
+        if src_layer_range is None :
+            src_layer_range = range(0, src_cache.cache_desc.num_tensors // tensor_num_per_layer)
+        if dst_layer_range is None :
+            dst_layer_range = range(0, src_cache.cache_desc.num_tensors // tensor_num_per_layer)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
                        "src_layer_range size should be equal to size of dst_layer_range size.")
         log.info('[push_blocks] start, cache_id = %d, dst_cache_key = %s, '

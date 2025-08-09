@@ -116,6 +116,57 @@ llm::Cache ToLlmCache(const Cache &cache, size_t device_num) {
   }
   return llm_cache;
 }
+
+Status CheckKvCacheExtParam(const KvCacheExtParam &ext_param) {
+  GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first >= -1 && ext_param.src_layer_range.second >= -1 &&
+                          ext_param.src_layer_range.first <= ext_param.src_layer_range.second),
+                          ge::LLM_PARAM_INVALID, "Invalid src layer:[%d,%d], layer need >= -1, and first <= second.",
+                          ext_param.src_layer_range.first, ext_param.src_layer_range.second);
+  GE_CHK_BOOL_RET_STATUS((ext_param.dst_layer_range.first >= -1 && ext_param.dst_layer_range.second >= -1 &&
+                          ext_param.dst_layer_range.first <= ext_param.dst_layer_range.second),
+                          ge::LLM_PARAM_INVALID, "Invalid dst layer:[%d,%d], layer need >= -1, and first <= second.",
+                          ext_param.dst_layer_range.first, ext_param.dst_layer_range.second);
+  GE_CHK_BOOL_RET_STATUS((ext_param.tensor_num_per_layer > 0), ge::LLM_PARAM_INVALID,
+                          "Invalid tensor_num_per_layer:[%u], tensor_num_per_layer need > 0.",
+                          static_cast<uint32_t>(ext_param.tensor_num_per_layer));
+  return LLM_SUCCESS;
+}
+
+static int32_t GetCacheMaxLayer(const Cache &cache, const KvCacheExtParam &ext_param) {
+  // the range is [a, b], including a and b
+  int32_t max_layer = 0;
+  // when num_tensors < tensor_num_per_layer, all treat as one layer, for history default input error case 
+  if (cache.cache_desc.num_tensors >= ext_param.tensor_num_per_layer) {
+    if (cache.cache_desc.num_tensors % ext_param.tensor_num_per_layer == 0) {
+      max_layer = static_cast<int32_t>(cache.cache_desc.num_tensors / ext_param.tensor_num_per_layer) - 1;
+    } else {
+      // treat last part as one layer, for history default input error case
+      max_layer = static_cast<int32_t>(cache.cache_desc.num_tensors / ext_param.tensor_num_per_layer);
+    }
+  }
+  return max_layer;
+}
+
+// not calc default layer ranges
+void CalcIndicesWithValidRanges(const KvCacheExtParam &ext_param, llm::PullCacheParam &pull_cache_param) {
+  if (ext_param.src_layer_range.first < 0 || ext_param.dst_layer_range.first < 0) {
+    return;
+  }
+
+  uint64_t indices_beg = static_cast<uint64_t>(ext_param.src_layer_range.first * ext_param.tensor_num_per_layer);
+  uint64_t range = static_cast<uint64_t>((ext_param.src_layer_range.second - ext_param.src_layer_range.first + 1) *
+                                        ext_param.tensor_num_per_layer);
+  for (uint64_t i = 0; i < range; i++) {
+    pull_cache_param.src_tensor_indices.push_back(indices_beg + i);
+  }
+
+  indices_beg = static_cast<uint64_t>(ext_param.dst_layer_range.first * ext_param.tensor_num_per_layer);
+  range = static_cast<uint64_t>((ext_param.dst_layer_range.second - ext_param.dst_layer_range.first + 1) *
+                                ext_param.tensor_num_per_layer);
+  for (uint64_t i = 0; i < range; i++) {
+    pull_cache_param.dst_tensor_indices.push_back(indices_beg + i);
+  }
+}
 }  // namespace
 
 class LlmDataDist::LlmDataDistImpl {
@@ -185,6 +236,9 @@ class LlmDataDist::LlmDataDistImpl {
                       const std::vector<uint64_t> &src_blocks,
                       const std::vector<std::vector<uint64_t>> &dst_blocks_list,
                       uint64_t block_size);
+  Status PushData(const Cache &src_cache, const KvCacheExtParam &ext_param,
+                   llm::TransferCacheConfig &transfer_cache_config,
+                   llm::TransferBlockConfig &transfer_block_config);
 
   std::mutex mutex_;
   std::unique_ptr<llm::LLMDataDist> llm_data_dist_;
@@ -482,9 +536,13 @@ Status LlmDataDist::LlmDataDistImpl::PullKvBlocks(const CacheIndex &src_cache_in
                          LLM_PARAM_INVALID,
                          "invalid src_cache_index.batch_index (%u), only 0 is supported in pull block",
                          src_cache_index.batch_index);
+
+  GE_CHK_STATUS_RET(CheckKvCacheExtParam(dst_param));
+
   pull_cache_param.prompt_blocks = src_blocks;
   pull_cache_param.decoder_blocks = dst_blocks;
   pull_cache_param.tensor_num_per_layer = dst_param.tensor_num_per_layer;
+  CalcIndicesWithValidRanges(dst_param, pull_cache_param);
   return llm_data_dist_->PullBlocks(dst_cache.cache_id,
                                     ToCacheKey(src_cache_index, dst_blocks.empty()),
                                     pull_cache_param);
@@ -501,10 +559,14 @@ Status LlmDataDist::LlmDataDistImpl::PullKvCache(const CacheIndex &src_cache_ind
                          LLM_PARAM_INVALID,
                          "Invalid size (%ld), size must = -1 or > 0",
                          size);
+
+  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
+
   llm::PullCacheParam pull_cache_param{};
   pull_cache_param.batch_index = batch_index;
   pull_cache_param.size = size;
   pull_cache_param.tensor_num_per_layer = ext_param.tensor_num_per_layer;
+  CalcIndicesWithValidRanges(ext_param, pull_cache_param);
   return llm_data_dist_->PullCache(dst_cache.cache_id, ToCacheKey(src_cache_index, true), pull_cache_param);
 }
 
@@ -541,6 +603,39 @@ Status LlmDataDist::LlmDataDistImpl::SetRole(LlmRole role, const map<AscendStrin
   return LLM_SUCCESS;
 }
 
+Status LlmDataDist::LlmDataDistImpl::PushData(const Cache &src_cache, const KvCacheExtParam &ext_param,
+                   llm::TransferCacheConfig &transfer_cache_config,
+                   llm::TransferBlockConfig &transfer_block_config)
+{
+  auto src_layer_index = ext_param.src_layer_range.first;
+  auto dst_layer_index = ext_param.dst_layer_range.first;
+  // push one appointed layer
+  if (src_layer_index >= 0 && (ext_param.src_layer_range.first == ext_param.src_layer_range.second)) {
+    transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
+    transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
+    return llm_data_dist_->TransferCache(0U, transfer_cache_config, transfer_block_config);
+  } else {
+    int32_t cache_max_layer;
+    // push all ranges without appointed layer
+    if (src_layer_index < 0) {
+      src_layer_index = 0;
+      dst_layer_index = 0;
+      cache_max_layer = GetCacheMaxLayer(src_cache, ext_param);
+    // push the appointed mult-layers
+    } else {
+      cache_max_layer = ext_param.src_layer_range.second - ext_param.src_layer_range.first;
+    }
+
+    for (;src_layer_index <= cache_max_layer; src_layer_index++, dst_layer_index++) {
+      transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
+      transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
+      const auto ret = llm_data_dist_->TransferCache(0U, transfer_cache_config, transfer_block_config);
+      GE_CHK_STATUS_RET(ret, "[PushKvCache] failed, src_layer_index = %d.", src_layer_index);
+    }
+  }
+  return LLM_SUCCESS;
+}
+
 Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
                                                  const CacheIndex &dst_cache_index,
                                                  uint32_t src_batch_index,
@@ -548,33 +643,30 @@ Status LlmDataDist::LlmDataDistImpl::PushKvCache(const Cache &src_cache,
                                                  const KvCacheExtParam &ext_param) {
   GE_CHK_BOOL_RET_STATUS((llm_data_dist_ != nullptr && llm_data_dist_->IsInitialized()),
                          ge::FAILED, "LlmDataDist is not initialized");
-  GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first == ext_param.src_layer_range.second) &&
-                             (ext_param.dst_layer_range.first == ext_param.dst_layer_range.second),
-                         LLM_PARAM_INVALID, "Invalid layer range size, which is currently limited to 1.");
-  auto src_layer_index = ext_param.src_layer_range.first;
-  auto dst_layer_index = ext_param.dst_layer_range.first;
-  GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
-                         "Src layer:%d should be equal to dst layer:%d.", src_layer_index, dst_layer_index);
-  GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
-                         "Layer index:%d should be >= 0.", src_layer_index);
+  GE_CHK_BOOL_RET_STATUS(ext_param.src_layer_range.first == ext_param.dst_layer_range.first, LLM_PARAM_INVALID,
+                         "Src layer:%d should be equal to dst layer:%d.", ext_param.src_layer_range.first, ext_param.dst_layer_range.first);
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
   GE_CHK_BOOL_RET_STATUS((size == -1), LLM_PARAM_INVALID,
                          "Invalid size (%ld), size only support -1 currently.", size);
+
+  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
+  GE_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
+                        (ext_param.src_layer_range.first == -1 && src_cache.cache_desc.num_tensors > 0)), LLM_PARAM_INVALID,
+                        "Invalid src layer:%d, layer need >= 0, or -1 with valid num_tensors.", ext_param.src_layer_range.first);
+
   constexpr uint64_t kCacheKeyByIdType = 2UL;
   llm::TransferCacheConfig transfer_cache_config{};
   transfer_cache_config.src_cache_id = src_cache.cache_id;
   transfer_cache_config.batch_index = src_batch_index;
-  transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
   transfer_cache_config.cluster_id = dst_cache_index.cluster_id;
   transfer_cache_config.dst_cache_id = dst_cache_index.cache_id;
   transfer_cache_config.model_id_or_cache_id = dst_cache_index.cache_id;
   transfer_cache_config.dst_batch_index = static_cast<uint64_t>(dst_cache_index.batch_index);
-  transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
   transfer_cache_config.type = kCacheKeyByIdType;
   transfer_cache_config.tensor_num_per_layer = ext_param.tensor_num_per_layer;
   llm::TransferBlockConfig transfer_block_config{};
-  return llm_data_dist_->TransferCache(0U, transfer_cache_config, transfer_block_config);
+  return PushData(src_cache, ext_param, transfer_cache_config, transfer_block_config);
 }
 
 Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
@@ -586,15 +678,9 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                          ge::FAILED, "LlmDataDist is not initialized");
   GE_CHK_BOOL_RET_STATUS(src_cache.cache_desc.placement == CachePlacement::kDevice,
                          LLM_PARAM_INVALID, "Only support push to device cache");
-  GE_CHK_BOOL_RET_STATUS((ext_param.src_layer_range.first == ext_param.src_layer_range.second) &&
-                             (ext_param.dst_layer_range.first == ext_param.dst_layer_range.second),
-                         LLM_PARAM_INVALID, "Invalid layer range size, which is currently limited to 1.");
-  auto src_layer_index = ext_param.src_layer_range.first;
-  auto dst_layer_index = ext_param.dst_layer_range.first;
-  GE_CHK_BOOL_RET_STATUS(src_layer_index >= 0, LLM_PARAM_INVALID,
-                         "Layer index:%d should be >= 0.", src_layer_index);
-  GE_CHK_BOOL_RET_STATUS(src_layer_index == dst_layer_index, LLM_PARAM_INVALID,
-                         "Src layer:%d should be equal to dst layer:%d.", src_layer_index, dst_layer_index);
+
+  GE_CHK_BOOL_RET_STATUS(ext_param.src_layer_range.first == ext_param.dst_layer_range.first, LLM_PARAM_INVALID,
+                         "Src layer:%d should be equal to dst layer:%d.", ext_param.src_layer_range.first, ext_param.dst_layer_range.first);
   GE_CHK_BOOL_RET_STATUS(!src_blocks.empty(),
                          LLM_PARAM_INVALID,
                          "src_blocks is empty, push from non-block cache is not supported yet");
@@ -606,20 +692,25 @@ Status LlmDataDist::LlmDataDistImpl::PushKvBlocks(const Cache &src_cache,
                          LLM_PARAM_INVALID,
                          "invalid dst_cache_index.batch_index (%u), only 0 is supported in push block",
                          dst_cache_index.batch_index);
+
+  GE_CHK_STATUS_RET(CheckKvCacheExtParam(ext_param));
+  GE_CHK_BOOL_RET_STATUS(((ext_param.src_layer_range.first >= 0) ||
+                        (ext_param.src_layer_range.first == -1 && src_cache.cache_desc.num_tensors > 0)), LLM_PARAM_INVALID,
+                        "Invalid src layer:%d, layer need >= 0, or -1 with valid num_tensors.", ext_param.src_layer_range.first);
+
   constexpr uint64_t kCacheKeyByIdType = 2UL;
   llm::TransferCacheConfig transfer_cache_config{};
   transfer_cache_config.src_cache_id = src_cache.cache_id;
-  transfer_cache_config.layer_index = static_cast<uint64_t>(src_layer_index);
   transfer_cache_config.cluster_id = dst_cache_index.cluster_id;
   transfer_cache_config.dst_cache_id = dst_cache_index.cache_id;
   transfer_cache_config.model_id_or_cache_id = dst_cache_index.cache_id;
-  transfer_cache_config.dst_layer_index = static_cast<uint64_t>(dst_layer_index);
   transfer_cache_config.type = kCacheKeyByIdType;
   transfer_cache_config.tensor_num_per_layer = ext_param.tensor_num_per_layer;
   llm::TransferBlockConfig transfer_block_config{};
   transfer_block_config.src_blocks = src_blocks;
   transfer_block_config.dst_blocks = dst_blocks;
-  return llm_data_dist_->TransferCache(0U, transfer_cache_config, transfer_block_config);
+
+  return PushData(src_cache, ext_param, transfer_cache_config, transfer_block_config);
 }
 
 LlmDataDist::LlmDataDist(uint64_t cluster_id, LlmRole role) {

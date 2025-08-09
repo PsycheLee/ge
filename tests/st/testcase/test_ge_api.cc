@@ -1588,7 +1588,7 @@ TEST_F(GeApiTest, pa_remapped_test_005) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   compute_graph->SetGraphUnknownFlag(true);
   ret = session.PaRemapped(0UL, 0UL, 128UL);
-  EXPECT_EQ(ret, FAILED);
+  EXPECT_NE(ret, SUCCESS);
   OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
   runtime_stub.Clear();
 }

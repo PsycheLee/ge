@@ -47,13 +47,17 @@ class RankTableGeneratorV1 : public RankTableGenerator {
   RankTableGeneratorV1(const std::string &local_comm_res, const std::string &peer_comm_res)
       : local_comm_res_(local_comm_res), peer_comm_res_(peer_comm_res), merged_rank_table_{} {};
   ~RankTableGeneratorV1() override = default;
-  ge::Status Generate(std::string &rank_table) override;
+  ge::Status Generate(int32_t local_device_id, std::string &rank_table) override;
   int32_t GetLocalRankId() override;
   int32_t GetPeerRankId() override;
+  static ge::Status GenerateLocalCommRes(const std::string &server_id,
+                                         int32_t device_id,
+                                         std::string &local_comm_res);
 
  private:
   static rank_table_v1::RankTableInfo LoadFromJsonStr(const std::string &rank_table);
-  static ge::Status MergeRankTable(const rank_table_v1::RankTableInfo &local_rank_table,
+  static ge::Status MergeRankTable(int32_t local_device_id,
+                                   const rank_table_v1::RankTableInfo &local_rank_table,
                                    const rank_table_v1::RankTableInfo &peer_rank_table,
                                    rank_table_v1::RankTableInfo &merged_rank_table);
 
