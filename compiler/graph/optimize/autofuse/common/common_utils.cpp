@@ -37,7 +37,10 @@
 #include <regex>
 #include <climits>
 #include "ascir_ops.h"
+#include "ascir.h"
+#include "ascir_utils.h"
 #include "ascir_register.h"
+#include "ascir_ops_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "platform_context.h"
@@ -244,6 +247,20 @@ bool IsEmptyTensorSence(const ascir::FusedScheduledResult& fused_schedule_result
   return false;
 }
 
+bool IsSupportBlkTensorInput(const ge::AscNodePtr &node) {
+  // where + compare + select ?
+  if (ge::ops::IsOps<ge::ascir_op::Where>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Eq>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Ne>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Gt>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Lt>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Ge>(node) ||
+      ge::ops::IsOps<ge::ascir_op::Le>(node)) {
+    return true;
+  }
+  return false;
+}
+
 // 调用者保证input0_repeats, input1_repeats size相同; i0_meger_repeates, i1_meger_repeates size为0、
 // 调用者保证只有input0_repeats有广播轴
 // 按照input0_repeats为基准进行合并
@@ -255,15 +272,15 @@ void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
     if (i == 0U) {
       i0_meger_repeates.push_back(input0_repeats[i]);
       i1_meger_repeates.push_back(input1_repeats[i]);
-      GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s", 
+      GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
         VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
       continue;
     }
     //合并
     const size_t i0_last_idx = i0_meger_repeates.size() - 1U;
     const size_t i1_last_idx = i1_meger_repeates.size() - 1U;
-    
-    if (((input0_repeats[i] == ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] == ge::Symbol(1))) || 
+
+    if (((input0_repeats[i] == ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] == ge::Symbol(1))) ||
         ((input0_repeats[i] != ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] != ge::Symbol(1)))) {
         i0_meger_repeates[i0_last_idx] = i0_meger_repeates[i0_last_idx] * input0_repeats[i];
         i1_meger_repeates[i1_last_idx] = i1_meger_repeates[i1_last_idx] * input1_repeats[i];
@@ -272,7 +289,7 @@ void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
       i0_meger_repeates.push_back(input0_repeats[i]);
       i1_meger_repeates.push_back(input1_repeats[i]);
     }
-    GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s", 
+    GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
       VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
   }
 }
@@ -299,12 +316,12 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
 
   GE_CHK_BOOL_RET_STATUS_NOLOG(i0_vectorized_axis_pos.size() == i1_vectorized_axis_pos.size(), false);
 
-  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s", 
-    node->GetNamePtr(), VectorToStr(input0.attr.axis).c_str(), VectorToStr(input0.attr.repeats).c_str(), 
+  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s",
+    node->GetNamePtr(), VectorToStr(input0.attr.axis).c_str(), VectorToStr(input0.attr.repeats).c_str(),
     VectorToStr(input0.attr.vectorized_axis).c_str(),VectorToStr(i0_vectorized_axis_pos).c_str());
 
-  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s", 
-    node->GetNamePtr(), VectorToStr(input1.attr.axis).c_str(), VectorToStr(input1.attr.repeats).c_str(), 
+  GELOGD("node_name:%s, input0 axis_id:%s, repeates:%s, vectorized_axis:%s, vectorized_axis_pos:%s",
+    node->GetNamePtr(), VectorToStr(input1.attr.axis).c_str(), VectorToStr(input1.attr.repeats).c_str(),
     VectorToStr(input0.attr.vectorized_axis).c_str(),VectorToStr(i1_vectorized_axis_pos).c_str());
 
   /* 对input1, input2进行分组, check分组之后是否为(1, A)广播成(B, A)的场景
@@ -312,7 +329,7 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
   * 连续的广播轴合并，连续的非广播轴合并
   * input1/2都有广播轴, 合并终止, 返回不支持
   * 合并结果check：
-  * 如果 input0是(1, A), input1是(B, A), 或者input1是(1, A), input0是(B, A)，则认为是支持场景, 否则不支持的场景 
+  * 如果 input0是(1, A), input1是(B, A), 或者input1是(1, A), input0是(B, A)，则认为是支持场景, 否则不支持的场景
   */
 
   bool i0_has_brc_axis = false;
@@ -329,7 +346,7 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
     i0_v_repeates.push_back(i0_cur_axis_repeate);
     i1_v_repeates.push_back(i1_cur_axis_repeate);
   }
-  if (((i0_has_brc_axis == false) && (i1_has_brc_axis == false)) || 
+  if (((i0_has_brc_axis == false) && (i1_has_brc_axis == false)) ||
       ((i0_has_brc_axis == true) && (i1_has_brc_axis == true))) {
     return false;
   }
@@ -345,7 +362,7 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
     MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
   }
 
-  GELOGD("node_name:%s, i0_meger_repeates:%s, i1_meger_repeates:%s", 
+  GELOGD("node_name:%s, i0_meger_repeates:%s, i1_meger_repeates:%s",
     node->GetNamePtr(), VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
 
   if (i0_meger_repeates.size() == 2U && i1_meger_repeates.size() == 2U) {
@@ -417,13 +434,17 @@ std::string FormatExpression(const std::string &expression) {
 
 ge::Expression CalcExtraTmpBufForAscGraph(const ascir::ImplGraph &graph) {
   constexpr int32_t one_blk_size = 32;
+  uint32_t total_blk_num = 0U;
   std::set<std::pair<std::string, std::string>> pre_api_extract_dup;
-  GetApiExtractDupSet(graph, pre_api_extract_dup);
-  return ge::Symbol(pre_api_extract_dup.size() * one_blk_size);
+  GetApiExtractDupSet(graph, pre_api_extract_dup, total_blk_num);
+  uint32_t api_extract_blk_num = pre_api_extract_dup.size();
+  total_blk_num += api_extract_blk_num;
+  return ge::Symbol(total_blk_num * one_blk_size);
 }
 
 void GetApiExtractDupSet(const ascir::ImplGraph &graph,
-                         std::set<std::pair<std::string, std::string>> &pre_api_extract_dup) {
+                         std::set<std::pair<std::string, std::string>> &pre_api_extract_dup,
+                         uint32_t& total_blk_num) {
   const std::unordered_map<std::string, std::string> type2api = {
       {LogicalNot::Type, "AscendcLogical_notStr"},
       {Rsqrt::Type, "AscendcRsqrtStr"},
@@ -431,7 +452,11 @@ void GetApiExtractDupSet(const ascir::ImplGraph &graph,
   const std::unordered_map<string, std::vector<std::pair<std::string, std::string>>> api_extract_dup_map ={
       {"AscendcRsqrtStr", {{"1", "float"}}},
       {"AscendcLogical_notStr", {{"1", "half"}}}};
+
   for (const auto &node : graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Scalar>(node) && IsScalarNextNodeSupportBlkTensor(node)) {
+      total_blk_num++;
+    }
     auto iter = type2api.find(node->GetType());
     if (iter == type2api.end()) {
       continue;
@@ -457,4 +482,17 @@ std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir
   GE_ASSERT_SUCCESS(ge::PlatformContext::GetInstance().GetCurrentPlatform(info), "Failed to get platform info.");
   return ge::ascir::AscirRegistry::GetInstance().GetIrCodegenImpl(info.name, ascir_type);
 }
+
+bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node) {
+  for (auto &out : node->outputs()) {
+    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      if (IsSupportBlkTensorInput(next_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 }

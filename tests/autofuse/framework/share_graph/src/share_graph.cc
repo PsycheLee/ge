@@ -729,11 +729,11 @@ static void CreateConcatAscGraph(ge::AscGraph &graph, size_t dims_size) {
 }
 
 /**
- *      NetOutput
+ *     NetOutput
  *         |
  *       AscBc
- *      /
- *   data0
+ *         |
+ *       data0
  */
  ge::ComputeGraphPtr ShareGraph::SubAbsFusedGraph(size_t dims_size) {
   auto builder = GraphBuilder("sub_abs_test");

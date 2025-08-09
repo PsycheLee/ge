@@ -78,6 +78,11 @@ TEST_F(CommonUtilsTest, GreateTwoInputsNotSupportBrcInline) {
   std::vector<uint8_t> input_idx_2_brc_inline;
   const bool ret = IsGeneralizeBrcInlineScene(where, input_idx_2_brc_inline);
   EXPECT_EQ(ret, false);
+  auto BlkSupportFlag = IsSupportBlkTensorInput(where);
+  EXPECT_EQ(BlkSupportFlag, true);
+  auto load1 = graph.FindNode("load1");
+  auto BlkTensorSupportFlag = IsScalarNextNodeSupportBlkTensor(load1);
+  EXPECT_EQ(BlkTensorSupportFlag, true);
 }
 
 // 测试2个输入都包含广播轴, 不支持brc inline
@@ -107,18 +112,18 @@ ge::AscGraph graph("test_graph");
   load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.repeats = {s0, s1, One, s3};
-  
+
   load_op1.x = x_op1.y;
   load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.repeats = {s0, s1, s2, One};
-  
+
   add_op.x1 = load_op.y;
   add_op.x2 = load_op1.y;
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.repeats = {s0, s1, s2, s3};
-  
+
   //graph.SetInputs({x_op});
 
   auto load = graph.FindNode("load");
@@ -162,18 +167,18 @@ TEST_F(CommonUtilsTest, InputsHasNotConinueBrcAxisNotSupportBrcInline) {
   load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.repeats = {s0, One, s2, One};
-  
+
   load_op1.x = x_op1.y;
   load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.repeats = {s0, s1, s2, s3};
-  
+
   add_op.x1 = load_op.y;
   add_op.x2 = load_op1.y;
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.repeats = {s0, s1, s2, s3};
-  
+
   //graph.SetInputs({x_op});
 
   auto load = graph.FindNode("load");
@@ -217,18 +222,18 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisNotFirstAxisNotSupportBrcInline) {
   load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.repeats = {s0, s1, s2, One};
-  
+
   load_op1.x = x_op1.y;
   load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.repeats = {s0, s1, s2, s3};
-  
+
   add_op.x1 = load_op.y;
   add_op.x2 = load_op1.y;
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.repeats = {s0, s1, s2, s3};
-  
+
   //graph.SetInputs({x_op});
 
   auto load = graph.FindNode("load");
@@ -273,18 +278,18 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
   load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op.y.repeats = {One, One, s2, s3};
-  
+
   load_op1.x = x_op1.y;
   load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *load_op1.y.repeats = {s0, s1, s2, s3};
-  
+
   add_op.x1 = load_op.y;
   add_op.x2 = load_op1.y;
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
   *add_op.y.repeats = {s0, s1, s2, s3};
-  
+
   //graph.SetInputs({x_op});
 
   auto load = graph.FindNode("load");
@@ -361,6 +366,10 @@ TEST_F(CommonUtilsTest, CalcExtraTmpBufForAscGraphTest) {
   logical_not->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
   auto buffer_size = CalcExtraTmpBufForAscGraph(graph);
   EXPECT_EQ(buffer_size, ge::Symbol(32));
+  auto BlkSupportFlag = IsSupportBlkTensorInput(load);
+  EXPECT_EQ(BlkSupportFlag, false);
+  auto BlkTensorSupportFlag = IsScalarNextNodeSupportBlkTensor(load);
+  EXPECT_EQ(BlkTensorSupportFlag, false);
 }
 
 TEST_F(CommonUtilsTest, GetAscIrCodegenImplTest) {

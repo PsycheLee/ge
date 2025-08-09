@@ -114,8 +114,8 @@ void ExpressionHandle(const AscNodeAttr *asc_node_attr, const std::string &name,
 }
 
 using handle_ptr = void (*)(
-    const AscNodeAttr *asc_node_attr, 
-    const std::string &name, 
+    const AscNodeAttr *asc_node_attr,
+    const std::string &name,
     std::string &value_string
 );
 std::unordered_map<std::string, handle_ptr> IrAttrHandleMap = {{"float", FloatHandle},

@@ -140,7 +140,7 @@ inline bool UnimplementInferDatatype(const std::vector<DataType> &inputs, std::v
   }
 
 LoopVar Load(const ge::InDataAnchorPtr &src);
-LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
+LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params,
     const ge::InDataAnchorPtr &indices, int64_t axis);
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src);
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,

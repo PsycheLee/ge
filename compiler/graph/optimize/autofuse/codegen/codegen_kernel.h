@@ -115,11 +115,14 @@ class Tensor : public Variable {
   bool is_ub_scalar{false};
   bool is_load_link_store_and_vec{false}; // 该tensor 是load 直连store, load连vec的场景
   bool need_gen_get_value_of_ub_scalar{false};
+  bool need_duplicate_value_of_ub_scalar{false};
+  bool need_gen_blk_tensor{false};
   std::string ub_scalar_name;
   bool isAr{false};
   mutable bool no_need_realloc = false;
 
   Status InitUbScalar(std::string &result) const;
+  Status GenDuplicateValueOfUbScalar(std::string &result) const;
   Status DefineUbScalar(std::string &result) const;
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name = "");
@@ -276,6 +279,7 @@ class TPipe : public Variable {
   std::set<ascir::QueId> load_store_qids;
   std::set<ascir::QueId> non_load_store_qids;
   std::string reuse_dtype_name = "";
+  std::vector<ascir::TensorId> need_gen_blk_tensors;
 
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);
@@ -303,6 +307,13 @@ class TPipe : public Variable {
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
   std::string SyncMte2ToMte3(const Tensor in_tensor) const;
   void ParseQueBindings(const ascir::ImplGraph &graph);
+  void AddBlkTensor(const ascir::TensorId &tensorid) {
+    need_gen_blk_tensors.emplace_back(tensorid);
+  }
+  bool IsNeedGenBlkTensor(const ascir::TensorId& tensorid) const {
+    return std::find(need_gen_blk_tensors.begin(), need_gen_blk_tensors.end(), tensorid) != need_gen_blk_tensors.end();
+  }
+  Status BlkTensorAllocAndInit(std::string &result) const;
 };
 
 struct ApiCall;
@@ -492,6 +503,8 @@ class Kernel {
                                          bool use_list_tensor = false, bool is_inductor = false);
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
+  Status ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id);
+  Status JudgeIsLoadLinkStoreAndVec(const ascir::NodeView &node, Tensor& t, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
   Status GenerateKernelByNode(const ascir::ImplGraph &graph, std::stringstream& ss,
                               std::unordered_set<const std::string*>& kernel_file_ptr);

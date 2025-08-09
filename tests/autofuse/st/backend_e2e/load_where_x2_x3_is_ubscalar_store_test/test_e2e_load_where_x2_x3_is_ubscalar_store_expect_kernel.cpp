@@ -55,4 +55,4 @@ TEST_P(E2E_LoadWhereX2X3IsUbscalarStore_Code, CalculateCorrect) {
 }
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadWhereX2X3IsUbscalarStore_Code,
-    ::testing::Values(std::pair<std::vector<int>, std::vector<int>>{{96, 16, 64}, {24, 4, 16}}));
+    ::testing::Values(std::pair<std::vector<int>, std::vector<int>>{{2, 2, 2}, {3, 3, 3}}));

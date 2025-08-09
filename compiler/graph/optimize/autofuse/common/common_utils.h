@@ -58,7 +58,10 @@ namespace ascgen_utils {
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
-  void GetApiExtractDupSet(const ascir::ImplGraph &graph, std::set<std::pair<std::string, std::string>> &pre_api_extract_dup);
+  void GetApiExtractDupSet(const ascir::ImplGraph &graph,
+                         std::set<std::pair<std::string, std::string>> &pre_api_extract_dup,
+                         uint32_t& total_blk_num);
+  bool IsScalarNextNodeSupportBlkTensor(const ge::AscNodePtr &node);
   bool IsStaticSchedResult(const ascir::FusedScheduledResult& fused_schedule_result);
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,
@@ -71,6 +74,7 @@ namespace ascgen_utils {
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
                                   const ge::AscTensor &input1, std::vector<uint8_t> &input_idx_2_brc_inline);
+  bool IsSupportBlkTensorInput(const ge::AscNodePtr &next_node);
   int32_t GetBrcInlineIndex(const ge::AscNodePtr &node);
 
   std::string FormatExpression(const std::string &expression);

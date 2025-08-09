@@ -201,6 +201,20 @@ Status Tensor::InitUbScalar(std::string &result) const {
   return ge::SUCCESS;
 }
 
+Status Tensor::GenDuplicateValueOfUbScalar(std::string &result) const {
+  std::stringstream ss;
+  std::string dtype_name;
+  Tensor::DtypeName(this->dtype, dtype_name);
+
+  std::string event_id = this->name + "_event_id";
+  ss << "AscendC::PipeBarrier<PIPE_ALL>();" << std::endl;
+  ss << "Duplicate(" <<  this->name << "[0], " << ub_scalar_name << ", "
+     << "32/sizeof(" << dtype_name <<"));" << std::endl;
+  ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
 Status Tensor::DefineUbScalar(std::string &result) const {
   std::stringstream ss;
   std::string dtype_name;
@@ -911,9 +925,7 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
       break;
     }
   }
-
   GELOGI("node:%s, output tensor is_ub_scalar:%d", node->GetNamePtr(), static_cast<int32_t>(is_ub_scalar));
-
   return ge::SUCCESS;
 }
 
@@ -928,7 +940,7 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
   // 遍历下游节点不是白名单, 则返回, 下游节点是白名单
   GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d", node->GetNamePtr(), static_cast<int32_t>(id),
          static_cast<int32_t>(t.is_ub_scalar));
-  if (t.is_ub_scalar) {
+  if (t.is_ub_scalar && !ge::ops::IsOps<ge::ascir_op::Scalar>(node)) {
     // 下游节点有其中之一输出tensor不是ub_scalar, 则本tensor需要生成get value
     bool a_tenor_of_next_node_is_not_ub_scalar = false;
     for (auto &out : node->outputs()) {
@@ -937,6 +949,8 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
       }
       for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
         auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        t.need_duplicate_value_of_ub_scalar = IsSupportBlkTensorInput(next_node) ?
+          true : t.need_duplicate_value_of_ub_scalar;
         bool is_ub_scalar;
         GE_CHK_STATUS_RET(OutputTensorIsUbScalar(next_node, is_ub_scalar));
         if (!is_ub_scalar) {
@@ -949,13 +963,11 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
         break;
       }
     }
-
     t.need_gen_get_value_of_ub_scalar = a_tenor_of_next_node_is_not_ub_scalar;
     GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d", node->GetNamePtr(),
            static_cast<int32_t>(id), static_cast<int32_t>(t.is_ub_scalar),
            static_cast<int32_t>(t.need_gen_get_value_of_ub_scalar));
   }
-
   // todo: 解决load多引用场景，被store, vec 同时引用的缺少mte3到mte2的同步的问题,
   // 临时方案，从这里解析下是否该场景
   if (IsOps<Load>(node)) {
@@ -973,7 +985,25 @@ Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id
     GELOGD("node:%s, tensor_id:%d, is_load_link_store_and_vec:%d", node->GetNamePtr(), static_cast<int32_t>(id),
            static_cast<int32_t>(t.is_load_link_store_and_vec));
   }
+  ParseScalarNeedGenBlkTensors(node, id);
+  return ge::SUCCESS;
+}
 
+Status Kernel::ParseScalarNeedGenBlkTensors(const ascir::NodeView &node, ascir::TensorId id) {
+  // 是scalar的节点，判断下是否支持 blk tensor 输入的 Ascir
+  if (!IsOps<Scalar>(node)) {
+    return ge::SUCCESS;
+  }
+  for (auto &out : node->outputs()) {
+    GE_CHK_BOOL_EXEC(out != nullptr, continue);
+    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      if (IsSupportBlkTensorInput(next_node)) {
+        this->tpipe.need_gen_blk_tensors.emplace_back(id);
+        break;
+      }
+    }
+  }
   return ge::SUCCESS;
 }
 
@@ -1243,6 +1273,27 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
     ss << std::endl;
   }
 
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status TPipe::BlkTensorAllocAndInit(std::string &result) const {
+  // 遍历所有需要生成blk tensor 的 tensor id
+  stringstream ss;
+  for (auto &id : this->need_gen_blk_tensors) {
+    auto tensor_ptr = this->GetTensor(id);
+    GE_CHK_BOOL_RET_STATUS(tensor_ptr != nullptr, ge::FAILED, "BlkTensorAllocAndInit failed");
+    std::string scalar_t_buf_name = tensor_ptr->name + "_tbuf";
+    std::string scalar_local_blk_tensor_name = "local_blk_tensor_of_" + tensor_ptr->name;
+    ss << "TBuf<TPosition::VECCALC> " << scalar_t_buf_name << ";" << std::endl;
+    ss << "tpipe.InitBuffer(" << scalar_t_buf_name << ", 32);" << std::endl;
+    ss << "LocalTensor<" << tensor_ptr->type << "> " << scalar_local_blk_tensor_name << " = " << scalar_t_buf_name << ".Get<" << tensor_ptr->type << ">();" << std::endl;
+
+    ss << "Duplicate(" << scalar_local_blk_tensor_name << "[0], static_cast<" << tensor_ptr->type
+       << ">(" << tensor_ptr->const_value << "), static_cast<uint64_t>(32/"
+       << "sizeof(" << tensor_ptr->type << ")));" << std::endl;
+    ss << "AscendC::PipeBarrier<PIPE_V>();" << std::endl;
+  }
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -1729,6 +1780,10 @@ Status ApiCall::PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId>
       std::string tmp;
       GE_CHK_STATUS_RET(ub.InitUbScalar(tmp));
       ss << tmp;
+      if (ub.need_duplicate_value_of_ub_scalar) {
+        GE_CHK_STATUS_RET(ub.GenDuplicateValueOfUbScalar(tmp));
+        ss << tmp;
+      }
     }
 
     ss << "}" << std::endl;
@@ -2552,7 +2607,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       }
 
       std::string call;
-      
+
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
         bool is_enable_cache = axis.is_split_b && body.call->enable_cache;
@@ -2973,6 +3028,10 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGrap
   if (!this->pre_api_extract_dup.empty()) {
     ss << this->tpipe.GenDuplicateBufAlloc(this->pre_api_extract_dup) << std::endl;
   }
+
+  GE_CHK_STATUS_RET(this->tpipe.BlkTensorAllocAndInit(tmp), "Codegen BlkTensorAllocAndInit failed");
+  ss << tmp << std::endl;
+
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp), "Codegen alloc local tensor que buf failed");
   ss << tmp;
 
@@ -3260,6 +3319,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
         GELOGI("const value %s", const_value.c_str());
         // 不要将const_value放在参数第二个位置，会导致overload出现歧义
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(const_value, *output, tensor_name), "Codegen add tensor failed");
+        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, output->attr.mem.tensor_id));
       } else if (IsOps<IndexExpr>(node)) {
         int64_t size_id = 0;
         auto ir_attr = node->attr.ir_attr.get();
@@ -3309,7 +3369,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::FusedSched
       GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
     }
   }
-  GetApiExtractDupSet(graph, kernel.pre_api_extract_dup);
+  uint32_t total_blk_num = 0U;
+  GetApiExtractDupSet(graph, kernel.pre_api_extract_dup, total_blk_num);
   // Parse for loop
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }

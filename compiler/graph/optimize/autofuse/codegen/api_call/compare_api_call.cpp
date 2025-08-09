@@ -52,12 +52,12 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
     x2_scalar = "(" + dtype_name + ")" + x2.ub_scalar_name;
   }
 
-  bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  if (is_scalar_scene) {
+  if (x2.IsAnyScalar()) {
     ub_inputs.push_back(x1);
     ub_outputs.push_back(y);
     bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
     GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
+    std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
     if (param.outer_repeats.size() == 0U) {
       ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], " << x2_scalar << ", "
@@ -66,8 +66,9 @@ Status CompareApiCall::Generate(std::string compare_mode, const TPipe &tpipe,
       std::string input_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
       std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
       std::stringstream ss1;
-      ss1 << "CompareScalarExtend" << "(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input_inner_offset
-          << "], " << x2_scalar << ", "
+      ss1 << "CompareExtend" << "(" << y << "[" << output_inner_offset << "], "
+          << x1 << "[" << input_inner_offset << "], "
+          << scalar_local_blk_tensor_name_x2 << "[0], "
           << "CMPMODE::" << compare_mode << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf
           << ");" << std::endl;
       CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);

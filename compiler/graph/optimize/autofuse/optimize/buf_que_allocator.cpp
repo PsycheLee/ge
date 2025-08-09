@@ -16,6 +16,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph_utils.h"
 #include "common_utils.h"
+#include "symbolizer/symbolic_utils.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -142,6 +143,14 @@ ge::AscTensorAttr *GetInplaceReuseInputAttr(const ge::AscNodePtr &node) {
   return nullptr;
 }
 
+bool IsScalarTensor(const ge::AscTensorAttr &tensor_attr) {
+  for (const auto &repeat : tensor_attr.repeats) {
+    if (ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
+      return false;
+    }
+  }
+  return true;
+}
 }  // namespace
 
 namespace optimize {
@@ -562,6 +571,12 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
       ScheduleUtils::IsAxisStrideAllZero(node->outputs[0].attr.axis, node->outputs[0].attr.strides, axis_ids)) {
     tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
     return;
+  }
+
+  for (auto &output : node->outputs()) {
+    if ((output->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) && IsScalarTensor(output->attr)) {
+      tensor_attr_to_sch_attr[&output->attr].reusable = false;
+    }
   }
 
   if (ScheduleUtils::IsBroadcast(node)) {  // TTODO 不应该判断brc,而是brc输入链路

@@ -60,8 +60,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
   stringstream ss;
 
-  const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  const bool x3_is_scalar_scene = (x3.is_constant) || (x3.is_ub_scalar && x3.need_gen_get_value_of_ub_scalar);
+  const bool x2_is_scalar_scene = x2.IsAnyScalar();
+  const bool x3_is_scalar_scene = x3.IsAnyScalar();
   // api层面x2 x3 dtype类型一样
   std::string x2_dtype_name;
   std::string x3_dtype_name;
@@ -91,13 +91,9 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
   } else {  // 有loop，调用两根轴输入的where接口
     std::stringstream ss1;
     if (x2_is_scalar_scene && x3_is_scalar_scene) {
-      // Broadcast src0 and src1
-
-      ss << "LocalTensor<float> " << y << "_0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(" << y << "_0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
-      ss << "LocalTensor<float> " << y << "_1_buf = " << tpipe.tmp_buf << "[ONE_BLK_SIZE].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(" << y << "_1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
-      // 计算 output stride
+      std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
+      std::string scalar_local_blk_tensor_name_x3 = x3.IsConstScalar() ? "local_blk_tensor_of_" + x3.name : x3.name;
+     // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
                                                         param.outputs_strides[0].begin() + output_strides_size - 1);
@@ -110,8 +106,8 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       std::string input0_inner_offset = input0_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner0_input_strides);
 
       ss1 << this->api_name_ << "<true, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
-          << y << "_0_buf[0], "
-          << y << "_1_buf[0], "
+          << scalar_local_blk_tensor_name_x2 << "[0], "
+          << scalar_local_blk_tensor_name_x3 << "[0], "
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
@@ -126,9 +122,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
         CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     } else if (x2_is_scalar_scene) {
-      // Broadcast src0
-      ss << "LocalTensor<float> " << y << "_0_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(" << y << "_0_buf[0], (float)" << x2_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+      std::string scalar_local_blk_tensor_name_x2 = x2.IsConstScalar() ? "local_blk_tensor_of_" + x2.name : x2.name;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -148,7 +142,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
       std::string input2_inner_offset = input2_strides_size == 1 ? "0" : CalcInnerOffset(tpipe, inner2_input_strides);
 
       ss1 << this->api_name_ << "<true, false>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
-          << y << "_0_buf[0], "
+          << scalar_local_blk_tensor_name_x2 << "[0], "
           << x3 << "[" << input2_inner_offset << "], "  // 输入3
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
@@ -164,9 +158,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
         CreateComputeNodeOuterFor(param.outer_repeats, ss1, ss, 0);
       }
     } else if (x3_is_scalar_scene) {
-      // Broadcast src1
-      ss << "LocalTensor<float> " << y << "_1_buf = " << tpipe.tmp_buf << "[0].template ReinterpretCast<float>();" << std::endl;
-      ss << "Duplicate(" << y << "_1_buf[0], (float)" << x3_scalar << ", KernelUtils::BlkSize<float>());" << std::endl;
+      std::string scalar_local_blk_tensor_name_x3 = x3.IsConstScalar() ? "local_blk_tensor_of_" + x3.name : x3.name;
       // 计算 output stride
       size_t output_strides_size = param.outputs_strides[0].size();
       std::vector<ascir::SizeExpr> inner_output_strides(param.outputs_strides[0].begin(),
@@ -187,7 +179,7 @@ Status WhereApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisI
 
       ss1 << this->api_name_ << "<false, true>(" << y << "[" << output_inner_offset << "], " << x1 << "[" << input0_inner_offset << "], "
           << x2 << "[" << input1_inner_offset << "], "  // 输入2
-          << y << "_1_buf[0], "
+          << scalar_local_blk_tensor_name_x3 << "[0], "
           << param.outer_repeats[param.outer_repeats.size() - 1] << ", " << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tiler.Size(param.output_second_to_last_stride) << ", "
           << tpipe.tiler.Size(param.input_second_to_last_stride) << ", "
