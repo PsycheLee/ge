@@ -112,7 +112,7 @@ Status ConcatFusionCaseGenerator::ResolveConcatDim(const ge::AscNodePtr &concat_
       is_first_dim = (non_one_count == 0);
       break;
     }
-    if (input_repeats[i] != ge::ops::One) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_repeats[i], ge::ops::One) != ge::TriBool::kTrue ) {
       ++non_one_count;
     }
   }

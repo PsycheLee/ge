@@ -41,7 +41,8 @@ bool IsStoreWithoutStride(const ge::AscNode &node) {
          ge::ToString(output_tensor_attr.repeats).c_str(), ge::ToString(output_tensor_attr.strides).c_str());
   const auto dim_num = output_tensor_attr.repeats.size();
   GE_WARN_ASSERT(dim_num >= kMinDimNum);
-  return output_tensor_attr.repeats[dim_num - 1U] == output_tensor_attr.strides[dim_num - 2U];
+  return ge::SymbolicUtils::StaticCheckEq(output_tensor_attr.repeats[dim_num - 1U],
+                                          output_tensor_attr.strides[dim_num - 2U]) == ge::TriBool::kTrue;
 }
 
 bool GetConcatDim(const ge::AscNode &node, size_t &concat_dim) {
@@ -625,7 +626,8 @@ bool IsConcatAllInputsAligned(const ge::AscNode &node) {
     for (size_t j = concat_dim; j < input_repeats.size(); ++j) {
       size = size * input_repeats[j];
     }
-    if (ge::sym::Mod(size, ge::Symbol(kAlignment)) != ge::ops::Zero) {
+    if (ge::SymbolicUtils::StaticCheckEq(ge::sym::Mod(size, ge::Symbol(kAlignment)), ge::ops::Zero) !=
+        ge::TriBool::kTrue) {
       GELOGI("input[%zu] size = %s, is not aligned", i, ge::SymbolicUtils::ToString(size).c_str());
       return false;
     }

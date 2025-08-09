@@ -47,7 +47,13 @@ bool IsRedundantBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
            impl_graph.GetName().c_str(), brc_node->GetNamePtr(), out_vec_repeats.size(), in_vec_repeats.size());
     return false;
   }
-  return out_vec_repeats == in_vec_repeats;
+  for (size_t idx = 0; idx < out_vec_repeats.size(); idx++) {
+    if (ge::SymbolicUtils::StaticCheckEq(out_vec_repeats[idx], in_vec_repeats[idx]) != ge::TriBool::kTrue) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -741,7 +747,8 @@ Status AutoSchedule::PruneTilingCase(std::vector<TilingCase> &tiling_cases) cons
 
     auto axis = graph_.FindAxis(it->ub_tiling_id_y);
     GE_ASSERT_NOTNULL(axis, "Tiling case is invalid axis_id:[%ld].", it->ub_tiling_id_y);
-    if (axis->size == ge::sym::kSymbolOne && tiling_cases.size() > 1UL) {
+    if (ge::SymbolicUtils::StaticCheckEq(axis->size, ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
+        tiling_cases.size() > 1UL) {
       it = tiling_cases.erase(it);
       GELOGD("Axis [%s]'s size is 1, will skip to cut.", axis->name.c_str());
     } else {
@@ -778,7 +785,7 @@ int32_t GetZeroStrideAxesNum(const ascir::ImplGraph &impl_graph) {
     for (auto output : node->outputs()) {
       int32_t one_node_size = 0;
       for (auto it = output->attr.strides.rbegin(); it != output->attr.strides.rend(); ++it) {
-        if (*it != 0) {
+        if (ge::SymbolicUtils::StaticCheckEq(*it, ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
           break;
         }
         one_node_size++;

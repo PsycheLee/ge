@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "defalut_reg_func.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -36,8 +37,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &n
       size_exp = sym::Align(size_exp, align_size);
     }
 
-    if (node_outputs[0].attr.vectorized_strides[i] != ge::Symbol(0) &&
-        node_inputs[0].attr.vectorized_strides[i] == ge::Symbol(0)) {
+    if (SymbolicUtils::StaticCheckEq(node_outputs[0].attr.vectorized_strides[i], sym::kSymbolZero) != TriBool::kTrue &&
+        SymbolicUtils::StaticCheckEq(node_inputs[0].attr.vectorized_strides[i], sym::kSymbolZero) == TriBool::kTrue) {
       b_axis_size = sym::Mul(b_axis_size, size_exp);
     } else {
       a_axis_size = sym::Mul(a_axis_size, size_exp);
@@ -68,18 +69,20 @@ bool NeedExtraTmpBuf(const ge::AscNode &node) {
     return false;
   }
   auto data_type = node_inputs[0].attr.dtype;
-  if (node_inputs[0].attr.vectorized_strides.back() == 0 && (data_type == ge::DT_UINT8 || data_type == ge::DT_INT8)) {
+  if (SymbolicUtils::StaticCheckEq(node_inputs[0].attr.vectorized_strides.back(), sym::kSymbolZero) == TriBool::kTrue &&
+      (data_type == ge::DT_UINT8 || data_type == ge::DT_INT8)) {
     return true;
   }
   if (!(node_outputs[0].attr.vectorized_axis.size() >= dim_three &&
         node_outputs[0].attr.vectorized_axis.size() == node_inputs[0].attr.vectorized_axis.size()) ||
-      node_inputs[0].attr.vectorized_strides.back() != 0) {
+      SymbolicUtils::StaticCheckEq(node_inputs[0].attr.vectorized_strides.back(), sym::kSymbolZero) != TriBool::kTrue) {
     return false;
   }
   bool prev_status = false;
   uint32_t brc_num = 0;
   for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
-    bool cur_status = node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i];
+    bool cur_status = SymbolicUtils::StaticCheckEq(node_outputs[0].attr.repeats[i], node_inputs[0].attr.repeats[i]) !=
+                      TriBool::kTrue;
     if (cur_status != prev_status) {
       brc_num = prev_status ? brc_num + 1 : brc_num;
       prev_status = cur_status;

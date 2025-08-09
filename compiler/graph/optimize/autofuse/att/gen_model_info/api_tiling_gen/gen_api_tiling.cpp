@@ -21,6 +21,7 @@
 #include "common/checker.h"
 #include "base/base_types.h"
 #include "api_tiling_gen/api_tiling_gen_register.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 const std::string kTilingDataName = "tiling_data";
@@ -158,7 +159,7 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
   auto loop_axis_id = node_ptr->attr.sched.loop_axis;
   std::map<int64_t, Expr> valid_axis_size;
   for (size_t i = 0u; i < tensor_attr.axis.size(); ++i) {
-    if (tensor_attr.strides[i] == 0) {
+    if (ge::SymbolicUtils::StaticCheckEq(tensor_attr.strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     valid_axis_size.emplace(tensor_attr.axis[i], tensor_attr.repeats[i]);
@@ -432,7 +433,7 @@ public:
     }
     std::string shape_str;
     if ((m.IsValid()) && (ka.IsValid()) && (n.IsValid()) && (kb.IsValid())) {
-      if (ka == kb) {
+      if (ge::SymbolicUtils::StaticCheckEq(ka, kb) == ge::TriBool::kTrue) {
         shape_str = GetAxisizeStr(m) + ", " + GetAxisizeStr(n) + ", " + GetAxisizeStr(ka);
       } else {
         shape_str = GetAxisizeStr(m) + ", " + GetAxisizeStr(n) + ", " + GetAxisizeStr(ka) + "," + GetAxisizeStr(kb);

@@ -11,6 +11,7 @@
 #define OPTIMIZE_SCHEDULE_UTILS_H_
 
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "asc_graph_utils.h"
 #include "ascir_ops_utils.h"
 #include "ascgen_log.h"
@@ -193,7 +194,7 @@ class ScheduleUtils {
     strides.resize(attr->axis.size());
     ascir::SizeExpr basic_stride = ge::Symbol(1);
     for (int64_t i = static_cast<int64_t>(attr->axis.size()) - 1; i >= 0; --i) {
-      if (attr->axis[i]->size == ge::Symbol(1)) {
+      if (ge::SymbolicUtils::StaticCheckEq(attr->axis[i]->size, ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
         strides[i] = ge::Symbol(0);
       } else {
         strides[i] = basic_stride;
@@ -245,7 +246,7 @@ class ScheduleUtils {
         if (axis_ids[i] != origin_ids[j]) {
           continue;
         }
-        if (axis_strides[j] == ge::ops::Zero) {
+        if (ge::SymbolicUtils::StaticCheckEq(axis_strides[j], ge::ops::Zero) == ge::TriBool::kTrue) {
           return true;
         }
       }

@@ -9,6 +9,7 @@
 
 #include <queue>
 #include "graph/utils/graph_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "ascir_ops_utils.h"
 #include "ascir_ops.h"
@@ -548,8 +549,13 @@ bool ReducePartitionCaseGenerator::CanReduceFuse(const ascir::ImplGraph &impl_gr
         return false;
       }
       if (dst_strides.size() == THREE) {
-        bool is_can_fuse = (dst_strides[0] == 0 && dst_strides[TWO] == 0 && dst_strides[1] != 0) ||
-                           (dst_strides[0] != 0 && dst_strides[TWO] != 0 && dst_strides[1] == 0);
+        bool is_can_fuse =
+            (ge::SymbolicUtils::StaticCheckEq(dst_strides[0], ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
+             ge::SymbolicUtils::StaticCheckEq(dst_strides[TWO], ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
+             ge::SymbolicUtils::StaticCheckEq(dst_strides[1], ge::sym::kSymbolZero) != ge::TriBool::kTrue) ||
+            (ge::SymbolicUtils::StaticCheckEq(dst_strides[0], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
+             ge::SymbolicUtils::StaticCheckEq(dst_strides[TWO], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
+             ge::SymbolicUtils::StaticCheckEq(dst_strides[1], ge::sym::kSymbolZero) == ge::TriBool::kTrue);
         if (!is_can_fuse) {
           return false;
         }

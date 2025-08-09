@@ -19,6 +19,7 @@
 #include "buf_occupy_expr.h"
 #include "pipe_perf_expr.h"
 #include "common/util/mem_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 namespace {
@@ -240,14 +241,14 @@ bool NeedUBMCTradeoff(TensorPtr tensor) {
   if (repeats.size() == strides.size()) {
     Expr last_stride = ge::sym::kSymbolOne;
     for (int32_t i=strides.size() - 2; i >= 0; i--) {
-      if (strides[i + 1] != ge::sym::kSymbolZero) {
+      if (ge::SymbolicUtils::StaticCheckEq(strides[i + 1], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
         last_stride = strides[i + 1];
       }
-      if (strides[i] == ge::sym::kSymbolZero) {
+      if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
         continue;
       }
       auto expect_stride = repeats[i + 1] * last_stride;
-      if (strides[i] != expect_stride) {
+      if (ge::SymbolicUtils::StaticCheckEq(strides[i], expect_stride) != ge::TriBool::kTrue) {
        return true; 
       }
     }

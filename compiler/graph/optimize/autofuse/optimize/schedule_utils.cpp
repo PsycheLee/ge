@@ -83,7 +83,7 @@ bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_r
   for (size_t i = 0UL; i < in_repeats.size(); ++i) {
     // 连续广播轴是只有一处repeat不同，其余全部相同，比如：(1,1,1,3) -> (1,4,2,3)，
     // 则是将中间的两个轴(1,1)->(4,2)，则是连续的。
-    if (in_repeats[i] != out_repeats[i]) {
+    if (ge::SymbolicUtils::StaticCheckEq(in_repeats[i], out_repeats[i]) != ge::TriBool::kTrue ) {
       if (last_one_index.has_value() && i != *last_one_index + 1) {
         return false;
       }
@@ -100,11 +100,11 @@ bool ScheduleUtils::IsContinuesStrides(const std::vector<ge::Expression> &repeat
   bool is_first_non_zero = true;
   for (int64_t i = static_cast<int64_t>(strides.size()) - 1; i >= 0; i--) {
     // stride为0，则直接跳过
-    if (strides[i] == ge::sym::kSymbolZero) {
+    if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     // inductor场景，右侧第一个不是0的stride，如果也不是1，则一定不连续。因为连续场景时，右侧第1个非0的stride一定是1开始。
-    if (is_first_non_zero && strides[i] != ge::sym::kSymbolOne) {
+    if (is_first_non_zero && ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       return false;
     }
     is_first_non_zero = false;
@@ -155,7 +155,7 @@ bool ScheduleUtils::IsLastAxisSliceLoad(const ge::AscNodePtr &node) {
 
   auto strides = node->outputs[0U].attr.strides;
   for (int64_t i = static_cast<int64_t>(strides.size() - 1); i >= 0; --i) {
-    if (strides[i] == ge::sym::kSymbolZero) {
+    if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     return ge::SymbolicUtils::StaticCheckNe(strides[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue;
@@ -216,7 +216,7 @@ bool ScheduleUtils::IsIntervalBroadcast(const std::vector<ge::Expression> &in_re
   int64_t pre_brc_index = -1L;
 
   for (size_t i = 0UL; i < in_repeats.size(); ++i) {
-    if (in_repeats[i] == out_repeats[i]) {
+    if (ge::SymbolicUtils::StaticCheckEq(in_repeats[i], out_repeats[i]) == ge::TriBool::kTrue) {
       continue;
     }
     brc_cnt++;
@@ -521,7 +521,8 @@ bool ScheduleUtils::IsLastAxisReduce(const ascir::ImplGraph &impl_graph) {
       ScheduleUtils::GetReduceInputStrides(*node, src_strides);
       const std::vector<ascir::SizeExpr> &dst_strides = node->outputs[0].attr.strides;
       auto last_index = src_strides.size() - 1;
-      return (src_strides[last_index] != dst_strides[last_index]) && (dst_strides[last_index] == ge::sym::kSymbolZero);
+      return (ge::SymbolicUtils::StaticCheckEq(src_strides[last_index], dst_strides[last_index]) != ge::TriBool::kTrue) &&
+             (ge::SymbolicUtils::StaticCheckEq(dst_strides[last_index], ge::sym::kSymbolZero) == ge::TriBool::kTrue);
     }
   }
   return false;
@@ -687,7 +688,9 @@ bool ScheduleUtils::IsScalarBroadcastNode(const ascir::NodeView &node) {
 
 bool ScheduleUtils::IsScalarInput(const std::vector<ge::Expression> &repeats) {
   return std::all_of(repeats.begin(), repeats.end(),
-                     [](const ge::Expression &repeat) { return repeat == ge::sym::kSymbolOne; });
+                     [](const ge::Expression &repeat) {
+                       return ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue;
+                     });
 }
 
 bool ScheduleUtils::HasSameInput(const ge::AscNodePtr &node) {
@@ -752,7 +755,8 @@ bool IsNeedDiscontinuousAligned(const ge::AscTensorAttr &attr) {
     GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
     const size_t index = std::distance(attr.axis.begin(), iter);
     // 考虑到通用模板要兼顾reduce的限制, 因此,尾轴为1的非连续load,不会当成DisContinuous处理
-    if ((index == attr.repeats.size() - 1UL) && (attr.repeats[index] == ge::sym::kSymbolOne)) {
+    if ((index == attr.repeats.size() - 1UL) &&
+        (ge::SymbolicUtils::StaticCheckEq(attr.repeats[index], ge::sym::kSymbolOne) == ge::TriBool::kTrue)) {
       return false;
     }
     if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) == ge::kTrue) {

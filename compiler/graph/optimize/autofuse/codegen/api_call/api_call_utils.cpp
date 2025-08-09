@@ -1,4 +1,5 @@
 #include "api_call_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ge::ops;
 
@@ -16,8 +17,13 @@ static void SetDataCopyParams(const std::vector<ascir::SizeExpr> &merge_repeats,
   param.repeats.assign(merge_repeats.begin(), merge_repeats.end());
   param.gm_strides.assign(merge_gm_strides.begin(), merge_gm_strides.end());
   param.ub_strides.assign(merge_ub_strides.begin(), merge_ub_strides.end());
-  if (param.repeats.size() == 0 || (copy_in && merge_gm_strides.back() != ge::sym::kSymbolOne && merge_gm_strides.back() != ge::sym::kSymbolZero) ||
-      (!copy_in && merge_ub_strides.back() != ge::sym::kSymbolOne && merge_ub_strides.back() != ge::sym::kSymbolZero)) {
+  if (param.repeats.size() == 0 ||
+      (copy_in &&
+       ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+       ge::SymbolicUtils::StaticCheckEq(merge_gm_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue ) ||
+      (!copy_in &&
+       ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+       ge::SymbolicUtils::StaticCheckEq(merge_ub_strides.back(), ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
     // 对应的场景为:gm上是一唯shape,但gm上stride不为1
     param.repeats.emplace_back(ge::sym::kSymbolOne);
     param.gm_strides.emplace_back(ge::sym::kSymbolOne);
@@ -68,9 +74,10 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       }
       // 如果当前轴gm和ub上对应的stride均为0，如果前序轴的stride不为1，则保留当前轴
       bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-                              ub_tensor.vectorized_strides[vec_cur_idx - 1] == ge::ops::One ||
-                              ub_tensor.vectorized_strides[vec_cur_idx - 1] == ge::ops::Zero;
-      if (gm_tensor.axis_strides[i] == ge::ops::Zero && ub_tensor.vectorized_strides[vec_cur_idx] == ge::ops::Zero &&
+          ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx - 1], ge::ops::One ) == ge::TriBool::kTrue ||
+          ge::SymbolicUtils::StaticCheckEq( ub_tensor.vectorized_strides[vec_cur_idx - 1], ge::ops::Zero) == ge::TriBool::kTrue;
+      if (ge::SymbolicUtils::StaticCheckEq(gm_tensor.axis_strides[i], ge::ops::Zero ) == ge::TriBool::kTrue &&
+          ge::SymbolicUtils::StaticCheckEq(ub_tensor.vectorized_strides[vec_cur_idx], ge::ops::Zero) == ge::TriBool::kTrue &&
           ignore_zero_axis) {
         vec_cur_idx--;
         continue;
@@ -78,8 +85,8 @@ bool CalculateDmaParams(const Tensor &gm_tensor, const Tensor &ub_tensor, DataCo
       has_non_zero_axis = true;
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
-      if (cur_axis_stride != gm_tensor.axis_strides[i] ||
-          cur_vectorized_axis_stride != ub_tensor.vectorized_strides[vec_cur_idx]) {
+      if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, gm_tensor.axis_strides[i]) != ge::TriBool::kTrue ||
+          ge::SymbolicUtils::StaticCheckEq(cur_vectorized_axis_stride, ub_tensor.vectorized_strides[vec_cur_idx]) != ge::TriBool::kTrue) {
         UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
@@ -217,13 +224,13 @@ bool CheckAxisContinuous(const std::vector<Tensor> &inputs, const std::vector<Te
                          VectorizedAixsLoopStatus &axis_info, int64_t index) {
   for (size_t i = 0; i < inputs.size(); i++) {
     ascir::SizeExpr cur_axis_stride = axis_info.prev_input_axis_stride[i] * axis_info.prev_repeat;
-    if (cur_axis_stride != inputs[i].vectorized_strides[index]) {
+    if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, inputs[i].vectorized_strides[index]) != ge::TriBool::kTrue) {
       return false;
     }
   }
   for (size_t i = 0; i < outputs.size(); i++) {
     ascir::SizeExpr cur_axis_stride = axis_info.prev_output_axis_stride[i] * axis_info.prev_repeat;
-    if (cur_axis_stride != outputs[i].vectorized_strides[index]) {
+    if (ge::SymbolicUtils::StaticCheckEq(cur_axis_stride, outputs[i].vectorized_strides[index]) != ge::TriBool::kTrue) {
       return false;
     }
   }
@@ -301,9 +308,10 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs, const std::vector<
   bool has_non_zero_axis = false;
   while (vec_cur_idx >= 0) {
     bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-                            inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
-                            inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero;
-    if (inputs[0].vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
+        ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx - 1], One) == ge::TriBool::kTrue ||
+        ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx - 1], Zero) == ge::TriBool::kTrue;
+    if (ge::SymbolicUtils::StaticCheckEq(inputs[0].vectorized_strides[vec_cur_idx], Zero) == ge::TriBool::kTrue &&
+        ignore_zero_axis) {
       vec_cur_idx--;
       continue;
     }

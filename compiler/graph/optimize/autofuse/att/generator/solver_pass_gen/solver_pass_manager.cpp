@@ -18,7 +18,7 @@
 namespace att {
 bool SolverPassManager::CheckArgExist(const Expr &new_arg, const std::vector<Expr> &args) {
   for (auto arg : args) {
-    if (IsValid(arg) && (new_arg == arg)) {
+    if (IsValid(arg) && (ge::SymbolicUtils::StaticCheckEq(new_arg, arg) == ge::TriBool::kTrue)) {
       return true;
     }
   }

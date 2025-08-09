@@ -34,5 +34,17 @@ TEST_F(TestSetOperation, case0)
   SetOperation set_operation;
   Expr res = set_operation.SetComputation(range);
   EXPECT_TRUE(res == 0);
+
+  DimRange dim1;
+  dim1.lower_bound = CreateExpr(0);
+  dim1.upper_bound = CreateExpr(0);
+  auto new_dimranges = set_operation.Diff(dim, dim1);
+  EXPECT_TRUE(new_dimranges.empty());
+
+  DimRange dim2;
+  dim2.lower_bound = CreateExpr(1);
+  dim2.upper_bound = CreateExpr(1);
+  new_dimranges = set_operation.Diff(dim2, dim1);
+  EXPECT_EQ(new_dimranges.size(), 2);
 }
 } // namespace att

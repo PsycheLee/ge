@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "ascendc_ir.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -57,7 +58,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     return tmp_buf_desc;
   }
 
-  bool isAr = node_outputs[0].attr.vectorized_strides.back() == 0;
+  bool isAr = SymbolicUtils::StaticCheckEq(
+                  node_outputs[0].attr.vectorized_strides.back(), sym::kSymbolZero) == TriBool::kTrue;
   auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
 
   ge::Expression r_in_ub_exp = ge::Symbol(1);
@@ -69,8 +71,8 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
       tmp_exp = GetAlignSize(tmp_exp);
     }
 
-    if (node_outputs[0].attr.vectorized_strides[i] == ge::Symbol(0) &&
-        node_inputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
+    if (SymbolicUtils::StaticCheckEq(node_outputs[0].attr.vectorized_strides[i], sym::kSymbolZero) == TriBool::kTrue &&
+        SymbolicUtils::StaticCheckEq(node_inputs[0].attr.vectorized_strides[i], sym::kSymbolZero) != TriBool::kTrue) {
       r_in_ub_exp = sym::Mul(r_in_ub_exp, tmp_exp);
     } else {
       a_in_ub_exp = sym::Mul(a_in_ub_exp, tmp_exp);

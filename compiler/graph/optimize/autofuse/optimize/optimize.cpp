@@ -28,6 +28,7 @@
 #include "common_utils.h"
 #include "node_utils.h"
 #include "util/mem_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -388,7 +389,8 @@ bool IsAllReduce(ge::AscNode &node) {
                  axes.size());
   std::vector<ascir::AxisId> reduce_axes;
   for (size_t i = 0; i < src_strides.size(); ++i) {
-    if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
+    if (ge::SymbolicUtils::StaticCheckEq( src_strides[i], dst_strides[i]) != ge::TriBool::kTrue &&
+        ge::SymbolicUtils::StaticCheckEq(dst_strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       reduce_axes.push_back(axes[i]);
     }
   }
@@ -457,7 +459,7 @@ Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
       GE_ASSERT_TRUE(output_attr->attr.repeats.size() == old_axis_ids.size(),
         "Expand dims for all reduce failed node:%s, Repeats mismatches with reduce, cannot be modified.",
         node->GetName().c_str());
-      if (output_attr->attr.strides[0UL] == 0) {
+      if (ge::SymbolicUtils::StaticCheckEq(output_attr->attr.strides[0UL], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
         output_attr->attr.strides.insert(output_attr->attr.strides.begin(), ge::ops::One);
       }
       else {
@@ -497,7 +499,8 @@ std::unordered_set<size_t> IdentifyZeroStrideAxisIndices(const ascir::ImplGraph 
         GE_ASSERT_TRUE(axis_index < output->attr.strides.size(), "axis index [%zu] is out of range, max_size:[%zu].",
                        axis_index, output->attr.strides.size());
 
-        if (output->attr.strides[axis_index] != ge::sym::kSymbolZero) {
+        if (ge::SymbolicUtils::StaticCheckEq(output->attr.strides[axis_index], ge::sym::kSymbolZero) !=
+            ge::TriBool::kTrue ) {
           has_non_zero_stride = true;
           break;
         }
@@ -559,7 +562,8 @@ static void FindNotLoopAxis(const ascir::NodeView &node, ascir::ImplGraph &impl_
   // find reduce axis of input
   for (auto input : node->inputs()) {
     for (size_t i = 0; i < input->attr.repeats.size(); i++) {
-      if (input->attr.repeats[i] != 1 || input->attr.strides[i] != 0) {
+      if ((ge::SymbolicUtils::StaticCheckEq(input->attr.repeats[i], ge::sym::kSymbolOne) != ge::TriBool::kTrue) ||
+          (ge::SymbolicUtils::StaticCheckEq(input->attr.strides[i], ge::sym::kSymbolZero) != ge::TriBool::kTrue)) {
         continue;
       }
       auto r = impl_graph.FindAxis(input->attr.axis[i]);
@@ -907,7 +911,8 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
         pre_size = pre_size * input_repeats[i];
       }
 
-      if ((concat_dim > 0U) && (pre_size != ge::sym::kSymbolOne)) {
+      if ((concat_dim > 0U) &&
+          (ge::SymbolicUtils::StaticCheckEq(pre_size, ge::sym::kSymbolOne) != ge::TriBool::kTrue )) {
         non_continuous_pair.emplace(concat_dim - 1, concat_dim);
       }
       continue;
@@ -916,10 +921,10 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
     if (ScheduleUtils::IsLoad(node)) {
       auto strides = node->outputs[0U].attr.strides;
       for (int64_t i = static_cast<int64_t>(strides.size() - 1); i >= 0; --i) {
-        if (strides[i] == ge::sym::kSymbolZero) {
+        if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
           continue;
         }
-        if (strides[i] == ge::sym::kSymbolOne) {
+        if (ge::SymbolicUtils::StaticCheckEq(strides[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue ) {
           break;
         } else {
           GELOGD("Node [%s] is last axis load, axis:[%ld].", node->GetNamePtr(), i);

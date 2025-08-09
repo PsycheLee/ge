@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "defalut_reg_func.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ge {
 namespace ascir {
@@ -34,9 +35,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGatherTmpSize(const ge::AscNode
   // calc indices
   Expression indicesSize = ge::Symbol(0);
   auto typeSizeT2 = Expression(Symbol(GetSizeByDataType(node_inputs[1].attr.dtype)));
-  if (typeSizeT2 == INT32_SIZE) {
+  if (SymbolicUtils::StaticCheckEq(typeSizeT2, Symbol(INT32_SIZE)) == TriBool::kTrue) {
     indicesSize = sym::Mul(node_outputs[0].attr.repeats[node_outputs[0].attr.repeats.size() - 1], typeSizeT2);
-  } else if (typeSizeT2 == INT64_SIZE) {
+  } else if (SymbolicUtils::StaticCheckEq(typeSizeT2, Symbol(INT64_SIZE)) == TriBool::kTrue) {
     indicesSize = sym::Mul(node_outputs[0].attr.repeats[node_outputs[0].attr.repeats.size() - 1],
                            (typeSizeT2 + sym::Div(typeSizeT2, Symbol(TWO))));
   }

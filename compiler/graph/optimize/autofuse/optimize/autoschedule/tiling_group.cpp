@@ -12,6 +12,7 @@
 #include "ascgraph_info_complete.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize::autoschedule {
 namespace {
@@ -343,7 +344,8 @@ std::vector<ge::AxisId> CalcReduceAxes(const std::vector<ge::Expression>& src_st
                  axes.size());
   std::vector<ascir::AxisId> reduce_axes;
   for (size_t i = 0; i < src_strides.size(); ++i) {
-    if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
+    if (ge::SymbolicUtils::StaticCheckEq(src_strides[i], dst_strides[i]) != ge::TriBool::kTrue &&
+        ge::SymbolicUtils::StaticCheckEq(dst_strides[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       reduce_axes.push_back(axes[i]);
     }
   }
@@ -466,7 +468,7 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   }
   GELOGD("Concat node [%s], concat_dim is %zu", node.GetNamePtr(), concat_dim);
   // 首轴concat在schedule前会被替换成store，因此canfuse会按照elewise生成AxisGroup
-  if (concat_dim == 0UL || pre_size == (ge::ops::One)) {
+  if (concat_dim == 0UL || (ge::SymbolicUtils::StaticCheckEq(pre_size, ge::ops::One) == ge::TriBool::kTrue)) {
     GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group));
     axes_group.axes_order.reserve(axes_group.y_group.size());
     for (size_t i = 0UL; i < axes_group.y_group.size(); ++i) {

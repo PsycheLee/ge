@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "l2_solver_gen.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att
 {
@@ -44,7 +45,8 @@ namespace att
         if (!IsValid(l2_arg)) {
           return false;
         }
-        if (input_and_const_args[i] == arg_max_value_map_.at(l2_arg))
+        if (ge::SymbolicUtils::StaticCheckEq(input_and_const_args[i], arg_max_value_map_.at(l2_arg)) ==
+            ge::TriBool::kTrue)
         {
           has_repeat_arg = false;
         }
@@ -169,7 +171,7 @@ namespace att
     for (auto l0_arg : l0_args_) {
       GE_ASSERT_TRUE(arg_max_value_map_.find(l0_arg) != arg_max_value_map_.end(),
                      "Ori arg map does not find l0 arg[%s]", l0_arg.Str().get());
-      if (arg_max_value_map_[l0_arg] == ori_l2_arg) {
+      if (ge::SymbolicUtils::StaticCheckEq(arg_max_value_map_[l0_arg], ori_l2_arg) == ge::TriBool::kTrue) {
         return l0_arg;
       }
     }

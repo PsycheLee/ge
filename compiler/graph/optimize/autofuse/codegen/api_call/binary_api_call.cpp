@@ -134,7 +134,7 @@ Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
     const uint32_t axis_ids = x_in.vectorized_axis_pos[i];
     ge::Expression cur_axis_strides = y.vectorized_strides[i];
     ge::Expression cur_axis_repeats = x_in.axis_size[axis_ids];
-    if (cur_axis_repeats != ge::Symbol(1)) {
+    if (ge::SymbolicUtils::StaticCheckEq(cur_axis_repeats, ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       break;
     }
     v_strides = cur_axis_strides;

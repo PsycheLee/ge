@@ -15,7 +15,6 @@
 
 namespace optimize {
 namespace {
-
 bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
   const size_t axis_size = attr.vectorized_axis.size();
   if (axis_size <= 1UL) {
@@ -26,7 +25,7 @@ bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
   GE_ASSERT_TRUE(tail_axis_iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.",
                  attr.vectorized_axis[axis_size - 1UL]);
   const size_t tail_index = std::distance(attr.axis.begin(), tail_axis_iter);
-  if (attr.strides[tail_index] != ge::sym::kSymbolZero) {
+  if (ge::SymbolicUtils::StaticCheckEq(attr.strides[tail_index], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
     return false;
   }
 
@@ -35,7 +34,7 @@ bool IsTailAxisTranspose(const ge::AscTensorAttr &attr) {
     GE_ASSERT_TRUE(tail_axis_iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.",
                    attr.vectorized_axis[i]);
     const size_t index = std::distance(attr.axis.begin(), iter);
-    if (attr.strides[index] != ge::sym::kSymbolZero) {
+    if (ge::SymbolicUtils::StaticCheckEq(attr.strides[index], ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
       return true;
     }
   }
@@ -109,7 +108,8 @@ ge::Status AlignmentStrategy::BroadcastAlignmentInferFunc(const ge::AscNodePtr &
     GE_ASSERT_TRUE(it != output_attr.axis.end());
     const size_t distance = std::distance(output_attr.axis.begin(), it);
     if (found_brc_axis) {
-      if (input_attr.repeats[distance] != ge::sym::kSymbolOne && output_attr.repeats[distance] != ge::sym::kSymbolOne) {
+      if (ge::SymbolicUtils::StaticCheckEq(input_attr.repeats[distance], ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+          ge::SymbolicUtils::StaticCheckEq(output_attr.repeats[distance], ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
         GELOGD("Brc node[%s]'s input will be set aligned for non_tail axis brc.", node->GetNamePtr());
         if (iter->second.align_type == AlignmentType::kNotAligned ||
             iter->second.align_type == AlignmentType::kFixedNotAligned) {
@@ -117,8 +117,10 @@ ge::Status AlignmentStrategy::BroadcastAlignmentInferFunc(const ge::AscNodePtr &
         }
         return ge::SUCCESS;
       }
-    } else if (input_attr.repeats[distance] == ge::sym::kSymbolOne &&
-               output_attr.repeats[distance] != ge::sym::kSymbolOne) {
+    } else if (ge::SymbolicUtils::StaticCheckEq(
+                   input_attr.repeats[distance], ge::sym::kSymbolOne) == ge::TriBool::kTrue &&
+               ge::SymbolicUtils::StaticCheckEq(
+                   output_attr.repeats[distance], ge::sym::kSymbolOne) != ge::TriBool::kTrue) {
       found_brc_axis = true;
     }
   }

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "defalut_reg_func.h"
+#include "graph/symbolizer/symbolic_utils.h"
 #include <cstdint>
 #include <algorithm>
 
@@ -49,7 +50,9 @@ uint32_t GetNonScalarAxisId(ge::AscNodeInputs &node_inputs) {
     }
     // 判断向量化轴Strides不是全0，则认为是正常tensor，将其返回
     if (!std::all_of(node_inputs[i].attr.vectorized_strides.begin(), node_inputs[i].attr.vectorized_strides.end(),
-                     [](const ge::Expression &repeat) { return repeat == ge::sym::kSymbolZero; })) {
+                     [](const ge::Expression &repeat) {
+                       return SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolZero) == TriBool::kTrue;
+                     })) {
       GELOGD("Index %u of the input is non-one tensor.", i);
       return i;
     }
@@ -109,7 +112,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscN
   for (uint32_t i = 0; i < node_inputs[1].attr.repeats.size(); i++) {
     GELOGD("Node %s[%s] input[%u] repeat[%u] is : %s", node.GetTypePtr(), node.GetNamePtr(), 1, i,
            node_inputs[1].attr.repeats[i].Serialize().get());
-    if (node_inputs[1].attr.repeats[i] != Symbol(1)) {
+    if (SymbolicUtils::StaticCheckEq(node_inputs[1].attr.repeats[i], sym::kSymbolOne) != TriBool::kTrue) {
       is_ub_scalar = false;
       break;
     }

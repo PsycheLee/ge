@@ -164,7 +164,7 @@ void GeneralSolverGen::SetInnestDim(const std::vector<Expr> &innest_dim) {
     }
     has_found = false;
     for (const auto &innest_arg : innest_dim) {
-      if (IsValid(innest_arg) && arg == innest_arg) {
+      if (IsValid(innest_arg) && ge::SymbolicUtils::StaticCheckEq(arg, innest_arg) == ge::TriBool::kTrue) {
         has_found = true;
         break;
       }

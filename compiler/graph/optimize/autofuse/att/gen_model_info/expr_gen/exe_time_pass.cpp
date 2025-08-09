@@ -16,6 +16,7 @@
 
 #include "exe_time_pass.h"
 #include "base/att_const_values.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 namespace {
@@ -52,8 +53,10 @@ void ExeTimePassManager::AddBAxis(const std::string &dim_name, const Expr &repea
   for (size_t i = 0; i < output_tensor->dim_info.size(); i++) {
     auto &cur_dim = output_tensor->dim_info[i];
     if ((cur_dim->name == dim_name)) {
-      if ((output_tensor->repeat[i] != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) ||
-          (output_tensor->stride[i] != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero)) {
+      if ((ge::SymbolicUtils::StaticCheckEq(output_tensor->repeat[i], ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+          ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) == ge::TriBool::kTrue) ||
+          (ge::SymbolicUtils::StaticCheckEq(output_tensor->stride[i], ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
+           ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue)) {
         InsertAxis(cur_dim, node_info, broadcast_axis_);
       }
       break;
@@ -67,8 +70,10 @@ void ExeTimePassManager::AddRAxis(const std::string &dim_name, const Expr &repea
   for (size_t i = 0; i < output_tensor->dim_info.size(); i++) {
     auto &cur_dim = output_tensor->dim_info[i];
     if ((cur_dim->name == dim_name)) {
-      if ((repeat != ge::sym::kSymbolOne && output_tensor->repeat[i] == ge::sym::kSymbolOne) ||
-          (stride != ge::sym::kSymbolZero && output_tensor->stride[i] == ge::sym::kSymbolZero)) {
+      if ((ge::SymbolicUtils::StaticCheckEq(repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue &&
+           ge::SymbolicUtils::StaticCheckEq(output_tensor->repeat[i], ge::sym::kSymbolOne) == ge::TriBool::kTrue) ||
+          (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue &&
+           ge::SymbolicUtils::StaticCheckEq(output_tensor->stride[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue)) {
         InsertAxis(cur_dim, node_info, reduce_axis_);
       } else {
         InsertAxis(cur_dim, node_info, non_reduce_axis_);

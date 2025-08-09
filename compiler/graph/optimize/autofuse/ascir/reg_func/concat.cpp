@@ -68,7 +68,7 @@ bool IsAllStaticAligned(AscNodeInputs &node_inputs, uint32_t concat_dim, int32_t
       axis = sym::Mul(axis, node_inputs[i].attr.repeats[j]);
     }
 
-    if (ge::sym::Mod(axis, ge::Symbol(align_size)) != ge::Symbol(0)) {
+    if (SymbolicUtils::StaticCheckEq(ge::sym::Mod(axis, ge::Symbol(align_size)), sym::kSymbolZero) != TriBool::kTrue) {
       GELOGD("The product of dims after concat_dim is %s, not aligned.",
               ge::SymbolicUtils::ToString(ge::sym::Mod(axis, ge::Symbol(align_size))).c_str());
       return false;
@@ -125,7 +125,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
   bool flag = false;  // 是否尾轴合并
   uint32_t concat_dim = 0;
   for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
-    if (node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i]) {
+    if (SymbolicUtils::StaticCheckEq(node_outputs[0].attr.repeats[i], node_inputs[0].attr.repeats[i]) != TriBool::kTrue) {
       concat_dim = i;
       if (i != node_outputs[0].attr.repeats.size() - 1) {
         flag = true;
@@ -136,7 +136,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcConcatTmpSize(const ge::AscNode
   (void) ge::AttrUtils::GetBool(node.GetOpDesc(), "_concat_small_tail", concat_small_tail);
   const auto tmp_buf_size = concat_small_tail ? CalcForSmallTailKernel(node_outputs, concat_dim) :
                             CalcForDefaultKernel(node_inputs, concat_dim, flag);
-  if (tmp_buf_size == ge::Symbol(0)) {
+  if (SymbolicUtils::StaticCheckEq(tmp_buf_size, sym::kSymbolZero) == TriBool::kTrue) {
     GELOGI("%s does not require tmp buf", node.GetNamePtr());
     return {};
   }

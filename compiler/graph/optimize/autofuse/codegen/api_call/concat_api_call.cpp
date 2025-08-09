@@ -387,7 +387,7 @@ bool ConcatApiCall::IsAllAligned(ConcatApiCall::ConcatTiling &tiling) {
   auto offset = ge::ops::Zero;
   for (size_t index = 0U; index < tiling.src_col_actual_size_exprs.size(); ++index) {
     auto size = ge::Symbol(tiling.data_type_size) * tiling.src_col_actual_size_exprs[index];
-    if (ge::sym::Mod(size, ge::Symbol(kDataBlockSize)) != ge::ops::Zero) {
+    if (ge::SymbolicUtils::StaticCheckEq(ge::sym::Mod(size, ge::Symbol(kDataBlockSize)), ge::ops::Zero) != ge::TriBool::kTrue) {
       GELOGI("input[%zu] size = %s, is not aligned", index,
              ge::SymbolicUtils::ToString(tiling.src_col_actual_size_exprs[index]).c_str());
       return false;

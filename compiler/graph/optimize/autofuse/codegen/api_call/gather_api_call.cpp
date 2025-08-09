@@ -17,6 +17,7 @@
 #include "common/checker.h"
 #include "api_call_factory.h"
 #include "api_call_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace codegen {
 using namespace std;
@@ -76,7 +77,7 @@ std::string CalGatherOuterAxisOffset(const std::vector<ascir::AxisId> &current_a
   ascir::SizeExpr size_product = ge::sym::kSymbolOne;
   for (auto axis_id = gather_outer_axis_id.rbegin(); axis_id != gather_outer_axis_id.rend(); axis_id++) {
     auto axis = tpipe.tiler.GetAxis(*axis_id);
-    if (axis.size == ge::sym::kSymbolOne) {
+    if (ge::SymbolicUtils::StaticCheckEq(axis.size, ge::sym::kSymbolOne) == ge::TriBool::kTrue) {
       gather_outer_axis_strides.emplace_back(ge::sym::kSymbolZero);
     } else {
       gather_outer_axis_strides.emplace_back(size_product);

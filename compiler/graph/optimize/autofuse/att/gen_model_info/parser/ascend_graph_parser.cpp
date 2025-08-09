@@ -26,6 +26,7 @@
 #include "util/thread_local_context.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "common_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";
@@ -418,7 +419,7 @@ void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr
     int32_t pre_no_zero_index;  // 记录上一个非0 stride的子轴
     for (int32_t i = (static_cast<int32_t>(tensor->repeat.size()) - 1); i >= 0; --i) {
       // stride为0的维度， stride不修改
-      if (tensor->stride[i] == 0) {
+      if (ge::SymbolicUtils::StaticCheckEq(tensor->stride[i], ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
         new_stride[i] = tensor->stride[i];
         continue;
       }

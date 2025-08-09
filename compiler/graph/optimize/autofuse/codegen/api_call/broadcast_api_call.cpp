@@ -17,6 +17,7 @@
 #include "common/checker.h"
 #include "api_call_factory.h"
 #include "api_call_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace {
 constexpr size_t kSingleAxisSize = 1U;
@@ -50,7 +51,8 @@ Status DimensionCollapse(const Tensor &input, const Tensor &output,
   for (; pos < input.vectorized_axis.size(); pos++) {
     ascir::SizeExpr input_stride = input.vectorized_strides[pos];
     ascir::SizeExpr output_stride = output.vectorized_strides[pos];
-    if (input_stride == 0 && output_stride == 0) {
+    if (ge::SymbolicUtils::StaticCheckEq(input_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
+        ge::SymbolicUtils::StaticCheckEq(output_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     prev_input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
@@ -64,16 +66,17 @@ Status DimensionCollapse(const Tensor &input, const Tensor &output,
 
   tmp.push_back(pos);
   pos++;
-  bool prev_status = prev_input_repeat != prev_output_repeat;
+  bool prev_status = ge::SymbolicUtils::StaticCheckEq(prev_input_repeat, prev_output_repeat) != ge::TriBool::kTrue;
   for (; pos < input.vectorized_axis.size(); pos++) {
     ascir::SizeExpr cur_input_stride = input.vectorized_strides[pos];
     ascir::SizeExpr cur_output_stride = output.vectorized_strides[pos];
-    if (cur_input_stride == 0 && cur_output_stride == 0) {
+    if (ge::SymbolicUtils::StaticCheckEq(cur_input_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue &&
+        ge::SymbolicUtils::StaticCheckEq(cur_output_stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       continue;
     }
     auto &cur_input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
     auto &cur_output_repeat = output.axis_size[output.vectorized_axis_pos[pos]];
-    bool cur_status = cur_input_repeat != cur_output_repeat;
+    bool cur_status = ge::SymbolicUtils::StaticCheckEq(cur_input_repeat, cur_output_repeat) != ge::TriBool::kTrue ;
     if (cur_status != prev_status) {
       broadcast_num = prev_status ? broadcast_num + 1 : broadcast_num;
       result.push_back({prev_status, tmp});
@@ -225,7 +228,7 @@ static bool IsBroadcastConstantTensor(const Tensor &tensor) {
   bool tensor_constant = true;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
     auto &src_repeat = tensor.axis_size[tensor.vectorized_axis_pos[i]];
-    if (src_repeat != 1) {
+    if (ge::SymbolicUtils::StaticCheckEq(src_repeat, ge::sym::kSymbolOne) != ge::TriBool::kTrue ) {
       tensor_constant = false;
       break;
     }

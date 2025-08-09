@@ -17,12 +17,13 @@
 #include "set_operation.h"
 #include <unordered_map>
 #include "common/checker.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   std::vector<DimRange> new_dim_ranges;
-  if ((range1.lower_bound == range2.lower_bound) &&
-      (range1.upper_bound == range2.upper_bound)) {
+  if ((ge::SymbolicUtils::StaticCheckEq(range1.lower_bound, range2.lower_bound) == ge::TriBool::kTrue) &&
+      (ge::SymbolicUtils::StaticCheckEq(range1.upper_bound, range2.upper_bound) == ge::TriBool::kTrue)) {
     return new_dim_ranges;
   }
   Expr ori_lower_bound = range1.lower_bound;
@@ -37,11 +38,11 @@ std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
   upper_range.lower_bound = upper_bound;
   upper_range.upper_bound = ori_upper_bound;
 
-  if (lower_range.lower_bound == lower_range.upper_bound) {
+  if (ge::SymbolicUtils::StaticCheckEq(lower_range.lower_bound, lower_range.upper_bound) == ge::TriBool::kTrue) {
     new_dim_ranges.emplace_back(upper_range);
     return new_dim_ranges;
   }
-  if (upper_range.lower_bound == upper_range.upper_bound) {
+  if (ge::SymbolicUtils::StaticCheckEq(upper_range.lower_bound, upper_range.upper_bound) == ge::TriBool::kTrue) {
     new_dim_ranges.emplace_back(lower_range);
     return new_dim_ranges;
   }

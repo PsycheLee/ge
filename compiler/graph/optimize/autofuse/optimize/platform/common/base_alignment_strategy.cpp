@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "base_alignment_strategy.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
 ge::Status BaseAlignmentStrategy::DefaultAlignmentInferFunc(const ge::AscNodePtr &node) {
@@ -89,7 +90,7 @@ ge::Status BaseAlignmentStrategy::ReduceAlignmentInferFunc(const ge::AscNodePtr 
                    "Can not find vectorized axis [%ld] in [%s]'s output tensor.", axis, node->GetNamePtr());
     const int64_t axis_index = std::distance(output_attr.axis.begin(), axis_tensor_iter);
     const auto &stride = output_attr.strides[axis_index];
-    if (stride == ge::sym::kSymbolZero) {
+    if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
       tensor_to_align_type_[&output->attr] = {AlignmentType::kNotAligned};
     } else {
       tensor_to_align_type_[&output->attr] = {AlignmentType::kAligned};
@@ -401,14 +402,14 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
       if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kDiscontinuous)) {
         auto aligned_stride = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / dtype_size);
         // 尾轴且非连续, 尾轴stride对齐到32B
-        if (stride == ge::sym::kSymbolZero) {
+        if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
           current_stride = ge::sym::kSymbolZero;
         } else {
           current_stride = aligned_stride;
         }
         size_product = aligned_stride * repeat;
       } else {
-        if (stride == ge::sym::kSymbolZero) {
+        if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) == ge::TriBool::kTrue) {
           current_stride = ge::sym::kSymbolZero;
         } else {
           current_stride = size_product;
@@ -417,7 +418,7 @@ ge::Status BaseAlignmentStrategy::SetVectorizedStridesForOneNode(const ge::AscNo
         if ((axis_it == output_vec_axis.rbegin()) && (type_iter->second.align_type == AlignmentType::kAligned)) {
           // 尾轴且需要对齐：对齐repeat后更新size_product
           size_product = size_product * ge::sym::Align(repeat, kAlignWidth / dtype_size);
-        } else if (stride != ge::sym::kSymbolZero) {
+        } else if (ge::SymbolicUtils::StaticCheckEq(stride, ge::sym::kSymbolZero) != ge::TriBool::kTrue) {
           // 非尾轴或不需要对齐
           size_product = size_product * repeat;
         }

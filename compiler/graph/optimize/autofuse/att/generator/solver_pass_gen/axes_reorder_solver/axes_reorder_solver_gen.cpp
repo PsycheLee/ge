@@ -25,7 +25,7 @@ ExprUintMap AxesReorderSolverGen::priority_map_;
 
 bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg) {
   for (const auto &arg : args) {
-    if (arg == check_arg) {
+    if (ge::SymbolicUtils::StaticCheckEq(arg, check_arg) == ge::TriBool::kTrue) {
       return true;
     }
   }
