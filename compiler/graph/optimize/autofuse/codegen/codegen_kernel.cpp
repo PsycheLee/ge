@@ -3555,16 +3555,14 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
         (scheduled_results[0].schedule_groups.size() == 1)) {
       auto schedule_graphs = scheduled_results[0].schedule_groups[0].impl_graphs;
       for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
-        ascir::ImplGraph kernel_graph(graph_name.c_str());
-        kernel_graph.CopyFrom(schedule_graphs[i]);
-        Kernel kernel(kernel_graph.GetName());
+        Kernel kernel(schedule_graphs[i].GetName());
         kernel.SetUseListTensor(use_list_tensor);
         kernel.tiler.SetTilingCaseId(i);
-        GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
+        GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[i], fused_schedule_result, kernel),
                           "Codegen parse graph failed");
-        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(kernel_graph, ss, kernel_file_ptr));
+        GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[i], ss, kernel_file_ptr));
         std::string tmp;
-        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
+        GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, schedule_graphs[i]),
                           "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
         ss << tmp;
         ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
@@ -3582,17 +3580,15 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::FusedScheduledResult &fused
           for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
             std::string tiling_data = "AscGraph" + std::to_string(graph_id) + "ScheduleResult" + std::to_string(i) +
                                       "G" + std::to_string(j) + "TilingData";
-            ascir::ImplGraph kernel_graph(graph_name.c_str());
-            kernel_graph.CopyFrom(schedule_graphs[k]);
-            Kernel kernel(kernel_graph.GetName());
+            Kernel kernel(schedule_graphs[k].GetName());
             kernel.SetUseListTensor(use_list_tensor);
             kernel.tiler.SetTilingCaseId(k);
             kernel.tiler.EnableGroupParallel(scheduled_results[i].enable_group_parallel);
-            GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, fused_schedule_result, kernel),
+            GE_CHK_STATUS_RET(Kernel::ParseGraph(schedule_graphs[k], fused_schedule_result, kernel),
                               "Codegen parse graph failed");
-            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(kernel_graph, ss, kernel_file_ptr));
+            GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(schedule_graphs[k], ss, kernel_file_ptr));
             std::string tmp;
-            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
+            GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, schedule_graphs[k]),
                               "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
             ss << tmp;
             std::string filed_name = "t.graph" + std::to_string(graph_id) + "_result" + std::to_string(i) + "_g" +
