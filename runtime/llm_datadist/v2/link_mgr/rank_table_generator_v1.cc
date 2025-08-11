@@ -93,7 +93,7 @@ ge::Status RankTableGeneratorV1::MergeRankTable(int32_t local_device_id,
     merged_info[server.server_id].emplace(peer_device);
   }
 
-  merged_rank_table.version = local_rank_table.version;
+  merged_rank_table.version = kConfigVersionV1;
   merged_rank_table.status = local_rank_table.status;
   int32_t rank_id = 0;
   for (const auto &it : merged_info) {
