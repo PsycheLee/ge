@@ -93,11 +93,7 @@ enum class TilingDataType {
   // buffer params
   BUFFER_SIZE,
   TENSOR_SIZE,
-  GM_SIZE,
-  OUTPUT_GM_SIZE,
-  OUTPUT_SINGLE_CORE_SIZE,
-  // attr params
-  ATTR_PARAMS,
+  TILING_DATA_TYPE_ALL,
   TILING_DATA_TYPE_ERR = std::numeric_limits<int32_t>::max(),
 };
 

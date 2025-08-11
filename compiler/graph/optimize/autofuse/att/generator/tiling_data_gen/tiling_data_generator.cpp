@@ -82,11 +82,7 @@ const std::unordered_map<TilingDataType, std::string> kTilingDataTypeToAnnotatio
      "  // 含义：Tbuf或者Queue使用的内存大小\n"
      "  // 约束：定义了Tbuf或者Queue则会生成该参数\n"
      "  // 计算公式：若该内存被多个算子使用，不考虑内存复用，则大小为各个算子的总和，考虑内存复用则为峰值时刻内存"},
-    {TilingDataType::TENSOR_SIZE, "  // 含义：Tensor所占用内存大小"},
-    {TilingDataType::ATTR_PARAMS, "  // 含义:属性参数定义"},
-    {TilingDataType::GM_SIZE, "  // 含义：GM的总大小"},
-    {TilingDataType::OUTPUT_GM_SIZE, "  // 含义：输出的gm大小"},
-    {TilingDataType::OUTPUT_SINGLE_CORE_SIZE, "  // 含义：单核输出的gm大小"}};
+    {TilingDataType::TENSOR_SIZE, "  // 含义：Tensor所占用内存大小"}};
 using IsGenEnableFunc = std::function<bool(const ExtraInfoConfig &)>;
 const std::unordered_map<TilingDataGenType, IsGenEnableFunc> kIsGenEnableFuncMap = {
     {TilingDataGenType::AXES_TILING_DATA_GEN,
@@ -102,9 +98,7 @@ const std::unordered_map<TilingDataGenType, IsGenEnableFunc> kIsGenEnableFuncMap
        return true;
      }},
     {TilingDataGenType::MEMORY_TILING_DATA_GEN,
-     [](const ExtraInfoConfig &config) -> bool { (void)config; return true; }},
-    {TilingDataGenType::ATTR_TILING_DATA_GEN,
-     [](const ExtraInfoConfig &config) -> bool { return config.with_tiling_ctx; }}};
+     [](const ExtraInfoConfig &config) -> bool { (void)config; return true; }}};
 
 bool IsGenEnable(const TilingDataGenType tiling_data_gen_type) {
   const auto iter = kIsGenEnableFuncMap.find(tiling_data_gen_type);
@@ -533,14 +527,6 @@ ge::Status MemoryTilingDataGen::Init() {
   for (const auto &tensor : model_info_.tensor_exprs) {
     SetTilingData(TilingDataType::TENSOR_SIZE, tensor.first, Str(tensor.second), tiling_data_map_);
   }
-  // GMSizeParam
-  SetTilingData(TilingDataType::GM_SIZE, kGmSize, "", tiling_data_map_);
-  for (uint32_t output_index = 0; output_index < model_info_.output_size; output_index++) {
-    SetTilingData(TilingDataType::OUTPUT_GM_SIZE, "output" + std::to_string(output_index) + "_total_size", "",
-                  tiling_data_map_);
-    SetTilingData(TilingDataType::OUTPUT_SINGLE_CORE_SIZE,
-                  "output" + std::to_string(output_index) + "_single_core_size", "", tiling_data_map_);
-  }
   return ge::SUCCESS;
 }
 
@@ -551,10 +537,6 @@ std::vector<std::string> MemoryTilingDataGen::GetTilingFuncImpl(const std::strin
   }
   for (const auto &container : model_info_.tensor_exprs) {
     func_impls.emplace_back(GenFuncImpl(container, tiling_type, model_info_.variable_expr_map));
-  }
-  const auto iter = model_info_.hardware_cons.find(HardwareDef::GM);
-  if (iter != model_info_.hardware_cons.end()) {
-    func_impls.emplace_back(GenFuncImpl({kGmSize, iter->second}, tiling_type, model_info_.variable_expr_map));
   }
   return func_impls;
 }
@@ -567,36 +549,20 @@ std::string MemoryTilingDataGen::GetTilingFuncInvoke() const {
   for (const auto &container : model_info_.tensor_exprs) {
     func_invoke += GenFuncInvoke(container.first);
   }
-  const auto iter = model_info_.hardware_cons.find(HardwareDef::GM);
-  if (iter != model_info_.hardware_cons.end()) {
-    func_invoke += GenFuncInvoke(kGmSize);
-  }
   return func_invoke;
-}
-
-ge::Status AttrTilingDataGen::Init() {
-  // AttrParams
-  std::set<std::string> uniq_names;
-  for (const auto &optional : model_info_.graph_input_infos.optional_atts) {
-    const std::string var_name = optional.second.optional_name.empty() ? "optional_att" + std::to_string(optional.first)
-                                                                       : optional.second.optional_name;
-    uniq_names.insert(var_name);
-  }
-  for (const auto &name : uniq_names) {
-    SetTilingData(TilingDataType::ATTR_PARAMS, name, "", tiling_data_map_);
-  }
-  return ge::SUCCESS;
 }
 
 std::vector<std::string> TilingDataGenerator::GetTilingFuncImpl(const uint32_t tiling_key,
                                                                 const TilingDataGenType tiling_data_gen_type) const {
   // gen axes tiling func impl
   std::vector<std::string> impl_codes;
+  std::unordered_set<std::string> uniq_codes;
   for (const auto &tiling_data_gen : GetTilingDataGens(tiling_key)) {
     if ((tiling_data_gen_type == TilingDataGenType::ALL_TILING_DATA_GEN) ||
         ((tiling_data_gen->GetTilingDataGenType() == tiling_data_gen_type) && (IsGenEnable(tiling_data_gen_type)))) {
       const auto &impl_code = tiling_data_gen->GetTilingFuncImpl(extra_info_config_.tiling_data_type_name);
-      impl_codes.insert(impl_codes.end(), impl_code.cbegin(), impl_code.cend());
+      std::copy_if(impl_code.begin(), impl_code.end(), std::back_inserter(impl_codes),
+                   [&uniq_codes](const std::string &code) { return uniq_codes.insert(code).second; });
     }
   }
   return impl_codes;
@@ -630,7 +596,6 @@ ge::Status TilingDataGenerator::Init() {
 
 ge::Status TilingDataGenerator::GenTilingData(const ModelInfo &model_info) {
   const auto tiling_key = model_info.tiling_case_id;
-  graphs_tiling_data_gens_[tiling_key] = {};
   // Init tiling data gen for axes
   auto axes_tiling_data_gen = ge::MakeShared<AxesTilingDataGen>(model_info);
   GE_ASSERT_NOTNULL(axes_tiling_data_gen, "Init AxesTilingDataGen failed, tiling_key[%u].", tiling_key);
@@ -648,12 +613,6 @@ ge::Status TilingDataGenerator::GenTilingData(const ModelInfo &model_info) {
   GE_ASSERT_NOTNULL(memory_tiling_data_gen, "Init BlockTilingDataGen failed, tiling_key[%u].", tiling_key);
   GE_ASSERT_SUCCESS(memory_tiling_data_gen->Init());
   graphs_tiling_data_gens_[tiling_key].emplace_back(memory_tiling_data_gen);
-
-  // Init tiling data gen for AttrTilingDataGen
-  auto att_tiling_data_gen = ge::MakeShared<AttrTilingDataGen>(model_info);
-  GE_ASSERT_NOTNULL(att_tiling_data_gen, "Init AttrTilingDataGen failed, tiling_key[%u].", tiling_key);
-  GE_ASSERT_SUCCESS(att_tiling_data_gen->Init());
-  graphs_tiling_data_gens_[tiling_key].emplace_back(att_tiling_data_gen);
   return ge::SUCCESS;
 }
 
@@ -689,7 +648,6 @@ std::vector<std::pair<std::string, std::string>> TilingDataGenerator::GetTilingD
           (IsGenEnable(tiling_data_gen_type))) {
         const auto &data_with_annotation = tiling_data_gen->GetTilingDataWithAnnotation();
         res.insert(res.end(), data_with_annotation.cbegin(), data_with_annotation.cend());
-        break;
       }
     }
   }

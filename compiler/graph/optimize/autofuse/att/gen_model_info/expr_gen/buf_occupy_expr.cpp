@@ -65,7 +65,8 @@ ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<Tens
 }
 
 
-ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) const {
+ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &occup_per_tensor,
+                                              Expr &occup_total) const {
   std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
   for (const auto &tensors : container->GetCoTensors()) {
     for (const auto &tensor : tensors) {
@@ -73,7 +74,7 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &con
     }
   }
   // 获取共存tensor size total
-  GE_ASSERT_SUCCESS(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr, container->align), "Get tensor size failed.");
+  GE_ASSERT_SUCCESS(GetCoTensorSizeExpr(container->GetCoTensors(), occup_per_tensor, container->align), "Get tensor size failed.");
   for (const auto &tensor : container->allocated_tensors) {
     if (co_tensors.find(tensor) != co_tensors.end()) {
       continue;
@@ -86,18 +87,20 @@ ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &con
     }
     GELOGD("Get tensor [%s] size : [%s]", tensor->name.c_str(), tensor_size_expr.Serialize().get());
     GE_ASSERT_TRUE(IsValid(tensor_size_expr), "Tensor [%s] has no expr.", tensor->name.c_str());
-    if (IsValid(container_occup_expr)) {
-      container_occup_expr = ge::sym::Max(container_occup_expr, tensor_size_expr);
+    if (IsValid(occup_per_tensor)) {
+      occup_per_tensor = ge::sym::Max(occup_per_tensor, tensor_size_expr);
     } else {
-      container_occup_expr = tensor_size_expr;
+      occup_per_tensor = tensor_size_expr;
     }
   }
   // 最大tensor_size * buffer_num
   Expr buffer_num_expr = ArgListManager::GetInstance().GetArgExpr(container->name);
+  occup_total = occup_per_tensor;
   if (IsValid(buffer_num_expr)) {
-    container_occup_expr = ge::sym::Mul(container_occup_expr, buffer_num_expr);
+    occup_total = ge::sym::Mul(occup_per_tensor, buffer_num_expr);
   }
-  GELOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
+  GELOGD("Get container [%s] occupy : occup_per_tensor[%s], occup_total[%s]", container->name.c_str(),
+         occup_per_tensor.Str().get(), occup_total.Str().get());
   return ge::SUCCESS;
 }
 
@@ -105,10 +108,11 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
                                                 std::map<std::string, Expr> &container_exprs) {
   for (auto &container : tuning_space_->containers) {
     Expr container_occup_expr;
-    GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
+    Expr occup_total;
+    GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr, occup_total), "Get container occupy failed.");
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
-      SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
+      SummaryBufferOccup(buffer_occup, scope, occup_total);
       GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
@@ -132,8 +136,9 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
 
 ge::Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
   Expr container_occup_expr;
+  Expr occup_per_tensor;
   for (auto &container : tuning_space_->global_containers) {
-    GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
+    GE_ASSERT_SUCCESS(GetOccupInContainer(container, occup_per_tensor, container_occup_expr), "Get container occupy failed.");
     GELOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
     if (IsValid(global_occup_expr)) {
       global_occup_expr = ge::sym::Add(global_occup_expr, container_occup_expr);

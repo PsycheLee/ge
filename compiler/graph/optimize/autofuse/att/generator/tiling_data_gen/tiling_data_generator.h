@@ -28,7 +28,6 @@ enum class TilingDataGenType {
   AXES_TILING_DATA_GEN,
   GENERAL_TILING_DATA_GEN,
   MEMORY_TILING_DATA_GEN,
-  ATTR_TILING_DATA_GEN,
   ALL_TILING_DATA_GEN,
   TILING_DATA_GEN_TYPE_ERR = std::numeric_limits<int32_t>::max(),
 };
@@ -130,16 +129,6 @@ class MemoryTilingDataGen : public TilingDataGenBase {
   std::string GenFuncImpl(const std::pair<std::string, Expr> &var_name_to_expr,
                           const std::string &tiling_type, const ExprExprMap &container_expr) const;
   std::string GenFuncInvoke(const std::string &var_name) const;
-};
-
-class AttrTilingDataGen : public TilingDataGenBase {
- public:
-  explicit AttrTilingDataGen(const ModelInfo &model_info)
-      : TilingDataGenBase(TilingDataGenType::ATTR_TILING_DATA_GEN, model_info){};
-  ~AttrTilingDataGen() override = default;
-  ge::Status Init() override;
-
- private:
 };
 
 using TilingDataGenPtr = std::shared_ptr<TilingDataGenBase>;

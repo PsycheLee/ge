@@ -164,7 +164,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ret = std::system(R"(sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|printf(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());\n|' ./test/sample/gen_data_st/tiling_func_main.cpp)");
+  ret = std::system(R"(sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|printf(\"Get tiling data:get_b0_size=%u, get_b1_size=%u, get_b2_size=%u, get_b3_size=%u, get_b4_size=%u, get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_b0_size(), tiling_data.get_b1_size(), tiling_data.get_b2_size(), tiling_data.get_b3_size(), tiling_data.get_b4_size(), tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());\n|' ./test/sample/gen_data_st/tiling_func_main.cpp)");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
   std::string input_json_str = R"(
@@ -191,6 +191,11 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto read_string = ReadFile(kGenDataFile);
   std::map<std::string, std::string> result = ParseKeyValuePairs(read_string, "=");
   std::map<std::string, int32_t> expect_min_res = {
+      {"get_b0_size", 4096},
+      {"get_b1_size", 4096},
+      {"get_b2_size", 4096},
+      {"get_b3_size", 4096},
+      {"get_b4_size", 4096},
       {"get_ndb_size", 1},
       {"get_ndbt_size", 1},
       {"get_ND", 1},

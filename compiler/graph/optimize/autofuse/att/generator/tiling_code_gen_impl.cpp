@@ -1427,6 +1427,11 @@ static TilingOption tiling_option_default{};
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + arg_name + " is %d in " +
                           model_info.schedule_group_ident.GetItemPrefix() + ".\", Get" + arg_name + "(tiling_data));");
    }
+   for (const auto &var : model_info.container_exprs) {
+     tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + var.first + " is %u in tiling case " +
+                          model_info.schedule_group_ident.GetItemPrefix() + ".\", tiling_data.get_" + var.first +
+                          "());");
+   }
    GE_ASSERT_SUCCESS(GenExtraSummaryInfo(args_manager), "Generate summary info failed.");
    if (hardware_has_ub_) {
      tiling_func_.AddLine(
@@ -2106,6 +2111,9 @@ static TilingOption tiling_option_default{};
    for (const auto &arg : args_manager.GetSearchableVars()) {
      set_codes += "    to_tiling.set_" + Str(arg) + "(from_tiling.get_" + Str(arg) + "());\n";
    }
+   for (const auto &var : model_info.container_exprs) {
+     set_codes += "    to_tiling.set_" + var.first + "(from_tiling.get_" + var.first + "());\n";
+   }
    auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
    set_codes += "    to_tiling.set_" + core_num + "(from_tiling.get_" + core_num + "());\n";
    if (config_.gen_extra_infos) {
@@ -2170,6 +2178,9 @@ ge::Status TilingCodeGenImpl::GenGetTilingDataFromCopy() {
     }
     for (const auto &arg : args_manager.GetSearchableVars()) {
       set_codes += "    to_tiling.set_" + Str(arg) + "(from_tiling.get_" + Str(arg) + "());\n";
+    }
+    for (const auto &arg : model_info.container_exprs) {
+      set_codes += "    to_tiling.set_" + arg.first + "(from_tiling.get_" + arg.first + "());\n";
     }
   }
   auto core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);

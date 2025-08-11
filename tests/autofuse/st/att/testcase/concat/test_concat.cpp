@@ -1128,39 +1128,44 @@ TEST_F(STestGenConcat, tque_tbuf_case1)
 #include <iostream>
 #include "Concat_tiling_data.h"
 using namespace optiling;
+#define MY_ASSERT(expr) \
+do {\
+  if (!(expr)) {\
+    std::cerr<<"Assert failed "<<#expr <<std::endl;\
+    std::exit(1);\
+  }\
+} while (0)
 
-void PrintResult(AscGraph0ScheduleResult0G0TilingData& tilingData0,AscGraph0ScheduleResult1G0TilingData& tilingData1) {
-  std::cout << "========================AscGraph0ScheduleResult0G0TilingData============================" << std::endl;
-  std::cout << "tmp_tbuf_size"<< " = " << tilingData0.get_tmp_tbuf_size() << std::endl;
-  std::cout << "tmp_tbuf_0_size"<< " = " << tilingData0.get_tmp_tbuf_0_size() << std::endl;
-  std::cout << "q0_size"<< " = " << tilingData0.get_q0_size() << std::endl;
-  std::cout << "b1_size"<< " = " << tilingData0.get_b1_size() << std::endl;
-  std::cout << "b2_size"<< " = " << tilingData0.get_b2_size() << std::endl;
-  std::cout << "b3_size"<< " = " << tilingData0.get_b3_size() << std::endl;
-  std::cout << "========================AscGraph0ScheduleResult1G0TilingData============================" << std::endl;  
-  std::cout << "tmp_tbuf0_size"<< " = " << tilingData1.get_tmp_tbuf_0_size() << std::endl;
-  std::cout << "q0_size"<< " = " << tilingData1.get_q0_size() << std::endl;
-  std::cout << "q1_size"<< " = " << tilingData1.get_q1_size() << std::endl;
-  std::cout << "q2_size"<< " = " << tilingData1.get_q2_size() << std::endl;
-  std::cout << "b3_size"<< " = " << tilingData1.get_b3_size() << std::endl;  
+void PrintResult(case0TilingData& tilingData) {
+  std::cout << "====================================================" << std::endl;
+  MY_ASSERT(tilingData.get_graph0_tiling_key() == 1);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b1_size() == 0);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b2_size() == 0);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_b3_size() == 0);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_q0_size() == 0);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_size() == 0);
+  MY_ASSERT(tilingData.graph0_result0_g0_tiling_data.get_tmp_tbuf_0_size() == 0);
+
+  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_b3_size() == 4096);
+  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q0_size() == 4096);
+  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q1_size() == 4096);
+  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_q2_size() == 4096);
+  MY_ASSERT(tilingData.graph0_result1_g0_tiling_data.get_tmp_tbuf_0_size() == 16384);
+  std::cout << "====================================================" << std::endl;
 }
 
 int main() {
-  AscGraph0ScheduleResult0G0TilingData tilingData0;
-  AscGraph0ScheduleResult1G0TilingData tilingData1;
-  tilingData0.set_tmp_tbuf_size(64);
-  tilingData0.set_tmp_tbuf_0_size(64);
-  tilingData0.set_q0_size(128);
-  tilingData0.set_b1_size(512);
-  tilingData0.set_b2_size(512);
-  tilingData0.set_b3_size(512);
-
-  tilingData1.set_tmp_tbuf_0_size(64);
-  tilingData1.set_q0_size(128);
-  tilingData1.set_q1_size(512);
-  tilingData1.set_q2_size(512);
-  tilingData1.set_b3_size(512);
-  PrintResult(tilingData0,tilingData1);
+  case0TilingData tilingData;   
+  tilingData.set_block_dim(64);
+  tilingData.set_ub_size(245760);
+  tilingData.graph0_result0_g0_tiling_data.set_ND(1024);  
+  tilingData.graph0_result1_g0_tiling_data.set_S0(1024); 
+  if (GetTiling(tilingData)) {
+    PrintResult(tilingData);
+  } else {
+    std::cout << "addlayernorm tiling func execute failed." << std::endl;
+    return -1;
+  }
   return 0;
 }
 )";

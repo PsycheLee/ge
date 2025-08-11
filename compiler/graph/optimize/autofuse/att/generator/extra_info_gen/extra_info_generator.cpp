@@ -509,8 +509,6 @@ ge::Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::
     // 轴对应的TilingData相关参数
     type_name_to_definition["CoreParams"] +=
         WriteCoreParamData(model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_data_vars);
-    type_name_to_definition["AttrParams"] +=
-        WriteCoreParamData(model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_data_vars);
     if (config_.do_api_tiling) {
       type_name_to_definition["ApiParams"] += GenApiTilingParam(model_info.tiling_case_id, tiling_data_vars);
     }
@@ -523,7 +521,6 @@ ge::Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std
   GE_ASSERT_NOTNULL(model_info);
   // 轴对应的TilingData相关参数
   WriteCoreParamData(*model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_vars);
-  WriteCoreParamData(*model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_vars);
   if (config_.do_api_tiling) {
     GenApiTilingParam(model_info->tiling_case_id, tiling_vars);
   }

@@ -41,7 +41,7 @@ private:
                                                 const Expr &align) const;
 
   // 获取container的占用size信息
-  ge::Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) const;
+  ge::Status GetOccupInContainer(ContainerPtr &container, Expr &occup_per_tensor, Expr &occup_total) const;
 
   // GetTotalBufferOccup具体实现
   ge::Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
