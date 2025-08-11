@@ -24,6 +24,7 @@
 #include "graph/ascendc_ir/ascir_registry.h"
 #include "ascir.h"
 #include "schedule_result.h"
+#include "symbolizer/symbolic_utils.h"
 
 namespace ascgen_utils {
   const string INVALID_TILING = "invalid_tiling";
@@ -66,10 +67,11 @@ namespace ascgen_utils {
   ge::Status ScalarValuePreProcess(const std::string& ori_value,
                                  const std::string& dtype,
                                  std::string& after_pre_pro_value);
-  void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
-                        std::vector<ge::Expression> &input1_repeats,
-                        std::vector<ge::Expression> &i0_meger_repeates,
-                        std::vector<ge::Expression> &i1_meger_repeates);
+  void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats,  // 输入0的vector_repeats, 带广播
+                           const std::vector<ge::Expression> &input1_repeats,  // 输入1的vector_repeats, 不带广播
+                           const std::vector<ge::Expression> &input1_strides,  // 输入1的vector_strides
+                           std::vector<ge::Expression> &i0_meger_repeates,     // 输入0，合并后的vector_repeats
+                           std::vector<ge::Expression> &i1_meger_repeates);    // 输入1，合并后的vector_repeats
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, std::vector<uint8_t> &input_idx_2_brc_inline);
   bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
@@ -90,6 +92,10 @@ namespace ascgen_utils {
 
   std::unique_ptr<ge::ascir::AscIrAtt> GetAscIrAttImpl(const string &ascir_type);
   std::unique_ptr<ge::ascir::AscIrCodegen> GetAscIrCodegenImpl(const string &ascir_type);
+
+  inline bool ExpressEq(const ge::Expression &e1, const ge::Expression &e2) {
+    return ge::SymbolicUtils::StaticCheckEq(e1, e2) == ge::kTrue;
+  }
 }  // ascgen_utils
 
 #endif

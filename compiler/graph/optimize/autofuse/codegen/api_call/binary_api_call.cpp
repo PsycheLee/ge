@@ -118,9 +118,9 @@ Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
   std::vector<ge::Expression> i1_meger_repeates;
 
   if (input_idx_2_brc_inline[0]) {
-    MegerAxisRepeate(i0_v_repeates, i1_v_repeates, i0_meger_repeates, i1_meger_repeates);
+    MergeBrcAxisRepeats(i0_v_repeates, i1_v_repeates, x2.vectorized_strides, i0_meger_repeates, i1_meger_repeates);
   } else {
-    MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
+    MergeBrcAxisRepeats(i1_v_repeates, i0_v_repeates, x1.vectorized_strides, i1_meger_repeates, i0_meger_repeates);
   }
 
   auto& meger_shape = input_idx_2_brc_inline[0] ? i1_meger_repeates : i0_meger_repeates;
@@ -130,7 +130,7 @@ Status BinaryApicall::BrcInlineGenerate(const TPipe &tpipe, const std::vector<as
 
   ge::Expression v_strides;
   auto& x_in = input_idx_2_brc_inline[0] ? x1 : x2;
-  for(size_t i = 0UL; i < x_in.vectorized_axis_pos.size(); ++i) {
+  for (size_t i = 0UL; i < x_in.vectorized_axis_pos.size(); ++i) {
     const uint32_t axis_ids = x_in.vectorized_axis_pos[i];
     ge::Expression cur_axis_strides = y.vectorized_strides[i];
     ge::Expression cur_axis_repeats = x_in.axis_size[axis_ids];

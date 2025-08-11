@@ -183,9 +183,11 @@ TEST_F(CommonUtilsTest, InputsHasNotConinueBrcAxisNotSupportBrcInline) {
 
   auto load = graph.FindNode("load");
   load->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
+  load->outputs[0].attr.vectorized_strides = {Zero, One, Zero};
 
   auto load1 = graph.FindNode("load1");
   load1->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
+  load1->outputs[0].attr.vectorized_strides = {s1, s2, s3};
 
   auto add = graph.FindNode("add");
   add->outputs[0].attr.vectorized_axis = {z1.id, z2.id, z3.id};
@@ -238,9 +240,11 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisNotFirstAxisNotSupportBrcInline) {
 
   auto load = graph.FindNode("load");
   load->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+  load->outputs[0].attr.vectorized_strides = {One, Zero};
 
   auto load1 = graph.FindNode("load1");
   load1->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
+  load1->outputs[0].attr.vectorized_strides = {s2, s3};
 
   auto add = graph.FindNode("add");
   add->outputs[0].attr.vectorized_axis = {z2.id, z3.id};
@@ -250,6 +254,145 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisNotFirstAxisNotSupportBrcInline) {
   EXPECT_EQ(ret, false);
 }
 
+// 测试2个输入中包含都是1的场景，需要支持brc inline
+TEST_F(CommonUtilsTest, AfterMegerBrcAxisisBothOneSupportBrcInline) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_op("x0", graph);
+  Data x_op1("x1", graph);
+  Load load_op("load");
+  Load load_op1("load1");
+  ge::ascir_op::Add add_op("add");
+
+  graph.AddNode(load_op);
+  graph.AddNode(load_op1);
+  graph.AddNode(add_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op.y.repeats = {One, One, One, s3};
+
+  load_op1.x = x_op1.y;
+  load_op1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_op1.y.repeats = {s0, One, One, s3};
+
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op1.y;
+  add_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *add_op.y.repeats = {s0, One, One, s3};
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+  load->outputs[0].attr.vectorized_strides = {Zero, Zero, Zero, One};
+
+  auto load1 = graph.FindNode("load1");
+  load1->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+  load1->outputs[0].attr.vectorized_strides = {s3, Zero, Zero, One};
+
+  auto add = graph.FindNode("add");
+  add->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+
+  std::vector<uint8_t> input_idx_2_brc_inline;
+  const bool ret = IsGeneralizeBrcInlineScene(add, input_idx_2_brc_inline);
+  EXPECT_EQ(ret, true);
+  EXPECT_EQ(input_idx_2_brc_inline.size(), 2);
+  EXPECT_EQ(input_idx_2_brc_inline[0], 1);
+  EXPECT_EQ(input_idx_2_brc_inline[1], 0);
+}
+
+// 测试支持brc inline的BA场景，需要合轴，则需要带着对齐的stride，而不是所有repeats乘积（没对齐）
+TEST_F(CommonUtilsTest, MergeRepeatsWithAlignedStrideToBA) {
+  using ExpVec = std::vector<ge::Expression>;
+  using S = ge::Symbol;
+  //                        B      B      A     A      A -> BA
+  ExpVec input0_repeats = {S(1), S(1), S(10), S(3), S(11)};
+  ExpVec input1_repeats = {S(22), S(2), S(10), S(3), S(11)};
+  ExpVec input1_strides = {S(960), S(480), S(48), S(16), S(1)};
+  ExpVec i0_meger_repeates;
+  ExpVec i1_meger_repeates;
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_meger_repeates, i1_meger_repeates);
+  EXPECT_EQ(i0_meger_repeates.size(), 2);
+  EXPECT_EQ(i1_meger_repeates.size(), 2);
+  EXPECT_EQ(i0_meger_repeates[0], S(1));
+  EXPECT_EQ(i0_meger_repeates[1], S(480));
+  EXPECT_EQ(i1_meger_repeates[0], S(44));
+  EXPECT_EQ(i1_meger_repeates[1], S(480));
+
+  //                  1     1     B     1     B     1      A     A     1     A      1 -> BA
+  input0_repeats = {S(1), S(1), S(1), S(1), S(1), S(1), S(10), S(3), S(1), S(11), S(1)};
+  input1_repeats = {S(1), S(1), S(2), S(1), S(3), S(1), S(10), S(3), S(1), S(11), S(1)};
+  input1_strides = {S(0), S(0), S(960), S(0), S(480), S(0), S(48), S(16), S(0), S(1), S(0)};
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_meger_repeates, i1_meger_repeates);
+  EXPECT_EQ(i0_meger_repeates.size(), 2);
+  EXPECT_EQ(i1_meger_repeates.size(), 2);
+  EXPECT_EQ(i0_meger_repeates[0], S(1));
+  EXPECT_EQ(i0_meger_repeates[1], S(480));
+  EXPECT_EQ(i1_meger_repeates[0], S(6));
+  EXPECT_EQ(i1_meger_repeates[1], S(480));
+}
+
+// 测试支持brc inline的ABA场景，需要合轴，则需要带着对齐的stride，而不是所有repeats乘积（没对齐）
+TEST_F(CommonUtilsTest, MergeRepeatsWithAlignedStrideToABA) {
+  using ExpVec = std::vector<ge::Expression>;
+  using S = ge::Symbol;
+  //                         A     B     1     A     A     A -> ABA
+  ExpVec input0_repeats = {S(2), S(1), S(1), S(2), S(3), S(11)};
+  ExpVec input1_repeats = {S(2), S(22), S(1), S(2), S(3), S(11)};
+  ExpVec input1_strides = {S(192), S(96), S(0), S(48), S(16), S(1)};
+  ExpVec i0_meger_repeates;
+  ExpVec i1_meger_repeates;
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_meger_repeates, i1_meger_repeates);
+  EXPECT_EQ(i0_meger_repeates.size(), 3);
+  EXPECT_EQ(i1_meger_repeates.size(), 3);
+  EXPECT_EQ(i0_meger_repeates[0], S(2));
+  EXPECT_EQ(i0_meger_repeates[1], S(1));
+  EXPECT_EQ(i0_meger_repeates[2], S(96));
+  EXPECT_EQ(i1_meger_repeates[0], S(2));
+  EXPECT_EQ(i1_meger_repeates[1], S(22));
+  EXPECT_EQ(i1_meger_repeates[2], S(96));
+
+  //                  1     A     1     A     1     B     1     B     1     A     1     1     A      1     1 -> ABA
+  input0_repeats = {S(1), S(2), S(1), S(2), S(1), S(1), S(1), S(1), S(1), S(3), S(1), S(1), S(11), S(1), S(1)};
+  input1_repeats = {S(1), S(2), S(1), S(2), S(1), S(2), S(1), S(2), S(1), S(3), S(1), S(1), S(11), S(1), S(1)};
+  input1_strides = {S(0), S(384), S(0), S(192), S(0), S(96), S(0), S(48), S(0), S(16), S(0), S(0), S(1), S(0), S(0)};
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_meger_repeates, i1_meger_repeates);
+  EXPECT_EQ(i0_meger_repeates.size(), 3);
+  EXPECT_EQ(i1_meger_repeates.size(), 3);
+  EXPECT_EQ(i0_meger_repeates[0], S(4));
+  EXPECT_EQ(i0_meger_repeates[1], S(1));
+  EXPECT_EQ(i0_meger_repeates[2], S(48));
+  EXPECT_EQ(i1_meger_repeates[0], S(4));
+  EXPECT_EQ(i1_meger_repeates[1], S(4));
+  EXPECT_EQ(i1_meger_repeates[2], S(48));
+}
+
+// 测试全1
+TEST_F(CommonUtilsTest, MergeRepeatsWithToAll1) {
+  using ExpVec = std::vector<ge::Expression>;
+  using S = ge::Symbol;
+  ExpVec input0_repeats = {S(1), S(1), S(1)};
+  ExpVec input1_repeats = {S(1), S(1), S(1)};
+  ExpVec input1_strides = {S(0), S(0), S(0)};
+  ExpVec i0_meger_repeates;
+  ExpVec i1_meger_repeates;
+  MergeBrcAxisRepeats(input0_repeats, input1_repeats, input1_strides, i0_meger_repeates, i1_meger_repeates);
+  EXPECT_EQ(i0_meger_repeates.size(), 1);
+  EXPECT_EQ(i1_meger_repeates.size(), 1);
+  EXPECT_EQ(i0_meger_repeates[0], S(1));
+  EXPECT_EQ(i1_meger_repeates[0], S(1));
+}
 
 // 测试1个输入包含广播轴, 广播轴合并之后是首轴,且合并轴有2个轴, 支持brc inline
 TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
@@ -294,9 +437,11 @@ TEST_F(CommonUtilsTest, AfterMegerBrcAxisisFirstAxisSupportBrcInline) {
 
   auto load = graph.FindNode("load");
   load->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+  load->outputs[0].attr.vectorized_strides = {Zero, Zero, s3, One};
 
   auto load1 = graph.FindNode("load1");
   load1->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};
+  load1->outputs[0].attr.vectorized_strides = {s1 * s2 * s3, s2 * s3, s3, One};
 
   auto add = graph.FindNode("add");
   add->outputs[0].attr.vectorized_axis = {z0.id, z1.id, z2.id, z3.id};

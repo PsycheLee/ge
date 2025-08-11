@@ -49,6 +49,7 @@ using namespace ge::ascir_op;
 namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
 constexpr uint32_t BRC_INLINE_INPUTS_SIZE = 2U;
+const ge::Expression ONE = ge::Symbol(1);
 
 std::string CamelToLowerSneak(const std::string &str) {
   std::string s1 = std::regex_replace(str, std::regex("(.)([A-Z][a-z]+)"),"$1_$2");
@@ -261,37 +262,68 @@ bool IsSupportBlkTensorInput(const ge::AscNodePtr &node) {
   return false;
 }
 
-// 调用者保证input0_repeats, input1_repeats size相同; i0_meger_repeates, i1_meger_repeates size为0、
-// 调用者保证只有input0_repeats有广播轴
-// 按照input0_repeats为基准进行合并
-void MegerAxisRepeate(std::vector<ge::Expression> &input0_repeats,
-                             std::vector<ge::Expression> &input1_repeats,
-                             std::vector<ge::Expression> &i0_meger_repeates,
-                             std::vector<ge::Expression> &i1_meger_repeates) {
-  for (size_t i = 0U; i < input0_repeats.size(); i++) {
-    if (i == 0U) {
-      i0_meger_repeates.push_back(input0_repeats[i]);
-      i1_meger_repeates.push_back(input1_repeats[i]);
-      GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
-        VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
+/**
+ * 合并连续的广播轴和非广播轴，默认各个入参合法（即数组长度一致），合轴逻辑：
+ * 合轴后的最内轴是非广播轴，要求对齐；合轴后的其他轴不要求对齐；忽略全为1的轴。
+ * @param input0_repeats     输入0的vector_repeats, 带广播
+ * @param input1_repeats     输入1的vector_repeats, 不带广播
+ * @param input1_strides     输入1的vector_strides
+ * @param i0_meger_repeates  输入0，合并后的vector_repeats
+ * @param i1_meger_repeates  输入1，合并后的vector_repeats
+ */
+void MergeBrcAxisRepeats(const std::vector<ge::Expression> &input0_repeats, const std::vector<ge::Expression> &input1_repeats,
+                         const std::vector<ascir::SizeExpr> &input1_strides, std::vector<ge::Expression> &i0_meger_repeates,
+                         std::vector<ge::Expression> &i1_meger_repeates) {
+  std::vector<ge::Expression> in0_repeats_no_one;
+  in0_repeats_no_one.reserve(input0_repeats.size());
+  std::vector<ge::Expression> in1_repeats_no_one;
+  in1_repeats_no_one.reserve(input1_repeats.size());
+  std::vector<ge::Expression> in1_strides_no_one;
+  in1_strides_no_one.reserve(input1_strides.size());
+  for (size_t i = 0UL; i < input0_repeats.size(); i++) {
+    if (ExpressEq(input0_repeats[i], ONE) && ExpressEq(input1_repeats[i], ONE)) {
       continue;
     }
-    //合并
-    const size_t i0_last_idx = i0_meger_repeates.size() - 1U;
-    const size_t i1_last_idx = i1_meger_repeates.size() - 1U;
-
-    if (((input0_repeats[i] == ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] == ge::Symbol(1))) ||
-        ((input0_repeats[i] != ge::Symbol(1)) && (i0_meger_repeates[i0_last_idx] != ge::Symbol(1)))) {
-        i0_meger_repeates[i0_last_idx] = i0_meger_repeates[i0_last_idx] * input0_repeats[i];
-        i1_meger_repeates[i1_last_idx] = i1_meger_repeates[i1_last_idx] * input1_repeats[i];
-    } else {
-      // 不合并
-      i0_meger_repeates.push_back(input0_repeats[i]);
-      i1_meger_repeates.push_back(input1_repeats[i]);
-    }
-    GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
-      VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
+    in0_repeats_no_one.push_back(input0_repeats[i]);
+    in1_repeats_no_one.push_back(input1_repeats[i]);
+    in1_strides_no_one.push_back(input1_strides[i]);
   }
+  if (in0_repeats_no_one.empty()) {  // 全是1
+    i0_meger_repeates.push_back(ge::Symbol(1));
+    i1_meger_repeates.push_back(ge::Symbol(1));
+    return;
+  }
+  bool pre_is_same = ExpressEq(in0_repeats_no_one[0], in1_repeats_no_one[0]);
+  std::vector<size_t> partition = {0};
+  for (size_t i = 1UL; i < in0_repeats_no_one.size(); i++) {
+    const bool cur_is_same = ExpressEq(in0_repeats_no_one[i], in1_repeats_no_one[i]);
+    if (pre_is_same != cur_is_same) {
+      partition.push_back(i);
+      pre_is_same = cur_is_same;
+    }
+  }
+  i0_meger_repeates.resize(partition.size());
+  i1_meger_repeates.resize(partition.size());
+
+  // 合并后的前N-1个轴，直接repeats累乘
+  size_t start = 0UL;
+  for (size_t i = start + 1UL; i < partition.size(); i++) {
+    size_t end = partition[i];
+    i0_meger_repeates[i - 1UL] = ge::Symbol(1);
+    i1_meger_repeates[i - 1UL] = ge::Symbol(1);
+    for (size_t j = start; j < end; j++) {
+      i0_meger_repeates[i - 1UL] = i0_meger_repeates[i - 1UL] * in0_repeats_no_one[j];
+      i1_meger_repeates[i - 1UL] = i1_meger_repeates[i - 1UL] * in1_repeats_no_one[j];
+    }
+    start = end;
+  }
+  // 最后1个轴，repeats*strides
+  if (start < in1_strides_no_one.size()) {
+    i0_meger_repeates[i0_meger_repeates.size() - 1UL] = in0_repeats_no_one[start] * in1_strides_no_one[start];
+    i1_meger_repeates[i1_meger_repeates.size() - 1UL] = in1_repeats_no_one[start] * in1_strides_no_one[start];
+  }
+  GELOGD("i0_meger_repeates:%s, i1_meger_repeates:%s",
+         VectorToStr(i0_meger_repeates).c_str(), VectorToStr(i1_meger_repeates).c_str());
 }
 
 bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor &input0,
@@ -341,8 +373,8 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
     const uint32_t i1_axis_idx = i1_vectorized_axis_pos[i];
     ge::Expression i0_cur_axis_repeate = input0.attr.repeats[i0_axis_idx];
     ge::Expression i1_cur_axis_repeate = input1.attr.repeats[i1_axis_idx];
-    i0_has_brc_axis = (i0_cur_axis_repeate == ge::Symbol(1)) ? true : i0_has_brc_axis;
-    i1_has_brc_axis = (i1_cur_axis_repeate == ge::Symbol(1)) ? true : i1_has_brc_axis;
+    i0_has_brc_axis = (i0_cur_axis_repeate == ONE && i1_cur_axis_repeate != ONE) ? true : i0_has_brc_axis;
+    i1_has_brc_axis = (i1_cur_axis_repeate == ONE && i0_cur_axis_repeate != ONE) ? true : i1_has_brc_axis;
     i0_v_repeates.push_back(i0_cur_axis_repeate);
     i1_v_repeates.push_back(i1_cur_axis_repeate);
   }
@@ -357,9 +389,9 @@ bool IsGeneralizeBrcInlineScene(const ge::AscNodePtr &node, const ge::AscTensor 
   std::vector<ge::Expression> i0_meger_repeates;
   std::vector<ge::Expression> i1_meger_repeates;
   if (i0_has_brc_axis) {
-    MegerAxisRepeate(i0_v_repeates, i1_v_repeates, i0_meger_repeates, i1_meger_repeates);
+    MergeBrcAxisRepeats(i0_v_repeates, i1_v_repeates, input1.attr.vectorized_strides, i0_meger_repeates, i1_meger_repeates);
   } else {
-    MegerAxisRepeate(i1_v_repeates, i0_v_repeates, i1_meger_repeates, i0_meger_repeates);
+    MergeBrcAxisRepeats(i1_v_repeates, i0_v_repeates, input0.attr.vectorized_strides, i1_meger_repeates, i0_meger_repeates);
   }
 
   GELOGD("node_name:%s, i0_meger_repeates:%s, i1_meger_repeates:%s",

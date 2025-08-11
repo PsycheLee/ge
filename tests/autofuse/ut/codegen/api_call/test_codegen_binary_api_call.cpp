@@ -994,6 +994,7 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
   load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
   load->attr.sched.loop_axis = z0.id;
   load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.vectorized_strides = {s1, One};
   load->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load->outputs[0].attr.mem.tensor_id = 0;
@@ -1008,6 +1009,7 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
   load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
   load2->attr.sched.loop_axis = z0.id;
   load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One, One};
   load2->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load2->outputs[0].attr.mem.tensor_id = 2;
@@ -1189,6 +1191,7 @@ TEST(CodegenKernel, MinApicallWithSecondInputIsUbScalar) {
   load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
   load->attr.sched.loop_axis = z0.id;
   load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.vectorized_strides = {s1, One};
   load->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load->outputs[0].attr.mem.tensor_id = 0;
@@ -1203,6 +1206,7 @@ TEST(CodegenKernel, MinApicallWithSecondInputIsUbScalar) {
   load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
   load2->attr.sched.loop_axis = z0.id;
   load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load2->outputs[0].attr.vectorized_strides = {One, One};
   load2->outputs[0].attr.dtype = ge::DT_FLOAT16;
   load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load2->outputs[0].attr.mem.tensor_id = 2;

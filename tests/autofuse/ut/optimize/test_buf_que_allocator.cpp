@@ -1225,6 +1225,11 @@ TEST_F(BufQueAllocatorUT, test_brc_inline_id_mem_unique) {
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
 
+  auto abs0_node = graph.FindNode("abs0");  // vec
+  abs0_node->outputs[0].attr.vectorized_strides = {s1, ONE};
+  auto abs1_node = graph.FindNode("abs1");  // vec
+  abs1_node->outputs[0].attr.vectorized_strides = {ZERO, ONE};
+
   size_t total_vecin_nums = 0UL;
   size_t total_vecout_nums = 0UL;
   BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums, total_vecout_nums);
