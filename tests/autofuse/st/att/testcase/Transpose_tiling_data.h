@@ -106,4 +106,6 @@ typedef long int (*ProfilingBatchCallback)(
   static ProfilingBatchCallback g_prof_batch_callback = nullptr;
 bool GetTiling(graph_normalTilingData &tiling_data, int32_t tilingCaseId = -1);
 }  // namespace optiling
+using optiling::AutofuseTilingData;
+static uint32_t GetWorkspaceSize(const AutofuseTilingData &tiling_data) {return 0;}
 #endif

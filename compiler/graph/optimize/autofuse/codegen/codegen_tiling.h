@@ -52,10 +52,22 @@ namespace codegen {
     std::string GenPgoAutofuseTiling(const ascir::FusedScheduledResult& fused_schedule_result,
                                      std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
                                      const std::string &tiling) const;
+
+    std::string GenPgoTilingSearchPGO(const ascir::FusedScheduledResult& fused_schedule_result,
+                                          std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
+                                          std::stringstream &shape_dim_use, const std::string &tiling) const;
+                                          
     std::string GenPgoTilingSearch(const ascir::FusedScheduledResult& fused_schedule_result,
                                    std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
                                    std::stringstream &shape_dim_use,
                                    const std::string &tiling) const;
+    std::string GenProfilingAllTilingData(std::string tiling_data_list_name, 
+                                                      std::string tiling_data_perf_list_name, 
+                                                      const ascir::FusedScheduledResult& fused_schedule_result) const;
+    std::string GenGetMaxBlockDimFromInput() const;
+    std::string GenPgoTilingSearchByCoreNum(const ascir::FusedScheduledResult& fused_schedule_result,
+                                          std::stringstream &shape_dim_def, std::stringstream &tiling_set_shape_dim,
+                                          std::stringstream &shape_dim_use, const std::string &tiling) const;
     std::string GenPGOGetTilingKey(const std::string tiling) const;
     std::string GenSavePGOSearchTilingDataFunc(const ascir::FusedScheduledResult& fused_schedule_result,
                                          const std::string func, const std::string tiling) const;

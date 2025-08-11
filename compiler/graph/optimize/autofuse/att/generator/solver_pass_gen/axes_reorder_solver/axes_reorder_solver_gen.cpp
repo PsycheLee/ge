@@ -410,7 +410,7 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   return codes;
 }
 
-std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) {
+std::string AxesReorderSolverGen::GenPgoSolverClassImpl(const std::string& className) const {
   std::string codes;
   codes += "class " + className +" : public AxesReorderSolver(input) {\n" ;
   codes += " public:\n" ;
@@ -717,12 +717,28 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
-  if (enable_contains_heavy_op_) {
-    strs += "    input.ub_threshold = 0.1;\n";
-  } else {
-    strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+
+  bool is_pgo_by_core_num = false;
+  const char* var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+  if (var != nullptr) {
+      auto value = std::stoi(var);
+      if (value == 1) {
+        is_pgo_by_core_num = true;
+      }
   }
-  strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
+
+  if (!is_pgo_by_core_num) {
+    if (enable_contains_heavy_op_) {
+      strs += "    input.ub_threshold = 0.1;\n";
+    } else {
+      strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+    }
+    strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
+  } else {
+    strs += "    input.ub_threshold = g_ub_threshold;\n";
+    strs += "    input.corenum_threshold = g_corenum_threshold;\n";
+  }
+
   for (const auto &pair : hardware_use_map_) {
     if (pair.first == HardwareDef::UB) {
       std::string ub_name = BaseTypeUtils::DumpHardware(pair.first);
@@ -820,6 +836,7 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   code += "    AutofuseTilingData best_tiling_data = *autofuse_tiling_data;\n";
   code += "    std::cerr << \" solver num: \" << tiling_data_tmp.size() << std::endl;\n";
   code += "    std::vector<AutofuseTilingDataPerf> sub_tiling_data_list;\n";
+  code += "    OP_LOGD(OP_NAME, \"[PGO]before filter solver: %u\", tiling_data_tmp.size());\n";
   code += "    for (const auto &item : tiling_data_tmp) {\n";
   code += "      " + type_name_ + " new_auto_tiling = tiling_data;\n";
   for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
@@ -832,6 +849,9 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   code += "      GeneralTiling(new_auto_tiling);\n";
   code += GenPgoSetMaxBlockDim();
   code += "      double costValueTmp = DBL_MAX;\n";
+  code += "      if (!is_filter(new_auto_tiling)) { \n";
+  code += "          continue;\n";
+  code += "      }\n";
   if (!is_uniq_group_) {
     code += "      autofuse_tiling_data->" + filed_name + " = new_auto_tiling;\n";
   } else {
@@ -842,6 +862,7 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   code += "      tiling_perf.best_perf = costValueTmp;\n";
   code += "      sub_tiling_data_list.push_back(tiling_perf);\n";
   code += "    }\n";
+  code += "    OP_LOGD(OP_NAME, \"[PGO]after filter solver: %u\", sub_tiling_data_list.size());\n";
   code +=
   "    g_prof_batch_callback(" + input_output_call_ + "stream, workspaceSize, &sub_tiling_data_list);\n";
   code += "    for (auto tiling_perf : sub_tiling_data_list) {\n";
@@ -857,7 +878,7 @@ std::string AxesReorderSolverGen::GenPgoSetTiling() {
   return code;
 }
 
-std::string AxesReorderSolverGen::GenPgoSetMaxBlockDim() {
+std::string AxesReorderSolverGen::GenPgoSetMaxBlockDim() const {
   std::string code;
   code += "      if (!block_dim_vec.empty()) {\n";
   code += "        uint32_t temp_block_dim = 0;\n";
@@ -886,15 +907,21 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "    " + class_name + " solver(input);\n";
   std::string high_perf_val = "false";
   bool hit_pattern = NeedUBMultiCoreBalance();
-  // 使能高性能tiling模式并且命中ub多核可调优pattern
-  if (enable_high_perf_ && hit_pattern) {
-    high_perf_val = "true";
-  }
-  if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
-    codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
+  const char* env_var = std::getenv("EXPERIMENTAL_AUTOFUSE_PGO_BY_CORENUM");
+
+  if (env_var != nullptr && std::string(env_var) == "1") {
+    codes += "    if (!solver.Run(g_enable_auto_tune, " + high_perf_val + ")) { \n";
   } else {
-    codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
+    if (enable_high_perf_ && hit_pattern) {
+      high_perf_val = "true";
+    }
+    if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
+      codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
+    } else {
+      codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
+    }
   }
+  // 使能高性能tiling模式并且命中ub多核可调优patterns
   codes += "      return false;\n";
   codes += "    }\n";
   codes += GenSetTiling();
@@ -902,7 +929,51 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += "  }\n";
 
   codes += GenPGOSolverFuncImpl();
+  codes += GenPGOSolverFilter();
 
+  return codes;
+}
+
+std::string AxesReorderSolverGen::GenPGOSolverFilter() {
+  std::string codes;
+  codes += "  bool is_filter( "+ type_name_ +" tiling_data) {";
+  if (mc_args_.size() == 0) {
+    codes += "      return true;\n";
+    codes += "  }\n";
+    return codes;
+  }
+  codes += "      std::string hashkey;\n";
+  codes += "      std::vector<uint32_t> key_value;\n";
+  for (size_t i = 0u; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "    key_value.push_back(tiling_data.get_" + Str(local_buffer_tiling_vars_[i]) + "());\n";
+  }
+
+  codes += "    for (auto it : key_value) {\n";
+  codes += "        hashkey += (\"_\" + std::to_string(it));\n";
+  codes += "    }\n";
+  codes += "    hashkey += (\"_\" + std::to_string(tiling_data.get_block_dim()));\n";
+  codes += "    if (filter_map.find(hashkey)!=filter_map.end()) {\n";
+  codes += "        auto& value_list = filter_map[hashkey];\n";
+  codes += "        if (value_list.size() >= 5) {\n";
+  codes += "             auto maxIt = std::max_element(value_list.begin(), value_list.end(),\n";
+  codes += "             [](" + type_name_ + "& a, "+ type_name_ + "& b) {\n";
+  codes += "                 return a.get_" + Str(mc_args_[0]) +  "() < b.get_" + Str(mc_args_[0]) + "();\n";
+  codes += "             });\n";
+  codes += "             if (maxIt->get_" + Str(mc_args_[0]) + "() <= tiling_data.get_" + Str(mc_args_[0]) + "()) {\n";
+  codes += "                 return false;\n";
+  codes += "             } else { \n";
+  codes += "                value_list.erase(maxIt);\n";
+  codes += "                value_list.push_back(tiling_data);\n";
+  codes += "                return true;\n";
+  codes += "            }\n";
+  codes += "        } else {\n";
+  codes += "            value_list.push_back(tiling_data);\n";
+  codes += "            return true;\n";
+  codes += "        }\n";
+  codes += "    }\n";
+  codes += "    filter_map[hashkey] = std::vector<" + type_name_ + ">{tiling_data};\n";
+  codes += "    return true;\n";
+  codes += "   }\n";
   return codes;
 }
 

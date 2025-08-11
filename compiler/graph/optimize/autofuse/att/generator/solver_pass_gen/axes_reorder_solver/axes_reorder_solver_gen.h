@@ -52,6 +52,7 @@ namespace att {
     ~AxesReorderSolverGen() override = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;
+    std::string GenPGOSolverFilter();
     std::string GenSolverFuncInvoke() override;
     std::string GenPGOSolverClassImpl();
     std::string GenPGOSolverFuncImpl();
@@ -144,7 +145,12 @@ namespace att {
     bool NeedUBMultiCoreBalance();
     std::string GenObjFunc();
     std::string GenUBThresholdFunc();
-    std::string GenPgoSolverClassImpl(const std::string& className);
+    std::string GenPgoSolverGenerateAllTilingDataInner();
+    std::string GenPgoSolverGenerateAllTilingData();
+    std::string GenPgoSolverGenerateAllTilingDataHead();
+    std::string GenPgoSolverGenerateAllTilingDataBody();
+    std::string GenPgoSolverGenerateAllTilingDataTail();
+    std::string GenPgoSolverClassImpl(const std::string& className) const;
     std::string GenRunImpl(const std::string& className) const;
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
     std::string ObtainRelatedVars(Expr &expr);
@@ -167,7 +173,7 @@ namespace att {
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
     std::pair<std::string, std::string> GenOriginBufExpr(const Expr &expr, const std::string &indent) const;
     std::string GenPgoSetTiling();
-    std::string GenPgoSetMaxBlockDim();
+    std::string GenPgoSetMaxBlockDim() const;
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::vector<Expr> mc_args_;
     std::vector<Expr> input_args_;

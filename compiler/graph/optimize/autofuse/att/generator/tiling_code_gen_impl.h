@@ -75,6 +75,8 @@ class TilingCodeGenImpl {
   ge::Status GenEnableGroupParallelFunctions(const FusedGraphNamespaceMap &namespace_map);
   ge::Status GenEnableGroupParallelInvoke(size_t asc_graph_id, const AscGraphNamepspaceMap &asc_graph_namespace_map);
   ge::Status GenPGOFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenPGOByCoreNumFusedScheduleResultsGetTilingDefine(const FusedGraphNamespaceMap &namespace_map);
+  ge::Status GenPGOByCoreNumSearchTilingKeyCollectTilingData(FusedGraphNamespaceMap namespace_map);
   void GenGetScoreFuncs(const size_t asc_graph_id,
                         const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   ge::Status GenPGOGetTilingForAll();
@@ -103,6 +105,8 @@ class TilingCodeGenImpl {
                             const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
                             const std::map<std::string, std::set<std::string>> &hardware_map);
   void GenPGOGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
+  void GenPGOByCoreNumGetScheduleResult(const size_t asc_graph_id, const size_t impl_graph_id, 
+    const std::map<size_t, std::pair<std::string, std::string>> &graph_info,const std::map<std::string, std::set<std::string>> &hardware_map);
   std::string GenLaunchLikeInputOutputDef(bool is_define = true);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
@@ -166,6 +170,11 @@ class TilingCodeGenImpl {
   virtual ge::Status GenPGOFinalize();
   virtual ge::Status GenPGOGetTilingbyCaseId();
   virtual ge::Status GenerateInputParamsAndTiling();
+  virtual ge::Status GenPGOByCoreNumSearchTilingKeySingleGroup();
+  virtual ge::Status GenPGOByCoreNumSearchTilingKey();
+  virtual ge::Status GenPGOByCoreNumTilingForAll();
+  void GenPGOByCoreNumDoTiling(std::pair<size_t, std::pair<std::string, std::string>> group_info, uint32_t& index, const size_t asc_graph_id, const size_t impl_graph_id);
+  void GenPGOByCoreNumGetAllSchedulesResults(const size_t asc_graph_id, const AscGraphNamepspaceMap &namespace_map);
   //该函数用于构造tiling data的set与get内容
   virtual ge::Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
   virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);
@@ -274,7 +283,7 @@ class TilingCodeGenImpl {
   // 由tilingkey获取对应的日志信息
   ge::Status GenGetSummary();
   ge::Status GenReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
-  ge::Status GenPGOReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenPGOReuseGroupTilingWrapper();
 
   // -----------------------生成固定的入口函数---------------------------
   ge::Status GenGetTilingHeadImpl();
