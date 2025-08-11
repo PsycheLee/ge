@@ -110,20 +110,23 @@ bool GetRealPath(const std::string& file_path, std::string& real_file_path)
   return true;
 }
 
-static const std::map<std::string, std::string> node_with_api_tiling_map = {{"Transpose", "ConfusionTransposeTiling"}, {"Pad", "PadTiling"}};
 ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name)
 {
-  auto tilingType = node_with_api_tiling_map.find(node->GetType());
-  if (tilingType == node_with_api_tiling_map.end()) {
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
+  type_name = impl->GetApiTilingTypeName();
+  if (type_name == "") {
     return ge::FAILED;
   }
-  type_name = tilingType->second;
   return ge::SUCCESS;
 }
 
 ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name)
 {
-  if (node_with_api_tiling_map.find(node->GetType()) == node_with_api_tiling_map.end()) {
+  auto impl = ascgen_utils::GetAscIrCodegenImpl(node->GetType());
+  GE_ASSERT_NOTNULL(impl, "GetAscIrCodegenImpl of node %s[%s] is null", node->GetTypePtr(), node->GetNamePtr());
+  auto type_name = impl->GetApiTilingTypeName();
+  if (type_name == "") {
     return ge::FAILED;
   }
   field_name = GenValidName(node->GetName() + "_tilingData");

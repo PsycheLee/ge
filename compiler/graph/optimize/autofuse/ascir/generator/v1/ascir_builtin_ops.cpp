@@ -144,7 +144,6 @@ REG_ASC_IR(Pad)
     .Output("y", "T")
     .CalcTmpBufSize("CalcPadTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
-    .ApiTilingDataType("PadTiling")
     .Impl(v1_soc_versions,
           {ge::ascir::AscIrImplCreator<AscIrAttSub>(),
            ge::ascir::AscIrImplCreator<ge::ascir::PadAscIrCodegenImpl>(),

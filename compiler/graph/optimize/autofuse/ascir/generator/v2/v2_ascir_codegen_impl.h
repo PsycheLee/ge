@@ -173,6 +173,12 @@ class RemovePadAscIrCodegenImplV2 : public AscIrCodegen {
 
 class PadAscIrCodegenImplV2 : public AscIrCodegen {
  public:
+  virtual std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcTmpBufSize(const ge::AscNode &node) {
+    return CalcPadTmpSize(node);
+  }
+  virtual std::string GetApiTilingTypeName() const {
+    return "PadTiling";
+  }
   virtual std::string GetApiCallName() const {
     return "PadApiCall";
   }
