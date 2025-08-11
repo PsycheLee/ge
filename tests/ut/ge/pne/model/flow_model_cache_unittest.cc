@@ -1114,7 +1114,7 @@ TEST_F(FlowModelCacheTest, save_and_load_flow_model_compile_and_deploy) {
     auto ret = flow_model_cache.Init(graph, &ctrl);
     EXPECT_EQ(ret, SUCCESS);
     ret = flow_model_cache.TryCacheFlowModel(flow_model);
-    GELOGD("flow_model_cache after TryCacheFlowModel");
+    GELOGD("flow_model_cache after TryCacheModel");
     EXPECT_EQ(ret, SUCCESS);
     auto check_ret = CheckCacheResult("./ut_cache_dir", "graph_key_flow_model1", 1);
     EXPECT_EQ(check_ret, true);

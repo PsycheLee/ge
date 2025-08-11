@@ -22,6 +22,7 @@
 #include "common/host_resource_center/host_resource_serializer.h"
 
 namespace ge {
+using NodeRefreshInfo = std::map<NodePtr, std::map<NodePtr, std::vector<std::pair<size_t, int64_t>>>>;
 class GeModel;
 class GeRootModel;
 class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
@@ -108,7 +109,13 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   bool IsSoStore() const {
     return is_so_store_;
   }
-
+  static Status UpdateGeRootModelTaskAddr(const GeRootModelPtr &ge_root_model,
+                                          const ComputeGraphPtr &root_graph,
+                                          std::set<ComputeGraph *> &refreshed_graphs,
+                                          const bool is_cache);
+  static Status UpdateSessionGraphId(const ComputeGraphPtr &graph,
+                                     const std::string &session_graph_id,
+                                     bool &refreshed);
   static constexpr const char_t *kFilePreffix = ".exeom";
   static constexpr const char_t *kDebugPreffix = ".dbg";
 
@@ -134,6 +141,19 @@ class GE_FUNC_VISIBILITY ModelHelper : public ModelSaveHelper {
   GeModelPtr model_;
   bool is_so_store_ = false;
 
+ private:
+  static Status RecordOffsetsRefreshInfo(const ComputeGraphPtr &graph,
+                                         const std::map<int64_t, NodePtr> &unrefreshed_offsets,
+                                         NodeRefreshInfo &inputs_need_refresh, NodeRefreshInfo &outputs_need_refresh);
+  static Status RefreshNodeOffset(const NodeRefreshInfo &inputs_need_refresh,
+                                  const NodeRefreshInfo &outputs_need_refresh,
+                                  std::map<int64_t, int64_t> &logical_addr_mapping);
+  static Status RefreshAndGetAddrMapping(const ComputeGraphPtr &graph, const uint64_t session_id, const bool is_cache,
+                                         std::map<int64_t, int64_t> &logical_addr_mapping,
+                                         std::set<ComputeGraph *> &refreshed_graphs);
+  static Status UpdateModelTaskAddr(const GeRootModelPtr &ge_root_model, const uint64_t session_id,
+                                    const std::map<int64_t, int64_t> &logical_addr_mapping,
+                                    std::set<ComputeGraph *> &refreshed_graphs);
  private:
   bool is_assign_model_ = false;
   bool is_offline_ = true;

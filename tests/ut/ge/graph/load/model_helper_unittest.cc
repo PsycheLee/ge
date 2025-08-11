@@ -27,7 +27,7 @@
 #include "common/path_utils.h"
 #include "external/ge/framework/common/taskdown_common.h"
 #include "stub/gert_runtime_stub.h"
-
+#include "common/share_graph.h"
 #include "proto/task.pb.h"
 
 using namespace std;
@@ -1157,5 +1157,13 @@ TEST_F(UtestModelHelper, CheckOsCpuInfoAndOppVersion_Success) {
   stub.GetSlogStub().SetLevelDebug();
   EXPECT_EQ(model_helper.CheckOsCpuInfoAndOppVersion(), SUCCESS);
   ASSERT_TRUE(stub.GetSlogStub().FindLog(DLOG_DEBUG, "Check opp version[] success") >= 0);
+}
+
+TEST_F(UtestModelHelper, UpdateSessionGraphId) {
+  ModelHelper model_helper;
+  bool refreshed = false;
+  auto graph = gert::ShareGraph::BuildWithKnownSubgraphWithTwoConst();
+  auto ret = model_helper.UpdateSessionGraphId(graph, "1", refreshed);
+  EXPECT_EQ(ret, SUCCESS);
 }
 }  // namespace ge
