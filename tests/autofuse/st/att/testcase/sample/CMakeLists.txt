@@ -135,6 +135,8 @@ target_include_directories(code_gen PRIVATE
         ${ATT_PROJECT_PATH}
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
         ${ASCEND_INSTALL_PATH}/include
+        ${ASCEND_INSTALL_PATH}/include/experiment/runtime
+        ${ASCEND_INSTALL_PATH}/include/experiment/msprof
         ${ASCEND_3RD_LIB_PATH}/json/include
         )
 
