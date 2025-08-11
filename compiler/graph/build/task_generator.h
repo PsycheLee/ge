@@ -78,7 +78,6 @@ class TaskGenerator {
                               std::vector<domi::TaskDef> &task_def_list_per_node);
   Status FilterCandidatesNodes(const ComputeGraphPtr &graph);
   Status SetKernelInfo();
-  Status UpdateRunContext(const OpDescPtr &op_desc, RunContext &run_context);
   Status GenTaskForPartiallySupportedNode(const NodePtr &node, RunContext &context,
                                           std::vector<domi::TaskDef> &tasks) const;
   Status GenTaskForNodeByAliasEngine(const NodePtr &node, RunContext &context, std::vector<domi::TaskDef> &tasks) const;
@@ -121,7 +120,6 @@ class TaskGenerator {
   std::unique_ptr<ThreadPool> ffts_inner_thread_pool_{nullptr};
   std::mutex ffts_mutex_;
   uint64_t session_id_{0U};
-  rtContext_t ctx_ = nullptr;
   // record node name by taskdefs one by one, name may be duplicate when more than one task is generated
   std::list<std::string> op_names_;
 };

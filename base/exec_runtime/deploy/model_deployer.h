@@ -42,7 +42,6 @@ struct DeployResult {
   std::vector<DeployQueueAttr> control_input_queue_attrs;
   std::vector<DeployQueueAttr> control_output_queue_attrs;
   std::vector<std::vector<DeployQueueAttr>> broadcast_input_queue_attrs;
-  std::vector<Endpoint> event_relations;
   std::function<Status(void)> dev_abnormal_callback;
   // exception notify function.
   std::function<void(const UserExceptionNotify&)> exception_notify_callback;

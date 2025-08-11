@@ -421,8 +421,6 @@ class GraphManager {
                                           Graph2SubGraphInfoList &sub_graph_map,
                                           uint64_t session_id);
 
-  Status SetRtContext(rtContext_t rt_context, rtCtxMode_t mode, uint64_t session_id, uint32_t graph_id) const;
-
   void AddLocalOmgContext(GraphId graph_id, const OmgContext &omg_context);
   void UpdateLocalOmgContext(GraphId graph_id);
 

@@ -35,7 +35,7 @@ def get_logger():
     with _global_logger_lock:
         if _global_logger:
             return _global_logger
-        logger = logging.getLogger("LLM_ENGINE")
+        logger = logging.getLogger("LLM_DATADIST")
         logger.findCaller = _find_caller
         log_level = os.getenv("ASCEND_GLOBAL_LOG_LEVEL")
         logger.setLevel(_log_level_map.get(log_level, logging.ERROR))

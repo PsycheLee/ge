@@ -15,7 +15,7 @@
 #include "executor/cpu_sched_model.h"
 #include "common/model/ge_root_model.h"
 #include "framework/common/ge_types.h"
-#include "exec_runtime/deploy/model_events_builder.h"
+#include "model_events_builder.h"
 #include "graph/ge_context.h"
 
 namespace ge {
