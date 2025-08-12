@@ -2767,8 +2767,8 @@ TEST_F(LoopNodeLoweringUT, TransposeLoweringDtypeNotSupport) {
   auto data0 = cg->FindNode("data0");
   ASSERT_NE(data0, nullptr);
   auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
-  input0_desc->SetDataType(DT_INT64);
-  input0_desc->SetOriginDataType(DT_INT64);
+  input0_desc->SetDataType(DT_INT4);
+  input0_desc->SetOriginDataType(DT_INT4);
 
   auto transpose = cg->FindNode("Transpose_1");
   ASSERT_NE(transpose, nullptr);
@@ -2910,6 +2910,114 @@ TEST_F(LoopNodeLoweringUT, L2LossLowering) {
             "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1]\")\n"
             "tmp5 = ops.Mul(tmp2, tmp4)\n"
             "tmp6 = ops.StoreReduction(\"L2Loss_0:0\", ops.Sum(tmp5, \"[d0, d1]->[]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, BNInferenceLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Load(\"mean:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp3 = ops.Load(\"variance:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp5 = ops.Add(tmp0, tmp2)\n"
+"tmp6 = ops.Mul(tmp4, tmp5)\n"
+"tmp7 = ops.Store(\"BNInferenceD_0:0\", tmp6)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, BNInferenceLowering1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance, scale);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Load(\"mean:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp3 = ops.Load(\"variance:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp5 = ops.Load(\"scale:0\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp7 = ops.Add(tmp0, tmp2)\n"
+"tmp8 = ops.Mul(tmp4, tmp7)\n"
+"tmp9 = ops.Mul(tmp8, tmp6)\n"
+"tmp10 = ops.Store(\"BNInferenceD_0:0\", tmp9)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, BNInferenceLowering2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto b = es_graph_->CreateInput(4, "b", nullptr);
+    b.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance, scale, b);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Load(\"mean:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp3 = ops.Load(\"variance:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp5 = ops.Load(\"scale:0\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp7 = ops.Load(\"b:0\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp9 = ops.Add(tmp0, tmp2)\n"
+"tmp10 = ops.Mul(tmp4, tmp9)\n"
+"tmp11 = ops.Mul(tmp10, tmp6)\n"
+"tmp12 = ops.Add(tmp11, tmp8)\n"
+"tmp13 = ops.Store(\"BNInferenceD_0:0\", tmp12)\n");
 }
 
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \

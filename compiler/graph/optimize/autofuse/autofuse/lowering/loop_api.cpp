@@ -415,7 +415,8 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
 }
 
 LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
-                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims, bool &not_lowering) {
+                          const std::vector<Expression> &stride, const std::vector<Expression> &input_dims,
+                          string &not_lowering_reason) {
   if (src->GetPeerOutAnchor() != nullptr) {
     const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNodeBarePtr();
     const auto &cur_node = src->GetOwnerNodeBarePtr();
@@ -432,19 +433,21 @@ LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &sr
     }
   }
   std::vector<Expression> output_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(GetBufferShape(dst, output_dims));
-  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS || output_dims.size() != input_dims.size()) {
-    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
-    GELOGI("Skip lowering since the input dim %zu does not match the output dim %zu.",
-              input_dims.size(), output_dims.size());
-    not_lowering = true;
+  std::stringstream ss;
+  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS) {
+    ss << BufferName(dst).c_str() << " has no sym shape";
+    not_lowering_reason = ss.str();
+    return LoopVar(nullptr);
+  }
+  if (output_dims.size() != input_dims.size()) {
+    ss << "since the input dim " << input_dims.size() << " does not match the output dim " << output_dims.size();
+    not_lowering_reason = ss.str();
     return LoopVar(nullptr);
   }
   if (!output_dims.empty()) {
     auto index = output_dims.size() - 1;
     if (output_dims[index] == Symbol(1)) {
-      not_lowering = true;
-      GELOGI("output end dim is 1, not lowering");
+      not_lowering_reason = "output end dim is 1, not lowering";
       return LoopVar(nullptr);
     }
   }

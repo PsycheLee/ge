@@ -352,6 +352,28 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
+TEST_F(LoopGraphLoweringStrategyUT, SkipSliceOutputNoSymbolic) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "33"});
+    std::vector<int64_t> begin = {0, 0, 1};
+    std::vector<int64_t> end = {60, 60, 20};
+    std::vector<int64_t> stride = {2, 1, 1};
+    auto slice = es::StridedSliceD(data0, begin, end, stride);
+    es_graph_->SetOutput(slice, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto slice = cg->FindNode("StridedSliceD_0");
+  ASSERT_NE(slice, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, SkipSliceAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

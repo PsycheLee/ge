@@ -43,6 +43,27 @@ static void RegisterOpCreatorV2(const std::string &op_type,
   (void)ge::OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
 }
 
+static void RegisterVecInputTypeOpCreatorV2(const std::string &op_type, const std::vector<std::string> &input_names,
+                                            const vector<IrInputType> &input_types,
+                                            const std::vector<std::string> &output_names, IrOutputType output_type,
+                                            const std::vector<std::string> &tag_names) {
+  ge::OpCreatorV2 op_creator_v2 = [op_type, input_names, input_types, output_names, output_type,
+                                   tag_names](const ge::AscendString &name) -> ge::Operator {
+    auto op_desc = std::make_shared<ge::OpDesc>(name.GetString(), op_type);
+    for (size_t i = 0; i < input_names.size(); i++) {
+      op_desc->AppendIrInput(input_names[i], input_types[i]);
+    }
+    for (const auto &tensor_name : output_names) {
+      op_desc->AppendIrOutput(tensor_name, output_type);
+    }
+    for (const auto &tag_name : tag_names) {
+      op_desc->AppendIrAttrName(tag_name);
+    }
+    return ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
+  };
+  (void)ge::OperatorFactoryImpl::RegisterOperatorCreator(op_type, op_creator_v2);
+}
+
 void RegisterAllOpCreator() {
   RegisterOpCreatorV2("ZeroLikeStub", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("AbsRepeat5", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
@@ -152,6 +173,10 @@ void RegisterAllOpCreator() {
   RegisterOpCreatorV2("ReduceMeanD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("ReduceMinD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
   RegisterOpCreatorV2("ReduceProdD", {"x"}, ge::kIrInputRequired, {"y"}, kIrOutputRequired, {});
+  RegisterVecInputTypeOpCreatorV2(
+      "BNInferenceD", {"x1", "x2", "x3", "x4", "x5"},
+      {ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputRequired, ge::kIrInputOptional, ge::kIrInputOptional},
+      {"y"}, kIrOutputRequired, {"momentum", "epsilon", "use_global_stats", "mode"});
 }
 }
 }

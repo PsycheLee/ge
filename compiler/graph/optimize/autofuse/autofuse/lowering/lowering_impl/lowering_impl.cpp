@@ -489,9 +489,10 @@ graphStatus LowerSlice(const NodePtr &node) {
     stride.push_back(Symbol(1));
   }
 
-  bool not_lowering = false;
-  auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, not_lowering);
-  if (not_lowering) {
+  string not_lowering_reason;
+  auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, not_lowering_reason);
+  if (!not_lowering_reason.empty()) {
+    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
@@ -536,10 +537,11 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
     index_input.strides_indexes.push_back(Symbol(stride_list[i]));
   }
   GE_WARN_ASSERT_GRAPH_SUCCESS(InferShapeStridedSlice(x_dims, mask_attr, index_input));
-  bool not_lowering = false;
+  string not_lowering_reason;
   auto stride_slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
-                                              index_input.strides_indexes, x_dims, not_lowering);
-  if (not_lowering) {
+                                              index_input.strides_indexes, x_dims, not_lowering_reason);
+  if (!not_lowering_reason.empty()) {
+    GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
     loop::StoreExtern(node->GetOutDataAnchor(0));
     return GRAPH_SUCCESS;
   }
@@ -616,9 +618,10 @@ graphStatus LowerSplit(const NodePtr &node) {
   int32_t index = 0;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = offset;
-    bool not_lowering = false;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering);
-    if (not_lowering) {
+    string not_lowering_reason;
+    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, not_lowering_reason);
+    if (!not_lowering_reason.empty()) {
+      GELOGI("Skip lowering node %s, as: %s", node->GetNamePtr(), not_lowering_reason.c_str());
       loop::StoreExtern(out_anchor);
       continue;
     }
@@ -2013,6 +2016,46 @@ REGISTER_LOWERING(L2Loss) {
     reduced_axis.emplace_back(i);
   }
   loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), mul_res, dims, reduced_axis);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BNInferenceD) {
+  GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr && node->GetInDataAnchor(1) != nullptr &&
+                 node->GetInDataAnchor(2) != nullptr);
+  bool exist_scale = node->GetInDataAnchor(3) != nullptr && node->GetInDataAnchor(3)->GetPeerOutAnchor() != nullptr;
+  bool exist_b = node->GetInDataAnchor(4) != nullptr && node->GetInDataAnchor(4)->GetPeerOutAnchor() != nullptr;
+
+  std::vector<loop::Index> indices_var;
+  loop::Index broadcasted_var;
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  if (exist_scale && exist_b) {
+    vector<InDataAnchorPtr> indata_anchors_var = {node->GetInDataAnchor(0), node->GetInDataAnchor(1),
+                                                  node->GetInDataAnchor(2), node->GetInDataAnchor(3),
+                                                  node->GetInDataAnchor(4)};
+    GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+    auto mean = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);
+    auto variance = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices_var[2], broadcasted_var);
+    auto scale = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices_var[3], broadcasted_var);
+    auto b = loop::Broadcast(loop::Load(node->GetInDataAnchor(4)), indices_var[4], broadcasted_var);
+    loop::Store(node->GetOutDataAnchor(0), loop::Add(loop::Mul(loop::Mul(variance, loop::Add(x, mean)), scale), b));
+  } else if (exist_scale) {
+    vector<InDataAnchorPtr> indata_anchors_var = {node->GetInDataAnchor(0), node->GetInDataAnchor(1),
+                                                  node->GetInDataAnchor(2), node->GetInDataAnchor(3)};
+    GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+    GE_WARN_ASSERT(indices_var.size() == 4);
+    auto mean = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);
+    auto variance = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices_var[2], broadcasted_var);
+    auto scale = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices_var[3], broadcasted_var);
+    loop::Store(node->GetOutDataAnchor(0), loop::Mul(loop::Mul(variance, loop::Add(x, mean)), scale));
+  } else {
+    vector<InDataAnchorPtr> indata_anchors_var = {node->GetInDataAnchor(0), node->GetInDataAnchor(1),
+                                                  node->GetInDataAnchor(2)};
+    GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+    GE_WARN_ASSERT(indices_var.size() == 3);
+    auto mean = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices_var[1], broadcasted_var);
+    auto variance = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices_var[2], broadcasted_var);
+    loop::Store(node->GetOutDataAnchor(0), loop::Mul(variance, loop::Add(x, mean)));
+  }
   return GRAPH_SUCCESS;
 }
 }

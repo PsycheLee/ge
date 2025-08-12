@@ -173,8 +173,8 @@ graphStatus LoopOp::GetLoopOpsDataType(const std::vector<LoopOpPtr> &ops,
 }
 
 bool PointwiseOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                  std::vector<DataType> &expect_output_dtypes) const {
-    return (infer_dtype_ && infer_dtype_(input_dtypes, expect_output_dtypes));
+                                std::vector<DataType> &expect_output_dtypes) const {
+  return (infer_dtype_ && infer_dtype_(input_dtypes, expect_output_dtypes));
 }
 
 CseVar LoadOp::Compute(const LoopCtx &ctx) const {
@@ -219,12 +219,18 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
 }
 
 bool LoadOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                             std::vector<DataType> &expect_output_dtypes) const {
+                           std::vector<DataType> &expect_output_dtypes) const {
   DataType data_type;
   if (GetBufferDataType(dst_, data_type) != GRAPH_SUCCESS) {
     return false;
   }
-  return (ascir_op::Load::InferDataType({data_type}, expect_output_dtypes) == SUCCESS);
+  std::vector<DataType> load_input_dtypes = {data_type};
+  if (ascir_op::Load::InferDataType(load_input_dtypes, expect_output_dtypes) != SUCCESS) {
+    GELOGI("Infer Op ops.Load with input dtypes %s got outputs %s", loop::StrJoin(load_input_dtypes).c_str(),
+           loop::StrJoin(expect_output_dtypes).c_str());
+    return false;
+  }
+  return true;
 }
 
 CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
@@ -246,14 +252,19 @@ CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
 }
 
 bool LoadGatherOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                   std::vector<DataType> &expect_output_dtypes) const {
+                                 std::vector<DataType> &expect_output_dtypes) const {
   vector<DataType> data_types;
   for (const auto &input : ginputs_) {
     DataType data_type;
     GetBufferDataType(input.input_anchor.get(), data_type);
     data_types.emplace_back(data_type);
   }
-  return (ascir_op::Gather::InferDataType(data_types, expect_output_dtypes) == SUCCESS);
+  if (ascir_op::Gather::InferDataType(data_types, expect_output_dtypes) != SUCCESS) {
+    GELOGI("Infer Op ops.LoadGather with input dtypes %s got outputs %s", loop::StrJoin(data_types).c_str(),
+           loop::StrJoin(expect_output_dtypes).c_str());
+    return false;
+  }
+  return true;
 }
 
 graphStatus StoreOp::RealizeImpl() {
@@ -280,7 +291,7 @@ graphStatus StoreOp::RealizeImpl() {
 }
 
 bool StoreOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                              std::vector<DataType> &expect_output_dtypes) const {
+                            std::vector<DataType> &expect_output_dtypes) const {
   return (ascir_op::Store::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
 }
 
@@ -302,7 +313,7 @@ graphStatus StoreReductionOp::RealizeImpl() {
 }
 
 bool StoreReductionOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                       std::vector<DataType> &expect_output_dtypes) const {
+                                     std::vector<DataType> &expect_output_dtypes) const {
   return ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes);
 }
 
@@ -328,7 +339,7 @@ graphStatus StoreConcatOp::RealizeImpl() {
 }
 
 bool StoreConcatOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                    std::vector<DataType> &expect_output_dtypes) const {
+                                  std::vector<DataType> &expect_output_dtypes) const {
   std::vector<DataType> concat_input_dtypes;
   if (!input_dtypes.empty()) {
     concat_input_dtypes.emplace_back(input_dtypes[0]);
@@ -337,19 +348,19 @@ bool StoreConcatOp::InferDataType(const std::vector<DataType> &input_dtypes,
 }
 
 bool ReduceThenBroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                            std::vector<DataType> &expect_output_dtypes) const {
+                                          std::vector<DataType> &expect_output_dtypes) const {
   return ReduceInferDataType(reduce_type_, input_dtypes, expect_output_dtypes);
 }
 
 bool ScalarOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                               std::vector<DataType> &expect_output_dtypes) const {
+                             std::vector<DataType> &expect_output_dtypes) const {
   DataType data_type = dtype_ == DT_BOOL ? DT_UINT8 : dtype_;
   expect_output_dtypes = {data_type};
   return (ascir_op::Scalar::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
 }
 
 bool BroadcastOp::InferDataType(const std::vector<DataType> &input_dtypes,
-                                  std::vector<DataType> &expect_output_dtypes) const {
+                                std::vector<DataType> &expect_output_dtypes) const {
   return (ascir_op::Broadcast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS);
 }
 }  // namespace loop

@@ -4812,6 +4812,156 @@ tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleBNInference) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2, 3:s3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp6 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp7 = ascir.Mul(Mul_0, [tmp5, tmp6])
+tmp8 = ascir.Store(Store_0, [tmp7])
+tmp8.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp9 = ascir.Output(Output_0, [tmp8])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleBNInference1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance, scale);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2, 3:s3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp6 = ascir.Data(Data_3, [])
+tmp6.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp7 = ascir.Load(Load_3, [tmp6])
+tmp7.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp8 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp9 = ascir.Mul(Mul_0, [tmp5, tmp8])
+tmp10 = ascir.Mul(Mul_1, [tmp9, tmp7])
+tmp11 = ascir.Store(Store_0, [tmp10])
+tmp11.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp12 = ascir.Output(Output_0, [tmp11])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleBNInference2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto mean = es_graph_->CreateInput(1, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(2, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto b = es_graph_->CreateInput(4, "b", nullptr);
+    b.SetSymbolShape({"s3"});
+    auto bninferenced = es::BNInferenceD(x, mean, variance, scale, b);
+    bninferenced.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bninferenced, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("BNInferenceD_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2, 3:s3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp6 = ascir.Data(Data_3, [])
+tmp6.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp7 = ascir.Load(Load_3, [tmp6])
+tmp7.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp8 = ascir.Data(Data_4, [])
+tmp8.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, 1, s3], strides = [0, 0, 0, 1]}
+tmp9 = ascir.Load(Load_4, [tmp8])
+tmp9.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp10 = ascir.Add(Add_0, [tmp1, tmp3])
+tmp11 = ascir.Mul(Mul_0, [tmp5, tmp10])
+tmp12 = ascir.Mul(Mul_1, [tmp11, tmp7])
+tmp13 = ascir.Add(Add_1, [tmp12, tmp9])
+tmp14 = ascir.Store(Store_0, [tmp13])
+tmp14.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s2, s3], strides = [(s1 * s2 * s3), (s2 * s3), s3, 1]}
+tmp15 = ascir.Output(Output_0, [tmp14])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
